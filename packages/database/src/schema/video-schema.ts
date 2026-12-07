@@ -1,5 +1,16 @@
 import { relations, sql } from "drizzle-orm";
-import { bigint, boolean, index, integer, jsonb, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import {
+  bigint,
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
 
 import { generateId } from "../utils/id";
 import { organization, user } from "./auth-schema";
@@ -119,7 +130,11 @@ export const assets = pgTable(
       .notNull(), // The timestamp when the asset was last updated
     deletedAt: timestamp("deleted_at"), // The timestamp when the asset was deleted
   },
-  (table) => [index("asset_videoId_idx").on(table.videoId)],
+  (table) => [
+    index("asset_videoId_idx").on(table.videoId),
+    // One asset per kind per video, so a retried job upserts instead of duplicating.
+    uniqueIndex("asset_videoId_type_uidx").on(table.videoId, table.type),
+  ],
 );
 
 export const videosRelations = relations(videos, ({ one, many }) => ({

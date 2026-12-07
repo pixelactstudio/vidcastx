@@ -112,7 +112,8 @@ export const VideoService = {
   },
 
   /**
-   * Insert thumbnail + preview assets produced by the transcoder.
+   * Record the thumbnail, preview and playlist produced by the transcoder.
+   * Idempotent: a retried job overwrites the key instead of adding a row.
    */
   async addProcessingAssets(
     videoId: string,
@@ -129,7 +130,13 @@ export const VideoService = {
       rows.push({ videoId, type: "hls_playlist", storageKey: items.playbackKey });
     }
     if (rows.length === 0) return;
-    await db.insert(assets).values(rows);
+    await db
+      .insert(assets)
+      .values(rows)
+      .onConflictDoUpdate({
+        target: [assets.videoId, assets.type],
+        set: { storageKey: sql`excluded.storage_key`, updatedAt: new Date() },
+      });
   },
 
   /**
