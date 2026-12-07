@@ -39,7 +39,16 @@ for (const [key, value] of Object.entries(DEFAULTS)) {
 process.env.NODE_ENV = "test";
 // Forced whatever `.env` says. Tests exercise the SSRF guard; suites that
 // need a local receiver opt in per test through `webhookSettings`.
-const FORCED: Record<string, string> = { WEBHOOKS_ALLOW_PRIVATE_URLS: "false" };
+// AI is off unless a suite points it at fake providers (`setAiConfig`), so a
+// developer's real keys are never called from tests.
+const FORCED: Record<string, string> = {
+  WEBHOOKS_ALLOW_PRIVATE_URLS: "false",
+  AI_STT_BASE_URL: "",
+  AI_STT_API_KEY: "",
+  ANTHROPIC_API_KEY: "",
+  AI_EMBEDDINGS_BASE_URL: "",
+  AI_EMBEDDINGS_API_KEY: "",
+};
 for (const [key, value] of Object.entries(FORCED)) process.env[key] = value;
 process.env.DATABASE_URL = toTestDatabaseUrl(process.env.DATABASE_URL ?? DEFAULTS.DATABASE_URL ?? "");
 
