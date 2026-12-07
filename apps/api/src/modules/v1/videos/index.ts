@@ -1,6 +1,7 @@
 import { videoInsights, videoTranscript } from "@server/ai/read";
 import { scheduleVideoAi } from "@server/ai/schedule";
 import { accessControl } from "@server/auth";
+import { canManage } from "@server/auth/principal";
 import { operation } from "@server/openapi/operation";
 import { Elysia } from "elysia";
 
@@ -41,6 +42,11 @@ const RERUN_REFUSALS = {
   no_audio: "The video has no audio track",
   running: "An AI run is already in progress",
 } as const;
+
+/** An upload its uploader started and never finished (they may discard it without a manager role). */
+function isOwnDraft(video: { status: string; uploaderId: string | null }, userId: string | null): boolean {
+  return video.status === "draft" && userId !== null && video.uploaderId === userId;
+}
 
 /** Default playback-token lifetime: one hour. */
 const DEFAULT_TOKEN_TTL_SECONDS = 60 * 60;
@@ -200,9 +206,13 @@ const videoItemController = new Elysia({
     {
       detail: operation("Videos", "Permanently delete a video", {
         description:
-          "Removes the video and every stored file. Cannot be undone. Needs an owner or admin role (API keys qualify).",
+          "Removes the video and every stored file. Cannot be undone. Needs an owner or admin role (API keys qualify); anyone may discard their own draft, an upload they started and never finished.",
       }),
-      requireManager: true,
+      beforeHandle: function requireManagerOrOwnDraft({ video, principal, status }) {
+        return canManage(principal.role) || isOwnDraft(video, principal.userId)
+          ? undefined
+          : status(403, { error: "This action requires an owner or admin role" });
+      },
       response: { 200: SuccessResponse, 403: ErrorResponse, 404: ErrorResponse },
     },
   )

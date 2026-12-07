@@ -64,6 +64,27 @@ describe("DELETE /api/v1/videos/:id/permanent", () => {
     expect(storage().objects.size).toBe(8);
   });
 
+  it("lets a member discard their own unfinished draft, nothing else", async () => {
+    const owner = await createSession({ role: "owner" });
+    const member = await createSession({ role: "member", orgId: owner.orgId });
+    const colleague = await createSession({ role: "member", orgId: owner.orgId });
+    const draft = await insertVideo(owner.orgId, { status: "draft", uploaderId: member.userId });
+    const othersDraft = await insertVideo(owner.orgId, { status: "draft", uploaderId: colleague.userId });
+    const processing = await insertVideo(owner.orgId, { status: "processing", uploaderId: member.userId });
+
+    for (const refused of [othersDraft, processing]) {
+      const { status } = await api.v1.videos({ id: refused.id }).permanent.delete(undefined, {
+        headers: member.headers,
+      });
+      expect(status).toBe(403);
+    }
+
+    const { status } = await api.v1.videos({ id: draft.id }).permanent.delete(undefined, { headers: member.headers });
+    expect(status).toBe(200);
+    const { status: gone } = await api.v1.videos({ id: draft.id }).get({ headers: owner.headers });
+    expect(gone).toBe(404);
+  });
+
   it("removes the video and every stored object (audio and captions included), leaving other videos alone", async () => {
     const session = await createSession({ role: "owner" });
     const doomed = await seedProcessedVideo(session.orgId);
