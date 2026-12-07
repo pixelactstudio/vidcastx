@@ -2,6 +2,7 @@ import { and, eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { member } from "@vidcastx/database/schema/auth-schema";
 
+import { authenticateApiKey, readApiKey } from "./api-key";
 import { auth } from "./server";
 
 /** Organization roles, lowest privilege first. */
@@ -14,9 +15,12 @@ export type OrgRole = (typeof ORG_ROLES)[number];
  * credential types (API keys in Phase 2) only need a new strategy below.
  */
 export interface Principal {
-  userId: string;
+  /** The signed-in user, or null when an API key makes the call. */
+  userId: string | null;
   orgId: string;
   role: OrgRole;
+  /** The API key making the call, or null for a browser session. */
+  apiKeyId: string | null;
 }
 
 export type PrincipalResult =
@@ -63,14 +67,32 @@ async function fromSession(headers: Headers): Promise<PrincipalResult | null> {
   const role = await findMemberRole(session.user.id, orgId);
   if (!role) return { ok: false, reason: "not_a_member" };
 
-  return { ok: true, principal: { userId: session.user.id, orgId, role } };
+  return { ok: true, principal: { userId: session.user.id, orgId, role, apiKeyId: null } };
+}
+
+/** The role an API key carries: full org access, like an admin. */
+export const API_KEY_ROLE: OrgRole = "admin";
+
+/**
+ * Strategy: `Authorization: Bearer vcx_…`. An API key acts for its
+ * organization with the admin role; it cannot manage API keys (see
+ * `requireSession`).
+ */
+async function fromApiKey(headers: Headers): Promise<PrincipalResult | null> {
+  const secret = readApiKey(headers);
+  if (!secret) return null;
+
+  const key = await authenticateApiKey(secret);
+  if (!key) return { ok: false, reason: "unauthenticated" };
+
+  return { ok: true, principal: { userId: null, orgId: key.orgId, role: API_KEY_ROLE, apiKeyId: key.id } };
 }
 
 /**
  * Credential strategies, tried in order. The first one that recognises the
  * request decides the outcome; `null` means "not my kind of credential".
  */
-const strategies: ((headers: Headers) => Promise<PrincipalResult | null>)[] = [fromSession];
+const strategies: ((headers: Headers) => Promise<PrincipalResult | null>)[] = [fromApiKey, fromSession];
 
 export async function resolvePrincipal(headers: Headers): Promise<PrincipalResult> {
   for (const strategy of strategies) {

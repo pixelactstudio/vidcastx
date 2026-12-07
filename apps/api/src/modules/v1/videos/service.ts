@@ -27,7 +27,7 @@ export const VideoService = {
    * the caller's organization.
    */
   async createDraft(
-    userId: string,
+    userId: string | null,
     orgId: string,
     data: {
       filename: string;

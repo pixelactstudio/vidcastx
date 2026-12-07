@@ -216,7 +216,7 @@ export const FolderService = {
 
   async create(
     orgId: string,
-    userId: string,
+    userId: string | null,
     input: {
       name: string;
       parentId?: string | null;

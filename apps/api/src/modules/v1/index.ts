@@ -1,5 +1,6 @@
 import { Elysia } from "elysia";
 
+import { apiKeyController } from "./api-keys";
 import { folderController } from "./folders";
 import { playbackController } from "./playback";
 import { videoController } from "./videos";
@@ -15,6 +16,7 @@ const v1Router = new Elysia({
 })
   .use(videoController)
   .use(folderController)
-  .use(playbackController);
+  .use(playbackController)
+  .use(apiKeyController);
 
 export default v1Router;
