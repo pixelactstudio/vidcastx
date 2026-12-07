@@ -1,0 +1,108 @@
+import { z } from "zod";
+
+import type { Chapter, TranscriptSegment, VideoInsights } from "./types";
+
+/** The model's reply did not match the requested JSON shape. */
+export class InsightsFormatError extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = "InsightsFormatError";
+  }
+}
+
+/**
+ * JSON Schema the model's reply must follow (structured outputs). Kept to
+ * the subset structured outputs accept: objects closed with
+ * `additionalProperties: false`, every property required.
+ */
+export const INSIGHTS_JSON_SCHEMA = {
+  type: "object",
+  properties: {
+    short_summary: { type: "string", description: "One sentence." },
+    summary: { type: "string", description: "One paragraph of 3 to 5 sentences." },
+    key_points: { type: "array", items: { type: "string" } },
+    topics: { type: "array", items: { type: "string" } },
+    chapters: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          start_seconds: { type: "number" },
+          title: { type: "string" },
+        },
+        required: ["start_seconds", "title"],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["short_summary", "summary", "key_points", "topics", "chapters"],
+  additionalProperties: false,
+} as const;
+
+const InsightsReply = z.object({
+  short_summary: z.string(),
+  summary: z.string(),
+  key_points: z.array(z.string()),
+  topics: z.array(z.string()),
+  chapters: z.array(z.object({ start_seconds: z.number(), title: z.string() })),
+});
+
+/**
+ * Chapters a player can use: whole seconds inside `[0, duration)`, sorted,
+ * one per start time, non-empty titles, the first one at 0.
+ */
+export function clampChapters(raw: { start: number; title: string }[], durationSeconds: number): Chapter[] {
+  const byStart = new Map<number, string>();
+  const sorted = raw
+    .map((c) => ({ start: Math.max(0, Math.round(c.start)), title: c.title.trim() }))
+    .filter((c) => c.title !== "" && c.start < durationSeconds)
+    .toSorted((a, b) => a.start - b.start);
+  for (const chapter of sorted) {
+    if (!byStart.has(chapter.start)) byStart.set(chapter.start, chapter.title);
+  }
+  const chapters = [...byStart].map(([start, title]) => ({ start, title }));
+  const first = chapters[0];
+  if (first) first.start = 0;
+  return chapters;
+}
+
+/** Validate the model's JSON reply and clamp its chapters to the video. */
+export function parseInsights(text: string, durationSeconds: number): VideoInsights {
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch (error) {
+    throw new InsightsFormatError("Insights reply is not JSON", { cause: error });
+  }
+  const parsed = InsightsReply.safeParse(json);
+  if (!parsed.success) throw new InsightsFormatError(`Insights reply has the wrong shape: ${parsed.error.message}`);
+
+  const reply = parsed.data;
+  return {
+    shortSummary: reply.short_summary.trim(),
+    summary: reply.summary.trim(),
+    keyPoints: reply.key_points.map((p) => p.trim()).filter(Boolean),
+    topics: reply.topics.map((p) => p.trim()).filter(Boolean),
+    chapters: clampChapters(
+      reply.chapters.map((c) => ({ start: c.start_seconds, title: c.title })),
+      durationSeconds,
+    ),
+  };
+}
+
+function timestamp(seconds: number): string {
+  const total = Math.floor(seconds);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const mmss = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  return h > 0 ? `${String(h)}:${mmss}` : mmss;
+}
+
+/** The transcript as `[mm:ss] text` lines, so the model can place chapters. */
+export function formatTranscriptForPrompt(segments: TranscriptSegment[]): string {
+  return segments
+    .filter((s) => s.text.trim())
+    .map((s) => `[${timestamp(s.start)}] ${s.text.trim()}`)
+    .join("\n");
+}
