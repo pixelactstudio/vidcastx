@@ -1,104 +1,128 @@
-# VidcastX V1 plan
+# VidcastX — closing plan (v1.0)
 
-Scope and the definition of done live in [`IDEA.md`](../IDEA.md). This file is the working plan: tick items as they land on `dev`, and add a short review under each finished phase.
+**Goal:** finish VidcastX as a complete, self-hostable video platform. Upload → transcode → secure playback → share/embed → AI insights, driven by a clean REST API and runnable anywhere with `docker compose up`.
 
-Each phase is a feature branch (`pnpm worktree:new feat/<name>`) merged into `dev` through a PR. Build test-first with the `tdd` skill.
+**Priority:** the API, the workers and the packages first, fully wired and tested. The UI is a basic, functional layer on top, to be redesigned later in Figma.
 
-## Phase 0 — Streamline the repo ✅
+**Decisions (2026-12-07)**
 
-- [x] Merge #82 (tests in CI, dependency refresh) with an MIT license instead of the proprietary notice
-- [x] Close superseded dependency PRs; turn off Dependabot security PRs against `main` (Renovate covers `dev`)
-- [x] Review #69 (libav transcoder): parked as draft, findings on the PR, good ideas carried into Phase 1
-- [x] Remove unused `packages/seo` and `packages/analytics`; pin `latest`-tag dependencies
-- [x] Fix git/agent hooks (migration path, new-worktree checkout, install guard)
-- [x] CI: typecheck, lint, format, test, build + CodeQL, PR title and dependency review, release-please
-- [x] `pnpm worktree:new` / `pnpm worktree:setup`
-- [x] Agent skills installed; `IDEA.md` rewritten around V1
-- [x] `apps/docs` (Fumadocs, offline)
-- [x] Lockfile refreshed within declared ranges: `pnpm audit` 59 → 2 moderate (vitest 3)
+- AI uses hosted APIs. Local models are optional, through an OpenAI-compatible base URL, and are not a v1 requirement.
+- Player: `hls.js` on a plain `<video>` element (small, no UI opinions).
+- UI: a fresh, basic UI. Nothing is reused from the current screens; only the `packages/ui` primitives stay.
+- No hosted demo. "Runs anywhere" is proven by a production compose file tested on a clean machine, plus a screencast for the portfolio.
 
-**Review:** `dev` and `main` synced through #82, #84, #85, #87 and #86; only draft #69 is open. `CI` is a required check on both branches.
+---
 
-**Follow-ups:**
+## What stays
 
-- [x] Allow GitHub Actions to create pull requests; release-please opened #90 (its CI runs need a one-click approval, see `release.yml`)
-- [x] Dependabot config removed; Renovate batches minor/patch into one weekly PR, majors wait for a dashboard tick
-- [ ] Install the Renovate app on the `pixelactstudio` org (it stayed on the personal account when the repo moved, so Renovate hasn't run since July)
-- [ ] Remove the Blacksmith app's access to this repo (it appends a Codesmith footer to every PR body; CI doesn't use Blacksmith runners)
-- [ ] Upgrade better-auth to 1.7 (held on `~1.6` plus a `@better-auth/core` override in `pnpm-workspace.yaml`; 1.7 changes the secondary-storage and plugin option types in `packages/auth`)
-- [ ] vitest 4 major (clears the last two audit advisories)
+- Monorepo, tooling, CI, Renovate, release-please, Husky
+- Packages: `auth`, `database`, `queue`, `storage`, `redis`, `m2m`, `ui` (primitives only)
+- API: `videos` and `folders` modules, multipart upload, internal token and status endpoints, fair dispatcher
+- Transcoder: CLI FFmpeg → HLS ladder, poster, hover preview
+- Auth: email/password, GitHub, Discord, organizations
+- `apps/docs` (Fumadocs)
+- Tables: auth (7), `video`, `asset`, `folder`, `webhook`, AI tables (`transcript`, `transcript_embedding`, `video_chapter`, `video_summary`, `ai_job`)
 
-## Phase 1 — Foundations (day 1)
+## What goes
 
-- [ ] Schema cleanup: drop AI, transcript, live, distribution, billing and unused analytics tables and enums; move `webhook` out of `live-schema`; migration generated via `pnpm db:migrate` (decide with the owner whether to squash into a fresh initial migration before launch)
-- [ ] Drop the pgvector extension and image (plain Postgres)
-- [ ] Transcoder hardening, test-first against generated clips:
-  - [ ] force 8-bit `yuv420p` output (10-bit sources currently produce High 10 H.264 that browsers can't decode)
-  - [ ] stereo AAC; clips with no audio track; rotated phone video
-  - [ ] idempotent retries (no duplicate `asset` rows), report `failed` only on the final attempt
-  - [ ] upload progress (`90 * Math.floor(uploaded / total)` sits at 0 until the end)
-  - [ ] preview asset type: output is WebM but stored as `preview_gif`
-  - [ ] graceful shutdown on SIGTERM
-  - [ ] align keyframes across renditions (fixed GOP, `-sc_threshold 0`) so players can switch rungs cleanly
-  - [ ] `-ac:${idx}` targets output stream N, not audio stream N (`-ac:a:${idx}`)
-  - [ ] sources below 480p are upscaled to the 480p floor
-  - [ ] `CONCURRENT_JOBS` is never read
-- [ ] Status machine: `uploaded` is never set (multipart complete jumps to `queued`)
-- [ ] `createbuckets` in docker-compose hard-codes the MinIO credentials; read them from the same env vars as the `minio` service
-- [ ] Integration test harness for the API against real Postgres/Redis/MinIO (docker compose services in CI)
+- [ ] Tables + schema files: live (`channel`, `stream`), distribution (`integration`, `distribution_log`), billing (6), analytics (11). Dropped in one migration.
+- [ ] All current `apps/app` routes and features (rebuilt in Phase 4)
+- [ ] API `users` stub module
+- [ ] Unused queue names (`VIDEO_THUMBNAIL`, `AI_METADATA`, `NOTIFICATIONS`, `transciptionQueue`)
+- [ ] API env importing the transcoder env (`HW_ENCODER`, `TRANSCODER_ID` in the API)
+- [ ] Stale `.env.example` entries (`NEXT_PUBLIC_*`, `packages/analytics`, `packages/seo`)
+- [ ] PR #69 (libav), after porting its good parts; 12 merged remote branches; local `feat/dashboard`
 
-## Phase 2 — Developer API (day 2)
+## What's new
 
-- [ ] API keys (Better Auth API-key plugin or own table) and an auth guard accepting key or session
-- [ ] Public video shape + status mapping (`waiting / processing / ready / errored`), `passthrough`
-- [ ] `POST /v1/videos` from URL (worker downloads the input)
-- [ ] `POST /v1/uploads` / `GET /v1/uploads/:id`
-- [ ] Real `DELETE` (rows + storage); remove the restore stub and the stub user routes
+Playback IDs and signed private-bucket playback, public watch/embed, API keys, webhooks, view counter, AI pipeline (captions, chapters, summary, semantic search), role checks, SMTP email, Dockerfiles + production compose, new basic UI.
 
-## Phase 3 — Playback (day 3)
+---
 
-- [ ] `playback_id` table, `public` / `signed` policies, endpoints
-- [ ] Signing keys + JWT playback tokens
-- [ ] `/stream/:playbackId.m3u8` with playlist rewriting to signed segment URLs; make the MinIO bucket private
-- [ ] Storyboard sprite + VTT in the transcoder; `/image/:playbackId/*` routes
+## Phase 0 — Clean up
 
-## Phase 4 — Player (day 4)
+- [ ] Merge security PRs: better-auth group (#108 + #109 + `renovate/better-auth` core bump together), #102 (fix docs types first), #101
+- [ ] Port from #69 into the CLI worker: `yuv420p` output, aligned GOP (`-g`/`-keyint_min`/`-sc_threshold 0`), `packages/queue/src/shutdown.ts`; then close #69
+- [ ] Delete the merged branches and local `feat/dashboard`
+- [ ] Migration dropping the cut tables; remove their schema files
+- [ ] Remove the `users` module, dead queue names; split API env from the transcoder env; clean `.env.example`
 
-- [ ] `packages/player`: web component + React wrapper (new deps: hls.js, maybe media-chrome — ask first)
-- [ ] Video page in the dashboard: player, pipeline status, playback IDs, embed snippet, outputs
-- [ ] Clicking a card opens the video (`FolderBrowser` never passes `onOpenVideo` to `MixedGrid`)
+## Phase 1 — Complete the core API + worker
 
-## Phase 5 — Webhooks (day 5)
+**Videos**
 
-- [ ] Endpoints + deliveries tables, HMAC signing, BullMQ delivery with backoff
-- [ ] Events from the status transitions
-- [ ] Dashboard: API keys, signing keys, webhooks with delivery log and retry
+- [ ] `GET /v1/videos/:id` returns assets + playback info (allowlist response, no `errorReason`/internal keys)
+- [ ] Real trash/restore/permanent delete; S3 cleanup of raw + processed + thumbnails + previews
+- [ ] Create accepts title, `folderId`, visibility; validate `folderId` belongs to the org
+- [ ] `complete` only from `draft`/upload state; verify the object exists (HEAD) before queueing
+- [ ] Sanitize file extension against an allowlist
 
-## Phase 6 — Dashboard cleanup (day 6)
+**Playback**
 
-- [ ] Remove placeholder routes (`analytics/reports`, `assets/*`, `billing/*`, `integrations/*`, `developers/docs`, `studio/index`, `studio/editor`, `team/roles`) and the fake notifications / hardcoded sidebar user
-- [ ] Merge the duplicate `VideoCard`s (`features/folders` and `features/videos`); wire card actions (rename, move, copy link, delete)
-- [ ] Overview page with checklist and real counts
-- [ ] Team members + invites; organization settings; drop the onboarding billing step
+- [ ] `playback_id` per video (public / signed policy)
+- [ ] `GET /v1/playback/:playbackId/*.m3u8`: API serves playlists and rewrites segment lines to short-lived presigned URLs
+- [ ] Private bucket by default in compose; remove anonymous bucket access
+- [ ] Signed playback tokens (JWT) for `signed` videos
 
-## Phase 7 — Analytics (day 7, stretch)
+**Worker**
 
-- [ ] Player beacon → view sessions; views, watch time, startup time, rebuffering, errors on the video page
+- [ ] Report `failed` only on the final attempt; keep the original error
+- [ ] Idempotent asset writes (unique `(video_id, type)` + upsert)
+- [ ] Stale-job reaper: reset videos stuck in `dispatched`/`processing` past a timeout
+- [ ] No upscaling below source height; respect rotation; use `CONCURRENT_JOBS`
+- [ ] Poster/preview offset clamps for clips < 3s; fix upload progress math
+- [ ] SIGTERM graceful shutdown
 
-## Phase 8 — Self-hosting (day 8)
+**Security + correctness**
 
-- [ ] Dockerfiles for api, transcoder (with ffmpeg) and app; one compose file for the whole stack with a seeded demo account
-- [ ] Publish images to GHCR from CI on release
-- [ ] End-to-end smoke test in CI: API key → upload → `video.ready` webhook → playlist fetch
+- [ ] Role checks: owner/admin for destructive ops; member read/upload
+- [ ] Folders: log + map errors, never return raw DB messages; org-scope the `videoCount` subquery
+- [ ] M2M: constant-time secret compare, rate limit not keyed on `X-Forwarded-For`, add `aud`/`iss`
+- [ ] Configurable `trustedOrigins` / CORS via env
 
-## Phase 9 — Docs and launch prep (days 9–10)
+**Tests**
 
-- [ ] Docs: quickstart, self-hosting, API reference, pipeline guides match shipped behaviour
-- [ ] README with demo GIF and screenshots
-- [ ] Bug bash with real-world files (phone, screen recordings, 4K, VFR, no-audio, `.mov` with PCM)
-- [ ] Walk the "V1 is done when" list in `IDEA.md`; tag v1.0.0 via release-please
+- [ ] Integration tests against a real DB for videos, folders, playback, dispatcher, internal
 
-## Open decisions
+## Phase 2 — Developer surface
 
-- Terraform (AWS) + Helm (Kubernetes) deployment kit: before or after launch?
-- Squash migrations before launch?
+- [ ] API keys (Better-Auth `apiKey` plugin): create/list/revoke; `/v1` accepts `Authorization: Bearer <key>` or a session
+- [ ] Webhooks: endpoints CRUD, HMAC-signed deliveries via a BullMQ queue with retries; events `video.ready`, `video.failed`, `video.deleted`, `video.ai.ready`
+- [ ] Public `GET /v1/playback/:playbackId` metadata for the watch/embed pages
+- [ ] View counter: `POST /v1/playback/:playbackId/view` (deduped per session), `views` on the video
+- [ ] OpenAPI spec published into `apps/docs` as the API reference
+
+## Phase 3 — AI
+
+- [ ] `ai` queue + worker step after `ready`: extract audio (FFmpeg) → transcribe (hosted STT) → store `transcript`
+- [ ] WebVTT captions as an asset + HLS subtitle track
+- [ ] Chapters + summary via Claude (model configurable by env) → `video_chapter`, `video_summary`
+- [ ] Embeddings (hosted) → `transcript_embedding` + HNSW index
+- [ ] `GET /v1/search?q=` semantic search across the org's library (jumps to timestamps)
+- [ ] `ai_job` tracking (status, tokens, cost); per-video re-run endpoint
+- [ ] Provider adapter interface; optional OpenAI-compatible base URL for local models
+- [ ] AI is off when no keys are set; the core pipeline never depends on it
+
+## Phase 4 — Basic UI (fresh)
+
+- [ ] Delete the current routes/features; new minimal screens on `packages/ui` primitives
+- [ ] Auth (sign in/up, verify email), org create/switch
+- [ ] Library: folders + videos grid, upload with progress
+- [ ] Video page: hls.js player + captions, status, chapters, summary, transcript, settings, trash
+- [ ] Search page
+- [ ] Developer: API keys, webhooks (endpoints + delivery log)
+- [ ] Members: invite, roles
+- [ ] Public watch page `/v/:playbackId` + embed `/embed/:playbackId`
+
+## Phase 5 — Self-host + release
+
+- [ ] Dockerfiles: api (bun binary), app (TanStack Start node server), worker (Node + FFmpeg)
+- [ ] Fix the worker production build (bundle workspace packages)
+- [ ] `docker-compose.prod.yml`: api, app, worker, Postgres+pgvector, Redis, MinIO, migrations job; env-driven credentials
+- [ ] SMTP email (verification, invites, reset), or verification off by env
+- [ ] Healthchecks (`/health` on api/worker)
+- [ ] Verify on a clean Linux machine from README steps only
+- [ ] Docs: self-hosting, configuration, API reference, webhooks, AI setup
+- [ ] README with screenshots + screencast; tag v1.0 via release-please
+
+**Done when:** a fresh machine runs `docker compose -f docker-compose.prod.yml up`, a user signs up, uploads, watches, shares, gets captions/chapters/summary, searches, and a developer does the same through the API with a key and receives webhooks.
