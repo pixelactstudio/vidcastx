@@ -12,6 +12,7 @@ import { redis } from "@vidcastx/redis";
 import { downloadToPath, uploadFile } from "@vidcastx/storage";
 
 import { notifyApiStatus } from "./api";
+import { reportFailure } from "./failure";
 import { generateHoverPreview, generatePoster, runFFmpegTranscode, thumbnailOffsetSeconds } from "./ffmpeg";
 import { downloadProgress, transcodeProgress, uploadProgress } from "./progress";
 
@@ -110,7 +111,8 @@ const transcoderWorker = new Worker<TranscodeJobData>(
       const message = error instanceof Error ? error.message : String(error);
       console.error(`\n[Job ${job.id}] Failed:`, message);
 
-      await notifyApiStatus(videoId, "failed", { errorReason: message });
+      // Only the final attempt marks the video failed; earlier ones leave it `processing` for the retry.
+      await reportFailure(job, error, (errorReason) => notifyApiStatus(videoId, "failed", { errorReason }));
 
       throw error;
     } finally {
