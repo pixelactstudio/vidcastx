@@ -1,0 +1,262 @@
+# VidcastX, self-hosted. Everything runs from this one file:
+#
+#   cp prod.env.example prod.env        # then fill in the secrets (see the comments in it)
+#   docker compose -f docker-compose.prod.yml --env-file prod.env up -d --build
+#
+# Published ports: the web app, the API and MinIO (browsers upload parts and load video
+# segments straight from the bucket via presigned URLs). The MinIO console stays on 127.0.0.1.
+# Postgres, Redis and the worker are only reachable inside the compose network.
+#
+# Start order: postgres/redis healthy -> migrate + bucket init finish -> api healthy -> app + worker.
+
+name: vidcastx
+
+x-api-build: &api-build
+  context: .
+  dockerfile: apps/api/Dockerfile
+
+x-restart: &restart
+  restart: unless-stopped
+
+x-api-env: &api-env
+  NODE_ENV: production
+  PORT: "4001"
+  DATABASE_URL: postgresql://${POSTGRES_USER:-vidcastx}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-vidcastx}
+
+services:
+  # ----------------------------------------------------------------------------------------
+  # Data stores
+  # ----------------------------------------------------------------------------------------
+  postgres:
+    <<: *restart
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-vidcastx}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-vidcastx}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    <<: *restart
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD}"]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  minio:
+    <<: *restart
+    # Docker Hub no longer serves minio/minio; this image is distroless (no shell, no curl).
+    image: cgr.dev/chainguard/minio:latest
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-vidcastx}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
+    volumes:
+      - minio_data:/data
+    ports:
+      - "${MINIO_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
+
+  # One-shot: creates the bucket. It stays private: playback goes through the API, which hands
+  # out short-lived presigned URLs. The client image has no shell, so `mc` runs directly and
+  # reads its alias from MC_HOST_<alias>.
+  minio-init:
+    image: cgr.dev/chainguard/minio-client:latest
+    depends_on:
+      - minio
+    environment:
+      MC_HOST_vidcastx: http://${MINIO_ROOT_USER:-vidcastx}:${MINIO_ROOT_PASSWORD}@minio:9000
+    command: ["mb", "--ignore-existing", "vidcastx/${S3_BUCKET_NAME:-vidcastx}"]
+    restart: on-failure
+
+  # ----------------------------------------------------------------------------------------
+  # VidcastX
+  # ----------------------------------------------------------------------------------------
+
+  # One-shot: applies pending database migrations, then exits. The API waits for it.
+  migrate:
+    image: vidcastx/api:${VIDCASTX_TAG:-local}
+    build: *api-build
+    command: ["/app/migrate"]
+    environment: *api-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    <<: *restart
+    image: vidcastx/api:${VIDCASTX_TAG:-local}
+    build: *api-build
+    environment:
+      <<: *api-env
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      # Storage. The API talks to the bucket on the internal address; presigned URLs handed to
+      # browsers are signed for S3_PUBLIC_ENDPOINT, the address browsers reach MinIO at.
+      S3_ENDPOINT: http://minio:9000
+      S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:?set S3_PUBLIC_ENDPOINT}
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-vidcastx}
+      S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
+      S3_BUCKET_NAME: ${S3_BUCKET_NAME:-vidcastx}
+      S3_FORCE_PATH_STYLE: "true"
+      # Public addresses
+      API_PUBLIC_URL: ${API_PUBLIC_URL:?set API_PUBLIC_URL}
+      BETTER_AUTH_URL: ${API_PUBLIC_URL}
+      TRUSTED_ORIGINS: ${APP_URL:?set APP_URL}
+      # Secrets
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}
+      PLAYBACK_SIGNING_SECRET: ${PLAYBACK_SIGNING_SECRET:?set PLAYBACK_SIGNING_SECRET}
+      TRANSCODER_SECRET: ${TRANSCODER_SECRET:?set TRANSCODER_SECRET}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      WEBHOOKS_ALLOW_PRIVATE_URLS: ${WEBHOOKS_ALLOW_PRIVATE_URLS:-false}
+      # Email (all optional; empty SMTP_HOST means emails are only logged and sign-up needs no verification)
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      EMAIL_VERIFICATION_REQUIRED: ${EMAIL_VERIFICATION_REQUIRED:-}
+      # Social sign-in (optional: a provider is on only when both its id and secret are set)
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
+      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}
+      # AI features (optional: leave empty and AI stays off)
+      AI_STT_BASE_URL: ${AI_STT_BASE_URL:-}
+      AI_STT_API_KEY: ${AI_STT_API_KEY:-}
+      AI_STT_MODEL: ${AI_STT_MODEL:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AI_LLM_MODEL: ${AI_LLM_MODEL:-}
+      AI_EMBEDDINGS_BASE_URL: ${AI_EMBEDDINGS_BASE_URL:-}
+      AI_EMBEDDINGS_API_KEY: ${AI_EMBEDDINGS_API_KEY:-}
+      AI_EMBEDDINGS_MODEL: ${AI_EMBEDDINGS_MODEL:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      minio-init:
+        condition: service_completed_successfully
+    ports:
+      - "${API_PORT:-4001}:4001"
+    healthcheck:
+      # The image has bash but no curl: speak HTTP over /dev/tcp. /ready checks Postgres and Redis.
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/4001 &&
+          printf 'GET /ready HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 &&
+          head -n1 <&3 | grep -q ' 200 '
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  app:
+    <<: *restart
+    image: vidcastx/app:${VIDCASTX_TAG:-local}
+    build:
+      context: .
+      dockerfile: apps/app/Dockerfile
+      # Inlined into the browser bundle at build time: change them and rebuild (`up --build`).
+      args:
+        VITE_APP_URL: ${APP_URL}
+        VITE_API_URL: ${API_PUBLIC_URL}
+        VITE_DOCS_URL: ${DOCS_URL:-}
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+      # Server-side rendering calls the API on the internal address.
+      API_URL: http://api:4001
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-4000}:4000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4000/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 5s
+
+  worker:
+    <<: *restart
+    image: vidcastx/transcoder:${VIDCASTX_TAG:-local}
+    build:
+      context: .
+      dockerfile: workers/transcoder/Dockerfile
+    environment:
+      NODE_ENV: production
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      S3_ENDPOINT: http://minio:9000
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-vidcastx}
+      S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
+      S3_BUCKET_NAME: ${S3_BUCKET_NAME:-vidcastx}
+      S3_FORCE_PATH_STYLE: "true"
+      API_URL: http://api:4001
+      TRANSCODER_SECRET: ${TRANSCODER_SECRET}
+      # The only client ID the API accepts (apps/api/src/modules/internal); the secret is TRANSCODER_SECRET.
+      TRANSCODER_ID: worker-transcoder
+      HW_ENCODER: ${HW_ENCODER:-libx264}
+      CONCURRENT_JOBS: ${CONCURRENT_JOBS:-2}
+      SHUTDOWN_GRACE_SECONDS: ${SHUTDOWN_GRACE_SECONDS:-30}
+      HEALTH_PORT: "4100"
+    depends_on:
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    # Transcodes work in the temp dir; a volume keeps large videos off the container layer.
+    volumes:
+      - transcoder_tmp:/tmp
+    stop_grace_period: 60s
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4100/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 5s
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:
+  transcoder_tmp:
