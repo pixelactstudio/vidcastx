@@ -14,6 +14,17 @@ export const env = createEnv({
     JWT_SECRET: z.string(),
     // Shared secret the transcoder worker uses to authenticate against /internal.
     TRANSCODER_SECRET: z.string(),
+    // Comma-separated browser origins allowed to call the API with
+    // credentials (CORS) and to start/finish auth flows (Better-Auth).
+    TRUSTED_ORIGINS: z
+      .string()
+      .transform((value) =>
+        value
+          .split(",")
+          .map((origin) => origin.trim())
+          .filter(Boolean),
+      )
+      .pipe(z.array(z.url()).min(1)),
   },
 
   shared: {

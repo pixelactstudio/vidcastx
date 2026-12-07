@@ -12,12 +12,7 @@ import { apiRouter } from "./router";
 export const app = new Elysia({ name: "api-app" })
   .use(
     cors({
-      origin: ({ headers }) => {
-        const origin = headers.get("origin");
-        if (!origin) return true;
-        if (env.NODE_ENV !== "production") return true;
-        return ["https://vidcastx.daymlabs.com"].includes(origin);
-      },
+      origin: env.TRUSTED_ORIGINS,
       methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"],
       allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
       credentials: true,
