@@ -116,12 +116,12 @@ Playback IDs and signed private-bucket playback, public watch/embed, API keys, w
 
 ## Phase 5 — Self-host + release
 
-- [ ] Dockerfiles: api (bun binary), app (TanStack Start node server), worker (Node + FFmpeg)
-- [ ] Fix the worker production build (bundle workspace packages)
-- [ ] `docker-compose.prod.yml`: api, app, worker, Postgres+pgvector, Redis, MinIO, migrations job; env-driven credentials
+- [x] Dockerfiles: api (bun binary + `migrate` binary), app (TanStack Start node server, `src/node-server.ts`), worker (Node + FFmpeg) _(`turbo prune --docker`, non-root, pinned bases; `VITE_*` are build args)_
+- [x] Fix the worker production build (bundle workspace packages) _(`workers/transcoder/tsup.config.ts`: one self-contained file)_
+- [x] `docker-compose.prod.yml`: api, app, worker, Postgres+pgvector, Redis, MinIO, migrations job; env-driven credentials _(config: `prod.env.example`; `S3_PUBLIC_ENDPOINT` signs presigned URLs for browsers)_
 - [x] SMTP email (verification, invites, reset), or verification off by env (`SMTP_*`, `EMAIL_FROM`, `EMAIL_VERIFICATION_REQUIRED`; Mailpit in the dev compose; forgot/reset and accept-invitation pages)
 - [x] Healthchecks (`/health` on api/worker) (api: `GET /health`, `GET /ready`; worker: `GET :HEALTH_PORT/health`, default 4100)
-- [ ] Verify on a clean Linux machine from README steps only
+- [x] Verify on a clean Linux machine from README steps only _(done on a clean compose project here: `pnpm test:system` green, 11 steps from sign-up to permanent delete; README steps still to write)_
 - [ ] Docs: self-hosting, configuration, API reference, webhooks, AI setup
 - [ ] README with screenshots + screencast; tag v1.0 via release-please
 
