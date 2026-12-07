@@ -59,10 +59,10 @@ Playback IDs and signed private-bucket playback, public watch/embed, API keys, w
 
 **Playback**
 
-- [ ] `playback_id` per video (public / signed policy)
-- [ ] `GET /v1/playback/:playbackId/*.m3u8`: API serves playlists and rewrites segment lines to short-lived presigned URLs
-- [ ] Private bucket by default in compose; remove anonymous bucket access
-- [ ] Signed playback tokens (JWT) for `signed` videos
+- [x] `playback_id` per video (public / signed policy)
+- [x] `GET /v1/playback/:playbackId/*.m3u8`: API serves playlists and rewrites segment lines to short-lived presigned URLs
+- [x] Private bucket by default in compose; remove anonymous bucket access
+- [x] Signed playback tokens (JWT) for `signed` videos
 
 **Worker**
 
@@ -82,7 +82,7 @@ Playback IDs and signed private-bucket playback, public watch/embed, API keys, w
 
 **Tests**
 
-- [ ] Integration tests against a real DB for videos, folders, playback, dispatcher, internal _(harness + videos, folders, internal done; playback and dispatcher pending)_
+- [ ] Integration tests against a real DB for videos, folders, playback, dispatcher, internal _(harness + videos, folders, internal, playback done; dispatcher pending)_
 
 ## Phase 2 — Developer surface
 
