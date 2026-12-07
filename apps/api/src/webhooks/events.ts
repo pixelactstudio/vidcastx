@@ -9,7 +9,7 @@ export interface WebhookEventData {
   "video.failed": PublicVideo;
   "video.trashed": PublicVideo;
   "video.deleted": PublicVideo;
-  /** Phase 3: transcript, captions, chapters and summary are ready. Not emitted yet. */
+  /** Every AI stage of a run (transcript, captions, chapters, summary, search index) completed. */
   "video.ai.ready": PublicVideo;
   /** Sent on demand from `POST /v1/webhooks/:id/test`, ignoring the endpoint's filter. */
   "webhook.test": { message: string };

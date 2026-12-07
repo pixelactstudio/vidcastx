@@ -1,3 +1,4 @@
+import type { Worker } from "@vidcastx/queue";
 import { logger } from "@bogeychan/elysia-logger";
 import { fromTypes, openapi } from "@elysiajs/openapi";
 import { opentelemetry } from "@elysiajs/opentelemetry";
@@ -6,6 +7,8 @@ import { Elysia } from "elysia";
 
 import { registerWorkerShutdown } from "@vidcastx/queue/shutdown";
 
+import { aiCapabilities, aiConfig } from "./ai/config";
+import { createAiWorker } from "./ai/worker";
 import { app } from "./app";
 import { env } from "./env";
 import { dispatcherCronPlugin } from "./modules/internal/cron";
@@ -23,6 +26,20 @@ const server = new Elysia({ name: "api-server" })
 
 console.warn(`🦊 API server is running at ${server.server?.hostname}:${server.server?.port}`);
 
-// Webhook deliveries run in-process; on SIGTERM in-flight POSTs (10s timeout) finish first.
-const webhookWorker = createWebhookWorker();
-registerWorkerShutdown(webhookWorker, { label: "webhooks", graceMs: 15_000 });
+// Webhook deliveries (and AI runs, when configured) are processed in-process.
+const workers: Pick<Worker, "close">[] = [createWebhookWorker()];
+if (env.AI_WORKER_ENABLED && aiCapabilities(aiConfig()).transcription) {
+  workers.push(createAiWorker());
+  console.warn("[ai] AI worker started");
+}
+
+// On SIGTERM every worker drains together: in-flight webhook POSTs (10s timeout) and AI stages finish first.
+registerWorkerShutdown(
+  {
+    name: "api-workers",
+    async close(force) {
+      await Promise.all(workers.map(async (worker) => worker.close(force)));
+    },
+  },
+  { label: "workers", graceMs: 60_000 },
+);
