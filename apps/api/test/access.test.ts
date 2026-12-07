@@ -4,7 +4,7 @@ import { describe, expect, it } from "bun:test";
 
 import { and, eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
-import { member, user } from "@vidcastx/database/schema/auth-schema";
+import { member, organization, user } from "@vidcastx/database/schema/auth-schema";
 
 import { api, useTestApp } from "./helpers/app";
 import { createSession } from "./helpers/auth";
@@ -27,6 +27,28 @@ describe("v1 principal resolution", () => {
 
     const { status } = await api.v1.videos.get({ query: {}, headers: session.headers });
     expect(status).toBe(401);
+  });
+
+  it("answers 403 for a session whose active organization has been soft-deleted", async () => {
+    const session = await createSession();
+    await db.update(organization).set({ deletedAt: new Date() }).where(eq(organization.id, session.orgId));
+
+    const { status } = await api.v1.videos.get({ query: {}, headers: session.headers });
+    expect(status).toBe(403);
+  });
+
+  it("answers 403 for an API key of a soft-deleted organization", async () => {
+    const session = await createSession();
+    const { data } = await api.v1["api-keys"].post({ name: "CI" }, { headers: session.headers });
+    const secret = data?.secret ?? "";
+    const headers = { authorization: `Bearer ${secret}` };
+    const { status: before } = await api.v1.videos.get({ query: {}, headers });
+    expect(before).toBe(200);
+
+    await db.update(organization).set({ deletedAt: new Date() }).where(eq(organization.id, session.orgId));
+
+    const { status } = await api.v1.videos.get({ query: {}, headers });
+    expect(status).toBe(403);
   });
 
   it("ends every session of a user who requests account deletion, at once", async () => {

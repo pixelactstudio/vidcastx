@@ -9,7 +9,8 @@ export type { OrgRole, Principal } from "./principal";
  * Access control for /v1.
  *
  * - `principal: true` resolves `{ userId, orgId, role }` for the caller, or
- *   answers 401 (no credentials), 400 (no active org) or 403 (not a member).
+ *   answers 401 (no credentials, or the user is deleted), 400 (no active org) or
+ *   403 (not a member, or the organization is deleted).
  * - `requireManager: true` additionally requires an owner or admin role.
  *   Use it on destructive routes. API keys carry the admin role.
  * - `requireSession: true` additionally rejects API keys (a key must not
@@ -45,6 +46,9 @@ export const accessControl = new Elysia({ name: "access-control" })
         }
         case "not_a_member": {
           return status(403, { error: "You are not a member of this organization" });
+        }
+        case "org_deleted": {
+          return status(403, { error: "This organization has been deleted" });
         }
       }
     },

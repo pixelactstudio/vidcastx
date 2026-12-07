@@ -9,6 +9,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
+import { organization } from "@vidcastx/database/schema/auth-schema";
 import { webhookDeliveries, webhooks } from "@vidcastx/database/schema/webhook-schema";
 import { generateId } from "@vidcastx/database/utils/id";
 import { Queue, QueueEvents } from "@vidcastx/queue";
@@ -166,6 +167,15 @@ describe("attemptDelivery", () => {
     expect(await attemptDelivery(deliveryId, { attempt: 1, maxAttempts: 8 })).toBe("failed");
     expect(received).toHaveLength(0);
     expect((await deliveryRow(deliveryId)).lastError).toContain("disabled");
+  });
+
+  it("gives up on a delivery whose organization was soft-deleted after it was queued", async () => {
+    const { endpoint, deliveryId } = await pendingDelivery();
+    await db.update(organization).set({ deletedAt: new Date() }).where(eq(organization.id, endpoint.orgId));
+
+    expect(await attemptDelivery(deliveryId, { attempt: 1, maxAttempts: 8 })).toBe("failed");
+    expect(received).toHaveLength(0);
+    expect((await deliveryRow(deliveryId)).lastError).toContain("Organization was deleted");
   });
 
   it("skips deliveries that no longer exist or are already settled", async () => {

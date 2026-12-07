@@ -1,5 +1,6 @@
-import { and, eq, inArray, sql } from "@vidcastx/database";
+import { and, eq, inArray, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
+import { organization } from "@vidcastx/database/schema/auth-schema";
 import { webhookDeliveries, webhooks } from "@vidcastx/database/schema/webhook-schema";
 import { generateId } from "@vidcastx/database/utils/id";
 import { webhookDeliveryQueue } from "@vidcastx/queue";
@@ -63,9 +64,12 @@ export async function emitEvent<T extends WebhookEventType>(
   const endpoints = await db
     .select({ id: webhooks.id })
     .from(webhooks)
+    .innerJoin(organization, eq(organization.id, webhooks.orgId))
     .where(
       and(
         eq(webhooks.orgId, orgId),
+        // A soft-deleted organization is gone as far as its integrations are concerned.
+        isNull(organization.deletedAt),
         eq(webhooks.enabled, true),
         sql`(cardinality(${webhooks.events}) = 0 OR ${type} = ANY(${webhooks.events}))`,
       ),

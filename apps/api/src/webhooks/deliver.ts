@@ -1,5 +1,6 @@
 import { eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
+import { organization } from "@vidcastx/database/schema/auth-schema";
 import { webhookDeliveries } from "@vidcastx/database/schema/webhook-schema";
 import { webhookRetryDelayMs } from "@vidcastx/queue/webhooks";
 
@@ -72,12 +73,19 @@ async function recordGiveUp(id: string, attempt: number, error: string): Promise
 export async function attemptDelivery(deliveryId: string, context: AttemptContext): Promise<AttemptOutcome> {
   const delivery = await db.query.webhookDeliveries.findFirst({
     where: eq(webhookDeliveries.id, deliveryId),
-    with: { endpoint: { columns: { url: true, secret: true, enabled: true } } },
+    with: { endpoint: { columns: { orgId: true, url: true, secret: true, enabled: true } } },
   });
   if (delivery?.status !== "pending") return "skipped";
 
   const { endpoint } = delivery;
   if (!endpoint.enabled) return recordGiveUp(deliveryId, delivery.attemptCount, "Endpoint is disabled");
+
+  // Events queued before the organization was deleted must not leave the building afterwards.
+  const [org] = await db
+    .select({ deletedAt: organization.deletedAt })
+    .from(organization)
+    .where(eq(organization.id, endpoint.orgId));
+  if (!org || org.deletedAt) return recordGiveUp(deliveryId, delivery.attemptCount, "Organization was deleted");
 
   const urlCheck = await checkWebhookUrl(endpoint.url, { allowPrivate: webhookSettings.allowPrivateUrls });
   if (!urlCheck.ok) return recordGiveUp(deliveryId, context.attempt, urlCheck.error);
