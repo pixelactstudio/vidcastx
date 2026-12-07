@@ -7,7 +7,10 @@ export const env = createEnv({
     API_URL: z.string(),
     TRANSCODER_ID: z.string(),
     HW_ENCODER: z.string(),
-    CONCURRENT_JOBS: z.coerce.number().default(2),
+    // Transcodes run in parallel on this worker.
+    CONCURRENT_JOBS: z.coerce.number().int().min(1).default(2),
+    // How long SIGTERM waits for in-flight transcodes before exiting.
+    SHUTDOWN_GRACE_SECONDS: z.coerce.number().int().min(0).default(30),
   },
 
   shared: {

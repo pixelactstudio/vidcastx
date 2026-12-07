@@ -12,6 +12,7 @@ import { redis } from "@vidcastx/redis";
 import { downloadToPath, uploadFile } from "@vidcastx/storage";
 
 import { notifyApiStatus } from "./api";
+import { env } from "./env";
 import { reportFailure } from "./failure";
 import { generateHoverPreview, generatePoster, runFFmpegTranscode, thumbnailOffsetSeconds } from "./ffmpeg";
 import { downloadProgress, transcodeProgress, uploadProgress } from "./progress";
@@ -108,8 +109,7 @@ const transcoderWorker = new Worker<TranscodeJobData>(
       await job.updateProgress(100);
       return { status: "success", playbackUrl: masterPlaylistKey };
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
-      console.error(`\n[Job ${job.id}] Failed:`, message);
+      console.error(`\n[Job ${job.id}] Failed:`, error);
 
       // Only the final attempt marks the video failed; earlier ones leave it `processing` for the retry.
       await reportFailure(job, error, (errorReason) => notifyApiStatus(videoId, "failed", { errorReason }));
@@ -124,7 +124,7 @@ const transcoderWorker = new Worker<TranscodeJobData>(
   },
   {
     connection: redis,
-    concurrency: 1,
+    concurrency: env.CONCURRENT_JOBS,
   },
 );
 
@@ -136,4 +136,4 @@ transcoderWorker.on("completed", (job) => {
   console.log(`Job ${job.id} has completed successfully!`);
 });
 
-registerWorkerShutdown(transcoderWorker, "transcoder");
+registerWorkerShutdown(transcoderWorker, { label: "transcoder", graceMs: env.SHUTDOWN_GRACE_SECONDS * 1000 });
