@@ -1,4 +1,4 @@
-import { betterAuth } from "@server/auth";
+import { accessControl } from "@server/auth";
 import { Elysia } from "elysia";
 
 import {
@@ -17,16 +17,10 @@ const folderItemController = new Elysia({
   prefix: "/:id",
   name: "folder-item-controller",
 })
-  .use(betterAuth)
-  .guard({ auth: true, params: FolderIdParam })
-  .resolve(({ session, status }) => {
-    if (!session.activeOrganizationId) {
-      return status(400, { error: "No active organization. Please select an organization first." });
-    }
-    return { orgId: session.activeOrganizationId };
-  })
-  .resolve(async ({ params, orgId, status }) => {
-    const folder = await FolderService.getByIdIfOwner(params.id, orgId);
+  .use(accessControl)
+  .guard({ principal: true, params: FolderIdParam })
+  .resolve(async ({ params, principal, status }) => {
+    const folder = await FolderService.getByIdIfOwner(params.id, principal.orgId);
     if (!folder) return status(404, { error: "Folder not found" });
     return { folder };
   })
@@ -37,9 +31,9 @@ const folderItemController = new Elysia({
 
   .patch(
     "/",
-    async ({ folder, body, orgId, status }) => {
+    async ({ folder, body, principal, status }) => {
       try {
-        const updated = await FolderService.update(folder.id, orgId, body);
+        const updated = await FolderService.update(folder.id, principal.orgId, body);
         if (!updated) return status(404, { error: "Folder not found" });
         return updated;
       } catch (error) {
@@ -55,13 +49,14 @@ const folderItemController = new Elysia({
 
   .delete(
     "/",
-    async ({ folder, orgId, status }) => {
-      const ok = await FolderService.delete(folder.id, orgId);
+    async ({ folder, principal, status }) => {
+      const ok = await FolderService.delete(folder.id, principal.orgId);
       if (!ok) return status(404, { error: "Folder not found" });
       return { status: "deleted" as const, folderId: folder.id };
     },
     {
-      response: { 200: DeleteResponse, 404: ErrorResponse },
+      requireManager: true,
+      response: { 200: DeleteResponse, 403: ErrorResponse, 404: ErrorResponse },
     },
   );
 
@@ -69,20 +64,14 @@ export const folderController = new Elysia({
   prefix: "/folders",
   name: "folder-controller",
 })
-  .use(betterAuth)
-  .guard({ auth: true })
-  .resolve(({ session, status }) => {
-    if (!session.activeOrganizationId) {
-      return status(400, { error: "No active organization. Please select an organization first." });
-    }
-    return { orgId: session.activeOrganizationId };
-  })
+  .use(accessControl)
+  .guard({ principal: true })
 
   .get(
     "/browse",
-    async ({ query, orgId }) => {
+    async ({ query, principal }) => {
       const parentId = query.parentId ?? null;
-      return await FolderService.browse(orgId, parentId);
+      return await FolderService.browse(principal.orgId, parentId);
     },
     {
       query: BrowseQuery,
@@ -92,9 +81,9 @@ export const folderController = new Elysia({
 
   .post(
     "/",
-    async ({ body, user, orgId, status }) => {
+    async ({ body, principal, status }) => {
       try {
-        return await FolderService.create(orgId, user.id, body);
+        return await FolderService.create(principal.orgId, principal.userId, body);
       } catch (error) {
         const message = error instanceof Error ? error.message : "Failed to create folder";
         return status(400, { error: message });

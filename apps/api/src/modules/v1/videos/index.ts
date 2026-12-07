@@ -1,4 +1,4 @@
-import { betterAuth } from "@server/auth";
+import { accessControl } from "@server/auth";
 import { Elysia } from "elysia";
 
 import {
@@ -32,20 +32,11 @@ const videoItemController = new Elysia({
   prefix: "/:id",
   name: "video-item-controller",
 })
-  .use(betterAuth)
-  .guard({ auth: true, params: VideoIdParam })
-  // Re-derive orgId from session (same logic as videoController)
-  .resolve(({ session, status }) => {
-    if (!session.activeOrganizationId) {
-      return status(400, {
-        error: "No active organization. Please select an organization first.",
-      });
-    }
-    return { orgId: session.activeOrganizationId };
-  })
+  .use(accessControl)
+  .guard({ principal: true, params: VideoIdParam })
   // Video ownership middleware at the top level — injects video into context
-  .resolve(async ({ params, orgId, status }) => {
-    const video = await VideoService.getVideoIfOwner(params.id, orgId);
+  .resolve(async ({ params, principal, status }) => {
+    const video = await VideoService.getVideoIfOwner(params.id, principal.orgId);
     if (!video) return status(404, { error: "Video not found" });
     return { video };
   })
@@ -58,8 +49,8 @@ const videoItemController = new Elysia({
   // Update metadata
   .patch(
     "/",
-    async ({ video, body, orgId }) => {
-      await VideoService.updateMetadata(video.id, orgId, body);
+    async ({ video, body, principal }) => {
+      await VideoService.updateMetadata(video.id, principal.orgId, body);
       return { status: "updated", videoId: video.id };
     },
     {
@@ -76,7 +67,8 @@ const videoItemController = new Elysia({
       videoId: video.id,
     }),
     {
-      response: { 200: SuccessResponse, 404: ErrorResponse },
+      requireManager: true,
+      response: { 200: SuccessResponse, 403: ErrorResponse, 404: ErrorResponse },
     },
   )
 
@@ -168,25 +160,16 @@ export const videoController = new Elysia({
   prefix: "/videos",
   name: "video-controller",
 })
-  .use(betterAuth)
-  .guard({ auth: true })
-  // Inject orgId — all video routes require an active organization
-  .resolve(({ session, status }) => {
-    if (!session.activeOrganizationId) {
-      return status(400, {
-        error: "No active organization. Please select an organization first.",
-      });
-    }
-    return { orgId: session.activeOrganizationId };
-  })
+  .use(accessControl)
+  .guard({ principal: true })
 
   // List videos (paginated)
   .get(
     "/",
-    async ({ query, orgId }) => {
+    async ({ query, principal }) => {
       const page = query.page ?? 1;
       const limit = query.limit ?? 10;
-      const { videos, total } = await VideoService.listByOrg(orgId, page, limit);
+      const { videos, total } = await VideoService.listByOrg(principal.orgId, page, limit);
       return { page, limit, total, videos };
     },
     {
@@ -198,8 +181,8 @@ export const videoController = new Elysia({
   // Create draft video
   .post(
     "/",
-    async ({ body, user, orgId, status }) => {
-      const video = await VideoService.createDraft(user.id, orgId, body);
+    async ({ body, principal, status }) => {
+      const video = await VideoService.createDraft(principal.userId, principal.orgId, body);
       if (!video) return status(500, { error: "Failed to create video" });
       return { status: "created", data: video };
     },
