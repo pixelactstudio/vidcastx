@@ -178,15 +178,13 @@ Leave all of these empty and AI stays off. See [AI setup](/docs/configuration/ai
 | -------------- | ------- | --------------------------------------------------------------------------------------------- |
 | `VIDCASTX_TAG` | `local` | Tag of the `vidcastx/api`, `vidcastx/app` and `vidcastx/transcoder` images the build creates. |
 
-### Settings that prod.env does not pass through
+### Job reaper and AI worker
 
-The API reads a few more variables that the compose file does not forward, because the defaults suit most installs. To change one, add it to the `api` service's `environment` in `docker-compose.prod.yml`:
-
-| Variable                    | Default | Notes                                                                                                        |
-| --------------------------- | ------- | ------------------------------------------------------------------------------------------------------------ |
-| `STALE_JOB_TIMEOUT_MINUTES` | `180`   | A video stuck in `dispatched` or `processing` this long is put back in the queue (the worker probably died). |
-| `STALE_JOB_MAX_REQUEUES`    | `2`     | How many times that happens before the video is marked `failed`.                                             |
-| `AI_WORKER_ENABLED`         | `true`  | Run the AI worker inside the API process. Set `false` on API replicas that should only serve HTTP.           |
+| Variable                    | Default | Notes                                                                                                                                                                    |
+| --------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `STALE_JOB_TIMEOUT_MINUTES` | `180`   | A video idle in `dispatched` or `processing` this long is put back in the queue (the worker probably died). The worker reports in every minute, so keep it well above 1. |
+| `STALE_JOB_MAX_REQUEUES`    | `2`     | How many times that happens before the video is marked `failed`.                                                                                                         |
+| `AI_WORKER_ENABLED`         | `true`  | Run the AI worker inside the API process. Set `false` on API replicas that should only serve HTTP.                                                                       |
 
 ## Health checks
 

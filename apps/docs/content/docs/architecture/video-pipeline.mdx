@@ -99,7 +99,7 @@ The worker calls `PATCH /api/internal/videos/{id}/status` with its machine-to-ma
 
 A transcode job is attempted up to 3 times, with exponential backoff starting at one second. The worker reports `failed` only on the **final** attempt, so the video stays `processing` between attempts. Failed jobs stay in Redis for inspection.
 
-If a worker dies mid-job, nothing reports back. The stale-job reaper (every minute) finds videos that have been `dispatched` or `processing` for `STALE_JOB_TIMEOUT_MINUTES` (default 180) without an update, puts them back in the queue up to `STALE_JOB_MAX_REQUEUES` times (default 2), and then fails them with `Processing timed out`. This also unblocks the rest of the organization's queue.
+A worker that is running reports `processing` again every minute, which keeps the video fresh. If a worker dies mid-job, those reports stop. The stale-job reaper (every minute) finds videos that have been `dispatched` or `processing` for `STALE_JOB_TIMEOUT_MINUTES` (default 180) without an update, puts them back in the queue up to `STALE_JOB_MAX_REQUEUES` times (default 2), and then fails them with `Processing timed out`. This also unblocks the rest of the organization's queue.
 
 ## After `ready`: AI and playback
 
