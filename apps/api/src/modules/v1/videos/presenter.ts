@@ -50,6 +50,7 @@ export async function presentVideo(video: Video, assetRefs: AssetRef[] = []) {
     duration: video.duration,
     resolution: video.resolution,
     aspectRatio: video.aspectRatio,
+    views: video.views,
     scheduledAt: video.scheduledAt,
     publishedAt: video.publishedAt,
     createdAt: video.createdAt,

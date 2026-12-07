@@ -25,6 +25,8 @@ export const env = createEnv({
     STALE_JOB_TIMEOUT_MINUTES: z.coerce.number().int().min(1).default(180),
     // Re-queues before a stuck video is marked failed.
     STALE_JOB_MAX_REQUEUES: z.coerce.number().int().min(0).default(2),
+    // SSRF guard off-switch: allow webhook URLs on loopback/private networks (local dev only).
+    WEBHOOKS_ALLOW_PRIVATE_URLS: z.stringbool().default(false),
     // Comma-separated browser origins allowed to call the API with
     // credentials (CORS) and to start/finish auth flows (Better-Auth).
     TRUSTED_ORIGINS: z

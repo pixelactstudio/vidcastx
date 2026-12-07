@@ -27,7 +27,7 @@ export const VideoService = {
    * the caller's organization.
    */
   async createDraft(
-    userId: string,
+    userId: string | null,
     orgId: string,
     data: {
       filename: string;
@@ -96,12 +96,17 @@ export const VideoService = {
     return { videos: hydrated, total: totalRow[0]?.count ?? 0 };
   },
 
-  /** Soft delete: the video leaves the library but stays restorable. */
-  async moveToTrash(videoId: string, orgId: string) {
-    await db
+  /**
+   * Soft delete: the video leaves the library but stays restorable.
+   * Returns false when it was already in the trash.
+   */
+  async moveToTrash(videoId: string, orgId: string): Promise<boolean> {
+    const moved = await db
       .update(videos)
       .set({ deletedAt: new Date() })
-      .where(and(eq(videos.id, videoId), eq(videos.orgId, orgId), isNull(videos.deletedAt)));
+      .where(and(eq(videos.id, videoId), eq(videos.orgId, orgId), isNull(videos.deletedAt)))
+      .returning({ id: videos.id });
+    return moved.length > 0;
   },
 
   async restoreFromTrash(videoId: string, orgId: string) {

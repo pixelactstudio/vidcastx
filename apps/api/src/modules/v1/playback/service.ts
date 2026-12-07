@@ -1,13 +1,14 @@
 import type { AssetType, PlaybackPolicy } from "@vidcastx/database/schema/video-schema";
 import { objectStorage } from "@server/lib/object-storage";
 
-import { and, eq, isNull } from "@vidcastx/database";
+import { and, eq, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { videos } from "@vidcastx/database/schema/video-schema";
+import { redis } from "@vidcastx/redis";
 
 import { isRenditionPlaylistName, playlistUris, resolvePlaylistKey, rewritePlaylistUris } from "./playlist";
 import { verifyPlaybackToken } from "./token";
-import { playbackBaseUrl } from "./urls";
+import { masterPlaylistUrl, playbackBaseUrl, posterUrl, previewUrl, tokenQuery } from "./urls";
 
 /**
  * Lifetime of presigned segment URLs. A VOD player fetches a media playlist
@@ -16,10 +17,51 @@ import { playbackBaseUrl } from "./urls";
  */
 export const SEGMENT_URL_TTL_SECONDS = 2 * 60 * 60;
 
+/** A viewer is counted once per video within this window. */
+export const VIEW_DEDUPE_WINDOW_SECONDS = 30 * 60;
+
 export interface Playable {
   playbackId: string;
   policy: PlaybackPolicy;
   storageKeys: Map<AssetType, string>;
+  title: string;
+  description: string | null;
+  duration: number | null;
+  resolution: string | null;
+  aspectRatio: string | null;
+  createdAt: Date;
+}
+
+/** One chapter marker on the watch page. Filled in by the AI phase. */
+export interface PlaybackChapter {
+  /** Start time in seconds. */
+  start: number;
+  title: string;
+}
+
+/** One caption track a player can offer. Filled in by the AI phase. */
+export interface PlaybackCaption {
+  language: string;
+  label: string;
+  /** WebVTT file URL. */
+  url: string;
+}
+
+/** Everything a watch or embed page needs, and nothing else. */
+export interface PlaybackMetadata {
+  playbackId: string;
+  title: string;
+  description: string | null;
+  status: "ready";
+  duration: number | null;
+  resolution: string | null;
+  aspectRatio: string | null;
+  posterUrl: string | null;
+  previewUrl: string | null;
+  playbackUrl: string | null;
+  createdAt: Date;
+  chapters: PlaybackChapter[];
+  captions: PlaybackCaption[];
 }
 
 export type PlaybackAccess =
@@ -28,7 +70,16 @@ export type PlaybackAccess =
 /** A ready, non-trashed video for this playback ID, with its asset keys. */
 async function findPlayable(playbackId: string): Promise<Playable | null> {
   const video = await db.query.videos.findFirst({
-    columns: { playbackId: true, playbackPolicy: true },
+    columns: {
+      playbackId: true,
+      playbackPolicy: true,
+      title: true,
+      description: true,
+      duration: true,
+      resolution: true,
+      aspectRatio: true,
+      createdAt: true,
+    },
     where: and(eq(videos.playbackId, playbackId), eq(videos.status, "ready"), isNull(videos.deletedAt)),
     with: { assets: { columns: { type: true, storageKey: true } } },
   });
@@ -37,7 +88,17 @@ async function findPlayable(playbackId: string): Promise<Playable | null> {
     playbackId: video.playbackId,
     policy: video.playbackPolicy,
     storageKeys: new Map(video.assets.map((a) => [a.type, a.storageKey])),
+    title: video.title,
+    description: video.description,
+    duration: video.duration,
+    resolution: video.resolution,
+    aspectRatio: video.aspectRatio,
+    createdAt: video.createdAt,
   };
+}
+
+function viewKey(playbackId: string, viewerId: string): string {
+  return `playback:view:${playbackId}:${viewerId}`;
 }
 
 function directoryOf(key: string): string {
@@ -61,6 +122,26 @@ export const PlaybackService = {
     return { ok: true, playable, token };
   },
 
+  /** The public watch/embed metadata; every URL carries `token` for a `signed` video. */
+  metadata(playable: Playable, token: string | undefined): PlaybackMetadata {
+    const { playbackId, storageKeys } = playable;
+    return {
+      playbackId,
+      title: playable.title,
+      description: playable.description,
+      status: "ready",
+      duration: playable.duration,
+      resolution: playable.resolution,
+      aspectRatio: playable.aspectRatio,
+      posterUrl: storageKeys.has("thumbnail") ? posterUrl(playbackId, token) : null,
+      previewUrl: storageKeys.has("preview_gif") ? previewUrl(playbackId, token) : null,
+      playbackUrl: storageKeys.has("hls_playlist") ? masterPlaylistUrl(playbackId, token) : null,
+      createdAt: playable.createdAt,
+      chapters: [],
+      captions: [],
+    };
+  },
+
   /** The master playlist with each variant pointing back at this API (token carried along). */
   async masterPlaylist(playable: Playable, token: string | undefined): Promise<string | null> {
     const masterKey = playable.storageKeys.get("hls_playlist");
@@ -69,7 +150,7 @@ export const PlaybackService = {
     if (master === null) return null;
 
     const base = playbackBaseUrl(playable.playbackId);
-    const query = token ? `?token=${encodeURIComponent(token)}` : "";
+    const query = tokenQuery(token);
     return rewritePlaylistUris(master, (uri) => (isRenditionPlaylistName(uri) ? `${base}/${uri}${query}` : null));
   },
 
@@ -95,5 +176,29 @@ export const PlaybackService = {
   async assetUrl(playable: Playable, type: "thumbnail" | "preview_gif"): Promise<string | null> {
     const key = playable.storageKeys.get(type);
     return key ? objectStorage().signedGetUrl(key) : null;
+  },
+
+  /**
+   * Count one view unless `viewerId` already counted for this video in the
+   * last 30 minutes. `SET NX EX` makes the claim atomic, so concurrent
+   * requests of one viewer count once. Returns whether it was counted.
+   */
+  async recordView(playable: Playable, viewerId: string): Promise<boolean> {
+    const key = viewKey(playable.playbackId, viewerId);
+    const claimed = await redis.set(key, "1", "EX", VIEW_DEDUPE_WINDOW_SECONDS, "NX");
+    if (claimed === null) return false;
+
+    try {
+      await db
+        .update(videos)
+        // A view is not an edit: keep `updatedAt` as it is.
+        .set({ views: sql`${videos.views} + 1`, updatedAt: sql`${videos.updatedAt}` })
+        .where(eq(videos.playbackId, playable.playbackId));
+    } catch (error) {
+      // Release the claim so the viewer's next report can still count.
+      await redis.del(key);
+      throw error;
+    }
+    return true;
   },
 };

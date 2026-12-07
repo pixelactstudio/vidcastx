@@ -77,6 +77,7 @@ export const videos = pgTable(
     resolution: text("resolution"), // The resolution of the video
     aspectRatio: text("aspect_ratio"), // The aspect ratio of the video
     frameCount: integer("frame_count"), // The frame count of the video
+    views: integer("views").notNull().default(0), // Deduped plays counted via POST /v1/playback/:playbackId/views
     /** Public, unguessable handle used in playback URLs (never the video ID). */
     playbackId: text("playback_id")
       .notNull()

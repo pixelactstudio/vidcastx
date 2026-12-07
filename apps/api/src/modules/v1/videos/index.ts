@@ -1,7 +1,9 @@
 import { accessControl } from "@server/auth";
+import { operation } from "@server/openapi/operation";
 import { Elysia } from "elysia";
 
 import { signPlaybackToken } from "../playback/token";
+import { emitVideoEvent } from "./events";
 import {
   CreateVideoBody,
   CreateVideoResponse,
@@ -51,6 +53,7 @@ const videoItemController = new Elysia({
 
   // Get video details
   .get("/", async ({ video: { assets, ...video } }) => presentVideo(video, assets), {
+    detail: operation("Videos", "Get a video"),
     response: { 200: VideoResponse, 404: ErrorResponse },
   })
 
@@ -63,6 +66,10 @@ const videoItemController = new Elysia({
       return { status: "updated", videoId: video.id };
     },
     {
+      detail: operation("Videos", "Update a video", {
+        description:
+          "Change the title, description, visibility, folder, pin state or schedule. Making a video public switches its playback policy to `public`.",
+      }),
       body: UpdateVideoBody,
       response: { 200: SuccessResponse, 400: ErrorResponse, 404: ErrorResponse },
     },
@@ -79,6 +86,10 @@ const videoItemController = new Elysia({
       return { token, expiresAt: expiresAt.toISOString() };
     },
     {
+      detail: operation("Videos", "Create a playback token", {
+        description:
+          "Mint a short-lived JWT for playing a `signed` (private) video. Pass it as `?token=` on every playback URL. The lifetime defaults to one hour and is at most seven days.",
+      }),
       body: PlaybackTokenBody,
       response: { 200: PlaybackTokenResponse, 400: ErrorResponse, 404: ErrorResponse },
     },
@@ -88,10 +99,16 @@ const videoItemController = new Elysia({
   .delete(
     "/",
     async ({ video, principal }) => {
-      await VideoService.moveToTrash(video.id, principal.orgId);
+      if (await VideoService.moveToTrash(video.id, principal.orgId)) {
+        await emitVideoEvent("video.trashed", video.id);
+      }
       return { status: "deleted", videoId: video.id };
     },
     {
+      detail: operation("Videos", "Move a video to the trash", {
+        description:
+          "Soft delete: the video stops playing and can be restored until the trash is purged. Needs an owner or admin role (API keys qualify).",
+      }),
       requireManager: true,
       response: { 200: SuccessResponse, 403: ErrorResponse, 404: ErrorResponse },
     },
@@ -105,6 +122,7 @@ const videoItemController = new Elysia({
       return { status: "restored", videoId: video.id };
     },
     {
+      detail: operation("Videos", "Restore a video from the trash"),
       response: { 200: SuccessResponse, 404: ErrorResponse },
     },
   )
@@ -117,6 +135,10 @@ const videoItemController = new Elysia({
       return { status: "deleted_permanently", videoId: video.id };
     },
     {
+      detail: operation("Videos", "Permanently delete a video", {
+        description:
+          "Removes the video and every stored file. Cannot be undone. Needs an owner or admin role (API keys qualify).",
+      }),
       requireManager: true,
       response: { 200: SuccessResponse, 403: ErrorResponse, 404: ErrorResponse },
     },
@@ -132,6 +154,10 @@ const videoItemController = new Elysia({
           return await VideoService.initMultipart(video, body.contentType);
         },
         {
+          detail: operation("Videos", "Start a multipart upload", {
+            description:
+              "Begins an S3 multipart upload of the video file. Then upload each part to a URL from `sign-part` and finish with `complete`.",
+          }),
           body: MultipartInitBody,
           response: { 200: MultipartInitResponse, 400: ErrorResponse },
         },
@@ -146,6 +172,7 @@ const videoItemController = new Elysia({
           return { url };
         },
         {
+          detail: operation("Videos", "Get a presigned URL for an upload part"),
           query: MultipartSignQuery,
           response: { 200: MultipartSignResponse, 400: ErrorResponse },
         },
@@ -160,6 +187,9 @@ const videoItemController = new Elysia({
           return { status: "success", videoId: video.id };
         },
         {
+          detail: operation("Videos", "Complete a multipart upload", {
+            description: "Stitches the uploaded parts together and queues the video for transcoding.",
+          }),
           body: MultipartCompleteBody,
           response: { 200: SuccessResponse, 400: ErrorResponse, 409: ErrorResponse },
         },
@@ -172,6 +202,9 @@ const videoItemController = new Elysia({
           return await VideoService.listParts(video, query.uploadId);
         },
         {
+          detail: operation("Videos", "List uploaded parts", {
+            description: "Lists the parts already uploaded, so an interrupted upload can resume.",
+          }),
           query: MultipartListPartsQuery,
           response: { 200: MultipartPartsResponse, 400: ErrorResponse },
         },
@@ -185,6 +218,7 @@ const videoItemController = new Elysia({
           return { status: "success", videoId: video.id };
         },
         {
+          detail: operation("Videos", "Abort a multipart upload"),
           body: MultipartAbortBody,
           response: { 200: SuccessResponse, 400: ErrorResponse },
         },
@@ -214,6 +248,9 @@ export const videoController = new Elysia({
       return { page, limit, total, videos };
     },
     {
+      detail: operation("Videos", "List videos", {
+        description: "Newest first. Pass `trashed=true` to list the trash instead.",
+      }),
       query: ListVideosQuery,
       response: { 200: VideoListResponse, 400: ErrorResponse },
     },
@@ -228,6 +265,9 @@ export const videoController = new Elysia({
       return { status: "created", data: result.video };
     },
     {
+      detail: operation("Videos", "Create a video", {
+        description: "Creates a draft video. Upload the file with the multipart routes to start processing.",
+      }),
       body: CreateVideoBody,
       response: { 200: CreateVideoResponse, 400: ErrorResponse },
     },

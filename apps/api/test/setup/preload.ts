@@ -37,6 +37,10 @@ for (const [key, value] of Object.entries(DEFAULTS)) {
 }
 
 process.env.NODE_ENV = "test";
+// Forced whatever `.env` says. Tests exercise the SSRF guard; suites that
+// need a local receiver opt in per test through `webhookSettings`.
+const FORCED: Record<string, string> = { WEBHOOKS_ALLOW_PRIVATE_URLS: "false" };
+for (const [key, value] of Object.entries(FORCED)) process.env[key] = value;
 process.env.DATABASE_URL = toTestDatabaseUrl(process.env.DATABASE_URL ?? DEFAULTS.DATABASE_URL ?? "");
 
 await prepareTestDatabase(process.env.DATABASE_URL);

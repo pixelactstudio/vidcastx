@@ -46,6 +46,7 @@ interface VideoSummaryRow {
   visibility: "private" | "public";
   pinned: boolean;
   duration: number | null;
+  views: number;
   status: typeof videos.$inferSelect.status;
   playbackId: string;
   playbackPolicy: typeof videos.$inferSelect.playbackPolicy;
@@ -156,6 +157,7 @@ export const FolderService = {
         visibility: true,
         pinned: true,
         duration: true,
+        views: true,
         status: true,
         playbackId: true,
         playbackPolicy: true,
@@ -216,7 +218,7 @@ export const FolderService = {
 
   async create(
     orgId: string,
-    userId: string,
+    userId: string | null,
     input: {
       name: string;
       parentId?: string | null;

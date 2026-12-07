@@ -1,0 +1,37 @@
+import type { PublicVideo } from "@server/modules/v1/videos/presenter";
+
+/**
+ * Every event VidcastX sends, mapped to its `data`. Video events carry the
+ * same public video shape the API returns.
+ */
+export interface WebhookEventData {
+  "video.ready": PublicVideo;
+  "video.failed": PublicVideo;
+  "video.trashed": PublicVideo;
+  "video.deleted": PublicVideo;
+  /** Phase 3: transcript, captions, chapters and summary are ready. Not emitted yet. */
+  "video.ai.ready": PublicVideo;
+  /** Sent on demand from `POST /v1/webhooks/:id/test`, ignoring the endpoint's filter. */
+  "webhook.test": { message: string };
+}
+
+export type WebhookEventType = keyof WebhookEventData;
+
+/** Event types an endpoint can subscribe to (`webhook.test` is always delivered on request). */
+export const SUBSCRIBABLE_EVENT_TYPES = [
+  "video.ready",
+  "video.failed",
+  "video.trashed",
+  "video.deleted",
+  "video.ai.ready",
+] as const satisfies readonly WebhookEventType[];
+
+export type SubscribableEventType = (typeof SUBSCRIBABLE_EVENT_TYPES)[number];
+
+/** The JSON body POSTed to an endpoint. */
+export interface WebhookEvent<T extends WebhookEventType = WebhookEventType> {
+  id: string;
+  type: T;
+  createdAt: string;
+  data: WebhookEventData[T];
+}

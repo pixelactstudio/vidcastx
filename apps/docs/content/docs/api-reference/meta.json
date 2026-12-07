@@ -1,0 +1,4 @@
+{
+  "title": "API reference",
+  "pages": ["index", "videos", "folders", "playback", "api-keys", "webhooks", "verifying-webhooks"]
+}

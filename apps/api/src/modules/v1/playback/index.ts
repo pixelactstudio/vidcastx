@@ -1,6 +1,10 @@
+import { env } from "@server/env";
+import { resolveClientIp } from "@server/modules/internal/client-ip";
+import { operation } from "@server/openapi/operation";
 import { Elysia, t } from "elysia";
 
 import type { Playable } from "./service";
+import { viewRateLimiter } from "./rate-limit";
 import { PlaybackService } from "./service";
 
 const HLS_CONTENT_TYPE = "application/vnd.apple.mpegurl";
@@ -9,6 +13,32 @@ const PlaybackParams = t.Object({ playbackId: t.String({ pattern: "^pb_[A-Za-z0-
 const RenditionParams = t.Object({ playbackId: t.String({ pattern: "^pb_[A-Za-z0-9]+$" }), rendition: t.String() });
 const PlaybackQuery = t.Object({ token: t.Optional(t.String()) });
 const ErrorResponse = t.Object({ error: t.String() });
+
+// The player makes this up once and keeps it (e.g. in localStorage).
+const ViewBody = t.Object({
+  viewerId: t.String({
+    pattern: "^[A-Za-z0-9_-]{8,64}$",
+    description: "Random ID the player generates and stores; dedupes views per viewer for 30 minutes",
+  }),
+});
+const ViewResponse = t.Object({ counted: t.Boolean() });
+
+// Explicit allowlist: nothing from the video row reaches a public page by default.
+const PlaybackMetadataResponse = t.Object({
+  playbackId: t.String(),
+  title: t.String(),
+  description: t.Nullable(t.String()),
+  status: t.Literal("ready"),
+  duration: t.Nullable(t.Number({ description: "Duration in seconds" })),
+  resolution: t.Nullable(t.String()),
+  aspectRatio: t.Nullable(t.String()),
+  posterUrl: t.Nullable(t.String({ description: "Poster image URL (carries the token for signed videos)" })),
+  previewUrl: t.Nullable(t.String({ description: "Hover preview URL (carries the token for signed videos)" })),
+  playbackUrl: t.Nullable(t.String({ description: "HLS master playlist URL (carries the token for signed videos)" })),
+  createdAt: t.Date(),
+  chapters: t.Optional(t.Array(t.Object({ start: t.Number(), title: t.String() }))),
+  captions: t.Optional(t.Array(t.Object({ language: t.String(), label: t.String(), url: t.String() }))),
+});
 
 type Headers = Record<string, string | number>;
 
@@ -33,6 +63,27 @@ function allowAnyOrigin(headers: Headers): void {
   delete headers.vary;
 }
 
+const VIEWS_PATH = /^\/api\/v1\/playback\/pb_[A-Za-z0-9]+\/views$/;
+
+/**
+ * Answers the browser preflight of `POST …/views` for any origin. Players on
+ * any site report views with a JSON body, which makes the browser ask first,
+ * and the app-wide CORS policy would refuse every origin it does not trust.
+ * Runs as an `onRequest` hook ahead of that policy (see `app.ts`).
+ */
+export function answerViewsPreflight({ request }: { request: Request }): Response | undefined {
+  if (request.method !== "OPTIONS" || !VIEWS_PATH.test(new URL(request.url).pathname)) return undefined;
+  return new Response(null, {
+    status: 204,
+    headers: {
+      "access-control-allow-origin": "*",
+      "access-control-allow-methods": "POST, OPTIONS",
+      "access-control-allow-headers": "Content-Type",
+      "access-control-max-age": "86400",
+    },
+  });
+}
+
 /**
  * Public playback (no session): HLS playlists rewritten to API and presigned
  * storage URLs, plus redirects to the poster and hover preview.
@@ -42,6 +93,60 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
   .onTransform(function playbackCors({ set }) {
     allowAnyOrigin(set.headers);
   })
+  .get(
+    "/:playbackId",
+    async function getPlaybackMetadata({ params, query, set, status }) {
+      const access = await PlaybackService.authorize(params.playbackId, query.token);
+      if (!access.ok) return status(access.code, { error: access.error });
+
+      set.headers["cache-control"] = cacheControl(access.playable, "presigned");
+      return PlaybackService.metadata(access.playable, access.token);
+    },
+    {
+      params: PlaybackParams,
+      query: PlaybackQuery,
+      detail: operation("Playback", "Get playback metadata", {
+        auth: "public",
+        description:
+          "What a watch or embed page needs. Signed videos need `?token=`; every URL in the response carries it.",
+      }),
+      response: { 200: PlaybackMetadataResponse, 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse },
+    },
+  )
+  .post(
+    "/:playbackId/views",
+    async function recordPlaybackView({ params, query, body, request, server, status }) {
+      const clientIp = resolveClientIp({
+        socketIp: server?.requestIP(request)?.address,
+        forwardedFor: request.headers.get("x-forwarded-for"),
+        realIp: request.headers.get("x-real-ip"),
+        trustProxy: env.TRUST_PROXY,
+      });
+      if (!viewRateLimiter.isAllowed(clientIp)) return status(429, { error: "Too many requests. Try again later." });
+
+      const access = await PlaybackService.authorize(params.playbackId, query.token);
+      if (!access.ok) return status(access.code, { error: access.error });
+
+      return { counted: await PlaybackService.recordView(access.playable, body.viewerId) };
+    },
+    {
+      params: PlaybackParams,
+      query: PlaybackQuery,
+      detail: operation("Playback", "Count a view", {
+        auth: "public",
+        description:
+          "Call once when playback starts. A `viewerId` counts once per video per 30 minutes. Signed videos need `?token=`.",
+      }),
+      body: ViewBody,
+      response: {
+        200: ViewResponse,
+        401: ErrorResponse,
+        403: ErrorResponse,
+        404: ErrorResponse,
+        429: ErrorResponse,
+      },
+    },
+  )
   .get(
     "/:playbackId/master.m3u8",
     async function getMasterPlaylist({ params, query, set, status }) {
@@ -55,6 +160,10 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
       return body;
     },
     {
+      detail: operation("Playback", "Get the HLS master playlist", {
+        auth: "public",
+        description: "Variant playlists point back at this API; signed videos need `?token=`.",
+      }),
       params: PlaybackParams,
       query: PlaybackQuery,
       response: { 200: t.String(), 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse },
@@ -71,7 +180,20 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
       set.headers["cache-control"] = cacheControl(access.playable, "presigned");
       return redirect(url, 302);
     },
-    { params: PlaybackParams, query: PlaybackQuery },
+    {
+      detail: operation("Playback", "Get the poster image", {
+        auth: "public",
+        description: "Redirects to the thumbnail.",
+        responses: {
+          302: { description: "Redirect to a presigned URL of the file" },
+          401: { description: "Signed video and no token" },
+          403: { description: "Invalid or expired token" },
+          404: { description: "Unknown, trashed or not-ready video, or the file does not exist" },
+        },
+      }),
+      params: PlaybackParams,
+      query: PlaybackQuery,
+    },
   )
   .get(
     "/:playbackId/preview.webm",
@@ -84,7 +206,20 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
       set.headers["cache-control"] = cacheControl(access.playable, "presigned");
       return redirect(url, 302);
     },
-    { params: PlaybackParams, query: PlaybackQuery },
+    {
+      detail: operation("Playback", "Get the hover preview", {
+        auth: "public",
+        description: "Redirects to the short preview clip.",
+        responses: {
+          302: { description: "Redirect to a presigned URL of the file" },
+          401: { description: "Signed video and no token" },
+          403: { description: "Invalid or expired token" },
+          404: { description: "Unknown, trashed or not-ready video, or the file does not exist" },
+        },
+      }),
+      params: PlaybackParams,
+      query: PlaybackQuery,
+    },
   )
   .get(
     "/:playbackId/:rendition",
@@ -99,6 +234,10 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
       return body;
     },
     {
+      detail: operation("Playback", "Get a rendition playlist", {
+        auth: "public",
+        description: "A variant playlist whose segment URLs are presigned for two hours.",
+      }),
       params: RenditionParams,
       query: PlaybackQuery,
       response: { 200: t.String(), 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse },

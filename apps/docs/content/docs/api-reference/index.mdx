@@ -1,0 +1,76 @@
+---
+title: API reference
+description: Authenticate, call the REST API, and read the generated reference for every endpoint.
+---
+
+The VidcastX API is a JSON REST API. Every route lives under `/api/v1` on your API's public URL (the `API_PUBLIC_URL` you configured). The examples in this reference write that URL as `$VIDCASTX_URL`:
+
+```bash
+export VIDCASTX_URL="http://localhost:4001"
+export VIDCASTX_API_KEY="vcx_live_…"
+```
+
+The endpoint pages are generated from the API's OpenAPI document, so they always match the code. The document itself is `apps/docs/content/openapi.json` in the repository. Regenerate it with `pnpm --filter api openapi:export`, then the pages with `pnpm --filter docs api-reference`. A running API also serves it, with an interactive viewer, at `/openapi`.
+
+## Authentication
+
+| Credential     | How to send it                     | Used for                                                 |
+| -------------- | ---------------------------------- | -------------------------------------------------------- |
+| API key        | `Authorization: Bearer vcx_live_…` | Your servers and scripts. Acts as an organization admin. |
+| Session cookie | `better-auth.session_token` cookie | The dashboard, after a user signs in.                    |
+| Playback token | `?token=…` on playback URLs        | Playing a video with a `signed` playback policy.         |
+
+**API keys** belong to one organization. Create one from the dashboard (or `POST /api/v1/api-keys` while signed in). The secret is shown once, so store it. A key can do everything an owner or admin can, with one exception: it cannot create, list or revoke API keys. Revoking a key stops it immediately.
+
+**Playback** is public. A video whose visibility is `public` plays with its playback ID alone. A private video has a `signed` playback policy, and every playback request must carry a token from [Create a playback token](/docs/api-reference/videos#create-a-playback-token). The [playback endpoints](/docs/api-reference/playback) need no API key or session.
+
+## Errors
+
+Errors are JSON with a message, and the status code tells you the kind:
+
+```json
+{ "error": "Video not found" }
+```
+
+| Status | Meaning                                                                      |
+| ------ | ---------------------------------------------------------------------------- |
+| `400`  | The request body, query or path failed validation, or the action is invalid. |
+| `401`  | No valid credentials.                                                        |
+| `403`  | Signed in, but not allowed (for example a `member` deleting a video).        |
+| `404`  | The resource does not exist, or belongs to another organization.             |
+| `429`  | Too many requests from your address.                                         |
+
+Authenticated routes can answer `401` and `403` even where an endpoint page does not list them.
+
+## Upload and play a video
+
+<Steps>
+<Step>
+
+### Create the video
+
+`POST /api/v1/videos` with a `filename` and `contentType` returns a draft video with its `id` and `playbackId`.
+
+</Step>
+<Step>
+
+### Upload the file
+
+Start a multipart upload with `POST /api/v1/videos/{id}/multipart/init`, upload each part to the URL from `GET …/multipart/sign-part`, then call `POST …/multipart/complete`. The video is queued for transcoding.
+
+</Step>
+<Step>
+
+### Wait for `ready`
+
+Poll `GET /api/v1/videos/{id}`, or subscribe to the `video.ready` [webhook](/docs/api-reference/verifying-webhooks).
+
+</Step>
+<Step>
+
+### Play it
+
+Give your player the `playbackUrl` (an HLS master playlist), or fetch [playback metadata](/docs/api-reference/playback#get-playback-metadata) for a watch page. Report a view with `POST /api/v1/playback/{playbackId}/views`.
+
+</Step>
+</Steps>

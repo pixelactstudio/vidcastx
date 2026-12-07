@@ -11,7 +11,9 @@ export type { OrgRole, Principal } from "./principal";
  * - `principal: true` resolves `{ userId, orgId, role }` for the caller, or
  *   answers 401 (no credentials), 400 (no active org) or 403 (not a member).
  * - `requireManager: true` additionally requires an owner or admin role.
- *   Use it on destructive routes.
+ *   Use it on destructive routes. API keys carry the admin role.
+ * - `requireSession: true` additionally rejects API keys (a key must not
+ *   mint or revoke keys).
  */
 /**
  * Nested guards (collection + item controllers, `requireManager`) each run
@@ -53,5 +55,13 @@ export const accessControl = new Elysia({ name: "access-control" })
       return canManage(principal.role)
         ? undefined
         : status(403, { error: "This action requires an owner or admin role" });
+    },
+  })
+  .macro("requireSession", {
+    principal: true,
+    beforeHandle({ principal, status }) {
+      return principal.apiKeyId === null
+        ? undefined
+        : status(403, { error: "API keys cannot perform this action; sign in instead" });
     },
   });

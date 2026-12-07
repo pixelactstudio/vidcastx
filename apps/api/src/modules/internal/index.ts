@@ -2,6 +2,7 @@ import bearer from "@elysiajs/bearer";
 import { Elysia } from "elysia";
 
 import { env } from "../../env";
+import { emitVideoEvent } from "../v1/videos/events";
 import { VideoService } from "../v1/videos/service";
 import { resolveClientIp } from "./client-ip";
 import { checkWorkerCredentials } from "./credentials";
@@ -96,11 +97,15 @@ export default new Elysia({
           playbackKey: body.playbackKey,
         });
       }
-      return VideoService.updateProcessingStatus(params.id, body.status, {
+      const result = await VideoService.updateProcessingStatus(params.id, body.status, {
         errorReason: body.errorReason,
         duration: body.duration,
         resolution: body.resolution,
       });
+      if (body.status === "ready" || body.status === "failed") {
+        await emitVideoEvent(`video.${body.status}`, params.id);
+      }
+      return result;
     },
     {
       body: InternalModel.updateProcessingStatus,

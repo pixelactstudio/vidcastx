@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "vite dev --port 4002",
     "build": "vite build",
+    "api-reference": "node scripts/generate-api-reference.ts && prettier --write content/docs/api-reference",
+    "test": "node --test \"scripts/**/*.test.ts\"",
     "start": "vite preview --port 4002",
     "lint": "eslint --max-warnings 0",
     "format": "prettier --check . --ignore-path ../../.gitignore --ignore-path .prettierignore",
