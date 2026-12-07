@@ -60,7 +60,7 @@ function VideoMeta({ video }: { video: VideoDetail }) {
   );
 }
 
-export function VideoPage({ videoId }: { videoId: string }) {
+export function VideoPage({ videoId, startAt }: { videoId: string; startAt?: number }) {
   const { id: orgId } = useActiveOrg();
   const canManage = useCanManage();
   const router = useRouter();
@@ -110,6 +110,7 @@ export function VideoPage({ videoId }: { videoId: string }) {
             <VideoPlayerPanel
               video={data}
               handle={playerHandle}
+              startAt={startAt}
               onTimeUpdate={(seconds) => {
                 setCurrentTime(Math.floor(seconds));
               }}

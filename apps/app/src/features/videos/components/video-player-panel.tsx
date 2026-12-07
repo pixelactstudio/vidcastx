@@ -19,6 +19,8 @@ interface VideoPlayerPanelProps {
   video: VideoDetail;
   handle: Ref<VideoPlayerHandle>;
   onTimeUpdate: (seconds: number) => void;
+  /** Park the playhead here (seconds) when the player loads. */
+  startAt?: number;
 }
 
 function NotPlayable({ video }: { video: VideoDetail }) {
@@ -42,7 +44,13 @@ function NotPlayable({ video }: { video: VideoDetail }) {
   );
 }
 
-function SignedPlayer({ video, playbackUrl, handle, onTimeUpdate }: VideoPlayerPanelProps & { playbackUrl: string }) {
+function SignedPlayer({
+  video,
+  playbackUrl,
+  handle,
+  onTimeUpdate,
+  startAt,
+}: VideoPlayerPanelProps & { playbackUrl: string }) {
   const { id: orgId } = useActiveOrg();
   const token = useQuery(playbackTokenQueryOptions(orgId, video.id, true));
 
@@ -64,16 +72,23 @@ function SignedPlayer({ video, playbackUrl, handle, onTimeUpdate }: VideoPlayerP
       poster={video.thumbnailUrl}
       handle={handle}
       onTimeUpdate={onTimeUpdate}
+      startAt={startAt}
     />
   );
 }
 
 /** The player, or the reason there is nothing to play yet. */
 export function VideoPlayerPanel(props: VideoPlayerPanelProps) {
-  const { video, handle, onTimeUpdate } = props;
+  const { video, handle, onTimeUpdate, startAt } = props;
   if (video.status !== "ready" || !video.playbackUrl) return <NotPlayable video={video} />;
   if (video.playbackPolicy === "signed") return <SignedPlayer {...props} playbackUrl={video.playbackUrl} />;
   return (
-    <VideoPlayer src={video.playbackUrl} poster={video.thumbnailUrl} handle={handle} onTimeUpdate={onTimeUpdate} />
+    <VideoPlayer
+      src={video.playbackUrl}
+      poster={video.thumbnailUrl}
+      handle={handle}
+      onTimeUpdate={onTimeUpdate}
+      startAt={startAt}
+    />
   );
 }
