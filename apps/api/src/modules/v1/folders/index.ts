@@ -11,7 +11,7 @@ import {
   FolderIdParam,
   UpdateFolderBody,
 } from "./model";
-import { FolderService } from "./service";
+import { FolderService, presentFolder } from "./service";
 
 const folderItemController = new Elysia({
   prefix: "/:id",
@@ -25,7 +25,7 @@ const folderItemController = new Elysia({
     return { folder };
   })
 
-  .get("/", ({ folder }) => folder, {
+  .get("/", ({ folder }) => presentFolder(folder), {
     response: { 200: FolderDetail, 404: ErrorResponse },
   })
 
@@ -35,7 +35,7 @@ const folderItemController = new Elysia({
       try {
         const updated = await FolderService.update(folder.id, principal.orgId, body);
         if (!updated) return status(404, { error: "Folder not found" });
-        return updated;
+        return presentFolder(updated);
       } catch (error) {
         const message = error instanceof Error ? error.message : "Failed to update folder";
         return status(400, { error: message });
@@ -83,7 +83,7 @@ export const folderController = new Elysia({
     "/",
     async ({ body, principal, status }) => {
       try {
-        return await FolderService.create(principal.orgId, principal.userId, body);
+        return presentFolder(await FolderService.create(principal.orgId, principal.userId, body));
       } catch (error) {
         const message = error instanceof Error ? error.message : "Failed to create folder";
         return status(400, { error: message });

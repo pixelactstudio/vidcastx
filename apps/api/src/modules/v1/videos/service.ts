@@ -5,6 +5,8 @@ import { db } from "@vidcastx/database/client";
 import { assets, videos } from "@vidcastx/database/schema/video-schema";
 import { generateId } from "@vidcastx/database/utils/id";
 
+import { presentVideo, UPLOAD_ABORTED_REASON } from "./presenter";
+
 type Video = typeof videos.$inferSelect;
 
 export const VideoService = {
@@ -33,7 +35,7 @@ export const VideoService = {
       })
       .returning();
 
-    return video;
+    return video ? presentVideo(video) : null;
   },
 
   /**
@@ -61,21 +63,7 @@ export const VideoService = {
         .where(where),
     ]);
 
-    const hydrated = await Promise.all(
-      rows.map(async (v) => {
-        const assetMap = new Map(v.assets.map((a) => [a.type, a]));
-        const thumb = assetMap.get("thumbnail");
-        const preview = assetMap.get("preview_gif");
-        const playback = assetMap.get("hls_playlist");
-        const [thumbnailUrl, previewUrl, playbackUrl] = await Promise.all([
-          thumb ? objectStorage().signedGetUrl(thumb.storageKey) : Promise.resolve(null),
-          preview ? objectStorage().signedGetUrl(preview.storageKey) : Promise.resolve(null),
-          playback ? objectStorage().signedGetUrl(playback.storageKey) : Promise.resolve(null),
-        ]);
-        const { assets: _assets, ...rest } = v;
-        return { ...rest, thumbnailUrl, previewUrl, playbackUrl };
-      }),
-    );
+    const hydrated = await Promise.all(rows.map(async ({ assets: refs, ...video }) => presentVideo(video, refs)));
 
     return { videos: hydrated, total: totalRow[0]?.count ?? 0 };
   },
@@ -129,6 +117,7 @@ export const VideoService = {
   async getVideoIfOwner(videoId: string, orgId: string) {
     const video = await db.query.videos.findFirst({
       where: and(eq(videos.id, videoId), eq(videos.orgId, orgId)),
+      with: { assets: { columns: { type: true, storageKey: true } } },
     });
     return video ?? null;
   },
@@ -173,7 +162,10 @@ export const VideoService = {
     if (!video.masterAccessUrl) throw new Error("Video has no access URL");
     await objectStorage().abortMultipartUpload(video.masterAccessUrl, uploadId);
 
-    await db.update(videos).set({ status: "failed", errorReason: "Upload aborted" }).where(eq(videos.id, video.id));
+    await db
+      .update(videos)
+      .set({ status: "failed", errorReason: UPLOAD_ABORTED_REASON })
+      .where(eq(videos.id, video.id));
 
     console.warn(`[VideoService] Upload aborted for ${video.id}`);
     return { status: "success", videoId: video.id };

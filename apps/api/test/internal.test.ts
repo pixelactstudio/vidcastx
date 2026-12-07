@@ -61,6 +61,47 @@ describe("PATCH /api/internal/videos/:id/status", () => {
     expect(read?.status).toBe("processing");
   });
 
+  it("marks a video ready and records its playback, thumbnail and preview assets", async () => {
+    const session = await createSession();
+    const video = await insertVideo(session.orgId, { status: "processing" });
+    const base = `processed/${session.orgId}/${video.id}`;
+
+    const { status } = await api.internal.videos({ id: video.id }).status.patch(
+      {
+        status: "ready",
+        playbackKey: `${base}/master.m3u8`,
+        thumbnailKey: `thumbnails/${session.orgId}/${video.id}.jpg`,
+        previewKey: `previews/${session.orgId}/${video.id}.webm`,
+        duration: 42,
+        resolution: "1920x1080",
+      },
+      auth(),
+    );
+    expect(status).toBe(200);
+
+    const { data: read } = await api.v1.videos({ id: video.id }).get({ headers: session.headers });
+    expect(read?.status).toBe("ready");
+    expect(read?.duration).toBe(42);
+    expect(read?.playbackUrl).toContain(`${base}/master.m3u8`);
+    expect(read?.thumbnailUrl).toContain(`thumbnails/${session.orgId}/${video.id}.jpg`);
+    expect(read?.previewUrl).toContain(`previews/${session.orgId}/${video.id}.webm`);
+  });
+
+  it("marks a video failed and exposes only a generic reason", async () => {
+    const session = await createSession();
+    const video = await insertVideo(session.orgId, { status: "processing" });
+
+    const { status } = await api.internal
+      .videos({ id: video.id })
+      .status.patch({ status: "failed", errorReason: "ffmpeg exited 1: /tmp/secret/path" }, auth());
+    expect(status).toBe(200);
+
+    const { data: read } = await api.v1.videos({ id: video.id }).get({ headers: session.headers });
+    expect(read?.status).toBe("failed");
+    expect(JSON.stringify(read)).not.toContain("ffmpeg");
+    expect(read?.failureReason).toBe("Processing failed");
+  });
+
   it("rejects an invalid status value", async () => {
     // @ts-expect-error -- deliberately invalid status to exercise validation
     const { status } = await api.internal.videos({ id: "vid_x" }).status.patch({ status: "nonexistent" }, auth());

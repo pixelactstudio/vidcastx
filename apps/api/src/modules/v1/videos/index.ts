@@ -20,6 +20,7 @@ import {
   VideoListResponse,
   VideoResponse,
 } from "./model";
+import { presentVideo } from "./presenter";
 import { VideoService } from "./service";
 
 /**
@@ -42,7 +43,7 @@ const videoItemController = new Elysia({
   })
 
   // Get video details
-  .get("/", ({ video }) => video, {
+  .get("/", async ({ video: { assets, ...video } }) => presentVideo(video, assets), {
     response: { 200: VideoResponse, 404: ErrorResponse },
   })
 

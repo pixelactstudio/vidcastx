@@ -9,8 +9,25 @@ type Folder = typeof folders.$inferSelect;
 
 type FolderRow = Pick<
   Folder,
-  "id" | "name" | "parentId" | "orgId" | "visibility" | "color" | "coverImageUrl" | "pinned" | "createdAt" | "updatedAt"
+  "id" | "name" | "parentId" | "visibility" | "color" | "coverImageUrl" | "pinned" | "createdAt" | "updatedAt"
 >;
+
+/** Public folder shape — explicit allowlist; orgId and createdById stay internal. */
+export function presentFolder(folder: Folder) {
+  return {
+    id: folder.id,
+    name: folder.name,
+    parentId: folder.parentId,
+    visibility: folder.visibility,
+    color: folder.color,
+    coverImageUrl: folder.coverImageUrl,
+    description: folder.description,
+    pinned: folder.pinned,
+    defaultVideoPrivate: folder.defaultVideoPrivate,
+    createdAt: folder.createdAt,
+    updatedAt: folder.updatedAt,
+  };
+}
 
 type FolderSummaryRow = FolderRow & { videoCount: number; subfolderCount: number };
 
@@ -32,7 +49,6 @@ const folderSummaryCols = {
   id: folders.id,
   name: folders.name,
   parentId: folders.parentId,
-  orgId: folders.orgId,
   visibility: folders.visibility,
   color: folders.color,
   coverImageUrl: folders.coverImageUrl,
@@ -65,7 +81,7 @@ export const FolderService = {
     return row ?? null;
   },
 
-  async getAncestors(folderId: string | null, orgId: string): Promise<FolderRow[]> {
+  async getAncestors(folderId: string | null, orgId: string): Promise<Pick<Folder, "id" | "name" | "parentId">[]> {
     if (!folderId) return [];
     const rows = await db.execute<
       Pick<
@@ -100,18 +116,7 @@ export const FolderService = {
         SELECT * FROM ancestors ORDER BY depth DESC
       `,
     );
-    return rows.rows.map((r) => ({
-      id: r.id,
-      name: r.name,
-      parentId: r.parentId,
-      orgId: r.orgId,
-      visibility: r.visibility,
-      color: r.color,
-      coverImageUrl: r.coverImageUrl,
-      pinned: r.pinned,
-      createdAt: r.createdAt,
-      updatedAt: r.updatedAt,
-    }));
+    return rows.rows.map((r) => ({ id: r.id, name: r.name, parentId: r.parentId }));
   },
 
   async listChildFolders(orgId: string, parentId: string | null): Promise<FolderSummaryRow[]> {
@@ -184,7 +189,7 @@ export const FolderService = {
     const unpinnedVideos = childVideos.filter((v) => !v.pinned);
 
     return {
-      folder,
+      folder: folder ? presentFolder(folder) : null,
       ancestors,
       folders: unpinnedFolders,
       videos: unpinnedVideos,

@@ -8,14 +8,33 @@ import { videos } from "@vidcastx/database/schema/video-schema";
  * These are the source of truth for validation and OpenAPI docs
  */
 
-// Full video response (from database)
 const _videoSelect = createSelectSchema(videos);
+
+// Public video shape — an explicit allowlist (fail closed). Internal columns
+// (orgId, uploaderId, errorReason, masterAccessUrl, metadata) never leave the API.
 export const VideoResponse = t.Composite([
-  t.Omit(_videoSelect, ["masterAccessUrl", "metadata"]),
+  t.Pick(_videoSelect, [
+    "id",
+    "title",
+    "description",
+    "folderId",
+    "visibility",
+    "pinned",
+    "status",
+    "duration",
+    "resolution",
+    "aspectRatio",
+    "scheduledAt",
+    "publishedAt",
+    "createdAt",
+    "updatedAt",
+    "deletedAt",
+  ]),
   t.Object({
-    thumbnailUrl: t.Optional(t.Nullable(t.String())),
-    previewUrl: t.Optional(t.Nullable(t.String())),
-    playbackUrl: t.Optional(t.Nullable(t.String())),
+    failureReason: t.Nullable(t.String()),
+    thumbnailUrl: t.Nullable(t.String()),
+    previewUrl: t.Nullable(t.String()),
+    playbackUrl: t.Nullable(t.String()),
   }),
 ]);
 

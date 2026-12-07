@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 
 import { api, useTestApp } from "./helpers/app";
 import { createSession, createSessionWithoutOrg } from "./helpers/auth";
+import { insertAsset, insertVideo } from "./helpers/fixtures";
 
 useTestApp();
 
@@ -22,5 +23,61 @@ describe("GET /api/v1/videos", () => {
     const { data, status } = await api.v1.videos.get({ query: {}, headers });
     expect(status).toBe(200);
     expect(data).toEqual({ page: 1, limit: 10, total: 0, videos: [] });
+  });
+});
+
+const INTERNAL_FIELDS = ["orgId", "uploaderId", "errorReason", "masterAccessUrl", "metadata", "frameCount"];
+
+function expectNoInternalFields(video: object | undefined): void {
+  expect(video).toBeDefined();
+  for (const field of INTERNAL_FIELDS) expect(Object.keys(video ?? {})).not.toContain(field);
+}
+
+describe("GET /api/v1/videos/:id", () => {
+  it("returns the video with signed asset URLs and no internal fields", async () => {
+    const session = await createSession({ role: "member" });
+    const video = await insertVideo(session.orgId, { status: "ready", title: "Launch" });
+    await insertAsset(video.id, "hls_playlist", `processed/${session.orgId}/${video.id}/master.m3u8`);
+    await insertAsset(video.id, "thumbnail", `thumbnails/${session.orgId}/${video.id}.jpg`);
+
+    const { data, status } = await api.v1.videos({ id: video.id }).get({ headers: session.headers });
+    expect(status).toBe(200);
+    expect(data?.id).toBe(video.id);
+    expect(data?.title).toBe("Launch");
+    expect(data?.playbackUrl).toBe(`https://storage.test/processed/${session.orgId}/${video.id}/master.m3u8?signed=1`);
+    expect(data?.thumbnailUrl).toBe(`https://storage.test/thumbnails/${session.orgId}/${video.id}.jpg?signed=1`);
+    expect(data?.previewUrl).toBeNull();
+    expect(data?.failureReason).toBeNull();
+    expectNoInternalFields(data ?? undefined);
+  });
+
+  it("hides another organization's video", async () => {
+    const owner = await createSession();
+    const stranger = await createSession();
+    const video = await insertVideo(owner.orgId);
+
+    const { status } = await api.v1.videos({ id: video.id }).get({ headers: stranger.headers });
+    expect(status).toBe(404);
+  });
+});
+
+describe("response allowlist", () => {
+  it("keeps internal fields out of list and create responses", async () => {
+    const session = await createSession();
+    const failed = await insertVideo(session.orgId, { errorReason: "boom", status: "failed" });
+    // Hit the item route first: shared response schemas once broke other routes after first use.
+    const { status: itemStatus } = await api.v1.videos({ id: failed.id }).get({ headers: session.headers });
+    expect(itemStatus).toBe(200);
+
+    const { data: list } = await api.v1.videos.get({ query: {}, headers: session.headers });
+    expect(list?.videos).toHaveLength(1);
+    expectNoInternalFields(list?.videos[0]);
+    expect(list?.videos[0]?.failureReason).toBe("Processing failed");
+
+    const { data: created } = await api.v1.videos.post(
+      { filename: "clip.mp4", contentType: "video/mp4" },
+      { headers: session.headers },
+    );
+    expectNoInternalFields(created?.data);
   });
 });
