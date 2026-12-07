@@ -43,6 +43,13 @@
       "when": 1796665728100,
       "tag": "0005_unique_asset_per_video_type",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796665979264,
+      "tag": "0006_video_requeue_count",
+      "breakpoints": true
     }
   ]
 }

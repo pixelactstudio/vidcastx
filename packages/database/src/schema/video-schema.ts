@@ -72,6 +72,7 @@ export const videos = pgTable(
     publishedAt: timestamp("published_at"), // The timestamp when the video was published
     status: videoStatusEnum("status").default("draft").notNull(), // The status of the video
     errorReason: text("error_reason"), // The reason for any errors
+    requeueCount: integer("requeue_count").notNull().default(0), // Times the stale-job reaper put it back in the queue
     duration: integer("duration"), // The duration of the video in seconds
     resolution: text("resolution"), // The resolution of the video
     aspectRatio: text("aspect_ratio"), // The aspect ratio of the video

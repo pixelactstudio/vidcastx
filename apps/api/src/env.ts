@@ -18,6 +18,10 @@ export const env = createEnv({
     API_PUBLIC_URL: z.url().transform((url) => url.replace(/\/+$/, "")),
     // HMAC secret for signed-playback JWTs (`?token=` on /v1/playback).
     PLAYBACK_SIGNING_SECRET: z.string().min(32),
+    // A video stuck in dispatched/processing for this long is re-queued by the reaper.
+    STALE_JOB_TIMEOUT_MINUTES: z.coerce.number().int().min(1).default(180),
+    // Re-queues before a stuck video is marked failed.
+    STALE_JOB_MAX_REQUEUES: z.coerce.number().int().min(0).default(2),
     // Comma-separated browser origins allowed to call the API with
     // credentials (CORS) and to start/finish auth flows (Better-Auth).
     TRUSTED_ORIGINS: z
