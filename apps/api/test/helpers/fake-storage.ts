@@ -8,6 +8,10 @@ export class FakeObjectStorage implements ObjectStorage {
   readonly objects = new Set<string>();
   /** Text bodies for `readText`, keyed by storage key (playlists in tests). */
   readonly texts = new Map<string, string>();
+  /** Binary bodies for `readBytes` (speech tracks in tests). */
+  readonly bytes = new Map<string, Uint8Array>();
+  /** Content type of each object written through `writeObject`. */
+  readonly contentTypes = new Map<string, string>();
   readonly completedUploads: string[] = [];
   /** When true, `completeMultipartUpload` does not create the object. */
   loseCompletedObjects = false;
@@ -25,6 +29,23 @@ export class FakeObjectStorage implements ObjectStorage {
 
   readText(key: string): Promise<string | null> {
     return Promise.resolve(this.texts.get(key) ?? null);
+  }
+
+  /** Store a binary object that `readBytes` will return. */
+  putBytes(key: string, body: Uint8Array): void {
+    this.objects.add(key);
+    this.bytes.set(key, body);
+  }
+
+  readBytes(key: string): Promise<Uint8Array | null> {
+    return Promise.resolve(this.bytes.get(key) ?? null);
+  }
+
+  writeObject(key: string, body: string | Uint8Array, contentType: string): Promise<void> {
+    if (typeof body === "string") this.putText(key, body);
+    else this.putBytes(key, body);
+    this.contentTypes.set(key, contentType);
+    return Promise.resolve();
   }
 
   initMultipartUpload(key: string): Promise<string> {
@@ -55,6 +76,8 @@ export class FakeObjectStorage implements ObjectStorage {
 
   deleteObject(key: string): Promise<void> {
     this.objects.delete(key);
+    this.texts.delete(key);
+    this.bytes.delete(key);
     return Promise.resolve();
   }
 
