@@ -6,12 +6,25 @@ import type { ObjectStorage, UploadedPart } from "@server/lib/object-storage";
  */
 export class FakeObjectStorage implements ObjectStorage {
   readonly objects = new Set<string>();
+  /** Text bodies for `readText`, keyed by storage key (playlists in tests). */
+  readonly texts = new Map<string, string>();
   readonly completedUploads: string[] = [];
   /** When true, `completeMultipartUpload` does not create the object. */
   loseCompletedObjects = false;
 
-  signedGetUrl(key: string): Promise<string> {
-    return Promise.resolve(`https://storage.test/${key}?signed=1`);
+  signedGetUrl(key: string, expiresInSeconds?: number): Promise<string> {
+    const expires = expiresInSeconds === undefined ? "" : `&expires=${String(expiresInSeconds)}`;
+    return Promise.resolve(`https://storage.test/${key}?signed=1${expires}`);
+  }
+
+  /** Store a text object (e.g. a playlist) that `readText` will return. */
+  putText(key: string, body: string): void {
+    this.objects.add(key);
+    this.texts.set(key, body);
+  }
+
+  readText(key: string): Promise<string | null> {
+    return Promise.resolve(this.texts.get(key) ?? null);
   }
 
   initMultipartUpload(key: string): Promise<string> {

@@ -11,6 +11,7 @@ import {
   HeadObjectCommand,
   ListObjectsV2Command,
   ListPartsCommand,
+  NoSuchKey,
   NotFound,
   PutObjectCommand,
   S3Client,
@@ -33,14 +34,16 @@ export const s3Client = new S3Client({
 
 export const BUCKET_NAME = env.S3_BUCKET_NAME;
 
+/** Default lifetime of a presigned URL: 1 hour. */
+const DEFAULT_PRESIGN_SECONDS = 3600;
+
 /**
  * Helper to generate a presigned URL for a given command.
- * Expiration is set to 1 hour.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- AWS SDK v3 Command generic surface varies per command; any is the pragmatic boundary
-async function generatePresignedUrl(command: any) {
+async function generatePresignedUrl(command: any, expiresIn = DEFAULT_PRESIGN_SECONDS) {
   // eslint-disable-next-line @typescript-eslint/no-unsafe-argument -- see above
-  return getSignedUrl(s3Client, command, { expiresIn: 3600 });
+  return getSignedUrl(s3Client, command, { expiresIn });
 }
 
 /**
@@ -62,15 +65,33 @@ export async function getUploadUrl(key: string, contentType: string) {
 /**
  * Generates a presigned URL for downloading/viewing a file from S3.
  * @param key - The S3 key (file path).
+ * @param expiresIn - URL lifetime in seconds (default 1 hour).
  * @returns A promise that resolves to the signed download URL.
  */
-export async function getDownloadUrl(key: string) {
+export async function getDownloadUrl(key: string, expiresIn = DEFAULT_PRESIGN_SECONDS) {
   return generatePresignedUrl(
     new GetObjectCommand({
       Bucket: BUCKET_NAME,
       Key: key,
     }),
+    expiresIn,
   );
+}
+
+/**
+ * Reads a small text object (e.g. an HLS playlist) into memory.
+ * @param key - The S3 key (file path).
+ * @returns The object's body as UTF-8 text, or `null` when it does not exist.
+ */
+export async function getObjectText(key: string): Promise<string | null> {
+  try {
+    const { Body } = await s3Client.send(new GetObjectCommand({ Bucket: BUCKET_NAME, Key: key }));
+    if (!Body) return null;
+    return await Body.transformToString("utf8");
+  } catch (error) {
+    if (error instanceof NoSuchKey) return null;
+    throw error;
+  }
 }
 
 /**

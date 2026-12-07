@@ -4,6 +4,7 @@ import {
   deleteFile,
   deleteFolder,
   getDownloadUrl,
+  getObjectText,
   initMultipartUpload,
   listParts,
   objectExists,
@@ -22,7 +23,10 @@ export interface UploadedPart {
  * so tests can swap in an in-memory fake where S3 itself is not under test.
  */
 export interface ObjectStorage {
-  signedGetUrl: (key: string) => Promise<string>;
+  /** Presigned GET URL; `expiresInSeconds` defaults to 1 hour. */
+  signedGetUrl: (key: string, expiresInSeconds?: number) => Promise<string>;
+  /** A small text object's body (playlists), or `null` when it does not exist. */
+  readText: (key: string) => Promise<string | null>;
   initMultipartUpload: (key: string, contentType: string) => Promise<string>;
   signMultipartPart: (key: string, uploadId: string, partNumber: number) => Promise<string>;
   completeMultipartUpload: (
@@ -40,6 +44,7 @@ export interface ObjectStorage {
 
 export const s3ObjectStorage: ObjectStorage = {
   signedGetUrl: getDownloadUrl,
+  readText: getObjectText,
   initMultipartUpload,
   signMultipartPart,
   async completeMultipartUpload(key, uploadId, parts) {
