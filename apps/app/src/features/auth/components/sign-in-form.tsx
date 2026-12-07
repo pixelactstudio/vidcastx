@@ -44,7 +44,7 @@ export function SignInForm({ redirectTo }: { redirectTo?: string }) {
       footer={
         <>
           No account yet?{" "}
-          <Link to="/sign-up" className="underline underline-offset-4">
+          <Link to="/sign-up" search={{ redirect: redirectTo }} className="underline underline-offset-4">
             Sign up
           </Link>
         </>
@@ -66,6 +66,12 @@ export function SignInForm({ redirectTo }: { redirectTo?: string }) {
         <form.AppField name="password">
           {(field) => <field.TextField label="Password" type="password" autoComplete="current-password" />}
         </form.AppField>
+        <Link
+          to="/forgot-password"
+          className="text-muted-foreground -mt-2 self-end text-xs underline underline-offset-4"
+        >
+          Forgot your password?
+        </Link>
         <FormError message={submitError} />
         <form.AppForm>
           <form.SubmitButton pendingLabel="Signing in...">Sign in</form.SubmitButton>

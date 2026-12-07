@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { toAuthResult } from "./auth-result";
+import { signedInAfterSignUp, toAuthResult } from "./auth-result";
 
 describe("toAuthResult", () => {
   it("is ok when there is no error", () => {
@@ -29,5 +29,17 @@ describe("toAuthResult", () => {
       message: "Could not sign in",
       emailNotVerified: false,
     });
+  });
+});
+
+describe("signedInAfterSignUp", () => {
+  it("is true when sign-up came back with a session token", () => {
+    expect(signedInAfterSignUp({ token: "abc" })).toBe(true);
+  });
+
+  it("is false when the server withheld the session (email verification is required)", () => {
+    expect(signedInAfterSignUp({ token: null })).toBe(false);
+    expect(signedInAfterSignUp(null)).toBe(false);
+    expect(signedInAfterSignUp(undefined)).toBe(false);
   });
 });
