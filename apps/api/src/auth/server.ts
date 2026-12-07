@@ -5,9 +5,13 @@ import { env } from "../env";
 
 const emailSettings = resolveEmailSettings(env);
 
-/** The web app's origin: the first trusted origin, which is where invitation links lead. */
-const [appOrigin] = env.TRUSTED_ORIGINS;
-if (!appOrigin) throw new TypeError("TRUSTED_ORIGINS must list the web app origin");
+/**
+ * The web app's origin: the first trusted origin, which is where invitation links lead.
+ * Env validation guarantees one; the fallback only applies when it is skipped
+ * (SKIP_ENV_VALIDATION, as in the OpenAPI export), where env values are undefined.
+ */
+// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- undefined when env validation is skipped
+const appOrigin = env.TRUSTED_ORIGINS?.[0] ?? "http://localhost:4000";
 
 /**
  * The concrete Better Auth server instance for the API. All env-dependent
