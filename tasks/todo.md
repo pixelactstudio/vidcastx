@@ -119,8 +119,8 @@ Playback IDs and signed private-bucket playback, public watch/embed, API keys, w
 - [ ] Dockerfiles: api (bun binary), app (TanStack Start node server), worker (Node + FFmpeg)
 - [ ] Fix the worker production build (bundle workspace packages)
 - [ ] `docker-compose.prod.yml`: api, app, worker, Postgres+pgvector, Redis, MinIO, migrations job; env-driven credentials
-- [ ] SMTP email (verification, invites, reset), or verification off by env
-- [ ] Healthchecks (`/health` on api/worker)
+- [x] SMTP email (verification, invites, reset), or verification off by env (`SMTP_*`, `EMAIL_FROM`, `EMAIL_VERIFICATION_REQUIRED`; Mailpit in the dev compose; forgot/reset and accept-invitation pages)
+- [x] Healthchecks (`/health` on api/worker) (api: `GET /health`, `GET /ready`; worker: `GET :HEALTH_PORT/health`, default 4100)
 - [ ] Verify on a clean Linux machine from README steps only
 - [ ] Docs: self-hosting, configuration, API reference, webhooks, AI setup
 - [ ] README with screenshots + screencast; tag v1.0 via release-please
