@@ -1,6 +1,6 @@
 import { and, eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
-import { member } from "@vidcastx/database/schema/auth-schema";
+import { member, organization, user } from "@vidcastx/database/schema/auth-schema";
 
 import { authenticateApiKey, readApiKey } from "./api-key";
 import { auth } from "./server";
@@ -24,7 +24,8 @@ export interface Principal {
 }
 
 export type PrincipalResult =
-  { ok: true; principal: Principal } | { ok: false; reason: "unauthenticated" | "no_active_org" | "not_a_member" };
+  | { ok: true; principal: Principal }
+  | { ok: false; reason: "unauthenticated" | "no_active_org" | "not_a_member" | "org_deleted" };
 
 /** Roles allowed to run destructive operations (deletes, credentials). */
 export function canManage(role: OrgRole): boolean {
@@ -56,13 +57,35 @@ async function findMemberRole(userId: string, orgId: string): Promise<OrgRole | 
   return row ? parseOrgRole(row.role) : null;
 }
 
+/**
+ * True while the account exists and is not scheduled for deletion. Read from
+ * Postgres: the session cache (Redis) can outlive a deletion request.
+ */
+async function isUserActive(userId: string): Promise<boolean> {
+  const [row] = await db.select({ deletedAt: user.deletedAt }).from(user).where(eq(user.id, userId)).limit(1);
+  return row !== undefined && row.deletedAt === null;
+}
+
+/** True while the organization exists and is not in its soft-delete grace period. */
+async function isOrgActive(orgId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ deletedAt: organization.deletedAt })
+    .from(organization)
+    .where(eq(organization.id, orgId))
+    .limit(1);
+  return row !== undefined && row.deletedAt === null;
+}
+
 /** Strategy: a Better-Auth browser session (cookie) with an active org. */
 async function fromSession(headers: Headers): Promise<PrincipalResult | null> {
   const session = await auth.api.getSession({ headers });
   if (!session) return null;
 
+  if (!(await isUserActive(session.user.id))) return { ok: false, reason: "unauthenticated" };
+
   const orgId = session.session.activeOrganizationId;
   if (!orgId) return { ok: false, reason: "no_active_org" };
+  if (!(await isOrgActive(orgId))) return { ok: false, reason: "org_deleted" };
 
   const role = await findMemberRole(session.user.id, orgId);
   if (!role) return { ok: false, reason: "not_a_member" };
@@ -84,6 +107,7 @@ async function fromApiKey(headers: Headers): Promise<PrincipalResult | null> {
 
   const key = await authenticateApiKey(secret);
   if (!key) return { ok: false, reason: "unauthenticated" };
+  if (!(await isOrgActive(key.orgId))) return { ok: false, reason: "org_deleted" };
 
   return { ok: true, principal: { userId: null, orgId: key.orgId, role: API_KEY_ROLE, apiKeyId: key.id } };
 }

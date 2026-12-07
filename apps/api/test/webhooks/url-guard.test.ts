@@ -1,4 +1,4 @@
-import { checkWebhookUrl, isPrivateAddress } from "@server/webhooks/url-guard";
+import { checkWebhookUrl, isPrivateAddress, pinToAddress, resolveWebhookTarget } from "@server/webhooks/url-guard";
 import { describe, expect, it } from "bun:test";
 
 describe("isPrivateAddress", () => {
@@ -18,6 +18,11 @@ describe("isPrivateAddress", () => {
     "fd12:3456::1",
     "::ffff:127.0.0.1",
     "::ffff:10.0.0.1",
+    "64:ff9b::7f00:1", // NAT64 translation of 127.0.0.1
+    "64:ff9b::a9fe:a9fe", // NAT64 translation of 169.254.169.254
+    "::7f00:1", // IPv4-compatible 127.0.0.1
+    "2002:7f00:1::", // 6to4 embedding 127.0.0.1
+    "2002:a9fe:a9fe::1", // 6to4 embedding 169.254.169.254
   ])("treats %s as private", (ip) => {
     expect(isPrivateAddress(ip)).toBe(true);
   });
@@ -77,5 +82,58 @@ describe("checkWebhookUrl", () => {
   it("allows private targets when explicitly enabled", async () => {
     const result = await checkWebhookUrl("http://127.0.0.1:8080/hook", { allowPrivate: true, resolve: resolvesTo() });
     expect(result).toEqual({ ok: true });
+  });
+});
+
+describe("resolveWebhookTarget", () => {
+  it("hands back the validated addresses so the caller can connect to exactly those", async () => {
+    const result = await resolveWebhookTarget("https://hooks.example.com/x", {
+      allowPrivate: false,
+      resolve: resolvesTo("93.184.216.34", "2606:2800:220:1::1"),
+    });
+    expect(result).toEqual({ ok: true, addresses: ["93.184.216.34", "2606:2800:220:1::1"] });
+  });
+
+  it("has nothing to pin for an IP literal or when private targets are allowed", async () => {
+    const options = { allowPrivate: false, resolve: resolvesTo() };
+    expect(await resolveWebhookTarget("http://93.184.216.34/x", options)).toEqual({ ok: true, addresses: [] });
+    expect(await resolveWebhookTarget("http://127.0.0.1/x", { ...options, allowPrivate: true })).toEqual({
+      ok: true,
+      addresses: [],
+    });
+  });
+
+  it("refuses what checkWebhookUrl refuses", async () => {
+    const result = await resolveWebhookTarget("https://sneaky.example.com/", {
+      allowPrivate: false,
+      resolve: resolvesTo("93.184.216.34", "64:ff9b::7f00:1"),
+    });
+    expect(result.ok).toBe(false);
+  });
+});
+
+describe("pinToAddress", () => {
+  it("connects to the address but keeps the original host for Host and TLS", () => {
+    expect(pinToAddress("https://hooks.example.com/a/b?c=1", "93.184.216.34")).toEqual({
+      url: "https://93.184.216.34/a/b?c=1",
+      host: "hooks.example.com",
+      serverName: "hooks.example.com",
+    });
+  });
+
+  it("keeps a non-default port in the Host header and brackets IPv6 addresses", () => {
+    expect(pinToAddress("https://hooks.example.com:8443/x", "2606:2800:220:1::1")).toEqual({
+      url: "https://[2606:2800:220:1::1]:8443/x",
+      host: "hooks.example.com:8443",
+      serverName: "hooks.example.com",
+    });
+  });
+
+  it("sends no TLS server name over plain http", () => {
+    expect(pinToAddress("http://hooks.example.com:8080/x", "93.184.216.34")).toEqual({
+      url: "http://93.184.216.34:8080/x",
+      host: "hooks.example.com:8080",
+      serverName: undefined,
+    });
   });
 });

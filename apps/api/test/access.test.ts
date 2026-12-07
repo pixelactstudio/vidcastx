@@ -1,8 +1,10 @@
+import { auth } from "@server/auth/server";
+import { APIError } from "better-auth";
 import { describe, expect, it } from "bun:test";
 
 import { and, eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
-import { member } from "@vidcastx/database/schema/auth-schema";
+import { member, organization, user } from "@vidcastx/database/schema/auth-schema";
 
 import { api, useTestApp } from "./helpers/app";
 import { createSession } from "./helpers/auth";
@@ -17,6 +19,53 @@ describe("v1 principal resolution", () => {
 
     const { status } = await api.v1.videos.get({ query: {}, headers: session.headers });
     expect(status).toBe(403);
+  });
+
+  it("rejects a session whose user has been soft-deleted, even while the session is still cached", async () => {
+    const session = await createSession();
+    await db.update(user).set({ deletedAt: new Date() }).where(eq(user.id, session.userId));
+
+    const { status } = await api.v1.videos.get({ query: {}, headers: session.headers });
+    expect(status).toBe(401);
+  });
+
+  it("answers 403 for a session whose active organization has been soft-deleted", async () => {
+    const session = await createSession();
+    await db.update(organization).set({ deletedAt: new Date() }).where(eq(organization.id, session.orgId));
+
+    const { status } = await api.v1.videos.get({ query: {}, headers: session.headers });
+    expect(status).toBe(403);
+  });
+
+  it("answers 403 for an API key of a soft-deleted organization", async () => {
+    const session = await createSession();
+    const { data } = await api.v1["api-keys"].post({ name: "CI" }, { headers: session.headers });
+    const secret = data?.secret ?? "";
+    const headers = { authorization: `Bearer ${secret}` };
+    const { status: before } = await api.v1.videos.get({ query: {}, headers });
+    expect(before).toBe(200);
+
+    await db.update(organization).set({ deletedAt: new Date() }).where(eq(organization.id, session.orgId));
+
+    const { status } = await api.v1.videos.get({ query: {}, headers });
+    expect(status).toBe(403);
+  });
+
+  it("ends every session of a user who requests account deletion, at once", async () => {
+    const session = await createSession();
+    const { status: before } = await api.v1.videos.get({ query: {}, headers: session.headers });
+    expect(before).toBe(200);
+
+    // Better-Auth answers a scheduled (soft) deletion with an "OK" APIError.
+    const outcome = await auth.api
+      .deleteUser({ headers: new Headers(session.headers), body: {} })
+      .catch((error: unknown) => error);
+    expect(outcome).toBeInstanceOf(APIError);
+
+    // Better-Auth itself must no longer honour the session (it reads Redis before Postgres).
+    expect(await auth.api.getSession({ headers: new Headers(session.headers) })).toBeNull();
+    const { status } = await api.v1.videos.get({ query: {}, headers: session.headers });
+    expect(status).toBe(401);
   });
 });
 

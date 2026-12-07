@@ -13,6 +13,8 @@ export class FakeObjectStorage implements ObjectStorage {
   /** Content type of each object written through `writeObject`. */
   readonly contentTypes = new Map<string, string>();
   readonly completedUploads: string[] = [];
+  readonly abortedUploads: string[] = [];
+  readonly initiatedUploads: string[] = [];
   /** When true, `completeMultipartUpload` does not create the object. */
   loseCompletedObjects = false;
 
@@ -49,6 +51,7 @@ export class FakeObjectStorage implements ObjectStorage {
   }
 
   initMultipartUpload(key: string): Promise<string> {
+    this.initiatedUploads.push(key);
     return Promise.resolve(`upload-${key}`);
   }
 
@@ -66,7 +69,8 @@ export class FakeObjectStorage implements ObjectStorage {
     return Promise.resolve([{ PartNumber: 1, ETag: "etag-1", Size: 1024 }]);
   }
 
-  abortMultipartUpload(): Promise<void> {
+  abortMultipartUpload(key: string): Promise<void> {
+    this.abortedUploads.push(key);
     return Promise.resolve();
   }
 

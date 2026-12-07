@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "bun:test";
 
 import { eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
-import { assets } from "@vidcastx/database/schema/video-schema";
+import { assets, videos } from "@vidcastx/database/schema/video-schema";
 
 import { api, useTestApp } from "./helpers/app";
 import { createSession } from "./helpers/auth";
@@ -21,6 +21,11 @@ beforeAll(async () => {
   if (!data?.access_token) throw new Error("failed to obtain test token");
   token = data.access_token;
 });
+
+async function statusOf(videoId: string) {
+  const [row] = await db.select({ status: videos.status }).from(videos).where(eq(videos.id, videoId));
+  return row?.status;
+}
 
 const auth = () => ({ headers: { authorization: `Bearer ${token}` } });
 
@@ -105,7 +110,7 @@ describe("PATCH /api/internal/videos/:id/status", () => {
     expect(rows.find((row) => row.type === "audio")?.storageKey).toBe(audioKey);
   });
 
-  it("records each asset once when a retried job reports ready again", async () => {
+  it("ignores a duplicate ready report: assets stay as the first report left them", async () => {
     const session = await createSession();
     const video = await insertVideo(session.orgId, { status: "processing" });
     const report = {
@@ -114,15 +119,68 @@ describe("PATCH /api/internal/videos/:id/status", () => {
       thumbnailKey: "t/1.jpg",
     };
 
-    await api.internal.videos({ id: video.id }).status.patch(report, auth());
+    const first = await api.internal.videos({ id: video.id }).status.patch(report, auth());
+    expect(first.status).toBe(200);
     const second = await api.internal
       .videos({ id: video.id })
       .status.patch({ ...report, thumbnailKey: "t/2.jpg" }, auth());
-    expect(second.status).toBe(200);
+    expect(second.status).toBe(409);
 
     const rows = await db.select().from(assets).where(eq(assets.videoId, video.id));
     expect(rows.map((row) => row.type).toSorted()).toEqual(["hls_playlist", "thumbnail"]);
-    expect(rows.find((row) => row.type === "thumbnail")?.storageKey).toBe("t/2.jpg");
+    expect(rows.find((row) => row.type === "thumbnail")?.storageKey).toBe("t/1.jpg");
+  });
+
+  it("heartbeats: a processing report on a processing video is accepted", async () => {
+    const session = await createSession();
+    const video = await insertVideo(session.orgId, { status: "processing" });
+
+    const { status } = await api.internal.videos({ id: video.id }).status.patch({ status: "processing" }, auth());
+    expect(status).toBe(200);
+  });
+
+  it.each(["draft", "uploaded", "queued", "ready", "failed"] as const)(
+    "rejects a late processing report for a %s video with 409 and leaves it alone",
+    async (current) => {
+      const session = await createSession();
+      const video = await insertVideo(session.orgId, { status: current });
+
+      const { status } = await api.internal.videos({ id: video.id }).status.patch({ status: "processing" }, auth());
+      expect(status).toBe(409);
+      expect(await statusOf(video.id)).toBe(current);
+    },
+  );
+
+  it("does not let a late failure report overwrite a ready video", async () => {
+    const session = await createSession();
+    const video = await insertVideo(session.orgId, { status: "ready" });
+
+    const { status } = await api.internal
+      .videos({ id: video.id })
+      .status.patch({ status: "failed", errorReason: "stale job crashed" }, auth());
+    expect(status).toBe(409);
+
+    const [row] = await db.select().from(videos).where(eq(videos.id, video.id));
+    expect(row?.status).toBe("ready");
+    expect(row?.errorReason).toBeNull();
+  });
+
+  it("does not let a late ready report replace the assets of a failed video", async () => {
+    const session = await createSession();
+    const video = await insertVideo(session.orgId, { status: "failed" });
+
+    const { status } = await api.internal
+      .videos({ id: video.id })
+      .status.patch({ status: "ready", playbackKey: `processed/${video.id}/master.m3u8` }, auth());
+    expect(status).toBe(409);
+
+    expect(await db.select().from(assets).where(eq(assets.videoId, video.id))).toEqual([]);
+    expect(await statusOf(video.id)).toBe("failed");
+  });
+
+  it("answers 404 for a video that does not exist", async () => {
+    const { status } = await api.internal.videos({ id: "vid_missing" }).status.patch({ status: "processing" }, auth());
+    expect(status).toBe(404);
   });
 
   it("marks a video failed and exposes only a generic reason", async () => {

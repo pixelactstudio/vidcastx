@@ -1,6 +1,6 @@
 import { objectStorage } from "@server/lib/object-storage";
 
-import { and, desc, eq, isNotNull, isNull, sql } from "@vidcastx/database";
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { folders } from "@vidcastx/database/schema/folder-schema";
 import { assets, videos } from "@vidcastx/database/schema/video-schema";
@@ -10,6 +10,13 @@ import { videoFileExtension } from "./file-extension";
 import { presentVideo, UPLOAD_ABORTED_REASON } from "./presenter";
 
 type Video = typeof videos.$inferSelect;
+
+/** States in which a transcoder is entitled to report on a video. */
+const WORKER_ACTIVE_STATUSES: Video["status"][] = ["dispatched", "processing"];
+
+function notDraft() {
+  return { ok: false as const, code: 409 as const, error: "Upload already completed or video not in draft" };
+}
 
 async function folderBelongsToOrg(folderId: string, orgId: string): Promise<boolean> {
   const [row] = await db
@@ -123,6 +130,7 @@ export const VideoService = {
   async addProcessingAssets(
     videoId: string,
     items: { thumbnailKey?: string; previewKey?: string; playbackKey?: string; audioKey?: string },
+    executor: Pick<typeof db, "insert"> = db,
   ) {
     const rows: (typeof assets.$inferInsert)[] = [];
     if (items.thumbnailKey) {
@@ -138,7 +146,7 @@ export const VideoService = {
       rows.push({ videoId, type: "audio", storageKey: items.audioKey });
     }
     if (rows.length === 0) return;
-    await db
+    await executor
       .insert(assets)
       .values(rows)
       .onConflictDoUpdate({
@@ -185,6 +193,11 @@ export const VideoService = {
     return video ?? null;
   },
 
+  /** The refusal for an upload operation on a video that is no longer a draft, or null while it is one. */
+  requireDraft(video: Video) {
+    return video.status === "draft" ? null : notDraft();
+  },
+
   /**
    * Start the Multipart Upload on S3
    */
@@ -209,7 +222,7 @@ export const VideoService = {
    */
   async completeMultipart(video: Video, uploadId: string, parts: { ETag: string; PartNumber: number }[]) {
     if (video.status !== "draft") {
-      return { ok: false as const, code: 409 as const, error: "Upload already completed or video not in draft" };
+      return notDraft();
     }
     if (!video.masterAccessUrl) throw new Error(`Video ${video.id} has no raw storage key`);
 
@@ -224,7 +237,7 @@ export const VideoService = {
       .where(and(eq(videos.id, video.id), eq(videos.status, "draft")))
       .returning({ id: videos.id });
     if (!uploaded) {
-      return { ok: false as const, code: 409 as const, error: "Upload already completed or video not in draft" };
+      return notDraft();
     }
     await db
       .update(videos)
@@ -243,19 +256,33 @@ export const VideoService = {
     return await objectStorage().listParts(video.masterAccessUrl, uploadId);
   },
 
+  /**
+   * Cancel a draft's upload. Only a draft can be cancelled: the update is
+   * conditional on it (and on the organization), so an abort racing a
+   * completed upload cannot turn a queued or ready video into a failed one.
+   */
   async abortMultipart(video: Video, uploadId: string) {
     if (!video.masterAccessUrl) throw new Error("Video has no access URL");
+    if (video.status !== "draft") return notDraft();
     await objectStorage().abortMultipartUpload(video.masterAccessUrl, uploadId);
 
-    await db
+    const [aborted] = await db
       .update(videos)
       .set({ status: "failed", errorReason: UPLOAD_ABORTED_REASON })
-      .where(eq(videos.id, video.id));
+      .where(and(eq(videos.id, video.id), eq(videos.orgId, video.orgId), eq(videos.status, "draft")))
+      .returning({ id: videos.id });
+    if (!aborted) return notDraft();
 
     console.warn(`[VideoService] Upload aborted for ${video.id}`);
-    return { status: "success", videoId: video.id };
+    return { ok: true as const };
   },
 
+  /**
+   * Apply a worker's report. Only a video the worker is working on
+   * (`dispatched` or `processing`) takes it, so a late or duplicate report
+   * cannot flip a `ready`, `failed` or re-queued video. The status change and
+   * the assets it brings are one transaction: a rejected report writes nothing.
+   */
   async updateProcessingStatus(
     videoId: string,
     status: "processing" | "ready" | "failed",
@@ -263,19 +290,35 @@ export const VideoService = {
       errorReason?: string;
       duration?: number;
       resolution?: string;
+      assets?: { thumbnailKey?: string; previewKey?: string; playbackKey?: string; audioKey?: string };
     },
   ) {
-    await db
-      .update(videos)
-      .set({
-        status,
-        errorReason: data?.errorReason,
-        duration: data?.duration,
-        resolution: data?.resolution,
-      })
-      .where(eq(videos.id, videoId));
+    const outcome = await db.transaction(async (tx) => {
+      const updated = await tx
+        .update(videos)
+        .set({
+          status,
+          errorReason: data?.errorReason,
+          duration: data?.duration,
+          resolution: data?.resolution,
+        })
+        .where(and(eq(videos.id, videoId), inArray(videos.status, WORKER_ACTIVE_STATUSES)))
+        .returning({ id: videos.id });
+      if (updated.length === 0) {
+        const [existing] = await tx.select({ status: videos.status }).from(videos).where(eq(videos.id, videoId));
+        return existing ? ({ ok: false as const, code: 409 as const, current: existing.status } as const) : null;
+      }
+      if (data?.assets) await VideoService.addProcessingAssets(videoId, data.assets, tx);
+      return { ok: true as const };
+    });
+
+    if (!outcome) return { ok: false as const, code: 404 as const, error: "Video not found" };
+    if (!outcome.ok) {
+      console.warn(`[Internal API] Ignored ${status} report for video ${videoId}: it is already ${outcome.current}`);
+      return { ok: false as const, code: 409 as const, error: `Video is ${outcome.current}, not being processed` };
+    }
 
     console.warn(`[Internal API] Video ${videoId} status updated to ${status}`);
-    return { success: true };
+    return { ok: true as const };
   },
 };

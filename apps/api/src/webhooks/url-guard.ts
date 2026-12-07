@@ -24,8 +24,9 @@ for (const [network, prefix] of [
   blocked.addSubnet(network, prefix, "ipv4");
 }
 for (const [network, prefix] of [
-  ["::", 128], // unspecified
-  ["::1", 128],
+  ["::", 96], // unspecified, loopback and the deprecated IPv4-compatible range
+  ["64:ff9b::", 96], // NAT64: translates to any IPv4 address, private ones included
+  ["2002::", 16], // 6to4: embeds any IPv4 address, private ones included
   ["fc00::", 7], // unique local
   ["fe80::", 10], // link-local
   ["ff00::", 8], // multicast
@@ -43,30 +44,44 @@ export function isPrivateAddress(ip: string): boolean {
 
 export type UrlCheck = { ok: true } | { ok: false; error: string };
 
+/**
+ * A validated target. `addresses` are the public IPs the host resolved to;
+ * connect to those (see `pinToAddress`) so a second DNS lookup cannot
+ * answer differently. Empty when there is nothing to pin: the URL already
+ * is an IP literal, or private targets are allowed.
+ */
+export type WebhookTarget = { ok: true; addresses: string[] } | { ok: false; error: string };
+
 export type ResolveHost = (hostname: string) => Promise<string[]>;
 
 const resolveWithDns: ResolveHost = async (hostname) =>
   (await lookup(hostname, { all: true, verbatim: true })).map((entry) => entry.address);
 
+interface GuardOptions {
+  allowPrivate: boolean;
+  resolve?: ResolveHost;
+}
+
 /**
  * Validate a webhook target: http(s), no embedded credentials, and every
  * address the host resolves to is public (unless `allowPrivate`).
  */
-export async function checkWebhookUrl(
+export async function resolveWebhookTarget(
   raw: string,
-  { allowPrivate, resolve = resolveWithDns }: { allowPrivate: boolean; resolve?: ResolveHost },
-): Promise<UrlCheck> {
+  { allowPrivate, resolve = resolveWithDns }: GuardOptions,
+): Promise<WebhookTarget> {
   if (!URL.canParse(raw)) return { ok: false, error: "URL is not valid" };
   const url = new URL(raw);
   if (url.protocol !== "https:" && url.protocol !== "http:") {
     return { ok: false, error: "URL must use http or https" };
   }
   if (url.username || url.password) return { ok: false, error: "URL must not contain credentials" };
-  if (allowPrivate) return { ok: true };
+  if (allowPrivate) return { ok: true, addresses: [] };
 
   const hostname = url.hostname.replace(/^\[(.*)\]$/, "$1");
+  const isLiteral = isIP(hostname) !== 0;
   let addresses: string[];
-  if (isIP(hostname)) {
+  if (isLiteral) {
     addresses = [hostname];
   } else {
     try {
@@ -80,5 +95,28 @@ export async function checkWebhookUrl(
   if (addresses.some((address) => isPrivateAddress(address))) {
     return { ok: false, error: "URL must not point to a private, loopback or link-local address" };
   }
-  return { ok: true };
+  return { ok: true, addresses: isLiteral ? [] : addresses };
+}
+
+/** Same checks as `resolveWebhookTarget`, for callers that only need the verdict (saving an endpoint). */
+export async function checkWebhookUrl(raw: string, options: GuardOptions): Promise<UrlCheck> {
+  const target = await resolveWebhookTarget(raw, options);
+  return target.ok ? { ok: true } : target;
+}
+
+/** A request URL that connects to `address` while the origin still thinks it is talking to the hostname. */
+export interface PinnedTarget {
+  url: string;
+  /** Value for the `Host` header (hostname plus a non-default port). */
+  host: string;
+  /** TLS server name (SNI and certificate check); undefined over plain http. */
+  serverName: string | undefined;
+}
+
+export function pinToAddress(raw: string, address: string): PinnedTarget {
+  const url = new URL(raw);
+  const host = url.host;
+  const serverName = url.protocol === "https:" ? url.hostname : undefined;
+  url.hostname = isIP(address) === 6 ? `[${address}]` : address;
+  return { url: url.toString(), host, serverName };
 }

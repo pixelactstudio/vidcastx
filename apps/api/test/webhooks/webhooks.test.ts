@@ -6,6 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from "bun:test
 
 import { eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
+import { organization } from "@vidcastx/database/schema/auth-schema";
 import { webhookDeliveries } from "@vidcastx/database/schema/webhook-schema";
 
 import { api, useTestApp } from "../helpers/app";
@@ -225,6 +226,21 @@ describe("event fan-out", () => {
       expect(Object.keys(data)).not.toContain(internal);
     }
     expect(data.thumbnailUrl).toBeString();
+  });
+
+  it("sends nothing for an organization that has been soft-deleted", async () => {
+    const owner = await createSession();
+    const endpoint = await createEndpoint(owner.headers);
+    await db.update(organization).set({ deletedAt: new Date() }).where(eq(organization.id, owner.orgId));
+
+    const video = await insertVideo(owner.orgId, { status: "processing" });
+    const { status } = await api.internal
+      .videos({ id: video.id })
+      .status.patch({ status: "ready", playbackKey: "processed/x/master.m3u8" }, worker());
+    expect(status).toBe(200);
+
+    expect(await deliveriesOf(endpoint.id)).toHaveLength(0);
+    expect(enqueued).toHaveLength(0);
   });
 
   it("sends video.failed with the coarse failure reason only", async () => {

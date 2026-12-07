@@ -126,6 +126,9 @@ services:
       TRANSCODER_SECRET: ${TRANSCODER_SECRET:?set TRANSCODER_SECRET}
       TRUST_PROXY: ${TRUST_PROXY:-false}
       WEBHOOKS_ALLOW_PRIVATE_URLS: ${WEBHOOKS_ALLOW_PRIVATE_URLS:-false}
+      # Stuck-job reaper: re-queue a video idle this long, at most this many times, then fail it
+      STALE_JOB_TIMEOUT_MINUTES: ${STALE_JOB_TIMEOUT_MINUTES:-180}
+      STALE_JOB_MAX_REQUEUES: ${STALE_JOB_MAX_REQUEUES:-2}
       # Email (all optional; empty SMTP_HOST means emails are only logged and sign-up needs no verification)
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
@@ -148,6 +151,7 @@ services:
       AI_EMBEDDINGS_BASE_URL: ${AI_EMBEDDINGS_BASE_URL:-}
       AI_EMBEDDINGS_API_KEY: ${AI_EMBEDDINGS_API_KEY:-}
       AI_EMBEDDINGS_MODEL: ${AI_EMBEDDINGS_MODEL:-}
+      AI_WORKER_ENABLED: ${AI_WORKER_ENABLED:-true}
     depends_on:
       postgres:
         condition: service_healthy
