@@ -132,13 +132,14 @@ const videoItemController = new Elysia({
       // Complete multipart upload
       .post(
         "/complete",
-        async ({ video, body }) => {
-          await VideoService.completeMultipart(video, body.uploadId, body.parts);
+        async ({ video, body, status }) => {
+          const result = await VideoService.completeMultipart(video, body.uploadId, body.parts);
+          if (!result.ok) return status(result.code, { error: result.error });
           return { status: "success", videoId: video.id };
         },
         {
           body: MultipartCompleteBody,
-          response: { 200: SuccessResponse, 400: ErrorResponse },
+          response: { 200: SuccessResponse, 400: ErrorResponse, 409: ErrorResponse },
         },
       )
 

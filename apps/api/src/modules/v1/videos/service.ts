@@ -187,15 +187,37 @@ export const VideoService = {
     return await objectStorage().signMultipartPart(key, uploadId, partNumber);
   },
 
+  /**
+   * Finish a draft's multipart upload and hand it to the dispatcher:
+   * draft → (S3 complete + HEAD) → uploaded → queued. The status moves are
+   * conditional updates, so a concurrent second `complete` cannot re-queue.
+   */
   async completeMultipart(video: Video, uploadId: string, parts: { ETag: string; PartNumber: number }[]) {
-    if (!video.masterAccessUrl) throw new Error("Video has no access URL");
-    await objectStorage().completeMultipartUpload(video.masterAccessUrl, uploadId, parts);
+    if (video.status !== "draft") {
+      return { ok: false as const, code: 409 as const, error: "Upload already completed or video not in draft" };
+    }
+    if (!video.masterAccessUrl) throw new Error(`Video ${video.id} has no raw storage key`);
 
-    await db.update(videos).set({ status: "queued" }).where(eq(videos.id, video.id));
+    await objectStorage().completeMultipartUpload(video.masterAccessUrl, uploadId, parts);
+    if (!(await objectStorage().objectExists(video.masterAccessUrl))) {
+      return { ok: false as const, code: 400 as const, error: "Uploaded file not found in storage" };
+    }
+
+    const [uploaded] = await db
+      .update(videos)
+      .set({ status: "uploaded" })
+      .where(and(eq(videos.id, video.id), eq(videos.status, "draft")))
+      .returning({ id: videos.id });
+    if (!uploaded) {
+      return { ok: false as const, code: 409 as const, error: "Upload already completed or video not in draft" };
+    }
+    await db
+      .update(videos)
+      .set({ status: "queued" })
+      .where(and(eq(videos.id, video.id), eq(videos.status, "uploaded")));
 
     console.warn(`[VideoService] Upload complete, video ${video.id} is queued for dispatch`);
-
-    return { status: "success", videoId: video.id };
+    return { ok: true as const };
   },
 
   /**
