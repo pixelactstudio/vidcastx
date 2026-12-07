@@ -5,6 +5,10 @@ export const env = createEnv({
   server: {
     S3_REGION: z.string().default("us-east-1"),
     S3_ENDPOINT: z.url(),
+    // Address browsers reach the bucket at, when it differs from S3_ENDPOINT (e.g. S3_ENDPOINT is the
+    // internal `http://minio:9000` while players load segments from a public URL). Presigned URLs are
+    // signed for this host. Unset: presigned URLs use S3_ENDPOINT.
+    S3_PUBLIC_ENDPOINT: z.url().optional(),
     S3_ACCESS_KEY_ID: z.string(),
     S3_SECRET_ACCESS_KEY: z.string(),
     S3_FORCE_PATH_STYLE: z
