@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 
 import { api, useTestApp } from "./helpers/app";
 import { createSession, createSessionWithoutOrg } from "./helpers/auth";
-import { insertAsset, insertVideo } from "./helpers/fixtures";
+import { insertAsset, insertFolder, insertVideo } from "./helpers/fixtures";
 
 useTestApp();
 
@@ -79,5 +79,105 @@ describe("response allowlist", () => {
       { headers: session.headers },
     );
     expectNoInternalFields(created?.data);
+  });
+});
+
+describe("POST /api/v1/videos", () => {
+  it("creates a draft with title, description, folder and visibility", async () => {
+    const session = await createSession({ role: "member" });
+    const folder = await insertFolder(session.orgId);
+
+    const { data, status } = await api.v1.videos.post(
+      {
+        filename: "launch.mp4",
+        contentType: "video/mp4",
+        title: "Launch day",
+        description: "Keynote",
+        folderId: folder.id,
+        visibility: "public",
+      },
+      { headers: session.headers },
+    );
+    expect(status).toBe(200);
+    expect(data?.data).toMatchObject({
+      title: "Launch day",
+      description: "Keynote",
+      folderId: folder.id,
+      visibility: "public",
+      status: "draft",
+    });
+  });
+
+  it("rejects a folder from another organization", async () => {
+    const session = await createSession();
+    const other = await createSession();
+    const foreign = await insertFolder(other.orgId);
+
+    const { status } = await api.v1.videos.post(
+      { filename: "clip.mp4", contentType: "video/mp4", folderId: foreign.id },
+      { headers: session.headers },
+    );
+    expect(status).toBe(400);
+  });
+
+  it("rejects a non-video content type", async () => {
+    const session = await createSession();
+    const { status } = await api.v1.videos.post(
+      { filename: "clip.mp4", contentType: "text/plain" },
+      { headers: session.headers },
+    );
+    expect(status).toBe(400);
+  });
+
+  it.each(["payload.php", "no-extension", "clip.mp4/../../etc", "clip."])(
+    "rejects the filename %p",
+    async (filename) => {
+      const session = await createSession();
+      const { status } = await api.v1.videos.post({ filename, contentType: "video/mp4" }, { headers: session.headers });
+      expect(status).toBe(400);
+    },
+  );
+
+  it("normalises an allowed extension into the upload key", async () => {
+    const session = await createSession();
+    const { data } = await api.v1.videos.post(
+      { filename: "Holiday.Final.MOV", contentType: "video/quicktime" },
+      { headers: session.headers },
+    );
+    const id = data?.data.id ?? "";
+
+    const { data: upload } = await api.v1
+      .videos({ id })
+      .multipart.init.post({ contentType: "video/quicktime" }, { headers: session.headers });
+    expect(upload?.key).toBe(`raw/${session.orgId}/${id}.mov`);
+  });
+});
+
+describe("PATCH /api/v1/videos/:id", () => {
+  it("moves a video into a folder of the same organization", async () => {
+    const session = await createSession({ role: "member" });
+    const video = await insertVideo(session.orgId);
+    const folder = await insertFolder(session.orgId);
+
+    const { status } = await api.v1
+      .videos({ id: video.id })
+      .patch({ folderId: folder.id }, { headers: session.headers });
+    expect(status).toBe(200);
+    const { data } = await api.v1.videos({ id: video.id }).get({ headers: session.headers });
+    expect(data?.folderId).toBe(folder.id);
+  });
+
+  it("rejects a folder from another organization", async () => {
+    const session = await createSession();
+    const other = await createSession();
+    const video = await insertVideo(session.orgId);
+    const foreign = await insertFolder(other.orgId);
+
+    const { status } = await api.v1
+      .videos({ id: video.id })
+      .patch({ folderId: foreign.id }, { headers: session.headers });
+    expect(status).toBe(400);
+    const { data } = await api.v1.videos({ id: video.id }).get({ headers: session.headers });
+    expect(data?.folderId).toBeNull();
   });
 });

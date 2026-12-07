@@ -51,8 +51,9 @@ const videoItemController = new Elysia({
   // Update metadata
   .patch(
     "/",
-    async ({ video, body, principal }) => {
-      await VideoService.updateMetadata(video.id, principal.orgId, body);
+    async ({ video, body, principal, status }) => {
+      const result = await VideoService.updateMetadata(video.id, principal.orgId, body);
+      if (!result.ok) return status(400, { error: result.error });
       return { status: "updated", videoId: video.id };
     },
     {
@@ -199,13 +200,13 @@ export const videoController = new Elysia({
   .post(
     "/",
     async ({ body, principal, status }) => {
-      const video = await VideoService.createDraft(principal.userId, principal.orgId, body);
-      if (!video) return status(500, { error: "Failed to create video" });
-      return { status: "created", data: video };
+      const result = await VideoService.createDraft(principal.userId, principal.orgId, body);
+      if (!result.ok) return status(400, { error: result.error });
+      return { status: "created", data: result.video };
     },
     {
       body: CreateVideoBody,
-      response: { 200: CreateVideoResponse, 400: ErrorResponse, 500: ErrorResponse },
+      response: { 200: CreateVideoResponse, 400: ErrorResponse },
     },
   )
 

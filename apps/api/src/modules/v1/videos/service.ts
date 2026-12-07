@@ -2,26 +2,48 @@ import { objectStorage } from "@server/lib/object-storage";
 
 import { and, desc, eq, isNotNull, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
+import { folders } from "@vidcastx/database/schema/folder-schema";
 import { assets, videos } from "@vidcastx/database/schema/video-schema";
 import { generateId } from "@vidcastx/database/utils/id";
 
+import { videoFileExtension } from "./file-extension";
 import { presentVideo, UPLOAD_ABORTED_REASON } from "./presenter";
 
 type Video = typeof videos.$inferSelect;
 
+async function folderBelongsToOrg(folderId: string, orgId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: folders.id })
+    .from(folders)
+    .where(and(eq(folders.id, folderId), eq(folders.orgId, orgId)))
+    .limit(1);
+  return Boolean(row);
+}
+
 export const VideoService = {
   /**
-   * Create a Video Draft and generate the S3 Key
+   * Create a draft video and its raw-upload storage key. Fails when the
+   * file type is not an allowed video container or the folder is not in
+   * the caller's organization.
    */
   async createDraft(
     userId: string,
     orgId: string,
-    data: { filename: string; title?: string; folderId?: string | null },
+    data: {
+      filename: string;
+      title?: string;
+      description?: string;
+      folderId?: string | null;
+      visibility?: "private" | "public";
+    },
   ) {
-    const videoId = generateId("vid");
-    const extension = data.filename.split(".").pop();
-    const s3Key = `raw/${orgId}/${videoId}.${extension}`;
+    const extension = videoFileExtension(data.filename);
+    if (!extension) return { ok: false as const, error: "Unsupported file type" };
+    if (data.folderId && !(await folderBelongsToOrg(data.folderId, orgId))) {
+      return { ok: false as const, error: "Folder not found" };
+    }
 
+    const videoId = generateId("vid");
     const [video] = await db
       .insert(videos)
       .values({
@@ -29,13 +51,16 @@ export const VideoService = {
         orgId,
         uploaderId: userId,
         title: data.title ?? data.filename,
+        description: data.description ?? null,
+        visibility: data.visibility ?? "private",
         status: "draft",
-        masterAccessUrl: s3Key,
+        masterAccessUrl: `raw/${orgId}/${videoId}.${extension}`,
         folderId: data.folderId ?? null,
       })
       .returning();
+    if (!video) throw new Error(`Insert of video ${videoId} returned no row`);
 
-    return video ? presentVideo(video) : null;
+    return { ok: true as const, video: await presentVideo(video) };
   },
 
   /**
@@ -108,7 +133,8 @@ export const VideoService = {
   },
 
   /**
-   * Update editable metadata on a video.
+   * Update editable metadata on a video. A target folder must belong to
+   * the same organization.
    */
   async updateMetadata(
     videoId: string,
@@ -122,10 +148,14 @@ export const VideoService = {
       pinned: boolean;
     }>,
   ) {
+    if (patch.folderId && !(await folderBelongsToOrg(patch.folderId, orgId))) {
+      return { ok: false as const, error: "Folder not found" };
+    }
     await db
       .update(videos)
       .set(patch)
       .where(and(eq(videos.id, videoId), eq(videos.orgId, orgId)));
+    return { ok: true as const };
   },
 
   /**

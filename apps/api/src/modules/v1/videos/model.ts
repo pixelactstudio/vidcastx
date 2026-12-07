@@ -40,11 +40,12 @@ export const VideoResponse = t.Composite([
 
 // Create draft video — filename and contentType are API-only, not stored in DB
 export const CreateVideoBody = t.Object({
-  filename: t.String({ minLength: 1 }),
+  filename: t.String({ minLength: 1, maxLength: 255 }),
   contentType: t.String({ pattern: "^video/" }),
-  title: t.Optional(t.String({ minLength: 3, maxLength: 200 })),
-  folderId: t.Optional(t.Nullable(t.String())),
-  description: t.Optional(t.String()),
+  title: t.Optional(t.String({ minLength: 1, maxLength: 200 })),
+  description: t.Optional(t.String({ maxLength: 5000 })),
+  folderId: t.Optional(t.Nullable(t.String({ pattern: "^fld_" }))),
+  visibility: t.Optional(t.Union([t.Literal("private"), t.Literal("public")])),
 });
 
 // Update video metadata
