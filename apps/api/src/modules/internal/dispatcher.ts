@@ -37,7 +37,7 @@ type QueuedVideo = typeof videos.$inferSelect;
 
 /** Source is unusable: fail it so it cannot sit at the head of its organization's line forever. */
 async function failUnprocessable(video: QueuedVideo): Promise<void> {
-  console.error(`[Dispatcher] Failing video ${video.id} — missing uploader or master key`);
+  console.error(`[Dispatcher] Failing video ${video.id} — missing its source file key`);
   await db
     .update(videos)
     .set({ status: "failed", errorReason: "Source file is missing" })
@@ -46,7 +46,7 @@ async function failUnprocessable(video: QueuedVideo): Promise<void> {
 
 /** queued → dispatched → BullMQ. A failed enqueue puts the video back so the next tick retries it. */
 async function dispatchOne(video: QueuedVideo, enqueue: EnqueueTranscode): Promise<void> {
-  if (!video.uploaderId || !video.masterAccessUrl) return failUnprocessable(video);
+  if (!video.masterAccessUrl) return failUnprocessable(video);
 
   const [claimed] = await db
     .update(videos)

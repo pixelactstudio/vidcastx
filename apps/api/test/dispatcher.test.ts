@@ -92,6 +92,17 @@ describe("dispatchQueuedVideos", () => {
     expect(queue.jobs).toEqual([{ videoId: video.id, orgId: org, userId: uploaderId, s3InputKey: `raw/${org}/x.mp4` }]);
   });
 
+  it("dispatches a video uploaded with an API key, which has no uploader", async () => {
+    const org = await createOrganization();
+    const video = await insertVideo(org, { status: "queued", uploaderId: null, masterAccessUrl: `raw/${org}/k.mp4` });
+    const queue = recordingQueue();
+
+    await dispatchQueuedVideos(queue.enqueue);
+
+    expect(queue.jobs).toEqual([{ videoId: video.id, orgId: org, userId: null, s3InputKey: `raw/${org}/k.mp4` }]);
+    expect(await statusOf(video.id)).toBe("dispatched");
+  });
+
   it("holds an organization's next video while one is dispatched or processing", async () => {
     const busyDispatched = await createOrganization("dispatched");
     const busyProcessing = await createOrganization("processing");

@@ -10,7 +10,8 @@ export interface TranscodeJobData {
   videoId: string;
   orgId: string;
   s3InputKey: string;
-  userId: string;
+  /** Who uploaded it; null when an API key created the video. */
+  userId: string | null;
 }
 
 export interface TranscriptionJobData {
