@@ -26,6 +26,7 @@ export const VideoResponse = t.Composite([
     "duration",
     "resolution",
     "aspectRatio",
+    "views",
     "scheduledAt",
     "publishedAt",
     "createdAt",

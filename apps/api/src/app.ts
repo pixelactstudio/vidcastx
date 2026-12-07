@@ -3,6 +3,7 @@ import { Elysia } from "elysia";
 
 import { auth } from "./auth/server";
 import { env } from "./env";
+import { answerViewsPreflight } from "./modules/v1/playback";
 import { apiRouter } from "./router";
 
 /**
@@ -10,6 +11,8 @@ import { apiRouter } from "./router";
  * `index.ts` wraps it for production; tests drive it via `app.handle()`.
  */
 export const app = new Elysia({ name: "api-app" })
+  // Before CORS: public view reporting answers its preflight for every origin.
+  .onRequest(answerViewsPreflight)
   .use(
     cors({
       origin: env.TRUSTED_ORIGINS,

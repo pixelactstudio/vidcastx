@@ -50,6 +50,7 @@ export const VideoSummary = t.Composite([
     "visibility",
     "pinned",
     "duration",
+    "views",
     "status",
     "playbackId",
     "playbackPolicy",

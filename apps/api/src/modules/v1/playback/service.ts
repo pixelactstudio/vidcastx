@@ -1,9 +1,10 @@
 import type { AssetType, PlaybackPolicy } from "@vidcastx/database/schema/video-schema";
 import { objectStorage } from "@server/lib/object-storage";
 
-import { and, eq, isNull } from "@vidcastx/database";
+import { and, eq, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { videos } from "@vidcastx/database/schema/video-schema";
+import { redis } from "@vidcastx/redis";
 
 import { isRenditionPlaylistName, playlistUris, resolvePlaylistKey, rewritePlaylistUris } from "./playlist";
 import { verifyPlaybackToken } from "./token";
@@ -15,6 +16,9 @@ import { masterPlaylistUrl, playbackBaseUrl, posterUrl, previewUrl, tokenQuery }
  * URLs must outlive a typical watch (pauses included) but no more.
  */
 export const SEGMENT_URL_TTL_SECONDS = 2 * 60 * 60;
+
+/** A viewer is counted once per video within this window. */
+export const VIEW_DEDUPE_WINDOW_SECONDS = 30 * 60;
 
 export interface Playable {
   playbackId: string;
@@ -93,6 +97,10 @@ async function findPlayable(playbackId: string): Promise<Playable | null> {
   };
 }
 
+function viewKey(playbackId: string, viewerId: string): string {
+  return `playback:view:${playbackId}:${viewerId}`;
+}
+
 function directoryOf(key: string): string {
   return key.slice(0, key.lastIndexOf("/"));
 }
@@ -168,5 +176,29 @@ export const PlaybackService = {
   async assetUrl(playable: Playable, type: "thumbnail" | "preview_gif"): Promise<string | null> {
     const key = playable.storageKeys.get(type);
     return key ? objectStorage().signedGetUrl(key) : null;
+  },
+
+  /**
+   * Count one view unless `viewerId` already counted for this video in the
+   * last 30 minutes. `SET NX EX` makes the claim atomic, so concurrent
+   * requests of one viewer count once. Returns whether it was counted.
+   */
+  async recordView(playable: Playable, viewerId: string): Promise<boolean> {
+    const key = viewKey(playable.playbackId, viewerId);
+    const claimed = await redis.set(key, "1", "EX", VIEW_DEDUPE_WINDOW_SECONDS, "NX");
+    if (claimed === null) return false;
+
+    try {
+      await db
+        .update(videos)
+        // A view is not an edit: keep `updatedAt` as it is.
+        .set({ views: sql`${videos.views} + 1`, updatedAt: sql`${videos.updatedAt}` })
+        .where(eq(videos.playbackId, playable.playbackId));
+    } catch (error) {
+      // Release the claim so the viewer's next report can still count.
+      await redis.del(key);
+      throw error;
+    }
+    return true;
   },
 };

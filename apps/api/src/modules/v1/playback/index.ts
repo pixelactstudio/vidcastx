@@ -1,6 +1,9 @@
+import { env } from "@server/env";
+import { resolveClientIp } from "@server/modules/internal/client-ip";
 import { Elysia, t } from "elysia";
 
 import type { Playable } from "./service";
+import { viewRateLimiter } from "./rate-limit";
 import { PlaybackService } from "./service";
 
 const HLS_CONTENT_TYPE = "application/vnd.apple.mpegurl";
@@ -9,6 +12,15 @@ const PlaybackParams = t.Object({ playbackId: t.String({ pattern: "^pb_[A-Za-z0-
 const RenditionParams = t.Object({ playbackId: t.String({ pattern: "^pb_[A-Za-z0-9]+$" }), rendition: t.String() });
 const PlaybackQuery = t.Object({ token: t.Optional(t.String()) });
 const ErrorResponse = t.Object({ error: t.String() });
+
+// The player makes this up once and keeps it (e.g. in localStorage).
+const ViewBody = t.Object({
+  viewerId: t.String({
+    pattern: "^[A-Za-z0-9_-]{8,64}$",
+    description: "Random ID the player generates and stores; dedupes views per viewer for 30 minutes",
+  }),
+});
+const ViewResponse = t.Object({ counted: t.Boolean() });
 
 // Explicit allowlist: nothing from the video row reaches a public page by default.
 const PlaybackMetadataResponse = t.Object({
@@ -50,6 +62,27 @@ function allowAnyOrigin(headers: Headers): void {
   delete headers.vary;
 }
 
+const VIEWS_PATH = /^\/api\/v1\/playback\/pb_[A-Za-z0-9]+\/views$/;
+
+/**
+ * Answers the browser preflight of `POST …/views` for any origin. Players on
+ * any site report views with a JSON body, which makes the browser ask first,
+ * and the app-wide CORS policy would refuse every origin it does not trust.
+ * Runs as an `onRequest` hook ahead of that policy (see `app.ts`).
+ */
+export function answerViewsPreflight({ request }: { request: Request }): Response | undefined {
+  if (request.method !== "OPTIONS" || !VIEWS_PATH.test(new URL(request.url).pathname)) return undefined;
+  return new Response(null, {
+    status: 204,
+    headers: {
+      "access-control-allow-origin": "*",
+      "access-control-allow-methods": "POST, OPTIONS",
+      "access-control-allow-headers": "Content-Type",
+      "access-control-max-age": "86400",
+    },
+  });
+}
+
 /**
  * Public playback (no session): HLS playlists rewritten to API and presigned
  * storage URLs, plus redirects to the poster and hover preview.
@@ -72,6 +105,35 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
       params: PlaybackParams,
       query: PlaybackQuery,
       response: { 200: PlaybackMetadataResponse, 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse },
+    },
+  )
+  .post(
+    "/:playbackId/views",
+    async function recordPlaybackView({ params, query, body, request, server, status }) {
+      const clientIp = resolveClientIp({
+        socketIp: server?.requestIP(request)?.address,
+        forwardedFor: request.headers.get("x-forwarded-for"),
+        realIp: request.headers.get("x-real-ip"),
+        trustProxy: env.TRUST_PROXY,
+      });
+      if (!viewRateLimiter.isAllowed(clientIp)) return status(429, { error: "Too many requests. Try again later." });
+
+      const access = await PlaybackService.authorize(params.playbackId, query.token);
+      if (!access.ok) return status(access.code, { error: access.error });
+
+      return { counted: await PlaybackService.recordView(access.playable, body.viewerId) };
+    },
+    {
+      params: PlaybackParams,
+      query: PlaybackQuery,
+      body: ViewBody,
+      response: {
+        200: ViewResponse,
+        401: ErrorResponse,
+        403: ErrorResponse,
+        404: ErrorResponse,
+        429: ErrorResponse,
+      },
     },
   )
   .get(
