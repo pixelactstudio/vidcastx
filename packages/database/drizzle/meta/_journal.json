@@ -29,6 +29,13 @@
       "when": 1796656557793,
       "tag": "0003_drop_unused_domains",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796663069134,
+      "tag": "0004_add_video_playback_id",
+      "breakpoints": true
     }
   ]
 }

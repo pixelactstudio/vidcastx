@@ -28,6 +28,14 @@ export const assetTypeEnum = pgEnum("asset_type", [
   "source_file",
 ]);
 
+/**
+ * How a video's playback ID may be played:
+ * - `public` — anyone holding the playback ID can stream it.
+ * - `signed` — the request must carry a valid playback token (JWT).
+ */
+export const PLAYBACK_POLICIES = ["public", "signed"] as const;
+export type PlaybackPolicy = (typeof PLAYBACK_POLICIES)[number];
+
 export type AssetType = (typeof assetTypeEnum.enumValues)[number];
 
 export const videos = pgTable(
@@ -57,6 +65,18 @@ export const videos = pgTable(
     resolution: text("resolution"), // The resolution of the video
     aspectRatio: text("aspect_ratio"), // The aspect ratio of the video
     frameCount: integer("frame_count"), // The frame count of the video
+    /** Public, unguessable handle used in playback URLs (never the video ID). */
+    playbackId: text("playback_id")
+      .notNull()
+      .unique()
+      .$defaultFn(() => generateId("pb")),
+    /**
+     * Derived from `visibility` by Postgres, so it can never drift:
+     * public videos play with the ID alone, private videos need a signed token.
+     */
+    playbackPolicy: text("playback_policy", { enum: PLAYBACK_POLICIES })
+      .notNull()
+      .generatedAlwaysAs(sql`CASE WHEN "visibility" = 'public' THEN 'public' ELSE 'signed' END`),
     masterAccessUrl: text("master_access_url"), // The master access URL for the video
     metadata: jsonb("metadata").default({}), // Metadata associated with the video
     createdAt: timestamp("created_at").defaultNow().notNull(), // The timestamp when the video was created
