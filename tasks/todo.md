@@ -86,8 +86,8 @@ Playback IDs and signed private-bucket playback, public watch/embed, API keys, w
 
 ## Phase 2 — Developer surface
 
-- [ ] API keys (Better-Auth `apiKey` plugin): create/list/revoke; `/v1` accepts `Authorization: Bearer <key>` or a session
-- [ ] Webhooks: endpoints CRUD, HMAC-signed deliveries via a BullMQ queue with retries; events `video.ready`, `video.failed`, `video.deleted`, `video.ai.ready`
+- [x] API keys (own org-scoped `api_key` table, hashed): create/list/revoke; `/v1` accepts `Authorization: Bearer <key>` or a session
+- [x] Webhooks: endpoints CRUD, HMAC-signed deliveries via a BullMQ queue with retries; events `video.ready`, `video.failed`, `video.deleted`, `video.trashed` _(`video.ai.ready` is typed; Phase 3 emits it)_
 - [ ] Public `GET /v1/playback/:playbackId` metadata for the watch/embed pages
 - [ ] View counter: `POST /v1/playback/:playbackId/view` (deduped per session), `views` on the video
 - [ ] OpenAPI spec published into `apps/docs` as the API reference
