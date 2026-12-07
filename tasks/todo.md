@@ -122,7 +122,8 @@ Playback IDs and signed private-bucket playback, public watch/embed, API keys, w
 - [x] SMTP email (verification, invites, reset), or verification off by env (`SMTP_*`, `EMAIL_FROM`, `EMAIL_VERIFICATION_REQUIRED`; Mailpit in the dev compose; forgot/reset and accept-invitation pages)
 - [x] Healthchecks (`/health` on api/worker) (api: `GET /health`, `GET /ready`; worker: `GET :HEALTH_PORT/health`, default 4100)
 - [x] Verify on a clean Linux machine from README steps only _(done on a clean compose project here: `pnpm test:system` green, 11 steps from sign-up to permanent delete; README steps still to write)_
-- [ ] Docs: self-hosting, configuration, API reference, webhooks, AI setup
-- [ ] README with screenshots + screencast; tag v1.0 via release-please
+- [x] Docs: self-hosting, configuration, API reference, webhooks, AI setup _(`apps/docs`: quickstart, self-hosting, email, AI, concepts, webhooks, architecture, contributing; the sign-in pages only offer social providers the API has configured, via `GET /api/auth-providers`)_
+- [x] README (concise project page; `IDEA.md` and `CLAUDE.md` brought in line with the shipped scope)
+- [ ] Screenshots + screencast (after the UI redesign); tag v1.0 via release-please
 
 **Done when:** a fresh machine runs `docker compose -f docker-compose.prod.yml up`, a user signs up, uploads, watches, shares, gets captions/chapters/summary, searches, and a developer does the same through the API with a key and receives webhooks.
