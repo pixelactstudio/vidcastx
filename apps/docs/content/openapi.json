@@ -1,0 +1,4845 @@
+{
+  "info": {
+    "title": "VidcastX API",
+    "description": "Video infrastructure: upload, transcode, play back and share video. Authenticate with an API key (`Authorization: Bearer vcx_live_…`) or a signed-in session.",
+    "version": "1.0.0",
+    "license": {
+      "name": "MIT",
+      "url": "https://opensource.org/license/mit"
+    }
+  },
+  "tags": [
+    {
+      "name": "Videos",
+      "description": "Create, upload, update, trash and delete videos."
+    },
+    {
+      "name": "Folders",
+      "description": "Organise videos into folders and browse the library."
+    },
+    {
+      "name": "Playback",
+      "description": "Public playback: metadata, HLS playlists, poster, preview and view counting."
+    },
+    {
+      "name": "API Keys",
+      "description": "Create and revoke the organization's API keys."
+    },
+    {
+      "name": "Webhooks",
+      "description": "Endpoints that receive signed video events, and their delivery log."
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "apiKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "vcx_live_…",
+        "description": "An organization API key, created in the dashboard or with `POST /api/v1/api-keys`."
+      },
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "better-auth.session_token",
+        "description": "The session cookie set when a user signs in. Used by the dashboard."
+      }
+    },
+    "schemas": {}
+  },
+  "openapi": "3.1.2",
+  "paths": {
+    "/api/v1/videos": {
+      "get": {
+        "tags": ["Videos"],
+        "summary": "List videos",
+        "description": "Newest first. Pass `trashed=true` to list the trash instead.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "anyOf": [
+                {
+                  "format": "numeric",
+                  "default": 0,
+                  "type": "string"
+                },
+                {
+                  "minimum": 1,
+                  "default": 1,
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 10,
+              "anyOf": [
+                {
+                  "format": "numeric",
+                  "default": 0,
+                  "type": "string"
+                },
+                {
+                  "minimum": 1,
+                  "maximum": 100,
+                  "default": 10,
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          {
+            "name": "trashed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "format": "boolean",
+                  "default": false,
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["page", "limit", "total", "videos"],
+                  "properties": {
+                    "page": {
+                      "anyOf": [
+                        {
+                          "format": "numeric",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "limit": {
+                      "anyOf": [
+                        {
+                          "format": "numeric",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "total": {
+                      "anyOf": [
+                        {
+                          "format": "numeric",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "videos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "title",
+                          "description",
+                          "folderId",
+                          "visibility",
+                          "pinned",
+                          "status",
+                          "playbackId",
+                          "playbackPolicy",
+                          "duration",
+                          "resolution",
+                          "aspectRatio",
+                          "views",
+                          "scheduledAt",
+                          "publishedAt",
+                          "createdAt",
+                          "updatedAt",
+                          "deletedAt",
+                          "failureReason",
+                          "thumbnailUrl",
+                          "previewUrl",
+                          "playbackUrl"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": ["string", "null"]
+                          },
+                          "folderId": {
+                            "type": ["string", "null"]
+                          },
+                          "visibility": {
+                            "type": "string",
+                            "enum": ["public", "private"]
+                          },
+                          "pinned": {
+                            "type": "boolean"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": ["draft", "uploaded", "queued", "dispatched", "processing", "ready", "failed"]
+                          },
+                          "playbackId": {
+                            "type": "string"
+                          },
+                          "playbackPolicy": {
+                            "type": "string",
+                            "enum": ["public", "signed"]
+                          },
+                          "duration": {
+                            "type": ["number", "null"]
+                          },
+                          "resolution": {
+                            "type": ["string", "null"]
+                          },
+                          "aspectRatio": {
+                            "type": ["string", "null"]
+                          },
+                          "views": {
+                            "type": "number"
+                          },
+                          "scheduledAt": {
+                            "type": ["string", "null"],
+                            "format": "date-time"
+                          },
+                          "publishedAt": {
+                            "type": ["string", "null"],
+                            "format": "date-time"
+                          },
+                          "createdAt": {
+                            "type": "Date"
+                          },
+                          "updatedAt": {
+                            "type": "Date"
+                          },
+                          "deletedAt": {
+                            "type": ["string", "null"],
+                            "format": "date-time"
+                          },
+                          "failureReason": {
+                            "nullable": true,
+                            "type": ["string", "null"]
+                          },
+                          "thumbnailUrl": {
+                            "nullable": true,
+                            "type": ["string", "null"]
+                          },
+                          "previewUrl": {
+                            "nullable": true,
+                            "type": ["string", "null"]
+                          },
+                          "playbackUrl": {
+                            "nullable": true,
+                            "type": ["string", "null"]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1Videos"
+      },
+      "post": {
+        "tags": ["Videos"],
+        "summary": "Create a video",
+        "description": "Creates a draft video. Upload the file with the multipart routes to start processing.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["filename", "contentType"],
+                "properties": {
+                  "filename": {
+                    "minLength": 1,
+                    "maxLength": 255,
+                    "type": "string"
+                  },
+                  "contentType": {
+                    "pattern": "^video/",
+                    "type": "string"
+                  },
+                  "title": {
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "description": {
+                    "maxLength": 5000,
+                    "type": "string"
+                  },
+                  "folderId": {
+                    "nullable": true,
+                    "pattern": "^fld_",
+                    "type": ["string", "null"]
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": ["private", "public"]
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": ["filename", "contentType"],
+                "properties": {
+                  "filename": {
+                    "minLength": 1,
+                    "maxLength": 255,
+                    "type": "string"
+                  },
+                  "contentType": {
+                    "pattern": "^video/",
+                    "type": "string"
+                  },
+                  "title": {
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "description": {
+                    "maxLength": 5000,
+                    "type": "string"
+                  },
+                  "folderId": {
+                    "nullable": true,
+                    "pattern": "^fld_",
+                    "type": ["string", "null"]
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": ["private", "public"]
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["filename", "contentType"],
+                "properties": {
+                  "filename": {
+                    "minLength": 1,
+                    "maxLength": 255,
+                    "type": "string"
+                  },
+                  "contentType": {
+                    "pattern": "^video/",
+                    "type": "string"
+                  },
+                  "title": {
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "description": {
+                    "maxLength": 5000,
+                    "type": "string"
+                  },
+                  "folderId": {
+                    "nullable": true,
+                    "pattern": "^fld_",
+                    "type": ["string", "null"]
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": ["private", "public"]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["status", "data"],
+                  "properties": {
+                    "status": {
+                      "const": "created",
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "title",
+                        "description",
+                        "folderId",
+                        "visibility",
+                        "pinned",
+                        "status",
+                        "playbackId",
+                        "playbackPolicy",
+                        "duration",
+                        "resolution",
+                        "aspectRatio",
+                        "views",
+                        "scheduledAt",
+                        "publishedAt",
+                        "createdAt",
+                        "updatedAt",
+                        "deletedAt",
+                        "failureReason",
+                        "thumbnailUrl",
+                        "previewUrl",
+                        "playbackUrl"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "description": {
+                          "type": ["string", "null"]
+                        },
+                        "folderId": {
+                          "type": ["string", "null"]
+                        },
+                        "visibility": {
+                          "type": "string",
+                          "enum": ["public", "private"]
+                        },
+                        "pinned": {
+                          "type": "boolean"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": ["draft", "uploaded", "queued", "dispatched", "processing", "ready", "failed"]
+                        },
+                        "playbackId": {
+                          "type": "string"
+                        },
+                        "playbackPolicy": {
+                          "type": "string",
+                          "enum": ["public", "signed"]
+                        },
+                        "duration": {
+                          "type": ["number", "null"]
+                        },
+                        "resolution": {
+                          "type": ["string", "null"]
+                        },
+                        "aspectRatio": {
+                          "type": ["string", "null"]
+                        },
+                        "views": {
+                          "type": "number"
+                        },
+                        "scheduledAt": {
+                          "type": ["string", "null"],
+                          "format": "date-time"
+                        },
+                        "publishedAt": {
+                          "type": ["string", "null"],
+                          "format": "date-time"
+                        },
+                        "createdAt": {
+                          "type": "Date"
+                        },
+                        "updatedAt": {
+                          "type": "Date"
+                        },
+                        "deletedAt": {
+                          "type": ["string", "null"],
+                          "format": "date-time"
+                        },
+                        "failureReason": {
+                          "nullable": true,
+                          "type": ["string", "null"]
+                        },
+                        "thumbnailUrl": {
+                          "nullable": true,
+                          "type": ["string", "null"]
+                        },
+                        "previewUrl": {
+                          "nullable": true,
+                          "type": ["string", "null"]
+                        },
+                        "playbackUrl": {
+                          "nullable": true,
+                          "type": ["string", "null"]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1Videos"
+      }
+    },
+    "/api/v1/videos/{id}": {
+      "get": {
+        "tags": ["Videos"],
+        "summary": "Get a video",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "title",
+                    "description",
+                    "folderId",
+                    "visibility",
+                    "pinned",
+                    "status",
+                    "playbackId",
+                    "playbackPolicy",
+                    "duration",
+                    "resolution",
+                    "aspectRatio",
+                    "views",
+                    "scheduledAt",
+                    "publishedAt",
+                    "createdAt",
+                    "updatedAt",
+                    "deletedAt",
+                    "failureReason",
+                    "thumbnailUrl",
+                    "previewUrl",
+                    "playbackUrl"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": ["string", "null"]
+                    },
+                    "folderId": {
+                      "type": ["string", "null"]
+                    },
+                    "visibility": {
+                      "type": "string",
+                      "enum": ["public", "private"]
+                    },
+                    "pinned": {
+                      "type": "boolean"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["draft", "uploaded", "queued", "dispatched", "processing", "ready", "failed"]
+                    },
+                    "playbackId": {
+                      "type": "string"
+                    },
+                    "playbackPolicy": {
+                      "type": "string",
+                      "enum": ["public", "signed"]
+                    },
+                    "duration": {
+                      "type": ["number", "null"]
+                    },
+                    "resolution": {
+                      "type": ["string", "null"]
+                    },
+                    "aspectRatio": {
+                      "type": ["string", "null"]
+                    },
+                    "views": {
+                      "type": "number"
+                    },
+                    "scheduledAt": {
+                      "type": ["string", "null"],
+                      "format": "date-time"
+                    },
+                    "publishedAt": {
+                      "type": ["string", "null"],
+                      "format": "date-time"
+                    },
+                    "createdAt": {
+                      "type": "Date"
+                    },
+                    "updatedAt": {
+                      "type": "Date"
+                    },
+                    "deletedAt": {
+                      "type": ["string", "null"],
+                      "format": "date-time"
+                    },
+                    "failureReason": {
+                      "nullable": true,
+                      "type": ["string", "null"]
+                    },
+                    "thumbnailUrl": {
+                      "nullable": true,
+                      "type": ["string", "null"]
+                    },
+                    "previewUrl": {
+                      "nullable": true,
+                      "type": ["string", "null"]
+                    },
+                    "playbackUrl": {
+                      "nullable": true,
+                      "type": ["string", "null"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1VideosById"
+      },
+      "patch": {
+        "tags": ["Videos"],
+        "summary": "Update a video",
+        "description": "Change the title, description, visibility, folder, pin state or schedule. Making a video public switches its playback policy to `public`.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": ["string", "null"]
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": ["public", "private"]
+                  },
+                  "scheduledAt": {
+                    "type": ["string", "null"],
+                    "format": "date-time"
+                  },
+                  "folderId": {
+                    "type": ["string", "null"]
+                  },
+                  "pinned": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": ["string", "null"]
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": ["public", "private"]
+                  },
+                  "scheduledAt": {
+                    "type": ["string", "null"],
+                    "format": "date-time"
+                  },
+                  "folderId": {
+                    "type": ["string", "null"]
+                  },
+                  "pinned": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": ["string", "null"]
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": ["public", "private"]
+                  },
+                  "scheduledAt": {
+                    "type": ["string", "null"],
+                    "format": "date-time"
+                  },
+                  "folderId": {
+                    "type": ["string", "null"]
+                  },
+                  "pinned": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["status", "videoId"],
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "videoId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "patchApiV1VideosById"
+      },
+      "delete": {
+        "tags": ["Videos"],
+        "summary": "Move a video to the trash",
+        "description": "Soft delete: the video stops playing and can be restored until the trash is purged. Needs an owner or admin role (API keys qualify).",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["status", "videoId"],
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "videoId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "deleteApiV1VideosById"
+      }
+    },
+    "/api/v1/videos/{id}/playback-token": {
+      "post": {
+        "tags": ["Videos"],
+        "summary": "Create a playback token",
+        "description": "Mint a short-lived JWT for playing a `signed` (private) video. Pass it as `?token=` on every playback URL. The lifetime defaults to one hour and is at most seven days.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ttlSeconds": {
+                    "minimum": 60,
+                    "maximum": 604800,
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 60,
+                        "maximum": 604800,
+                        "type": "integer"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ttlSeconds": {
+                    "minimum": 60,
+                    "maximum": 604800,
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 60,
+                        "maximum": 604800,
+                        "type": "integer"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ttlSeconds": {
+                    "minimum": 60,
+                    "maximum": 604800,
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 60,
+                        "maximum": 604800,
+                        "type": "integer"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["token", "expiresAt"],
+                  "properties": {
+                    "token": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1VideosByIdPlayback-token"
+      }
+    },
+    "/api/v1/videos/{id}/restore": {
+      "post": {
+        "tags": ["Videos"],
+        "summary": "Restore a video from the trash",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["status", "videoId"],
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "videoId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1VideosByIdRestore"
+      }
+    },
+    "/api/v1/videos/{id}/permanent": {
+      "delete": {
+        "tags": ["Videos"],
+        "summary": "Permanently delete a video",
+        "description": "Removes the video and every stored file. Cannot be undone. Needs an owner or admin role (API keys qualify).",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["status", "videoId"],
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "videoId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "deleteApiV1VideosByIdPermanent"
+      }
+    },
+    "/api/v1/videos/{id}/multipart/init": {
+      "post": {
+        "tags": ["Videos"],
+        "summary": "Start a multipart upload",
+        "description": "Begins an S3 multipart upload of the video file. Then upload each part to a URL from `sign-part` and finish with `complete`.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["contentType"],
+                "properties": {
+                  "contentType": {
+                    "pattern": "^video/",
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": ["contentType"],
+                "properties": {
+                  "contentType": {
+                    "pattern": "^video/",
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["contentType"],
+                "properties": {
+                  "contentType": {
+                    "pattern": "^video/",
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["uploadId", "key"],
+                  "properties": {
+                    "uploadId": {
+                      "type": "string"
+                    },
+                    "key": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1VideosByIdMultipartInit"
+      }
+    },
+    "/api/v1/videos/{id}/multipart/sign-part": {
+      "get": {
+        "tags": ["Videos"],
+        "summary": "Get a presigned URL for an upload part",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          },
+          {
+            "name": "uploadId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "partNumber",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "anyOf": [
+                {
+                  "format": "numeric",
+                  "default": 0,
+                  "type": "string"
+                },
+                {
+                  "minimum": 1,
+                  "type": "number"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["url"],
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1VideosByIdMultipartSign-part"
+      }
+    },
+    "/api/v1/videos/{id}/multipart/complete": {
+      "post": {
+        "tags": ["Videos"],
+        "summary": "Complete a multipart upload",
+        "description": "Stitches the uploaded parts together and queues the video for transcoding.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["uploadId", "parts"],
+                "properties": {
+                  "uploadId": {
+                    "type": "string"
+                  },
+                  "parts": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["ETag", "PartNumber"],
+                      "properties": {
+                        "ETag": {
+                          "type": "string"
+                        },
+                        "PartNumber": {
+                          "anyOf": [
+                            {
+                              "format": "numeric",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": ["uploadId", "parts"],
+                "properties": {
+                  "uploadId": {
+                    "type": "string"
+                  },
+                  "parts": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["ETag", "PartNumber"],
+                      "properties": {
+                        "ETag": {
+                          "type": "string"
+                        },
+                        "PartNumber": {
+                          "anyOf": [
+                            {
+                              "format": "numeric",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["uploadId", "parts"],
+                "properties": {
+                  "uploadId": {
+                    "type": "string"
+                  },
+                  "parts": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["ETag", "PartNumber"],
+                      "properties": {
+                        "ETag": {
+                          "type": "string"
+                        },
+                        "PartNumber": {
+                          "anyOf": [
+                            {
+                              "format": "numeric",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["status", "videoId"],
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "videoId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1VideosByIdMultipartComplete"
+      }
+    },
+    "/api/v1/videos/{id}/multipart/list-parts": {
+      "get": {
+        "tags": ["Videos"],
+        "summary": "List uploaded parts",
+        "description": "Lists the parts already uploaded, so an interrupted upload can resume.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          },
+          {
+            "name": "uploadId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "PartNumber": {
+                        "type": "number"
+                      },
+                      "ETag": {
+                        "type": "string"
+                      },
+                      "Size": {
+                        "type": "number"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1VideosByIdMultipartList-parts"
+      }
+    },
+    "/api/v1/videos/{id}/multipart/abort": {
+      "delete": {
+        "tags": ["Videos"],
+        "summary": "Abort a multipart upload",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["uploadId"],
+                "properties": {
+                  "uploadId": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": ["uploadId"],
+                "properties": {
+                  "uploadId": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["uploadId"],
+                "properties": {
+                  "uploadId": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["status", "videoId"],
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "videoId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "deleteApiV1VideosByIdMultipartAbort"
+      }
+    },
+    "/api/v1/folders/browse": {
+      "get": {
+        "tags": ["Folders"],
+        "summary": "Browse the library",
+        "description": "The folders and videos directly inside a folder (the root when `parentId` is omitted), with the folder's ancestors.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "parentId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "pattern": "^fld_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["folder", "ancestors", "folders", "videos", "pinnedFolders", "pinnedVideos"],
+                  "properties": {
+                    "folder": {
+                      "nullable": true,
+                      "type": ["object", "null"],
+                      "required": [
+                        "id",
+                        "name",
+                        "parentId",
+                        "visibility",
+                        "color",
+                        "coverImageUrl",
+                        "description",
+                        "pinned",
+                        "defaultVideoPrivate",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "parentId": {
+                          "type": ["string", "null"]
+                        },
+                        "visibility": {
+                          "type": "string",
+                          "enum": ["private", "public"]
+                        },
+                        "color": {
+                          "type": "string",
+                          "maxLength": 7
+                        },
+                        "coverImageUrl": {
+                          "type": ["string", "null"]
+                        },
+                        "description": {
+                          "type": ["string", "null"]
+                        },
+                        "pinned": {
+                          "type": "boolean"
+                        },
+                        "defaultVideoPrivate": {
+                          "type": "boolean"
+                        },
+                        "createdAt": {
+                          "type": "Date"
+                        },
+                        "updatedAt": {
+                          "type": "Date"
+                        }
+                      }
+                    },
+                    "ancestors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["id", "name", "parentId"],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "parentId": {
+                            "type": ["string", "null"]
+                          }
+                        }
+                      }
+                    },
+                    "folders": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "name",
+                          "parentId",
+                          "visibility",
+                          "color",
+                          "coverImageUrl",
+                          "pinned",
+                          "createdAt",
+                          "updatedAt",
+                          "videoCount",
+                          "subfolderCount"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "parentId": {
+                            "type": ["string", "null"]
+                          },
+                          "visibility": {
+                            "type": "string",
+                            "enum": ["private", "public"]
+                          },
+                          "color": {
+                            "type": "string",
+                            "maxLength": 7
+                          },
+                          "coverImageUrl": {
+                            "type": ["string", "null"]
+                          },
+                          "pinned": {
+                            "type": "boolean"
+                          },
+                          "createdAt": {
+                            "type": "Date"
+                          },
+                          "updatedAt": {
+                            "type": "Date"
+                          },
+                          "videoCount": {
+                            "type": "number"
+                          },
+                          "subfolderCount": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    },
+                    "videos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "title",
+                          "folderId",
+                          "visibility",
+                          "pinned",
+                          "duration",
+                          "views",
+                          "status",
+                          "playbackId",
+                          "playbackPolicy",
+                          "createdAt",
+                          "updatedAt"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "folderId": {
+                            "type": ["string", "null"]
+                          },
+                          "visibility": {
+                            "type": "string",
+                            "enum": ["public", "private"]
+                          },
+                          "pinned": {
+                            "type": "boolean"
+                          },
+                          "duration": {
+                            "type": ["number", "null"]
+                          },
+                          "views": {
+                            "type": "number"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": ["draft", "uploaded", "queued", "dispatched", "processing", "ready", "failed"]
+                          },
+                          "playbackId": {
+                            "type": "string"
+                          },
+                          "playbackPolicy": {
+                            "type": "string",
+                            "enum": ["public", "signed"]
+                          },
+                          "createdAt": {
+                            "type": "Date"
+                          },
+                          "updatedAt": {
+                            "type": "Date"
+                          },
+                          "thumbnailUrl": {
+                            "nullable": true,
+                            "type": ["string", "null"]
+                          },
+                          "previewUrl": {
+                            "nullable": true,
+                            "type": ["string", "null"]
+                          },
+                          "playbackUrl": {
+                            "nullable": true,
+                            "type": ["string", "null"]
+                          }
+                        }
+                      }
+                    },
+                    "pinnedFolders": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "name",
+                          "parentId",
+                          "visibility",
+                          "color",
+                          "coverImageUrl",
+                          "pinned",
+                          "createdAt",
+                          "updatedAt",
+                          "videoCount",
+                          "subfolderCount"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "parentId": {
+                            "type": ["string", "null"]
+                          },
+                          "visibility": {
+                            "type": "string",
+                            "enum": ["private", "public"]
+                          },
+                          "color": {
+                            "type": "string",
+                            "maxLength": 7
+                          },
+                          "coverImageUrl": {
+                            "type": ["string", "null"]
+                          },
+                          "pinned": {
+                            "type": "boolean"
+                          },
+                          "createdAt": {
+                            "type": "Date"
+                          },
+                          "updatedAt": {
+                            "type": "Date"
+                          },
+                          "videoCount": {
+                            "type": "number"
+                          },
+                          "subfolderCount": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    },
+                    "pinnedVideos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "title",
+                          "folderId",
+                          "visibility",
+                          "pinned",
+                          "duration",
+                          "views",
+                          "status",
+                          "playbackId",
+                          "playbackPolicy",
+                          "createdAt",
+                          "updatedAt"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "folderId": {
+                            "type": ["string", "null"]
+                          },
+                          "visibility": {
+                            "type": "string",
+                            "enum": ["public", "private"]
+                          },
+                          "pinned": {
+                            "type": "boolean"
+                          },
+                          "duration": {
+                            "type": ["number", "null"]
+                          },
+                          "views": {
+                            "type": "number"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": ["draft", "uploaded", "queued", "dispatched", "processing", "ready", "failed"]
+                          },
+                          "playbackId": {
+                            "type": "string"
+                          },
+                          "playbackPolicy": {
+                            "type": "string",
+                            "enum": ["public", "signed"]
+                          },
+                          "createdAt": {
+                            "type": "Date"
+                          },
+                          "updatedAt": {
+                            "type": "Date"
+                          },
+                          "thumbnailUrl": {
+                            "nullable": true,
+                            "type": ["string", "null"]
+                          },
+                          "previewUrl": {
+                            "nullable": true,
+                            "type": ["string", "null"]
+                          },
+                          "playbackUrl": {
+                            "nullable": true,
+                            "type": ["string", "null"]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1FoldersBrowse"
+      }
+    },
+    "/api/v1/folders": {
+      "post": {
+        "tags": ["Folders"],
+        "summary": "Create a folder",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name", "visibility", "color", "pinned", "defaultVideoPrivate"],
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 60,
+                    "type": "string"
+                  },
+                  "parentId": {
+                    "nullable": true,
+                    "pattern": "^fld_",
+                    "type": ["string", "null"]
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": ["private", "public"]
+                  },
+                  "color": {
+                    "pattern": "^#[0-9a-fA-F]{6}$",
+                    "type": "string"
+                  },
+                  "coverImageUrl": {
+                    "nullable": true,
+                    "type": ["string", "null"]
+                  },
+                  "description": {
+                    "nullable": true,
+                    "maxLength": 280,
+                    "type": ["string", "null"]
+                  },
+                  "pinned": {
+                    "type": "boolean"
+                  },
+                  "defaultVideoPrivate": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": ["name", "visibility", "color", "pinned", "defaultVideoPrivate"],
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 60,
+                    "type": "string"
+                  },
+                  "parentId": {
+                    "nullable": true,
+                    "pattern": "^fld_",
+                    "type": ["string", "null"]
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": ["private", "public"]
+                  },
+                  "color": {
+                    "pattern": "^#[0-9a-fA-F]{6}$",
+                    "type": "string"
+                  },
+                  "coverImageUrl": {
+                    "nullable": true,
+                    "type": ["string", "null"]
+                  },
+                  "description": {
+                    "nullable": true,
+                    "maxLength": 280,
+                    "type": ["string", "null"]
+                  },
+                  "pinned": {
+                    "type": "boolean"
+                  },
+                  "defaultVideoPrivate": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["name", "visibility", "color", "pinned", "defaultVideoPrivate"],
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 60,
+                    "type": "string"
+                  },
+                  "parentId": {
+                    "nullable": true,
+                    "pattern": "^fld_",
+                    "type": ["string", "null"]
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": ["private", "public"]
+                  },
+                  "color": {
+                    "pattern": "^#[0-9a-fA-F]{6}$",
+                    "type": "string"
+                  },
+                  "coverImageUrl": {
+                    "nullable": true,
+                    "type": ["string", "null"]
+                  },
+                  "description": {
+                    "nullable": true,
+                    "maxLength": 280,
+                    "type": ["string", "null"]
+                  },
+                  "pinned": {
+                    "type": "boolean"
+                  },
+                  "defaultVideoPrivate": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "name",
+                    "parentId",
+                    "visibility",
+                    "color",
+                    "coverImageUrl",
+                    "description",
+                    "pinned",
+                    "defaultVideoPrivate",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "parentId": {
+                      "type": ["string", "null"]
+                    },
+                    "visibility": {
+                      "type": "string",
+                      "enum": ["private", "public"]
+                    },
+                    "color": {
+                      "type": "string",
+                      "maxLength": 7
+                    },
+                    "coverImageUrl": {
+                      "type": ["string", "null"]
+                    },
+                    "description": {
+                      "type": ["string", "null"]
+                    },
+                    "pinned": {
+                      "type": "boolean"
+                    },
+                    "defaultVideoPrivate": {
+                      "type": "boolean"
+                    },
+                    "createdAt": {
+                      "type": "Date"
+                    },
+                    "updatedAt": {
+                      "type": "Date"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1Folders"
+      }
+    },
+    "/api/v1/folders/{id}": {
+      "get": {
+        "tags": ["Folders"],
+        "summary": "Get a folder",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^fld_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "name",
+                    "parentId",
+                    "visibility",
+                    "color",
+                    "coverImageUrl",
+                    "description",
+                    "pinned",
+                    "defaultVideoPrivate",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "parentId": {
+                      "type": ["string", "null"]
+                    },
+                    "visibility": {
+                      "type": "string",
+                      "enum": ["private", "public"]
+                    },
+                    "color": {
+                      "type": "string",
+                      "maxLength": 7
+                    },
+                    "coverImageUrl": {
+                      "type": ["string", "null"]
+                    },
+                    "description": {
+                      "type": ["string", "null"]
+                    },
+                    "pinned": {
+                      "type": "boolean"
+                    },
+                    "defaultVideoPrivate": {
+                      "type": "boolean"
+                    },
+                    "createdAt": {
+                      "type": "Date"
+                    },
+                    "updatedAt": {
+                      "type": "Date"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1FoldersById"
+      },
+      "patch": {
+        "tags": ["Folders"],
+        "summary": "Update a folder",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^fld_",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 60,
+                    "type": "string"
+                  },
+                  "parentId": {
+                    "nullable": true,
+                    "pattern": "^fld_",
+                    "type": ["string", "null"]
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": ["private", "public"]
+                  },
+                  "color": {
+                    "pattern": "^#[0-9a-fA-F]{6}$",
+                    "type": "string"
+                  },
+                  "coverImageUrl": {
+                    "nullable": true,
+                    "type": ["string", "null"]
+                  },
+                  "description": {
+                    "nullable": true,
+                    "maxLength": 280,
+                    "type": ["string", "null"]
+                  },
+                  "pinned": {
+                    "type": "boolean"
+                  },
+                  "defaultVideoPrivate": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 60,
+                    "type": "string"
+                  },
+                  "parentId": {
+                    "nullable": true,
+                    "pattern": "^fld_",
+                    "type": ["string", "null"]
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": ["private", "public"]
+                  },
+                  "color": {
+                    "pattern": "^#[0-9a-fA-F]{6}$",
+                    "type": "string"
+                  },
+                  "coverImageUrl": {
+                    "nullable": true,
+                    "type": ["string", "null"]
+                  },
+                  "description": {
+                    "nullable": true,
+                    "maxLength": 280,
+                    "type": ["string", "null"]
+                  },
+                  "pinned": {
+                    "type": "boolean"
+                  },
+                  "defaultVideoPrivate": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 60,
+                    "type": "string"
+                  },
+                  "parentId": {
+                    "nullable": true,
+                    "pattern": "^fld_",
+                    "type": ["string", "null"]
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": ["private", "public"]
+                  },
+                  "color": {
+                    "pattern": "^#[0-9a-fA-F]{6}$",
+                    "type": "string"
+                  },
+                  "coverImageUrl": {
+                    "nullable": true,
+                    "type": ["string", "null"]
+                  },
+                  "description": {
+                    "nullable": true,
+                    "maxLength": 280,
+                    "type": ["string", "null"]
+                  },
+                  "pinned": {
+                    "type": "boolean"
+                  },
+                  "defaultVideoPrivate": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "name",
+                    "parentId",
+                    "visibility",
+                    "color",
+                    "coverImageUrl",
+                    "description",
+                    "pinned",
+                    "defaultVideoPrivate",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "parentId": {
+                      "type": ["string", "null"]
+                    },
+                    "visibility": {
+                      "type": "string",
+                      "enum": ["private", "public"]
+                    },
+                    "color": {
+                      "type": "string",
+                      "maxLength": 7
+                    },
+                    "coverImageUrl": {
+                      "type": ["string", "null"]
+                    },
+                    "description": {
+                      "type": ["string", "null"]
+                    },
+                    "pinned": {
+                      "type": "boolean"
+                    },
+                    "defaultVideoPrivate": {
+                      "type": "boolean"
+                    },
+                    "createdAt": {
+                      "type": "Date"
+                    },
+                    "updatedAt": {
+                      "type": "Date"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "patchApiV1FoldersById"
+      },
+      "delete": {
+        "tags": ["Folders"],
+        "summary": "Delete a folder",
+        "description": "Needs an owner or admin role (API keys qualify).",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^fld_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["status", "folderId"],
+                  "properties": {
+                    "status": {
+                      "const": "deleted",
+                      "type": "string"
+                    },
+                    "folderId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "deleteApiV1FoldersById"
+      }
+    },
+    "/api/v1/playback/{playbackId}": {
+      "get": {
+        "tags": ["Playback"],
+        "summary": "Get playback metadata",
+        "description": "What a watch or embed page needs. Signed videos need `?token=`; every URL in the response carries it.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "playbackId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^pb_[A-Za-z0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "playbackId",
+                    "title",
+                    "description",
+                    "status",
+                    "duration",
+                    "resolution",
+                    "aspectRatio",
+                    "posterUrl",
+                    "previewUrl",
+                    "playbackUrl",
+                    "createdAt"
+                  ],
+                  "properties": {
+                    "playbackId": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "nullable": true,
+                      "type": ["string", "null"]
+                    },
+                    "status": {
+                      "const": "ready",
+                      "type": "string"
+                    },
+                    "duration": {
+                      "nullable": true,
+                      "description": "Duration in seconds",
+                      "type": ["number", "null"]
+                    },
+                    "resolution": {
+                      "nullable": true,
+                      "type": ["string", "null"]
+                    },
+                    "aspectRatio": {
+                      "nullable": true,
+                      "type": ["string", "null"]
+                    },
+                    "posterUrl": {
+                      "nullable": true,
+                      "description": "Poster image URL (carries the token for signed videos)",
+                      "type": ["string", "null"]
+                    },
+                    "previewUrl": {
+                      "nullable": true,
+                      "description": "Hover preview URL (carries the token for signed videos)",
+                      "type": ["string", "null"]
+                    },
+                    "playbackUrl": {
+                      "nullable": true,
+                      "description": "HLS master playlist URL (carries the token for signed videos)",
+                      "type": ["string", "null"]
+                    },
+                    "createdAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "format": "date",
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "chapters": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["start", "title"],
+                        "properties": {
+                          "start": {
+                            "type": "number"
+                          },
+                          "title": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "captions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["language", "label", "url"],
+                        "properties": {
+                          "language": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "url": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1PlaybackByPlaybackId"
+      }
+    },
+    "/api/v1/playback/{playbackId}/views": {
+      "post": {
+        "tags": ["Playback"],
+        "summary": "Count a view",
+        "description": "Call once when playback starts. A `viewerId` counts once per video per 30 minutes. Signed videos need `?token=`.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "playbackId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^pb_[A-Za-z0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["viewerId"],
+                "properties": {
+                  "viewerId": {
+                    "pattern": "^[A-Za-z0-9_-]{8,64}$",
+                    "description": "Random ID the player generates and stores; dedupes views per viewer for 30 minutes",
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": ["viewerId"],
+                "properties": {
+                  "viewerId": {
+                    "pattern": "^[A-Za-z0-9_-]{8,64}$",
+                    "description": "Random ID the player generates and stores; dedupes views per viewer for 30 minutes",
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["viewerId"],
+                "properties": {
+                  "viewerId": {
+                    "pattern": "^[A-Za-z0-9_-]{8,64}$",
+                    "description": "Random ID the player generates and stores; dedupes views per viewer for 30 minutes",
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["counted"],
+                  "properties": {
+                    "counted": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Response for status 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1PlaybackByPlaybackIdViews"
+      }
+    },
+    "/api/v1/playback/{playbackId}/master.m3u8": {
+      "get": {
+        "tags": ["Playback"],
+        "summary": "Get the HLS master playlist",
+        "description": "Variant playlists point back at this API; signed videos need `?token=`.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "playbackId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^pb_[A-Za-z0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1PlaybackByPlaybackIdMaster.m3u8"
+      }
+    },
+    "/api/v1/playback/{playbackId}/thumbnail.jpg": {
+      "get": {
+        "tags": ["Playback"],
+        "summary": "Get the poster image",
+        "description": "Redirects (302) to the thumbnail.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "playbackId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^pb_[A-Za-z0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "operationId": "getApiV1PlaybackByPlaybackIdThumbnail.jpg"
+      }
+    },
+    "/api/v1/playback/{playbackId}/preview.webm": {
+      "get": {
+        "tags": ["Playback"],
+        "summary": "Get the hover preview",
+        "description": "Redirects (302) to the short preview clip.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "playbackId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^pb_[A-Za-z0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "operationId": "getApiV1PlaybackByPlaybackIdPreview.webm"
+      }
+    },
+    "/api/v1/playback/{playbackId}/{rendition}": {
+      "get": {
+        "tags": ["Playback"],
+        "summary": "Get a rendition playlist",
+        "description": "A variant playlist whose segment URLs are presigned for two hours.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "playbackId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^pb_[A-Za-z0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "rendition",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1PlaybackByPlaybackIdByRendition"
+      }
+    },
+    "/api/v1/api-keys": {
+      "post": {
+        "tags": ["API Keys"],
+        "summary": "Create an API key",
+        "description": "The secret is returned once, in this response. API keys cannot create keys: sign in as an owner or admin.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name"],
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": ["name"],
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["name"],
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["id", "name", "prefix", "lastUsedAt", "revokedAt", "createdAt", "secret"],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "prefix": {
+                      "type": "string"
+                    },
+                    "lastUsedAt": {
+                      "type": ["string", "null"],
+                      "format": "date-time"
+                    },
+                    "revokedAt": {
+                      "type": ["string", "null"],
+                      "format": "date-time"
+                    },
+                    "createdAt": {
+                      "type": "Date"
+                    },
+                    "secret": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1Api-keys"
+      },
+      "get": {
+        "tags": ["API Keys"],
+        "summary": "List API keys",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["keys"],
+                  "properties": {
+                    "keys": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["id", "name", "prefix", "lastUsedAt", "revokedAt", "createdAt"],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "prefix": {
+                            "type": "string"
+                          },
+                          "lastUsedAt": {
+                            "type": ["string", "null"],
+                            "format": "date-time"
+                          },
+                          "revokedAt": {
+                            "type": ["string", "null"],
+                            "format": "date-time"
+                          },
+                          "createdAt": {
+                            "type": "Date"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1Api-keys"
+      }
+    },
+    "/api/v1/api-keys/{id}": {
+      "delete": {
+        "tags": ["API Keys"],
+        "summary": "Revoke an API key",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^key_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["status", "id"],
+                  "properties": {
+                    "status": {
+                      "const": "revoked",
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "deleteApiV1Api-keysById"
+      }
+    },
+    "/api/v1/webhooks": {
+      "post": {
+        "tags": ["Webhooks"],
+        "summary": "Create a webhook endpoint",
+        "description": "The signing secret is returned once, in this response. Verify every delivery with it (see Verifying webhooks).",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["url"],
+                "properties": {
+                  "url": {
+                    "minLength": 1,
+                    "maxLength": 2048,
+                    "type": "string"
+                  },
+                  "description": {
+                    "nullable": true,
+                    "maxLength": 500,
+                    "type": ["string", "null"]
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "events": {
+                    "uniqueItems": true,
+                    "type": "array",
+                    "items": {
+                      "default": "video.ready",
+                      "type": "string",
+                      "enum": ["video.ready", "video.failed", "video.trashed", "video.deleted", "video.ai.ready"]
+                    }
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": ["url"],
+                "properties": {
+                  "url": {
+                    "minLength": 1,
+                    "maxLength": 2048,
+                    "type": "string"
+                  },
+                  "description": {
+                    "nullable": true,
+                    "maxLength": 500,
+                    "type": ["string", "null"]
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "events": {
+                    "uniqueItems": true,
+                    "type": "array",
+                    "items": {
+                      "default": "video.ready",
+                      "type": "string",
+                      "enum": ["video.ready", "video.failed", "video.trashed", "video.deleted", "video.ai.ready"]
+                    }
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["url"],
+                "properties": {
+                  "url": {
+                    "minLength": 1,
+                    "maxLength": 2048,
+                    "type": "string"
+                  },
+                  "description": {
+                    "nullable": true,
+                    "maxLength": 500,
+                    "type": ["string", "null"]
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "events": {
+                    "uniqueItems": true,
+                    "type": "array",
+                    "items": {
+                      "default": "video.ready",
+                      "type": "string",
+                      "enum": ["video.ready", "video.failed", "video.trashed", "video.deleted", "video.ai.ready"]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["id", "url", "description", "enabled", "createdAt", "updatedAt", "events", "secret"],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": ["string", "null"]
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "createdAt": {
+                      "type": "Date"
+                    },
+                    "updatedAt": {
+                      "type": "Date"
+                    },
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "secret": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1Webhooks"
+      },
+      "get": {
+        "tags": ["Webhooks"],
+        "summary": "List webhook endpoints",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["webhooks"],
+                  "properties": {
+                    "webhooks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["id", "url", "description", "enabled", "createdAt", "updatedAt", "events"],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "url": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": ["string", "null"]
+                          },
+                          "enabled": {
+                            "type": "boolean"
+                          },
+                          "createdAt": {
+                            "type": "Date"
+                          },
+                          "updatedAt": {
+                            "type": "Date"
+                          },
+                          "events": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1Webhooks"
+      }
+    },
+    "/api/v1/webhooks/{id}": {
+      "get": {
+        "tags": ["Webhooks"],
+        "summary": "Get a webhook endpoint",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^wh_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["id", "url", "description", "enabled", "createdAt", "updatedAt", "events"],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": ["string", "null"]
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "createdAt": {
+                      "type": "Date"
+                    },
+                    "updatedAt": {
+                      "type": "Date"
+                    },
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1WebhooksById"
+      },
+      "patch": {
+        "tags": ["Webhooks"],
+        "summary": "Update a webhook endpoint",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^wh_",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "minLength": 1,
+                    "maxLength": 2048,
+                    "type": "string"
+                  },
+                  "description": {
+                    "nullable": true,
+                    "maxLength": 500,
+                    "type": ["string", "null"]
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "events": {
+                    "uniqueItems": true,
+                    "type": "array",
+                    "items": {
+                      "default": "video.ready",
+                      "type": "string",
+                      "enum": ["video.ready", "video.failed", "video.trashed", "video.deleted", "video.ai.ready"]
+                    }
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "minLength": 1,
+                    "maxLength": 2048,
+                    "type": "string"
+                  },
+                  "description": {
+                    "nullable": true,
+                    "maxLength": 500,
+                    "type": ["string", "null"]
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "events": {
+                    "uniqueItems": true,
+                    "type": "array",
+                    "items": {
+                      "default": "video.ready",
+                      "type": "string",
+                      "enum": ["video.ready", "video.failed", "video.trashed", "video.deleted", "video.ai.ready"]
+                    }
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "minLength": 1,
+                    "maxLength": 2048,
+                    "type": "string"
+                  },
+                  "description": {
+                    "nullable": true,
+                    "maxLength": 500,
+                    "type": ["string", "null"]
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "events": {
+                    "uniqueItems": true,
+                    "type": "array",
+                    "items": {
+                      "default": "video.ready",
+                      "type": "string",
+                      "enum": ["video.ready", "video.failed", "video.trashed", "video.deleted", "video.ai.ready"]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["id", "url", "description", "enabled", "createdAt", "updatedAt", "events"],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": ["string", "null"]
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "createdAt": {
+                      "type": "Date"
+                    },
+                    "updatedAt": {
+                      "type": "Date"
+                    },
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "patchApiV1WebhooksById"
+      },
+      "delete": {
+        "tags": ["Webhooks"],
+        "summary": "Delete a webhook endpoint",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^wh_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["status", "id"],
+                  "properties": {
+                    "status": {
+                      "const": "deleted",
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "deleteApiV1WebhooksById"
+      }
+    },
+    "/api/v1/webhooks/{id}/rotate-secret": {
+      "post": {
+        "tags": ["Webhooks"],
+        "summary": "Rotate the signing secret",
+        "description": "Issues a new signing secret; the old one stops verifying immediately. The secret is shown only in this response.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^wh_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["secret"],
+                  "properties": {
+                    "secret": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1WebhooksByIdRotate-secret"
+      }
+    },
+    "/api/v1/webhooks/{id}/deliveries": {
+      "get": {
+        "tags": ["Webhooks"],
+        "summary": "List deliveries",
+        "description": "The delivery log of one endpoint, newest first: status, attempts and the last error.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^wh_",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "anyOf": [
+                {
+                  "format": "numeric",
+                  "default": 0,
+                  "type": "string"
+                },
+                {
+                  "minimum": 1,
+                  "maximum": 100,
+                  "default": 50,
+                  "type": "number"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["deliveries"],
+                  "properties": {
+                    "deliveries": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "eventId",
+                          "eventType",
+                          "status",
+                          "attemptCount",
+                          "lastResponseCode",
+                          "lastError",
+                          "nextAttemptAt",
+                          "deliveredAt",
+                          "createdAt",
+                          "payload"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "eventId": {
+                            "type": "string"
+                          },
+                          "eventType": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": ["pending", "succeeded", "failed"]
+                          },
+                          "attemptCount": {
+                            "type": "number"
+                          },
+                          "lastResponseCode": {
+                            "type": ["number", "null"]
+                          },
+                          "lastError": {
+                            "type": ["string", "null"]
+                          },
+                          "nextAttemptAt": {
+                            "type": ["string", "null"],
+                            "format": "date-time"
+                          },
+                          "deliveredAt": {
+                            "type": ["string", "null"],
+                            "format": "date-time"
+                          },
+                          "createdAt": {
+                            "type": "Date"
+                          },
+                          "payload": {}
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1WebhooksByIdDeliveries"
+      }
+    },
+    "/api/v1/webhooks/{id}/test": {
+      "post": {
+        "tags": ["Webhooks"],
+        "summary": "Send a test event",
+        "description": "Queues a `webhook.test` event for this endpoint, whatever its event filter or state.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^wh_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["deliveryId"],
+                  "properties": {
+                    "deliveryId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1WebhooksByIdTest"
+      }
+    }
+  }
+}

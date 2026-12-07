@@ -4,6 +4,7 @@
   "scripts": {
     "dev": "bun run with-env -- bun run --watch src/index.ts",
     "build": "SKIP_ENV_VALIDATION=1 bun build --compile --minify-whitespace --minify-syntax --target bun --outfile dist/index src/index.ts",
+    "openapi:export": "SKIP_ENV_VALIDATION=1 bun run src/openapi/export.ts",
     "start": "dist/index",
     "check-types": "bun run with-env -- tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
