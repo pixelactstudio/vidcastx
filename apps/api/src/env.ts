@@ -14,6 +14,10 @@ export const env = createEnv({
     JWT_SECRET: z.string(),
     // Shared secret the transcoder worker uses to authenticate against /internal.
     TRANSCODER_SECRET: z.string(),
+    // Public base URL of this API (no trailing slash), used to build playback URLs.
+    API_PUBLIC_URL: z.url().transform((url) => url.replace(/\/+$/, "")),
+    // HMAC secret for signed-playback JWTs (`?token=` on /v1/playback).
+    PLAYBACK_SIGNING_SECRET: z.string().min(32),
     // Comma-separated browser origins allowed to call the API with
     // credentials (CORS) and to start/finish auth flows (Better-Auth).
     TRUSTED_ORIGINS: z

@@ -24,6 +24,8 @@ const DEFAULTS: Record<string, string> = {
   BETTER_AUTH_SECRET: "test-better-auth-secret-at-least-32-characters",
   BETTER_AUTH_URL: "http://localhost:4001",
   TRUSTED_ORIGINS: "http://localhost:4000",
+  API_PUBLIC_URL: "http://localhost:4001",
+  PLAYBACK_SIGNING_SECRET: "test-playback-signing-secret-at-least-32-chars",
   GITHUB_CLIENT_ID: "test-github-client-id",
   GITHUB_CLIENT_SECRET: "test-github-client-secret",
   DISCORD_CLIENT_ID: "test-discord-client-id",
