@@ -1,6 +1,7 @@
 export const QUEUES = {
   VIDEO_TRANSCODE: "video-transcode",
   AI_TRANSCRIPTION: "ai-transcription",
+  WEBHOOK_DELIVERY: "webhook-delivery",
 } as const;
 
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
@@ -18,4 +19,9 @@ export interface TranscriptionJobData {
   videoId: string;
   orgId: string;
   audioAssetId: string;
+}
+
+/** One webhook delivery to attempt; the row in `webhook_delivery` holds the rest. */
+export interface WebhookDeliveryJobData {
+  deliveryId: string;
 }
