@@ -23,7 +23,6 @@ import { db } from "@vidcastx/database/client";
 import {
   member as memberTable,
   organization as organizationTable,
-  session as sessionTable,
   user as userTable,
 } from "@vidcastx/database/schema/auth-schema";
 import { redis } from "@vidcastx/redis";
@@ -51,6 +50,10 @@ function computeSoftDeleteScheduledAt(): Date {
   const date = new Date();
   date.setDate(date.getDate() + SOFT_DELETE_GRACE_DAYS);
   return date;
+}
+
+function authNotInitialised(): Promise<void> {
+  return Promise.reject(new Error("Better Auth is not initialised yet"));
 }
 
 // -----------------------------------------------------------------------------
@@ -127,6 +130,9 @@ export function socialProviders(
 export function initAuth(options: InitAuthOptions) {
   const appName = "VidcastX";
   const emails = createAuthEmails({ mailer: options.email.mailer, appName, appUrl: options.email.appUrl });
+
+  // Bound once the instance exists (the options below need it before it is built).
+  let revokeUserSessions: (userId: string) => Promise<void> = authNotInitialised;
 
   const authOptions = {
     appName,
@@ -268,7 +274,10 @@ export function initAuth(options: InitAuthOptions) {
 
           // 2. Invalidate every active session for this user immediately so
           //    they can't keep using the account during the grace period.
-          await db.delete(sessionTable).where(eq(sessionTable.userId, user.id));
+          //    Through Better-Auth, not the table: sessions are read from
+          //    Redis first, so deleting only the Postgres rows would leave
+          //    them valid until their cache entry expires.
+          await revokeUserSessions(user.id);
 
           // 3. Block the hard delete and surface a friendly message.
           throw new APIError("OK", {
@@ -554,7 +563,7 @@ export function initAuth(options: InitAuthOptions) {
   //
   // It MUST be the last step (applied on top of `authOptions`) so the types
   // for `user` and `session` reflect every preceding plugin and extension.
-  return betterAuth({
+  const instance = betterAuth({
     ...authOptions,
 
     plugins: [
@@ -580,6 +589,13 @@ export function initAuth(options: InitAuthOptions) {
       }, authOptions),
     ],
   });
+
+  revokeUserSessions = async (userId) => {
+    const context = await instance.$context;
+    await context.internalAdapter.deleteUserSessions(userId);
+  };
+
+  return instance;
 }
 
 // -----------------------------------------------------------------------------

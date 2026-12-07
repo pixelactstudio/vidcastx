@@ -1,6 +1,6 @@
 import { and, eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
-import { member } from "@vidcastx/database/schema/auth-schema";
+import { member, user } from "@vidcastx/database/schema/auth-schema";
 
 import { authenticateApiKey, readApiKey } from "./api-key";
 import { auth } from "./server";
@@ -56,10 +56,21 @@ async function findMemberRole(userId: string, orgId: string): Promise<OrgRole | 
   return row ? parseOrgRole(row.role) : null;
 }
 
+/**
+ * True while the account exists and is not scheduled for deletion. Read from
+ * Postgres: the session cache (Redis) can outlive a deletion request.
+ */
+async function isUserActive(userId: string): Promise<boolean> {
+  const [row] = await db.select({ deletedAt: user.deletedAt }).from(user).where(eq(user.id, userId)).limit(1);
+  return row !== undefined && row.deletedAt === null;
+}
+
 /** Strategy: a Better-Auth browser session (cookie) with an active org. */
 async function fromSession(headers: Headers): Promise<PrincipalResult | null> {
   const session = await auth.api.getSession({ headers });
   if (!session) return null;
+
+  if (!(await isUserActive(session.user.id))) return { ok: false, reason: "unauthenticated" };
 
   const orgId = session.session.activeOrganizationId;
   if (!orgId) return { ok: false, reason: "no_active_org" };
