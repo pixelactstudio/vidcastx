@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-VidcastX is open-source (MIT), self-hostable, Mux-shaped video infrastructure built as a Turbo monorepo using pnpm workspaces.
+VidcastX is open-source (MIT), self-hostable, Mux-shaped video infrastructure built as a Turbo monorepo using pnpm workspaces: resumable uploads, FFmpeg transcoding to HLS, secure playback through the API, a public watch page and embed, optional AI (transcripts, captions, chapters, summary, semantic search), API keys, signed webhooks, organizations and SMTP email. Live streaming, billing, distribution and advanced analytics are out of scope.
 
 `IDEA.md` defines the product and the V1 scope; check it before building a feature, and treat anything outside V1 as needing the owner's approval. The plan and progress live in `tasks/todo.md`.
 
@@ -56,24 +56,35 @@ pnpm db:push              # Push schema directly (dev only, no migration file)
 pnpm db:studio            # Open Drizzle Studio
 ```
 
+### Tests
+
+```bash
+pnpm test                 # unit + integration: API (bun test, real Postgres/Redis/MinIO), app/worker (vitest), docs (node --test)
+pnpm test:system          # end-to-end against a running docker-compose.prod.yml stack (see apps/api/system/)
+```
+
 ### Local Infrastructure
 
 ```bash
-docker compose up -d      # Start PostgreSQL, Redis, MinIO locally
+docker compose up -d      # Start PostgreSQL, Redis, MinIO and Mailpit (dev mail catcher) locally
 ```
+
+Self-hosting runs from `docker-compose.prod.yml` configured by `prod.env` (copy `prod.env.example`).
 
 ## Architecture
 
 ### Monorepo Layout
 
-- **`apps/api`** — Elysia (Bun) REST API server, port `4001`. Routes live in `src/modules/v1/`. Uses cluster workers (`src/index.ts`) for multi-core utilization.
-- **`apps/app`** — TanStack Start (Vite + SSR) frontend, port `4000`. The active creator studio — all new feature work lands here.
+- **`apps/api`** — Elysia (Bun) REST API server, port `4001`. Routes live in `src/modules/v1/` (videos, folders, playback, search, api-keys, webhooks); `src/modules/internal/` serves the transcoder and hosts the cron jobs (dispatcher, stale-job reaper, trash purge); `src/modules/health/` serves `/health` and `/ready`. The same process runs the webhook worker (`src/webhooks/`) and the optional AI worker (`src/ai/`).
+- **`apps/app`** — TanStack Start (Vite + SSR) web app, port `4000`: library, video page, search, developer pages, members, and the public `/v/:playbackId` watch page and `/embed/:playbackId` embed. All new frontend work lands here. Production serves it with `src/node-server.ts`.
 - **`apps/docs`** — Fumadocs documentation site on TanStack Start, port `4002`. Runs fully offline; user-facing and how-it-works docs go here.
-- **`workers/transcoder`** — FFmpeg-based background video encoding worker.
+- **`workers/transcoder`** — Node worker that drives the FFmpeg CLI: HLS ABR ladder, poster, hover preview and a speech audio track.
+- **`apps/studio`** — launcher for Drizzle Studio and the `db:*` scripts (no source code).
 - **`packages/database`** — Drizzle ORM schemas and migrations. All schema files are in `src/schema/`.
 - **`packages/auth`** — Better-Auth configuration shared between API and the frontend apps.
-- **`packages/queue`** — BullMQ job definitions shared between API and transcoder worker.
-- **`packages/storage`** — AWS S3 abstraction layer.
+- **`packages/queue`** — BullMQ queues (`video-transcode`, `video-ai`, `webhook-delivery`) and job types shared between the API and the transcoder worker.
+- **`packages/m2m`** — client-credentials client the transcoder uses to call the API's internal endpoints.
+- **`packages/storage`** — S3 abstraction layer (presigned URLs, multipart, upload/download, delete).
 - **`packages/redis`** — Shared ioredis client.
 - **`packages/ui`** — Shadcn/Radix component library and the single source of truth for theme tokens.
 - **`tooling/`** — Shared ESLint (flat v9), Prettier 3, TypeScript configs. See `.claude/rules/tooling.md` for the full posture (TS strict flags, wired ESLint plugins, Prettier options, Husky hooks, lint-staged).
@@ -84,7 +95,7 @@ Routes use the `.group()` pattern for nested resources with guard middleware for
 
 ### Authentication
 
-Better-Auth with Drizzle adapter, supporting GitHub and Discord OAuth. Sessions stored in Redis. JWT tokens use the `jose` library. Role-based access control: Owner, Admin, Member at the organization level.
+Better-Auth with Drizzle adapter: email/password always, GitHub and Discord OAuth only when both id and secret are set (`GET /api/auth-providers` tells the web app which). Sessions use Redis as secondary storage. JWTs use the `jose` library (worker tokens, playback tokens). Role-based access control: Owner, Admin, Member at the organization level. Servers authenticate with org-scoped API keys (`Authorization: Bearer vcx_live_…`, admin role, cannot manage keys). Email goes through SMTP (`packages/auth/src/email`); with no `SMTP_HOST` it is only logged.
 
 ### Database
 
@@ -93,10 +104,14 @@ Drizzle ORM on PostgreSQL (with pgvector for embeddings). Entity IDs use nanoid 
 ### Video Pipeline
 
 1. Client requests multipart upload → API returns S3 presigned URLs
-2. Client uploads directly to S3 (Uppy with resumable chunks)
-3. API enqueues transcoding job (BullMQ → Redis)
-4. Transcoder worker picks up job, runs FFmpeg, produces HLS output
-5. Video status progresses: `draft → uploaded → queued → dispatch → processing → ready → failed`
+2. Client uploads directly to S3 (Uppy with resumable chunks); `multipart/complete` marks the video `queued`
+3. A cron in the API (dispatcher, every 5 s) enqueues one job per organization at a time (BullMQ → Redis)
+4. Transcoder worker picks up the job, runs FFmpeg, uploads HLS, poster, preview and audio, and reports status to the API's internal endpoints
+5. Video status progresses: `draft → uploaded → queued → dispatched → processing → ready | failed` (`uploaded` is momentary; a stale-job reaper re-queues then fails stuck videos)
+6. On `ready` the API emits webhooks and, if AI is configured, queues the `video-ai` run (transcript, captions, chapters, summary, embeddings)
+7. Playback: `/api/v1/playback/:playbackId/*` is public; the API rewrites HLS playlists and presigns segments, so the bucket stays private. `signed` videos need a `?token=` JWT
+
+Storage keys: `raw/`, `processed/`, `thumbnails/`, `previews/`, `audio/`, `captions/` prefixed by org (see `apps/docs` architecture pages).
 
 ### Frontend (apps/app — TanStack Start)
 
@@ -156,7 +171,7 @@ Recent improvements to `apps/api` aligned with Elysia skill best practices:
 - `@elysiajs/server-timing` for dev performance profiling
 - `@elysiajs/openapi` with response schemas for auto-generated API docs
 - OpenTelemetry instrumentation with named functions for better tracing
-- Removed unused `@elysiajs/cron` from dependencies
+- `@elysiajs/cron` runs the scheduled jobs in `modules/internal/cron.ts` (each takes a Redis lock first)
 
 ### Security
 
