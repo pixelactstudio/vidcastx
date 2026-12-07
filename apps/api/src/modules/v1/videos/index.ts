@@ -2,6 +2,7 @@ import { accessControl } from "@server/auth";
 import { Elysia } from "elysia";
 
 import { signPlaybackToken } from "../playback/token";
+import { emitVideoEvent } from "./events";
 import {
   CreateVideoBody,
   CreateVideoResponse,
@@ -88,7 +89,9 @@ const videoItemController = new Elysia({
   .delete(
     "/",
     async ({ video, principal }) => {
-      await VideoService.moveToTrash(video.id, principal.orgId);
+      if (await VideoService.moveToTrash(video.id, principal.orgId)) {
+        await emitVideoEvent("video.trashed", video.id);
+      }
       return { status: "deleted", videoId: video.id };
     },
     {
