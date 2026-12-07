@@ -1,4 +1,5 @@
 import type { AuthResult } from "#app/features/auth/utils/auth-result";
+import type { SocialProvider } from "#app/features/auth/utils/social-providers";
 import type { SignInValues, SignUpValues } from "#app/features/auth/validator/auth-schema";
 import { env } from "#app/env";
 import { signedInAfterSignUp, toAuthResult } from "#app/features/auth/utils/auth-result";
@@ -6,8 +7,6 @@ import { resetPasswordUrl } from "#app/features/auth/utils/reset-link";
 import { errorMessage } from "#app/lib/api-error";
 import { auth } from "#app/lib/auth";
 import { safeRedirectPath } from "#app/lib/redirect";
-
-export type SocialProvider = "github" | "discord";
 
 function callbackUrl(redirectTo: string | undefined): string {
   return `${env.VITE_APP_URL}${safeRedirectPath(redirectTo)}`;

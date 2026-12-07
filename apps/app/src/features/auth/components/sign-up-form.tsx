@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
 
+import type { SocialProvider } from "#app/features/auth/utils/social-providers";
 import { FormError } from "#app/components/form/form-error";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { signUpWithEmail } from "#app/features/auth/api/auth-actions";
@@ -11,7 +12,13 @@ import { SocialButtons } from "#app/features/auth/components/social-buttons";
 import { SignUpSchema } from "#app/features/auth/validator/auth-schema";
 import { safeRedirectPath } from "#app/lib/redirect";
 
-export function SignUpForm({ redirectTo }: { redirectTo?: string }) {
+export function SignUpForm({
+  redirectTo,
+  socialProviders,
+}: {
+  redirectTo?: string;
+  socialProviders: SocialProvider[];
+}) {
   const router = useRouter();
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [registeredEmail, setRegisteredEmail] = useState<string | null>(null);
@@ -51,8 +58,12 @@ export function SignUpForm({ redirectTo }: { redirectTo?: string }) {
         </>
       }
     >
-      <SocialButtons redirectTo={redirectTo} />
-      <OrDivider />
+      {socialProviders.length > 0 && (
+        <>
+          <SocialButtons providers={socialProviders} redirectTo={redirectTo} />
+          <OrDivider />
+        </>
+      )}
       <form
         className="flex flex-col gap-4"
         noValidate
