@@ -31,3 +31,63 @@ describe("folder responses", () => {
     expect(Object.keys(browse?.videos[0] ?? {})).not.toContain("orgId");
   });
 });
+
+const newFolder = {
+  name: "Clips",
+  visibility: "private" as const,
+  color: "#112233",
+  pinned: false,
+  defaultVideoPrivate: true,
+};
+
+describe("folder errors", () => {
+  it("creates a folder", async () => {
+    const session = await createSession({ role: "member" });
+    const { data, status } = await api.v1.folders.post(newFolder, { headers: session.headers });
+    expect(status).toBe(200);
+    expect(data?.name).toBe("Clips");
+  });
+
+  it("rejects a parent folder from another organization with a generic error", async () => {
+    const session = await createSession();
+    const other = await createSession();
+    const foreign = await insertFolder(other.orgId);
+
+    const { status, error } = await api.v1.folders.post(
+      { ...newFolder, parentId: foreign.id },
+      { headers: session.headers },
+    );
+    expect(status).toBe(400);
+    expect(error?.value).toEqual({ error: "Parent folder not found" });
+  });
+
+  it("rejects moving a folder into itself or its descendant", async () => {
+    const session = await createSession();
+    const parent = await insertFolder(session.orgId);
+    const child = await insertFolder(session.orgId, { parentId: parent.id });
+
+    const self = await api.v1.folders({ id: parent.id }).patch({ parentId: parent.id }, { headers: session.headers });
+    expect(self.status).toBe(400);
+    expect(self.error?.value).toEqual({ error: "Folder cannot be its own parent" });
+
+    const loop = await api.v1.folders({ id: parent.id }).patch({ parentId: child.id }, { headers: session.headers });
+    expect(loop.status).toBe(400);
+    expect(loop.error?.value).toEqual({ error: "Cannot move folder into its own descendant" });
+  });
+});
+
+describe("folder counts", () => {
+  it("counts only the organization's own videos and subfolders", async () => {
+    const session = await createSession();
+    const other = await createSession();
+    const folder = await insertFolder(session.orgId);
+    await insertVideo(session.orgId, { folderId: folder.id });
+    // A row from another tenant pointing at this folder (possible before folderId was validated).
+    await insertVideo(other.orgId, { folderId: folder.id });
+    await insertFolder(other.orgId, { parentId: folder.id });
+
+    const { data } = await api.v1.folders.browse.get({ query: {}, headers: session.headers });
+    expect(data?.folders[0]?.videoCount).toBe(1);
+    expect(data?.folders[0]?.subfolderCount).toBe(0);
+  });
+});

@@ -123,8 +123,10 @@ export const FolderService = {
     const rows = await db
       .select({
         ...folderSummaryCols,
-        videoCount: sql<number>`(SELECT count(*)::int FROM "video" v WHERE v.folder_id = ${folders.id} AND v.deleted_at IS NULL)`,
-        subfolderCount: sql<number>`(SELECT count(*)::int FROM "folder" c WHERE c.parent_id = ${folders.id})`,
+        // The outer table is referenced by its literal name: drizzle renders
+        // ${folders.id} unqualified, which binds to the inner table instead.
+        videoCount: sql<number>`(SELECT count(*)::int FROM "video" v WHERE v.folder_id = "folder"."id" AND v.org_id = ${orgId} AND v.deleted_at IS NULL)`,
+        subfolderCount: sql<number>`(SELECT count(*)::int FROM "folder" c WHERE c.parent_id = "folder"."id" AND c.org_id = ${orgId})`,
       })
       .from(folders)
       .where(
