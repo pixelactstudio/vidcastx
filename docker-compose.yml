@@ -59,9 +59,11 @@ services:
       - vidcastx_net
 
   # -----------------------------------------------------------------
-  # 4. MINIO SETUP (one-shot sidecars)
-  # The Chainguard images are distroless (no /bin/sh), so each mc call is its
-  # own container. mc reads the alias from MC_HOST_<alias>, so no `alias set`.
+  # 4. MINIO SETUP (one-shot sidecar)
+  # Creates the bucket. It stays private: players stream through the API,
+  # which hands out short-lived presigned URLs (no anonymous access).
+  # The Chainguard image is distroless (no /bin/sh), so mc runs directly and
+  # reads the alias from MC_HOST_<alias>, so no `alias set`.
   # -----------------------------------------------------------------
   createbuckets:
     image: cgr.dev/chainguard/minio-client:latest
@@ -71,18 +73,6 @@ services:
     environment:
       MC_HOST_myminio: http://${MINIO_USER:-admin}:${MINIO_PASSWORD:-password}@minio:9000
     command: ["mb", "--ignore-existing", "myminio/${S3_BUCKET_NAME:-vidcastx-bucket}"]
-    networks:
-      - vidcastx_net
-
-  # TODO(phase 1): drop this sidecar so the bucket is private.
-  bucketpolicy:
-    image: cgr.dev/chainguard/minio-client:latest
-    depends_on:
-      createbuckets:
-        condition: service_completed_successfully
-    environment:
-      MC_HOST_myminio: http://${MINIO_USER:-admin}:${MINIO_PASSWORD:-password}@minio:9000
-    command: ["anonymous", "set", "public", "myminio/${S3_BUCKET_NAME:-vidcastx-bucket}"]
     networks:
       - vidcastx_net
 
