@@ -51,11 +51,11 @@ Playback IDs and signed private-bucket playback, public watch/embed, API keys, w
 
 **Videos**
 
-- [ ] `GET /v1/videos/:id` returns assets + playback info (allowlist response, no `errorReason`/internal keys)
-- [ ] Real trash/restore/permanent delete; S3 cleanup of raw + processed + thumbnails + previews
-- [ ] Create accepts title, `folderId`, visibility; validate `folderId` belongs to the org
-- [ ] `complete` only from `draft`/upload state; verify the object exists (HEAD) before queueing
-- [ ] Sanitize file extension against an allowlist
+- [x] `GET /v1/videos/:id` returns assets + playback info (allowlist response, no `errorReason`/internal keys)
+- [x] Real trash/restore/permanent delete; S3 cleanup of raw + processed + thumbnails + previews
+- [x] Create accepts title, `folderId`, visibility; validate `folderId` belongs to the org
+- [x] `complete` only from `draft`/upload state; verify the object exists (HEAD) before queueing
+- [x] Sanitize file extension against an allowlist
 
 **Playback**
 
@@ -75,14 +75,14 @@ Playback IDs and signed private-bucket playback, public watch/embed, API keys, w
 
 **Security + correctness**
 
-- [ ] Role checks: owner/admin for destructive ops; member read/upload
-- [ ] Folders: log + map errors, never return raw DB messages; org-scope the `videoCount` subquery
+- [x] Role checks: owner/admin for destructive ops; member read/upload
+- [x] Folders: log + map errors, never return raw DB messages; org-scope the `videoCount` subquery
 - [ ] M2M: constant-time secret compare, rate limit not keyed on `X-Forwarded-For`, add `aud`/`iss`
-- [ ] Configurable `trustedOrigins` / CORS via env
+- [x] Configurable `trustedOrigins` / CORS via env
 
 **Tests**
 
-- [ ] Integration tests against a real DB for videos, folders, playback, dispatcher, internal
+- [ ] Integration tests against a real DB for videos, folders, playback, dispatcher, internal _(harness + videos, folders, internal done; playback and dispatcher pending)_
 
 ## Phase 2 — Developer surface
 
