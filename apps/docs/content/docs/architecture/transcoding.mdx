@@ -93,7 +93,7 @@ A 2160p (4K) rung at 15000 kb/s is written in the file but commented out.
 
 `buildStreamVariants(sourceHeight, sourceFps)` then applies these rules:
 
-1. **No upscaling above the source.** It skips any rung taller than the source, except 480p, which is always produced. A 1080p source gets all three rungs, and a 720p source gets 720p and 480p.
+1. **No upscaling above the source.** It skips any rung taller than the source. A 1080p source gets all three rungs, and a 720p source gets 720p and 480p. A source shorter than 480 rows gets one rung at its own (even) height, with a bitrate scaled down from the 480p one.
 2. **Every rung gets a 30 fps-or-lower variant** at `min(sourceFps, 30)`. A 24 fps film stays at 24 fps, and a 60 fps game capture gets a 30 fps variant.
 3. **High-frame-rate variants for 720p and up.** If the source is at least 58 fps, it adds a 60 fps variant. Between 115 and 139 fps it also adds 120, and at 140 or more it adds 144. The thresholds sit just below each target so that 59.94 fps and 119.88 fps sources qualify.
 4. **More frames cost more bits.** The base bitrate is multiplied by 1.5 for up to 60 fps, 2.4 for up to 120 fps, and 3 above that. High-frame-rate variants get the rate in their name, such as `1080p60`.
@@ -125,11 +125,11 @@ A 2160p (4K) rung at 15000 kb/s is written in the file but commented out.
     | 480p    | 480 rows | 30  | 1400 kb/s |
   </Tab>
   <Tab value="360p source">
-    Only the 480p floor applies, so this source **is** upscaled to 480 rows.
+    No ladder rung fits, so the source gets one rung at its own height. The bitrate scales with the pixel count relative to 480p: (360 / 480)² × 1400 kb/s.
 
-    | Variant | Size     | fps | Bitrate   |
-    | ------- | -------- | --- | --------- |
-    | 480p    | 480 rows | 30  | 1400 kb/s |
+    | Variant | Size     | fps | Bitrate  |
+    | ------- | -------- | --- | -------- |
+    | 360p    | 360 rows | 30  | 788 kb/s |
 
   </Tab>
 </Tabs>
@@ -144,15 +144,18 @@ For a 16:9, 1080p30 source with audio and the default `libx264` encoder, the com
 ffmpeg -i source-video.mp4 -y \
   -map 0:v:0 -map 0:a:0 \
   -c:v:0 libx264 -b:v:0 5000k -maxrate:v:0 5250k -bufsize:v:0 7500k \
-  -filter:v:0 scale=-2:1080 -r:v:0 30 -preset fast -crf 23 \
+  -filter:v:0 scale=-2:1080 -r:v:0 30 -pix_fmt:v:0 yuv420p \
+  -g:v:0 60 -keyint_min:v:0 60 -sc_threshold:v:0 0 -preset fast -crf 23 \
   -c:a:0 aac -b:a:0 128k -ac:0 2 \
   -map 0:v:0 -map 0:a:0 \
   -c:v:1 libx264 -b:v:1 2800k -maxrate:v:1 2940k -bufsize:v:1 4200k \
-  -filter:v:1 scale=-2:720 -r:v:1 30 -preset fast -crf 23 \
+  -filter:v:1 scale=-2:720 -r:v:1 30 -pix_fmt:v:1 yuv420p \
+  -g:v:1 60 -keyint_min:v:1 60 -sc_threshold:v:1 0 -preset fast -crf 23 \
   -c:a:1 aac -b:a:1 128k -ac:1 2 \
   -map 0:v:0 -map 0:a:0 \
   -c:v:2 libx264 -b:v:2 1400k -maxrate:v:2 1470k -bufsize:v:2 2100k \
-  -filter:v:2 scale=-2:480 -r:v:2 30 -preset fast -crf 23 \
+  -filter:v:2 scale=-2:480 -r:v:2 30 -pix_fmt:v:2 yuv420p \
+  -g:v:2 60 -keyint_min:v:2 60 -sc_threshold:v:2 0 -preset fast -crf 23 \
   -c:a:2 aac -b:a:2 128k -ac:2 2 \
   -f hls -hls_time 6 -hls_playlist_type vod \
   -hls_segment_filename output_hls/%v_segment%03d.ts \
@@ -176,6 +179,12 @@ Options like `-c:v:1` carry a stream specifier after the colon. `v:1` means "the
 - `scale=-2:1080` sets the height to 1080 and computes the width from the aspect ratio. The `-2` rounds the width to an even number, because H.264 with 4:2:0 chroma needs even dimensions.
 - `-r:v:0 30` sets the output frame rate for that stream. FFmpeg drops or duplicates frames to hit it.
 
+### Keyframes and pixel format
+
+Every rung gets a fixed keyframe cadence: `-g` and `-keyint_min` are two seconds of frames at the rung's frame rate (60 for a 30 fps rung), and `-sc_threshold 0` disables extra keyframes at scene cuts. Two seconds divides the 6 second segment length, so each segment starts on a keyframe and the segment boundaries of all rungs line up. That is what lets a player switch rungs cleanly at a segment boundary.
+
+`-pix_fmt yuv420p` forces 8-bit 4:2:0, the only pixel format every browser and TV decodes for H.264.
+
 ### Rate control: capped CRF
 
 Each rung passes three numbers: `-b:v` (the ladder bitrate), `-maxrate` (1.05 × that), and `-bufsize` (1.5 × that). With `libx264` the worker also passes `-crf 23`.
@@ -195,15 +204,15 @@ Each rung gets AAC at 128 kb/s, requested as stereo. Every variant carries its o
 
 ### The HLS muxer
 
-| Option                                      | Effect                                                                                                                      |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `-f hls`                                    | Write HLS: playlists plus MPEG-TS segments.                                                                                 |
-| `-hls_time 6`                               | Target segment length of 6 seconds. FFmpeg can only cut at a keyframe, so segments run 6 s or longer (except the last one). |
-| `-hls_playlist_type vod`                    | Keep every segment, and mark the playlist `VOD` and complete (`#EXT-X-ENDLIST`).                                            |
-| `-hls_segment_filename …/%v_segment%03d.ts` | Segment names: `%v` is the variant name, `%03d` is a zero-padded counter.                                                   |
-| `-var_stream_map "v:0,a:0,name:1080p …"`    | Groups output streams into variants: video 0 with audio 0 is the variant named `1080p`, and so on.                          |
-| `-master_pl_name master.m3u8`               | Also write a master playlist that lists every variant.                                                                      |
-| `…/%v_playlist.m3u8`                        | The media playlist name per variant.                                                                                        |
+| Option                                      | Effect                                                                                                              |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `-f hls`                                    | Write HLS: playlists plus MPEG-TS segments.                                                                         |
+| `-hls_time 6`                               | Target segment length of 6 seconds. Keyframes come every 2 seconds, so segments are 6 s long (except the last one). |
+| `-hls_playlist_type vod`                    | Keep every segment, and mark the playlist `VOD` and complete (`#EXT-X-ENDLIST`).                                    |
+| `-hls_segment_filename …/%v_segment%03d.ts` | Segment names: `%v` is the variant name, `%03d` is a zero-padded counter.                                           |
+| `-var_stream_map "v:0,a:0,name:1080p …"`    | Groups output streams into variants: video 0 with audio 0 is the variant named `1080p`, and so on.                  |
+| `-master_pl_name master.m3u8`               | Also write a master playlist that lists every variant.                                                              |
+| `…/%v_playlist.m3u8`                        | The media playlist name per variant.                                                                                |
 
 ### What comes out
 
@@ -253,9 +262,11 @@ Every URI in these playlists is relative, so the directory works wherever it is 
 
 FFmpeg prints lines like `frame= 1234 … time=00:00:41.20 …` to stderr. The worker parses the `time=` value, divides it by the probed duration, and maps the result onto 10–90% of the BullMQ job progress. It caps the value at 99% until FFmpeg exits cleanly.
 
-## Step 5: poster and hover preview
+## Step 5: poster, hover preview and speech track
 
-After the HLS upload, the worker makes two small derived assets in parallel. If either one fails, the error is logged and the video still becomes `ready`, without that asset.
+After the HLS upload, the worker makes small derived assets. If one fails, the error is logged and the video still becomes `ready`, without that asset. The poster and the preview are made in parallel.
+
+The poster and the preview start 3 seconds in, or a quarter of the way through for clips shorter than 12 seconds (`src/ffmpeg/offsets.ts`).
 
 ### Poster frame
 
@@ -288,22 +299,24 @@ ffmpeg -y -ss 3 -i source-video.mp4 -t 6 -an \
 - VP9 at 400 kb/s: about 300 KB for the whole clip (400 kb/s × 6 s = 2400 kb).
 - `-deadline realtime -cpu-used 5`: libvpx's fastest settings. For a throwaway clip, encode time matters more than squeezing out the last few bytes.
 
-The file is uploaded to `previews/{orgId}/{videoId}.webm` and recorded as an asset of type `preview_gif`. The type name is historical; the file is WebM. The dashboard's video card plays it in a muted `<video>` element on hover.
+The file is uploaded to `previews/{orgId}/{videoId}.webm` and recorded as an asset of type `preview_gif`. The type name is historical; the file is WebM. The library's video card plays it in a muted `<video>` element on hover.
+
+### Speech track
+
+If the source has audio, `src/ffmpeg/audio.ts` extracts its first audio stream as a 16 kHz mono MP3 at 24 kb/s (`audio/{orgId}/{videoId}.mp3`, asset type `audio`). It is small on purpose: a two-hour video comes out around 21 MB, under the 25 MB upload limit of hosted speech-to-text APIs. Nothing reads it unless [AI is configured](/docs/configuration/ai).
 
 ## Hardware encoders
 
-`HW_ENCODER` in `.env` replaces `libx264` in every rung. The values are `h264_nvenc` (NVIDIA), `h264_videotoolbox` (Apple Silicon) and `h264_amf` (AMD). GPU encoders are much faster, but at the same bitrate they usually compress less well than libx264.
+`HW_ENCODER` (in `.env`, or `prod.env` for Docker) replaces `libx264` in every rung. The values are `h264_nvenc` (NVIDIA), `h264_videotoolbox` (Apple Silicon) and `h264_amf` (AMD). GPU encoders are much faster, but at the same bitrate they usually compress less well than libx264.
 
 `-preset fast` is passed whichever encoder you choose. Not every hardware encoder has a preset option with that name. Check with `ffmpeg -h encoder=<name>`.
 
 ## Limits of the current approach
 
-These are deliberate simplifications or known gaps in the checked-in code. They are useful to understand before you change the ladder.
+These are deliberate simplifications. They are useful to understand before you change the ladder.
 
-- **Keyframes are not aligned across renditions.** The command doesn't set `-g`, `-keyint_min`, `-sc_threshold` or `-force_key_frames`. The encoder places keyframes itself (libx264 defaults to at most 250 frames apart, plus extra ones at scene cuts), so segments run 6 s or longer (except the last one) and their boundaries can differ between rungs. Players cope, but a fixed GOP gives cleaner switches and predictable segment lengths. A fixed GOP is typically 2× the frame rate with scene-cut keyframes disabled, or keyframes forced every `hls_time` seconds.
-- **Sources below 480p are upscaled** to the 480p floor.
 - **Frame rates between 31 and 57 fps become 30 fps.** A 50 fps source gets only 30 fps variants.
 - **Audio is encoded once per rung.** The copies are identical. A separate audio rendition (`#EXT-X-MEDIA`) would encode it once.
 - **`-ac:${idx}` addresses the wrong stream.** A bare number in a stream specifier selects the output stream with that index, not the audio stream. Output streams alternate video, audio, video, audio, so `-ac:0 2` targets a video stream. The per-audio-stream form is `-ac:a:${idx}`.
-- **One video, one process, one job at a time.** The worker runs with `concurrency: 1`. `CONCURRENT_JOBS` is defined in `env.ts` but not read. `workers/transcoder/ROADMAP.md` describes the next step, chunked transcoding: split at keyframes, encode chunks on many workers, then stitch the playlists.
+- **One video is one FFmpeg process on one worker.** A worker runs up to `CONCURRENT_JOBS` videos in parallel, but a single video is never split across workers. `workers/transcoder/ROADMAP.md` describes a possible next step, chunked transcoding, that is not implemented.
 - **H.264 and MPEG-TS only.** There are no HEVC, AV1 or fragmented-MP4 (CMAF) outputs yet.

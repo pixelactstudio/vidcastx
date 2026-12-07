@@ -3,7 +3,7 @@ title: Verifying webhooks
 description: How VidcastX signs webhook deliveries and how to verify the VidcastX-Signature header.
 ---
 
-VidcastX sends an HTTP `POST` to your [webhook endpoint](/docs/api-reference/webhooks) for each event. Anyone who finds your URL could send you fake events, so verify the signature on every request before you trust it.
+VidcastX sends an HTTP `POST` to your [webhook endpoint](/docs/webhooks) for each event. Anyone who finds your URL could send you fake events, so verify the signature on every request before you trust it.
 
 ## The delivery
 
@@ -15,27 +15,7 @@ Each delivery is a `POST` with a JSON body and these headers:
 | `User-Agent`         | `VidcastX-Webhooks/1`                   |
 | `VidcastX-Signature` | `t=<unix seconds>,v1=<hex HMAC-SHA256>` |
 
-The body is an event envelope. `data` is the same video object the API returns (for `webhook.test`, a short message):
-
-```json
-{
-  "id": "evt_abc123",
-  "type": "video.ready",
-  "createdAt": "2026-01-01T12:00:00.000Z",
-  "data": { "id": "vid_abc123", "title": "Launch video", "status": "ready" }
-}
-```
-
-| Event type       | Sent when                                                            |
-| ---------------- | -------------------------------------------------------------------- |
-| `video.ready`    | Transcoding finished and the video can play.                         |
-| `video.failed`   | Processing failed.                                                   |
-| `video.trashed`  | The video was moved to the trash.                                    |
-| `video.deleted`  | The video was permanently deleted.                                   |
-| `video.ai.ready` | Transcript, captions, chapters and summary are ready (not sent yet). |
-| `webhook.test`   | You called `POST /api/v1/webhooks/{id}/test`. Always delivered.      |
-
-An endpoint with no event filter receives every event except `webhook.test`, which is only sent on request.
+The body is an event envelope with an `id`, a `type`, `createdAt` and `data`. The [Webhooks](/docs/webhooks) page lists the event types and shows a full payload.
 
 ## The signature
 
