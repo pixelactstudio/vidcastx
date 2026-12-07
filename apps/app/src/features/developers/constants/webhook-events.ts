@@ -1,0 +1,31 @@
+import type { Treaty } from "@elysiajs/eden";
+
+import type { api } from "#app/lib/api";
+
+type CreateWebhookBody = Parameters<typeof api.api.v1.webhooks.post>[0];
+
+/** An event type an endpoint can subscribe to, as the API accepts it. */
+export type WebhookEventType = NonNullable<CreateWebhookBody["events"]>[number];
+
+/** What each event means. A `Record` over the API's event type: a missing or misspelled event fails type-checking. */
+const EVENT_DESCRIPTIONS: Record<WebhookEventType, string> = {
+  "video.ready": "A video finished processing and can be played.",
+  "video.failed": "Processing a video failed.",
+  "video.ai.ready": "Captions, chapters, summary and search index are ready.",
+  "video.trashed": "A video was moved to the trash.",
+  "video.deleted": "A video was deleted permanently.",
+};
+
+/** The events an endpoint can subscribe to, in the order the form lists them. */
+export const WEBHOOK_EVENT_TYPES = [
+  "video.ready",
+  "video.failed",
+  "video.ai.ready",
+  "video.trashed",
+  "video.deleted",
+] as const satisfies readonly WebhookEventType[];
+
+export const WEBHOOK_EVENTS = WEBHOOK_EVENT_TYPES.map((type) => ({ type, description: EVENT_DESCRIPTIONS[type] }));
+
+/** A webhook endpoint as the API lists it. */
+export type WebhookEndpoint = Treaty.Data<typeof api.api.v1.webhooks.get>["webhooks"][number];

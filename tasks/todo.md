@@ -26,7 +26,7 @@
 ## What goes
 
 - [ ] Tables + schema files: live (`channel`, `stream`), distribution (`integration`, `distribution_log`), billing (6), analytics (11). Dropped in one migration.
-- [ ] All current `apps/app` routes and features (rebuilt in Phase 4)
+- [x] All current `apps/app` routes and features (rebuilt in Phase 4)
 - [ ] API `users` stub module
 - [ ] Unused queue names (`VIDEO_THUMBNAIL`, `AI_METADATA`, `NOTIFICATIONS`, `transciptionQueue`)
 - [ ] API env importing the transcoder env (`HW_ENCODER`, `TRANSCODER_ID` in the API)
@@ -105,14 +105,14 @@ Playback IDs and signed private-bucket playback, public watch/embed, API keys, w
 
 ## Phase 4 — Basic UI (fresh)
 
-- [ ] Delete the current routes/features; new minimal screens on `packages/ui` primitives
-- [ ] Auth (sign in/up, verify email), org create/switch
-- [ ] Library: folders + videos grid, upload with progress
-- [ ] Video page: hls.js player + captions, status, chapters, summary, transcript, settings, trash
-- [ ] Search page
-- [ ] Developer: API keys, webhooks (endpoints + delivery log)
-- [ ] Members: invite, roles
-- [ ] Public watch page `/v/:playbackId` + embed `/embed/:playbackId`
+- [x] Delete the current routes/features; new minimal screens on `packages/ui` primitives
+- [x] Auth (sign in/up, verify email), org create/switch
+- [x] Library: folders + videos grid, upload with progress
+- [x] Video page: hls.js player + captions, status, chapters, summary, transcript, settings, trash
+- [x] Search page
+- [x] Developer: API keys, webhooks (endpoints + delivery log)
+- [x] Members: invite, roles
+- [x] Public watch page `/v/:playbackId` + embed `/embed/:playbackId`
 
 ## Phase 5 — Self-host + release
 

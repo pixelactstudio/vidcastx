@@ -10,415 +10,210 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as ProtectedRouteImport } from './routes/_protected'
-import { Route as AuthRouteImport } from './routes/auth'
-import { Route as ProtectedDashboardRouteImport } from './routes/_protected/dashboard'
-import { Route as ProtectedOnboardingRouteImport } from './routes/_protected/onboarding'
-import { Route as AuthLoginRouteImport } from './routes/auth/login'
-import { Route as AuthSignupRouteImport } from './routes/auth/signup'
-import { Route as ProtectedDashboardIndexRouteImport } from './routes/_protected/dashboard/index'
-import { Route as ProtectedDashboardAnalyticsIndexRouteImport } from './routes/_protected/dashboard/analytics/index'
-import { Route as ProtectedDashboardAnalyticsReportsRouteImport } from './routes/_protected/dashboard/analytics/reports'
-import { Route as ProtectedDashboardAssetsIndexRouteImport } from './routes/_protected/dashboard/assets/index'
-import { Route as ProtectedDashboardAssetsExportsRouteImport } from './routes/_protected/dashboard/assets/exports'
-import { Route as ProtectedDashboardAssetsTrashRouteImport } from './routes/_protected/dashboard/assets/trash'
-import { Route as ProtectedDashboardBillingIndexRouteImport } from './routes/_protected/dashboard/billing/index'
-import { Route as ProtectedDashboardBillingInvoicesRouteImport } from './routes/_protected/dashboard/billing/invoices'
-import { Route as ProtectedDashboardBillingSubscriptionRouteImport } from './routes/_protected/dashboard/billing/subscription'
-import { Route as ProtectedDashboardDevelopersIndexRouteImport } from './routes/_protected/dashboard/developers/index'
-import { Route as ProtectedDashboardDevelopersApiKeysRouteImport } from './routes/_protected/dashboard/developers/api-keys'
-import { Route as ProtectedDashboardDevelopersDocsRouteImport } from './routes/_protected/dashboard/developers/docs'
-import { Route as ProtectedDashboardIntegrationsIndexRouteImport } from './routes/_protected/dashboard/integrations/index'
-import { Route as ProtectedDashboardIntegrationsAppsRouteImport } from './routes/_protected/dashboard/integrations/apps'
-import { Route as ProtectedDashboardIntegrationsWebhooksRouteImport } from './routes/_protected/dashboard/integrations/webhooks'
-import { Route as ProtectedDashboardProjectsIndexRouteImport } from './routes/_protected/dashboard/projects/index'
-import { Route as ProtectedDashboardStudioIndexRouteImport } from './routes/_protected/dashboard/studio/index'
-import { Route as ProtectedDashboardStudioEditorRouteImport } from './routes/_protected/dashboard/studio/editor'
-import { Route as ProtectedDashboardStudioNewRouteImport } from './routes/_protected/dashboard/studio/new'
-import { Route as ProtectedDashboardTeamIndexRouteImport } from './routes/_protected/dashboard/team/index'
-import { Route as ProtectedDashboardTeamMembersRouteImport } from './routes/_protected/dashboard/team/members'
-import { Route as ProtectedDashboardTeamRolesRouteImport } from './routes/_protected/dashboard/team/roles'
-import { Route as ProtectedDashboardVideosVideoIdRouteImport } from './routes/_protected/dashboard/videos/$videoId'
-import { Route as ProtectedDashboardProjectsFFolderIdRouteImport } from './routes/_protected/dashboard/projects/f/$folderId'
+import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
+import { Route as GuestRouteImport } from './routes/_guest'
+import { Route as AuthenticatedAppRouteImport } from './routes/_authenticated/_app'
+import { Route as AuthenticatedCreateOrganizationRouteImport } from './routes/_authenticated/create-organization'
+import { Route as GuestSignInRouteImport } from './routes/_guest/sign-in'
+import { Route as GuestSignUpRouteImport } from './routes/_guest/sign-up'
+import { Route as EmbedPlaybackIdRouteImport } from './routes/embed.$playbackId'
+import { Route as VPlaybackIdRouteImport } from './routes/v.$playbackId'
+import { Route as AuthenticatedAppLibraryRouteImport } from './routes/_authenticated/_app/library'
+import { Route as AuthenticatedAppMembersRouteImport } from './routes/_authenticated/_app/members'
+import { Route as AuthenticatedAppSearchRouteImport } from './routes/_authenticated/_app/search'
+import { Route as AuthenticatedAppTrashRouteImport } from './routes/_authenticated/_app/trash'
+import { Route as AuthenticatedAppDevelopersApiKeysRouteImport } from './routes/_authenticated/_app/developers/api-keys'
+import { Route as AuthenticatedAppDevelopersWebhooksRouteImport } from './routes/_authenticated/_app/developers/webhooks'
+import { Route as AuthenticatedAppVideosVideoIdRouteImport } from './routes/_authenticated/_app/videos/$videoId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ProtectedRoute = ProtectedRouteImport.update({
-  id: '/_protected',
+const AuthenticatedRoute = AuthenticatedRouteImport.update({
+  id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthRoute = AuthRouteImport.update({
-  id: '/auth',
-  path: '/auth',
+const GuestRoute = GuestRouteImport.update({
+  id: '/_guest',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ProtectedDashboardRoute = ProtectedDashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
-  getParentRoute: () => ProtectedRoute,
+const AuthenticatedAppRoute = AuthenticatedAppRouteImport.update({
+  id: '/_app',
+  getParentRoute: () => AuthenticatedRoute,
 } as any)
-const ProtectedOnboardingRoute = ProtectedOnboardingRouteImport.update({
-  id: '/onboarding',
-  path: '/onboarding',
-  getParentRoute: () => ProtectedRoute,
+const AuthenticatedCreateOrganizationRoute =
+  AuthenticatedCreateOrganizationRouteImport.update({
+    id: '/create-organization',
+    path: '/create-organization',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const GuestSignInRoute = GuestSignInRouteImport.update({
+  id: '/sign-in',
+  path: '/sign-in',
+  getParentRoute: () => GuestRoute,
 } as any)
-const AuthLoginRoute = AuthLoginRouteImport.update({
-  id: '/login',
-  path: '/login',
-  getParentRoute: () => AuthRoute,
+const GuestSignUpRoute = GuestSignUpRouteImport.update({
+  id: '/sign-up',
+  path: '/sign-up',
+  getParentRoute: () => GuestRoute,
 } as any)
-const AuthSignupRoute = AuthSignupRouteImport.update({
-  id: '/signup',
-  path: '/signup',
-  getParentRoute: () => AuthRoute,
+const EmbedPlaybackIdRoute = EmbedPlaybackIdRouteImport.update({
+  id: '/embed/$playbackId',
+  path: '/embed/$playbackId',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const ProtectedDashboardIndexRoute = ProtectedDashboardIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => ProtectedDashboardRoute,
+const VPlaybackIdRoute = VPlaybackIdRouteImport.update({
+  id: '/v/$playbackId',
+  path: '/v/$playbackId',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const ProtectedDashboardAnalyticsIndexRoute =
-  ProtectedDashboardAnalyticsIndexRouteImport.update({
-    id: '/analytics/',
-    path: '/analytics/',
-    getParentRoute: () => ProtectedDashboardRoute,
-  } as any)
-const ProtectedDashboardAnalyticsReportsRoute =
-  ProtectedDashboardAnalyticsReportsRouteImport.update({
-    id: '/analytics/reports',
-    path: '/analytics/reports',
-    getParentRoute: () => ProtectedDashboardRoute,
-  } as any)
-const ProtectedDashboardAssetsIndexRoute =
-  ProtectedDashboardAssetsIndexRouteImport.update({
-    id: '/assets/',
-    path: '/assets/',
-    getParentRoute: () => ProtectedDashboardRoute,
-  } as any)
-const ProtectedDashboardAssetsExportsRoute =
-  ProtectedDashboardAssetsExportsRouteImport.update({
-    id: '/assets/exports',
-    path: '/assets/exports',
-    getParentRoute: () => ProtectedDashboardRoute,
-  } as any)
-const ProtectedDashboardAssetsTrashRoute =
-  ProtectedDashboardAssetsTrashRouteImport.update({
-    id: '/assets/trash',
-    path: '/assets/trash',
-    getParentRoute: () => ProtectedDashboardRoute,
-  } as any)
-const ProtectedDashboardBillingIndexRoute =
-  ProtectedDashboardBillingIndexRouteImport.update({
-    id: '/billing/',
-    path: '/billing/',
-    getParentRoute: () => ProtectedDashboardRoute,
-  } as any)
-const ProtectedDashboardBillingInvoicesRoute =
-  ProtectedDashboardBillingInvoicesRouteImport.update({
-    id: '/billing/invoices',
-    path: '/billing/invoices',
-    getParentRoute: () => ProtectedDashboardRoute,
-  } as any)
-const ProtectedDashboardBillingSubscriptionRoute =
-  ProtectedDashboardBillingSubscriptionRouteImport.update({
-    id: '/billing/subscription',
-    path: '/billing/subscription',
-    getParentRoute: () => ProtectedDashboardRoute,
-  } as any)
-const ProtectedDashboardDevelopersIndexRoute =
-  ProtectedDashboardDevelopersIndexRouteImport.update({
-    id: '/developers/',
-    path: '/developers/',
-    getParentRoute: () => ProtectedDashboardRoute,
-  } as any)
-const ProtectedDashboardDevelopersApiKeysRoute =
-  ProtectedDashboardDevelopersApiKeysRouteImport.update({
+const AuthenticatedAppLibraryRoute = AuthenticatedAppLibraryRouteImport.update({
+  id: '/library',
+  path: '/library',
+  getParentRoute: () => AuthenticatedAppRoute,
+} as any)
+const AuthenticatedAppMembersRoute = AuthenticatedAppMembersRouteImport.update({
+  id: '/members',
+  path: '/members',
+  getParentRoute: () => AuthenticatedAppRoute,
+} as any)
+const AuthenticatedAppSearchRoute = AuthenticatedAppSearchRouteImport.update({
+  id: '/search',
+  path: '/search',
+  getParentRoute: () => AuthenticatedAppRoute,
+} as any)
+const AuthenticatedAppTrashRoute = AuthenticatedAppTrashRouteImport.update({
+  id: '/trash',
+  path: '/trash',
+  getParentRoute: () => AuthenticatedAppRoute,
+} as any)
+const AuthenticatedAppDevelopersApiKeysRoute =
+  AuthenticatedAppDevelopersApiKeysRouteImport.update({
     id: '/developers/api-keys',
     path: '/developers/api-keys',
-    getParentRoute: () => ProtectedDashboardRoute,
+    getParentRoute: () => AuthenticatedAppRoute,
   } as any)
-const ProtectedDashboardDevelopersDocsRoute =
-  ProtectedDashboardDevelopersDocsRouteImport.update({
-    id: '/developers/docs',
-    path: '/developers/docs',
-    getParentRoute: () => ProtectedDashboardRoute,
+const AuthenticatedAppDevelopersWebhooksRoute =
+  AuthenticatedAppDevelopersWebhooksRouteImport.update({
+    id: '/developers/webhooks',
+    path: '/developers/webhooks',
+    getParentRoute: () => AuthenticatedAppRoute,
   } as any)
-const ProtectedDashboardIntegrationsIndexRoute =
-  ProtectedDashboardIntegrationsIndexRouteImport.update({
-    id: '/integrations/',
-    path: '/integrations/',
-    getParentRoute: () => ProtectedDashboardRoute,
-  } as any)
-const ProtectedDashboardIntegrationsAppsRoute =
-  ProtectedDashboardIntegrationsAppsRouteImport.update({
-    id: '/integrations/apps',
-    path: '/integrations/apps',
-    getParentRoute: () => ProtectedDashboardRoute,
-  } as any)
-const ProtectedDashboardIntegrationsWebhooksRoute =
-  ProtectedDashboardIntegrationsWebhooksRouteImport.update({
-    id: '/integrations/webhooks',
-    path: '/integrations/webhooks',
-    getParentRoute: () => ProtectedDashboardRoute,
-  } as any)
-const ProtectedDashboardProjectsIndexRoute =
-  ProtectedDashboardProjectsIndexRouteImport.update({
-    id: '/projects/',
-    path: '/projects/',
-    getParentRoute: () => ProtectedDashboardRoute,
-  } as any)
-const ProtectedDashboardStudioIndexRoute =
-  ProtectedDashboardStudioIndexRouteImport.update({
-    id: '/studio/',
-    path: '/studio/',
-    getParentRoute: () => ProtectedDashboardRoute,
-  } as any)
-const ProtectedDashboardStudioEditorRoute =
-  ProtectedDashboardStudioEditorRouteImport.update({
-    id: '/studio/editor',
-    path: '/studio/editor',
-    getParentRoute: () => ProtectedDashboardRoute,
-  } as any)
-const ProtectedDashboardStudioNewRoute =
-  ProtectedDashboardStudioNewRouteImport.update({
-    id: '/studio/new',
-    path: '/studio/new',
-    getParentRoute: () => ProtectedDashboardRoute,
-  } as any)
-const ProtectedDashboardTeamIndexRoute =
-  ProtectedDashboardTeamIndexRouteImport.update({
-    id: '/team/',
-    path: '/team/',
-    getParentRoute: () => ProtectedDashboardRoute,
-  } as any)
-const ProtectedDashboardTeamMembersRoute =
-  ProtectedDashboardTeamMembersRouteImport.update({
-    id: '/team/members',
-    path: '/team/members',
-    getParentRoute: () => ProtectedDashboardRoute,
-  } as any)
-const ProtectedDashboardTeamRolesRoute =
-  ProtectedDashboardTeamRolesRouteImport.update({
-    id: '/team/roles',
-    path: '/team/roles',
-    getParentRoute: () => ProtectedDashboardRoute,
-  } as any)
-const ProtectedDashboardVideosVideoIdRoute =
-  ProtectedDashboardVideosVideoIdRouteImport.update({
+const AuthenticatedAppVideosVideoIdRoute =
+  AuthenticatedAppVideosVideoIdRouteImport.update({
     id: '/videos/$videoId',
     path: '/videos/$videoId',
-    getParentRoute: () => ProtectedDashboardRoute,
-  } as any)
-const ProtectedDashboardProjectsFFolderIdRoute =
-  ProtectedDashboardProjectsFFolderIdRouteImport.update({
-    id: '/projects/f/$folderId',
-    path: '/projects/f/$folderId',
-    getParentRoute: () => ProtectedDashboardRoute,
+    getParentRoute: () => AuthenticatedAppRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/auth': typeof AuthRouteWithChildren
-  '/dashboard': typeof ProtectedDashboardRouteWithChildren
-  '/onboarding': typeof ProtectedOnboardingRoute
-  '/auth/login': typeof AuthLoginRoute
-  '/auth/signup': typeof AuthSignupRoute
-  '/dashboard/': typeof ProtectedDashboardIndexRoute
-  '/dashboard/analytics/reports': typeof ProtectedDashboardAnalyticsReportsRoute
-  '/dashboard/assets/exports': typeof ProtectedDashboardAssetsExportsRoute
-  '/dashboard/assets/trash': typeof ProtectedDashboardAssetsTrashRoute
-  '/dashboard/billing/invoices': typeof ProtectedDashboardBillingInvoicesRoute
-  '/dashboard/billing/subscription': typeof ProtectedDashboardBillingSubscriptionRoute
-  '/dashboard/developers/api-keys': typeof ProtectedDashboardDevelopersApiKeysRoute
-  '/dashboard/developers/docs': typeof ProtectedDashboardDevelopersDocsRoute
-  '/dashboard/integrations/apps': typeof ProtectedDashboardIntegrationsAppsRoute
-  '/dashboard/integrations/webhooks': typeof ProtectedDashboardIntegrationsWebhooksRoute
-  '/dashboard/studio/editor': typeof ProtectedDashboardStudioEditorRoute
-  '/dashboard/studio/new': typeof ProtectedDashboardStudioNewRoute
-  '/dashboard/team/members': typeof ProtectedDashboardTeamMembersRoute
-  '/dashboard/team/roles': typeof ProtectedDashboardTeamRolesRoute
-  '/dashboard/videos/$videoId': typeof ProtectedDashboardVideosVideoIdRoute
-  '/dashboard/analytics/': typeof ProtectedDashboardAnalyticsIndexRoute
-  '/dashboard/assets/': typeof ProtectedDashboardAssetsIndexRoute
-  '/dashboard/billing/': typeof ProtectedDashboardBillingIndexRoute
-  '/dashboard/developers/': typeof ProtectedDashboardDevelopersIndexRoute
-  '/dashboard/integrations/': typeof ProtectedDashboardIntegrationsIndexRoute
-  '/dashboard/projects/': typeof ProtectedDashboardProjectsIndexRoute
-  '/dashboard/studio/': typeof ProtectedDashboardStudioIndexRoute
-  '/dashboard/team/': typeof ProtectedDashboardTeamIndexRoute
-  '/dashboard/projects/f/$folderId': typeof ProtectedDashboardProjectsFFolderIdRoute
+  '/create-organization': typeof AuthenticatedCreateOrganizationRoute
+  '/sign-in': typeof GuestSignInRoute
+  '/sign-up': typeof GuestSignUpRoute
+  '/embed/$playbackId': typeof EmbedPlaybackIdRoute
+  '/v/$playbackId': typeof VPlaybackIdRoute
+  '/library': typeof AuthenticatedAppLibraryRoute
+  '/members': typeof AuthenticatedAppMembersRoute
+  '/search': typeof AuthenticatedAppSearchRoute
+  '/trash': typeof AuthenticatedAppTrashRoute
+  '/developers/api-keys': typeof AuthenticatedAppDevelopersApiKeysRoute
+  '/developers/webhooks': typeof AuthenticatedAppDevelopersWebhooksRoute
+  '/videos/$videoId': typeof AuthenticatedAppVideosVideoIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/auth': typeof AuthRouteWithChildren
-  '/onboarding': typeof ProtectedOnboardingRoute
-  '/auth/login': typeof AuthLoginRoute
-  '/auth/signup': typeof AuthSignupRoute
-  '/dashboard': typeof ProtectedDashboardIndexRoute
-  '/dashboard/analytics/reports': typeof ProtectedDashboardAnalyticsReportsRoute
-  '/dashboard/assets/exports': typeof ProtectedDashboardAssetsExportsRoute
-  '/dashboard/assets/trash': typeof ProtectedDashboardAssetsTrashRoute
-  '/dashboard/billing/invoices': typeof ProtectedDashboardBillingInvoicesRoute
-  '/dashboard/billing/subscription': typeof ProtectedDashboardBillingSubscriptionRoute
-  '/dashboard/developers/api-keys': typeof ProtectedDashboardDevelopersApiKeysRoute
-  '/dashboard/developers/docs': typeof ProtectedDashboardDevelopersDocsRoute
-  '/dashboard/integrations/apps': typeof ProtectedDashboardIntegrationsAppsRoute
-  '/dashboard/integrations/webhooks': typeof ProtectedDashboardIntegrationsWebhooksRoute
-  '/dashboard/studio/editor': typeof ProtectedDashboardStudioEditorRoute
-  '/dashboard/studio/new': typeof ProtectedDashboardStudioNewRoute
-  '/dashboard/team/members': typeof ProtectedDashboardTeamMembersRoute
-  '/dashboard/team/roles': typeof ProtectedDashboardTeamRolesRoute
-  '/dashboard/videos/$videoId': typeof ProtectedDashboardVideosVideoIdRoute
-  '/dashboard/analytics': typeof ProtectedDashboardAnalyticsIndexRoute
-  '/dashboard/assets': typeof ProtectedDashboardAssetsIndexRoute
-  '/dashboard/billing': typeof ProtectedDashboardBillingIndexRoute
-  '/dashboard/developers': typeof ProtectedDashboardDevelopersIndexRoute
-  '/dashboard/integrations': typeof ProtectedDashboardIntegrationsIndexRoute
-  '/dashboard/projects': typeof ProtectedDashboardProjectsIndexRoute
-  '/dashboard/studio': typeof ProtectedDashboardStudioIndexRoute
-  '/dashboard/team': typeof ProtectedDashboardTeamIndexRoute
-  '/dashboard/projects/f/$folderId': typeof ProtectedDashboardProjectsFFolderIdRoute
+  '/create-organization': typeof AuthenticatedCreateOrganizationRoute
+  '/sign-in': typeof GuestSignInRoute
+  '/sign-up': typeof GuestSignUpRoute
+  '/embed/$playbackId': typeof EmbedPlaybackIdRoute
+  '/v/$playbackId': typeof VPlaybackIdRoute
+  '/library': typeof AuthenticatedAppLibraryRoute
+  '/members': typeof AuthenticatedAppMembersRoute
+  '/search': typeof AuthenticatedAppSearchRoute
+  '/trash': typeof AuthenticatedAppTrashRoute
+  '/developers/api-keys': typeof AuthenticatedAppDevelopersApiKeysRoute
+  '/developers/webhooks': typeof AuthenticatedAppDevelopersWebhooksRoute
+  '/videos/$videoId': typeof AuthenticatedAppVideosVideoIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/_protected': typeof ProtectedRouteWithChildren
-  '/auth': typeof AuthRouteWithChildren
-  '/_protected/dashboard': typeof ProtectedDashboardRouteWithChildren
-  '/_protected/onboarding': typeof ProtectedOnboardingRoute
-  '/auth/login': typeof AuthLoginRoute
-  '/auth/signup': typeof AuthSignupRoute
-  '/_protected/dashboard/': typeof ProtectedDashboardIndexRoute
-  '/_protected/dashboard/analytics/reports': typeof ProtectedDashboardAnalyticsReportsRoute
-  '/_protected/dashboard/assets/exports': typeof ProtectedDashboardAssetsExportsRoute
-  '/_protected/dashboard/assets/trash': typeof ProtectedDashboardAssetsTrashRoute
-  '/_protected/dashboard/billing/invoices': typeof ProtectedDashboardBillingInvoicesRoute
-  '/_protected/dashboard/billing/subscription': typeof ProtectedDashboardBillingSubscriptionRoute
-  '/_protected/dashboard/developers/api-keys': typeof ProtectedDashboardDevelopersApiKeysRoute
-  '/_protected/dashboard/developers/docs': typeof ProtectedDashboardDevelopersDocsRoute
-  '/_protected/dashboard/integrations/apps': typeof ProtectedDashboardIntegrationsAppsRoute
-  '/_protected/dashboard/integrations/webhooks': typeof ProtectedDashboardIntegrationsWebhooksRoute
-  '/_protected/dashboard/studio/editor': typeof ProtectedDashboardStudioEditorRoute
-  '/_protected/dashboard/studio/new': typeof ProtectedDashboardStudioNewRoute
-  '/_protected/dashboard/team/members': typeof ProtectedDashboardTeamMembersRoute
-  '/_protected/dashboard/team/roles': typeof ProtectedDashboardTeamRolesRoute
-  '/_protected/dashboard/videos/$videoId': typeof ProtectedDashboardVideosVideoIdRoute
-  '/_protected/dashboard/analytics/': typeof ProtectedDashboardAnalyticsIndexRoute
-  '/_protected/dashboard/assets/': typeof ProtectedDashboardAssetsIndexRoute
-  '/_protected/dashboard/billing/': typeof ProtectedDashboardBillingIndexRoute
-  '/_protected/dashboard/developers/': typeof ProtectedDashboardDevelopersIndexRoute
-  '/_protected/dashboard/integrations/': typeof ProtectedDashboardIntegrationsIndexRoute
-  '/_protected/dashboard/projects/': typeof ProtectedDashboardProjectsIndexRoute
-  '/_protected/dashboard/studio/': typeof ProtectedDashboardStudioIndexRoute
-  '/_protected/dashboard/team/': typeof ProtectedDashboardTeamIndexRoute
-  '/_protected/dashboard/projects/f/$folderId': typeof ProtectedDashboardProjectsFFolderIdRoute
+  '/_authenticated': typeof AuthenticatedRouteWithChildren
+  '/_guest': typeof GuestRouteWithChildren
+  '/_authenticated/_app': typeof AuthenticatedAppRouteWithChildren
+  '/_authenticated/create-organization': typeof AuthenticatedCreateOrganizationRoute
+  '/_guest/sign-in': typeof GuestSignInRoute
+  '/_guest/sign-up': typeof GuestSignUpRoute
+  '/embed/$playbackId': typeof EmbedPlaybackIdRoute
+  '/v/$playbackId': typeof VPlaybackIdRoute
+  '/_authenticated/_app/library': typeof AuthenticatedAppLibraryRoute
+  '/_authenticated/_app/members': typeof AuthenticatedAppMembersRoute
+  '/_authenticated/_app/search': typeof AuthenticatedAppSearchRoute
+  '/_authenticated/_app/trash': typeof AuthenticatedAppTrashRoute
+  '/_authenticated/_app/developers/api-keys': typeof AuthenticatedAppDevelopersApiKeysRoute
+  '/_authenticated/_app/developers/webhooks': typeof AuthenticatedAppDevelopersWebhooksRoute
+  '/_authenticated/_app/videos/$videoId': typeof AuthenticatedAppVideosVideoIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/auth'
-    | '/dashboard'
-    | '/onboarding'
-    | '/auth/login'
-    | '/auth/signup'
-    | '/dashboard/'
-    | '/dashboard/analytics/reports'
-    | '/dashboard/assets/exports'
-    | '/dashboard/assets/trash'
-    | '/dashboard/billing/invoices'
-    | '/dashboard/billing/subscription'
-    | '/dashboard/developers/api-keys'
-    | '/dashboard/developers/docs'
-    | '/dashboard/integrations/apps'
-    | '/dashboard/integrations/webhooks'
-    | '/dashboard/studio/editor'
-    | '/dashboard/studio/new'
-    | '/dashboard/team/members'
-    | '/dashboard/team/roles'
-    | '/dashboard/videos/$videoId'
-    | '/dashboard/analytics/'
-    | '/dashboard/assets/'
-    | '/dashboard/billing/'
-    | '/dashboard/developers/'
-    | '/dashboard/integrations/'
-    | '/dashboard/projects/'
-    | '/dashboard/studio/'
-    | '/dashboard/team/'
-    | '/dashboard/projects/f/$folderId'
+    | '/create-organization'
+    | '/sign-in'
+    | '/sign-up'
+    | '/embed/$playbackId'
+    | '/v/$playbackId'
+    | '/library'
+    | '/members'
+    | '/search'
+    | '/trash'
+    | '/developers/api-keys'
+    | '/developers/webhooks'
+    | '/videos/$videoId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/auth'
-    | '/onboarding'
-    | '/auth/login'
-    | '/auth/signup'
-    | '/dashboard'
-    | '/dashboard/analytics/reports'
-    | '/dashboard/assets/exports'
-    | '/dashboard/assets/trash'
-    | '/dashboard/billing/invoices'
-    | '/dashboard/billing/subscription'
-    | '/dashboard/developers/api-keys'
-    | '/dashboard/developers/docs'
-    | '/dashboard/integrations/apps'
-    | '/dashboard/integrations/webhooks'
-    | '/dashboard/studio/editor'
-    | '/dashboard/studio/new'
-    | '/dashboard/team/members'
-    | '/dashboard/team/roles'
-    | '/dashboard/videos/$videoId'
-    | '/dashboard/analytics'
-    | '/dashboard/assets'
-    | '/dashboard/billing'
-    | '/dashboard/developers'
-    | '/dashboard/integrations'
-    | '/dashboard/projects'
-    | '/dashboard/studio'
-    | '/dashboard/team'
-    | '/dashboard/projects/f/$folderId'
+    | '/create-organization'
+    | '/sign-in'
+    | '/sign-up'
+    | '/embed/$playbackId'
+    | '/v/$playbackId'
+    | '/library'
+    | '/members'
+    | '/search'
+    | '/trash'
+    | '/developers/api-keys'
+    | '/developers/webhooks'
+    | '/videos/$videoId'
   id:
     | '__root__'
     | '/'
-    | '/_protected'
-    | '/auth'
-    | '/_protected/dashboard'
-    | '/_protected/onboarding'
-    | '/auth/login'
-    | '/auth/signup'
-    | '/_protected/dashboard/'
-    | '/_protected/dashboard/analytics/reports'
-    | '/_protected/dashboard/assets/exports'
-    | '/_protected/dashboard/assets/trash'
-    | '/_protected/dashboard/billing/invoices'
-    | '/_protected/dashboard/billing/subscription'
-    | '/_protected/dashboard/developers/api-keys'
-    | '/_protected/dashboard/developers/docs'
-    | '/_protected/dashboard/integrations/apps'
-    | '/_protected/dashboard/integrations/webhooks'
-    | '/_protected/dashboard/studio/editor'
-    | '/_protected/dashboard/studio/new'
-    | '/_protected/dashboard/team/members'
-    | '/_protected/dashboard/team/roles'
-    | '/_protected/dashboard/videos/$videoId'
-    | '/_protected/dashboard/analytics/'
-    | '/_protected/dashboard/assets/'
-    | '/_protected/dashboard/billing/'
-    | '/_protected/dashboard/developers/'
-    | '/_protected/dashboard/integrations/'
-    | '/_protected/dashboard/projects/'
-    | '/_protected/dashboard/studio/'
-    | '/_protected/dashboard/team/'
-    | '/_protected/dashboard/projects/f/$folderId'
+    | '/_authenticated'
+    | '/_guest'
+    | '/_authenticated/_app'
+    | '/_authenticated/create-organization'
+    | '/_guest/sign-in'
+    | '/_guest/sign-up'
+    | '/embed/$playbackId'
+    | '/v/$playbackId'
+    | '/_authenticated/_app/library'
+    | '/_authenticated/_app/members'
+    | '/_authenticated/_app/search'
+    | '/_authenticated/_app/trash'
+    | '/_authenticated/_app/developers/api-keys'
+    | '/_authenticated/_app/developers/webhooks'
+    | '/_authenticated/_app/videos/$videoId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  ProtectedRoute: typeof ProtectedRouteWithChildren
-  AuthRoute: typeof AuthRouteWithChildren
+  AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
+  GuestRoute: typeof GuestRouteWithChildren
+  EmbedPlaybackIdRoute: typeof EmbedPlaybackIdRoute
+  VPlaybackIdRoute: typeof VPlaybackIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -430,315 +225,171 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_protected': {
-      id: '/_protected'
+    '/_authenticated': {
+      id: '/_authenticated'
       path: ''
       fullPath: '/'
-      preLoaderRoute: typeof ProtectedRouteImport
+      preLoaderRoute: typeof AuthenticatedRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/auth': {
-      id: '/auth'
-      path: '/auth'
-      fullPath: '/auth'
-      preLoaderRoute: typeof AuthRouteImport
+    '/_guest': {
+      id: '/_guest'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof GuestRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_protected/dashboard': {
-      id: '/_protected/dashboard'
-      path: '/dashboard'
-      fullPath: '/dashboard'
-      preLoaderRoute: typeof ProtectedDashboardRouteImport
-      parentRoute: typeof ProtectedRoute
+    '/_authenticated/_app': {
+      id: '/_authenticated/_app'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedAppRouteImport
+      parentRoute: typeof AuthenticatedRoute
     }
-    '/_protected/onboarding': {
-      id: '/_protected/onboarding'
-      path: '/onboarding'
-      fullPath: '/onboarding'
-      preLoaderRoute: typeof ProtectedOnboardingRouteImport
-      parentRoute: typeof ProtectedRoute
+    '/_authenticated/create-organization': {
+      id: '/_authenticated/create-organization'
+      path: '/create-organization'
+      fullPath: '/create-organization'
+      preLoaderRoute: typeof AuthenticatedCreateOrganizationRouteImport
+      parentRoute: typeof AuthenticatedRoute
     }
-    '/auth/login': {
-      id: '/auth/login'
-      path: '/login'
-      fullPath: '/auth/login'
-      preLoaderRoute: typeof AuthLoginRouteImport
-      parentRoute: typeof AuthRoute
+    '/_guest/sign-in': {
+      id: '/_guest/sign-in'
+      path: '/sign-in'
+      fullPath: '/sign-in'
+      preLoaderRoute: typeof GuestSignInRouteImport
+      parentRoute: typeof GuestRoute
     }
-    '/auth/signup': {
-      id: '/auth/signup'
-      path: '/signup'
-      fullPath: '/auth/signup'
-      preLoaderRoute: typeof AuthSignupRouteImport
-      parentRoute: typeof AuthRoute
+    '/_guest/sign-up': {
+      id: '/_guest/sign-up'
+      path: '/sign-up'
+      fullPath: '/sign-up'
+      preLoaderRoute: typeof GuestSignUpRouteImport
+      parentRoute: typeof GuestRoute
     }
-    '/_protected/dashboard/': {
-      id: '/_protected/dashboard/'
-      path: '/'
-      fullPath: '/dashboard/'
-      preLoaderRoute: typeof ProtectedDashboardIndexRouteImport
-      parentRoute: typeof ProtectedDashboardRoute
+    '/embed/$playbackId': {
+      id: '/embed/$playbackId'
+      path: '/embed/$playbackId'
+      fullPath: '/embed/$playbackId'
+      preLoaderRoute: typeof EmbedPlaybackIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/_protected/dashboard/analytics/': {
-      id: '/_protected/dashboard/analytics/'
-      path: '/analytics'
-      fullPath: '/dashboard/analytics/'
-      preLoaderRoute: typeof ProtectedDashboardAnalyticsIndexRouteImport
-      parentRoute: typeof ProtectedDashboardRoute
+    '/v/$playbackId': {
+      id: '/v/$playbackId'
+      path: '/v/$playbackId'
+      fullPath: '/v/$playbackId'
+      preLoaderRoute: typeof VPlaybackIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/_protected/dashboard/analytics/reports': {
-      id: '/_protected/dashboard/analytics/reports'
-      path: '/analytics/reports'
-      fullPath: '/dashboard/analytics/reports'
-      preLoaderRoute: typeof ProtectedDashboardAnalyticsReportsRouteImport
-      parentRoute: typeof ProtectedDashboardRoute
+    '/_authenticated/_app/library': {
+      id: '/_authenticated/_app/library'
+      path: '/library'
+      fullPath: '/library'
+      preLoaderRoute: typeof AuthenticatedAppLibraryRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
     }
-    '/_protected/dashboard/assets/': {
-      id: '/_protected/dashboard/assets/'
-      path: '/assets'
-      fullPath: '/dashboard/assets/'
-      preLoaderRoute: typeof ProtectedDashboardAssetsIndexRouteImport
-      parentRoute: typeof ProtectedDashboardRoute
+    '/_authenticated/_app/members': {
+      id: '/_authenticated/_app/members'
+      path: '/members'
+      fullPath: '/members'
+      preLoaderRoute: typeof AuthenticatedAppMembersRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
     }
-    '/_protected/dashboard/assets/exports': {
-      id: '/_protected/dashboard/assets/exports'
-      path: '/assets/exports'
-      fullPath: '/dashboard/assets/exports'
-      preLoaderRoute: typeof ProtectedDashboardAssetsExportsRouteImport
-      parentRoute: typeof ProtectedDashboardRoute
+    '/_authenticated/_app/search': {
+      id: '/_authenticated/_app/search'
+      path: '/search'
+      fullPath: '/search'
+      preLoaderRoute: typeof AuthenticatedAppSearchRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
     }
-    '/_protected/dashboard/assets/trash': {
-      id: '/_protected/dashboard/assets/trash'
-      path: '/assets/trash'
-      fullPath: '/dashboard/assets/trash'
-      preLoaderRoute: typeof ProtectedDashboardAssetsTrashRouteImport
-      parentRoute: typeof ProtectedDashboardRoute
+    '/_authenticated/_app/trash': {
+      id: '/_authenticated/_app/trash'
+      path: '/trash'
+      fullPath: '/trash'
+      preLoaderRoute: typeof AuthenticatedAppTrashRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
     }
-    '/_protected/dashboard/billing/': {
-      id: '/_protected/dashboard/billing/'
-      path: '/billing'
-      fullPath: '/dashboard/billing/'
-      preLoaderRoute: typeof ProtectedDashboardBillingIndexRouteImport
-      parentRoute: typeof ProtectedDashboardRoute
-    }
-    '/_protected/dashboard/billing/invoices': {
-      id: '/_protected/dashboard/billing/invoices'
-      path: '/billing/invoices'
-      fullPath: '/dashboard/billing/invoices'
-      preLoaderRoute: typeof ProtectedDashboardBillingInvoicesRouteImport
-      parentRoute: typeof ProtectedDashboardRoute
-    }
-    '/_protected/dashboard/billing/subscription': {
-      id: '/_protected/dashboard/billing/subscription'
-      path: '/billing/subscription'
-      fullPath: '/dashboard/billing/subscription'
-      preLoaderRoute: typeof ProtectedDashboardBillingSubscriptionRouteImport
-      parentRoute: typeof ProtectedDashboardRoute
-    }
-    '/_protected/dashboard/developers/': {
-      id: '/_protected/dashboard/developers/'
-      path: '/developers'
-      fullPath: '/dashboard/developers/'
-      preLoaderRoute: typeof ProtectedDashboardDevelopersIndexRouteImport
-      parentRoute: typeof ProtectedDashboardRoute
-    }
-    '/_protected/dashboard/developers/api-keys': {
-      id: '/_protected/dashboard/developers/api-keys'
+    '/_authenticated/_app/developers/api-keys': {
+      id: '/_authenticated/_app/developers/api-keys'
       path: '/developers/api-keys'
-      fullPath: '/dashboard/developers/api-keys'
-      preLoaderRoute: typeof ProtectedDashboardDevelopersApiKeysRouteImport
-      parentRoute: typeof ProtectedDashboardRoute
+      fullPath: '/developers/api-keys'
+      preLoaderRoute: typeof AuthenticatedAppDevelopersApiKeysRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
     }
-    '/_protected/dashboard/developers/docs': {
-      id: '/_protected/dashboard/developers/docs'
-      path: '/developers/docs'
-      fullPath: '/dashboard/developers/docs'
-      preLoaderRoute: typeof ProtectedDashboardDevelopersDocsRouteImport
-      parentRoute: typeof ProtectedDashboardRoute
+    '/_authenticated/_app/developers/webhooks': {
+      id: '/_authenticated/_app/developers/webhooks'
+      path: '/developers/webhooks'
+      fullPath: '/developers/webhooks'
+      preLoaderRoute: typeof AuthenticatedAppDevelopersWebhooksRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
     }
-    '/_protected/dashboard/integrations/': {
-      id: '/_protected/dashboard/integrations/'
-      path: '/integrations'
-      fullPath: '/dashboard/integrations/'
-      preLoaderRoute: typeof ProtectedDashboardIntegrationsIndexRouteImport
-      parentRoute: typeof ProtectedDashboardRoute
-    }
-    '/_protected/dashboard/integrations/apps': {
-      id: '/_protected/dashboard/integrations/apps'
-      path: '/integrations/apps'
-      fullPath: '/dashboard/integrations/apps'
-      preLoaderRoute: typeof ProtectedDashboardIntegrationsAppsRouteImport
-      parentRoute: typeof ProtectedDashboardRoute
-    }
-    '/_protected/dashboard/integrations/webhooks': {
-      id: '/_protected/dashboard/integrations/webhooks'
-      path: '/integrations/webhooks'
-      fullPath: '/dashboard/integrations/webhooks'
-      preLoaderRoute: typeof ProtectedDashboardIntegrationsWebhooksRouteImport
-      parentRoute: typeof ProtectedDashboardRoute
-    }
-    '/_protected/dashboard/projects/': {
-      id: '/_protected/dashboard/projects/'
-      path: '/projects'
-      fullPath: '/dashboard/projects/'
-      preLoaderRoute: typeof ProtectedDashboardProjectsIndexRouteImport
-      parentRoute: typeof ProtectedDashboardRoute
-    }
-    '/_protected/dashboard/studio/': {
-      id: '/_protected/dashboard/studio/'
-      path: '/studio'
-      fullPath: '/dashboard/studio/'
-      preLoaderRoute: typeof ProtectedDashboardStudioIndexRouteImport
-      parentRoute: typeof ProtectedDashboardRoute
-    }
-    '/_protected/dashboard/studio/editor': {
-      id: '/_protected/dashboard/studio/editor'
-      path: '/studio/editor'
-      fullPath: '/dashboard/studio/editor'
-      preLoaderRoute: typeof ProtectedDashboardStudioEditorRouteImport
-      parentRoute: typeof ProtectedDashboardRoute
-    }
-    '/_protected/dashboard/studio/new': {
-      id: '/_protected/dashboard/studio/new'
-      path: '/studio/new'
-      fullPath: '/dashboard/studio/new'
-      preLoaderRoute: typeof ProtectedDashboardStudioNewRouteImport
-      parentRoute: typeof ProtectedDashboardRoute
-    }
-    '/_protected/dashboard/team/': {
-      id: '/_protected/dashboard/team/'
-      path: '/team'
-      fullPath: '/dashboard/team/'
-      preLoaderRoute: typeof ProtectedDashboardTeamIndexRouteImport
-      parentRoute: typeof ProtectedDashboardRoute
-    }
-    '/_protected/dashboard/team/members': {
-      id: '/_protected/dashboard/team/members'
-      path: '/team/members'
-      fullPath: '/dashboard/team/members'
-      preLoaderRoute: typeof ProtectedDashboardTeamMembersRouteImport
-      parentRoute: typeof ProtectedDashboardRoute
-    }
-    '/_protected/dashboard/team/roles': {
-      id: '/_protected/dashboard/team/roles'
-      path: '/team/roles'
-      fullPath: '/dashboard/team/roles'
-      preLoaderRoute: typeof ProtectedDashboardTeamRolesRouteImport
-      parentRoute: typeof ProtectedDashboardRoute
-    }
-    '/_protected/dashboard/videos/$videoId': {
-      id: '/_protected/dashboard/videos/$videoId'
+    '/_authenticated/_app/videos/$videoId': {
+      id: '/_authenticated/_app/videos/$videoId'
       path: '/videos/$videoId'
-      fullPath: '/dashboard/videos/$videoId'
-      preLoaderRoute: typeof ProtectedDashboardVideosVideoIdRouteImport
-      parentRoute: typeof ProtectedDashboardRoute
-    }
-    '/_protected/dashboard/projects/f/$folderId': {
-      id: '/_protected/dashboard/projects/f/$folderId'
-      path: '/projects/f/$folderId'
-      fullPath: '/dashboard/projects/f/$folderId'
-      preLoaderRoute: typeof ProtectedDashboardProjectsFFolderIdRouteImport
-      parentRoute: typeof ProtectedDashboardRoute
+      fullPath: '/videos/$videoId'
+      preLoaderRoute: typeof AuthenticatedAppVideosVideoIdRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
     }
   }
 }
 
-interface ProtectedDashboardRouteChildren {
-  ProtectedDashboardIndexRoute: typeof ProtectedDashboardIndexRoute
-  ProtectedDashboardAnalyticsReportsRoute: typeof ProtectedDashboardAnalyticsReportsRoute
-  ProtectedDashboardAssetsExportsRoute: typeof ProtectedDashboardAssetsExportsRoute
-  ProtectedDashboardAssetsTrashRoute: typeof ProtectedDashboardAssetsTrashRoute
-  ProtectedDashboardBillingInvoicesRoute: typeof ProtectedDashboardBillingInvoicesRoute
-  ProtectedDashboardBillingSubscriptionRoute: typeof ProtectedDashboardBillingSubscriptionRoute
-  ProtectedDashboardDevelopersApiKeysRoute: typeof ProtectedDashboardDevelopersApiKeysRoute
-  ProtectedDashboardDevelopersDocsRoute: typeof ProtectedDashboardDevelopersDocsRoute
-  ProtectedDashboardIntegrationsAppsRoute: typeof ProtectedDashboardIntegrationsAppsRoute
-  ProtectedDashboardIntegrationsWebhooksRoute: typeof ProtectedDashboardIntegrationsWebhooksRoute
-  ProtectedDashboardStudioEditorRoute: typeof ProtectedDashboardStudioEditorRoute
-  ProtectedDashboardStudioNewRoute: typeof ProtectedDashboardStudioNewRoute
-  ProtectedDashboardTeamMembersRoute: typeof ProtectedDashboardTeamMembersRoute
-  ProtectedDashboardTeamRolesRoute: typeof ProtectedDashboardTeamRolesRoute
-  ProtectedDashboardVideosVideoIdRoute: typeof ProtectedDashboardVideosVideoIdRoute
-  ProtectedDashboardAnalyticsIndexRoute: typeof ProtectedDashboardAnalyticsIndexRoute
-  ProtectedDashboardAssetsIndexRoute: typeof ProtectedDashboardAssetsIndexRoute
-  ProtectedDashboardBillingIndexRoute: typeof ProtectedDashboardBillingIndexRoute
-  ProtectedDashboardDevelopersIndexRoute: typeof ProtectedDashboardDevelopersIndexRoute
-  ProtectedDashboardIntegrationsIndexRoute: typeof ProtectedDashboardIntegrationsIndexRoute
-  ProtectedDashboardProjectsIndexRoute: typeof ProtectedDashboardProjectsIndexRoute
-  ProtectedDashboardStudioIndexRoute: typeof ProtectedDashboardStudioIndexRoute
-  ProtectedDashboardTeamIndexRoute: typeof ProtectedDashboardTeamIndexRoute
-  ProtectedDashboardProjectsFFolderIdRoute: typeof ProtectedDashboardProjectsFFolderIdRoute
+interface AuthenticatedAppRouteChildren {
+  AuthenticatedAppLibraryRoute: typeof AuthenticatedAppLibraryRoute
+  AuthenticatedAppMembersRoute: typeof AuthenticatedAppMembersRoute
+  AuthenticatedAppSearchRoute: typeof AuthenticatedAppSearchRoute
+  AuthenticatedAppTrashRoute: typeof AuthenticatedAppTrashRoute
+  AuthenticatedAppDevelopersApiKeysRoute: typeof AuthenticatedAppDevelopersApiKeysRoute
+  AuthenticatedAppDevelopersWebhooksRoute: typeof AuthenticatedAppDevelopersWebhooksRoute
+  AuthenticatedAppVideosVideoIdRoute: typeof AuthenticatedAppVideosVideoIdRoute
 }
 
-const ProtectedDashboardRouteChildren: ProtectedDashboardRouteChildren = {
-  ProtectedDashboardIndexRoute: ProtectedDashboardIndexRoute,
-  ProtectedDashboardAnalyticsReportsRoute:
-    ProtectedDashboardAnalyticsReportsRoute,
-  ProtectedDashboardAssetsExportsRoute: ProtectedDashboardAssetsExportsRoute,
-  ProtectedDashboardAssetsTrashRoute: ProtectedDashboardAssetsTrashRoute,
-  ProtectedDashboardBillingInvoicesRoute:
-    ProtectedDashboardBillingInvoicesRoute,
-  ProtectedDashboardBillingSubscriptionRoute:
-    ProtectedDashboardBillingSubscriptionRoute,
-  ProtectedDashboardDevelopersApiKeysRoute:
-    ProtectedDashboardDevelopersApiKeysRoute,
-  ProtectedDashboardDevelopersDocsRoute: ProtectedDashboardDevelopersDocsRoute,
-  ProtectedDashboardIntegrationsAppsRoute:
-    ProtectedDashboardIntegrationsAppsRoute,
-  ProtectedDashboardIntegrationsWebhooksRoute:
-    ProtectedDashboardIntegrationsWebhooksRoute,
-  ProtectedDashboardStudioEditorRoute: ProtectedDashboardStudioEditorRoute,
-  ProtectedDashboardStudioNewRoute: ProtectedDashboardStudioNewRoute,
-  ProtectedDashboardTeamMembersRoute: ProtectedDashboardTeamMembersRoute,
-  ProtectedDashboardTeamRolesRoute: ProtectedDashboardTeamRolesRoute,
-  ProtectedDashboardVideosVideoIdRoute: ProtectedDashboardVideosVideoIdRoute,
-  ProtectedDashboardAnalyticsIndexRoute: ProtectedDashboardAnalyticsIndexRoute,
-  ProtectedDashboardAssetsIndexRoute: ProtectedDashboardAssetsIndexRoute,
-  ProtectedDashboardBillingIndexRoute: ProtectedDashboardBillingIndexRoute,
-  ProtectedDashboardDevelopersIndexRoute:
-    ProtectedDashboardDevelopersIndexRoute,
-  ProtectedDashboardIntegrationsIndexRoute:
-    ProtectedDashboardIntegrationsIndexRoute,
-  ProtectedDashboardProjectsIndexRoute: ProtectedDashboardProjectsIndexRoute,
-  ProtectedDashboardStudioIndexRoute: ProtectedDashboardStudioIndexRoute,
-  ProtectedDashboardTeamIndexRoute: ProtectedDashboardTeamIndexRoute,
-  ProtectedDashboardProjectsFFolderIdRoute:
-    ProtectedDashboardProjectsFFolderIdRoute,
+const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
+  AuthenticatedAppLibraryRoute: AuthenticatedAppLibraryRoute,
+  AuthenticatedAppMembersRoute: AuthenticatedAppMembersRoute,
+  AuthenticatedAppSearchRoute: AuthenticatedAppSearchRoute,
+  AuthenticatedAppTrashRoute: AuthenticatedAppTrashRoute,
+  AuthenticatedAppDevelopersApiKeysRoute:
+    AuthenticatedAppDevelopersApiKeysRoute,
+  AuthenticatedAppDevelopersWebhooksRoute:
+    AuthenticatedAppDevelopersWebhooksRoute,
+  AuthenticatedAppVideosVideoIdRoute: AuthenticatedAppVideosVideoIdRoute,
 }
 
-const ProtectedDashboardRouteWithChildren =
-  ProtectedDashboardRoute._addFileChildren(ProtectedDashboardRouteChildren)
+const AuthenticatedAppRouteWithChildren =
+  AuthenticatedAppRoute._addFileChildren(AuthenticatedAppRouteChildren)
 
-interface ProtectedRouteChildren {
-  ProtectedDashboardRoute: typeof ProtectedDashboardRouteWithChildren
-  ProtectedOnboardingRoute: typeof ProtectedOnboardingRoute
+interface AuthenticatedRouteChildren {
+  AuthenticatedAppRoute: typeof AuthenticatedAppRouteWithChildren
+  AuthenticatedCreateOrganizationRoute: typeof AuthenticatedCreateOrganizationRoute
 }
 
-const ProtectedRouteChildren: ProtectedRouteChildren = {
-  ProtectedDashboardRoute: ProtectedDashboardRouteWithChildren,
-  ProtectedOnboardingRoute: ProtectedOnboardingRoute,
+const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
+  AuthenticatedAppRoute: AuthenticatedAppRouteWithChildren,
+  AuthenticatedCreateOrganizationRoute: AuthenticatedCreateOrganizationRoute,
 }
 
-const ProtectedRouteWithChildren = ProtectedRoute._addFileChildren(
-  ProtectedRouteChildren,
+const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
+  AuthenticatedRouteChildren,
 )
 
-interface AuthRouteChildren {
-  AuthLoginRoute: typeof AuthLoginRoute
-  AuthSignupRoute: typeof AuthSignupRoute
+interface GuestRouteChildren {
+  GuestSignInRoute: typeof GuestSignInRoute
+  GuestSignUpRoute: typeof GuestSignUpRoute
 }
 
-const AuthRouteChildren: AuthRouteChildren = {
-  AuthLoginRoute: AuthLoginRoute,
-  AuthSignupRoute: AuthSignupRoute,
+const GuestRouteChildren: GuestRouteChildren = {
+  GuestSignInRoute: GuestSignInRoute,
+  GuestSignUpRoute: GuestSignUpRoute,
 }
 
-const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
+const GuestRouteWithChildren = GuestRoute._addFileChildren(GuestRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  ProtectedRoute: ProtectedRouteWithChildren,
-  AuthRoute: AuthRouteWithChildren,
+  AuthenticatedRoute: AuthenticatedRouteWithChildren,
+  GuestRoute: GuestRouteWithChildren,
+  EmbedPlaybackIdRoute: EmbedPlaybackIdRoute,
+  VPlaybackIdRoute: VPlaybackIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

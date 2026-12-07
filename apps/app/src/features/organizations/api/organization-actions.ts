@@ -1,0 +1,28 @@
+import { uniqueSlug } from "#app/features/organizations/utils/slug";
+import { errorMessage } from "#app/lib/api-error";
+import { auth } from "#app/lib/auth";
+
+export type OrganizationResult = { ok: true } | { ok: false; message: string };
+
+async function run(
+  action: () => Promise<{ error: { message?: string | undefined } | null }>,
+  fallback: string,
+): Promise<OrganizationResult> {
+  try {
+    const { error } = await action();
+    if (error) return { ok: false, message: error.message ?? fallback };
+    return { ok: true };
+  } catch (error) {
+    console.error(fallback, error);
+    return { ok: false, message: errorMessage(error, fallback) };
+  }
+}
+
+/** Creates an organization and makes it the active one. */
+export function createOrganization(name: string): Promise<OrganizationResult> {
+  return run(() => auth.organization.create({ name, slug: uniqueSlug(name) }), "Could not create the organization");
+}
+
+export function switchOrganization(organizationId: string): Promise<OrganizationResult> {
+  return run(() => auth.organization.setActive({ organizationId }), "Could not switch organization");
+}
