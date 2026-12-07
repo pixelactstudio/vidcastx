@@ -11,6 +11,8 @@ export const env = createEnv({
   client: {
     VITE_APP_URL: z.url().default("http://localhost:4000"),
     VITE_API_URL: z.url().default("http://localhost:4001"),
+    // Address of the docs site (apps/docs); the developer pages link to its API reference. Unset: no link.
+    VITE_DOCS_URL: z.url().optional(),
   },
 
   runtimeEnv: import.meta.env,
