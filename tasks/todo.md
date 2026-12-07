@@ -109,10 +109,10 @@ Playback IDs and signed private-bucket playback, public watch/embed, API keys, w
 - [x] Auth (sign in/up, verify email), org create/switch
 - [x] Library: folders + videos grid, upload with progress
 - [x] Video page: hls.js player + captions, status, chapters, summary, transcript, settings, trash
-- [ ] Search page
-- [ ] Developer: API keys, webhooks (endpoints + delivery log)
-- [ ] Members: invite, roles
-- [ ] Public watch page `/v/:playbackId` + embed `/embed/:playbackId`
+- [x] Search page
+- [x] Developer: API keys, webhooks (endpoints + delivery log)
+- [x] Members: invite, roles
+- [x] Public watch page `/v/:playbackId` + embed `/embed/:playbackId`
 
 ## Phase 5 — Self-host + release
 
