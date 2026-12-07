@@ -17,24 +17,30 @@ export function trashCutoff(now: Date): Date {
   return new Date(now.getTime() - TRASH_RETENTION_DAYS * DAY_MS);
 }
 
-/** Prefix holding every HLS rendition the transcoder wrote for a video. */
-function processedPrefix(video: Pick<DeletableVideo, "id" | "orgId">): string {
-  return `processed/${video.orgId}/${video.id}/`;
+/**
+ * Prefixes owned by one video: every HLS rendition the transcoder wrote,
+ * and every caption file the AI pipeline wrote (including ones from earlier
+ * runs that no asset row points at any more).
+ */
+function videoPrefixes(video: Pick<DeletableVideo, "id" | "orgId">): string[] {
+  return [`processed/${video.orgId}/${video.id}/`, `captions/${video.orgId}/${video.id}/`];
 }
 
 /**
  * Remove every stored object for a video (raw upload, HLS output, poster,
- * preview, captions…), then the row itself; assets cascade. Storage goes
+ * preview, speech track, captions…), then the row itself; assets cascade. Storage goes
  * first so a failure leaves the row in place for a retry. Emits
  * `video.deleted`.
  */
 export async function deleteVideoPermanently(video: DeletableVideo): Promise<void> {
   const storage = objectStorage();
-  const prefix = processedPrefix(video);
-  const keys = new Set(video.assets.map((a) => a.storageKey).filter((key) => !key.startsWith(prefix)));
+  const prefixes = videoPrefixes(video);
+  const keys = new Set(
+    video.assets.map((a) => a.storageKey).filter((key) => !prefixes.some((prefix) => key.startsWith(prefix))),
+  );
   if (video.masterAccessUrl) keys.add(video.masterAccessUrl);
 
-  await storage.deletePrefix(prefix);
+  await Promise.all(prefixes.map(async (prefix) => storage.deletePrefix(prefix)));
   await Promise.all([...keys].map(async (key) => storage.deleteObject(key)));
   await db.delete(videos).where(and(eq(videos.id, video.id), eq(videos.orgId, video.orgId)));
 
