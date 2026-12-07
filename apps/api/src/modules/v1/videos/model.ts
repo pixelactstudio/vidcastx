@@ -52,10 +52,11 @@ export const UpdateVideoBody = t.Partial(
   t.Pick(_videoSelect, ["title", "description", "visibility", "scheduledAt", "folderId", "pinned"]),
 );
 
-// Pagination query
-export const PaginationQuery = t.Object({
+// List query: pagination, plus `trashed=true` to list the trash instead
+export const ListVideosQuery = t.Object({
   page: t.Optional(t.Numeric({ minimum: 1, default: 1 })),
   limit: t.Optional(t.Numeric({ minimum: 1, maximum: 100, default: 10 })),
+  trashed: t.Optional(t.BooleanString()),
 });
 
 // Video ID param

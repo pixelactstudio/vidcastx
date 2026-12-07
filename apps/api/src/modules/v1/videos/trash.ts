@@ -1,0 +1,66 @@
+import { objectStorage } from "@server/lib/object-storage";
+
+import { and, eq, isNotNull, lt } from "@vidcastx/database";
+import { db } from "@vidcastx/database/client";
+import { videos } from "@vidcastx/database/schema/video-schema";
+
+/** How long a trashed video is kept before the purge job removes it. */
+export const TRASH_RETENTION_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+interface DeletableVideo {
+  id: string;
+  orgId: string;
+  masterAccessUrl: string | null;
+  assets: { storageKey: string }[];
+}
+
+/** Videos trashed before this instant are due for permanent deletion. */
+export function trashCutoff(now: Date): Date {
+  return new Date(now.getTime() - TRASH_RETENTION_DAYS * DAY_MS);
+}
+
+/** Prefix holding every HLS rendition the transcoder wrote for a video. */
+function processedPrefix(video: Pick<DeletableVideo, "id" | "orgId">): string {
+  return `processed/${video.orgId}/${video.id}/`;
+}
+
+/**
+ * Remove every stored object for a video (raw upload, HLS output, poster,
+ * preview, captions…), then the row itself; assets cascade. Storage goes
+ * first so a failure leaves the row in place for a retry.
+ */
+export async function deleteVideoPermanently(video: DeletableVideo): Promise<void> {
+  const storage = objectStorage();
+  const prefix = processedPrefix(video);
+  const keys = new Set(video.assets.map((a) => a.storageKey).filter((key) => !key.startsWith(prefix)));
+  if (video.masterAccessUrl) keys.add(video.masterAccessUrl);
+
+  await storage.deletePrefix(prefix);
+  await Promise.all([...keys].map(async (key) => storage.deleteObject(key)));
+  await db.delete(videos).where(and(eq(videos.id, video.id), eq(videos.orgId, video.orgId)));
+}
+
+/**
+ * Permanently delete every video trashed longer than the retention period.
+ * One failing video is logged and skipped so it cannot block the rest.
+ * Returns how many videos were removed.
+ */
+export async function purgeExpiredTrash(now: Date): Promise<number> {
+  const expired = await db.query.videos.findMany({
+    columns: { id: true, orgId: true, masterAccessUrl: true },
+    where: and(isNotNull(videos.deletedAt), lt(videos.deletedAt, trashCutoff(now))),
+    with: { assets: { columns: { storageKey: true } } },
+  });
+
+  let purged = 0;
+  for (const video of expired) {
+    try {
+      await deleteVideoPermanently(video);
+      purged += 1;
+    } catch (error) {
+      console.error(`[Trash] Failed to purge video ${video.id}`, error);
+    }
+  }
+  return purged;
+}

@@ -5,6 +5,7 @@ import {
   CreateVideoBody,
   CreateVideoResponse,
   ErrorResponse,
+  ListVideosQuery,
   MultipartAbortBody,
   MultipartCompleteBody,
   MultipartInitBody,
@@ -13,7 +14,6 @@ import {
   MultipartPartsResponse,
   MultipartSignQuery,
   MultipartSignResponse,
-  PaginationQuery,
   SuccessResponse,
   UpdateVideoBody,
   VideoIdParam,
@@ -22,6 +22,7 @@ import {
 } from "./model";
 import { presentVideo } from "./presenter";
 import { VideoService } from "./service";
+import { deleteVideoPermanently } from "./trash";
 
 /**
  * Handles all operations on a single video (/:id and sub-routes).
@@ -60,28 +61,41 @@ const videoItemController = new Elysia({
     },
   )
 
-  // Delete video (soft delete)
+  // Move to trash (soft delete). Restorable until the purge job runs.
   .delete(
     "/",
-    async ({ video }) => ({
-      status: "deleted",
-      videoId: video.id,
-    }),
+    async ({ video, principal }) => {
+      await VideoService.moveToTrash(video.id, principal.orgId);
+      return { status: "deleted", videoId: video.id };
+    },
     {
       requireManager: true,
       response: { 200: SuccessResponse, 403: ErrorResponse, 404: ErrorResponse },
     },
   )
 
-  // Restore deleted video
+  // Restore from trash
   .post(
     "/restore",
-    async ({ video }) => ({
-      status: "restored",
-      videoId: video.id,
-    }),
+    async ({ video, principal }) => {
+      await VideoService.restoreFromTrash(video.id, principal.orgId);
+      return { status: "restored", videoId: video.id };
+    },
     {
       response: { 200: SuccessResponse, 404: ErrorResponse },
+    },
+  )
+
+  // Permanently delete: removes the row and every stored object
+  .delete(
+    "/permanent",
+    async ({ video }) => {
+      await deleteVideoPermanently(video);
+      return { status: "deleted_permanently", videoId: video.id };
+    },
+    {
+      requireManager: true,
+      response: { 200: SuccessResponse, 403: ErrorResponse, 404: ErrorResponse },
     },
   )
 
@@ -170,11 +184,13 @@ export const videoController = new Elysia({
     async ({ query, principal }) => {
       const page = query.page ?? 1;
       const limit = query.limit ?? 10;
-      const { videos, total } = await VideoService.listByOrg(principal.orgId, page, limit);
+      const { videos, total } = await VideoService.listByOrg(principal.orgId, page, limit, {
+        trashed: query.trashed ?? false,
+      });
       return { page, limit, total, videos };
     },
     {
-      query: PaginationQuery,
+      query: ListVideosQuery,
       response: { 200: VideoListResponse, 400: ErrorResponse },
     },
   )

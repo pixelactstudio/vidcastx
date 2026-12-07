@@ -1,6 +1,6 @@
 import { objectStorage } from "@server/lib/object-storage";
 
-import { and, desc, eq, isNull, sql } from "@vidcastx/database";
+import { and, desc, eq, isNotNull, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { assets, videos } from "@vidcastx/database/schema/video-schema";
 import { generateId } from "@vidcastx/database/utils/id";
@@ -41,14 +41,17 @@ export const VideoService = {
   /**
    * List videos for an organization, excluding soft-deleted rows.
    */
-  async listByOrg(orgId: string, page: number, limit: number) {
+  async listByOrg(orgId: string, page: number, limit: number, options: { trashed: boolean }) {
     const offset = (page - 1) * limit;
-    const where = and(eq(videos.orgId, orgId), isNull(videos.deletedAt));
+    const where = and(
+      eq(videos.orgId, orgId),
+      options.trashed ? isNotNull(videos.deletedAt) : isNull(videos.deletedAt),
+    );
 
     const [rows, totalRow] = await Promise.all([
       db.query.videos.findMany({
         where,
-        orderBy: [desc(videos.createdAt)],
+        orderBy: options.trashed ? [desc(videos.deletedAt)] : [desc(videos.createdAt)],
         limit,
         offset,
         with: {
@@ -66,6 +69,21 @@ export const VideoService = {
     const hydrated = await Promise.all(rows.map(async ({ assets: refs, ...video }) => presentVideo(video, refs)));
 
     return { videos: hydrated, total: totalRow[0]?.count ?? 0 };
+  },
+
+  /** Soft delete: the video leaves the library but stays restorable. */
+  async moveToTrash(videoId: string, orgId: string) {
+    await db
+      .update(videos)
+      .set({ deletedAt: new Date() })
+      .where(and(eq(videos.id, videoId), eq(videos.orgId, orgId), isNull(videos.deletedAt)));
+  },
+
+  async restoreFromTrash(videoId: string, orgId: string) {
+    await db
+      .update(videos)
+      .set({ deletedAt: null })
+      .where(and(eq(videos.id, videoId), eq(videos.orgId, orgId)));
   },
 
   /**
