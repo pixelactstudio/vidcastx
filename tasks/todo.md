@@ -126,4 +126,14 @@ Playback IDs and signed private-bucket playback, public watch/embed, API keys, w
 - [x] README (concise project page; `IDEA.md` and `CLAUDE.md` brought in line with the shipped scope)
 - [ ] Screenshots + screencast (after the UI redesign); tag v1.0 via release-please
 
+**Review fixes** (branch `fix/v1-review`, one commit each):
+
+- [x] The transcoder heartbeats `processing` every 60 s, so the reaper no longer re-queues long transcodes (progress is not sent: the API stores none)
+- [x] Worker status reports only apply to `dispatched`/`processing` videos (409 otherwise, 404 if gone) and write their assets in the same transaction; the worker stops quietly on 409/404 and names its temp dir by job id
+- [x] Multipart init, sign-part, list-parts and abort require a draft (409); abort's UPDATE is conditional on draft and the organization
+- [x] Account deletion revokes sessions through Better-Auth (Redis included); the principal resolver rejects soft-deleted users
+- [x] Soft-deleted organizations get 403 (session and API key) and no webhook events or deliveries
+- [x] Webhook SSRF: NAT64, 6to4 and IPv4-compatible ranges blocked; delivery resolves once and connects to the validated IP, with Host and TLS server name kept (http and https)
+- [x] `docker-compose.prod.yml` and `prod.env.example` pass `STALE_JOB_*` and `AI_WORKER_ENABLED`; the self-hosting page no longer tells people to edit the compose file
+
 **Done when:** a fresh machine runs `docker compose -f docker-compose.prod.yml up`, a user signs up, uploads, watches, shares, gets captions/chapters/summary, searches, and a developer does the same through the API with a key and receives webhooks.
