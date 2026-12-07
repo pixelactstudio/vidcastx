@@ -7,6 +7,13 @@ import { videos } from "@vidcastx/database/schema/video-schema";
 
 type Folder = typeof folders.$inferSelect;
 
+/**
+ * Expected rule violations come back as `{ ok: false }` with a message that
+ * is safe to show; anything thrown is unexpected and becomes a generic 500
+ * in the app's onError hook (logged there with its stack).
+ */
+type FolderResult = { ok: true; folder: Folder } | { ok: false; error: string };
+
 type FolderRow = Pick<
   Folder,
   "id" | "name" | "parentId" | "visibility" | "color" | "coverImageUrl" | "pinned" | "createdAt" | "updatedAt"
@@ -213,10 +220,10 @@ export const FolderService = {
       pinned: boolean;
       defaultVideoPrivate: boolean;
     },
-  ): Promise<Folder> {
+  ): Promise<FolderResult> {
     if (input.parentId) {
       const parent = await FolderService.getByIdIfOwner(input.parentId, orgId);
-      if (!parent) throw new Error("Parent folder not found");
+      if (!parent) return { ok: false, error: "Parent folder not found" };
     }
     const [folder] = await db
       .insert(folders)
@@ -233,8 +240,8 @@ export const FolderService = {
         defaultVideoPrivate: input.defaultVideoPrivate,
       })
       .returning();
-    if (!folder) throw new Error("Failed to create folder");
-    return folder;
+    if (!folder) throw new Error(`Insert of folder in org ${orgId} returned no row`);
+    return { ok: true, folder };
   },
 
   async update(
@@ -250,20 +257,22 @@ export const FolderService = {
       pinned: boolean;
       defaultVideoPrivate: boolean;
     }>,
-  ): Promise<Folder | null> {
+  ): Promise<FolderResult | null> {
     if (patch.parentId) {
-      if (patch.parentId === folderId) throw new Error("Folder cannot be its own parent");
+      if (patch.parentId === folderId) return { ok: false, error: "Folder cannot be its own parent" };
       const descendants = await getDescendantIds(folderId, orgId);
-      if (descendants.includes(patch.parentId)) throw new Error("Cannot move folder into its own descendant");
+      if (descendants.includes(patch.parentId)) {
+        return { ok: false, error: "Cannot move folder into its own descendant" };
+      }
       const parent = await FolderService.getByIdIfOwner(patch.parentId, orgId);
-      if (!parent) throw new Error("Parent folder not found");
+      if (!parent) return { ok: false, error: "Parent folder not found" };
     }
     const [updated] = await db
       .update(folders)
       .set(patch)
       .where(and(eq(folders.id, folderId), eq(folders.orgId, orgId)))
       .returning();
-    return updated ?? null;
+    return updated ? { ok: true, folder: updated } : null;
   },
 
   async delete(folderId: string, orgId: string): Promise<boolean> {

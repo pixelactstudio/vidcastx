@@ -32,14 +32,10 @@ const folderItemController = new Elysia({
   .patch(
     "/",
     async ({ folder, body, principal, status }) => {
-      try {
-        const updated = await FolderService.update(folder.id, principal.orgId, body);
-        if (!updated) return status(404, { error: "Folder not found" });
-        return presentFolder(updated);
-      } catch (error) {
-        const message = error instanceof Error ? error.message : "Failed to update folder";
-        return status(400, { error: message });
-      }
+      const result = await FolderService.update(folder.id, principal.orgId, body);
+      if (!result) return status(404, { error: "Folder not found" });
+      if (!result.ok) return status(400, { error: result.error });
+      return presentFolder(result.folder);
     },
     {
       body: UpdateFolderBody,
@@ -82,12 +78,9 @@ export const folderController = new Elysia({
   .post(
     "/",
     async ({ body, principal, status }) => {
-      try {
-        return presentFolder(await FolderService.create(principal.orgId, principal.userId, body));
-      } catch (error) {
-        const message = error instanceof Error ? error.message : "Failed to create folder";
-        return status(400, { error: message });
-      }
+      const result = await FolderService.create(principal.orgId, principal.userId, body);
+      if (!result.ok) return status(400, { error: result.error });
+      return presentFolder(result.folder);
     },
     {
       body: CreateFolderBody,
