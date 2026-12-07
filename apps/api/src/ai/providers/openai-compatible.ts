@@ -75,7 +75,8 @@ export function createOpenAiTranscription(config: OpenAiCompatibleConfig): Trans
     name: PROVIDER,
     async transcribe(audio, filename) {
       const form = new FormData();
-      form.append("file", new Blob([audio], { type: "audio/mpeg" }), filename);
+      // `slice()` copies into a plain ArrayBuffer, which DOM typings require of a BlobPart.
+      form.append("file", new Blob([audio.slice()], { type: "audio/mpeg" }), filename);
       form.append("model", config.model);
       form.append("response_format", "verbose_json");
       form.append("timestamp_granularities[]", "segment");
