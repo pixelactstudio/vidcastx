@@ -1,11 +1,10 @@
 import { cn } from "@vidcastx/ui/lib/utils";
 
-import type { VideoInsights } from "#app/features/videos/types";
-import { activeIndexAt } from "#app/features/videos/utils/timeline";
 import { formatDuration } from "#app/lib/format";
+import { activeIndexAt } from "#app/lib/timeline";
 
 interface ChaptersListProps {
-  chapters: VideoInsights["chapters"];
+  chapters: readonly { start: number; title: string }[];
   currentTime: number;
   onSeek: (seconds: number) => void;
 }

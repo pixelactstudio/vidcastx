@@ -6,8 +6,8 @@ import { cn } from "@vidcastx/ui/lib/utils";
 import { ErrorState } from "#app/components/error-state";
 import { useActiveOrg } from "#app/features/organizations";
 import { transcriptQueryOptions } from "#app/features/videos/api/video-queries";
-import { activeIndexAt } from "#app/features/videos/utils/timeline";
 import { formatDuration } from "#app/lib/format";
+import { activeIndexAt } from "#app/lib/timeline";
 
 interface TranscriptPanelProps {
   videoId: string;

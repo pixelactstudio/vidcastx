@@ -4,8 +4,8 @@ import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@vidcastx/ui/components/tabs";
 
 import type { VideoInsights } from "#app/features/videos/types";
+import { ChaptersList } from "#app/components/chapters-list";
 import { ErrorState } from "#app/components/error-state";
-import { ChaptersList } from "#app/features/videos/components/chapters-list";
 import { SummaryPanel } from "#app/features/videos/components/summary-panel";
 import { TranscriptPanel } from "#app/features/videos/components/transcript-panel";
 
