@@ -1,0 +1,84 @@
+import { lookup } from "node:dns/promises";
+import { BlockList, isIP } from "node:net";
+
+/**
+ * SSRF guard for webhook URLs. A customer-supplied URL must not let the API
+ * reach loopback, private networks or cloud metadata endpoints. Checked
+ * when an endpoint is saved and again before every delivery (DNS can
+ * change in between).
+ */
+const blocked = new BlockList();
+for (const [network, prefix] of [
+  ["0.0.0.0", 8], // "this" network
+  ["10.0.0.0", 8],
+  ["100.64.0.0", 10], // carrier-grade NAT
+  ["127.0.0.0", 8],
+  ["169.254.0.0", 16], // link-local, cloud metadata
+  ["172.16.0.0", 12],
+  ["192.0.0.0", 24],
+  ["192.168.0.0", 16],
+  ["198.18.0.0", 15], // benchmarking
+  ["224.0.0.0", 4], // multicast
+  ["240.0.0.0", 4], // reserved + broadcast
+] as const) {
+  blocked.addSubnet(network, prefix, "ipv4");
+}
+for (const [network, prefix] of [
+  ["::", 128], // unspecified
+  ["::1", 128],
+  ["fc00::", 7], // unique local
+  ["fe80::", 10], // link-local
+  ["ff00::", 8], // multicast
+] as const) {
+  blocked.addSubnet(network, prefix, "ipv6");
+}
+
+/** True for loopback, private, link-local, multicast and reserved addresses. */
+export function isPrivateAddress(ip: string): boolean {
+  const family = isIP(ip);
+  if (family === 4) return blocked.check(ip, "ipv4");
+  if (family === 6) return blocked.check(ip, "ipv6");
+  return true; // not an IP at all: refuse rather than guess
+}
+
+export type UrlCheck = { ok: true } | { ok: false; error: string };
+
+export type ResolveHost = (hostname: string) => Promise<string[]>;
+
+const resolveWithDns: ResolveHost = async (hostname) =>
+  (await lookup(hostname, { all: true, verbatim: true })).map((entry) => entry.address);
+
+/**
+ * Validate a webhook target: http(s), no embedded credentials, and every
+ * address the host resolves to is public (unless `allowPrivate`).
+ */
+export async function checkWebhookUrl(
+  raw: string,
+  { allowPrivate, resolve = resolveWithDns }: { allowPrivate: boolean; resolve?: ResolveHost },
+): Promise<UrlCheck> {
+  if (!URL.canParse(raw)) return { ok: false, error: "URL is not valid" };
+  const url = new URL(raw);
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    return { ok: false, error: "URL must use http or https" };
+  }
+  if (url.username || url.password) return { ok: false, error: "URL must not contain credentials" };
+  if (allowPrivate) return { ok: true };
+
+  const hostname = url.hostname.replace(/^\[(.*)\]$/, "$1");
+  let addresses: string[];
+  if (isIP(hostname)) {
+    addresses = [hostname];
+  } else {
+    try {
+      addresses = await resolve(hostname);
+    } catch (error) {
+      console.warn(`[webhooks] Could not resolve ${hostname}`, error);
+      return { ok: false, error: "URL host could not be resolved" };
+    }
+  }
+  if (addresses.length === 0) return { ok: false, error: "URL host could not be resolved" };
+  if (addresses.some((address) => isPrivateAddress(address))) {
+    return { ok: false, error: "URL must not point to a private, loopback or link-local address" };
+  }
+  return { ok: true };
+}
