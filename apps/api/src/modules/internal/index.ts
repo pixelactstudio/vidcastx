@@ -90,21 +90,21 @@ export default new Elysia({
   // PATCH /internal/videos/:id/status
   .patch(
     "/videos/:id/status",
-    async ({ params, body, machine }) => {
+    async function updateVideoStatus({ params, body, machine, status }) {
       console.warn(`[M2M] Status update from ${machine} for video ${params.id}`);
-      if (body.thumbnailKey || body.previewKey || body.playbackKey || body.audioKey) {
-        await VideoService.addProcessingAssets(params.id, {
-          thumbnailKey: body.thumbnailKey,
-          previewKey: body.previewKey,
-          playbackKey: body.playbackKey,
-          audioKey: body.audioKey,
-        });
-      }
       const result = await VideoService.updateProcessingStatus(params.id, body.status, {
         errorReason: body.errorReason,
         duration: body.duration,
         resolution: body.resolution,
+        assets: {
+          thumbnailKey: body.thumbnailKey,
+          previewKey: body.previewKey,
+          playbackKey: body.playbackKey,
+          audioKey: body.audioKey,
+        },
       });
+      if (!result.ok) return status(result.code, { error: result.error });
+
       if (body.status === "ready" || body.status === "failed") {
         await emitVideoEvent(`video.${body.status}`, params.id);
       }
@@ -113,7 +113,7 @@ export default new Elysia({
         const [, error] = await tryCatch(scheduleVideoAi(params.id));
         if (error) console.error(`[ai] Could not schedule AI for ${params.id}`, error);
       }
-      return result;
+      return { success: true };
     },
     {
       body: InternalModel.updateProcessingStatus,
@@ -121,6 +121,8 @@ export default new Elysia({
         200: UpdateStatusResponse,
         401: ErrorResponse,
         403: ErrorResponse,
+        404: ErrorResponse,
+        409: ErrorResponse,
       },
     },
   );

@@ -18,6 +18,19 @@ function parseTokenGrant(body: unknown): TokenGrant {
   throw new Error("Unexpected token response: expected { access_token: string, expires_in: number > 0 }");
 }
 
+/** The API answered an authenticated request with a non-2xx status. */
+export class MachineApiError extends Error {
+  readonly endpoint: string;
+  readonly status: number;
+
+  constructor(endpoint: string, status: number, body: string) {
+    super(`[M2M Client] API Error at ${endpoint}: ${String(status)} ${body}`);
+    this.name = "MachineApiError";
+    this.endpoint = endpoint;
+    this.status = status;
+  }
+}
+
 export class MachineClient {
   private readonly apiUrl: string;
   private readonly clientId: string;
@@ -99,7 +112,7 @@ export class MachineClient {
 
     if (!response.ok) {
       const errText = await response.text();
-      throw new Error(`[M2M Client] API Error at ${endpoint}: ${String(response.status)} ${errText}`);
+      throw new MachineApiError(endpoint, response.status, errText);
     }
 
     return response.json();

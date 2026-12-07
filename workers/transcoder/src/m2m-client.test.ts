@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { MachineClient } from "@vidcastx/m2m";
+import { MachineApiError, MachineClient } from "@vidcastx/m2m";
 
 const config = { apiUrl: "http://api.test", clientId: "worker-x", clientSecret: "shh" };
 
@@ -97,5 +97,16 @@ describe("MachineClient", () => {
       .mockResolvedValueOnce(new Response("boom", { status: 500 }));
 
     await expect(new MachineClient(config).request("/api/x")).rejects.toThrow("/api/x: 500 boom");
+  });
+
+  it("throws a typed error carrying the HTTP status so callers can react to it", async () => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ access_token: "tok", expires_in: 3600 }))
+      .mockResolvedValueOnce(new Response("conflict", { status: 409 }));
+
+    const error = await new MachineClient(config).request("/api/x").catch((error_: unknown) => error_);
+
+    expect(error).toBeInstanceOf(MachineApiError);
+    expect(error instanceof MachineApiError && error.status).toBe(409);
   });
 });

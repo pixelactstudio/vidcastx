@@ -26,6 +26,8 @@ import {
 import { startHealthServer } from "./health";
 import { startHeartbeat } from "./heartbeat";
 import { downloadProgress, transcodeProgress, uploadProgress } from "./progress";
+import { isSupersededReport } from "./superseded";
+import { jobWorkspacePath } from "./workspace";
 
 console.log("Native HLS Transcoder Worker Started. Listening for jobs...");
 
@@ -35,8 +37,8 @@ const transcoderWorker = new Worker<TranscodeJobData>(
     const { videoId, orgId, s3InputKey } = job.data;
     console.log(`\n[Job ${job.id}] Starting Video: ${videoId}`);
 
-    // Create a unique temporary workspace for this specific job
-    const jobWorkspace = path.join(os.tmpdir(), `vidcastx-transcode-${videoId}`);
+    // A unique temporary workspace for this specific job (not per video: duplicate jobs must not collide)
+    const jobWorkspace = jobWorkspacePath(os.tmpdir(), job.id);
     const inputPath = path.join(jobWorkspace, "source-video.mp4");
     const outputDir = path.join(jobWorkspace, "output_hls");
     let stopHeartbeat: (() => void) | undefined;
@@ -137,6 +139,11 @@ const transcoderWorker = new Worker<TranscodeJobData>(
       await job.updateProgress(100);
       return { status: "success", playbackUrl: masterPlaylistKey };
     } catch (error: unknown) {
+      if (isSupersededReport(error)) {
+        // The API moved the video on (re-queued, finished by another job, or deleted): retrying cannot help.
+        console.warn(`[Job ${job.id}] Superseded: the API no longer expects a report for video ${videoId}. Stopping.`);
+        return { status: "superseded" };
+      }
       console.error(`\n[Job ${job.id}] Failed:`, error);
 
       // Only the final attempt marks the video failed; earlier ones leave it `processing` for the retry.
