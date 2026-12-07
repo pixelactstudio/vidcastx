@@ -90,11 +90,12 @@ export default new Elysia({
     "/videos/:id/status",
     async ({ params, body, machine }) => {
       console.warn(`[M2M] Status update from ${machine} for video ${params.id}`);
-      if (body.thumbnailKey || body.previewKey || body.playbackKey) {
+      if (body.thumbnailKey || body.previewKey || body.playbackKey || body.audioKey) {
         await VideoService.addProcessingAssets(params.id, {
           thumbnailKey: body.thumbnailKey,
           previewKey: body.previewKey,
           playbackKey: body.playbackKey,
+          audioKey: body.audioKey,
         });
       }
       const result = await VideoService.updateProcessingStatus(params.id, body.status, {

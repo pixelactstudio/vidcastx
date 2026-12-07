@@ -117,12 +117,12 @@ export const VideoService = {
   },
 
   /**
-   * Record the thumbnail, preview and playlist produced by the transcoder.
+   * Record the thumbnail, preview, playlist and speech track produced by the transcoder.
    * Idempotent: a retried job overwrites the key instead of adding a row.
    */
   async addProcessingAssets(
     videoId: string,
-    items: { thumbnailKey?: string; previewKey?: string; playbackKey?: string },
+    items: { thumbnailKey?: string; previewKey?: string; playbackKey?: string; audioKey?: string },
   ) {
     const rows: (typeof assets.$inferInsert)[] = [];
     if (items.thumbnailKey) {
@@ -133,6 +133,9 @@ export const VideoService = {
     }
     if (items.playbackKey) {
       rows.push({ videoId, type: "hls_playlist", storageKey: items.playbackKey });
+    }
+    if (items.audioKey) {
+      rows.push({ videoId, type: "audio", storageKey: items.audioKey });
     }
     if (rows.length === 0) return;
     await db

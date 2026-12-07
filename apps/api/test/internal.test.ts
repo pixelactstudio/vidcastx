@@ -91,6 +91,20 @@ describe("PATCH /api/internal/videos/:id/status", () => {
     expect(read?.previewUrl).toContain(`previews/${session.orgId}/${video.id}.webm`);
   });
 
+  it("records the extracted speech track as an audio asset", async () => {
+    const session = await createSession();
+    const video = await insertVideo(session.orgId, { status: "processing" });
+    const audioKey = `audio/${session.orgId}/${video.id}.mp3`;
+
+    const { status } = await api.internal
+      .videos({ id: video.id })
+      .status.patch({ status: "ready", playbackKey: `processed/${video.id}/master.m3u8`, audioKey }, auth());
+    expect(status).toBe(200);
+
+    const rows = await db.select().from(assets).where(eq(assets.videoId, video.id));
+    expect(rows.find((row) => row.type === "audio")?.storageKey).toBe(audioKey);
+  });
+
   it("records each asset once when a retried job reports ready again", async () => {
     const session = await createSession();
     const video = await insertVideo(session.orgId, { status: "processing" });
