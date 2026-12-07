@@ -1,15 +1,9 @@
+import { objectStorage } from "@server/lib/object-storage";
+
 import { and, desc, eq, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { assets, videos } from "@vidcastx/database/schema/video-schema";
 import { generateId } from "@vidcastx/database/utils/id";
-import {
-  abortMultipartUpload,
-  completeMultipartUpload,
-  getDownloadUrl,
-  initMultipartUpload,
-  listParts,
-  signMultipartPart,
-} from "@vidcastx/storage";
 
 type Video = typeof videos.$inferSelect;
 
@@ -74,9 +68,9 @@ export const VideoService = {
         const preview = assetMap.get("preview_gif");
         const playback = assetMap.get("hls_playlist");
         const [thumbnailUrl, previewUrl, playbackUrl] = await Promise.all([
-          thumb ? getDownloadUrl(thumb.storageKey) : Promise.resolve(null),
-          preview ? getDownloadUrl(preview.storageKey) : Promise.resolve(null),
-          playback ? getDownloadUrl(playback.storageKey) : Promise.resolve(null),
+          thumb ? objectStorage().signedGetUrl(thumb.storageKey) : Promise.resolve(null),
+          preview ? objectStorage().signedGetUrl(preview.storageKey) : Promise.resolve(null),
+          playback ? objectStorage().signedGetUrl(playback.storageKey) : Promise.resolve(null),
         ]);
         const { assets: _assets, ...rest } = v;
         return { ...rest, thumbnailUrl, previewUrl, playbackUrl };
@@ -144,7 +138,7 @@ export const VideoService = {
    */
   async initMultipart(video: Video, contentType: string) {
     if (!video.masterAccessUrl) throw new Error("Video has no access URL");
-    const uploadId = await initMultipartUpload(video.masterAccessUrl, contentType);
+    const uploadId = await objectStorage().initMultipartUpload(video.masterAccessUrl, contentType);
 
     return { uploadId, key: video.masterAccessUrl };
   },
@@ -153,12 +147,12 @@ export const VideoService = {
    * Generate a Presigned URL for a specific chunk (Part)
    */
   async signPart(key: string, uploadId: string, partNumber: number) {
-    return await signMultipartPart(key, uploadId, partNumber);
+    return await objectStorage().signMultipartPart(key, uploadId, partNumber);
   },
 
   async completeMultipart(video: Video, uploadId: string, parts: { ETag: string; PartNumber: number }[]) {
     if (!video.masterAccessUrl) throw new Error("Video has no access URL");
-    await completeMultipartUpload(video.masterAccessUrl, uploadId, parts);
+    await objectStorage().completeMultipartUpload(video.masterAccessUrl, uploadId, parts);
 
     await db.update(videos).set({ status: "queued" }).where(eq(videos.id, video.id));
 
@@ -172,12 +166,12 @@ export const VideoService = {
    */
   async listParts(video: Video, uploadId: string) {
     if (!video.masterAccessUrl) throw new Error("Video has no access URL");
-    return await listParts(video.masterAccessUrl, uploadId);
+    return await objectStorage().listParts(video.masterAccessUrl, uploadId);
   },
 
   async abortMultipart(video: Video, uploadId: string) {
     if (!video.masterAccessUrl) throw new Error("Video has no access URL");
-    await abortMultipartUpload(video.masterAccessUrl, uploadId);
+    await objectStorage().abortMultipartUpload(video.masterAccessUrl, uploadId);
 
     await db.update(videos).set({ status: "failed", errorReason: "Upload aborted" }).where(eq(videos.id, video.id));
 

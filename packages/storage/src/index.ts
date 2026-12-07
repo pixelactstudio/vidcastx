@@ -11,6 +11,7 @@ import {
   HeadObjectCommand,
   ListObjectsV2Command,
   ListPartsCommand,
+  NotFound,
   PutObjectCommand,
   S3Client,
   UploadPartCommand,
@@ -128,6 +129,21 @@ export async function getFileMetadata(key: string) {
     contentType: response.ContentType,
     lastModified: response.LastModified,
   };
+}
+
+/**
+ * Checks whether an object exists, without downloading it.
+ * @param key - The S3 key (file path).
+ * @returns `true` when the object exists, `false` when S3 reports it missing.
+ */
+export async function objectExists(key: string): Promise<boolean> {
+  try {
+    await s3Client.send(new HeadObjectCommand({ Bucket: BUCKET_NAME, Key: key }));
+    return true;
+  } catch (error) {
+    if (error instanceof NotFound) return false;
+    throw error;
+  }
 }
 
 /**

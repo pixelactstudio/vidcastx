@@ -1,8 +1,9 @@
+import { objectStorage } from "@server/lib/object-storage";
+
 import { and, desc, eq, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { folders } from "@vidcastx/database/schema/folder-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
-import { getDownloadUrl } from "@vidcastx/storage";
 
 type Folder = typeof folders.$inferSelect;
 
@@ -160,8 +161,8 @@ export const FolderService = {
         const thumb = assetMap.get("thumbnail");
         const preview = assetMap.get("preview_gif");
         const [thumbnailUrl, previewUrl] = await Promise.all([
-          thumb ? getDownloadUrl(thumb.storageKey) : Promise.resolve(null),
-          preview ? getDownloadUrl(preview.storageKey) : Promise.resolve(null),
+          thumb ? objectStorage().signedGetUrl(thumb.storageKey) : Promise.resolve(null),
+          preview ? objectStorage().signedGetUrl(preview.storageKey) : Promise.resolve(null),
         ]);
         const { assets: _assets, ...rest } = v;
         return { ...rest, thumbnailUrl, previewUrl };
