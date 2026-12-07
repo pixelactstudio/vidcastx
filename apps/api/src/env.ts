@@ -18,6 +18,9 @@ export const env = createEnv({
     API_PUBLIC_URL: z.url().transform((url) => url.replace(/\/+$/, "")),
     // HMAC secret for signed-playback JWTs (`?token=` on /v1/playback).
     PLAYBACK_SIGNING_SECRET: z.string().min(32),
+    // Set to true only behind a reverse proxy you control: the rate limiter then
+    // trusts the proxy's X-Forwarded-For instead of the socket address.
+    TRUST_PROXY: z.stringbool().default(false),
     // A video stuck in dispatched/processing for this long is re-queued by the reaper.
     STALE_JOB_TIMEOUT_MINUTES: z.coerce.number().int().min(1).default(180),
     // Re-queues before a stuck video is marked failed.
