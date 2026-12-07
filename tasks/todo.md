@@ -66,23 +66,23 @@ Playback IDs and signed private-bucket playback, public watch/embed, API keys, w
 
 **Worker**
 
-- [ ] Report `failed` only on the final attempt; keep the original error
-- [ ] Idempotent asset writes (unique `(video_id, type)` + upsert)
-- [ ] Stale-job reaper: reset videos stuck in `dispatched`/`processing` past a timeout
-- [ ] No upscaling below source height; respect rotation; use `CONCURRENT_JOBS`
-- [ ] Poster/preview offset clamps for clips < 3s; fix upload progress math
-- [ ] SIGTERM graceful shutdown
+- [x] Report `failed` only on the final attempt; keep the original error
+- [x] Idempotent asset writes (unique `(video_id, type)` + upsert)
+- [x] Stale-job reaper: reset videos stuck in `dispatched`/`processing` past a timeout
+- [x] No upscaling below source height; respect rotation; use `CONCURRENT_JOBS`
+- [x] Poster/preview offset clamps for clips < 3s; fix upload progress math
+- [x] SIGTERM graceful shutdown
 
 **Security + correctness**
 
 - [x] Role checks: owner/admin for destructive ops; member read/upload
 - [x] Folders: log + map errors, never return raw DB messages; org-scope the `videoCount` subquery
-- [ ] M2M: constant-time secret compare, rate limit not keyed on `X-Forwarded-For`, add `aud`/`iss`
+- [x] M2M: constant-time secret compare, rate limit not keyed on `X-Forwarded-For`, add `aud`/`iss`
 - [x] Configurable `trustedOrigins` / CORS via env
 
 **Tests**
 
-- [ ] Integration tests against a real DB for videos, folders, playback, dispatcher, internal _(harness + videos, folders, internal, playback done; dispatcher pending)_
+- [x] Integration tests against a real DB for videos, folders, playback, dispatcher, internal _(plus the stale-job reaper and M2M hardening)_
 
 ## Phase 2 — Developer surface
 
