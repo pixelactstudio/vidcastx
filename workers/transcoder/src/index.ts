@@ -12,7 +12,8 @@ import { redis } from "@vidcastx/redis";
 import { downloadToPath, uploadFile } from "@vidcastx/storage";
 
 import { notifyApiStatus } from "./api";
-import { generateHoverPreview, generatePoster, runFFmpegTranscode } from "./ffmpeg";
+import { generateHoverPreview, generatePoster, runFFmpegTranscode, thumbnailOffsetSeconds } from "./ffmpeg";
+import { downloadProgress, transcodeProgress, uploadProgress } from "./progress";
 
 console.log("Native HLS Transcoder Worker Started. Listening for jobs...");
 
@@ -35,7 +36,7 @@ const transcoderWorker = new Worker<TranscodeJobData>(
 
       // Download Video
       console.log(`[Job ${job.id}] Downloading from S3: ${s3InputKey}`);
-      await job.updateProgress(5);
+      await job.updateProgress(downloadProgress());
       await downloadToPath(s3InputKey, inputPath);
 
       // Transcode (Adaptive Bitrate HLS)
@@ -44,9 +45,7 @@ const transcoderWorker = new Worker<TranscodeJobData>(
         inputPath,
         outputDir,
         onProgress: (percent) => {
-          // Scale FFmpeg progress (0-100) to the middle chunk of the worker progress (10-90%)
-          const overallProgress = 10 + Math.floor(percent * 0.8);
-          void job.updateProgress(overallProgress);
+          void job.updateProgress(transcodeProgress(percent));
         },
       });
 
@@ -65,8 +64,7 @@ const transcoderWorker = new Worker<TranscodeJobData>(
         await uploadFile(s3TargetKey, fileStream, contentType);
 
         uploadedCount++;
-        const uploadProgress = 90 * Math.floor(uploadedCount / outputFiles.length);
-        await job.updateProgress(uploadProgress);
+        await job.updateProgress(uploadProgress(uploadedCount, outputFiles.length));
       }
       // Generate poster + hover preview in parallel
       console.log(`[Job ${job.id}] Generating poster + hover preview...`);
@@ -79,7 +77,11 @@ const transcoderWorker = new Worker<TranscodeJobData>(
       let uploadedPreviewKey: string | undefined;
 
       try {
-        await Promise.all([generatePoster(inputPath, posterPath), generateHoverPreview(inputPath, previewPath)]);
+        const offset = thumbnailOffsetSeconds(probe.duration);
+        await Promise.all([
+          generatePoster(inputPath, posterPath, offset),
+          generateHoverPreview(inputPath, previewPath, offset),
+        ]);
 
         await uploadFile(thumbnailKey, fs.createReadStream(posterPath), "image/jpeg");
         uploadedThumbnailKey = thumbnailKey;
