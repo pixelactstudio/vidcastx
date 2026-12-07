@@ -6,6 +6,7 @@ import type { TranscodeJobData } from "@vidcastx/queue/types";
 import type { Job } from "bullmq";
 import { Worker } from "bullmq";
 
+import { registerWorkerShutdown } from "@vidcastx/queue/shutdown";
 import { QUEUES } from "@vidcastx/queue/types";
 import { redis } from "@vidcastx/redis";
 import { downloadToPath, uploadFile } from "@vidcastx/storage";
@@ -130,3 +131,5 @@ transcoderWorker.on("failed", (job, err) => {
 transcoderWorker.on("completed", (job) => {
   console.log(`Job ${job.id} has completed successfully!`);
 });
+
+registerWorkerShutdown(transcoderWorker, "transcoder");
