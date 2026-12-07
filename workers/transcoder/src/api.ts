@@ -16,6 +16,7 @@ export async function notifyApiStatus(
     thumbnailKey?: string;
     previewKey?: string;
     playbackKey?: string;
+    audioKey?: string;
     duration?: number;
     resolution?: string;
   },
