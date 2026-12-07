@@ -11,6 +11,7 @@ const HLS_CONTENT_TYPE = "application/vnd.apple.mpegurl";
 
 const PlaybackParams = t.Object({ playbackId: t.String({ pattern: "^pb_[A-Za-z0-9]+$" }) });
 const RenditionParams = t.Object({ playbackId: t.String({ pattern: "^pb_[A-Za-z0-9]+$" }), rendition: t.String() });
+const CaptionFileParams = t.Object({ playbackId: t.String({ pattern: "^pb_[A-Za-z0-9]+$" }), file: t.String() });
 const PlaybackQuery = t.Object({ token: t.Optional(t.String()) });
 const ErrorResponse = t.Object({ error: t.String() });
 
@@ -218,6 +219,55 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
         },
       }),
       params: PlaybackParams,
+      query: PlaybackQuery,
+    },
+  )
+  .get(
+    "/:playbackId/subtitles/:file",
+    async function getSubtitlePlaylist({ params, query, set, status }) {
+      const access = await PlaybackService.authorize(params.playbackId, query.token);
+      if (!access.ok) return status(access.code, { error: access.error });
+
+      const body = await PlaybackService.subtitlePlaylist(access.playable, params.file);
+      if (body === null) return status(404, { error: "Subtitles not found" });
+      set.headers["content-type"] = HLS_CONTENT_TYPE;
+      set.headers["cache-control"] = cacheControl(access.playable, "presigned");
+      return body;
+    },
+    {
+      detail: operation("Playback", "Get a subtitle playlist", {
+        auth: "public",
+        description:
+          "The HLS subtitles rendition of a caption track (e.g. `en.m3u8`), pointing at its presigned WebVTT file.",
+      }),
+      params: CaptionFileParams,
+      query: PlaybackQuery,
+      response: { 200: t.String(), 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse },
+    },
+  )
+  .get(
+    "/:playbackId/captions/:file",
+    async function getCaptions({ params, query, set, status, redirect }) {
+      const access = await PlaybackService.authorize(params.playbackId, query.token);
+      if (!access.ok) return status(access.code, { error: access.error });
+
+      const url = await PlaybackService.captionsFileUrl(access.playable, params.file, "vtt");
+      if (!url) return status(404, { error: "Captions not found" });
+      set.headers["cache-control"] = cacheControl(access.playable, "presigned");
+      return redirect(url, 302);
+    },
+    {
+      detail: operation("Playback", "Get a captions file", {
+        auth: "public",
+        description: "Redirects to the WebVTT captions of the track (e.g. `en.vtt`).",
+        responses: {
+          302: { description: "Redirect to a presigned URL of the file" },
+          401: { description: "Signed video and no token" },
+          403: { description: "Invalid or expired token" },
+          404: { description: "Unknown, trashed or not-ready video, or no captions in that language" },
+        },
+      }),
+      params: CaptionFileParams,
       query: PlaybackQuery,
     },
   )

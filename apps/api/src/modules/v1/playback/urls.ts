@@ -28,3 +28,13 @@ export function posterUrl(playbackId: string, token?: string): string {
 export function previewUrl(playbackId: string, token?: string): string {
   return `${playbackBaseUrl(playbackId)}/preview.webm${tokenQuery(token)}`;
 }
+
+/** The HLS subtitle media playlist of a caption track (referenced from the master playlist). */
+export function subtitlePlaylistUrl(playbackId: string, language: string, token?: string): string {
+  return `${playbackBaseUrl(playbackId)}/subtitles/${encodeURIComponent(language)}.m3u8${tokenQuery(token)}`;
+}
+
+/** The WebVTT captions route (redirects to the stored file). */
+export function captionsUrl(playbackId: string, language: string, token?: string): string {
+  return `${playbackBaseUrl(playbackId)}/captions/${encodeURIComponent(language)}.vtt${tokenQuery(token)}`;
+}
