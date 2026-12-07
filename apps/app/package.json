@@ -25,17 +25,17 @@
     "@tanstack/react-form": "^1.28.4",
     "@tanstack/react-query": "^5.103.2",
     "@tanstack/react-query-devtools": "^5.103.2",
-    "@tanstack/react-router": "^1.170.38",
+    "@tanstack/react-router": "~1.170.42",
     "@tanstack/react-router-devtools": "^1.167.2",
     "@tanstack/react-router-ssr-query": "^1.167.3",
-    "@tanstack/react-start": "^1.168.57",
+    "@tanstack/react-start": "~1.168.60",
     "@tanstack/react-store": "^0.9.3",
     "@tanstack/router-plugin": "^1.167.9",
     "@uppy/aws-s3": "^5.1.0",
     "@uppy/core": "^5.2.0",
     "@vidcastx/auth": "workspace:^",
     "@vidcastx/ui": "workspace:*",
-    "better-auth": "~1.6.23",
+    "better-auth": "~1.7.0",
     "date-fns": "^4.1.0",
     "lucide-react": "^0.577.0",
     "react": "19.2.4",
@@ -65,7 +65,7 @@
     "typescript": "^6.0.2",
     "vite": "^7.3.6",
     "vite-tsconfig-paths": "^5.1.4",
-    "vitest": "^3.2.7"
+    "vitest": "^5.1.2"
   },
   "prettier": "@vidcastx/prettier"
 }
