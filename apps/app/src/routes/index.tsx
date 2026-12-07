@@ -1,11 +1,5 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
-
-import { getSession } from "#app/lib/auth.functions";
+import { createFileRoute } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/")({
-  beforeLoad: async () => {
-    const session = await getSession();
-
-    throw redirect({ to: session ? "/dashboard" : "/auth/login" });
-  },
+  component: () => <p>VidcastX</p>,
 });
