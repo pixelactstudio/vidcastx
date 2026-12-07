@@ -15,7 +15,9 @@ export const env = createEnv({
     VITE_DOCS_URL: z.url().optional(),
   },
 
-  runtimeEnv: import.meta.env,
+  // Vite inlines only VITE_* vars into `import.meta.env`; server-only ones (API_URL) are read from the
+  // process at runtime, so a container can point the server at the internal API address.
+  runtimeEnv: { ...import.meta.env, API_URL: typeof process === "undefined" ? undefined : process.env.API_URL },
   emptyStringAsUndefined: true,
   skipValidation: !!process.env.SKIP_ENV_VALIDATION,
 });
