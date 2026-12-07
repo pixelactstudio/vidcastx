@@ -32,6 +32,6 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: "Organization",
-    items: [{ label: "Members", icon: Users, to: null }],
+    items: [{ label: "Members", icon: Users, to: "/members" }],
   },
 ];

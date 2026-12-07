@@ -17,6 +17,7 @@ import { Route as AuthenticatedCreateOrganizationRouteImport } from './routes/_a
 import { Route as GuestSignInRouteImport } from './routes/_guest/sign-in'
 import { Route as GuestSignUpRouteImport } from './routes/_guest/sign-up'
 import { Route as AuthenticatedAppLibraryRouteImport } from './routes/_authenticated/_app/library'
+import { Route as AuthenticatedAppMembersRouteImport } from './routes/_authenticated/_app/members'
 import { Route as AuthenticatedAppSearchRouteImport } from './routes/_authenticated/_app/search'
 import { Route as AuthenticatedAppTrashRouteImport } from './routes/_authenticated/_app/trash'
 import { Route as AuthenticatedAppDevelopersApiKeysRouteImport } from './routes/_authenticated/_app/developers/api-keys'
@@ -61,6 +62,11 @@ const AuthenticatedAppLibraryRoute = AuthenticatedAppLibraryRouteImport.update({
   path: '/library',
   getParentRoute: () => AuthenticatedAppRoute,
 } as any)
+const AuthenticatedAppMembersRoute = AuthenticatedAppMembersRouteImport.update({
+  id: '/members',
+  path: '/members',
+  getParentRoute: () => AuthenticatedAppRoute,
+} as any)
 const AuthenticatedAppSearchRoute = AuthenticatedAppSearchRouteImport.update({
   id: '/search',
   path: '/search',
@@ -96,6 +102,7 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof GuestSignInRoute
   '/sign-up': typeof GuestSignUpRoute
   '/library': typeof AuthenticatedAppLibraryRoute
+  '/members': typeof AuthenticatedAppMembersRoute
   '/search': typeof AuthenticatedAppSearchRoute
   '/trash': typeof AuthenticatedAppTrashRoute
   '/developers/api-keys': typeof AuthenticatedAppDevelopersApiKeysRoute
@@ -108,6 +115,7 @@ export interface FileRoutesByTo {
   '/sign-in': typeof GuestSignInRoute
   '/sign-up': typeof GuestSignUpRoute
   '/library': typeof AuthenticatedAppLibraryRoute
+  '/members': typeof AuthenticatedAppMembersRoute
   '/search': typeof AuthenticatedAppSearchRoute
   '/trash': typeof AuthenticatedAppTrashRoute
   '/developers/api-keys': typeof AuthenticatedAppDevelopersApiKeysRoute
@@ -124,6 +132,7 @@ export interface FileRoutesById {
   '/_guest/sign-in': typeof GuestSignInRoute
   '/_guest/sign-up': typeof GuestSignUpRoute
   '/_authenticated/_app/library': typeof AuthenticatedAppLibraryRoute
+  '/_authenticated/_app/members': typeof AuthenticatedAppMembersRoute
   '/_authenticated/_app/search': typeof AuthenticatedAppSearchRoute
   '/_authenticated/_app/trash': typeof AuthenticatedAppTrashRoute
   '/_authenticated/_app/developers/api-keys': typeof AuthenticatedAppDevelopersApiKeysRoute
@@ -138,6 +147,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sign-up'
     | '/library'
+    | '/members'
     | '/search'
     | '/trash'
     | '/developers/api-keys'
@@ -150,6 +160,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sign-up'
     | '/library'
+    | '/members'
     | '/search'
     | '/trash'
     | '/developers/api-keys'
@@ -165,6 +176,7 @@ export interface FileRouteTypes {
     | '/_guest/sign-in'
     | '/_guest/sign-up'
     | '/_authenticated/_app/library'
+    | '/_authenticated/_app/members'
     | '/_authenticated/_app/search'
     | '/_authenticated/_app/trash'
     | '/_authenticated/_app/developers/api-keys'
@@ -236,6 +248,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppLibraryRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
+    '/_authenticated/_app/members': {
+      id: '/_authenticated/_app/members'
+      path: '/members'
+      fullPath: '/members'
+      preLoaderRoute: typeof AuthenticatedAppMembersRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
     '/_authenticated/_app/search': {
       id: '/_authenticated/_app/search'
       path: '/search'
@@ -276,6 +295,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedAppRouteChildren {
   AuthenticatedAppLibraryRoute: typeof AuthenticatedAppLibraryRoute
+  AuthenticatedAppMembersRoute: typeof AuthenticatedAppMembersRoute
   AuthenticatedAppSearchRoute: typeof AuthenticatedAppSearchRoute
   AuthenticatedAppTrashRoute: typeof AuthenticatedAppTrashRoute
   AuthenticatedAppDevelopersApiKeysRoute: typeof AuthenticatedAppDevelopersApiKeysRoute
@@ -285,6 +305,7 @@ interface AuthenticatedAppRouteChildren {
 
 const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
   AuthenticatedAppLibraryRoute: AuthenticatedAppLibraryRoute,
+  AuthenticatedAppMembersRoute: AuthenticatedAppMembersRoute,
   AuthenticatedAppSearchRoute: AuthenticatedAppSearchRoute,
   AuthenticatedAppTrashRoute: AuthenticatedAppTrashRoute,
   AuthenticatedAppDevelopersApiKeysRoute:
