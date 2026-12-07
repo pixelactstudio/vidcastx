@@ -1,6 +1,6 @@
 export const QUEUES = {
   VIDEO_TRANSCODE: "video-transcode",
-  AI_TRANSCRIPTION: "ai-transcription",
+  VIDEO_AI: "video-ai",
   WEBHOOK_DELIVERY: "webhook-delivery",
 } as const;
 
@@ -15,10 +15,10 @@ export interface TranscodeJobData {
   userId: string | null;
 }
 
-export interface TranscriptionJobData {
+/** Run the AI stages (transcript, captions, chapters, summary, embeddings) planned for a video. */
+export interface VideoAiJobData {
   videoId: string;
   orgId: string;
-  audioAssetId: string;
 }
 
 /** One webhook delivery to attempt; the row in `webhook_delivery` holds the rest. */

@@ -4,10 +4,12 @@ import {
   deleteFile,
   deleteFolder,
   getDownloadUrl,
+  getObjectBytes,
   getObjectText,
   initMultipartUpload,
   listParts,
   objectExists,
+  putObject,
   signMultipartPart,
 } from "@vidcastx/storage";
 
@@ -27,6 +29,10 @@ export interface ObjectStorage {
   signedGetUrl: (key: string, expiresInSeconds?: number) => Promise<string>;
   /** A small text object's body (playlists), or `null` when it does not exist. */
   readText: (key: string) => Promise<string | null>;
+  /** An object's bytes (speech tracks), or `null` when it does not exist. */
+  readBytes: (key: string) => Promise<Uint8Array | null>;
+  /** Store a small object (captions). */
+  writeObject: (key: string, body: string | Uint8Array, contentType: string) => Promise<void>;
   initMultipartUpload: (key: string, contentType: string) => Promise<string>;
   signMultipartPart: (key: string, uploadId: string, partNumber: number) => Promise<string>;
   completeMultipartUpload: (
@@ -45,6 +51,8 @@ export interface ObjectStorage {
 export const s3ObjectStorage: ObjectStorage = {
   signedGetUrl: getDownloadUrl,
   readText: getObjectText,
+  readBytes: getObjectBytes,
+  writeObject: putObject,
   initMultipartUpload,
   signMultipartPart,
   async completeMultipartUpload(key, uploadId, parts) {

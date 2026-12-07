@@ -41,12 +41,16 @@ async function seedProcessedVideo(orgId: string) {
     thumbnail: `thumbnails/${orgId}/${video.id}.jpg`,
     preview: `previews/${orgId}/${video.id}.webm`,
     captions: `captions/${orgId}/${video.id}/en.vtt`,
+    // A caption file no asset row points at any more (e.g. left by a run in another language).
+    staleCaptions: `captions/${orgId}/${video.id}/de.vtt`,
+    audio: `audio/${orgId}/${video.id}.mp3`,
   };
   for (const key of Object.values(keys)) storage().objects.add(key);
   await insertAsset(video.id, "hls_playlist", keys.playlist);
   await insertAsset(video.id, "thumbnail", keys.thumbnail);
   await insertAsset(video.id, "preview_gif", keys.preview);
-  await insertAsset(video.id, "subtitle_track", keys.captions);
+  await insertAsset(video.id, "captions", keys.captions);
+  await insertAsset(video.id, "audio", keys.audio);
   return video;
 }
 
@@ -57,10 +61,10 @@ describe("DELETE /api/v1/videos/:id/permanent", () => {
 
     const { status } = await api.v1.videos({ id: video.id }).permanent.delete(undefined, { headers: session.headers });
     expect(status).toBe(403);
-    expect(storage().objects.size).toBe(6);
+    expect(storage().objects.size).toBe(8);
   });
 
-  it("removes the video and every stored object, leaving other videos alone", async () => {
+  it("removes the video and every stored object (audio and captions included), leaving other videos alone", async () => {
     const session = await createSession({ role: "owner" });
     const doomed = await seedProcessedVideo(session.orgId);
     const kept = await seedProcessedVideo(session.orgId);
@@ -71,7 +75,7 @@ describe("DELETE /api/v1/videos/:id/permanent", () => {
     expect(status).toBe(200);
 
     expect([...storage().objects].filter((k) => k.includes(doomed.id))).toEqual([]);
-    expect([...storage().objects].filter((k) => k.includes(kept.id))).toHaveLength(6);
+    expect([...storage().objects].filter((k) => k.includes(kept.id))).toHaveLength(8);
     const { status: gone } = await api.v1.videos({ id: doomed.id }).get({ headers: session.headers });
     expect(gone).toBe(404);
   });

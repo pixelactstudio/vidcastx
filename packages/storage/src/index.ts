@@ -95,6 +95,32 @@ export async function getObjectText(key: string): Promise<string | null> {
 }
 
 /**
+ * Reads an object into memory (e.g. a speech track for transcription).
+ * @param key - The S3 key (file path).
+ * @returns The object's bytes, or `null` when it does not exist.
+ */
+export async function getObjectBytes(key: string): Promise<Uint8Array | null> {
+  try {
+    const { Body } = await s3Client.send(new GetObjectCommand({ Bucket: BUCKET_NAME, Key: key }));
+    if (!Body) return null;
+    return await Body.transformToByteArray();
+  } catch (error) {
+    if (error instanceof NoSuchKey) return null;
+    throw error;
+  }
+}
+
+/**
+ * Writes a small in-memory object (e.g. a WebVTT captions file).
+ * @param key - The S3 key (destination path).
+ * @param body - Text or bytes to store.
+ * @param contentType - MIME type served with the object.
+ */
+export async function putObject(key: string, body: string | Uint8Array, contentType: string): Promise<void> {
+  await s3Client.send(new PutObjectCommand({ Bucket: BUCKET_NAME, Key: key, Body: body, ContentType: contentType }));
+}
+
+/**
  * Downloads a file from S3 and saves it to a local path.
  * @param key - The S3 key (file path).
  * @param localPath - The local file system path to save the file.

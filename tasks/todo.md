@@ -94,14 +94,14 @@ Playback IDs and signed private-bucket playback, public watch/embed, API keys, w
 
 ## Phase 3 — AI
 
-- [ ] `ai` queue + worker step after `ready`: extract audio (FFmpeg) → transcribe (hosted STT) → store `transcript`
-- [ ] WebVTT captions as an asset + HLS subtitle track
-- [ ] Chapters + summary via Claude (model configurable by env) → `video_chapter`, `video_summary`
-- [ ] Embeddings (hosted) → `transcript_embedding` + HNSW index
-- [ ] `GET /v1/search?q=` semantic search across the org's library (jumps to timestamps)
-- [ ] `ai_job` tracking (status, tokens, cost); per-video re-run endpoint
-- [ ] Provider adapter interface; optional OpenAI-compatible base URL for local models
-- [ ] AI is off when no keys are set; the core pipeline never depends on it
+- [x] `ai` queue + worker step after `ready`: extract audio (FFmpeg) → transcribe (hosted STT) → store `transcript` _(transcoder writes a 16 kHz mono mp3 `audio` asset; `video-ai` queue, worker in the API process)_
+- [x] WebVTT captions as an asset + HLS subtitle track
+- [x] Chapters + summary via Claude (model configurable by env) → `video_chapter`, `video_summary`
+- [x] Embeddings (hosted) → `transcript_embedding` + HNSW index
+- [x] `GET /v1/search?q=` semantic search across the org's library (jumps to timestamps) _(text search fallback without embeddings)_
+- [x] `ai_job` tracking (status, tokens, cost); per-video re-run endpoint _(cost in cents is not computed yet: no price table)_
+- [x] Provider adapter interface; optional OpenAI-compatible base URL for local models
+- [x] AI is off when no keys are set; the core pipeline never depends on it
 
 ## Phase 4 — Basic UI (fresh)
 

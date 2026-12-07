@@ -29,7 +29,7 @@ export async function runFFmpegTranscode({
   inputPath,
   outputDir,
   onProgress,
-}: TranscodeOptions): Promise<{ duration: number; height: number; fps: number }> {
+}: TranscodeOptions): Promise<{ duration: number; height: number; fps: number; hasAudio: boolean }> {
   const { duration: totalDuration, height: inputHeight, fps: inputFps, hasAudio } = await probeVideo(inputPath);
 
   console.log(
@@ -79,7 +79,7 @@ export async function runFFmpegTranscode({
       process.stdout.write("\n");
       if (code === 0) {
         if (onProgress) onProgress(100);
-        resolve({ duration: totalDuration, height: inputHeight, fps: inputFps });
+        resolve({ duration: totalDuration, height: inputHeight, fps: inputFps, hasAudio });
       } else {
         reject(new Error(`FFmpeg exited with error code ${code}`));
       }

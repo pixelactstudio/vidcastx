@@ -36,6 +36,7 @@ export const InternalModel = {
     thumbnailKey: t.Optional(t.String()),
     previewKey: t.Optional(t.String()),
     playbackKey: t.Optional(t.String()),
+    audioKey: t.Optional(t.String()),
     duration: t.Optional(t.Number()),
     resolution: t.Optional(t.String()),
   }),

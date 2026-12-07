@@ -1,7 +1,9 @@
 import bearer from "@elysiajs/bearer";
 import { Elysia } from "elysia";
 
+import { scheduleVideoAi } from "../../ai/schedule";
 import { env } from "../../env";
+import { tryCatch } from "../../utils/try-catch";
 import { emitVideoEvent } from "../v1/videos/events";
 import { VideoService } from "../v1/videos/service";
 import { resolveClientIp } from "./client-ip";
@@ -90,11 +92,12 @@ export default new Elysia({
     "/videos/:id/status",
     async ({ params, body, machine }) => {
       console.warn(`[M2M] Status update from ${machine} for video ${params.id}`);
-      if (body.thumbnailKey || body.previewKey || body.playbackKey) {
+      if (body.thumbnailKey || body.previewKey || body.playbackKey || body.audioKey) {
         await VideoService.addProcessingAssets(params.id, {
           thumbnailKey: body.thumbnailKey,
           previewKey: body.previewKey,
           playbackKey: body.playbackKey,
+          audioKey: body.audioKey,
         });
       }
       const result = await VideoService.updateProcessingStatus(params.id, body.status, {
@@ -104,6 +107,11 @@ export default new Elysia({
       });
       if (body.status === "ready" || body.status === "failed") {
         await emitVideoEvent(`video.${body.status}`, params.id);
+      }
+      if (body.status === "ready") {
+        // AI is optional: a failure to plan it never fails the transcoder's report.
+        const [, error] = await tryCatch(scheduleVideoAi(params.id));
+        if (error) console.error(`[ai] Could not schedule AI for ${params.id}`, error);
       }
       return result;
     },

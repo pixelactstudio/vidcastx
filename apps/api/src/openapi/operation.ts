@@ -4,6 +4,7 @@ import type { DocumentDecoration } from "elysia/types";
 export const API_TAGS = [
   { name: "Videos", description: "Create, upload, update, trash and delete videos." },
   { name: "Folders", description: "Organise videos into folders and browse the library." },
+  { name: "Search", description: "Find moments across the library by meaning or by text." },
   { name: "Playback", description: "Public playback: metadata, HLS playlists, poster, preview and view counting." },
   { name: "API Keys", description: "Create and revoke the organization's API keys." },
   { name: "Webhooks", description: "Endpoints that receive signed video events, and their delivery log." },

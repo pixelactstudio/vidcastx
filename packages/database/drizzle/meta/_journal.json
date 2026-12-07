@@ -78,6 +78,13 @@
       "when": 1796668129710,
       "tag": "0010_add_video_views",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796669496264,
+      "tag": "0011_ai_assets_and_embedding_index",
+      "breakpoints": true
     }
   ]
 }

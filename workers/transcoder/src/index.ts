@@ -14,7 +14,15 @@ import { downloadToPath, uploadFile } from "@vidcastx/storage";
 import { notifyApiStatus } from "./api";
 import { env } from "./env";
 import { reportFailure } from "./failure";
-import { generateHoverPreview, generatePoster, runFFmpegTranscode, thumbnailOffsetSeconds } from "./ffmpeg";
+import {
+  AUDIO_CONTENT_TYPE,
+  audioStorageKey,
+  extractAudio,
+  generateHoverPreview,
+  generatePoster,
+  runFFmpegTranscode,
+  thumbnailOffsetSeconds,
+} from "./ffmpeg";
 import { downloadProgress, transcodeProgress, uploadProgress } from "./progress";
 
 console.log("Native HLS Transcoder Worker Started. Listening for jobs...");
@@ -95,6 +103,20 @@ const transcoderWorker = new Worker<TranscodeJobData>(
         console.error(`[Job ${job.id}] Poster/preview generation failed:`, error);
       }
 
+      // Speech track for transcription (Phase 3 AI). Optional like the poster: never fails the job.
+      let uploadedAudioKey: string | undefined;
+      if (probe.hasAudio) {
+        try {
+          const audioPath = path.join(jobWorkspace, "audio.mp3");
+          const audioKey = audioStorageKey(orgId, videoId);
+          await extractAudio(inputPath, audioPath);
+          await uploadFile(audioKey, fs.createReadStream(audioPath), AUDIO_CONTENT_TYPE);
+          uploadedAudioKey = audioKey;
+        } catch (error) {
+          console.error(`[Job ${job.id}] Audio extraction failed:`, error);
+        }
+      }
+
       console.log(`[Job ${job.id}] 💾 Notifying API of completion...`);
       const masterPlaylistKey = `processed/${orgId}/${videoId}/master.m3u8`;
 
@@ -102,6 +124,7 @@ const transcoderWorker = new Worker<TranscodeJobData>(
         playbackKey: masterPlaylistKey,
         thumbnailKey: uploadedThumbnailKey,
         previewKey: uploadedPreviewKey,
+        audioKey: uploadedAudioKey,
         duration: Math.round(probe.duration),
         resolution: `${probe.height}p`,
       });

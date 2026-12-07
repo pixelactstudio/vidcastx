@@ -269,6 +269,132 @@ curl -X DELETE "$VIDCASTX_URL/api/v1/videos/vid_abc123" \
   -H "Authorization: Bearer $VIDCASTX_API_KEY"
 ```
 
+## Get a video's AI insights
+
+`GET` `/api/v1/videos/{id}/insights`
+
+Status of the AI run (transcript, captions, chapters, summary, search index) and what it produced. `status` is `disabled` when the server has no AI provider configured.
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Path parameters
+
+| Name | Type     | Required | Description     |
+| ---- | -------- | -------- | --------------- |
+| `id` | `string` | yes      | pattern `^vid_` |
+
+### Response 200
+
+| Field                 | Type                                                                           | Description          |
+| --------------------- | ------------------------------------------------------------------------------ | -------------------- |
+| `status`              | `"disabled" \| "none" \| "pending" \| "processing" \| "completed" \| "failed"` |                      |
+| `stages`              | `array<object>`                                                                |                      |
+| `stages[].stage`      | `"transcribe" \| "generate_metadata" \| "embed"`                               |                      |
+| `stages[].status`     | `"pending" \| "processing" \| "completed" \| "failed"`                         |                      |
+| `stages[].tokensUsed` | `number \| null`                                                               |                      |
+| `transcript`          | `object \| null`                                                               |                      |
+| `transcript.language` | `string`                                                                       |                      |
+| `summary`             | `object \| null`                                                               |                      |
+| `summary.short`       | `string`                                                                       |                      |
+| `summary.text`        | `string`                                                                       |                      |
+| `summary.keyPoints`   | `array<string>`                                                                |                      |
+| `summary.topics`      | `array<string>`                                                                |                      |
+| `chapters`            | `array<object>`                                                                |                      |
+| `chapters[].start`    | `number`                                                                       |                      |
+| `chapters[].end`      | `number \| null`                                                               |                      |
+| `chapters[].title`    | `string`                                                                       |                      |
+| `captions`            | `array<object>`                                                                |                      |
+| `captions[].language` | `string`                                                                       |                      |
+| `captions[].label`    | `string`                                                                       |                      |
+| `captions[].url`      | `string`                                                                       | Presigned WebVTT URL |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `404` Not found
+
+### Example
+
+```bash
+curl "$VIDCASTX_URL/api/v1/videos/vid_abc123/insights" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+## Get a video's transcript
+
+`GET` `/api/v1/videos/{id}/transcript`
+
+The speech-to-text transcript, with segment start and end times in seconds.
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Path parameters
+
+| Name | Type     | Required | Description     |
+| ---- | -------- | -------- | --------------- |
+| `id` | `string` | yes      | pattern `^vid_` |
+
+### Response 200
+
+| Field              | Type            | Description            |
+| ------------------ | --------------- | ---------------------- |
+| `language`         | `string`        |                        |
+| `text`             | `string`        |                        |
+| `segments`         | `array<object>` |                        |
+| `segments[].start` | `number`        | Seconds from the start |
+| `segments[].end`   | `number`        | Seconds from the start |
+| `segments[].text`  | `string`        |                        |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `404` Not found
+
+### Example
+
+```bash
+curl "$VIDCASTX_URL/api/v1/videos/vid_abc123/transcript" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+## Re-run AI processing
+
+`POST` `/api/v1/videos/{id}/ai/rerun`
+
+Queues the transcript, captions, chapters, summary and search index again, replacing the previous ones. Needs an owner or admin role (API keys qualify).
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Path parameters
+
+| Name | Type     | Required | Description     |
+| ---- | -------- | -------- | --------------- |
+| `id` | `string` | yes      | pattern `^vid_` |
+
+### Response 200
+
+| Field    | Type                                                    |
+| -------- | ------------------------------------------------------- |
+| `status` | `"queued"`                                              |
+| `stages` | `array<"transcribe" \| "generate_metadata" \| "embed">` |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `403` Forbidden
+- `404` Not found
+- `409` Conflict
+
+### Example
+
+```bash
+curl -X POST "$VIDCASTX_URL/api/v1/videos/vid_abc123/ai/rerun" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
 ## Create a playback token
 
 `POST` `/api/v1/videos/{id}/playback-token`

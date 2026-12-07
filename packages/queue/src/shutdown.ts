@@ -43,7 +43,7 @@ export async function drainWorker(worker: Pick<Worker, "close">, graceMs: number
  * Standard BullMQ shutdown pattern: https://docs.bullmq.io/guide/going-to-production
  */
 export function registerWorkerShutdown(
-  worker: Worker,
+  worker: Pick<Worker, "close" | "name">,
   { label = worker.name, graceMs = DEFAULT_GRACE_MS }: { label?: string; graceMs?: number } = {},
 ): void {
   let shuttingDown = false;

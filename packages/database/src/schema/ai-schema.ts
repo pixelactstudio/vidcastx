@@ -5,7 +5,14 @@ import { generateId } from "../utils/id";
 import { organization } from "./auth-schema";
 import { assets, videos } from "./video-schema";
 
-export const jobTypeEnum = pgEnum("ai_job_type", ["transcribe", "translate", "dub", "clean_mode", "generate_metadata"]);
+export const jobTypeEnum = pgEnum("ai_job_type", [
+  "transcribe",
+  "translate",
+  "dub",
+  "clean_mode",
+  "generate_metadata",
+  "embed",
+]);
 
 export const jobStatusEnum = pgEnum("ai_job_status", ["pending", "processing", "completed", "failed"]);
 

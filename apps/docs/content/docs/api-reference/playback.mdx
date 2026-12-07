@@ -231,6 +231,85 @@ curl "$VIDCASTX_URL/api/v1/playback/pb_abc123/preview.webm" \
   -L
 ```
 
+## Get a subtitle playlist
+
+`GET` `/api/v1/playback/{playbackId}/subtitles/{file}`
+
+The HLS subtitles rendition of a caption track (e.g. `en.m3u8`), pointing at its presigned WebVTT file.
+
+**Authentication.** None. Videos with a `signed` playback policy need a `token` query parameter (see [Create a playback token](/docs/api-reference/videos#create-a-playback-token)).
+
+### Path parameters
+
+| Name         | Type     | Required | Description                 |
+| ------------ | -------- | -------- | --------------------------- |
+| `playbackId` | `string` | yes      | pattern `^pb_[A-Za-z0-9]+$` |
+| `file`       | `string` | yes      |                             |
+
+### Query parameters
+
+| Name    | Type     | Required |
+| ------- | -------- | -------- |
+| `token` | `string` | no       |
+
+### Response 200
+
+Returns `text/plain`.
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `401` Unauthorized
+- `403` Forbidden
+- `404` Not found
+
+### Example
+
+```bash
+curl "$VIDCASTX_URL/api/v1/playback/pb_abc123/subtitles/<file>"
+```
+
+## Get a captions file
+
+`GET` `/api/v1/playback/{playbackId}/captions/{file}`
+
+Redirects to the WebVTT captions of the track (e.g. `en.vtt`).
+
+**Authentication.** None. Videos with a `signed` playback policy need a `token` query parameter (see [Create a playback token](/docs/api-reference/videos#create-a-playback-token)).
+
+### Path parameters
+
+| Name         | Type     | Required | Description                 |
+| ------------ | -------- | -------- | --------------------------- |
+| `playbackId` | `string` | yes      | pattern `^pb_[A-Za-z0-9]+$` |
+| `file`       | `string` | yes      |                             |
+
+### Query parameters
+
+| Name    | Type     | Required |
+| ------- | -------- | -------- |
+| `token` | `string` | no       |
+
+### Response 302
+
+Redirect to a presigned URL of the file
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `401` Unauthorized: Signed video and no token
+- `403` Forbidden: Invalid or expired token
+- `404` Not found: Unknown, trashed or not-ready video, or no captions in that language
+
+### Example
+
+```bash
+curl "$VIDCASTX_URL/api/v1/playback/pb_abc123/captions/<file>" \
+  -L
+```
+
 ## Get a rendition playlist
 
 `GET` `/api/v1/playback/{playbackId}/{rendition}`

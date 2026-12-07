@@ -37,6 +37,10 @@ export const assetTypeEnum = pgEnum("asset_type", [
   "subtitle_track",
   "storyboard",
   "source_file",
+  /** Small mono speech track the transcoder extracts for transcription. */
+  "audio",
+  /** WebVTT captions built from the transcript. */
+  "captions",
 ]);
 
 /**

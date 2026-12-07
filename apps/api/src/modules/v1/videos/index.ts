@@ -1,3 +1,5 @@
+import { videoInsights, videoTranscript } from "@server/ai/read";
+import { scheduleVideoAi } from "@server/ai/schedule";
 import { accessControl } from "@server/auth";
 import { operation } from "@server/openapi/operation";
 import { Elysia } from "elysia";
@@ -5,9 +7,11 @@ import { Elysia } from "elysia";
 import { signPlaybackToken } from "../playback/token";
 import { emitVideoEvent } from "./events";
 import {
+  AiRerunResponse,
   CreateVideoBody,
   CreateVideoResponse,
   ErrorResponse,
+  InsightsResponse,
   ListVideosQuery,
   MultipartAbortBody,
   MultipartCompleteBody,
@@ -20,6 +24,7 @@ import {
   PlaybackTokenBody,
   PlaybackTokenResponse,
   SuccessResponse,
+  TranscriptResponse,
   UpdateVideoBody,
   VideoIdParam,
   VideoListResponse,
@@ -28,6 +33,14 @@ import {
 import { presentVideo } from "./presenter";
 import { VideoService } from "./service";
 import { deleteVideoPermanently } from "./trash";
+
+/** Why an AI re-run was refused, as the client sees it. */
+const RERUN_REFUSALS = {
+  disabled: "AI is not configured on this server",
+  not_ready: "The video is not ready",
+  no_audio: "The video has no audio track",
+  running: "An AI run is already in progress",
+} as const;
 
 /** Default playback-token lifetime: one hour. */
 const DEFAULT_TOKEN_TTL_SECONDS = 60 * 60;
@@ -56,6 +69,56 @@ const videoItemController = new Elysia({
     detail: operation("Videos", "Get a video"),
     response: { 200: VideoResponse, 404: ErrorResponse },
   })
+
+  // AI outputs: run status, summary, chapters, captions
+  .get(
+    "/insights",
+    async function getVideoInsights({ video }) {
+      return videoInsights(video.id);
+    },
+    {
+      detail: operation("Videos", "Get a video's AI insights", {
+        description:
+          "Status of the AI run (transcript, captions, chapters, summary, search index) and what it produced. `status` is `disabled` when the server has no AI provider configured.",
+      }),
+      response: { 200: InsightsResponse, 404: ErrorResponse },
+    },
+  )
+
+  // Full transcript with timed segments
+  .get(
+    "/transcript",
+    async function getVideoTranscript({ video, status }) {
+      const transcript = await videoTranscript(video.id);
+      if (!transcript) return status(404, { error: "Transcript not found" });
+      return transcript;
+    },
+    {
+      detail: operation("Videos", "Get a video's transcript", {
+        description: "The speech-to-text transcript, with segment start and end times in seconds.",
+      }),
+      response: { 200: TranscriptResponse, 404: ErrorResponse },
+    },
+  )
+
+  // Re-run the AI pipeline (replaces the previous outputs)
+  .post(
+    "/ai/rerun",
+    async function rerunVideoAi({ video, status }) {
+      const result = await scheduleVideoAi(video.id);
+      if (result.ok) return { status: "queued" as const, stages: result.stages };
+      if (result.reason === "not_found") return status(404, { error: "Video not found" });
+      return status(409, { error: RERUN_REFUSALS[result.reason] });
+    },
+    {
+      detail: operation("Videos", "Re-run AI processing", {
+        description:
+          "Queues the transcript, captions, chapters, summary and search index again, replacing the previous ones. Needs an owner or admin role (API keys qualify).",
+      }),
+      requireManager: true,
+      response: { 200: AiRerunResponse, 403: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse },
+    },
+  )
 
   // Update metadata
   .patch(

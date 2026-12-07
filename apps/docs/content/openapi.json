@@ -18,6 +18,10 @@
       "description": "Organise videos into folders and browse the library."
     },
     {
+      "name": "Search",
+      "description": "Find moments across the library by meaning or by text."
+    },
+    {
       "name": "Playback",
       "description": "Public playback: metadata, HLS playlists, poster, preview and view counting."
     },
@@ -963,6 +967,347 @@
           }
         },
         "operationId": "deleteApiV1VideosById"
+      }
+    },
+    "/api/v1/videos/{id}/insights": {
+      "get": {
+        "tags": ["Videos"],
+        "summary": "Get a video's AI insights",
+        "description": "Status of the AI run (transcript, captions, chapters, summary, search index) and what it produced. `status` is `disabled` when the server has no AI provider configured.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["status", "stages", "transcript", "summary", "chapters", "captions"],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": ["disabled", "none", "pending", "processing", "completed", "failed"]
+                    },
+                    "stages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["stage", "status", "tokensUsed"],
+                        "properties": {
+                          "stage": {
+                            "type": "string",
+                            "enum": ["transcribe", "generate_metadata", "embed"]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": ["pending", "processing", "completed", "failed"]
+                          },
+                          "tokensUsed": {
+                            "nullable": true,
+                            "type": ["number", "null"]
+                          }
+                        }
+                      }
+                    },
+                    "transcript": {
+                      "nullable": true,
+                      "type": ["object", "null"],
+                      "required": ["language"],
+                      "properties": {
+                        "language": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "summary": {
+                      "nullable": true,
+                      "type": ["object", "null"],
+                      "required": ["short", "text", "keyPoints", "topics"],
+                      "properties": {
+                        "short": {
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        },
+                        "keyPoints": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "topics": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "chapters": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["start", "end", "title"],
+                        "properties": {
+                          "start": {
+                            "type": "number"
+                          },
+                          "end": {
+                            "nullable": true,
+                            "type": ["number", "null"]
+                          },
+                          "title": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "captions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["language", "label", "url"],
+                        "properties": {
+                          "language": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "url": {
+                            "description": "Presigned WebVTT URL",
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1VideosByIdInsights"
+      }
+    },
+    "/api/v1/videos/{id}/transcript": {
+      "get": {
+        "tags": ["Videos"],
+        "summary": "Get a video's transcript",
+        "description": "The speech-to-text transcript, with segment start and end times in seconds.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["language", "text", "segments"],
+                  "properties": {
+                    "language": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "segments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["start", "end", "text"],
+                        "properties": {
+                          "start": {
+                            "description": "Seconds from the start",
+                            "type": "number"
+                          },
+                          "end": {
+                            "description": "Seconds from the start",
+                            "type": "number"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1VideosByIdTranscript"
+      }
+    },
+    "/api/v1/videos/{id}/ai/rerun": {
+      "post": {
+        "tags": ["Videos"],
+        "summary": "Re-run AI processing",
+        "description": "Queues the transcript, captions, chapters, summary and search index again, replacing the previous ones. Needs an owner or admin role (API keys qualify).",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["status", "stages"],
+                  "properties": {
+                    "status": {
+                      "const": "queued",
+                      "type": "string"
+                    },
+                    "stages": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": ["transcribe", "generate_metadata", "embed"]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1VideosByIdAiRerun"
       }
     },
     "/api/v1/videos/{id}/playback-token": {
@@ -3377,6 +3722,152 @@
         "operationId": "getApiV1PlaybackByPlaybackIdPreview.webm"
       }
     },
+    "/api/v1/playback/{playbackId}/subtitles/{file}": {
+      "get": {
+        "tags": ["Playback"],
+        "summary": "Get a subtitle playlist",
+        "description": "The HLS subtitles rendition of a caption track (e.g. `en.m3u8`), pointing at its presigned WebVTT file.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "playbackId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^pb_[A-Za-z0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "file",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1PlaybackByPlaybackIdSubtitlesByFile"
+      }
+    },
+    "/api/v1/playback/{playbackId}/captions/{file}": {
+      "get": {
+        "tags": ["Playback"],
+        "summary": "Get a captions file",
+        "description": "Redirects to the WebVTT captions of the track (e.g. `en.vtt`).",
+        "security": [],
+        "responses": {
+          "302": {
+            "description": "Redirect to a presigned URL of the file"
+          },
+          "401": {
+            "description": "Signed video and no token"
+          },
+          "403": {
+            "description": "Invalid or expired token"
+          },
+          "404": {
+            "description": "Unknown, trashed or not-ready video, or no captions in that language"
+          }
+        },
+        "parameters": [
+          {
+            "name": "playbackId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^pb_[A-Za-z0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "file",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "operationId": "getApiV1PlaybackByPlaybackIdCaptionsByFile"
+      }
+    },
     "/api/v1/playback/{playbackId}/{rendition}": {
       "get": {
         "tags": ["Playback"],
@@ -3471,6 +3962,153 @@
           }
         },
         "operationId": "getApiV1PlaybackByPlaybackIdByRendition"
+      }
+    },
+    "/api/v1/search": {
+      "get": {
+        "tags": ["Search"],
+        "summary": "Search the library",
+        "description": "Finds moments in the organization's videos (trash excluded). With embeddings configured, results are transcript passages ranked by meaning, each with the second to jump to; otherwise titles and transcripts are matched as text.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "maxLength": 500,
+              "description": "What to look for",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 10,
+              "anyOf": [
+                {
+                  "format": "numeric",
+                  "default": 0,
+                  "type": "string"
+                },
+                {
+                  "minimum": 1,
+                  "maximum": 50,
+                  "default": 10,
+                  "type": "number"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["mode", "results"],
+                  "properties": {
+                    "mode": {
+                      "type": "string",
+                      "enum": ["semantic", "text"]
+                    },
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "videoId",
+                          "title",
+                          "playbackId",
+                          "startSeconds",
+                          "endSeconds",
+                          "snippet",
+                          "score"
+                        ],
+                        "properties": {
+                          "videoId": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "playbackId": {
+                            "type": "string"
+                          },
+                          "startSeconds": {
+                            "description": "Where the match starts; seek the player here",
+                            "type": "number"
+                          },
+                          "endSeconds": {
+                            "nullable": true,
+                            "type": ["number", "null"]
+                          },
+                          "snippet": {
+                            "nullable": true,
+                            "description": "The matching transcript text; null for a title match",
+                            "type": ["string", "null"]
+                          },
+                          "score": {
+                            "nullable": true,
+                            "description": "Cosine similarity, semantic mode only",
+                            "type": ["number", "null"]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1Search"
       }
     },
     "/api/v1/api-keys": {

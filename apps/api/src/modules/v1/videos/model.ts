@@ -157,3 +157,62 @@ export const MultipartPartsResponse = t.Array(
     Size: t.Optional(t.Number()),
   }),
 );
+
+const AiStageStatus = t.Union([
+  t.Literal("pending"),
+  t.Literal("processing"),
+  t.Literal("completed"),
+  t.Literal("failed"),
+]);
+
+const TranscriptSegmentSchema = t.Object({
+  start: t.Number({ description: "Seconds from the start" }),
+  end: t.Number({ description: "Seconds from the start" }),
+  text: t.String(),
+});
+
+// AI outputs for the studio. Error logs and storage keys never leave the API.
+export const InsightsResponse = t.Object({
+  status: t.Union(
+    [
+      t.Literal("disabled"),
+      t.Literal("none"),
+      t.Literal("pending"),
+      t.Literal("processing"),
+      t.Literal("completed"),
+      t.Literal("failed"),
+    ],
+    { description: "`disabled` when no AI provider is configured; `none` when no run has been planned yet" },
+  ),
+  stages: t.Array(
+    t.Object({
+      stage: t.Union([t.Literal("transcribe"), t.Literal("generate_metadata"), t.Literal("embed")]),
+      status: AiStageStatus,
+      tokensUsed: t.Nullable(t.Number()),
+    }),
+  ),
+  transcript: t.Nullable(t.Object({ language: t.String() })),
+  summary: t.Nullable(
+    t.Object({
+      short: t.String(),
+      text: t.String(),
+      keyPoints: t.Array(t.String()),
+      topics: t.Array(t.String()),
+    }),
+  ),
+  chapters: t.Array(t.Object({ start: t.Number(), end: t.Nullable(t.Number()), title: t.String() })),
+  captions: t.Array(
+    t.Object({ language: t.String(), label: t.String(), url: t.String({ description: "Presigned WebVTT URL" }) }),
+  ),
+});
+
+export const TranscriptResponse = t.Object({
+  language: t.String(),
+  text: t.String(),
+  segments: t.Array(TranscriptSegmentSchema),
+});
+
+export const AiRerunResponse = t.Object({
+  status: t.Literal("queued"),
+  stages: t.Array(t.Union([t.Literal("transcribe"), t.Literal("generate_metadata"), t.Literal("embed")])),
+});
