@@ -25,12 +25,12 @@
 
 ## What goes
 
-- [ ] Tables + schema files: live (`channel`, `stream`), distribution (`integration`, `distribution_log`), billing (6), analytics (11). Dropped in one migration.
+- [x] Tables + schema files: live (`channel`, `stream`), distribution (`integration`, `distribution_log`), billing (6), analytics (11). Dropped in one migration.
 - [x] All current `apps/app` routes and features (rebuilt in Phase 4)
-- [ ] API `users` stub module
-- [ ] Unused queue names (`VIDEO_THUMBNAIL`, `AI_METADATA`, `NOTIFICATIONS`, `transciptionQueue`)
-- [ ] API env importing the transcoder env (`HW_ENCODER`, `TRANSCODER_ID` in the API)
-- [ ] Stale `.env.example` entries (`NEXT_PUBLIC_*`, `packages/analytics`, `packages/seo`)
+- [x] API `users` stub module
+- [x] Unused queue names (`VIDEO_THUMBNAIL`, `AI_METADATA`, `NOTIFICATIONS`, `transciptionQueue`)
+- [x] API env importing the transcoder env (`HW_ENCODER`, `TRANSCODER_ID` in the API)
+- [x] Stale `.env.example` entries (`NEXT_PUBLIC_*`, `packages/analytics`, `packages/seo`)
 - [ ] PR #69 (libav), after porting its good parts; 12 merged remote branches; local `feat/dashboard`
 
 ## What's new
