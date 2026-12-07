@@ -18,6 +18,7 @@ import { Route as AuthenticatedCreateOrganizationRouteImport } from './routes/_a
 import { Route as GuestForgotPasswordRouteImport } from './routes/_guest/forgot-password'
 import { Route as GuestSignInRouteImport } from './routes/_guest/sign-in'
 import { Route as GuestSignUpRouteImport } from './routes/_guest/sign-up'
+import { Route as AcceptInvitationInvitationIdRouteImport } from './routes/accept-invitation.$invitationId'
 import { Route as EmbedPlaybackIdRouteImport } from './routes/embed.$playbackId'
 import { Route as VPlaybackIdRouteImport } from './routes/v.$playbackId'
 import { Route as AuthenticatedAppLibraryRouteImport } from './routes/_authenticated/_app/library'
@@ -71,6 +72,12 @@ const GuestSignUpRoute = GuestSignUpRouteImport.update({
   path: '/sign-up',
   getParentRoute: () => GuestRoute,
 } as any)
+const AcceptInvitationInvitationIdRoute =
+  AcceptInvitationInvitationIdRouteImport.update({
+    id: '/accept-invitation/$invitationId',
+    path: '/accept-invitation/$invitationId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const EmbedPlaybackIdRoute = EmbedPlaybackIdRouteImport.update({
   id: '/embed/$playbackId',
   path: '/embed/$playbackId',
@@ -127,6 +134,7 @@ export interface FileRoutesByFullPath {
   '/forgot-password': typeof GuestForgotPasswordRoute
   '/sign-in': typeof GuestSignInRoute
   '/sign-up': typeof GuestSignUpRoute
+  '/accept-invitation/$invitationId': typeof AcceptInvitationInvitationIdRoute
   '/embed/$playbackId': typeof EmbedPlaybackIdRoute
   '/v/$playbackId': typeof VPlaybackIdRoute
   '/library': typeof AuthenticatedAppLibraryRoute
@@ -144,6 +152,7 @@ export interface FileRoutesByTo {
   '/forgot-password': typeof GuestForgotPasswordRoute
   '/sign-in': typeof GuestSignInRoute
   '/sign-up': typeof GuestSignUpRoute
+  '/accept-invitation/$invitationId': typeof AcceptInvitationInvitationIdRoute
   '/embed/$playbackId': typeof EmbedPlaybackIdRoute
   '/v/$playbackId': typeof VPlaybackIdRoute
   '/library': typeof AuthenticatedAppLibraryRoute
@@ -165,6 +174,7 @@ export interface FileRoutesById {
   '/_guest/forgot-password': typeof GuestForgotPasswordRoute
   '/_guest/sign-in': typeof GuestSignInRoute
   '/_guest/sign-up': typeof GuestSignUpRoute
+  '/accept-invitation/$invitationId': typeof AcceptInvitationInvitationIdRoute
   '/embed/$playbackId': typeof EmbedPlaybackIdRoute
   '/v/$playbackId': typeof VPlaybackIdRoute
   '/_authenticated/_app/library': typeof AuthenticatedAppLibraryRoute
@@ -184,6 +194,7 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/sign-in'
     | '/sign-up'
+    | '/accept-invitation/$invitationId'
     | '/embed/$playbackId'
     | '/v/$playbackId'
     | '/library'
@@ -201,6 +212,7 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/sign-in'
     | '/sign-up'
+    | '/accept-invitation/$invitationId'
     | '/embed/$playbackId'
     | '/v/$playbackId'
     | '/library'
@@ -221,6 +233,7 @@ export interface FileRouteTypes {
     | '/_guest/forgot-password'
     | '/_guest/sign-in'
     | '/_guest/sign-up'
+    | '/accept-invitation/$invitationId'
     | '/embed/$playbackId'
     | '/v/$playbackId'
     | '/_authenticated/_app/library'
@@ -237,6 +250,7 @@ export interface RootRouteChildren {
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   GuestRoute: typeof GuestRouteWithChildren
   ResetPasswordRoute: typeof ResetPasswordRoute
+  AcceptInvitationInvitationIdRoute: typeof AcceptInvitationInvitationIdRoute
   EmbedPlaybackIdRoute: typeof EmbedPlaybackIdRoute
   VPlaybackIdRoute: typeof VPlaybackIdRoute
 }
@@ -305,6 +319,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/sign-up'
       preLoaderRoute: typeof GuestSignUpRouteImport
       parentRoute: typeof GuestRoute
+    }
+    '/accept-invitation/$invitationId': {
+      id: '/accept-invitation/$invitationId'
+      path: '/accept-invitation/$invitationId'
+      fullPath: '/accept-invitation/$invitationId'
+      preLoaderRoute: typeof AcceptInvitationInvitationIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/embed/$playbackId': {
       id: '/embed/$playbackId'
@@ -430,6 +451,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   GuestRoute: GuestRouteWithChildren,
   ResetPasswordRoute: ResetPasswordRoute,
+  AcceptInvitationInvitationIdRoute: AcceptInvitationInvitationIdRoute,
   EmbedPlaybackIdRoute: EmbedPlaybackIdRoute,
   VPlaybackIdRoute: VPlaybackIdRoute,
 }
