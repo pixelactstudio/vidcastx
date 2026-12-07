@@ -28,7 +28,6 @@
     "@tanstack/react-router-devtools": "^1.167.2",
     "@tanstack/react-router-ssr-query": "^1.167.3",
     "@tanstack/react-start": "~1.168.60",
-    "@tanstack/react-store": "^0.9.3",
     "@tanstack/router-plugin": "^1.167.9",
     "@uppy/aws-s3": "^5.1.0",
     "@uppy/core": "^5.2.0",
