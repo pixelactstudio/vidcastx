@@ -1,0 +1,64 @@
+# ─── Self-host system test ────────────────────────────
+# Builds the production images, starts docker-compose.prod.yml and drives it end to end
+# (sign up, upload, transcode, play, webhook, search, delete): apps/api/system/system.test.ts.
+# It is slow (image builds + a real transcode), so it runs on PRs to main and on demand,
+# not on every push, and it is not part of the required "CI" check.
+name: System test
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: system-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  TURBO_TELEMETRY_DISABLED: 1
+  DO_NOT_TRACK: 1
+  COMPOSE: docker compose -f docker-compose.prod.yml -f apps/api/system/docker-compose.system.yml -p vidcastx-system --env-file prod.env
+
+jobs:
+  self-host:
+    name: Self-host stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+
+      - name: Write the stack configuration
+        run: |
+          secret() { openssl rand -hex "$1"; }
+          cat > prod.env <<EOF
+          APP_URL=http://localhost:4000
+          API_PUBLIC_URL=http://localhost:4001
+          S3_PUBLIC_ENDPOINT=http://localhost:9000
+          POSTGRES_PASSWORD=$(secret 16)
+          REDIS_PASSWORD=$(secret 16)
+          MINIO_ROOT_PASSWORD=$(secret 16)
+          BETTER_AUTH_SECRET=$(secret 32)
+          JWT_SECRET=$(secret 32)
+          PLAYBACK_SIGNING_SECRET=$(secret 32)
+          TRANSCODER_SECRET=$(secret 32)
+          EMAIL_VERIFICATION_REQUIRED=false
+          WEBHOOKS_ALLOW_PRIVATE_URLS=true
+          EOF
+
+      - name: Build the images and start the stack
+        run: $COMPOSE up -d --build --wait --wait-timeout 300
+
+      - name: Run the system test
+        run: pnpm test:system
+
+      - name: Show service logs
+        if: failure()
+        run: $COMPOSE logs --no-color --tail 200
+
+      - name: Stop the stack
+        if: always()
+        run: $COMPOSE down -v
