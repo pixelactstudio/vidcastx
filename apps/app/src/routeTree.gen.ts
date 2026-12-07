@@ -16,6 +16,8 @@ import { Route as AuthenticatedAppRouteImport } from './routes/_authenticated/_a
 import { Route as AuthenticatedCreateOrganizationRouteImport } from './routes/_authenticated/create-organization'
 import { Route as GuestSignInRouteImport } from './routes/_guest/sign-in'
 import { Route as GuestSignUpRouteImport } from './routes/_guest/sign-up'
+import { Route as EmbedPlaybackIdRouteImport } from './routes/embed.$playbackId'
+import { Route as VPlaybackIdRouteImport } from './routes/v.$playbackId'
 import { Route as AuthenticatedAppLibraryRouteImport } from './routes/_authenticated/_app/library'
 import { Route as AuthenticatedAppMembersRouteImport } from './routes/_authenticated/_app/members'
 import { Route as AuthenticatedAppSearchRouteImport } from './routes/_authenticated/_app/search'
@@ -56,6 +58,16 @@ const GuestSignUpRoute = GuestSignUpRouteImport.update({
   id: '/sign-up',
   path: '/sign-up',
   getParentRoute: () => GuestRoute,
+} as any)
+const EmbedPlaybackIdRoute = EmbedPlaybackIdRouteImport.update({
+  id: '/embed/$playbackId',
+  path: '/embed/$playbackId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VPlaybackIdRoute = VPlaybackIdRouteImport.update({
+  id: '/v/$playbackId',
+  path: '/v/$playbackId',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAppLibraryRoute = AuthenticatedAppLibraryRouteImport.update({
   id: '/library',
@@ -101,6 +113,8 @@ export interface FileRoutesByFullPath {
   '/create-organization': typeof AuthenticatedCreateOrganizationRoute
   '/sign-in': typeof GuestSignInRoute
   '/sign-up': typeof GuestSignUpRoute
+  '/embed/$playbackId': typeof EmbedPlaybackIdRoute
+  '/v/$playbackId': typeof VPlaybackIdRoute
   '/library': typeof AuthenticatedAppLibraryRoute
   '/members': typeof AuthenticatedAppMembersRoute
   '/search': typeof AuthenticatedAppSearchRoute
@@ -114,6 +128,8 @@ export interface FileRoutesByTo {
   '/create-organization': typeof AuthenticatedCreateOrganizationRoute
   '/sign-in': typeof GuestSignInRoute
   '/sign-up': typeof GuestSignUpRoute
+  '/embed/$playbackId': typeof EmbedPlaybackIdRoute
+  '/v/$playbackId': typeof VPlaybackIdRoute
   '/library': typeof AuthenticatedAppLibraryRoute
   '/members': typeof AuthenticatedAppMembersRoute
   '/search': typeof AuthenticatedAppSearchRoute
@@ -131,6 +147,8 @@ export interface FileRoutesById {
   '/_authenticated/create-organization': typeof AuthenticatedCreateOrganizationRoute
   '/_guest/sign-in': typeof GuestSignInRoute
   '/_guest/sign-up': typeof GuestSignUpRoute
+  '/embed/$playbackId': typeof EmbedPlaybackIdRoute
+  '/v/$playbackId': typeof VPlaybackIdRoute
   '/_authenticated/_app/library': typeof AuthenticatedAppLibraryRoute
   '/_authenticated/_app/members': typeof AuthenticatedAppMembersRoute
   '/_authenticated/_app/search': typeof AuthenticatedAppSearchRoute
@@ -146,6 +164,8 @@ export interface FileRouteTypes {
     | '/create-organization'
     | '/sign-in'
     | '/sign-up'
+    | '/embed/$playbackId'
+    | '/v/$playbackId'
     | '/library'
     | '/members'
     | '/search'
@@ -159,6 +179,8 @@ export interface FileRouteTypes {
     | '/create-organization'
     | '/sign-in'
     | '/sign-up'
+    | '/embed/$playbackId'
+    | '/v/$playbackId'
     | '/library'
     | '/members'
     | '/search'
@@ -175,6 +197,8 @@ export interface FileRouteTypes {
     | '/_authenticated/create-organization'
     | '/_guest/sign-in'
     | '/_guest/sign-up'
+    | '/embed/$playbackId'
+    | '/v/$playbackId'
     | '/_authenticated/_app/library'
     | '/_authenticated/_app/members'
     | '/_authenticated/_app/search'
@@ -188,6 +212,8 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   GuestRoute: typeof GuestRouteWithChildren
+  EmbedPlaybackIdRoute: typeof EmbedPlaybackIdRoute
+  VPlaybackIdRoute: typeof VPlaybackIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -240,6 +266,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/sign-up'
       preLoaderRoute: typeof GuestSignUpRouteImport
       parentRoute: typeof GuestRoute
+    }
+    '/embed/$playbackId': {
+      id: '/embed/$playbackId'
+      path: '/embed/$playbackId'
+      fullPath: '/embed/$playbackId'
+      preLoaderRoute: typeof EmbedPlaybackIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/v/$playbackId': {
+      id: '/v/$playbackId'
+      path: '/v/$playbackId'
+      fullPath: '/v/$playbackId'
+      preLoaderRoute: typeof VPlaybackIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_authenticated/_app/library': {
       id: '/_authenticated/_app/library'
@@ -348,6 +388,8 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   GuestRoute: GuestRouteWithChildren,
+  EmbedPlaybackIdRoute: EmbedPlaybackIdRoute,
+  VPlaybackIdRoute: VPlaybackIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
