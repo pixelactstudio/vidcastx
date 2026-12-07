@@ -1532,7 +1532,7 @@
       "delete": {
         "tags": ["Videos"],
         "summary": "Permanently delete a video",
-        "description": "Removes the video and every stored file. Cannot be undone. Needs an owner or admin role (API keys qualify).",
+        "description": "Removes the video and every stored file. Cannot be undone. Needs an owner or admin role (API keys qualify); anyone may discard their own draft, an upload they started and never finished.",
         "security": [
           {
             "apiKey": []
