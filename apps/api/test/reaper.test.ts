@@ -1,3 +1,4 @@
+import { env } from "@server/env";
 import { dispatchQueuedVideos } from "@server/modules/internal/dispatcher";
 import { planStaleVideo, reapStaleVideos } from "@server/modules/internal/reaper";
 import { beforeEach, describe, expect, it } from "bun:test";
@@ -6,7 +7,7 @@ import { eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { videos } from "@vidcastx/database/schema/video-schema";
 
-import { useTestApp } from "./helpers/app";
+import { api, useTestApp } from "./helpers/app";
 import { createOrganization, createSession } from "./helpers/auth";
 import { insertVideo as insertFixtureVideo } from "./helpers/fixtures";
 
@@ -132,5 +133,25 @@ describe("reapStaleVideos", () => {
     // The stale video is the oldest in the line, so it goes first and the other waits its turn.
     expect(dispatched).toEqual([stuck.id]);
     expect((await load(waiting.id)).status).toBe("queued");
+  });
+
+  it("keeps a long transcode alive as long as the worker reports in", async () => {
+    const org = await createOrganization();
+    const running = await insertVideo(org, { status: "processing", updatedAt: minutesBefore(90) });
+    const { data } = await api.internal.token.post({
+      clientId: "worker-transcoder",
+      clientSecret: env.TRANSCODER_SECRET,
+    });
+    if (!data) throw new Error("failed to obtain test token");
+
+    const { status } = await api.internal
+      .videos({ id: running.id })
+      .status.patch({ status: "processing" }, { headers: { authorization: `Bearer ${data.access_token}` } });
+    expect(status).toBe(200);
+
+    const result = await reapStaleVideos(config);
+
+    expect(result).toEqual({ requeued: 0, failed: 0 });
+    expect((await load(running.id)).status).toBe("processing");
   });
 });

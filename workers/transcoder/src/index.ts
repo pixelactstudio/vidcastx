@@ -24,6 +24,7 @@ import {
   thumbnailOffsetSeconds,
 } from "./ffmpeg";
 import { startHealthServer } from "./health";
+import { startHeartbeat } from "./heartbeat";
 import { downloadProgress, transcodeProgress, uploadProgress } from "./progress";
 
 console.log("Native HLS Transcoder Worker Started. Listening for jobs...");
@@ -38,9 +39,12 @@ const transcoderWorker = new Worker<TranscodeJobData>(
     const jobWorkspace = path.join(os.tmpdir(), `vidcastx-transcode-${videoId}`);
     const inputPath = path.join(jobWorkspace, "source-video.mp4");
     const outputDir = path.join(jobWorkspace, "output_hls");
+    let stopHeartbeat: (() => void) | undefined;
 
     try {
       await notifyApiStatus(videoId, "processing");
+      // A long transcode must keep touching the video, or the API's reaper re-queues it as abandoned.
+      stopHeartbeat = startHeartbeat(() => notifyApiStatus(videoId, "processing"));
       // Prepare local directories
       await fsp.mkdir(jobWorkspace, { recursive: true });
       await fsp.mkdir(outputDir, { recursive: true });
@@ -140,6 +144,7 @@ const transcoderWorker = new Worker<TranscodeJobData>(
 
       throw error;
     } finally {
+      stopHeartbeat?.();
       await fsp.rm(jobWorkspace, { recursive: true, force: true }).catch((error: unknown) => {
         console.error(`[Job ${job.id}] Cleanup failed:`, error);
       });
