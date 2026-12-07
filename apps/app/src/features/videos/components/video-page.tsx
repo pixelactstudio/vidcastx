@@ -1,0 +1,171 @@
+import { useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "@tanstack/react-router";
+
+import { Badge } from "@vidcastx/ui/components/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
+import { Skeleton } from "@vidcastx/ui/components/skeleton";
+
+import type { VideoPlayerHandle } from "#app/features/player";
+import type { VideoDetail } from "#app/features/videos/types";
+import { ErrorState } from "#app/components/error-state";
+import { PageHeader } from "#app/components/page-header";
+import { useActiveOrg, useCanManage } from "#app/features/organizations";
+import { insightsQueryOptions, videoQueryOptions } from "#app/features/videos/api/video-queries";
+import { AiStatusCard } from "#app/features/videos/components/ai-status-card";
+import { InsightsTabs } from "#app/features/videos/components/insights-tabs";
+import { ShareCard } from "#app/features/videos/components/share-card";
+import { TrashVideoButton } from "#app/features/videos/components/trash-video-button";
+import { BackToLibrary, TrashedBanner } from "#app/features/videos/components/trashed-banner";
+import { VideoDetailsForm } from "#app/features/videos/components/video-details-form";
+import { VideoPlayerPanel } from "#app/features/videos/components/video-player-panel";
+import { VideoStatusBadge } from "#app/features/videos/components/video-status-badge";
+import { ApiError } from "#app/lib/api-error";
+import { formatDate, formatDuration, formatViews } from "#app/lib/format";
+
+function PageSkeleton() {
+  return (
+    <div className="flex flex-col gap-4">
+      <Skeleton className="h-6 w-64" />
+      <Skeleton className="aspect-video w-full max-w-3xl" />
+      <Skeleton className="h-32 w-full max-w-3xl" />
+    </div>
+  );
+}
+
+/** Refreshes the AI outputs once processing finishes and the AI run can start. */
+function useRefreshInsightsWhenReady(orgId: string, video: VideoDetail | undefined) {
+  const queryClient = useQueryClient();
+  const previous = useRef<string | undefined>(undefined);
+  const status = video?.status;
+
+  useEffect(() => {
+    if (video && previous.current !== undefined && previous.current !== status && status === "ready") {
+      void queryClient.invalidateQueries({ queryKey: insightsQueryOptions(orgId, video.id).queryKey });
+    }
+    previous.current = status;
+  }, [orgId, queryClient, status, video]);
+}
+
+function VideoMeta({ video }: { video: VideoDetail }) {
+  return (
+    <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+      <VideoStatusBadge status={video.status} />
+      <Badge variant="outline">{video.visibility}</Badge>
+      <span>{formatViews(video.views)}</span>
+      {video.duration === null ? null : <span>{formatDuration(video.duration)}</span>}
+      {video.resolution ? <span>{video.resolution}</span> : null}
+      <span>Uploaded {formatDate(video.createdAt)}</span>
+    </div>
+  );
+}
+
+export function VideoPage({ videoId }: { videoId: string }) {
+  const { id: orgId } = useActiveOrg();
+  const canManage = useCanManage();
+  const router = useRouter();
+  const playerHandle = useRef<VideoPlayerHandle>(null);
+  const [currentTime, setCurrentTime] = useState(0);
+
+  const video = useQuery(videoQueryOptions(orgId, videoId));
+  const ready = video.data?.status === "ready" && !video.data.deletedAt;
+  const insights = useQuery({ ...insightsQueryOptions(orgId, videoId), enabled: ready });
+  useRefreshInsightsWhenReady(orgId, video.data);
+
+  if (video.isPending) return <PageSkeleton />;
+  if (video.isError) {
+    const notFound = video.error instanceof ApiError && video.error.status === 404;
+    return (
+      <>
+        <BackToLibrary folderId={null} />
+        <ErrorState
+          title={notFound ? "Video not found" : "Could not load the video"}
+          error={video.error}
+          onRetry={
+            notFound
+              ? undefined
+              : () => {
+                  void video.refetch();
+                }
+          }
+        />
+      </>
+    );
+  }
+
+  const data = video.data;
+  const seek = (seconds: number) => {
+    playerHandle.current?.seekTo(seconds);
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <BackToLibrary folderId={data.folderId} />
+      <PageHeader title={data.title} />
+      {data.deletedAt ? <TrashedBanner videoId={data.id} title={data.title} canManage={canManage} /> : null}
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-4">
+          {data.deletedAt ? null : (
+            <VideoPlayerPanel
+              video={data}
+              handle={playerHandle}
+              onTimeUpdate={(seconds) => {
+                setCurrentTime(Math.floor(seconds));
+              }}
+            />
+          )}
+          <VideoMeta video={data} />
+          <Card>
+            <CardHeader>
+              <CardTitle>Details</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <VideoDetailsForm key={data.id} video={data} />
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-4">
+          <Card>
+            <CardContent>
+              <InsightsTabs
+                videoId={data.id}
+                ready={ready}
+                insights={insights}
+                currentTime={currentTime}
+                onSeek={seek}
+              />
+            </CardContent>
+          </Card>
+
+          {ready && insights.data ? (
+            <AiStatusCard videoId={data.id} videoStatus={data.status} insights={insights.data} canManage={canManage} />
+          ) : null}
+          <ShareCard video={data} />
+
+          {data.deletedAt ? null : (
+            <Card>
+              <CardHeader>
+                <CardTitle>Trash</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-2">
+                {canManage ? (
+                  <TrashVideoButton
+                    videoId={data.id}
+                    title={data.title}
+                    onTrashed={() => {
+                      router.history.push("/library");
+                    }}
+                  />
+                ) : (
+                  <p className="text-muted-foreground text-xs">Only owners and admins can move videos to the trash.</p>
+                )}
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
