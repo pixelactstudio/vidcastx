@@ -1,0 +1,2 @@
+# No preload: the system test talks to a running stack and needs no test database.
+[test]

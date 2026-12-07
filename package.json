@@ -10,6 +10,7 @@
     "dev:docs": "turbo watch dev -F docs...",
     "start": "turbo start",
     "test": "turbo run test",
+    "test:system": "turbo run test:system",
     "lint": "turbo run lint --continue -- --cache --cache-location .cache/.eslintcache",
     "lint:fix": "turbo run lint --continue -- --fix --cache --cache-location .cache/.eslintcache",
     "lint:ws": "pnpm dlx sherif@latest",
