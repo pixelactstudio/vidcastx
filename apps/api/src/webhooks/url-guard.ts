@@ -24,8 +24,9 @@ for (const [network, prefix] of [
   blocked.addSubnet(network, prefix, "ipv4");
 }
 for (const [network, prefix] of [
-  ["::", 128], // unspecified
-  ["::1", 128],
+  ["::", 96], // unspecified, loopback and the deprecated IPv4-compatible range
+  ["64:ff9b::", 96], // NAT64: translates to any IPv4 address, private ones included
+  ["2002::", 16], // 6to4: embeds any IPv4 address, private ones included
   ["fc00::", 7], // unique local
   ["fe80::", 10], // link-local
   ["ff00::", 8], // multicast
