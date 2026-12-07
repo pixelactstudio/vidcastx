@@ -20,7 +20,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: "Library", icon: Library, to: "/library" },
       { label: "Trash", icon: Trash2, to: "/trash" },
-      { label: "Search", icon: Search, to: null },
+      { label: "Search", icon: Search, to: "/search" },
     ],
   },
   {
