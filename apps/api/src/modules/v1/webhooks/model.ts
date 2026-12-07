@@ -24,7 +24,12 @@ export const CreateWebhookBody = t.Object({
   description: t.Optional(t.Nullable(t.String({ maxLength: 500 }))),
   enabled: t.Optional(t.Boolean()),
   /** Omit or leave empty to receive every event. */
-  events: t.Optional(t.Array(EventType, { uniqueItems: true })),
+  events: t.Optional(
+    t.Array(EventType, {
+      uniqueItems: true,
+      description: "Event types to receive. Empty or omitted means every event.",
+    }),
+  ),
 });
 
 export const UpdateWebhookBody = t.Partial(CreateWebhookBody);

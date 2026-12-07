@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import type { OpenApiDocument } from "@server/openapi/document";
 import { app } from "@server/app";
 import { buildOpenApiDocument } from "@server/openapi/document";
@@ -89,5 +90,12 @@ describe("OpenAPI document", () => {
   it("lists every tag with a description", () => {
     expect(doc.tags?.map((tag) => tag.name)).toEqual(API_TAGS.map((tag) => tag.name));
     for (const tag of doc.tags ?? []) expect(tag.description).toBeTruthy();
+  });
+
+  it("matches the spec committed to the docs (run `pnpm --filter api openapi:export` after changing a route)", async () => {
+    const committed: unknown = JSON.parse(
+      await readFile(new URL("../../docs/content/openapi.json", import.meta.url), "utf8"),
+    );
+    expect(committed).toEqual(JSON.parse(JSON.stringify(doc)));
   });
 });

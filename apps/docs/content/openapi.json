@@ -3297,8 +3297,22 @@
       "get": {
         "tags": ["Playback"],
         "summary": "Get the poster image",
-        "description": "Redirects (302) to the thumbnail.",
+        "description": "Redirects to the thumbnail.",
         "security": [],
+        "responses": {
+          "302": {
+            "description": "Redirect to a presigned URL of the file"
+          },
+          "401": {
+            "description": "Signed video and no token"
+          },
+          "403": {
+            "description": "Invalid or expired token"
+          },
+          "404": {
+            "description": "Unknown, trashed or not-ready video, or the file does not exist"
+          }
+        },
         "parameters": [
           {
             "name": "playbackId",
@@ -3325,8 +3339,22 @@
       "get": {
         "tags": ["Playback"],
         "summary": "Get the hover preview",
-        "description": "Redirects (302) to the short preview clip.",
+        "description": "Redirects to the short preview clip.",
         "security": [],
+        "responses": {
+          "302": {
+            "description": "Redirect to a presigned URL of the file"
+          },
+          "401": {
+            "description": "Signed video and no token"
+          },
+          "403": {
+            "description": "Invalid or expired token"
+          },
+          "404": {
+            "description": "Unknown, trashed or not-ready video, or the file does not exist"
+          }
+        },
         "parameters": [
           {
             "name": "playbackId",
@@ -3771,7 +3799,7 @@
       "post": {
         "tags": ["Webhooks"],
         "summary": "Create a webhook endpoint",
-        "description": "The signing secret is returned once, in this response. Verify every delivery with it (see Verifying webhooks).",
+        "description": "The signing secret is returned once, in this response. Verify every delivery with it (see [Verifying webhooks](/docs/api-reference/verifying-webhooks)).",
         "security": [
           {
             "apiKey": []
@@ -3803,6 +3831,7 @@
                   },
                   "events": {
                     "uniqueItems": true,
+                    "description": "Event types to receive. Empty or omitted means every event.",
                     "type": "array",
                     "items": {
                       "default": "video.ready",
@@ -3833,6 +3862,7 @@
                   },
                   "events": {
                     "uniqueItems": true,
+                    "description": "Event types to receive. Empty or omitted means every event.",
                     "type": "array",
                     "items": {
                       "default": "video.ready",
@@ -3863,6 +3893,7 @@
                   },
                   "events": {
                     "uniqueItems": true,
+                    "description": "Event types to receive. Empty or omitted means every event.",
                     "type": "array",
                     "items": {
                       "default": "video.ready",
@@ -4217,6 +4248,7 @@
                   },
                   "events": {
                     "uniqueItems": true,
+                    "description": "Event types to receive. Empty or omitted means every event.",
                     "type": "array",
                     "items": {
                       "default": "video.ready",
@@ -4246,6 +4278,7 @@
                   },
                   "events": {
                     "uniqueItems": true,
+                    "description": "Event types to receive. Empty or omitted means every event.",
                     "type": "array",
                     "items": {
                       "default": "video.ready",
@@ -4275,6 +4308,7 @@
                   },
                   "events": {
                     "uniqueItems": true,
+                    "description": "Event types to receive. Empty or omitted means every event.",
                     "type": "array",
                     "items": {
                       "default": "video.ready",

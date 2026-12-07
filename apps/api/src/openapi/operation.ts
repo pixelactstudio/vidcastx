@@ -29,12 +29,13 @@ const SECURITY: Record<OperationAuth, Record<string, string[]>[]> = {
 export function operation(
   tag: ApiTag,
   summary: string,
-  options: { auth?: OperationAuth; description?: string } = {},
+  options: { auth?: OperationAuth; description?: string; responses?: DocumentDecoration["responses"] } = {},
 ): DocumentDecoration {
   return {
     tags: [tag],
     summary,
     ...(options.description ? { description: options.description } : {}),
     security: SECURITY[options.auth ?? "org"],
+    ...(options.responses ? { responses: options.responses } : {}),
   };
 }

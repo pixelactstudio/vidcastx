@@ -183,7 +183,13 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
     {
       detail: operation("Playback", "Get the poster image", {
         auth: "public",
-        description: "Redirects (302) to the thumbnail.",
+        description: "Redirects to the thumbnail.",
+        responses: {
+          302: { description: "Redirect to a presigned URL of the file" },
+          401: { description: "Signed video and no token" },
+          403: { description: "Invalid or expired token" },
+          404: { description: "Unknown, trashed or not-ready video, or the file does not exist" },
+        },
       }),
       params: PlaybackParams,
       query: PlaybackQuery,
@@ -203,7 +209,13 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
     {
       detail: operation("Playback", "Get the hover preview", {
         auth: "public",
-        description: "Redirects (302) to the short preview clip.",
+        description: "Redirects to the short preview clip.",
+        responses: {
+          302: { description: "Redirect to a presigned URL of the file" },
+          401: { description: "Signed video and no token" },
+          403: { description: "Invalid or expired token" },
+          404: { description: "Unknown, trashed or not-ready video, or the file does not exist" },
+        },
       }),
       params: PlaybackParams,
       query: PlaybackQuery,
