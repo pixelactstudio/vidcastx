@@ -10,12 +10,12 @@ interface SubmitButtonProps extends Omit<ComponentProps<typeof Button>, "type"> 
 }
 
 /** Submit button that disables itself and shows a spinner while the form submits. */
-export function SubmitButton({ children, pendingLabel, ...props }: SubmitButtonProps) {
+export function SubmitButton({ children, pendingLabel, disabled, ...props }: SubmitButtonProps) {
   const form = useFormContext();
   return (
     <form.Subscribe selector={(state) => state.isSubmitting}>
       {(isSubmitting) => (
-        <Button type="submit" disabled={isSubmitting} {...props}>
+        <Button type="submit" disabled={isSubmitting || disabled} {...props}>
           {isSubmitting ? <Spinner /> : null}
           {isSubmitting ? (pendingLabel ?? children) : children}
         </Button>
