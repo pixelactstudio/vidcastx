@@ -41,11 +41,11 @@ Playback IDs and signed private-bucket playback, public watch/embed, API keys, w
 
 ## Phase 0 — Clean up
 
-- [ ] Merge security PRs: better-auth group (#108 + #109 + `renovate/better-auth` core bump together), #102 (fix docs types first), #101
-- [ ] Port from #69 into the CLI worker: `yuv420p` output, aligned GOP (`-g`/`-keyint_min`/`-sc_threshold 0`), `packages/queue/src/shutdown.ts`; then close #69
+- [ ] Merge security PRs: better-auth group (#108 + #109 + `renovate/better-auth` core bump together), #102 (fix docs types first), #101 _(bumps applied on `chore/v1-phase0`; close the Renovate PRs remotely)_
+- [ ] Port from #69 into the CLI worker: `yuv420p` output, aligned GOP (`-g`/`-keyint_min`/`-sc_threshold 0`), `packages/queue/src/shutdown.ts`; then close #69 _(port done on `chore/v1-phase0`; close #69 remotely)_
 - [ ] Delete the merged branches and local `feat/dashboard`
-- [ ] Migration dropping the cut tables; remove their schema files
-- [ ] Remove the `users` module, dead queue names; split API env from the transcoder env; clean `.env.example`
+- [x] Migration dropping the cut tables; remove their schema files
+- [x] Remove the `users` module, dead queue names; split API env from the transcoder env; clean `.env.example`
 
 ## Phase 1 — Complete the core API + worker
 
