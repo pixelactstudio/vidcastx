@@ -48,6 +48,9 @@ const FORCED: Record<string, string> = {
   ANTHROPIC_API_KEY: "",
   AI_EMBEDDINGS_BASE_URL: "",
   AI_EMBEDDINGS_API_KEY: "",
+  // No real mail from tests; verification stays off (the default without SMTP).
+  SMTP_HOST: "",
+  EMAIL_VERIFICATION_REQUIRED: "",
 };
 for (const [key, value] of Object.entries(FORCED)) process.env[key] = value;
 process.env.DATABASE_URL = toTestDatabaseUrl(process.env.DATABASE_URL ?? DEFAULTS.DATABASE_URL ?? "");

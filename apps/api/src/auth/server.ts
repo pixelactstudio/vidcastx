@@ -1,6 +1,13 @@
 import { initAuth } from "@vidcastx/auth";
+import { createMailer, resolveEmailSettings } from "@vidcastx/auth/email";
 
 import { env } from "../env";
+
+const emailSettings = resolveEmailSettings(env);
+
+/** The web app's origin: the first trusted origin, which is where invitation links lead. */
+const [appOrigin] = env.TRUSTED_ORIGINS;
+if (!appOrigin) throw new TypeError("TRUSTED_ORIGINS must list the web app origin");
 
 /**
  * The concrete Better Auth server instance for the API. All env-dependent
@@ -15,4 +22,14 @@ export const auth = initAuth({
   githubClientSecret: env.GITHUB_CLIENT_SECRET,
   discordClientId: env.DISCORD_CLIENT_ID,
   discordClientSecret: env.DISCORD_CLIENT_SECRET,
+  email: {
+    mailer: createMailer({
+      smtp: emailSettings.smtp,
+      from: emailSettings.from,
+      // Log mode prints the one-time links, so only while developing locally.
+      logMessageBodies: env.NODE_ENV === "development",
+    }),
+    appUrl: appOrigin.replace(/\/+$/, ""),
+    verificationRequired: emailSettings.verificationRequired,
+  },
 });
