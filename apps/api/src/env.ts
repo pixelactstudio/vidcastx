@@ -14,6 +14,28 @@ export const env = createEnv({
     JWT_SECRET: z.string(),
     // Shared secret the transcoder worker uses to authenticate against /internal.
     TRANSCODER_SECRET: z.string(),
+    // Public base URL of this API (no trailing slash), used to build playback URLs.
+    API_PUBLIC_URL: z.url().transform((url) => url.replace(/\/+$/, "")),
+    // HMAC secret for signed-playback JWTs (`?token=` on /v1/playback).
+    PLAYBACK_SIGNING_SECRET: z.string().min(32),
+    // Set to true only behind a reverse proxy you control: the rate limiter then
+    // trusts the proxy's X-Forwarded-For instead of the socket address.
+    TRUST_PROXY: z.stringbool().default(false),
+    // A video stuck in dispatched/processing for this long is re-queued by the reaper.
+    STALE_JOB_TIMEOUT_MINUTES: z.coerce.number().int().min(1).default(180),
+    // Re-queues before a stuck video is marked failed.
+    STALE_JOB_MAX_REQUEUES: z.coerce.number().int().min(0).default(2),
+    // Comma-separated browser origins allowed to call the API with
+    // credentials (CORS) and to start/finish auth flows (Better-Auth).
+    TRUSTED_ORIGINS: z
+      .string()
+      .transform((value) =>
+        value
+          .split(",")
+          .map((origin) => origin.trim())
+          .filter(Boolean),
+      )
+      .pipe(z.array(z.url()).min(1)),
   },
 
   shared: {

@@ -8,24 +8,47 @@ import { videos } from "@vidcastx/database/schema/video-schema";
  * These are the source of truth for validation and OpenAPI docs
  */
 
-// Full video response (from database)
 const _videoSelect = createSelectSchema(videos);
+
+// Public video shape — an explicit allowlist (fail closed). Internal columns
+// (orgId, uploaderId, errorReason, masterAccessUrl, metadata) never leave the API.
 export const VideoResponse = t.Composite([
-  t.Omit(_videoSelect, ["masterAccessUrl", "metadata"]),
+  t.Pick(_videoSelect, [
+    "id",
+    "title",
+    "description",
+    "folderId",
+    "visibility",
+    "pinned",
+    "status",
+    "playbackId",
+    "playbackPolicy",
+    "duration",
+    "resolution",
+    "aspectRatio",
+    "scheduledAt",
+    "publishedAt",
+    "createdAt",
+    "updatedAt",
+    "deletedAt",
+  ]),
   t.Object({
-    thumbnailUrl: t.Optional(t.Nullable(t.String())),
-    previewUrl: t.Optional(t.Nullable(t.String())),
-    playbackUrl: t.Optional(t.Nullable(t.String())),
+    failureReason: t.Nullable(t.String()),
+    thumbnailUrl: t.Nullable(t.String()),
+    previewUrl: t.Nullable(t.String()),
+    // API playback proxy URL (master.m3u8); signed videos need `?token=`.
+    playbackUrl: t.Nullable(t.String()),
   }),
 ]);
 
 // Create draft video — filename and contentType are API-only, not stored in DB
 export const CreateVideoBody = t.Object({
-  filename: t.String({ minLength: 1 }),
+  filename: t.String({ minLength: 1, maxLength: 255 }),
   contentType: t.String({ pattern: "^video/" }),
-  title: t.Optional(t.String({ minLength: 3, maxLength: 200 })),
-  folderId: t.Optional(t.Nullable(t.String())),
-  description: t.Optional(t.String()),
+  title: t.Optional(t.String({ minLength: 1, maxLength: 200 })),
+  description: t.Optional(t.String({ maxLength: 5000 })),
+  folderId: t.Optional(t.Nullable(t.String({ pattern: "^fld_" }))),
+  visibility: t.Optional(t.Union([t.Literal("private"), t.Literal("public")])),
 });
 
 // Update video metadata
@@ -33,10 +56,23 @@ export const UpdateVideoBody = t.Partial(
   t.Pick(_videoSelect, ["title", "description", "visibility", "scheduledAt", "folderId", "pinned"]),
 );
 
-// Pagination query
-export const PaginationQuery = t.Object({
+// List query: pagination, plus `trashed=true` to list the trash instead
+export const ListVideosQuery = t.Object({
   page: t.Optional(t.Numeric({ minimum: 1, default: 1 })),
   limit: t.Optional(t.Numeric({ minimum: 1, maximum: 100, default: 10 })),
+  trashed: t.Optional(t.BooleanString()),
+});
+
+// Mint a playback token; TTL defaults to one hour, at most seven days
+export const PlaybackTokenBody = t.Optional(
+  t.Object({
+    ttlSeconds: t.Optional(t.Integer({ minimum: 60, maximum: 7 * 24 * 60 * 60 })),
+  }),
+);
+
+export const PlaybackTokenResponse = t.Object({
+  token: t.String(),
+  expiresAt: t.String({ format: "date-time" }),
 });
 
 // Video ID param

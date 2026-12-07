@@ -1,45 +1,16 @@
 import bearer from "@elysiajs/bearer";
-import jwt from "@elysiajs/jwt";
 import { Elysia } from "elysia";
 
 import { env } from "../../env";
 import { VideoService } from "../v1/videos/service";
+import { resolveClientIp } from "./client-ip";
+import { checkWorkerCredentials } from "./credentials";
 import { ErrorResponse, InternalModel, TokenResponse, UpdateStatusResponse } from "./model";
-
-interface M2MPayload {
-  role: string;
-  machine: string;
-}
-
-/**
- * Rate limiter for M2M token endpoint (in-memory, per-IP)
- * Limits to 10 requests per minute per IP
- */
-class RateLimiter {
-  private readonly attempts = new Map<string, number[]>();
-  private readonly limit = 10;
-  private readonly windowMs = 60_000; // 1 minute
-
-  isAllowed(ip: string): boolean {
-    const now = Date.now();
-    const timestamps = this.attempts.get(ip) ?? [];
-    const recent = timestamps.filter((t) => now - t < this.windowMs);
-
-    if (recent.length >= this.limit) {
-      this.attempts.set(ip, recent);
-      return false;
-    }
-
-    recent.push(now);
-    this.attempts.set(ip, recent);
-    return true;
-  }
-}
-
-const rateLimiter = new RateLimiter();
+import { tokenRateLimiter } from "./rate-limiter";
+import { M2M_TOKEN_TTL_SECONDS, signM2MToken, verifyM2MToken } from "./token";
 
 // Allowed workers and their shared secrets
-const VALID_WORKERS: Record<string, string> = {
+const VALID_WORKERS: Readonly<Record<string, string>> = {
   "worker-transcoder": env.TRANSCODER_SECRET,
 };
 
@@ -48,51 +19,42 @@ const VALID_WORKERS: Record<string, string> = {
  * Isolated from BetterAuth and v1 user routes.
  *
  * Endpoints:
- * - POST /internal/token — OAuth2 Client Credentials (rate-limited)
+ * - POST /internal/token — OAuth2 Client Credentials (rate-limited per socket IP)
  * - PATCH /internal/videos/:id/status — Status updates (requires M2M bearer token)
  */
 export default new Elysia({
   prefix: "/internal",
   name: "internal-controller",
 })
-  .use(
-    jwt({
-      name: "m2mJwt",
-      secret: env.JWT_SECRET,
-      exp: "1h",
-    }),
-  )
   .use(bearer())
 
   // POST /internal/token — OAuth2 Client Credentials exchange
   .post(
     "/token",
-    async ({ body, m2mJwt, status, request }) => {
-      const clientIp = request.headers.get("x-forwarded-for") ?? request.headers.get("x-real-ip") ?? "unknown";
+    async ({ body, status, request, server }) => {
+      const clientIp = resolveClientIp({
+        socketIp: server?.requestIP(request)?.address,
+        forwardedFor: request.headers.get("x-forwarded-for"),
+        realIp: request.headers.get("x-real-ip"),
+        trustProxy: env.TRUST_PROXY,
+      });
 
-      if (!rateLimiter.isAllowed(clientIp)) {
+      if (!tokenRateLimiter.isAllowed(clientIp)) {
         console.warn(`[M2M] Rate limit exceeded for IP: ${clientIp}`);
         return status(429, { error: "Too many requests. Try again later." });
       }
 
-      const expectedSecret = VALID_WORKERS[body.clientId];
-
-      if (!expectedSecret || body.clientSecret !== expectedSecret) {
+      if (!checkWorkerCredentials(VALID_WORKERS, body.clientId, body.clientSecret)) {
         console.warn(`[M2M] Invalid credentials for client: ${body.clientId}`);
         return status(401, { error: "Invalid client credentials" });
       }
 
       console.warn(`[M2M] Granting token to: ${body.clientId}`);
 
-      const token = await m2mJwt.sign({
-        role: "internal-worker",
-        machine: body.clientId,
-      });
-
       return {
-        access_token: token,
+        access_token: await signM2MToken(body.clientId),
         token_type: "Bearer" as const,
-        expires_in: 3600,
+        expires_in: M2M_TOKEN_TTL_SECONDS,
       };
     },
     {
@@ -109,23 +71,17 @@ export default new Elysia({
    * Protected scope: requires a valid M2M bearer token.
    * Uses resolve (not beforeHandle) so `machine` is injected into context.
    */
-  .resolve(async ({ bearer, m2mJwt, status }) => {
+  .resolve(async ({ bearer, status }) => {
     if (!bearer) {
       return status(401, { error: "Missing bearer token" });
     }
 
-    const raw = await m2mJwt.verify(bearer);
-    if (!raw) {
+    const verified = await verifyM2MToken(bearer);
+    if (!verified) {
       return status(403, { error: "Invalid or expired token" });
     }
 
-    const payload = raw as unknown as M2MPayload;
-
-    if (payload.role !== "internal-worker") {
-      return status(403, { error: "Invalid or expired token" });
-    }
-
-    return { machine: payload.machine };
+    return { machine: verified.machine };
   })
 
   // PATCH /internal/videos/:id/status

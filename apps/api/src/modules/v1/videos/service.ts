@@ -1,31 +1,49 @@
-import { and, desc, eq, isNull, sql } from "@vidcastx/database";
+import { objectStorage } from "@server/lib/object-storage";
+
+import { and, desc, eq, isNotNull, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
+import { folders } from "@vidcastx/database/schema/folder-schema";
 import { assets, videos } from "@vidcastx/database/schema/video-schema";
 import { generateId } from "@vidcastx/database/utils/id";
-import {
-  abortMultipartUpload,
-  completeMultipartUpload,
-  getDownloadUrl,
-  initMultipartUpload,
-  listParts,
-  signMultipartPart,
-} from "@vidcastx/storage";
+
+import { videoFileExtension } from "./file-extension";
+import { presentVideo, UPLOAD_ABORTED_REASON } from "./presenter";
 
 type Video = typeof videos.$inferSelect;
 
+async function folderBelongsToOrg(folderId: string, orgId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: folders.id })
+    .from(folders)
+    .where(and(eq(folders.id, folderId), eq(folders.orgId, orgId)))
+    .limit(1);
+  return Boolean(row);
+}
+
 export const VideoService = {
   /**
-   * Create a Video Draft and generate the S3 Key
+   * Create a draft video and its raw-upload storage key. Fails when the
+   * file type is not an allowed video container or the folder is not in
+   * the caller's organization.
    */
   async createDraft(
     userId: string,
     orgId: string,
-    data: { filename: string; title?: string; folderId?: string | null },
+    data: {
+      filename: string;
+      title?: string;
+      description?: string;
+      folderId?: string | null;
+      visibility?: "private" | "public";
+    },
   ) {
-    const videoId = generateId("vid");
-    const extension = data.filename.split(".").pop();
-    const s3Key = `raw/${orgId}/${videoId}.${extension}`;
+    const extension = videoFileExtension(data.filename);
+    if (!extension) return { ok: false as const, error: "Unsupported file type" };
+    if (data.folderId && !(await folderBelongsToOrg(data.folderId, orgId))) {
+      return { ok: false as const, error: "Folder not found" };
+    }
 
+    const videoId = generateId("vid");
     const [video] = await db
       .insert(videos)
       .values({
@@ -33,26 +51,32 @@ export const VideoService = {
         orgId,
         uploaderId: userId,
         title: data.title ?? data.filename,
+        description: data.description ?? null,
+        visibility: data.visibility ?? "private",
         status: "draft",
-        masterAccessUrl: s3Key,
+        masterAccessUrl: `raw/${orgId}/${videoId}.${extension}`,
         folderId: data.folderId ?? null,
       })
       .returning();
+    if (!video) throw new Error(`Insert of video ${videoId} returned no row`);
 
-    return video;
+    return { ok: true as const, video: await presentVideo(video) };
   },
 
   /**
    * List videos for an organization, excluding soft-deleted rows.
    */
-  async listByOrg(orgId: string, page: number, limit: number) {
+  async listByOrg(orgId: string, page: number, limit: number, options: { trashed: boolean }) {
     const offset = (page - 1) * limit;
-    const where = and(eq(videos.orgId, orgId), isNull(videos.deletedAt));
+    const where = and(
+      eq(videos.orgId, orgId),
+      options.trashed ? isNotNull(videos.deletedAt) : isNull(videos.deletedAt),
+    );
 
     const [rows, totalRow] = await Promise.all([
       db.query.videos.findMany({
         where,
-        orderBy: [desc(videos.createdAt)],
+        orderBy: options.trashed ? [desc(videos.deletedAt)] : [desc(videos.createdAt)],
         limit,
         offset,
         with: {
@@ -67,27 +91,29 @@ export const VideoService = {
         .where(where),
     ]);
 
-    const hydrated = await Promise.all(
-      rows.map(async (v) => {
-        const assetMap = new Map(v.assets.map((a) => [a.type, a]));
-        const thumb = assetMap.get("thumbnail");
-        const preview = assetMap.get("preview_gif");
-        const playback = assetMap.get("hls_playlist");
-        const [thumbnailUrl, previewUrl, playbackUrl] = await Promise.all([
-          thumb ? getDownloadUrl(thumb.storageKey) : Promise.resolve(null),
-          preview ? getDownloadUrl(preview.storageKey) : Promise.resolve(null),
-          playback ? getDownloadUrl(playback.storageKey) : Promise.resolve(null),
-        ]);
-        const { assets: _assets, ...rest } = v;
-        return { ...rest, thumbnailUrl, previewUrl, playbackUrl };
-      }),
-    );
+    const hydrated = await Promise.all(rows.map(async ({ assets: refs, ...video }) => presentVideo(video, refs)));
 
     return { videos: hydrated, total: totalRow[0]?.count ?? 0 };
   },
 
+  /** Soft delete: the video leaves the library but stays restorable. */
+  async moveToTrash(videoId: string, orgId: string) {
+    await db
+      .update(videos)
+      .set({ deletedAt: new Date() })
+      .where(and(eq(videos.id, videoId), eq(videos.orgId, orgId), isNull(videos.deletedAt)));
+  },
+
+  async restoreFromTrash(videoId: string, orgId: string) {
+    await db
+      .update(videos)
+      .set({ deletedAt: null })
+      .where(and(eq(videos.id, videoId), eq(videos.orgId, orgId)));
+  },
+
   /**
-   * Insert thumbnail + preview assets produced by the transcoder.
+   * Record the thumbnail, preview and playlist produced by the transcoder.
+   * Idempotent: a retried job overwrites the key instead of adding a row.
    */
   async addProcessingAssets(
     videoId: string,
@@ -104,11 +130,18 @@ export const VideoService = {
       rows.push({ videoId, type: "hls_playlist", storageKey: items.playbackKey });
     }
     if (rows.length === 0) return;
-    await db.insert(assets).values(rows);
+    await db
+      .insert(assets)
+      .values(rows)
+      .onConflictDoUpdate({
+        target: [assets.videoId, assets.type],
+        set: { storageKey: sql`excluded.storage_key`, updatedAt: new Date() },
+      });
   },
 
   /**
-   * Update editable metadata on a video.
+   * Update editable metadata on a video. A target folder must belong to
+   * the same organization.
    */
   async updateMetadata(
     videoId: string,
@@ -122,10 +155,14 @@ export const VideoService = {
       pinned: boolean;
     }>,
   ) {
+    if (patch.folderId && !(await folderBelongsToOrg(patch.folderId, orgId))) {
+      return { ok: false as const, error: "Folder not found" };
+    }
     await db
       .update(videos)
       .set(patch)
       .where(and(eq(videos.id, videoId), eq(videos.orgId, orgId)));
+    return { ok: true as const };
   },
 
   /**
@@ -135,6 +172,7 @@ export const VideoService = {
   async getVideoIfOwner(videoId: string, orgId: string) {
     const video = await db.query.videos.findFirst({
       where: and(eq(videos.id, videoId), eq(videos.orgId, orgId)),
+      with: { assets: { columns: { type: true, storageKey: true } } },
     });
     return video ?? null;
   },
@@ -144,7 +182,7 @@ export const VideoService = {
    */
   async initMultipart(video: Video, contentType: string) {
     if (!video.masterAccessUrl) throw new Error("Video has no access URL");
-    const uploadId = await initMultipartUpload(video.masterAccessUrl, contentType);
+    const uploadId = await objectStorage().initMultipartUpload(video.masterAccessUrl, contentType);
 
     return { uploadId, key: video.masterAccessUrl };
   },
@@ -153,18 +191,40 @@ export const VideoService = {
    * Generate a Presigned URL for a specific chunk (Part)
    */
   async signPart(key: string, uploadId: string, partNumber: number) {
-    return await signMultipartPart(key, uploadId, partNumber);
+    return await objectStorage().signMultipartPart(key, uploadId, partNumber);
   },
 
+  /**
+   * Finish a draft's multipart upload and hand it to the dispatcher:
+   * draft → (S3 complete + HEAD) → uploaded → queued. The status moves are
+   * conditional updates, so a concurrent second `complete` cannot re-queue.
+   */
   async completeMultipart(video: Video, uploadId: string, parts: { ETag: string; PartNumber: number }[]) {
-    if (!video.masterAccessUrl) throw new Error("Video has no access URL");
-    await completeMultipartUpload(video.masterAccessUrl, uploadId, parts);
+    if (video.status !== "draft") {
+      return { ok: false as const, code: 409 as const, error: "Upload already completed or video not in draft" };
+    }
+    if (!video.masterAccessUrl) throw new Error(`Video ${video.id} has no raw storage key`);
 
-    await db.update(videos).set({ status: "queued" }).where(eq(videos.id, video.id));
+    await objectStorage().completeMultipartUpload(video.masterAccessUrl, uploadId, parts);
+    if (!(await objectStorage().objectExists(video.masterAccessUrl))) {
+      return { ok: false as const, code: 400 as const, error: "Uploaded file not found in storage" };
+    }
+
+    const [uploaded] = await db
+      .update(videos)
+      .set({ status: "uploaded" })
+      .where(and(eq(videos.id, video.id), eq(videos.status, "draft")))
+      .returning({ id: videos.id });
+    if (!uploaded) {
+      return { ok: false as const, code: 409 as const, error: "Upload already completed or video not in draft" };
+    }
+    await db
+      .update(videos)
+      .set({ status: "queued" })
+      .where(and(eq(videos.id, video.id), eq(videos.status, "uploaded")));
 
     console.warn(`[VideoService] Upload complete, video ${video.id} is queued for dispatch`);
-
-    return { status: "success", videoId: video.id };
+    return { ok: true as const };
   },
 
   /**
@@ -172,14 +232,17 @@ export const VideoService = {
    */
   async listParts(video: Video, uploadId: string) {
     if (!video.masterAccessUrl) throw new Error("Video has no access URL");
-    return await listParts(video.masterAccessUrl, uploadId);
+    return await objectStorage().listParts(video.masterAccessUrl, uploadId);
   },
 
   async abortMultipart(video: Video, uploadId: string) {
     if (!video.masterAccessUrl) throw new Error("Video has no access URL");
-    await abortMultipartUpload(video.masterAccessUrl, uploadId);
+    await objectStorage().abortMultipartUpload(video.masterAccessUrl, uploadId);
 
-    await db.update(videos).set({ status: "failed", errorReason: "Upload aborted" }).where(eq(videos.id, video.id));
+    await db
+      .update(videos)
+      .set({ status: "failed", errorReason: UPLOAD_ABORTED_REASON })
+      .where(eq(videos.id, video.id));
 
     console.warn(`[VideoService] Upload aborted for ${video.id}`);
     return { status: "success", videoId: video.id };

@@ -7,14 +7,28 @@ import { videos } from "@vidcastx/database/schema/video-schema";
 const _folderSelect = createSelectSchema(folders);
 const _videoSelect = createSelectSchema(videos);
 
-export const FolderDetail = t.Omit(_folderSelect, ["createdById"]);
+// Allowlist (fail closed): orgId and createdById stay internal.
+const FOLDER_DETAIL_FIELDS = [
+  "id",
+  "name",
+  "parentId",
+  "visibility",
+  "color",
+  "coverImageUrl",
+  "description",
+  "pinned",
+  "defaultVideoPrivate",
+  "createdAt",
+  "updatedAt",
+] as const;
+
+export const FolderDetail = t.Pick(_folderSelect, FOLDER_DETAIL_FIELDS);
 
 export const FolderSummary = t.Composite([
   t.Pick(_folderSelect, [
     "id",
     "name",
     "parentId",
-    "orgId",
     "visibility",
     "color",
     "coverImageUrl",
@@ -37,12 +51,15 @@ export const VideoSummary = t.Composite([
     "pinned",
     "duration",
     "status",
+    "playbackId",
+    "playbackPolicy",
     "createdAt",
     "updatedAt",
   ]),
   t.Object({
     thumbnailUrl: t.Optional(t.Nullable(t.String())),
     previewUrl: t.Optional(t.Nullable(t.String())),
+    playbackUrl: t.Optional(t.Nullable(t.String())),
   }),
 ]);
 
@@ -51,7 +68,10 @@ export const BrowseQuery = t.Object({
 });
 
 export const BrowseResponse = t.Object({
-  folder: t.Nullable(FolderDetail),
+  // A separate schema instance: Elysia mutates compiled response schemas, and
+  // sharing FolderDetail with the detail route broke this union after the
+  // detail route had been hit once.
+  folder: t.Nullable(t.Pick(_folderSelect, FOLDER_DETAIL_FIELDS)),
   ancestors: t.Array(t.Pick(_folderSelect, ["id", "name", "parentId"])),
   folders: t.Array(FolderSummary),
   videos: t.Array(VideoSummary),

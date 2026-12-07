@@ -1,10 +1,12 @@
-import { betterAuth } from "@server/auth";
+import { accessControl } from "@server/auth";
 import { Elysia } from "elysia";
 
+import { signPlaybackToken } from "../playback/token";
 import {
   CreateVideoBody,
   CreateVideoResponse,
   ErrorResponse,
+  ListVideosQuery,
   MultipartAbortBody,
   MultipartCompleteBody,
   MultipartInitBody,
@@ -13,14 +15,20 @@ import {
   MultipartPartsResponse,
   MultipartSignQuery,
   MultipartSignResponse,
-  PaginationQuery,
+  PlaybackTokenBody,
+  PlaybackTokenResponse,
   SuccessResponse,
   UpdateVideoBody,
   VideoIdParam,
   VideoListResponse,
   VideoResponse,
 } from "./model";
+import { presentVideo } from "./presenter";
 import { VideoService } from "./service";
+import { deleteVideoPermanently } from "./trash";
+
+/** Default playback-token lifetime: one hour. */
+const DEFAULT_TOKEN_TTL_SECONDS = 60 * 60;
 
 /**
  * Handles all operations on a single video (/:id and sub-routes).
@@ -32,34 +40,26 @@ const videoItemController = new Elysia({
   prefix: "/:id",
   name: "video-item-controller",
 })
-  .use(betterAuth)
-  .guard({ auth: true, params: VideoIdParam })
-  // Re-derive orgId from session (same logic as videoController)
-  .resolve(({ session, status }) => {
-    if (!session.activeOrganizationId) {
-      return status(400, {
-        error: "No active organization. Please select an organization first.",
-      });
-    }
-    return { orgId: session.activeOrganizationId };
-  })
+  .use(accessControl)
+  .guard({ principal: true, params: VideoIdParam })
   // Video ownership middleware at the top level — injects video into context
-  .resolve(async ({ params, orgId, status }) => {
-    const video = await VideoService.getVideoIfOwner(params.id, orgId);
+  .resolve(async ({ params, principal, status }) => {
+    const video = await VideoService.getVideoIfOwner(params.id, principal.orgId);
     if (!video) return status(404, { error: "Video not found" });
     return { video };
   })
 
   // Get video details
-  .get("/", ({ video }) => video, {
+  .get("/", async ({ video: { assets, ...video } }) => presentVideo(video, assets), {
     response: { 200: VideoResponse, 404: ErrorResponse },
   })
 
   // Update metadata
   .patch(
     "/",
-    async ({ video, body, orgId }) => {
-      await VideoService.updateMetadata(video.id, orgId, body);
+    async ({ video, body, principal, status }) => {
+      const result = await VideoService.updateMetadata(video.id, principal.orgId, body);
+      if (!result.ok) return status(400, { error: result.error });
       return { status: "updated", videoId: video.id };
     },
     {
@@ -68,27 +68,57 @@ const videoItemController = new Elysia({
     },
   )
 
-  // Delete video (soft delete)
+  // Mint a playback token for `signed` playback (any org member)
+  .post(
+    "/playback-token",
+    async function createPlaybackToken({ video, body }) {
+      const { token, expiresAt } = await signPlaybackToken(
+        video.playbackId,
+        body?.ttlSeconds ?? DEFAULT_TOKEN_TTL_SECONDS,
+      );
+      return { token, expiresAt: expiresAt.toISOString() };
+    },
+    {
+      body: PlaybackTokenBody,
+      response: { 200: PlaybackTokenResponse, 400: ErrorResponse, 404: ErrorResponse },
+    },
+  )
+
+  // Move to trash (soft delete). Restorable until the purge job runs.
   .delete(
     "/",
-    async ({ video }) => ({
-      status: "deleted",
-      videoId: video.id,
-    }),
+    async ({ video, principal }) => {
+      await VideoService.moveToTrash(video.id, principal.orgId);
+      return { status: "deleted", videoId: video.id };
+    },
+    {
+      requireManager: true,
+      response: { 200: SuccessResponse, 403: ErrorResponse, 404: ErrorResponse },
+    },
+  )
+
+  // Restore from trash
+  .post(
+    "/restore",
+    async ({ video, principal }) => {
+      await VideoService.restoreFromTrash(video.id, principal.orgId);
+      return { status: "restored", videoId: video.id };
+    },
     {
       response: { 200: SuccessResponse, 404: ErrorResponse },
     },
   )
 
-  // Restore deleted video
-  .post(
-    "/restore",
-    async ({ video }) => ({
-      status: "restored",
-      videoId: video.id,
-    }),
+  // Permanently delete: removes the row and every stored object
+  .delete(
+    "/permanent",
+    async ({ video }) => {
+      await deleteVideoPermanently(video);
+      return { status: "deleted_permanently", videoId: video.id };
+    },
     {
-      response: { 200: SuccessResponse, 404: ErrorResponse },
+      requireManager: true,
+      response: { 200: SuccessResponse, 403: ErrorResponse, 404: ErrorResponse },
     },
   )
 
@@ -124,13 +154,14 @@ const videoItemController = new Elysia({
       // Complete multipart upload
       .post(
         "/complete",
-        async ({ video, body }) => {
-          await VideoService.completeMultipart(video, body.uploadId, body.parts);
+        async ({ video, body, status }) => {
+          const result = await VideoService.completeMultipart(video, body.uploadId, body.parts);
+          if (!result.ok) return status(result.code, { error: result.error });
           return { status: "success", videoId: video.id };
         },
         {
           body: MultipartCompleteBody,
-          response: { 200: SuccessResponse, 400: ErrorResponse },
+          response: { 200: SuccessResponse, 400: ErrorResponse, 409: ErrorResponse },
         },
       )
 
@@ -168,29 +199,22 @@ export const videoController = new Elysia({
   prefix: "/videos",
   name: "video-controller",
 })
-  .use(betterAuth)
-  .guard({ auth: true })
-  // Inject orgId — all video routes require an active organization
-  .resolve(({ session, status }) => {
-    if (!session.activeOrganizationId) {
-      return status(400, {
-        error: "No active organization. Please select an organization first.",
-      });
-    }
-    return { orgId: session.activeOrganizationId };
-  })
+  .use(accessControl)
+  .guard({ principal: true })
 
   // List videos (paginated)
   .get(
     "/",
-    async ({ query, orgId }) => {
+    async ({ query, principal }) => {
       const page = query.page ?? 1;
       const limit = query.limit ?? 10;
-      const { videos, total } = await VideoService.listByOrg(orgId, page, limit);
+      const { videos, total } = await VideoService.listByOrg(principal.orgId, page, limit, {
+        trashed: query.trashed ?? false,
+      });
       return { page, limit, total, videos };
     },
     {
-      query: PaginationQuery,
+      query: ListVideosQuery,
       response: { 200: VideoListResponse, 400: ErrorResponse },
     },
   )
@@ -198,14 +222,14 @@ export const videoController = new Elysia({
   // Create draft video
   .post(
     "/",
-    async ({ body, user, orgId, status }) => {
-      const video = await VideoService.createDraft(user.id, orgId, body);
-      if (!video) return status(500, { error: "Failed to create video" });
-      return { status: "created", data: video };
+    async ({ body, principal, status }) => {
+      const result = await VideoService.createDraft(principal.userId, principal.orgId, body);
+      if (!result.ok) return status(400, { error: result.error });
+      return { status: "created", data: result.video };
     },
     {
       body: CreateVideoBody,
-      response: { 200: CreateVideoResponse, 400: ErrorResponse, 500: ErrorResponse },
+      response: { 200: CreateVideoResponse, 400: ErrorResponse },
     },
   )
 

@@ -1,4 +1,4 @@
-import { betterAuth } from "@server/auth";
+import { accessControl } from "@server/auth";
 import { Elysia } from "elysia";
 
 import {
@@ -11,41 +11,31 @@ import {
   FolderIdParam,
   UpdateFolderBody,
 } from "./model";
-import { FolderService } from "./service";
+import { FolderService, presentFolder } from "./service";
 
 const folderItemController = new Elysia({
   prefix: "/:id",
   name: "folder-item-controller",
 })
-  .use(betterAuth)
-  .guard({ auth: true, params: FolderIdParam })
-  .resolve(({ session, status }) => {
-    if (!session.activeOrganizationId) {
-      return status(400, { error: "No active organization. Please select an organization first." });
-    }
-    return { orgId: session.activeOrganizationId };
-  })
-  .resolve(async ({ params, orgId, status }) => {
-    const folder = await FolderService.getByIdIfOwner(params.id, orgId);
+  .use(accessControl)
+  .guard({ principal: true, params: FolderIdParam })
+  .resolve(async ({ params, principal, status }) => {
+    const folder = await FolderService.getByIdIfOwner(params.id, principal.orgId);
     if (!folder) return status(404, { error: "Folder not found" });
     return { folder };
   })
 
-  .get("/", ({ folder }) => folder, {
+  .get("/", ({ folder }) => presentFolder(folder), {
     response: { 200: FolderDetail, 404: ErrorResponse },
   })
 
   .patch(
     "/",
-    async ({ folder, body, orgId, status }) => {
-      try {
-        const updated = await FolderService.update(folder.id, orgId, body);
-        if (!updated) return status(404, { error: "Folder not found" });
-        return updated;
-      } catch (error) {
-        const message = error instanceof Error ? error.message : "Failed to update folder";
-        return status(400, { error: message });
-      }
+    async ({ folder, body, principal, status }) => {
+      const result = await FolderService.update(folder.id, principal.orgId, body);
+      if (!result) return status(404, { error: "Folder not found" });
+      if (!result.ok) return status(400, { error: result.error });
+      return presentFolder(result.folder);
     },
     {
       body: UpdateFolderBody,
@@ -55,13 +45,14 @@ const folderItemController = new Elysia({
 
   .delete(
     "/",
-    async ({ folder, orgId, status }) => {
-      const ok = await FolderService.delete(folder.id, orgId);
+    async ({ folder, principal, status }) => {
+      const ok = await FolderService.delete(folder.id, principal.orgId);
       if (!ok) return status(404, { error: "Folder not found" });
       return { status: "deleted" as const, folderId: folder.id };
     },
     {
-      response: { 200: DeleteResponse, 404: ErrorResponse },
+      requireManager: true,
+      response: { 200: DeleteResponse, 403: ErrorResponse, 404: ErrorResponse },
     },
   );
 
@@ -69,20 +60,14 @@ export const folderController = new Elysia({
   prefix: "/folders",
   name: "folder-controller",
 })
-  .use(betterAuth)
-  .guard({ auth: true })
-  .resolve(({ session, status }) => {
-    if (!session.activeOrganizationId) {
-      return status(400, { error: "No active organization. Please select an organization first." });
-    }
-    return { orgId: session.activeOrganizationId };
-  })
+  .use(accessControl)
+  .guard({ principal: true })
 
   .get(
     "/browse",
-    async ({ query, orgId }) => {
+    async ({ query, principal }) => {
       const parentId = query.parentId ?? null;
-      return await FolderService.browse(orgId, parentId);
+      return await FolderService.browse(principal.orgId, parentId);
     },
     {
       query: BrowseQuery,
@@ -92,13 +77,10 @@ export const folderController = new Elysia({
 
   .post(
     "/",
-    async ({ body, user, orgId, status }) => {
-      try {
-        return await FolderService.create(orgId, user.id, body);
-      } catch (error) {
-        const message = error instanceof Error ? error.message : "Failed to create folder";
-        return status(400, { error: message });
-      }
+    async ({ body, principal, status }) => {
+      const result = await FolderService.create(principal.orgId, principal.userId, body);
+      if (!result.ok) return status(400, { error: result.error });
+      return presentFolder(result.folder);
     },
     {
       body: CreateFolderBody,

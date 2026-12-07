@@ -1,280 +1,183 @@
-import { treaty } from "@elysiajs/eden";
-import { describe, expect, it, mock } from "bun:test";
-import { t } from "elysia";
+import { describe, expect, it } from "bun:test";
 
-import { mockVideo } from "./helpers/mock-video";
+import { api, useTestApp } from "./helpers/app";
+import { createSession, createSessionWithoutOrg } from "./helpers/auth";
+import { insertAsset, insertFolder, insertVideo } from "./helpers/fixtures";
 
-// Mock external dependencies before importing controllers
-void mock.module("@vidcastx/database/client", () => ({
-  db: {
-    insert: () => ({
-      values: () => ({
-        returning: () => [mockVideo],
-      }),
-    }),
-    update: () => ({
-      set: () => ({
-        where: () => Promise.resolve(),
-      }),
-    }),
-    query: {
-      videos: {
-        findFirst: () => Promise.resolve(mockVideo),
-      },
-    },
-  },
-}));
+useTestApp();
 
-// Mock drizzle-orm operators — needed because VideoService imports from both
-// @vidcastx/database and drizzle-orm depending on the module resolution path
-const drizzleStubs = {
-  eq: (a: unknown, b: unknown) => ({ a, b }),
-  and: (...args: unknown[]) => args,
-  asc: (col: unknown) => col,
-  desc: (col: unknown) => col,
-  inArray: (col: unknown, vals: unknown[]) => ({ col, vals }),
-  isNull: (col: unknown) => ({ isNull: col }),
-};
-
-void mock.module("@vidcastx/database", () => ({
-  ...drizzleStubs,
-  alias: () => ({}),
-  sql: {},
-}));
-
-void mock.module("drizzle-orm", () => drizzleStubs);
-
-void mock.module("drizzle-orm/sql", () => ({
-  sql: {},
-}));
-
-void mock.module("drizzle-orm/pg-core", () => ({
-  alias: () => ({}),
-}));
-
-void mock.module("@vidcastx/storage", () => ({
-  getDownloadUrl: (key: string) => Promise.resolve(`https://s3.example.com/${key}`),
-  initMultipartUpload: () => Promise.resolve("mock-upload-id"),
-  signMultipartPart: () => Promise.resolve("https://s3.example.com/signed-url"),
-  completeMultipartUpload: () => Promise.resolve(),
-  listParts: () => Promise.resolve([{ PartNumber: 1, ETag: "abc", Size: 1024 }]),
-  abortMultipartUpload: () => Promise.resolve(),
-}));
-
-void mock.module("@vidcastx/database/utils/id", () => ({
-  generateId: (prefix: string) => `${prefix}_testgenerated123`,
-}));
-
-void mock.module("@vidcastx/database/schema/video-schema", () => ({
-  assets: {
-    type: "type",
-    storageKey: "storage_key",
-  },
-  videos: {
-    id: "id",
-    orgId: "org_id",
-    status: "status",
-    masterAccessUrl: "master_access_url",
-    $inferSelect: {} as typeof mockVideo,
-  },
-}));
-
-// Mock drizzle-typebox to avoid deep drizzle-orm internals (getTableColumns etc.)
-void mock.module("drizzle-typebox", () => {
-  return {
-    createSelectSchema: () =>
-      t.Object({
-        id: t.String(),
-        orgId: t.String(),
-        uploaderId: t.String(),
-        folderId: t.Nullable(t.String()),
-        title: t.String(),
-        description: t.Nullable(t.String()),
-        visibility: t.String(),
-        scheduledAt: t.Nullable(t.String()),
-        publishedAt: t.Nullable(t.String()),
-        status: t.String(),
-        errorReason: t.Nullable(t.String()),
-        duration: t.Nullable(t.Number()),
-        resolution: t.Nullable(t.String()),
-        aspectRatio: t.Nullable(t.String()),
-        frameCount: t.Nullable(t.Number()),
-        masterAccessUrl: t.Nullable(t.String()),
-        playbackUrl: t.Nullable(t.String()),
-        metadata: t.Any(),
-        createdAt: t.Any(),
-        updatedAt: t.Any(),
-        trashedAt: t.Nullable(t.String()),
-        fileSize: t.Nullable(t.Number()),
-      }),
-  };
-});
-
-// Import AFTER mocks are set up
-const { Elysia } = await import("elysia");
-const { mockAuth } = await import("./helpers/mock-auth");
-const { VideoService } = await import("../src/modules/v1/videos/service");
-const {
-  CreateVideoBody,
-  CreateVideoResponse,
-  ErrorResponse,
-  MultipartInitBody,
-  MultipartInitResponse,
-  PaginationQuery,
-  VideoIdParam,
-  VideoListResponse,
-} = await import("../src/modules/v1/videos/model");
-
-// ---- Helpers ----
-
-/** Build a testable video controller with mocked auth */
-function createVideoApp(authPlugin = mockAuth()) {
-  return new Elysia({ prefix: "/api/v1/videos", name: "test-video-controller" })
-    .use(authPlugin)
-    .guard({ auth: true })
-    .resolve(({ session, status }) => {
-      if (!session.activeOrganizationId) {
-        return status(400, { error: "No active organization. Please select an organization first." });
-      }
-      return { orgId: session.activeOrganizationId };
-    })
-    .get(
-      "/",
-      ({ query }) => ({
-        page: query.page ?? 1,
-        limit: query.limit ?? 10,
-        total: 0,
-        videos: [],
-      }),
-      { query: PaginationQuery, response: { 200: VideoListResponse, 400: ErrorResponse } },
-    )
-    .post(
-      "/",
-      async ({ body, user, orgId, status }) => {
-        const video = await VideoService.createDraft(user.id, orgId, body);
-        if (!video) return status(500, { error: "Failed to create video" });
-        return { status: "created" as const, data: video };
-      },
-      { body: CreateVideoBody, response: { 200: CreateVideoResponse, 400: ErrorResponse, 500: ErrorResponse } },
-    );
-}
-
-/** Build a testable video item controller with mocked auth */
-function createVideoItemApp(authPlugin = mockAuth()) {
-  return new Elysia({ prefix: "/api/v1/videos/:id", name: "test-video-item-controller" })
-    .use(authPlugin)
-    .guard({ auth: true, params: VideoIdParam })
-    .resolve(({ session, status }) => {
-      if (!session.activeOrganizationId) {
-        return status(400, { error: "No active organization." });
-      }
-      return { orgId: session.activeOrganizationId };
-    })
-    .resolve(async ({ params, orgId, status }) => {
-      const video = await VideoService.getVideoIfOwner(params.id, orgId);
-      if (!video) return status(404, { error: "Video not found" });
-      return { video };
-    })
-    .post(
-      "/multipart/init",
-      async ({ video, body }) => {
-        return await VideoService.initMultipart(video, body.contentType);
-      },
-      { body: MultipartInitBody, response: { 200: MultipartInitResponse, 400: ErrorResponse } },
-    );
-}
-
-// ---- Tests ----
-
-describe("Video Controller — collection routes", () => {
-  describe("GET /api/v1/videos", () => {
-    it("returns paginated list", async () => {
-      const api = treaty(createVideoApp());
-      const { data, status } = await api.api.v1.videos.get({ query: {} });
-
-      expect(status).toBe(200);
-      expect(data?.page).toBe(1);
-      expect(data?.limit).toBe(10);
-      expect(data?.videos).toEqual([]);
-    });
-
-    it("accepts page and limit query params", async () => {
-      const api = treaty(createVideoApp());
-      const { data, status } = await api.api.v1.videos.get({ query: { page: 2, limit: 5 } });
-
-      expect(status).toBe(200);
-      expect(data?.page).toBe(2);
-      expect(data?.limit).toBe(5);
-    });
+describe("GET /api/v1/videos", () => {
+  it("rejects anonymous requests", async () => {
+    const { status } = await api.v1.videos.get({ query: {} });
+    expect(status).toBe(401);
   });
 
-  describe("POST /api/v1/videos", () => {
-    it("creates a draft video", async () => {
-      const api = treaty(createVideoApp());
-      const { data, status } = await api.api.v1.videos.post({
-        filename: "test.mp4",
+  it("requires an active organization", async () => {
+    const { headers } = await createSessionWithoutOrg();
+    const { status } = await api.v1.videos.get({ query: {}, headers });
+    expect(status).toBe(400);
+  });
+
+  it("returns an empty first page for a new org", async () => {
+    const { headers } = await createSession();
+    const { data, status } = await api.v1.videos.get({ query: {}, headers });
+    expect(status).toBe(200);
+    expect(data).toEqual({ page: 1, limit: 10, total: 0, videos: [] });
+  });
+});
+
+const INTERNAL_FIELDS = ["orgId", "uploaderId", "errorReason", "masterAccessUrl", "metadata", "frameCount"];
+
+function expectNoInternalFields(video: object | undefined): void {
+  expect(video).toBeDefined();
+  for (const field of INTERNAL_FIELDS) expect(Object.keys(video ?? {})).not.toContain(field);
+}
+
+describe("GET /api/v1/videos/:id", () => {
+  it("returns the video with signed asset URLs and no internal fields", async () => {
+    const session = await createSession({ role: "member" });
+    const video = await insertVideo(session.orgId, { status: "ready", title: "Launch" });
+    await insertAsset(video.id, "hls_playlist", `processed/${session.orgId}/${video.id}/master.m3u8`);
+    await insertAsset(video.id, "thumbnail", `thumbnails/${session.orgId}/${video.id}.jpg`);
+
+    const { data, status } = await api.v1.videos({ id: video.id }).get({ headers: session.headers });
+    expect(status).toBe(200);
+    expect(data?.id).toBe(video.id);
+    expect(data?.title).toBe("Launch");
+    expect(data?.playbackUrl).toBe(`http://localhost:4001/api/v1/playback/${video.playbackId}/master.m3u8`);
+    expect(data?.thumbnailUrl).toBe(`https://storage.test/thumbnails/${session.orgId}/${video.id}.jpg?signed=1`);
+    expect(data?.previewUrl).toBeNull();
+    expect(data?.failureReason).toBeNull();
+    expectNoInternalFields(data ?? undefined);
+  });
+
+  it("hides another organization's video", async () => {
+    const owner = await createSession();
+    const stranger = await createSession();
+    const video = await insertVideo(owner.orgId);
+
+    const { status } = await api.v1.videos({ id: video.id }).get({ headers: stranger.headers });
+    expect(status).toBe(404);
+  });
+});
+
+describe("response allowlist", () => {
+  it("keeps internal fields out of list and create responses", async () => {
+    const session = await createSession();
+    const failed = await insertVideo(session.orgId, { errorReason: "boom", status: "failed" });
+    // Hit the item route first: shared response schemas once broke other routes after first use.
+    const { status: itemStatus } = await api.v1.videos({ id: failed.id }).get({ headers: session.headers });
+    expect(itemStatus).toBe(200);
+
+    const { data: list } = await api.v1.videos.get({ query: {}, headers: session.headers });
+    expect(list?.videos).toHaveLength(1);
+    expectNoInternalFields(list?.videos[0]);
+    expect(list?.videos[0]?.failureReason).toBe("Processing failed");
+
+    const { data: created } = await api.v1.videos.post(
+      { filename: "clip.mp4", contentType: "video/mp4" },
+      { headers: session.headers },
+    );
+    expectNoInternalFields(created?.data);
+  });
+});
+
+describe("POST /api/v1/videos", () => {
+  it("creates a draft with title, description, folder and visibility", async () => {
+    const session = await createSession({ role: "member" });
+    const folder = await insertFolder(session.orgId);
+
+    const { data, status } = await api.v1.videos.post(
+      {
+        filename: "launch.mp4",
         contentType: "video/mp4",
-        title: "My Test Video",
-      });
-
-      expect(status).toBe(200);
-      expect(data?.status).toBe("created");
-      expect(data?.data.id).toBeDefined();
+        title: "Launch day",
+        description: "Keynote",
+        folderId: folder.id,
+        visibility: "public",
+      },
+      { headers: session.headers },
+    );
+    expect(status).toBe(200);
+    expect(data?.data).toMatchObject({
+      title: "Launch day",
+      description: "Keynote",
+      folderId: folder.id,
+      visibility: "public",
+      status: "draft",
     });
+  });
 
-    it("rejects non-video content type", async () => {
-      const api = treaty(createVideoApp());
-      const { status } = await api.api.v1.videos.post({
-        filename: "test.txt",
-        contentType: "text/plain", // pattern mismatch; runtime 422
-      });
+  it("rejects a folder from another organization", async () => {
+    const session = await createSession();
+    const other = await createSession();
+    const foreign = await insertFolder(other.orgId);
 
-      // Elysia returns 422 for TypeBox validation failures
-      expect(status).toBe(422);
-    });
+    const { status } = await api.v1.videos.post(
+      { filename: "clip.mp4", contentType: "video/mp4", folderId: foreign.id },
+      { headers: session.headers },
+    );
+    expect(status).toBe(400);
+  });
 
-    it("rejects missing filename", async () => {
-      const api = treaty(createVideoApp());
-      // @ts-expect-error — intentionally missing required `filename` to test 422 path
-      const { status } = await api.api.v1.videos.post({ contentType: "video/mp4" });
+  it("rejects a non-video content type", async () => {
+    const session = await createSession();
+    const { status } = await api.v1.videos.post(
+      { filename: "clip.mp4", contentType: "text/plain" },
+      { headers: session.headers },
+    );
+    expect(status).toBe(400);
+  });
 
-      // Elysia returns 422 for TypeBox validation failures
-      expect(status).toBe(422);
-    });
+  it.each(["payload.php", "no-extension", "clip.mp4/../../etc", "clip."])(
+    "rejects the filename %p",
+    async (filename) => {
+      const session = await createSession();
+      const { status } = await api.v1.videos.post({ filename, contentType: "video/mp4" }, { headers: session.headers });
+      expect(status).toBe(400);
+    },
+  );
+
+  it("normalises an allowed extension into the upload key", async () => {
+    const session = await createSession();
+    const { data } = await api.v1.videos.post(
+      { filename: "Holiday.Final.MOV", contentType: "video/quicktime" },
+      { headers: session.headers },
+    );
+    const id = data?.data.id ?? "";
+
+    const { data: upload } = await api.v1
+      .videos({ id })
+      .multipart.init.post({ contentType: "video/quicktime" }, { headers: session.headers });
+    expect(upload?.key).toBe(`raw/${session.orgId}/${id}.mov`);
   });
 });
 
-describe("Video Item Controller — single video routes", () => {
-  describe("POST /api/v1/videos/:id/multipart/init", () => {
-    it("initializes multipart upload for owned video", async () => {
-      const api = treaty(createVideoItemApp());
-      const { data, status } = await api.api.v1
-        .videos({ id: "vid_testmockvideo123" })
-        .multipart.init.post({ contentType: "video/mp4" });
+describe("PATCH /api/v1/videos/:id", () => {
+  it("moves a video into a folder of the same organization", async () => {
+    const session = await createSession({ role: "member" });
+    const video = await insertVideo(session.orgId);
+    const folder = await insertFolder(session.orgId);
 
-      expect(status).toBe(200);
-      expect(data?.uploadId).toBe("mock-upload-id");
-      expect(data?.key).toBe("raw/org_testorg123/vid_testmockvideo123.mp4");
-    });
+    const { status } = await api.v1
+      .videos({ id: video.id })
+      .patch({ folderId: folder.id }, { headers: session.headers });
+    expect(status).toBe(200);
+    const { data } = await api.v1.videos({ id: video.id }).get({ headers: session.headers });
+    expect(data?.folderId).toBe(folder.id);
+  });
 
-    it("rejects invalid video ID format", async () => {
-      const api = treaty(createVideoItemApp());
-      const { status } = await api.api.v1
-        .videos({ id: "invalid-id" })
-        .multipart.init.post({ contentType: "video/mp4" });
+  it("rejects a folder from another organization", async () => {
+    const session = await createSession();
+    const other = await createSession();
+    const video = await insertVideo(session.orgId);
+    const foreign = await insertFolder(other.orgId);
 
-      // Elysia returns 422 for TypeBox validation failures
-      expect(status).toBe(422);
-    });
-
-    it("rejects non-video content type", async () => {
-      const api = treaty(createVideoItemApp());
-      const { status } = await api.api.v1.videos({ id: "vid_testmockvideo123" }).multipart.init.post({
-        contentType: "image/png", // pattern mismatch; runtime 422
-      });
-
-      // Elysia returns 422 for TypeBox validation failures
-      expect(status).toBe(422);
-    });
+    const { status } = await api.v1
+      .videos({ id: video.id })
+      .patch({ folderId: foreign.id }, { headers: session.headers });
+    expect(status).toBe(400);
+    const { data } = await api.v1.videos({ id: video.id }).get({ headers: session.headers });
+    expect(data?.folderId).toBeNull();
   });
 });

@@ -1,15 +1,41 @@
+import { objectStorage } from "@server/lib/object-storage";
+import { masterPlaylistUrl } from "@server/modules/v1/playback/urls";
+
 import { and, desc, eq, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { folders } from "@vidcastx/database/schema/folder-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
-import { getDownloadUrl } from "@vidcastx/storage";
 
 type Folder = typeof folders.$inferSelect;
 
+/**
+ * Expected rule violations come back as `{ ok: false }` with a message that
+ * is safe to show; anything thrown is unexpected and becomes a generic 500
+ * in the app's onError hook (logged there with its stack).
+ */
+type FolderResult = { ok: true; folder: Folder } | { ok: false; error: string };
+
 type FolderRow = Pick<
   Folder,
-  "id" | "name" | "parentId" | "orgId" | "visibility" | "color" | "coverImageUrl" | "pinned" | "createdAt" | "updatedAt"
+  "id" | "name" | "parentId" | "visibility" | "color" | "coverImageUrl" | "pinned" | "createdAt" | "updatedAt"
 >;
+
+/** Public folder shape — explicit allowlist; orgId and createdById stay internal. */
+export function presentFolder(folder: Folder) {
+  return {
+    id: folder.id,
+    name: folder.name,
+    parentId: folder.parentId,
+    visibility: folder.visibility,
+    color: folder.color,
+    coverImageUrl: folder.coverImageUrl,
+    description: folder.description,
+    pinned: folder.pinned,
+    defaultVideoPrivate: folder.defaultVideoPrivate,
+    createdAt: folder.createdAt,
+    updatedAt: folder.updatedAt,
+  };
+}
 
 type FolderSummaryRow = FolderRow & { videoCount: number; subfolderCount: number };
 
@@ -21,17 +47,19 @@ interface VideoSummaryRow {
   pinned: boolean;
   duration: number | null;
   status: typeof videos.$inferSelect.status;
+  playbackId: string;
+  playbackPolicy: typeof videos.$inferSelect.playbackPolicy;
   createdAt: Date;
   updatedAt: Date;
   thumbnailUrl: string | null;
   previewUrl: string | null;
+  playbackUrl: string | null;
 }
 
 const folderSummaryCols = {
   id: folders.id,
   name: folders.name,
   parentId: folders.parentId,
-  orgId: folders.orgId,
   visibility: folders.visibility,
   color: folders.color,
   coverImageUrl: folders.coverImageUrl,
@@ -64,7 +92,7 @@ export const FolderService = {
     return row ?? null;
   },
 
-  async getAncestors(folderId: string | null, orgId: string): Promise<FolderRow[]> {
+  async getAncestors(folderId: string | null, orgId: string): Promise<Pick<Folder, "id" | "name" | "parentId">[]> {
     if (!folderId) return [];
     const rows = await db.execute<
       Pick<
@@ -99,26 +127,17 @@ export const FolderService = {
         SELECT * FROM ancestors ORDER BY depth DESC
       `,
     );
-    return rows.rows.map((r) => ({
-      id: r.id,
-      name: r.name,
-      parentId: r.parentId,
-      orgId: r.orgId,
-      visibility: r.visibility,
-      color: r.color,
-      coverImageUrl: r.coverImageUrl,
-      pinned: r.pinned,
-      createdAt: r.createdAt,
-      updatedAt: r.updatedAt,
-    }));
+    return rows.rows.map((r) => ({ id: r.id, name: r.name, parentId: r.parentId }));
   },
 
   async listChildFolders(orgId: string, parentId: string | null): Promise<FolderSummaryRow[]> {
     const rows = await db
       .select({
         ...folderSummaryCols,
-        videoCount: sql<number>`(SELECT count(*)::int FROM "video" v WHERE v.folder_id = ${folders.id} AND v.deleted_at IS NULL)`,
-        subfolderCount: sql<number>`(SELECT count(*)::int FROM "folder" c WHERE c.parent_id = ${folders.id})`,
+        // The outer table is referenced by its literal name: drizzle renders
+        // ${folders.id} unqualified, which binds to the inner table instead.
+        videoCount: sql<number>`(SELECT count(*)::int FROM "video" v WHERE v.folder_id = "folder"."id" AND v.org_id = ${orgId} AND v.deleted_at IS NULL)`,
+        subfolderCount: sql<number>`(SELECT count(*)::int FROM "folder" c WHERE c.parent_id = "folder"."id" AND c.org_id = ${orgId})`,
       })
       .from(folders)
       .where(
@@ -138,6 +157,8 @@ export const FolderService = {
         pinned: true,
         duration: true,
         status: true,
+        playbackId: true,
+        playbackPolicy: true,
         createdAt: true,
         updatedAt: true,
       },
@@ -160,11 +181,12 @@ export const FolderService = {
         const thumb = assetMap.get("thumbnail");
         const preview = assetMap.get("preview_gif");
         const [thumbnailUrl, previewUrl] = await Promise.all([
-          thumb ? getDownloadUrl(thumb.storageKey) : Promise.resolve(null),
-          preview ? getDownloadUrl(preview.storageKey) : Promise.resolve(null),
+          thumb ? objectStorage().signedGetUrl(thumb.storageKey) : Promise.resolve(null),
+          preview ? objectStorage().signedGetUrl(preview.storageKey) : Promise.resolve(null),
         ]);
+        const playbackUrl = assetMap.has("hls_playlist") ? masterPlaylistUrl(v.playbackId) : null;
         const { assets: _assets, ...rest } = v;
-        return { ...rest, thumbnailUrl, previewUrl };
+        return { ...rest, thumbnailUrl, previewUrl, playbackUrl };
       }),
     );
   },
@@ -183,7 +205,7 @@ export const FolderService = {
     const unpinnedVideos = childVideos.filter((v) => !v.pinned);
 
     return {
-      folder,
+      folder: folder ? presentFolder(folder) : null,
       ancestors,
       folders: unpinnedFolders,
       videos: unpinnedVideos,
@@ -205,10 +227,10 @@ export const FolderService = {
       pinned: boolean;
       defaultVideoPrivate: boolean;
     },
-  ): Promise<Folder> {
+  ): Promise<FolderResult> {
     if (input.parentId) {
       const parent = await FolderService.getByIdIfOwner(input.parentId, orgId);
-      if (!parent) throw new Error("Parent folder not found");
+      if (!parent) return { ok: false, error: "Parent folder not found" };
     }
     const [folder] = await db
       .insert(folders)
@@ -225,8 +247,8 @@ export const FolderService = {
         defaultVideoPrivate: input.defaultVideoPrivate,
       })
       .returning();
-    if (!folder) throw new Error("Failed to create folder");
-    return folder;
+    if (!folder) throw new Error(`Insert of folder in org ${orgId} returned no row`);
+    return { ok: true, folder };
   },
 
   async update(
@@ -242,20 +264,22 @@ export const FolderService = {
       pinned: boolean;
       defaultVideoPrivate: boolean;
     }>,
-  ): Promise<Folder | null> {
+  ): Promise<FolderResult | null> {
     if (patch.parentId) {
-      if (patch.parentId === folderId) throw new Error("Folder cannot be its own parent");
+      if (patch.parentId === folderId) return { ok: false, error: "Folder cannot be its own parent" };
       const descendants = await getDescendantIds(folderId, orgId);
-      if (descendants.includes(patch.parentId)) throw new Error("Cannot move folder into its own descendant");
+      if (descendants.includes(patch.parentId)) {
+        return { ok: false, error: "Cannot move folder into its own descendant" };
+      }
       const parent = await FolderService.getByIdIfOwner(patch.parentId, orgId);
-      if (!parent) throw new Error("Parent folder not found");
+      if (!parent) return { ok: false, error: "Parent folder not found" };
     }
     const [updated] = await db
       .update(folders)
       .set(patch)
       .where(and(eq(folders.id, folderId), eq(folders.orgId, orgId)))
       .returning();
-    return updated ?? null;
+    return updated ? { ok: true, folder: updated } : null;
   },
 
   async delete(folderId: string, orgId: string): Promise<boolean> {

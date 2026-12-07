@@ -1,0 +1,81 @@
+import { and, eq } from "@vidcastx/database";
+import { db } from "@vidcastx/database/client";
+import { member } from "@vidcastx/database/schema/auth-schema";
+
+import { auth } from "./server";
+
+/** Organization roles, lowest privilege first. */
+export const ORG_ROLES = ["member", "admin", "owner"] as const;
+export type OrgRole = (typeof ORG_ROLES)[number];
+
+/**
+ * Who is calling /v1 and on behalf of which organization. Every v1 route
+ * authorizes against this — never against the raw session — so new
+ * credential types (API keys in Phase 2) only need a new strategy below.
+ */
+export interface Principal {
+  userId: string;
+  orgId: string;
+  role: OrgRole;
+}
+
+export type PrincipalResult =
+  { ok: true; principal: Principal } | { ok: false; reason: "unauthenticated" | "no_active_org" | "not_a_member" };
+
+/** Roles allowed to run destructive operations (deletes, credentials). */
+export function canManage(role: OrgRole): boolean {
+  return role === "owner" || role === "admin";
+}
+
+function isOrgRole(value: string): value is OrgRole {
+  return (ORG_ROLES as readonly string[]).includes(value);
+}
+
+/**
+ * Better-Auth stores multiple roles as a comma-separated string; the
+ * effective role is the most privileged one we recognise.
+ */
+export function parseOrgRole(raw: string): OrgRole | null {
+  const roles = raw
+    .split(",")
+    .map((r) => r.trim())
+    .filter((r) => isOrgRole(r));
+  return roles.toSorted((a, b) => ORG_ROLES.indexOf(b) - ORG_ROLES.indexOf(a))[0] ?? null;
+}
+
+async function findMemberRole(userId: string, orgId: string): Promise<OrgRole | null> {
+  const [row] = await db
+    .select({ role: member.role })
+    .from(member)
+    .where(and(eq(member.userId, userId), eq(member.organizationId, orgId)))
+    .limit(1);
+  return row ? parseOrgRole(row.role) : null;
+}
+
+/** Strategy: a Better-Auth browser session (cookie) with an active org. */
+async function fromSession(headers: Headers): Promise<PrincipalResult | null> {
+  const session = await auth.api.getSession({ headers });
+  if (!session) return null;
+
+  const orgId = session.session.activeOrganizationId;
+  if (!orgId) return { ok: false, reason: "no_active_org" };
+
+  const role = await findMemberRole(session.user.id, orgId);
+  if (!role) return { ok: false, reason: "not_a_member" };
+
+  return { ok: true, principal: { userId: session.user.id, orgId, role } };
+}
+
+/**
+ * Credential strategies, tried in order. The first one that recognises the
+ * request decides the outcome; `null` means "not my kind of credential".
+ */
+const strategies: ((headers: Headers) => Promise<PrincipalResult | null>)[] = [fromSession];
+
+export async function resolvePrincipal(headers: Headers): Promise<PrincipalResult> {
+  for (const strategy of strategies) {
+    const result = await strategy(headers);
+    if (result) return result;
+  }
+  return { ok: false, reason: "unauthenticated" };
+}

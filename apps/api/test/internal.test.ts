@@ -1,209 +1,146 @@
-import { treaty } from "@elysiajs/eden";
-import { describe, expect, it, mock } from "bun:test";
+import { env } from "@server/env";
+import { beforeAll, describe, expect, it } from "bun:test";
 
-// Mock DB and storage before importing the controller
-void mock.module("@vidcastx/database/client", () => ({
-  db: {
-    insert: () => ({
-      values: () => Promise.resolve(),
-    }),
-    update: () => ({
-      set: () => ({
-        where: () => Promise.resolve(),
-      }),
-    }),
-  },
-}));
+import { eq } from "@vidcastx/database";
+import { db } from "@vidcastx/database/client";
+import { assets } from "@vidcastx/database/schema/video-schema";
 
-// Mock drizzle-orm operators — needed because VideoService imports from both
-// @vidcastx/database and drizzle-orm depending on the module resolution path
-const drizzleStubs = {
-  eq: (a: unknown, b: unknown) => ({ a, b }),
-  and: (...args: unknown[]) => args,
-  asc: (col: unknown) => col,
-  desc: (col: unknown) => col,
-  inArray: (col: unknown, vals: unknown[]) => ({ col, vals }),
-  isNull: (col: unknown) => ({ isNull: col }),
-};
+import { api, useTestApp } from "./helpers/app";
+import { createSession } from "./helpers/auth";
+import { insertVideo } from "./helpers/fixtures";
 
-void mock.module("@vidcastx/database", () => ({
-  ...drizzleStubs,
-  alias: () => ({}),
-  sql: {},
-}));
+useTestApp();
 
-void mock.module("drizzle-orm", () => drizzleStubs);
-
-void mock.module("drizzle-orm/sql", () => ({
-  sql: {},
-}));
-
-void mock.module("drizzle-orm/pg-core", () => ({
-  alias: () => ({}),
-}));
-
-void mock.module("@vidcastx/database/schema/video-schema", () => ({
-  assets: {
-    type: "type",
-    storageKey: "storage_key",
-  },
-  videos: {
-    id: "id",
-    status: "status",
-    playbackUrl: "playback_url",
-    errorReason: "error_reason",
-  },
-}));
-
-void mock.module("@vidcastx/storage", () => ({
-  getDownloadUrl: (key: string) => Promise.resolve(`https://s3.example.com/${key}`),
-  initMultipartUpload: () => Promise.resolve("mock-upload-id"),
-  signMultipartPart: () => Promise.resolve("https://s3.example.com/signed-url"),
-  completeMultipartUpload: () => Promise.resolve(),
-  listParts: () => Promise.resolve([{ PartNumber: 1, ETag: "abc", Size: 1024 }]),
-  abortMultipartUpload: () => Promise.resolve(),
-}));
-
-void mock.module("@vidcastx/database/utils/id", () => ({
-  generateId: (prefix: string) => `${prefix}_testgenerated123`,
-}));
-
-// Provide env vars the controller expects
-const TEST_JWT_SECRET = "test-jwt-secret-for-testing-only-32chars!";
-const TEST_TRANSCODER_SECRET = "test-transcoder-secret";
-
-void mock.module("../src/env", () => ({
-  env: {
-    JWT_SECRET: TEST_JWT_SECRET,
-    TRANSCODER_SECRET: TEST_TRANSCODER_SECRET,
-    PORT: 3001,
-    NODE_ENV: "test",
-  },
-}));
-
-// Import after mocks
-const { default: internalController } = await import("../src/modules/internal");
-const api = treaty(internalController);
-
-async function getValidToken(): Promise<string> {
+// The token endpoint is rate-limited per client IP, so the suite reuses one token.
+let token = "";
+beforeAll(async () => {
   const { data } = await api.internal.token.post({
     clientId: "worker-transcoder",
-    clientSecret: TEST_TRANSCODER_SECRET,
+    clientSecret: env.TRANSCODER_SECRET,
   });
   if (!data?.access_token) throw new Error("failed to obtain test token");
-  return data.access_token;
-}
+  token = data.access_token;
+});
 
-describe("Internal Controller — M2M Authentication", () => {
-  describe("POST /internal/token", () => {
-    it("grants token with valid credentials", async () => {
-      const { data, status } = await api.internal.token.post({
-        clientId: "worker-transcoder",
-        clientSecret: TEST_TRANSCODER_SECRET,
-      });
+const auth = () => ({ headers: { authorization: `Bearer ${token}` } });
 
-      expect(status).toBe(200);
-      expect(data?.access_token).toBeDefined();
-      expect(data?.token_type).toBe("Bearer");
-      expect(data?.expires_in).toBe(3600);
+describe("POST /api/internal/token", () => {
+  it("grants a bearer token for valid worker credentials", async () => {
+    const { data, status } = await api.internal.token.post({
+      clientId: "worker-transcoder",
+      clientSecret: env.TRANSCODER_SECRET,
     });
-
-    it("rejects invalid client secret", async () => {
-      const { data, status } = await api.internal.token.post({
-        clientId: "worker-transcoder",
-        clientSecret: "wrong-secret",
-      });
-
-      expect(status).toBe(401);
-      expect(data).toBeNull();
-    });
-
-    it("rejects unknown client ID", async () => {
-      const { status } = await api.internal.token.post({
-        clientId: "unknown-worker",
-        clientSecret: "some-secret",
-      });
-
-      expect(status).toBe(401);
-    });
-
-    it("rejects empty credentials", async () => {
-      const { status } = await api.internal.token.post({
-        clientId: "",
-        clientSecret: "",
-      });
-
-      // Elysia returns 422 for TypeBox validation failures (minLength: 1)
-      expect(status).toBe(422);
-    });
+    expect(status).toBe(200);
+    expect(data?.token_type).toBe("Bearer");
+    expect(data?.expires_in).toBe(3600);
+    expect(data?.access_token).toBeString();
   });
 
-  describe("PATCH /internal/videos/:id/status", () => {
-    it("updates video status with valid token", async () => {
-      const token = await getValidToken();
+  it("rejects a wrong secret", async () => {
+    const { status } = await api.internal.token.post({ clientId: "worker-transcoder", clientSecret: "wrong-secret" });
+    expect(status).toBe(401);
+  });
 
-      const { data, status } = await api.internal
-        .videos({ id: "vid_test123" })
-        .status.patch({ status: "processing" }, { headers: { Authorization: `Bearer ${token}` } });
+  it("rejects an unknown client", async () => {
+    const { status } = await api.internal.token.post({ clientId: "unknown-worker", clientSecret: "some-secret" });
+    expect(status).toBe(401);
+  });
 
-      expect(status).toBe(200);
-      expect(data?.success).toBe(true);
-    });
+  it("rejects empty credentials", async () => {
+    const { status } = await api.internal.token.post({ clientId: "", clientSecret: "" });
+    expect(status).toBe(400);
+  });
+});
 
-    it("marks video as ready with playback URL", async () => {
-      const token = await getValidToken();
+describe("PATCH /api/internal/videos/:id/status", () => {
+  it("moves a video to processing", async () => {
+    const session = await createSession();
+    const video = await insertVideo(session.orgId, { status: "dispatched" });
 
-      const { status } = await api.internal.videos({ id: "vid_test123" }).status.patch(
-        {
-          status: "ready",
-          playbackKey: "processed/org_123/vid_test123/master.m3u8",
-        },
-        { headers: { Authorization: `Bearer ${token}` } },
-      );
+    const { data, status } = await api.internal.videos({ id: video.id }).status.patch({ status: "processing" }, auth());
+    expect(status).toBe(200);
+    expect(data?.success).toBe(true);
 
-      expect(status).toBe(200);
-    });
+    const { data: read } = await api.v1.videos({ id: video.id }).get({ headers: session.headers });
+    expect(read?.status).toBe("processing");
+  });
 
-    it("marks video as failed with error reason", async () => {
-      const token = await getValidToken();
+  it("marks a video ready and records its playback, thumbnail and preview assets", async () => {
+    const session = await createSession();
+    const video = await insertVideo(session.orgId, { status: "processing" });
+    const base = `processed/${session.orgId}/${video.id}`;
 
-      const { status } = await api.internal.videos({ id: "vid_test123" }).status.patch(
-        {
-          status: "failed",
-          errorReason: "FFmpeg encoding failed",
-        },
-        { headers: { Authorization: `Bearer ${token}` } },
-      );
+    const { status } = await api.internal.videos({ id: video.id }).status.patch(
+      {
+        status: "ready",
+        playbackKey: `${base}/master.m3u8`,
+        thumbnailKey: `thumbnails/${session.orgId}/${video.id}.jpg`,
+        previewKey: `previews/${session.orgId}/${video.id}.webm`,
+        duration: 42,
+        resolution: "1920x1080",
+      },
+      auth(),
+    );
+    expect(status).toBe(200);
 
-      expect(status).toBe(200);
-    });
+    const { data: read } = await api.v1.videos({ id: video.id }).get({ headers: session.headers });
+    expect(read?.status).toBe("ready");
+    expect(read?.duration).toBe(42);
+    expect(read?.playbackUrl).toBe(`http://localhost:4001/api/v1/playback/${video.playbackId}/master.m3u8`);
+    expect(read?.thumbnailUrl).toContain(`thumbnails/${session.orgId}/${video.id}.jpg`);
+    expect(read?.previewUrl).toContain(`previews/${session.orgId}/${video.id}.webm`);
+  });
 
-    it("rejects invalid status value", async () => {
-      const token = await getValidToken();
+  it("records each asset once when a retried job reports ready again", async () => {
+    const session = await createSession();
+    const video = await insertVideo(session.orgId, { status: "processing" });
+    const report = {
+      status: "ready" as const,
+      playbackKey: `processed/${video.id}/master.m3u8`,
+      thumbnailKey: "t/1.jpg",
+    };
 
-      const { status } = await api.internal.videos({ id: "vid_test123" }).status.patch(
-        // @ts-expect-error — intentionally sending invalid status to test 422 path
-        { status: "nonexistent" },
-        { headers: { Authorization: `Bearer ${token}` } },
-      );
+    await api.internal.videos({ id: video.id }).status.patch(report, auth());
+    const second = await api.internal
+      .videos({ id: video.id })
+      .status.patch({ ...report, thumbnailKey: "t/2.jpg" }, auth());
+    expect(second.status).toBe(200);
 
-      // Elysia returns 422 for TypeBox validation failures
-      expect(status).toBe(422);
-    });
+    const rows = await db.select().from(assets).where(eq(assets.videoId, video.id));
+    expect(rows.map((row) => row.type).toSorted()).toEqual(["hls_playlist", "thumbnail"]);
+    expect(rows.find((row) => row.type === "thumbnail")?.storageKey).toBe("t/2.jpg");
+  });
 
-    it("rejects request without bearer token", async () => {
-      const { status } = await api.internal.videos({ id: "vid_test123" }).status.patch({ status: "processing" });
+  it("marks a video failed and exposes only a generic reason", async () => {
+    const session = await createSession();
+    const video = await insertVideo(session.orgId, { status: "processing" });
 
-      // Should fail auth — either 401 or 403
-      expect(status).toBeGreaterThanOrEqual(400);
-    });
+    const { status } = await api.internal
+      .videos({ id: video.id })
+      .status.patch({ status: "failed", errorReason: "ffmpeg exited 1: /tmp/secret/path" }, auth());
+    expect(status).toBe(200);
 
-    it("rejects request with invalid token", async () => {
-      const { status } = await api.internal
-        .videos({ id: "vid_test123" })
-        .status.patch({ status: "processing" }, { headers: { Authorization: "Bearer fake-jwt-token" } });
+    const { data: read } = await api.v1.videos({ id: video.id }).get({ headers: session.headers });
+    expect(read?.status).toBe("failed");
+    expect(JSON.stringify(read)).not.toContain("ffmpeg");
+    expect(read?.failureReason).toBe("Processing failed");
+  });
 
-      expect(status).toBeGreaterThanOrEqual(400);
-    });
+  it("rejects an invalid status value", async () => {
+    // @ts-expect-error -- deliberately invalid status to exercise validation
+    const { status } = await api.internal.videos({ id: "vid_x" }).status.patch({ status: "nonexistent" }, auth());
+    expect(status).toBe(400);
+  });
+
+  it("rejects a request without a bearer token", async () => {
+    const { status } = await api.internal.videos({ id: "vid_x" }).status.patch({ status: "processing" });
+    expect(status).toBe(401);
+  });
+
+  it("rejects an invalid token", async () => {
+    const { status } = await api.internal
+      .videos({ id: "vid_x" })
+      .status.patch({ status: "processing" }, { headers: { authorization: "Bearer fake-jwt-token" } });
+    expect(status).toBe(403);
   });
 });

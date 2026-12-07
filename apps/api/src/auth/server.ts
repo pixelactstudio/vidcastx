@@ -10,7 +10,7 @@ import { env } from "../env";
 export const auth = initAuth({
   baseURL: env.BETTER_AUTH_URL,
   secret: env.BETTER_AUTH_SECRET,
-  trustedOrigins: ["http://localhost:4000", "http://localhost:3000"],
+  trustedOrigins: env.TRUSTED_ORIGINS,
   githubClientId: env.GITHUB_CLIENT_ID,
   githubClientSecret: env.GITHUB_CLIENT_SECRET,
   discordClientId: env.DISCORD_CLIENT_ID,
