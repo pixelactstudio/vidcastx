@@ -7,7 +7,7 @@ import { videos } from "@vidcastx/database/schema/video-schema";
 
 import { isRenditionPlaylistName, playlistUris, resolvePlaylistKey, rewritePlaylistUris } from "./playlist";
 import { verifyPlaybackToken } from "./token";
-import { playbackBaseUrl } from "./urls";
+import { masterPlaylistUrl, playbackBaseUrl, posterUrl, previewUrl, tokenQuery } from "./urls";
 
 /**
  * Lifetime of presigned segment URLs. A VOD player fetches a media playlist
@@ -20,6 +20,44 @@ export interface Playable {
   playbackId: string;
   policy: PlaybackPolicy;
   storageKeys: Map<AssetType, string>;
+  title: string;
+  description: string | null;
+  duration: number | null;
+  resolution: string | null;
+  aspectRatio: string | null;
+  createdAt: Date;
+}
+
+/** One chapter marker on the watch page. Filled in by the AI phase. */
+export interface PlaybackChapter {
+  /** Start time in seconds. */
+  start: number;
+  title: string;
+}
+
+/** One caption track a player can offer. Filled in by the AI phase. */
+export interface PlaybackCaption {
+  language: string;
+  label: string;
+  /** WebVTT file URL. */
+  url: string;
+}
+
+/** Everything a watch or embed page needs, and nothing else. */
+export interface PlaybackMetadata {
+  playbackId: string;
+  title: string;
+  description: string | null;
+  status: "ready";
+  duration: number | null;
+  resolution: string | null;
+  aspectRatio: string | null;
+  posterUrl: string | null;
+  previewUrl: string | null;
+  playbackUrl: string | null;
+  createdAt: Date;
+  chapters: PlaybackChapter[];
+  captions: PlaybackCaption[];
 }
 
 export type PlaybackAccess =
@@ -28,7 +66,16 @@ export type PlaybackAccess =
 /** A ready, non-trashed video for this playback ID, with its asset keys. */
 async function findPlayable(playbackId: string): Promise<Playable | null> {
   const video = await db.query.videos.findFirst({
-    columns: { playbackId: true, playbackPolicy: true },
+    columns: {
+      playbackId: true,
+      playbackPolicy: true,
+      title: true,
+      description: true,
+      duration: true,
+      resolution: true,
+      aspectRatio: true,
+      createdAt: true,
+    },
     where: and(eq(videos.playbackId, playbackId), eq(videos.status, "ready"), isNull(videos.deletedAt)),
     with: { assets: { columns: { type: true, storageKey: true } } },
   });
@@ -37,6 +84,12 @@ async function findPlayable(playbackId: string): Promise<Playable | null> {
     playbackId: video.playbackId,
     policy: video.playbackPolicy,
     storageKeys: new Map(video.assets.map((a) => [a.type, a.storageKey])),
+    title: video.title,
+    description: video.description,
+    duration: video.duration,
+    resolution: video.resolution,
+    aspectRatio: video.aspectRatio,
+    createdAt: video.createdAt,
   };
 }
 
@@ -61,6 +114,26 @@ export const PlaybackService = {
     return { ok: true, playable, token };
   },
 
+  /** The public watch/embed metadata; every URL carries `token` for a `signed` video. */
+  metadata(playable: Playable, token: string | undefined): PlaybackMetadata {
+    const { playbackId, storageKeys } = playable;
+    return {
+      playbackId,
+      title: playable.title,
+      description: playable.description,
+      status: "ready",
+      duration: playable.duration,
+      resolution: playable.resolution,
+      aspectRatio: playable.aspectRatio,
+      posterUrl: storageKeys.has("thumbnail") ? posterUrl(playbackId, token) : null,
+      previewUrl: storageKeys.has("preview_gif") ? previewUrl(playbackId, token) : null,
+      playbackUrl: storageKeys.has("hls_playlist") ? masterPlaylistUrl(playbackId, token) : null,
+      createdAt: playable.createdAt,
+      chapters: [],
+      captions: [],
+    };
+  },
+
   /** The master playlist with each variant pointing back at this API (token carried along). */
   async masterPlaylist(playable: Playable, token: string | undefined): Promise<string | null> {
     const masterKey = playable.storageKeys.get("hls_playlist");
@@ -69,7 +142,7 @@ export const PlaybackService = {
     if (master === null) return null;
 
     const base = playbackBaseUrl(playable.playbackId);
-    const query = token ? `?token=${encodeURIComponent(token)}` : "";
+    const query = tokenQuery(token);
     return rewritePlaylistUris(master, (uri) => (isRenditionPlaylistName(uri) ? `${base}/${uri}${query}` : null));
   },
 

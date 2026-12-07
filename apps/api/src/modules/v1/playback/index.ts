@@ -10,6 +10,23 @@ const RenditionParams = t.Object({ playbackId: t.String({ pattern: "^pb_[A-Za-z0
 const PlaybackQuery = t.Object({ token: t.Optional(t.String()) });
 const ErrorResponse = t.Object({ error: t.String() });
 
+// Explicit allowlist: nothing from the video row reaches a public page by default.
+const PlaybackMetadataResponse = t.Object({
+  playbackId: t.String(),
+  title: t.String(),
+  description: t.Nullable(t.String()),
+  status: t.Literal("ready"),
+  duration: t.Nullable(t.Number({ description: "Duration in seconds" })),
+  resolution: t.Nullable(t.String()),
+  aspectRatio: t.Nullable(t.String()),
+  posterUrl: t.Nullable(t.String({ description: "Poster image URL (carries the token for signed videos)" })),
+  previewUrl: t.Nullable(t.String({ description: "Hover preview URL (carries the token for signed videos)" })),
+  playbackUrl: t.Nullable(t.String({ description: "HLS master playlist URL (carries the token for signed videos)" })),
+  createdAt: t.Date(),
+  chapters: t.Optional(t.Array(t.Object({ start: t.Number(), title: t.String() }))),
+  captions: t.Optional(t.Array(t.Object({ language: t.String(), label: t.String(), url: t.String() }))),
+});
+
 type Headers = Record<string, string | number>;
 
 /**
@@ -42,6 +59,21 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
   .onTransform(function playbackCors({ set }) {
     allowAnyOrigin(set.headers);
   })
+  .get(
+    "/:playbackId",
+    async function getPlaybackMetadata({ params, query, set, status }) {
+      const access = await PlaybackService.authorize(params.playbackId, query.token);
+      if (!access.ok) return status(access.code, { error: access.error });
+
+      set.headers["cache-control"] = cacheControl(access.playable, "presigned");
+      return PlaybackService.metadata(access.playable, access.token);
+    },
+    {
+      params: PlaybackParams,
+      query: PlaybackQuery,
+      response: { 200: PlaybackMetadataResponse, 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse },
+    },
+  )
   .get(
     "/:playbackId/master.m3u8",
     async function getMasterPlaylist({ params, query, set, status }) {
