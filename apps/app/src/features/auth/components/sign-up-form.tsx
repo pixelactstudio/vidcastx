@@ -1,0 +1,74 @@
+import { useState } from "react";
+import { Link } from "@tanstack/react-router";
+
+import { FormError } from "#app/components/form/form-error";
+import { useAppForm } from "#app/components/form/use-app-form";
+import { signUpWithEmail } from "#app/features/auth/api/auth-actions";
+import { AuthLayout } from "#app/features/auth/components/auth-layout";
+import { CheckEmail } from "#app/features/auth/components/check-email";
+import { OrDivider } from "#app/features/auth/components/or-divider";
+import { SocialButtons } from "#app/features/auth/components/social-buttons";
+import { SignUpSchema } from "#app/features/auth/validator/auth-schema";
+
+export function SignUpForm() {
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [registeredEmail, setRegisteredEmail] = useState<string | null>(null);
+
+  const form = useAppForm({
+    defaultValues: { name: "", email: "", password: "" },
+    validators: { onSubmit: SignUpSchema },
+    onSubmit: async ({ value }) => {
+      setSubmitError(null);
+      const result = await signUpWithEmail(value);
+      if (result.ok) setRegisteredEmail(value.email);
+      else setSubmitError(result.message);
+    },
+  });
+
+  if (registeredEmail) return <CheckEmail email={registeredEmail} />;
+
+  return (
+    <AuthLayout
+      title="Create your account"
+      description="Host your own video infrastructure."
+      footer={
+        <>
+          Already have an account?{" "}
+          <Link to="/sign-in" className="underline underline-offset-4">
+            Sign in
+          </Link>
+        </>
+      }
+    >
+      <SocialButtons />
+      <OrDivider />
+      <form
+        className="flex flex-col gap-4"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          void form.handleSubmit();
+        }}
+      >
+        <form.AppField name="name">{(field) => <field.TextField label="Name" autoComplete="name" />}</form.AppField>
+        <form.AppField name="email">
+          {(field) => <field.TextField label="Email" type="email" autoComplete="email" placeholder="you@example.com" />}
+        </form.AppField>
+        <form.AppField name="password">
+          {(field) => (
+            <field.TextField
+              label="Password"
+              type="password"
+              autoComplete="new-password"
+              description="8 to 32 characters."
+            />
+          )}
+        </form.AppField>
+        <FormError message={submitError} />
+        <form.AppForm>
+          <form.SubmitButton pendingLabel="Creating account...">Create account</form.SubmitButton>
+        </form.AppForm>
+      </form>
+    </AuthLayout>
+  );
+}
