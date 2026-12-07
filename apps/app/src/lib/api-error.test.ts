@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ApiError, errorMessage, messageFromErrorValue, unwrap } from "#app/lib/api-error";
+import { ApiError, errorMessage, messageFromErrorValue, unwrap, unwrapAuth } from "#app/lib/api-error";
 
 describe("messageFromErrorValue", () => {
   it("reads the API error shape", () => {
@@ -44,5 +44,25 @@ describe("errorMessage", () => {
 
   it("falls back for non-errors", () => {
     expect(errorMessage("x", "fallback")).toBe("fallback");
+  });
+});
+
+describe("unwrapAuth", () => {
+  it("returns the data of a successful Better-Auth call", () => {
+    expect(unwrapAuth({ data: [1, 2], error: null })).toEqual([1, 2]);
+  });
+
+  it("throws an ApiError with the status and the Better-Auth message", () => {
+    const failed = { data: null, error: { status: 403, message: "You are not allowed to invite members" } };
+    expect(() => unwrapAuth(failed)).toThrow(ApiError);
+    expect(() => unwrapAuth(failed)).toThrow("You are not allowed to invite members");
+  });
+
+  it("falls back to a generic message", () => {
+    expect(() => unwrapAuth({ data: null, error: {} })).toThrow("Something went wrong");
+  });
+
+  it("throws when there is neither data nor an error", () => {
+    expect(() => unwrapAuth({ data: null, error: null })).toThrow("empty response");
   });
 });

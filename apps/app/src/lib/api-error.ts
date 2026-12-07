@@ -47,3 +47,15 @@ export function unwrap<T>(response: TreatyLike<T>): T {
 export function errorMessage(error: unknown, fallback = "Something went wrong"): string {
   return error instanceof Error && error.message.length > 0 ? error.message : fallback;
 }
+
+interface AuthCallResult<T> {
+  data: T | null;
+  error: { status?: number | undefined; message?: string | undefined } | null;
+}
+
+/** Like `unwrap`, for the Better-Auth client, whose failures carry `{ status, message }`. */
+export function unwrapAuth<T>({ data, error }: AuthCallResult<T>): T {
+  if (error !== null) throw new ApiError(error.status ?? 500, error.message ?? "Something went wrong");
+  if (data === null) throw new ApiError(500, "The server returned an empty response");
+  return data;
+}
