@@ -79,4 +79,63 @@ describe("multipart upload", () => {
     expect(data?.status).toBe("failed");
     expect(data?.failureReason).toBe("Upload was cancelled");
   });
+
+  describe("once the upload is no longer a draft", () => {
+    const states: ("uploaded" | "queued" | "dispatched" | "processing" | "ready" | "failed")[] = [
+      "uploaded",
+      "queued",
+      "dispatched",
+      "processing",
+      "ready",
+      "failed",
+    ];
+
+    it.each(states)("refuses to start a new upload for a %s video", async (state) => {
+      const session = await createSession({ role: "member" });
+      const video = await insertVideo(session.orgId, { status: state });
+
+      const { status } = await api.v1
+        .videos({ id: video.id })
+        .multipart.init.post({ contentType: "video/mp4" }, { headers: session.headers });
+
+      expect(status).toBe(409);
+      expect(storage().initiatedUploads).toEqual([]);
+    });
+
+    it.each(states)("refuses to sign a part for a %s video", async (state) => {
+      const session = await createSession({ role: "member" });
+      const video = await insertVideo(session.orgId, { status: state });
+
+      const { status } = await api.v1
+        .videos({ id: video.id })
+        .multipart["sign-part"].get({ query: { uploadId: "u1", partNumber: 1 }, headers: session.headers });
+
+      expect(status).toBe(409);
+    });
+
+    it.each(states)("refuses to list parts for a %s video", async (state) => {
+      const session = await createSession({ role: "member" });
+      const video = await insertVideo(session.orgId, { status: state });
+
+      const { status } = await api.v1
+        .videos({ id: video.id })
+        .multipart["list-parts"].get({ query: { uploadId: "u1" }, headers: session.headers });
+
+      expect(status).toBe(409);
+    });
+
+    it.each(states)("refuses to abort a %s video and leaves it untouched", async (state) => {
+      const session = await createSession({ role: "member" });
+      const video = await insertVideo(session.orgId, { status: state });
+
+      const { status } = await api.v1
+        .videos({ id: video.id })
+        .multipart.abort.delete({ uploadId: "u1" }, { headers: session.headers });
+
+      expect(status).toBe(409);
+      expect(storage().abortedUploads).toEqual([]);
+      const { data } = await api.v1.videos({ id: video.id }).get({ headers: session.headers });
+      expect(data?.status).toBe(state);
+    });
+  });
 });

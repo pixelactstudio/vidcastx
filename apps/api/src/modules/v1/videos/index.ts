@@ -223,7 +223,10 @@ const videoItemController = new Elysia({
       // Initialize multipart upload
       .post(
         "/init",
-        async ({ video, body }) => {
+        async function initUpload({ video, body, status }) {
+          // Uploading only makes sense for a draft; once queued the source file is the transcoder's.
+          const refusal = VideoService.requireDraft(video);
+          if (refusal) return status(refusal.code, { error: refusal.error });
           return await VideoService.initMultipart(video, body.contentType);
         },
         {
@@ -232,14 +235,16 @@ const videoItemController = new Elysia({
               "Begins an S3 multipart upload of the video file. Then upload each part to a URL from `sign-part` and finish with `complete`.",
           }),
           body: MultipartInitBody,
-          response: { 200: MultipartInitResponse, 400: ErrorResponse },
+          response: { 200: MultipartInitResponse, 400: ErrorResponse, 409: ErrorResponse },
         },
       )
 
       // Get presigned URL for part
       .get(
         "/sign-part",
-        async ({ video, query }) => {
+        async function signUploadPart({ video, query, status }) {
+          const refusal = VideoService.requireDraft(video);
+          if (refusal) return status(refusal.code, { error: refusal.error });
           if (!video.masterAccessUrl) throw new Error("Video has no access URL");
           const url = await VideoService.signPart(video.masterAccessUrl, query.uploadId, query.partNumber);
           return { url };
@@ -247,14 +252,14 @@ const videoItemController = new Elysia({
         {
           detail: operation("Videos", "Get a presigned URL for an upload part"),
           query: MultipartSignQuery,
-          response: { 200: MultipartSignResponse, 400: ErrorResponse },
+          response: { 200: MultipartSignResponse, 400: ErrorResponse, 409: ErrorResponse },
         },
       )
 
       // Complete multipart upload
       .post(
         "/complete",
-        async ({ video, body, status }) => {
+        async function completeUpload({ video, body, status }) {
           const result = await VideoService.completeMultipart(video, body.uploadId, body.parts);
           if (!result.ok) return status(result.code, { error: result.error });
           return { status: "success", videoId: video.id };
@@ -271,7 +276,9 @@ const videoItemController = new Elysia({
       // List uploaded parts
       .get(
         "/list-parts",
-        async ({ video, query }) => {
+        async function listUploadParts({ video, query, status }) {
+          const refusal = VideoService.requireDraft(video);
+          if (refusal) return status(refusal.code, { error: refusal.error });
           return await VideoService.listParts(video, query.uploadId);
         },
         {
@@ -279,21 +286,22 @@ const videoItemController = new Elysia({
             description: "Lists the parts already uploaded, so an interrupted upload can resume.",
           }),
           query: MultipartListPartsQuery,
-          response: { 200: MultipartPartsResponse, 400: ErrorResponse },
+          response: { 200: MultipartPartsResponse, 400: ErrorResponse, 409: ErrorResponse },
         },
       )
 
       // Abort multipart upload
       .delete(
         "/abort",
-        async ({ video, body }) => {
-          await VideoService.abortMultipart(video, body.uploadId);
+        async function abortUpload({ video, body, status }) {
+          const result = await VideoService.abortMultipart(video, body.uploadId);
+          if (!result.ok) return status(result.code, { error: result.error });
           return { status: "success", videoId: video.id };
         },
         {
           detail: operation("Videos", "Abort a multipart upload"),
           body: MultipartAbortBody,
-          response: { 200: SuccessResponse, 400: ErrorResponse },
+          response: { 200: SuccessResponse, 400: ErrorResponse, 409: ErrorResponse },
         },
       ),
   );

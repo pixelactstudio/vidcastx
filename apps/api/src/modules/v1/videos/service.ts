@@ -14,6 +14,10 @@ type Video = typeof videos.$inferSelect;
 /** States in which a transcoder is entitled to report on a video. */
 const WORKER_ACTIVE_STATUSES: Video["status"][] = ["dispatched", "processing"];
 
+function notDraft() {
+  return { ok: false as const, code: 409 as const, error: "Upload already completed or video not in draft" };
+}
+
 async function folderBelongsToOrg(folderId: string, orgId: string): Promise<boolean> {
   const [row] = await db
     .select({ id: folders.id })
@@ -189,6 +193,11 @@ export const VideoService = {
     return video ?? null;
   },
 
+  /** The refusal for an upload operation on a video that is no longer a draft, or null while it is one. */
+  requireDraft(video: Video) {
+    return video.status === "draft" ? null : notDraft();
+  },
+
   /**
    * Start the Multipart Upload on S3
    */
@@ -213,7 +222,7 @@ export const VideoService = {
    */
   async completeMultipart(video: Video, uploadId: string, parts: { ETag: string; PartNumber: number }[]) {
     if (video.status !== "draft") {
-      return { ok: false as const, code: 409 as const, error: "Upload already completed or video not in draft" };
+      return notDraft();
     }
     if (!video.masterAccessUrl) throw new Error(`Video ${video.id} has no raw storage key`);
 
@@ -228,7 +237,7 @@ export const VideoService = {
       .where(and(eq(videos.id, video.id), eq(videos.status, "draft")))
       .returning({ id: videos.id });
     if (!uploaded) {
-      return { ok: false as const, code: 409 as const, error: "Upload already completed or video not in draft" };
+      return notDraft();
     }
     await db
       .update(videos)
@@ -247,17 +256,25 @@ export const VideoService = {
     return await objectStorage().listParts(video.masterAccessUrl, uploadId);
   },
 
+  /**
+   * Cancel a draft's upload. Only a draft can be cancelled: the update is
+   * conditional on it (and on the organization), so an abort racing a
+   * completed upload cannot turn a queued or ready video into a failed one.
+   */
   async abortMultipart(video: Video, uploadId: string) {
     if (!video.masterAccessUrl) throw new Error("Video has no access URL");
+    if (video.status !== "draft") return notDraft();
     await objectStorage().abortMultipartUpload(video.masterAccessUrl, uploadId);
 
-    await db
+    const [aborted] = await db
       .update(videos)
       .set({ status: "failed", errorReason: UPLOAD_ABORTED_REASON })
-      .where(eq(videos.id, video.id));
+      .where(and(eq(videos.id, video.id), eq(videos.orgId, video.orgId), eq(videos.status, "draft")))
+      .returning({ id: videos.id });
+    if (!aborted) return notDraft();
 
     console.warn(`[VideoService] Upload aborted for ${video.id}`);
-    return { status: "success", videoId: video.id };
+    return { ok: true as const };
   },
 
   /**
