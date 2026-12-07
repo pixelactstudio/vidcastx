@@ -59,7 +59,7 @@ function computeSoftDeleteScheduledAt(): Date {
 
 /**
  * Runtime configuration for `initAuth`. All values come from the consumer
- * app's validated environment. Nothing here is optional — if the consumer
+ * app's validated environment; only the OAuth credentials are optional. If the consumer
  * wants different values per environment, they compose them at the call site.
  */
 export interface InitAuthOptions {
@@ -73,12 +73,12 @@ export interface InitAuthOptions {
    * fail CSRF checks and callback redirects silently — keep this accurate.
    */
   trustedOrigins: string[];
-  /** GitHub OAuth app credentials (Developer settings → OAuth apps). */
-  githubClientId: string;
-  githubClientSecret: string;
-  /** Discord OAuth app credentials (Developer portal → Applications → OAuth2). */
-  discordClientId: string;
-  discordClientSecret: string;
+  /** GitHub OAuth app credentials (Developer settings → OAuth apps). The provider is on only when both are set. */
+  githubClientId?: string | undefined;
+  githubClientSecret?: string | undefined;
+  /** Discord OAuth app credentials (Developer portal → Applications → OAuth2). The provider is on only when both are set. */
+  discordClientId?: string | undefined;
+  discordClientSecret?: string | undefined;
   /** Transactional email: how it is delivered and whether sign-in waits for verification. */
   email: {
     mailer: Mailer;
@@ -87,6 +87,24 @@ export interface InitAuthOptions {
     /** Block email/password sign-in until the address is verified. */
     verificationRequired: boolean;
   };
+}
+
+// -----------------------------------------------------------------------------
+// Social providers
+// -----------------------------------------------------------------------------
+
+/** The OAuth providers whose id and secret are both configured; the rest stay off. */
+export function socialProviders(
+  options: Pick<InitAuthOptions, "githubClientId" | "githubClientSecret" | "discordClientId" | "discordClientSecret">,
+) {
+  const providers: NonNullable<BetterAuthOptions["socialProviders"]> = {};
+  if (options.githubClientId && options.githubClientSecret) {
+    providers.github = { clientId: options.githubClientId, clientSecret: options.githubClientSecret };
+  }
+  if (options.discordClientId && options.discordClientSecret) {
+    providers.discord = { clientId: options.discordClientId, clientSecret: options.discordClientSecret };
+  }
+  return providers;
 }
 
 // -----------------------------------------------------------------------------
@@ -163,16 +181,7 @@ export function initAuth(options: InitAuthOptions) {
 
     // OAuth providers. Credentials come in via options so dev/prod/staging can
     // each supply their own.
-    socialProviders: {
-      github: {
-        clientId: options.githubClientId,
-        clientSecret: options.githubClientSecret,
-      },
-      discord: {
-        clientId: options.discordClientId,
-        clientSecret: options.discordClientSecret,
-      },
-    },
+    socialProviders: socialProviders(options),
 
     // Email + password flow. Whether sign-in waits for a verified address is
     // decided by the deployment (`EMAIL_VERIFICATION_REQUIRED`): self-hosters

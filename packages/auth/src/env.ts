@@ -10,10 +10,12 @@ export function authEnv() {
     server: {
       BETTER_AUTH_SECRET: z.string().min(1),
       BETTER_AUTH_URL: z.url(),
-      GITHUB_CLIENT_ID: z.string().min(1),
-      GITHUB_CLIENT_SECRET: z.string().min(1),
-      DISCORD_CLIENT_ID: z.string().min(1),
-      DISCORD_CLIENT_SECRET: z.string().min(1),
+      // OAuth providers are optional: a provider is enabled only when both its
+      // id and secret are set. Without any, email + password is the only sign-in.
+      GITHUB_CLIENT_ID: z.string().min(1).optional(),
+      GITHUB_CLIENT_SECRET: z.string().min(1).optional(),
+      DISCORD_CLIENT_ID: z.string().min(1).optional(),
+      DISCORD_CLIENT_SECRET: z.string().min(1).optional(),
 
       // Outgoing email (verification, password reset, invitations). Leave
       // SMTP_HOST unset and emails are logged instead of sent.
