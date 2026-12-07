@@ -126,6 +126,21 @@ export function initAuth(options: InitAuthOptions) {
       delete: async (key) => {
         await redis.del(key);
       },
+      // Atomic read-and-delete (one-time tokens, verification codes).
+      getAndDelete: async (key) => {
+        return redis.getdel(key);
+      },
+      // Atomic counter for rate limiting. `EXPIRE ... NX` (Redis >= 7) applies
+      // the TTL only on creation so the window is fixed, and MULTI keeps both
+      // commands in one atomic step.
+      increment: async (key, ttl) => {
+        const results = await redis.multi().incr(key).expire(key, ttl, "NX").exec();
+        const count = results?.[0]?.[1];
+        if (typeof count !== "number") {
+          throw new TypeError(`Redis INCR on "${key}" did not return a number`);
+        }
+        return count;
+      },
     },
 
     // -------------------------------------------------------------------------
@@ -502,10 +517,12 @@ export function initAuth(options: InitAuthOptions) {
       }),
     ],
 
-    // Drizzle JOIN support is still flagged as experimental upstream; we rely
-    // on it in a few queries above (innerJoin on member/organization).
-    experimental: {
-      joins: true,
+    // Native DB joins for the Drizzle adapter; we rely on them in a few
+    // queries above (innerJoin on member/organization).
+    advanced: {
+      database: {
+        joins: true,
+      },
     },
   } satisfies BetterAuthOptions;
 

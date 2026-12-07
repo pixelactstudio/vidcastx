@@ -22,6 +22,13 @@
       "when": 1776192335936,
       "tag": "0002_folders_metadata_and_visibility",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796656557793,
+      "tag": "0003_drop_unused_domains",
+      "breakpoints": true
     }
   ]
 }

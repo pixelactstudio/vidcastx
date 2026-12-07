@@ -7,8 +7,7 @@
       "@server/*": ["./src/*"],
       "@vidcastx/database/*": ["../../packages/database/src/*"],
       "@vidcastx/storage/*": ["../../packages/storage/src/*"],
-      "@vidcastx/redis/*": ["../../packages/redis/src/*"],
-      "@transcoder/*": ["../../workers/transcoder/src/*"]
+      "@vidcastx/redis/*": ["../../packages/redis/src/*"]
     }
   },
   "include": ["src/**/*.ts", "test/**/*.ts"],

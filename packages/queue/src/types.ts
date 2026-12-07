@@ -1,9 +1,6 @@
 export const QUEUES = {
   VIDEO_TRANSCODE: "video-transcode",
-  VIDEO_THUMBNAIL: "video-thumbnail",
   AI_TRANSCRIPTION: "ai-transcription",
-  AI_METADATA: "ai-metadata",
-  NOTIFICATIONS: "notifications",
 } as const;
 
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];

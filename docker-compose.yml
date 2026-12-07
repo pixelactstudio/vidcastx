@@ -14,7 +14,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U admin -d vidcastx"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-admin} -d ${DB_NAME:-vidcastx}"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -25,7 +25,7 @@ services:
   # 2. QUEUE & CACHE (Redis)
   # -----------------------------------------------------------------
   redis:
-    image: redis:alpine
+    image: redis:7-alpine
     container_name: vidcastx_redis
     ports:
       - "6380:6379"
@@ -44,7 +44,7 @@ services:
   # 3. OBJECT STORAGE (MinIO)
   # -----------------------------------------------------------------
   minio:
-    image: minio/minio
+    image: cgr.dev/chainguard/minio:latest
     container_name: vidcastx_minio
     ports:
       - "9000:9000" # API
@@ -59,19 +59,30 @@ services:
       - vidcastx_net
 
   # -----------------------------------------------------------------
-  # 4. MINIO SETUP (Sidecar)
+  # 4. MINIO SETUP (one-shot sidecars)
+  # The Chainguard images are distroless (no /bin/sh), so each mc call is its
+  # own container. mc reads the alias from MC_HOST_<alias>, so no `alias set`.
   # -----------------------------------------------------------------
   createbuckets:
-    image: minio/mc
+    image: cgr.dev/chainguard/minio-client:latest
     depends_on:
       - minio
-    entrypoint: >
-      /bin/sh -c "
-      /usr/bin/mc alias set myminio http://minio:9000 admin password;
-      /usr/bin/mc mb myminio/vidcastx-bucket;
-      /usr/bin/mc anonymous set public myminio/vidcastx-bucket;
-      exit 0;
-      "
+    restart: on-failure
+    environment:
+      MC_HOST_myminio: http://${MINIO_USER:-admin}:${MINIO_PASSWORD:-password}@minio:9000
+    command: ["mb", "--ignore-existing", "myminio/${S3_BUCKET_NAME:-vidcastx-bucket}"]
+    networks:
+      - vidcastx_net
+
+  # TODO(phase 1): drop this sidecar so the bucket is private.
+  bucketpolicy:
+    image: cgr.dev/chainguard/minio-client:latest
+    depends_on:
+      createbuckets:
+        condition: service_completed_successfully
+    environment:
+      MC_HOST_myminio: http://${MINIO_USER:-admin}:${MINIO_PASSWORD:-password}@minio:9000
+    command: ["anonymous", "set", "public", "myminio/${S3_BUCKET_NAME:-vidcastx-bucket}"]
     networks:
       - vidcastx_net
 
@@ -83,4 +94,3 @@ volumes:
   postgres_data:
   redis_data:
   minio_data:
-

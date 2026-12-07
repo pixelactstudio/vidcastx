@@ -12,8 +12,8 @@
     "clean": "git clean -xdf .cache .source .tanstack .turbo dist node_modules"
   },
   "dependencies": {
-    "@tanstack/react-router": "^1.170.38",
-    "@tanstack/react-start": "^1.168.57",
+    "@tanstack/react-router": "~1.170.42",
+    "@tanstack/react-start": "~1.168.60",
     "fumadocs-core": "16.15.12",
     "fumadocs-mdx": "15.4.3",
     "fumadocs-ui": "npm:@fumadocs/base-ui@16.15.12",
