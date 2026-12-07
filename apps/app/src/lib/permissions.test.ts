@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { canManage, parseOrgRole } from "#app/lib/permissions";
+import {
+  assignableRoles,
+  canManage,
+  canManageDeveloperTools,
+  canManageMembers,
+  canModifyMember,
+  parseOrgRole,
+} from "#app/lib/permissions";
 
 describe("parseOrgRole", () => {
   it.each([
@@ -28,5 +35,49 @@ describe("canManage", () => {
     expect(canManage("owner")).toBe(true);
     expect(canManage("admin")).toBe(true);
     expect(canManage("member")).toBe(false);
+  });
+});
+
+describe("canManageDeveloperTools", () => {
+  it("allows owners and admins only (API keys and webhooks are credentials)", () => {
+    expect(canManageDeveloperTools("owner")).toBe(true);
+    expect(canManageDeveloperTools("admin")).toBe(true);
+    expect(canManageDeveloperTools("member")).toBe(false);
+  });
+});
+
+describe("canManageMembers", () => {
+  it("allows owners and admins only", () => {
+    expect(canManageMembers("owner")).toBe(true);
+    expect(canManageMembers("admin")).toBe(true);
+    expect(canManageMembers("member")).toBe(false);
+  });
+});
+
+describe("canModifyMember", () => {
+  it("lets an owner modify anyone but themselves", () => {
+    expect(canModifyMember({ actor: "owner", target: "owner", isSelf: false })).toBe(true);
+    expect(canModifyMember({ actor: "owner", target: "admin", isSelf: false })).toBe(true);
+    expect(canModifyMember({ actor: "owner", target: "member", isSelf: false })).toBe(true);
+    expect(canModifyMember({ actor: "owner", target: "owner", isSelf: true })).toBe(false);
+  });
+
+  it("keeps admins away from owners", () => {
+    expect(canModifyMember({ actor: "admin", target: "owner", isSelf: false })).toBe(false);
+    expect(canModifyMember({ actor: "admin", target: "admin", isSelf: false })).toBe(true);
+    expect(canModifyMember({ actor: "admin", target: "member", isSelf: false })).toBe(true);
+    expect(canModifyMember({ actor: "admin", target: "member", isSelf: true })).toBe(false);
+  });
+
+  it("gives members no say", () => {
+    expect(canModifyMember({ actor: "member", target: "member", isSelf: false })).toBe(false);
+  });
+});
+
+describe("assignableRoles", () => {
+  it("never offers a role above the caller's own", () => {
+    expect(assignableRoles("owner")).toEqual(["member", "admin", "owner"]);
+    expect(assignableRoles("admin")).toEqual(["member", "admin"]);
+    expect(assignableRoles("member")).toEqual([]);
   });
 });
