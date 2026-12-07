@@ -55,6 +55,11 @@ afterEach(() => {
   webhookSettings.allowPrivateUrls = false;
 });
 
+function urlOf(input: string | URL | Request): string {
+  if (typeof input === "string") return input;
+  return input instanceof URL ? input.href : input.url;
+}
+
 const hookUrl = () => `http://127.0.0.1:${String(server.port)}/hook`;
 
 async function insertEndpoint(overrides: Partial<typeof webhooks.$inferInsert> = {}) {
@@ -167,6 +172,75 @@ describe("attemptDelivery", () => {
     expect(await attemptDelivery(deliveryId, { attempt: 1, maxAttempts: 8 })).toBe("failed");
     expect(received).toHaveLength(0);
     expect((await deliveryRow(deliveryId)).lastError).toContain("disabled");
+  });
+
+  it("resolves the host once and connects to the address it validated (no DNS rebinding window)", async () => {
+    webhookSettings.allowPrivateUrls = false;
+    const { endpoint, deliveryId } = await pendingDelivery();
+    await db
+      .update(webhooks)
+      .set({ url: "https://hooks.example.com:8443/hook?x=1" })
+      .where(eq(webhooks.id, endpoint.id));
+
+    const lookups: string[] = [];
+    const requests: { url: string; host: string | null; serverName: unknown }[] = [];
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = ((input: string | URL | Request, init?: RequestInit & { tls?: { serverName?: string } }) => {
+      requests.push({
+        url: urlOf(input),
+        host: new Headers(init?.headers).get("host"),
+        serverName: init?.tls?.serverName,
+      });
+      return Promise.resolve(new Response(null, { status: 204 }));
+    }) as typeof fetch;
+    try {
+      const outcome = await attemptDelivery(
+        deliveryId,
+        { attempt: 1, maxAttempts: 8 },
+        {
+          resolve: (hostname) => {
+            lookups.push(hostname);
+            // A rebinding attacker answers differently the second time.
+            return Promise.resolve(lookups.length === 1 ? ["93.184.216.34"] : ["127.0.0.1"]);
+          },
+        },
+      );
+      expect(outcome).toBe("succeeded");
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+
+    expect(lookups).toEqual(["hooks.example.com"]);
+    expect(requests).toEqual([
+      { url: "https://93.184.216.34:8443/hook?x=1", host: "hooks.example.com:8443", serverName: "hooks.example.com" },
+    ]);
+  });
+
+  it("tries the next validated address when the first one does not connect", async () => {
+    webhookSettings.allowPrivateUrls = false;
+    const { endpoint, deliveryId } = await pendingDelivery();
+    await db.update(webhooks).set({ url: "http://hooks.example.com/hook" }).where(eq(webhooks.id, endpoint.id));
+
+    const urls: string[] = [];
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = ((input: string | URL | Request) => {
+      urls.push(urlOf(input));
+      return urls.length === 1
+        ? Promise.reject(new Error("connect ECONNREFUSED"))
+        : Promise.resolve(new Response(null, { status: 200 }));
+    }) as typeof fetch;
+    try {
+      const outcome = await attemptDelivery(
+        deliveryId,
+        { attempt: 1, maxAttempts: 8 },
+        { resolve: () => Promise.resolve(["2606:2800:220:1::1", "93.184.216.34"]) },
+      );
+      expect(outcome).toBe("succeeded");
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+
+    expect(urls).toEqual(["http://[2606:2800:220:1::1]/hook", "http://93.184.216.34/hook"]);
   });
 
   it("gives up on a delivery whose organization was soft-deleted after it was queued", async () => {
