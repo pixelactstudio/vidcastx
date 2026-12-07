@@ -32,25 +32,25 @@ describe("trash", () => {
   });
 });
 
-describe("DELETE /api/v1/videos/:id/permanent", () => {
-  async function seedProcessedVideo(orgId: string) {
-    const video = await insertVideo(orgId, { status: "ready" });
-    const keys = {
-      raw: `raw/${orgId}/${video.id}.mp4`,
-      playlist: `processed/${orgId}/${video.id}/master.m3u8`,
-      segment: `processed/${orgId}/${video.id}/720p/seg-001.ts`,
-      thumbnail: `thumbnails/${orgId}/${video.id}.jpg`,
-      preview: `previews/${orgId}/${video.id}.webm`,
-      captions: `captions/${orgId}/${video.id}/en.vtt`,
-    };
-    for (const key of Object.values(keys)) storage().objects.add(key);
-    await insertAsset(video.id, "hls_playlist", keys.playlist);
-    await insertAsset(video.id, "thumbnail", keys.thumbnail);
-    await insertAsset(video.id, "preview_gif", keys.preview);
-    await insertAsset(video.id, "subtitle_track", keys.captions);
-    return video;
-  }
+async function seedProcessedVideo(orgId: string) {
+  const video = await insertVideo(orgId, { status: "ready" });
+  const keys = {
+    raw: `raw/${orgId}/${video.id}.mp4`,
+    playlist: `processed/${orgId}/${video.id}/master.m3u8`,
+    segment: `processed/${orgId}/${video.id}/720p/seg-001.ts`,
+    thumbnail: `thumbnails/${orgId}/${video.id}.jpg`,
+    preview: `previews/${orgId}/${video.id}.webm`,
+    captions: `captions/${orgId}/${video.id}/en.vtt`,
+  };
+  for (const key of Object.values(keys)) storage().objects.add(key);
+  await insertAsset(video.id, "hls_playlist", keys.playlist);
+  await insertAsset(video.id, "thumbnail", keys.thumbnail);
+  await insertAsset(video.id, "preview_gif", keys.preview);
+  await insertAsset(video.id, "subtitle_track", keys.captions);
+  return video;
+}
 
+describe("DELETE /api/v1/videos/:id/permanent", () => {
   it("is forbidden for members", async () => {
     const session = await createSession({ role: "member" });
     const video = await seedProcessedVideo(session.orgId);
