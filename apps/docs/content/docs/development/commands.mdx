@@ -51,6 +51,16 @@ These scripts go through `apps/studio`, which runs `drizzle-kit` inside `package
   hook blocks commits that stage schema files without a migration.
 </Callout>
 
+## API reference
+
+The [API reference](/docs/api-reference) is generated from the API's routes. Run both after you change a route's schema, summary or tags, and commit the output.
+
+| Command                            | What it does                                                                                                    |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `pnpm --filter api openapi:export` | Builds the API in-process (no server, database or Redis needed) and writes `apps/docs/content/openapi.json`.    |
+| `pnpm --filter docs api-reference` | Turns that file into the MDX pages under `apps/docs/content/docs/api-reference`, one per tag, and formats them. |
+| `pnpm --filter docs test`          | Checks the generator, and that every operation in `openapi.json` appears in the generated pages.                |
+
 ## Housekeeping
 
 | Command                 | What it runs                                             | Notes                                                  |

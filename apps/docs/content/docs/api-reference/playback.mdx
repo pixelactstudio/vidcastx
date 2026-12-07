@@ -1,0 +1,271 @@
+---
+title: "Playback"
+description: "Public playback: metadata, HLS playlists, poster, preview and view counting."
+---
+
+{/* Generated from openapi.json by `pnpm --filter docs api-reference`. Do not edit. */}
+
+Public playback: metadata, HLS playlists, poster, preview and view counting.
+
+## Get playback metadata
+
+`GET` `/api/v1/playback/{playbackId}`
+
+What a watch or embed page needs. Signed videos need `?token=`; every URL in the response carries it.
+
+**Authentication.** None. Videos with a `signed` playback policy need a `token` query parameter (see [Create a playback token](/docs/api-reference/videos#create-a-playback-token)).
+
+### Path parameters
+
+| Name         | Type     | Required | Description                 |
+| ------------ | -------- | -------- | --------------------------- |
+| `playbackId` | `string` | yes      | pattern `^pb_[A-Za-z0-9]+$` |
+
+### Query parameters
+
+| Name    | Type     | Required |
+| ------- | -------- | -------- |
+| `token` | `string` | no       |
+
+### Response 200
+
+| Field                 | Type                 | Description                                                   |
+| --------------------- | -------------------- | ------------------------------------------------------------- |
+| `playbackId`          | `string`             |                                                               |
+| `title`               | `string`             |                                                               |
+| `description`         | `string \| null`     |                                                               |
+| `status`              | `"ready"`            |                                                               |
+| `duration`            | `number \| null`     | Duration in seconds                                           |
+| `resolution`          | `string \| null`     |                                                               |
+| `aspectRatio`         | `string \| null`     |                                                               |
+| `posterUrl`           | `string \| null`     | Poster image URL (carries the token for signed videos)        |
+| `previewUrl`          | `string \| null`     | Hover preview URL (carries the token for signed videos)       |
+| `playbackUrl`         | `string \| null`     | HLS master playlist URL (carries the token for signed videos) |
+| `createdAt`           | `string (date-time)` |                                                               |
+| `chapters`            | `array<object>`      |                                                               |
+| `chapters[].start`    | `number`             |                                                               |
+| `chapters[].title`    | `string`             |                                                               |
+| `captions`            | `array<object>`      |                                                               |
+| `captions[].language` | `string`             |                                                               |
+| `captions[].label`    | `string`             |                                                               |
+| `captions[].url`      | `string`             |                                                               |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `401` Unauthorized
+- `403` Forbidden
+- `404` Not found
+
+### Example
+
+```bash
+curl "$VIDCASTX_URL/api/v1/playback/pb_abc123"
+```
+
+## Count a view
+
+`POST` `/api/v1/playback/{playbackId}/views`
+
+Call once when playback starts. A `viewerId` counts once per video per 30 minutes. Signed videos need `?token=`.
+
+**Authentication.** None. Videos with a `signed` playback policy need a `token` query parameter (see [Create a playback token](/docs/api-reference/videos#create-a-playback-token)).
+
+### Path parameters
+
+| Name         | Type     | Required | Description                 |
+| ------------ | -------- | -------- | --------------------------- |
+| `playbackId` | `string` | yes      | pattern `^pb_[A-Za-z0-9]+$` |
+
+### Query parameters
+
+| Name    | Type     | Required |
+| ------- | -------- | -------- |
+| `token` | `string` | no       |
+
+### Request body
+
+JSON.
+
+| Field      | Type     | Required | Description                                                                                                         |
+| ---------- | -------- | -------- | ------------------------------------------------------------------------------------------------------------------- |
+| `viewerId` | `string` | yes      | Random ID the player generates and stores; dedupes views per viewer for 30 minutes. pattern `^[A-Za-z0-9_-]{8,64}$` |
+
+### Response 200
+
+| Field     | Type      |
+| --------- | --------- |
+| `counted` | `boolean` |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `401` Unauthorized
+- `403` Forbidden
+- `404` Not found
+- `429` Too many requests
+
+### Example
+
+```bash
+curl -X POST "$VIDCASTX_URL/api/v1/playback/pb_abc123/views" \
+  -H "Content-Type: application/json" \
+  -d '{"viewerId":"<viewerId>"}'
+```
+
+## Get the HLS master playlist
+
+`GET` `/api/v1/playback/{playbackId}/master.m3u8`
+
+Variant playlists point back at this API; signed videos need `?token=`.
+
+**Authentication.** None. Videos with a `signed` playback policy need a `token` query parameter (see [Create a playback token](/docs/api-reference/videos#create-a-playback-token)).
+
+### Path parameters
+
+| Name         | Type     | Required | Description                 |
+| ------------ | -------- | -------- | --------------------------- |
+| `playbackId` | `string` | yes      | pattern `^pb_[A-Za-z0-9]+$` |
+
+### Query parameters
+
+| Name    | Type     | Required |
+| ------- | -------- | -------- |
+| `token` | `string` | no       |
+
+### Response 200
+
+Returns `text/plain`.
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `401` Unauthorized
+- `403` Forbidden
+- `404` Not found
+
+### Example
+
+```bash
+curl "$VIDCASTX_URL/api/v1/playback/pb_abc123/master.m3u8"
+```
+
+## Get the poster image
+
+`GET` `/api/v1/playback/{playbackId}/thumbnail.jpg`
+
+Redirects to the thumbnail.
+
+**Authentication.** None. Videos with a `signed` playback policy need a `token` query parameter (see [Create a playback token](/docs/api-reference/videos#create-a-playback-token)).
+
+### Path parameters
+
+| Name         | Type     | Required | Description                 |
+| ------------ | -------- | -------- | --------------------------- |
+| `playbackId` | `string` | yes      | pattern `^pb_[A-Za-z0-9]+$` |
+
+### Query parameters
+
+| Name    | Type     | Required |
+| ------- | -------- | -------- |
+| `token` | `string` | no       |
+
+### Response 302
+
+Redirect to a presigned URL of the file
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `401` Unauthorized: Signed video and no token
+- `403` Forbidden: Invalid or expired token
+- `404` Not found: Unknown, trashed or not-ready video, or the file does not exist
+
+### Example
+
+```bash
+curl "$VIDCASTX_URL/api/v1/playback/pb_abc123/thumbnail.jpg" \
+  -L
+```
+
+## Get the hover preview
+
+`GET` `/api/v1/playback/{playbackId}/preview.webm`
+
+Redirects to the short preview clip.
+
+**Authentication.** None. Videos with a `signed` playback policy need a `token` query parameter (see [Create a playback token](/docs/api-reference/videos#create-a-playback-token)).
+
+### Path parameters
+
+| Name         | Type     | Required | Description                 |
+| ------------ | -------- | -------- | --------------------------- |
+| `playbackId` | `string` | yes      | pattern `^pb_[A-Za-z0-9]+$` |
+
+### Query parameters
+
+| Name    | Type     | Required |
+| ------- | -------- | -------- |
+| `token` | `string` | no       |
+
+### Response 302
+
+Redirect to a presigned URL of the file
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `401` Unauthorized: Signed video and no token
+- `403` Forbidden: Invalid or expired token
+- `404` Not found: Unknown, trashed or not-ready video, or the file does not exist
+
+### Example
+
+```bash
+curl "$VIDCASTX_URL/api/v1/playback/pb_abc123/preview.webm" \
+  -L
+```
+
+## Get a rendition playlist
+
+`GET` `/api/v1/playback/{playbackId}/{rendition}`
+
+A variant playlist whose segment URLs are presigned for two hours.
+
+**Authentication.** None. Videos with a `signed` playback policy need a `token` query parameter (see [Create a playback token](/docs/api-reference/videos#create-a-playback-token)).
+
+### Path parameters
+
+| Name         | Type     | Required | Description                 |
+| ------------ | -------- | -------- | --------------------------- |
+| `playbackId` | `string` | yes      | pattern `^pb_[A-Za-z0-9]+$` |
+| `rendition`  | `string` | yes      |                             |
+
+### Query parameters
+
+| Name    | Type     | Required |
+| ------- | -------- | -------- |
+| `token` | `string` | no       |
+
+### Response 200
+
+Returns `text/plain`.
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `401` Unauthorized
+- `403` Forbidden
+- `404` Not found
+
+### Example
+
+```bash
+curl "$VIDCASTX_URL/api/v1/playback/pb_abc123/<rendition>"
+```
