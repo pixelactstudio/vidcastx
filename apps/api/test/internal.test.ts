@@ -82,7 +82,7 @@ describe("PATCH /api/internal/videos/:id/status", () => {
     const { data: read } = await api.v1.videos({ id: video.id }).get({ headers: session.headers });
     expect(read?.status).toBe("ready");
     expect(read?.duration).toBe(42);
-    expect(read?.playbackUrl).toContain(`${base}/master.m3u8`);
+    expect(read?.playbackUrl).toBe(`http://localhost:4001/api/v1/playback/${video.playbackId}/master.m3u8`);
     expect(read?.thumbnailUrl).toContain(`thumbnails/${session.orgId}/${video.id}.jpg`);
     expect(read?.previewUrl).toContain(`previews/${session.orgId}/${video.id}.webm`);
   });

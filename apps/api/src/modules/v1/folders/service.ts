@@ -1,4 +1,5 @@
 import { objectStorage } from "@server/lib/object-storage";
+import { masterPlaylistUrl } from "@server/modules/v1/playback/urls";
 
 import { and, desc, eq, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -46,10 +47,13 @@ interface VideoSummaryRow {
   pinned: boolean;
   duration: number | null;
   status: typeof videos.$inferSelect.status;
+  playbackId: string;
+  playbackPolicy: typeof videos.$inferSelect.playbackPolicy;
   createdAt: Date;
   updatedAt: Date;
   thumbnailUrl: string | null;
   previewUrl: string | null;
+  playbackUrl: string | null;
 }
 
 const folderSummaryCols = {
@@ -153,6 +157,8 @@ export const FolderService = {
         pinned: true,
         duration: true,
         status: true,
+        playbackId: true,
+        playbackPolicy: true,
         createdAt: true,
         updatedAt: true,
       },
@@ -178,8 +184,9 @@ export const FolderService = {
           thumb ? objectStorage().signedGetUrl(thumb.storageKey) : Promise.resolve(null),
           preview ? objectStorage().signedGetUrl(preview.storageKey) : Promise.resolve(null),
         ]);
+        const playbackUrl = assetMap.has("hls_playlist") ? masterPlaylistUrl(v.playbackId) : null;
         const { assets: _assets, ...rest } = v;
-        return { ...rest, thumbnailUrl, previewUrl };
+        return { ...rest, thumbnailUrl, previewUrl, playbackUrl };
       }),
     );
   },

@@ -44,7 +44,7 @@ describe("GET /api/v1/videos/:id", () => {
     expect(status).toBe(200);
     expect(data?.id).toBe(video.id);
     expect(data?.title).toBe("Launch");
-    expect(data?.playbackUrl).toBe(`https://storage.test/processed/${session.orgId}/${video.id}/master.m3u8?signed=1`);
+    expect(data?.playbackUrl).toBe(`http://localhost:4001/api/v1/playback/${video.playbackId}/master.m3u8`);
     expect(data?.thumbnailUrl).toBe(`https://storage.test/thumbnails/${session.orgId}/${video.id}.jpg?signed=1`);
     expect(data?.previewUrl).toBeNull();
     expect(data?.failureReason).toBeNull();

@@ -1,6 +1,7 @@
 import { Elysia } from "elysia";
 
 import { folderController } from "./folders";
+import { playbackController } from "./playback";
 import { videoController } from "./videos";
 
 /**
@@ -13,6 +14,7 @@ const v1Router = new Elysia({
   name: "v1-router",
 })
   .use(videoController)
-  .use(folderController);
+  .use(folderController)
+  .use(playbackController);
 
 export default v1Router;

@@ -51,12 +51,15 @@ export const VideoSummary = t.Composite([
     "pinned",
     "duration",
     "status",
+    "playbackId",
+    "playbackPolicy",
     "createdAt",
     "updatedAt",
   ]),
   t.Object({
     thumbnailUrl: t.Optional(t.Nullable(t.String())),
     previewUrl: t.Optional(t.Nullable(t.String())),
+    playbackUrl: t.Optional(t.Nullable(t.String())),
   }),
 ]);
 

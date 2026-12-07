@@ -1,5 +1,6 @@
 import type { AssetType, videos } from "@vidcastx/database/schema/video-schema";
 import { objectStorage } from "@server/lib/object-storage";
+import { masterPlaylistUrl } from "@server/modules/v1/playback/urls";
 
 type Video = typeof videos.$inferSelect;
 
@@ -28,11 +29,12 @@ async function signedUrlFor(assetsByType: Map<AssetType, AssetRef>, type: AssetT
 /** Build the public video shape: an explicit allowlist plus derived URLs. */
 export async function presentVideo(video: Video, assetRefs: AssetRef[] = []) {
   const assetsByType = new Map(assetRefs.map((a) => [a.type, a]));
-  const [thumbnailUrl, previewUrl, playbackUrl] = await Promise.all([
+  const [thumbnailUrl, previewUrl] = await Promise.all([
     signedUrlFor(assetsByType, "thumbnail"),
     signedUrlFor(assetsByType, "preview_gif"),
-    signedUrlFor(assetsByType, "hls_playlist"),
   ]);
+  // Players stream through the API proxy, never straight from the bucket.
+  const playbackUrl = assetsByType.has("hls_playlist") ? masterPlaylistUrl(video.playbackId) : null;
 
   return {
     id: video.id,
@@ -42,6 +44,8 @@ export async function presentVideo(video: Video, assetRefs: AssetRef[] = []) {
     visibility: video.visibility,
     pinned: video.pinned,
     status: video.status,
+    playbackId: video.playbackId,
+    playbackPolicy: video.playbackPolicy,
     failureReason: toFailureReason(video),
     duration: video.duration,
     resolution: video.resolution,

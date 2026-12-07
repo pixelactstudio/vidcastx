@@ -1,6 +1,7 @@
 import { accessControl } from "@server/auth";
 import { Elysia } from "elysia";
 
+import { signPlaybackToken } from "../playback/token";
 import {
   CreateVideoBody,
   CreateVideoResponse,
@@ -14,6 +15,8 @@ import {
   MultipartPartsResponse,
   MultipartSignQuery,
   MultipartSignResponse,
+  PlaybackTokenBody,
+  PlaybackTokenResponse,
   SuccessResponse,
   UpdateVideoBody,
   VideoIdParam,
@@ -23,6 +26,9 @@ import {
 import { presentVideo } from "./presenter";
 import { VideoService } from "./service";
 import { deleteVideoPermanently } from "./trash";
+
+/** Default playback-token lifetime: one hour. */
+const DEFAULT_TOKEN_TTL_SECONDS = 60 * 60;
 
 /**
  * Handles all operations on a single video (/:id and sub-routes).
@@ -59,6 +65,22 @@ const videoItemController = new Elysia({
     {
       body: UpdateVideoBody,
       response: { 200: SuccessResponse, 400: ErrorResponse, 404: ErrorResponse },
+    },
+  )
+
+  // Mint a playback token for `signed` playback (any org member)
+  .post(
+    "/playback-token",
+    async function createPlaybackToken({ video, body }) {
+      const { token, expiresAt } = await signPlaybackToken(
+        video.playbackId,
+        body?.ttlSeconds ?? DEFAULT_TOKEN_TTL_SECONDS,
+      );
+      return { token, expiresAt: expiresAt.toISOString() };
+    },
+    {
+      body: PlaybackTokenBody,
+      response: { 200: PlaybackTokenResponse, 400: ErrorResponse, 404: ErrorResponse },
     },
   )
 

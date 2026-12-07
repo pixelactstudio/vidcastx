@@ -21,6 +21,8 @@ export const VideoResponse = t.Composite([
     "visibility",
     "pinned",
     "status",
+    "playbackId",
+    "playbackPolicy",
     "duration",
     "resolution",
     "aspectRatio",
@@ -34,6 +36,7 @@ export const VideoResponse = t.Composite([
     failureReason: t.Nullable(t.String()),
     thumbnailUrl: t.Nullable(t.String()),
     previewUrl: t.Nullable(t.String()),
+    // API playback proxy URL (master.m3u8); signed videos need `?token=`.
     playbackUrl: t.Nullable(t.String()),
   }),
 ]);
@@ -58,6 +61,18 @@ export const ListVideosQuery = t.Object({
   page: t.Optional(t.Numeric({ minimum: 1, default: 1 })),
   limit: t.Optional(t.Numeric({ minimum: 1, maximum: 100, default: 10 })),
   trashed: t.Optional(t.BooleanString()),
+});
+
+// Mint a playback token; TTL defaults to one hour, at most seven days
+export const PlaybackTokenBody = t.Optional(
+  t.Object({
+    ttlSeconds: t.Optional(t.Integer({ minimum: 60, maximum: 7 * 24 * 60 * 60 })),
+  }),
+);
+
+export const PlaybackTokenResponse = t.Object({
+  token: t.String(),
+  expiresAt: t.String({ format: "date-time" }),
 });
 
 // Video ID param
