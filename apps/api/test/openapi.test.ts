@@ -1,4 +1,6 @@
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import type { OpenApiDocument } from "@server/openapi/document";
 import { app } from "@server/app";
 import { buildOpenApiDocument } from "@server/openapi/document";
@@ -92,10 +94,22 @@ describe("OpenAPI document", () => {
     for (const tag of doc.tags ?? []) expect(tag.description).toBeTruthy();
   });
 
-  it("matches the spec committed to the docs (run `pnpm --filter api openapi:export` after changing a route)", async () => {
+  it("is what `pnpm --filter api openapi:export` writes, and that is what the docs commit", async () => {
+    // A fresh process: once routes have served requests, Elysia adds `additionalProperties`
+    // to the schemas it compiled, so this process's document is not the canonical export.
+    const output = path.join(await mkdtemp(path.join(tmpdir(), "openapi-")), "openapi.json");
+    const exporter = Bun.spawn([process.execPath, "run", "src/openapi/export.ts", output], {
+      cwd: new URL("..", import.meta.url).pathname,
+      env: { SKIP_ENV_VALIDATION: "1" },
+      stdout: "ignore",
+      stderr: "pipe",
+    });
+    expect(await exporter.exited, await new Response(exporter.stderr).text()).toBe(0);
+
+    const exported: unknown = JSON.parse(await readFile(output, "utf8"));
     const committed: unknown = JSON.parse(
       await readFile(new URL("../../docs/content/openapi.json", import.meta.url), "utf8"),
     );
-    expect(committed).toEqual(JSON.parse(JSON.stringify(doc)));
+    expect(exported).toEqual(committed);
   });
 });
