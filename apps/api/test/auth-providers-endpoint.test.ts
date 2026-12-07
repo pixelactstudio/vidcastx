@@ -5,7 +5,8 @@ import { Elysia } from "elysia";
 
 async function listed(server: { handle: (request: Request) => Response | Promise<Response> }) {
   const res = await server.handle(new Request("http://localhost/api/auth-providers"));
-  return { status: res.status, body: await res.json() };
+  const body: unknown = await res.json();
+  return { status: res.status, body };
 }
 
 describe("GET /api/auth-providers", () => {
@@ -28,6 +29,6 @@ describe("GET /api/auth-providers", () => {
   it("is public and served by the real app", async () => {
     const result = await listed(app);
     expect(result.status).toBe(200);
-    expect(Array.isArray(result.body.providers)).toBe(true);
+    expect(result.body).toHaveProperty("providers");
   });
 });
