@@ -1,4 +1,5 @@
 import { accessControl } from "@server/auth";
+import { operation } from "@server/openapi/operation";
 import { Elysia } from "elysia";
 
 import {
@@ -30,6 +31,11 @@ export const apiKeyController = new Elysia({
     {
       requireManager: true,
       requireSession: true,
+      detail: operation("API Keys", "Create an API key", {
+        auth: "session",
+        description:
+          "The secret is returned once, in this response. API keys cannot create keys: sign in as an owner or admin.",
+      }),
       body: CreateApiKeyBody,
       response: { 200: CreatedApiKeyResponse, 400: ErrorResponse, 401: ErrorResponse, 403: ErrorResponse },
     },
@@ -43,6 +49,7 @@ export const apiKeyController = new Elysia({
     {
       requireManager: true,
       requireSession: true,
+      detail: operation("API Keys", "List API keys", { auth: "session" }),
       response: { 200: ApiKeyListResponse, 401: ErrorResponse, 403: ErrorResponse },
     },
   )
@@ -57,6 +64,7 @@ export const apiKeyController = new Elysia({
     {
       requireManager: true,
       requireSession: true,
+      detail: operation("API Keys", "Revoke an API key", { auth: "session" }),
       params: ApiKeyIdParam,
       response: { 200: RevokeApiKeyResponse, 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse },
     },

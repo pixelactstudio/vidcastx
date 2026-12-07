@@ -1,0 +1,40 @@
+import type { DocumentDecoration } from "elysia/types";
+
+/** The tags of the public API reference, in the order the docs list them. */
+export const API_TAGS = [
+  { name: "Videos", description: "Create, upload, update, trash and delete videos." },
+  { name: "Folders", description: "Organise videos into folders and browse the library." },
+  { name: "Playback", description: "Public playback: metadata, HLS playlists, poster, preview and view counting." },
+  { name: "API Keys", description: "Create and revoke the organization's API keys." },
+  { name: "Webhooks", description: "Endpoints that receive signed video events, and their delivery log." },
+] as const;
+
+export type ApiTag = (typeof API_TAGS)[number]["name"];
+
+/**
+ * Who may call an operation:
+ * - `org` — an API key (`Authorization: Bearer`) or a signed-in session
+ * - `session` — a signed-in session only; API keys are refused
+ * - `public` — nobody needs to sign in (signed videos need `?token=`)
+ */
+export type OperationAuth = "org" | "session" | "public";
+
+const SECURITY: Record<OperationAuth, Record<string, string[]>[]> = {
+  org: [{ apiKey: [] }, { sessionCookie: [] }],
+  session: [{ sessionCookie: [] }],
+  public: [],
+};
+
+/** The `detail` of a route: its tag, summary and the credentials it accepts. */
+export function operation(
+  tag: ApiTag,
+  summary: string,
+  options: { auth?: OperationAuth; description?: string } = {},
+): DocumentDecoration {
+  return {
+    tags: [tag],
+    summary,
+    ...(options.description ? { description: options.description } : {}),
+    security: SECURITY[options.auth ?? "org"],
+  };
+}

@@ -1,5 +1,6 @@
 import { env } from "@server/env";
 import { resolveClientIp } from "@server/modules/internal/client-ip";
+import { operation } from "@server/openapi/operation";
 import { Elysia, t } from "elysia";
 
 import type { Playable } from "./service";
@@ -104,6 +105,11 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
     {
       params: PlaybackParams,
       query: PlaybackQuery,
+      detail: operation("Playback", "Get playback metadata", {
+        auth: "public",
+        description:
+          "What a watch or embed page needs. Signed videos need `?token=`; every URL in the response carries it.",
+      }),
       response: { 200: PlaybackMetadataResponse, 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse },
     },
   )
@@ -126,6 +132,11 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
     {
       params: PlaybackParams,
       query: PlaybackQuery,
+      detail: operation("Playback", "Count a view", {
+        auth: "public",
+        description:
+          "Call once when playback starts. A `viewerId` counts once per video per 30 minutes. Signed videos need `?token=`.",
+      }),
       body: ViewBody,
       response: {
         200: ViewResponse,
@@ -149,6 +160,10 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
       return body;
     },
     {
+      detail: operation("Playback", "Get the HLS master playlist", {
+        auth: "public",
+        description: "Variant playlists point back at this API; signed videos need `?token=`.",
+      }),
       params: PlaybackParams,
       query: PlaybackQuery,
       response: { 200: t.String(), 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse },
@@ -165,7 +180,14 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
       set.headers["cache-control"] = cacheControl(access.playable, "presigned");
       return redirect(url, 302);
     },
-    { params: PlaybackParams, query: PlaybackQuery },
+    {
+      detail: operation("Playback", "Get the poster image", {
+        auth: "public",
+        description: "Redirects (302) to the thumbnail.",
+      }),
+      params: PlaybackParams,
+      query: PlaybackQuery,
+    },
   )
   .get(
     "/:playbackId/preview.webm",
@@ -178,7 +200,14 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
       set.headers["cache-control"] = cacheControl(access.playable, "presigned");
       return redirect(url, 302);
     },
-    { params: PlaybackParams, query: PlaybackQuery },
+    {
+      detail: operation("Playback", "Get the hover preview", {
+        auth: "public",
+        description: "Redirects (302) to the short preview clip.",
+      }),
+      params: PlaybackParams,
+      query: PlaybackQuery,
+    },
   )
   .get(
     "/:playbackId/:rendition",
@@ -193,6 +222,10 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
       return body;
     },
     {
+      detail: operation("Playback", "Get a rendition playlist", {
+        auth: "public",
+        description: "A variant playlist whose segment URLs are presigned for two hours.",
+      }),
       params: RenditionParams,
       query: PlaybackQuery,
       response: { 200: t.String(), 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse },

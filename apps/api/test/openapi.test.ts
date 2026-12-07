@@ -1,0 +1,93 @@
+import type { OpenApiDocument } from "@server/openapi/document";
+import { app } from "@server/app";
+import { buildOpenApiDocument } from "@server/openapi/document";
+import { API_TAGS } from "@server/openapi/operation";
+import { beforeAll, describe, expect, it } from "bun:test";
+
+const HTTP_METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"]);
+
+let doc: OpenApiDocument;
+beforeAll(async () => {
+  doc = await buildOpenApiDocument();
+});
+
+/** `METHOD /api/v1/videos/{id}` for every route the app serves under /api/v1. */
+function servedPublicOperations(): string[] {
+  return app.routes
+    .filter((route) => HTTP_METHODS.has(route.method) && route.path.startsWith("/api/v1/"))
+    .map((route) => `${route.method} ${route.path.replaceAll(/:(\w+)/g, "{$1}").replace(/\/$/, "")}`);
+}
+
+function documentedOperations(): string[] {
+  return Object.entries(doc.paths).flatMap(([path, item]) =>
+    Object.keys(item)
+      .filter((method) => HTTP_METHODS.has(method.toUpperCase()))
+      .map((method) => `${method.toUpperCase()} ${path}`),
+  );
+}
+
+function security(path: string, method: string): unknown {
+  return (doc.paths[path]?.[method] as { security?: unknown } | undefined)?.security;
+}
+
+describe("OpenAPI document", () => {
+  it("documents every public route", () => {
+    const served = servedPublicOperations();
+    expect(served.length).toBeGreaterThan(30);
+    expect(documentedOperations().toSorted()).toEqual(served.toSorted());
+  });
+
+  it("documents the routes a developer starts with", () => {
+    const documented = documentedOperations();
+    for (const operation of [
+      "POST /api/v1/videos",
+      "GET /api/v1/videos/{id}",
+      "POST /api/v1/videos/{id}/playback-token",
+      "GET /api/v1/playback/{playbackId}",
+      "POST /api/v1/playback/{playbackId}/views",
+      "POST /api/v1/webhooks",
+      "POST /api/v1/api-keys",
+    ]) {
+      expect(documented).toContain(operation);
+    }
+  });
+
+  it("leaves internal routes out", () => {
+    expect(app.routes.some((route) => route.path.startsWith("/api/internal"))).toBe(true);
+    expect(Object.keys(doc.paths).filter((path) => path.includes("/internal"))).toEqual([]);
+    expect(JSON.stringify(doc)).not.toContain("/internal");
+    expect(JSON.stringify(doc.tags)).not.toContain("Internal");
+  });
+
+  it("gives every operation a known tag, a summary and a security requirement", () => {
+    const known = new Set<string>(API_TAGS.map((tag) => tag.name));
+    for (const [path, item] of Object.entries(doc.paths)) {
+      for (const [method, op] of Object.entries(item)) {
+        if (!HTTP_METHODS.has(method.toUpperCase()) || typeof op !== "object") continue;
+        const where = `${method.toUpperCase()} ${path}`;
+        const operation = op as { tags?: string[]; summary?: string; security?: unknown[] };
+        expect(operation.tags?.length, `${where} tags`).toBe(1);
+        expect(known.has(operation.tags?.[0] ?? ""), `${where} tag`).toBe(true);
+        expect(operation.summary, `${where} summary`).toBeTruthy();
+        expect(Array.isArray(operation.security), `${where} security`).toBe(true);
+      }
+    }
+  });
+
+  it("describes the API key and session credentials", () => {
+    const schemes = doc.components?.securitySchemes;
+    expect(schemes?.apiKey).toMatchObject({ type: "http", scheme: "bearer" });
+    expect(schemes?.sessionCookie).toMatchObject({ type: "apiKey", in: "cookie" });
+  });
+
+  it("marks playback as public and key management as session-only", () => {
+    expect(security("/api/v1/playback/{playbackId}", "get")).toEqual([]);
+    expect(security("/api/v1/api-keys", "post")).toEqual([{ sessionCookie: [] }]);
+    expect(security("/api/v1/videos", "get")).toEqual([{ apiKey: [] }, { sessionCookie: [] }]);
+  });
+
+  it("lists every tag with a description", () => {
+    expect(doc.tags?.map((tag) => tag.name)).toEqual(API_TAGS.map((tag) => tag.name));
+    for (const tag of doc.tags ?? []) expect(tag.description).toBeTruthy();
+  });
+});

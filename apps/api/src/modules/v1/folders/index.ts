@@ -1,4 +1,5 @@
 import { accessControl } from "@server/auth";
+import { operation } from "@server/openapi/operation";
 import { Elysia } from "elysia";
 
 import {
@@ -26,6 +27,7 @@ const folderItemController = new Elysia({
   })
 
   .get("/", ({ folder }) => presentFolder(folder), {
+    detail: operation("Folders", "Get a folder"),
     response: { 200: FolderDetail, 404: ErrorResponse },
   })
 
@@ -38,6 +40,7 @@ const folderItemController = new Elysia({
       return presentFolder(result.folder);
     },
     {
+      detail: operation("Folders", "Update a folder"),
       body: UpdateFolderBody,
       response: { 200: FolderDetail, 400: ErrorResponse, 404: ErrorResponse },
     },
@@ -52,6 +55,9 @@ const folderItemController = new Elysia({
     },
     {
       requireManager: true,
+      detail: operation("Folders", "Delete a folder", {
+        description: "Needs an owner or admin role (API keys qualify).",
+      }),
       response: { 200: DeleteResponse, 403: ErrorResponse, 404: ErrorResponse },
     },
   );
@@ -70,6 +76,10 @@ export const folderController = new Elysia({
       return await FolderService.browse(principal.orgId, parentId);
     },
     {
+      detail: operation("Folders", "Browse the library", {
+        description:
+          "The folders and videos directly inside a folder (the root when `parentId` is omitted), with the folder's ancestors.",
+      }),
       query: BrowseQuery,
       response: { 200: BrowseResponse, 400: ErrorResponse },
     },
@@ -83,6 +93,7 @@ export const folderController = new Elysia({
       return presentFolder(result.folder);
     },
     {
+      detail: operation("Folders", "Create a folder"),
       body: CreateFolderBody,
       response: { 200: FolderDetail, 400: ErrorResponse },
     },

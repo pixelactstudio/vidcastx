@@ -9,11 +9,12 @@ import { registerWorkerShutdown } from "@vidcastx/queue/shutdown";
 import { app } from "./app";
 import { env } from "./env";
 import { dispatcherCronPlugin } from "./modules/internal/cron";
+import { openApiOptions } from "./openapi/document";
 import { createWebhookWorker } from "./webhooks/worker";
 
 const server = new Elysia({ name: "api-server" })
   .use(opentelemetry())
-  .use(openapi({ references: fromTypes() }))
+  .use(openapi({ ...openApiOptions(), references: fromTypes() }))
   .use(logger())
   .use(serverTiming()) // Auto-disabled in production
   .use(app)
