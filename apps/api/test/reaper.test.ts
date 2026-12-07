@@ -1,6 +1,6 @@
-import { env } from "@server/env";
 import { dispatchQueuedVideos } from "@server/modules/internal/dispatcher";
 import { planStaleVideo, reapStaleVideos } from "@server/modules/internal/reaper";
+import { signM2MToken } from "@server/modules/internal/token";
 import { beforeEach, describe, expect, it } from "bun:test";
 
 import { eq } from "@vidcastx/database";
@@ -138,15 +138,12 @@ describe("reapStaleVideos", () => {
   it("keeps a long transcode alive as long as the worker reports in", async () => {
     const org = await createOrganization();
     const running = await insertVideo(org, { status: "processing", updatedAt: minutesBefore(90) });
-    const { data } = await api.internal.token.post({
-      clientId: "worker-transcoder",
-      clientSecret: env.TRANSCODER_SECRET,
-    });
-    if (!data) throw new Error("failed to obtain test token");
+    // Signed directly: the token endpoint is rate-limited per IP and shared by the whole suite.
+    const accessToken = await signM2MToken("worker-transcoder");
 
     const { status } = await api.internal
       .videos({ id: running.id })
-      .status.patch({ status: "processing" }, { headers: { authorization: `Bearer ${data.access_token}` } });
+      .status.patch({ status: "processing" }, { headers: { authorization: `Bearer ${accessToken}` } });
     expect(status).toBe(200);
 
     const result = await reapStaleVideos(config);
