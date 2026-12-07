@@ -17,3 +17,12 @@ export function toAuthResult(error: unknown, fallback: string): AuthResult {
   const emailNotVerified = parsed.success && parsed.data.code === EMAIL_NOT_VERIFIED;
   return { ok: false, message, emailNotVerified };
 }
+
+/**
+ * Whether a sign-up response carries a session. The server withholds the
+ * token while email verification is still pending, so the person has to
+ * check their inbox before they can sign in.
+ */
+export function signedInAfterSignUp(data: { token?: string | null | undefined } | null | undefined): boolean {
+  return typeof data?.token === "string" && data.token.length > 0;
+}

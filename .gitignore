@@ -55,3 +55,6 @@ personal/
 # Claude Code local-only files
 .claude/settings.local.json
 .claude/worktrees/
+
+# Self-host config (copied from prod.env.example)
+prod.env

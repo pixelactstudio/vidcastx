@@ -1,0 +1,92 @@
+---
+title: AI setup
+description: Transcripts, captions, chapters, summaries and semantic search, and how to switch them on.
+---
+
+AI is optional. VidcastX uses hosted providers for it: it does not ship models. With no provider configured, uploads, transcoding, playback, webhooks and search by title all work exactly the same, and the video page shows the AI status as disabled.
+
+## What AI adds
+
+When a video finishes transcoding, VidcastX runs up to three stages, depending on what you configured:
+
+| Stage                | Needs                      | Produces                                                                                         |
+| -------------------- | -------------------------- | ------------------------------------------------------------------------------------------------ |
+| Transcribe           | Speech-to-text             | A timed transcript and WebVTT captions, which the HLS master playlist offers as a subtitle track |
+| Chapters and summary | Claude (and the above)     | A chapter list with start times, and a short summary                                             |
+| Embed                | Embeddings (and the first) | Vectors that power semantic search                                                               |
+
+Every stage starts from the transcript, so **speech-to-text is the switch**: without it nothing runs. Chapters and summary additionally need a Claude key, and semantic search additionally needs an embeddings provider.
+
+The `video.ai.ready` [webhook](/docs/webhooks) fires once every stage of a run has completed. A run only starts for a video that has a speech track, which the transcoder extracts from any source with audio.
+
+## Providers
+
+| Job               | Provider                                      | Variables                                                                |
+| ----------------- | --------------------------------------------- | ------------------------------------------------------------------------ |
+| Speech-to-text    | Any OpenAI-compatible `/audio/transcriptions` | `AI_STT_BASE_URL`, `AI_STT_API_KEY`, `AI_STT_MODEL`                      |
+| Chapters, summary | Claude, through the Anthropic Messages API    | `ANTHROPIC_API_KEY`, `AI_LLM_MODEL`                                      |
+| Embeddings        | Any OpenAI-compatible `/embeddings`           | `AI_EMBEDDINGS_BASE_URL`, `AI_EMBEDDINGS_API_KEY`, `AI_EMBEDDINGS_MODEL` |
+
+Set them on the API (`prod.env` when [self-hosting](/docs/self-hosting), `.env` in development).
+
+| Variable                 | Default                     | Notes                                                                                    |
+| ------------------------ | --------------------------- | ---------------------------------------------------------------------------------------- |
+| `AI_STT_BASE_URL`        | `https://api.openai.com/v1` | Where `/audio/transcriptions` lives.                                                     |
+| `AI_STT_API_KEY`         | none                        | Speech-to-text is on when a key **or** a base URL is set.                                |
+| `AI_STT_MODEL`           | `whisper-1`                 |                                                                                          |
+| `ANTHROPIC_API_KEY`      | none                        | Chapters and summary are on when this is set.                                            |
+| `AI_LLM_MODEL`           | `claude-sonnet-5-5`         | Any Claude model ID your key can use.                                                    |
+| `AI_EMBEDDINGS_BASE_URL` | `https://api.openai.com/v1` | Where `/embeddings` lives.                                                               |
+| `AI_EMBEDDINGS_API_KEY`  | none                        | Embeddings are on when a key **or** a base URL is set.                                   |
+| `AI_EMBEDDINGS_MODEL`    | `text-embedding-3-small`    | The model must return **1536-dimension** vectors, which is what the search index stores. |
+
+The simplest setup is an OpenAI key for speech-to-text and embeddings plus an Anthropic key:
+
+```bash
+AI_STT_API_KEY=sk-…
+AI_EMBEDDINGS_API_KEY=sk-…
+ANTHROPIC_API_KEY=sk-ant-…
+```
+
+Restart the API after changing them. The API process runs the AI worker. `AI_WORKER_ENABLED=false` turns the worker off for an API replica that should only serve HTTP; the worker only starts when speech-to-text is configured.
+
+## What happens when something is missing
+
+| Configured                     | Result                                       |
+| ------------------------------ | -------------------------------------------- |
+| Nothing                        | No AI. A video's AI status is `disabled`.    |
+| Only Claude or only embeddings | Still nothing: both start from a transcript. |
+| Speech-to-text                 | Transcript and captions.                     |
+| Speech-to-text and Claude      | Plus chapters and summary.                   |
+| Speech-to-text and embeddings  | Plus semantic search.                        |
+| All three                      | Everything.                                  |
+
+Search always works. With embeddings it is **semantic**: it ranks transcript passages by meaning and returns the second to jump to. Without them it falls back to **text**: it matches titles and transcripts as plain text. The response says which `mode` it used.
+
+If a stage fails, the video still plays normally. A retry repeats only the stages that did not complete, and a failure is shown on the video's AI status. To run the whole pipeline again, for example after you add a key to an instance that already has videos, call `POST /api/v1/videos/{id}/ai/rerun` (owner or admin role; API keys qualify) or use the re-run action on the video page. It replaces the previous outputs.
+
+## Local and self-hosted models
+
+The speech-to-text and embeddings providers only need an OpenAI-compatible HTTP API, so you can point them at a server you run yourself, such as faster-whisper-server for transcription or a local embeddings server. Set only the base URL; no key is needed:
+
+```bash
+AI_STT_BASE_URL=http://host.docker.internal:8000/v1
+AI_STT_MODEL=<the model name your server expects>
+```
+
+Two constraints:
+
+- The embeddings model must return 1536 dimensions. Many local models return a different size and will not work.
+- Chapters and summary always use Claude. There is no local option for them.
+
+This is a supported configuration, but not one the project tests against a specific server.
+
+## Costs
+
+AI calls go to paid APIs and are billed by the provider, not by VidcastX. Rough shape of the cost:
+
+- **Speech-to-text** is billed per minute of audio. The worker sends a compressed mono speech track, not the video.
+- **Chapters and summary** are billed per token of transcript sent and text returned.
+- **Embeddings** are billed per token of transcript.
+
+VidcastX records the tokens a chapters or embeddings stage used on its job record, but it does not compute a price, so check your provider's dashboard for spend. To limit it, leave out the providers you do not need, or leave all of them empty. Runs retry up to three times with long pauses, and a retry repeats only unfinished stages, so a failed stage does not re-bill the ones that succeeded.

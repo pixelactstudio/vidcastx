@@ -9,6 +9,7 @@
     "dev": "pnpm with-env vite dev --port 4000",
     "build": "SKIP_ENV_VALIDATION=1 vite build",
     "preview": "vite preview",
+    "start": "node src/node-server.ts",
     "test": "vitest run",
     "lint": "eslint",
     "format": "prettier --check . --ignore-path ../../.gitignore --ignore-path .prettierignore",

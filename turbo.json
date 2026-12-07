@@ -15,6 +15,11 @@
       "cache": false
     },
 
+    "test:system": {
+      "cache": false,
+      "passThroughEnv": ["SYSTEM_*"]
+    },
+
     "check-types": {
       "dependsOn": ["^build"],
       "cache": false

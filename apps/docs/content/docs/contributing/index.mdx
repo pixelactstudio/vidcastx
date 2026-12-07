@@ -3,7 +3,7 @@ title: Contributing
 description: Branch model, commit format, and the checks a change must pass.
 ---
 
-Contributions go through pull requests. The conventions below come from `CLAUDE.md` and `.claude/rules/` at the repository root, which hold the full rule set.
+Contributions go through pull requests. Set up a development environment with the [Quickstart](/docs/quickstart). The conventions below come from `CLAUDE.md` and `.claude/rules/` at the repository root, which hold the full rule set. See [Commands](/docs/contributing/commands) for the scripts and [Testing](/docs/contributing/testing) for the three test layers.
 
 ## Branches
 
@@ -36,19 +36,19 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/):
 - **Scope**: the area touched, such as `api`, `app`, `db`, `ui`, `auth` or `docs`
 - **Summary**: imperative, lowercase, no trailing period, at most 72 characters. Example: `feat(videos): add resumable upload retry`.
 
-Keep one logical change per commit. Land a refactor separately from the behavior change it enables. A schema change and its generated migration go in the **same** commit, so every commit builds and runs.
+Keep one logical change per commit. Land a refactor separately from the behavior change it enables. A schema change and its generated migration (`pnpm db:generate`) go in the **same** commit, so every commit builds and runs.
 
 Never commit `.env` files, build output, or debug leftovers (`console.log`, `debugger`, commented-out code).
 
 ## Checks
 
-Run these before opening a PR. CI runs the first four on every PR into `main` or `dev`, so they must pass there too.
+Run these before opening a PR. CI runs the type check, lint, format check and tests, plus a full build, on every PR into `main` or `dev`, so they must pass there too. PRs into `main` also run the [system test](/docs/contributing/testing#system-test).
 
 ```bash
 pnpm check-types   # TypeScript, all workspaces
-pnpm lint          # ESLint; zero warnings allowed in every workspace except the dashboard
+pnpm lint          # ESLint; zero warnings allowed
 pnpm format        # Prettier check (fix with pnpm format:fix)
-pnpm test          # bun test (API) and vitest (dashboard)
+pnpm test          # API (bun test), web app and worker (vitest), docs (node --test)
 pnpm lint:ws       # sherif: consistent dependency versions across workspaces
 ```
 
@@ -72,7 +72,7 @@ Open the PR against `dev` and fill in the template (`.github/pull_request_templa
 - Read environment variables only through each workspace's `env.ts`, which validates them with `@t3-oss/env-core` and Zod. Never read `process.env.X` directly.
 - Catch specific errors, log the full error object, and never swallow one.
 - Filenames are kebab-case.
-- The dashboard holds no business logic and never imports backend packages. Lint enforces this.
+- The web app holds no business logic and never imports backend packages. Lint enforces this.
 - Don't add dependencies without the maintainer's approval.
 
 ## Security

@@ -76,6 +76,20 @@ services:
     networks:
       - vidcastx_net
 
+  # -----------------------------------------------------------------
+  # 5. MAIL CATCHER (Mailpit) - dev only
+  # Accepts any SMTP mail without delivering it. Web UI: http://localhost:8025
+  # Point the app at it with SMTP_HOST=localhost SMTP_PORT=1025 (no login, no TLS).
+  # -----------------------------------------------------------------
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: vidcastx_mailpit
+    ports:
+      - "1025:1025" # SMTP
+      - "8025:8025" # Web UI
+    networks:
+      - vidcastx_net
+
 networks:
   vidcastx_net:
     driver: bridge

@@ -11,6 +11,8 @@ export const env = createEnv({
     CONCURRENT_JOBS: z.coerce.number().int().min(1).default(2),
     // How long SIGTERM waits for in-flight transcodes before exiting.
     SHUTDOWN_GRACE_SECONDS: z.coerce.number().int().min(0).default(30),
+    // Port of the HTTP health endpoint (`GET /health`: 200 while the worker runs, 503 otherwise).
+    HEALTH_PORT: z.coerce.number().int().min(1).max(65_535).default(4100),
   },
 
   shared: {

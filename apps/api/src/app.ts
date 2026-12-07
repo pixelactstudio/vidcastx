@@ -3,6 +3,8 @@ import { Elysia } from "elysia";
 
 import { auth } from "./auth/server";
 import { env } from "./env";
+import { authProvidersController } from "./modules/config";
+import { healthController } from "./modules/health";
 import { answerViewsPreflight } from "./modules/v1/playback";
 import { apiRouter } from "./router";
 
@@ -45,5 +47,7 @@ export const app = new Elysia({ name: "api-app" })
     console.error("[API Error]", code, error);
     return status(500, { error: "Internal server error" });
   })
+  .use(healthController)
+  .use(authProvidersController)
   .use(apiRouter)
   .mount(auth.handler);

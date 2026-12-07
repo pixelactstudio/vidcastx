@@ -3,15 +3,16 @@ import { toast } from "sonner";
 
 import { Button } from "@vidcastx/ui/components/button";
 
-import type { SocialProvider } from "#app/features/auth/api/auth-actions";
+import type { SocialProvider } from "#app/features/auth/utils/social-providers";
 import { signInWithProvider } from "#app/features/auth/api/auth-actions";
 
-const PROVIDERS: { id: SocialProvider; label: string }[] = [
-  { id: "github", label: "Continue with GitHub" },
-  { id: "discord", label: "Continue with Discord" },
-];
+const LABELS: Record<SocialProvider, string> = {
+  github: "Continue with GitHub",
+  discord: "Continue with Discord",
+};
 
-export function SocialButtons({ redirectTo }: { redirectTo?: string }) {
+/** One button per configured provider; `OrDivider` belongs next to it only when `providers` is not empty. */
+export function SocialButtons({ providers, redirectTo }: { providers: SocialProvider[]; redirectTo?: string }) {
   const [pending, setPending] = useState<SocialProvider | null>(null);
 
   async function start(provider: SocialProvider) {
@@ -25,17 +26,17 @@ export function SocialButtons({ redirectTo }: { redirectTo?: string }) {
 
   return (
     <div className="flex flex-col gap-2">
-      {PROVIDERS.map((provider) => (
+      {providers.map((provider) => (
         <Button
-          key={provider.id}
+          key={provider}
           type="button"
           variant="outline"
           disabled={pending !== null}
           onClick={() => {
-            void start(provider.id);
+            void start(provider);
           }}
         >
-          {provider.label}
+          {LABELS[provider]}
         </Button>
       ))}
     </div>

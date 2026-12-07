@@ -1,12 +1,12 @@
 import type { AuthResult } from "#app/features/auth/utils/auth-result";
+import type { SocialProvider } from "#app/features/auth/utils/social-providers";
 import type { SignInValues, SignUpValues } from "#app/features/auth/validator/auth-schema";
 import { env } from "#app/env";
-import { toAuthResult } from "#app/features/auth/utils/auth-result";
+import { signedInAfterSignUp, toAuthResult } from "#app/features/auth/utils/auth-result";
+import { resetPasswordUrl } from "#app/features/auth/utils/reset-link";
 import { errorMessage } from "#app/lib/api-error";
 import { auth } from "#app/lib/auth";
 import { safeRedirectPath } from "#app/lib/redirect";
-
-export type SocialProvider = "github" | "discord";
 
 function callbackUrl(redirectTo: string | undefined): string {
   return `${env.VITE_APP_URL}${safeRedirectPath(redirectTo)}`;
@@ -30,11 +30,23 @@ export function signInWithEmail(values: SignInValues, redirectTo: string | undef
   );
 }
 
-export function signUpWithEmail(values: SignUpValues): Promise<AuthResult> {
-  return run(
-    () => auth.signUp.email({ ...values, callbackURL: callbackUrl(undefined) }),
-    "Could not create your account",
-  );
+export type SignUpResult = { ok: true; signedIn: boolean } | Extract<AuthResult, { ok: false }>;
+
+/**
+ * Creates the account. `signedIn` is false while email verification is still
+ * pending (the person must open the emailed link first).
+ */
+export async function signUpWithEmail(values: SignUpValues, redirectTo: string | undefined): Promise<SignUpResult> {
+  const fallback = "Could not create your account";
+  try {
+    const { data, error } = await auth.signUp.email({ ...values, callbackURL: callbackUrl(redirectTo) });
+    const failure = toAuthResult(error, fallback);
+    if (!failure.ok) return failure;
+    return { ok: true, signedIn: signedInAfterSignUp(data) };
+  } catch (error) {
+    console.error(fallback, error);
+    return { ok: false, message: errorMessage(error, fallback), emailNotVerified: false };
+  }
 }
 
 /** Redirects the browser to the OAuth provider. */
@@ -50,6 +62,18 @@ export function resendVerificationEmail(email: string): Promise<AuthResult> {
     () => auth.sendVerificationEmail({ email, callbackURL: callbackUrl(undefined) }),
     "Could not send the verification email",
   );
+}
+
+/** Emails a reset link. The server answers the same whether or not the address has an account. */
+export function requestPasswordReset(email: string): Promise<AuthResult> {
+  return run(
+    () => auth.requestPasswordReset({ email, redirectTo: resetPasswordUrl(env.VITE_APP_URL) }),
+    "Could not send the reset email",
+  );
+}
+
+export function resetPassword(newPassword: string, token: string): Promise<AuthResult> {
+  return run(() => auth.resetPassword({ newPassword, token }), "Could not reset your password");
 }
 
 export function signOut(): Promise<AuthResult> {

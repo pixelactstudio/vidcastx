@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
 
+import type { SocialProvider } from "#app/features/auth/utils/social-providers";
 import { FormError } from "#app/components/form/form-error";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { signInWithEmail } from "#app/features/auth/api/auth-actions";
@@ -11,7 +12,13 @@ import { SocialButtons } from "#app/features/auth/components/social-buttons";
 import { SignInSchema } from "#app/features/auth/validator/auth-schema";
 import { safeRedirectPath } from "#app/lib/redirect";
 
-export function SignInForm({ redirectTo }: { redirectTo?: string }) {
+export function SignInForm({
+  redirectTo,
+  socialProviders,
+}: {
+  redirectTo?: string;
+  socialProviders: SocialProvider[];
+}) {
   const router = useRouter();
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
@@ -44,14 +51,18 @@ export function SignInForm({ redirectTo }: { redirectTo?: string }) {
       footer={
         <>
           No account yet?{" "}
-          <Link to="/sign-up" className="underline underline-offset-4">
+          <Link to="/sign-up" search={{ redirect: redirectTo }} className="underline underline-offset-4">
             Sign up
           </Link>
         </>
       }
     >
-      <SocialButtons redirectTo={redirectTo} />
-      <OrDivider />
+      {socialProviders.length > 0 && (
+        <>
+          <SocialButtons providers={socialProviders} redirectTo={redirectTo} />
+          <OrDivider />
+        </>
+      )}
       <form
         className="flex flex-col gap-4"
         noValidate
@@ -66,6 +77,12 @@ export function SignInForm({ redirectTo }: { redirectTo?: string }) {
         <form.AppField name="password">
           {(field) => <field.TextField label="Password" type="password" autoComplete="current-password" />}
         </form.AppField>
+        <Link
+          to="/forgot-password"
+          className="text-muted-foreground -mt-2 self-end text-xs underline underline-offset-4"
+        >
+          Forgot your password?
+        </Link>
         <FormError message={submitError} />
         <form.AppForm>
           <form.SubmitButton pendingLabel="Signing in...">Sign in</form.SubmitButton>

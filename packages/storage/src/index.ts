@@ -14,21 +14,20 @@ import {
   NoSuchKey,
   NotFound,
   PutObjectCommand,
-  S3Client,
   UploadPartCommand,
 } from "@aws-sdk/client-s3";
 import { Upload } from "@aws-sdk/lib-storage";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
+import { createS3Clients } from "./clients";
 import { env } from "./env";
 
-export const s3Client = new S3Client({
+export const { s3Client, presignClient } = createS3Clients({
   region: env.S3_REGION,
   endpoint: env.S3_ENDPOINT,
-  credentials: {
-    accessKeyId: env.S3_ACCESS_KEY_ID,
-    secretAccessKey: env.S3_SECRET_ACCESS_KEY,
-  },
+  publicEndpoint: env.S3_PUBLIC_ENDPOINT,
+  accessKeyId: env.S3_ACCESS_KEY_ID,
+  secretAccessKey: env.S3_SECRET_ACCESS_KEY,
   forcePathStyle: env.S3_FORCE_PATH_STYLE,
 });
 
@@ -43,7 +42,7 @@ const DEFAULT_PRESIGN_SECONDS = 3600;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- AWS SDK v3 Command generic surface varies per command; any is the pragmatic boundary
 async function generatePresignedUrl(command: any, expiresIn = DEFAULT_PRESIGN_SECONDS) {
   // eslint-disable-next-line @typescript-eslint/no-unsafe-argument -- see above
-  return getSignedUrl(s3Client, command, { expiresIn });
+  return getSignedUrl(presignClient, command, { expiresIn });
 }
 
 /**

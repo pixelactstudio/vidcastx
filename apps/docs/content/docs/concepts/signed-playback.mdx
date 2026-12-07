@@ -1,0 +1,93 @@
+---
+title: Signed playback tokens
+description: Let only the people you choose play a private video, with short-lived tokens your server mints.
+---
+
+A `private` video has the `signed` [playback policy](/docs/concepts/playback): it only plays for a request that carries a **playback token**. The token is a short-lived JWT that your backend asks VidcastX to mint, then hands to your viewer.
+
+## The flow
+
+1. Your backend decides the viewer may watch the video (your own login, a purchase, an invite).
+2. Your backend calls `POST /api/v1/videos/{id}/playback-token` with its [API key](/docs/api-reference).
+3. VidcastX returns a token and its expiry.
+4. Your page passes the token to the player: `?token=…` on every playback URL, or on the `/v/{playbackId}` and `/embed/{playbackId}` pages.
+
+The API key stays on your server. The viewer only ever sees a token that works for one video and expires.
+
+## Minting a token
+
+`ttlSeconds` is optional. The default is one hour, the minimum is 60 seconds and the maximum is 7 days.
+
+```bash
+curl -X POST "$VIDCASTX_URL/api/v1/videos/vid_abc123/playback-token" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "ttlSeconds": 900 }'
+```
+
+```json
+{ "token": "eyJhbGciOiJIUzI1NiJ9…", "expiresAt": "2026-01-01T12:15:00.000Z" }
+```
+
+Minting a token needs an owner or admin role, which an API key has. The video must belong to the key's organization.
+
+## Using it from your server
+
+A Node.js route that mints a token and renders an embed for a signed-in user of your app:
+
+```ts
+const VIDCASTX_URL = process.env.VIDCASTX_URL; // your API's public address
+const VIDCASTX_API_KEY = process.env.VIDCASTX_API_KEY; // never sent to the browser
+
+interface PlaybackToken {
+  token: string;
+  expiresAt: string;
+}
+
+async function mintPlaybackToken(videoId: string, ttlSeconds = 900): Promise<PlaybackToken> {
+  const response = await fetch(`${VIDCASTX_URL}/api/v1/videos/${videoId}/playback-token`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${VIDCASTX_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ ttlSeconds }),
+  });
+  if (!response.ok) throw new Error(`VidcastX answered ${response.status}`);
+  return response.json();
+}
+
+// In your request handler, after you have checked the viewer's access:
+const { token } = await mintPlaybackToken("vid_abc123");
+const embedUrl = `${APP_URL}/embed/${playbackId}?token=${encodeURIComponent(token)}`;
+// Render: <iframe src={embedUrl} allowfullscreen />
+```
+
+To play with your own player instead, append the token to the master playlist URL:
+
+```ts
+const playbackUrl = `${VIDCASTX_URL}/api/v1/playback/${playbackId}/master.m3u8?token=${encodeURIComponent(token)}`;
+```
+
+The playlist the API returns already carries the token on every URL it links to, so the player does not need to add it again.
+
+## What a token is
+
+A token is an HS256 JWT signed with `PLAYBACK_SIGNING_SECRET`:
+
+| Claim | Value                                     |
+| ----- | ----------------------------------------- |
+| `sub` | The video's **playback ID** (not its ID). |
+| `aud` | `playback`                                |
+| `iat` | When it was minted.                       |
+| `exp` | When it stops working.                    |
+
+VidcastX accepts a token only if the signature is valid, it has not expired, and `sub` equals the playback ID being requested. A token for one video is useless for another, and a JWT minted for any other purpose is rejected because of its audience.
+
+Because tokens are verified with a shared secret, anyone holding `PLAYBACK_SIGNING_SECRET` can mint tokens, and rotating the secret invalidates every token issued so far. Keep it in your secrets store like any other credential.
+
+## Choosing a lifetime
+
+The token is checked every time a playlist is requested: the page or embed load, the master playlist and each rendition playlist. The segments themselves are fetched through presigned URLs that stay valid for two hours, independent of the token. So the token must still be valid when the player starts and when it loads each playlist, such as after a quality switch or a seek into a part it has not loaded.
+
+Tokens are not single-use: anyone who obtains one can use it until it expires. Keep the lifetime short, and mint tokens only from a page or endpoint behind your own access check. A fresh token on every page load, valid for an hour or so, suits most cases.

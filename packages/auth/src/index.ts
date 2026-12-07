@@ -28,6 +28,9 @@ import {
 } from "@vidcastx/database/schema/auth-schema";
 import { redis } from "@vidcastx/redis";
 
+import type { Mailer } from "./email";
+import { createAuthEmails, EMAIL_LINK_TTL_SECONDS } from "./email";
+
 // -----------------------------------------------------------------------------
 // Constants
 // -----------------------------------------------------------------------------
@@ -56,7 +59,7 @@ function computeSoftDeleteScheduledAt(): Date {
 
 /**
  * Runtime configuration for `initAuth`. All values come from the consumer
- * app's validated environment. Nothing here is optional — if the consumer
+ * app's validated environment; only the OAuth credentials are optional. If the consumer
  * wants different values per environment, they compose them at the call site.
  */
 export interface InitAuthOptions {
@@ -70,12 +73,38 @@ export interface InitAuthOptions {
    * fail CSRF checks and callback redirects silently — keep this accurate.
    */
   trustedOrigins: string[];
-  /** GitHub OAuth app credentials (Developer settings → OAuth apps). */
-  githubClientId: string;
-  githubClientSecret: string;
-  /** Discord OAuth app credentials (Developer portal → Applications → OAuth2). */
-  discordClientId: string;
-  discordClientSecret: string;
+  /** GitHub OAuth app credentials (Developer settings → OAuth apps). The provider is on only when both are set. */
+  githubClientId?: string | undefined;
+  githubClientSecret?: string | undefined;
+  /** Discord OAuth app credentials (Developer portal → Applications → OAuth2). The provider is on only when both are set. */
+  discordClientId?: string | undefined;
+  discordClientSecret?: string | undefined;
+  /** Transactional email: how it is delivered and whether sign-in waits for verification. */
+  email: {
+    mailer: Mailer;
+    /** Origin of the web app (no trailing slash); invitation emails link to it. */
+    appUrl: string;
+    /** Block email/password sign-in until the address is verified. */
+    verificationRequired: boolean;
+  };
+}
+
+// -----------------------------------------------------------------------------
+// Social providers
+// -----------------------------------------------------------------------------
+
+/** The OAuth providers whose id and secret are both configured; the rest stay off. */
+export function socialProviders(
+  options: Pick<InitAuthOptions, "githubClientId" | "githubClientSecret" | "discordClientId" | "discordClientSecret">,
+) {
+  const providers: NonNullable<BetterAuthOptions["socialProviders"]> = {};
+  if (options.githubClientId && options.githubClientSecret) {
+    providers.github = { clientId: options.githubClientId, clientSecret: options.githubClientSecret };
+  }
+  if (options.discordClientId && options.discordClientSecret) {
+    providers.discord = { clientId: options.discordClientId, clientSecret: options.discordClientSecret };
+  }
+  return providers;
 }
 
 // -----------------------------------------------------------------------------
@@ -96,8 +125,11 @@ export interface InitAuthOptions {
  * can correctly infer the session shape.
  */
 export function initAuth(options: InitAuthOptions) {
+  const appName = "VidcastX";
+  const emails = createAuthEmails({ mailer: options.email.mailer, appName, appUrl: options.email.appUrl });
+
   const authOptions = {
-    appName: "VidcastX",
+    appName,
     baseURL: options.baseURL,
     secret: options.secret,
 
@@ -149,45 +181,30 @@ export function initAuth(options: InitAuthOptions) {
 
     // OAuth providers. Credentials come in via options so dev/prod/staging can
     // each supply their own.
-    socialProviders: {
-      github: {
-        clientId: options.githubClientId,
-        clientSecret: options.githubClientSecret,
-      },
-      discord: {
-        clientId: options.discordClientId,
-        clientSecret: options.discordClientSecret,
-      },
-    },
+    socialProviders: socialProviders(options),
 
-    // Email + password flow. Verification is REQUIRED — a user cannot sign in
-    // until they've clicked the link in their verification email.
+    // Email + password flow. Whether sign-in waits for a verified address is
+    // decided by the deployment (`EMAIL_VERIFICATION_REQUIRED`): self-hosters
+    // without SMTP cannot receive the link, so it defaults to off for them.
     emailAndPassword: {
       enabled: true,
-      requireEmailVerification: true,
+      requireEmailVerification: options.email.verificationRequired,
       minPasswordLength: 8,
       maxPasswordLength: 32,
-      // eslint-disable-next-line @typescript-eslint/require-await -- BetterAuth expects async signature even without awaited work
-      sendResetPassword: async ({ user, url }) => {
-        // TODO: wire up a real transactional email provider (Resend/Postmark).
-        // For now we log so local dev can copy the URL out of stdout.
-        console.warn("Send password reset email to:", user.email);
-        console.warn("Password reset URL:", url);
-      },
+      sendResetPassword: emails.sendResetPassword,
+      resetPasswordTokenExpiresIn: EMAIL_LINK_TTL_SECONDS.resetPassword,
+      // A reset usually means the old password may be known to someone else.
+      revokeSessionsOnPasswordReset: true,
     },
 
-    // Email verification. `sendOnSignIn: true` + short `expiresIn` means any
-    // unverified user hitting /sign-in gets a fresh short-lived link.
+    // Email verification. `sendOnSignIn` re-sends the link when an unverified
+    // user tries to sign in; the link signs them in once it is opened.
     emailVerification: {
-      sendOnSignUp: true,
-      sendOnSignIn: true,
-      expiresIn: 60, // seconds
-      // eslint-disable-next-line @typescript-eslint/require-await -- BetterAuth expects async signature even without awaited work
-      sendVerificationEmail: async ({ user, url }) => {
-        // TODO: wire up a real transactional email provider (Resend/Postmark).
-        console.warn("Send verification email to:", user.email);
-        console.warn("Verification URL:", url);
-      },
+      sendOnSignUp: options.email.verificationRequired,
+      sendOnSignIn: options.email.verificationRequired,
+      autoSignInAfterVerification: true,
+      expiresIn: EMAIL_LINK_TTL_SECONDS.verification,
+      sendVerificationEmail: emails.sendVerificationEmail,
     },
 
     // When someone signs in with GitHub using the same email they used with
@@ -464,8 +481,7 @@ export function initAuth(options: InitAuthOptions) {
     // -------------------------------------------------------------------------
     //
     // NOTE: `disabled: true` means Better Auth's internal logs are silenced.
-    // Our own `console.log` calls in email hooks above still fire. Flip to
-    // `false` when debugging auth flows in dev.
+    // The mailer logs on its own. Flip to `false` when debugging auth flows in dev.
     logger: {
       disabled: true,
       disableColors: false,
@@ -488,6 +504,8 @@ export function initAuth(options: InitAuthOptions) {
       //   - `organization.deletedAt` column (for soft delete)
       //   - `beforeDeleteOrganization` hook wired into the soft-delete pattern
       organization({
+        invitationExpiresIn: EMAIL_LINK_TTL_SECONDS.invitation,
+        sendInvitationEmail: emails.sendInvitationEmail,
         schema: {
           organization: {
             additionalFields: {

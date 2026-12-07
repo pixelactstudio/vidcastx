@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 
+import type { SocialProvider } from "#app/features/auth/utils/social-providers";
 import { FormError } from "#app/components/form/form-error";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { signUpWithEmail } from "#app/features/auth/api/auth-actions";
@@ -9,8 +10,16 @@ import { CheckEmail } from "#app/features/auth/components/check-email";
 import { OrDivider } from "#app/features/auth/components/or-divider";
 import { SocialButtons } from "#app/features/auth/components/social-buttons";
 import { SignUpSchema } from "#app/features/auth/validator/auth-schema";
+import { safeRedirectPath } from "#app/lib/redirect";
 
-export function SignUpForm() {
+export function SignUpForm({
+  redirectTo,
+  socialProviders,
+}: {
+  redirectTo?: string;
+  socialProviders: SocialProvider[];
+}) {
+  const router = useRouter();
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [registeredEmail, setRegisteredEmail] = useState<string | null>(null);
 
@@ -19,9 +28,18 @@ export function SignUpForm() {
     validators: { onSubmit: SignUpSchema },
     onSubmit: async ({ value }) => {
       setSubmitError(null);
-      const result = await signUpWithEmail(value);
-      if (result.ok) setRegisteredEmail(value.email);
-      else setSubmitError(result.message);
+      const result = await signUpWithEmail(value, redirectTo);
+      if (!result.ok) {
+        setSubmitError(result.message);
+        return;
+      }
+      if (result.signedIn) {
+        // Email verification is off on this server: the account is ready and signed in.
+        await router.invalidate();
+        router.history.push(safeRedirectPath(redirectTo));
+        return;
+      }
+      setRegisteredEmail(value.email);
     },
   });
 
@@ -34,14 +52,18 @@ export function SignUpForm() {
       footer={
         <>
           Already have an account?{" "}
-          <Link to="/sign-in" className="underline underline-offset-4">
+          <Link to="/sign-in" search={{ redirect: redirectTo }} className="underline underline-offset-4">
             Sign in
           </Link>
         </>
       }
     >
-      <SocialButtons />
-      <OrDivider />
+      {socialProviders.length > 0 && (
+        <>
+          <SocialButtons providers={socialProviders} redirectTo={redirectTo} />
+          <OrDivider />
+        </>
+      )}
       <form
         className="flex flex-col gap-4"
         noValidate
