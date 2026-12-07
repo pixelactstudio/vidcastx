@@ -1,68 +1,27 @@
-import type { Organization } from "@vidcastx/auth";
 import { createServerFn } from "@tanstack/react-start";
-import { getRequestHeader } from "@tanstack/react-start/server";
+import { z } from "zod";
 
-import type { AuthSession } from "#app/lib/auth";
-import { env } from "#app/env";
-import { tryCatch } from "#app/utils/try-catch";
+import { authApiGet } from "#app/lib/auth-fetch.server";
 
-function getApiUrl() {
-  return env.API_URL;
-}
-
-function getAuthHeaders(): Record<string, string> {
-  const cleanHeaders: Record<string, string> = {};
-
-  const cookie = getRequestHeader("cookie");
-  const authorization = getRequestHeader("authorization");
-
-  if (cookie) cleanHeaders.cookie = cookie;
-  if (authorization) cleanHeaders.authorization = authorization;
-
-  return cleanHeaders;
-}
-
-export const getSession = createServerFn({ method: "GET" }).handler(async (): Promise<AuthSession | null> => {
-  const [res, err] = await tryCatch(
-    fetch(`${getApiUrl()}/api/auth/get-session`, {
-      method: "GET",
-      headers: getAuthHeaders(),
-    }),
-  );
-
-  if (err || !res.ok) return null;
-
-  const data = (await res.json()) as AuthSession | null;
-  if (!data?.session) return null;
-
-  return data;
+const SessionPayloadSchema = z.object({
+  user: z.object({
+    id: z.string(),
+    name: z.string(),
+    email: z.string(),
+    image: z.string().nullish(),
+    emailVerified: z.boolean(),
+    hasOrganization: z.boolean(),
+  }),
+  session: z.object({
+    id: z.string(),
+    activeOrganizationId: z.string().nullish(),
+  }),
 });
 
-export const ensureSession = createServerFn({ method: "GET" }).handler(async (): Promise<AuthSession> => {
-  const [res, err] = await tryCatch(
-    fetch(`${getApiUrl()}/api/auth/get-session`, {
-      method: "GET",
-      headers: getAuthHeaders(),
-    }),
-  );
+/** What the app needs to know about the signed-in user. */
+export type AppSession = z.infer<typeof SessionPayloadSchema>;
 
-  const data: AuthSession | null = err ? null : res.ok ? ((await res.json()) as AuthSession | null) : null;
-
-  if (!data?.session) throw new Error("Unauthorized");
-
-  return data;
-});
-
-export const getOrganizations = createServerFn({ method: "GET" }).handler(async (): Promise<Organization[]> => {
-  const [res, err] = await tryCatch(
-    fetch(`${getApiUrl()}/api/auth/organization/list`, {
-      method: "GET",
-      headers: getAuthHeaders(),
-    }),
-  );
-
-  if (err || !res.ok) return [];
-
-  const data = (await res.json()) as (Organization & { deletedAt?: string | null })[] | null;
-  return (data ?? []).filter((org) => !org.deletedAt);
+/** The current session, or `null` when signed out. */
+export const getSession = createServerFn({ method: "GET" }).handler(async (): Promise<AppSession | null> => {
+  return authApiGet("/api/auth/get-session", SessionPayloadSchema);
 });

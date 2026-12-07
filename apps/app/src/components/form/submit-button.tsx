@@ -1,0 +1,25 @@
+import type { ComponentProps } from "react";
+
+import { Button } from "@vidcastx/ui/components/button";
+
+import { useFormContext } from "#app/components/form/form-context";
+import { Spinner } from "#app/components/spinner";
+
+interface SubmitButtonProps extends Omit<ComponentProps<typeof Button>, "type"> {
+  pendingLabel?: string;
+}
+
+/** Submit button that disables itself and shows a spinner while the form submits. */
+export function SubmitButton({ children, pendingLabel, ...props }: SubmitButtonProps) {
+  const form = useFormContext();
+  return (
+    <form.Subscribe selector={(state) => state.isSubmitting}>
+      {(isSubmitting) => (
+        <Button type="submit" disabled={isSubmitting} {...props}>
+          {isSubmitting ? <Spinner /> : null}
+          {isSubmitting ? (pendingLabel ?? children) : children}
+        </Button>
+      )}
+    </form.Subscribe>
+  );
+}
