@@ -1,6 +1,6 @@
 # ─── VidcastX CI ──────────────────────────────────────
 # Every PR and every push to dev/main must pass typecheck, lint, format,
-# tests and a full build. Branch protection requires the aggregate
+# knip, tests and a full build. Branch protection requires the aggregate
 # "CI" job, so new jobs only need adding to its `needs` list.
 name: CI
 
@@ -50,6 +50,18 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm format
 
+  knip:
+    name: Knip
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      # Unused files, exports and dependencies, plus sherif's workspace check; both cached by Turbo.
+      - run: pnpm exec turbo run //#knip //#lint:ws
+        env:
+          SKIP_ENV_VALIDATION: 1
+
   test:
     name: Test
     runs-on: ubuntu-latest
@@ -89,7 +101,7 @@ jobs:
   ci:
     name: CI
     if: always()
-    needs: [check-types, lint, format, test, build]
+    needs: [check-types, lint, format, knip, test, build]
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any required job did not succeed

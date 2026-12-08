@@ -14,6 +14,7 @@
     "lint": "vp lint . --deny-warnings",
     "lint:fix": "vp lint . --fix --deny-warnings",
     "lint:ws": "pnpm dlx sherif@1.13.0",
+    "knip": "knip --cache --cache-location node_modules/.cache/knip",
     "check-types": "turbo check-types",
     "format": "vp fmt . --check",
     "format:fix": "vp fmt . --write",
@@ -33,6 +34,7 @@
   "devDependencies": {
     "@turbo/gen": "^2.10.5",
     "@vidcastx/typescript-config": "workspace:*",
+    "knip": "^6.53.0",
     "turbo": "^2.10.5",
     "typescript": "^6.0.2",
     "vite-plus": "^1.9.0"
