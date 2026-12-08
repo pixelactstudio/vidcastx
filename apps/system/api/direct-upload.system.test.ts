@@ -30,6 +30,13 @@ async function fromBrowser(url: string, method: string, body?: unknown): Promise
   });
 }
 
+async function preflight(url: string, origin: string): Promise<Response> {
+  return fetch(`${url}/multipart/init`, {
+    method: "OPTIONS",
+    headers: { origin, "access-control-request-method": "POST", "access-control-request-headers": "content-type" },
+  });
+}
+
 describe("direct upload", () => {
   let uploadUrl = "";
   let uploadId = "";
@@ -52,17 +59,11 @@ describe("direct upload", () => {
   });
 
   it("answers the browser's preflight for the customer's origin only", async () => {
-    const preflight = (origin: string) =>
-      fetch(`${uploadUrl}/multipart/init`, {
-        method: "OPTIONS",
-        headers: { origin, "access-control-request-method": "POST", "access-control-request-headers": "content-type" },
-      });
-
-    const allowed = await preflight(CUSTOMER_ORIGIN);
+    const allowed = await preflight(uploadUrl, CUSTOMER_ORIGIN);
     expect(allowed.status).toBe(204);
     expect(allowed.headers.get("access-control-allow-origin")).toBe(CUSTOMER_ORIGIN);
 
-    const refused = await preflight("https://elsewhere.example");
+    const refused = await preflight(uploadUrl, "https://elsewhere.example");
     expect(refused.status).toBe(403);
     expect(refused.headers.get("access-control-allow-origin")).toBeNull();
   });

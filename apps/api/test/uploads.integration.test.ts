@@ -15,8 +15,10 @@ const { storage } = useTestApp();
 const ORIGIN = "https://customer.example";
 const HOUR_MS = 60 * 60 * 1000;
 
-async function createUpload(session: TestSession, body: Parameters<typeof api.v1.uploads.post>[0] = { corsOrigin: ORIGIN }) {
-  const { data, status, error } = await api.v1.uploads.post(body, { headers: session.headers });
+async function createUpload(session: TestSession, body?: Parameters<typeof api.v1.uploads.post>[0]) {
+  const { data, status, error } = await api.v1.uploads.post(body ?? { corsOrigin: ORIGIN }, {
+    headers: session.headers,
+  });
   if (status !== 200 || !data) throw new Error(`could not create an upload (status ${String(status)}): ${JSON.stringify(error)}`);
   return data;
 }
@@ -254,7 +256,7 @@ async function browser(
 
 async function json(response: Response): Promise<Record<string, unknown>> {
   const body: unknown = await response.json();
-  if (typeof body !== "object" || body === null) throw new Error("expected a JSON object");
+  if (typeof body !== "object" || body === null) throw new TypeError("expected a JSON object");
   return Object.fromEntries(Object.entries(body));
 }
 
@@ -447,16 +449,16 @@ describe("the browser's upload, authorized by the token alone", () => {
   });
 });
 
-describe("the upload URL's CORS preflight", () => {
-  function preflight(url: string, origin: string): Promise<Response> {
-    return app.handle(
-      new Request(`${url}/multipart/init`, {
-        method: "OPTIONS",
-        headers: { origin, "access-control-request-method": "POST", "access-control-request-headers": "content-type" },
-      }),
-    );
-  }
+function preflight(url: string, origin: string): Promise<Response> {
+  return app.handle(
+    new Request(`${url}/multipart/init`, {
+      method: "OPTIONS",
+      headers: { origin, "access-control-request-method": "POST", "access-control-request-headers": "content-type" },
+    }),
+  );
+}
 
+describe("the upload URL's CORS preflight", () => {
   it("allows the upload's corsOrigin", async () => {
     const session = await createSession();
     const created = await createUpload(session);

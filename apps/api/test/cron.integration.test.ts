@@ -193,6 +193,18 @@ describe("the stale-job-reaper job", () => {
   });
 });
 
+async function expire(uploadId: string): Promise<void> {
+  await db
+    .update(uploads)
+    .set({ expiresAt: new Date(Date.now() - 1000) })
+    .where(eq(uploads.id, uploadId));
+}
+
+async function uploadStatus(uploadId: string): Promise<string | undefined> {
+  const [row] = await db.select({ status: uploads.status }).from(uploads).where(eq(uploads.id, uploadId));
+  return row?.status;
+}
+
 describe("the upload-timeout job", () => {
   const ORIGIN = "https://customer.example";
 
@@ -210,18 +222,6 @@ describe("the upload-timeout job", () => {
     );
     expect(init.status).toBe(200);
     return { session, created, key: `raw/${session.orgId}/${created.videoId ?? ""}` };
-  }
-
-  async function expire(uploadId: string): Promise<void> {
-    await db
-      .update(uploads)
-      .set({ expiresAt: new Date(Date.now() - 1000) })
-      .where(eq(uploads.id, uploadId));
-  }
-
-  async function uploadStatus(uploadId: string): Promise<string | undefined> {
-    const [row] = await db.select({ status: uploads.status }).from(uploads).where(eq(uploads.id, uploadId));
-    return row?.status;
   }
 
   it("times out an expired upload: aborts its multipart upload and deletes its draft", async () => {

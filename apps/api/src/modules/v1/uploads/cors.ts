@@ -7,7 +7,7 @@ import { DIRECT_UPLOADS_PATH } from "./token";
  * once (S3 allows at most 10,000), so this only bites a script hammering
  * the URL.
  */
-export const partSigningRateLimiter = new RateLimiter({ limit: 100, windowMs: 5_000 });
+export const partSigningRateLimiter = new RateLimiter({ limit: 100, windowMs: 5000 });
 
 const DIRECT_UPLOAD_ROUTE = new RegExp(`^${DIRECT_UPLOADS_PATH}/([^/]+)/`);
 
