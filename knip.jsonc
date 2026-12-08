@@ -24,6 +24,8 @@
     "packages/database": {
       // Compiled into the API image as its migration step (apps/api/Dockerfile).
       "entry": ["src/migrate.ts"],
+      // CI lints new migrations with its `squawk` binary from this folder (.github/workflows/ci.yml).
+      "ignoreDependencies": ["squawk-cli"],
     },
     "packages/ui": {
       // Only named in a JSDoc type annotation in postcss.config.mjs.
