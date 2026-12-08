@@ -13,14 +13,14 @@ import {
 } from "@vidcastx/database/schema/transcript-schema";
 import { assets, videos } from "@vidcastx/database/schema/video-schema";
 
-import type { AiConfig } from "./config";
+import type { AiConfig, LlmConfig } from "./config";
 import type { AiStage } from "./stages";
 import type { StoredTranscript } from "./transcript-store";
 import type { EmbeddingsProvider, InsightsProvider, TranscriptionProvider } from "./types";
 import { chunkTranscript } from "./chunking";
 import { aiConfig } from "./config";
 import { createClaudeInsights } from "./providers/anthropic";
-import { createOpenAiEmbeddings, createOpenAiTranscription } from "./providers/openai-compatible";
+import { createOpenAiEmbeddings, createOpenAiInsights, createOpenAiTranscription } from "./providers/openai-compatible";
 import { AI_STAGES, captionsStorageKey, isAiStage, languageLabel } from "./stages";
 import { findTranscript } from "./transcript-store";
 import { buildWebVtt } from "./vtt";
@@ -31,10 +31,21 @@ export interface AiProviders {
   embeddings: EmbeddingsProvider | null;
 }
 
+function insightsProvider(llm: LlmConfig): InsightsProvider {
+  switch (llm.provider) {
+    case "anthropic": {
+      return createClaudeInsights(llm);
+    }
+    case "openai-compatible": {
+      return createOpenAiInsights(llm);
+    }
+  }
+}
+
 export function providersFrom(config: AiConfig): AiProviders {
   return {
     transcription: config.stt ? createOpenAiTranscription(config.stt) : null,
-    insights: config.llm ? createClaudeInsights(config.llm) : null,
+    insights: config.llm ? insightsProvider(config.llm) : null,
     embeddings: config.embeddings ? createOpenAiEmbeddings(config.embeddings) : null,
   };
 }

@@ -8,7 +8,7 @@ import { videoAiQueue } from "@vidcastx/queue";
 
 import type { AiStage } from "./stages";
 import { aiCapabilities, aiConfig } from "./config";
-import { plannedStages, STAGE_PROVIDER } from "./stages";
+import { plannedStages, stageProvider } from "./stages";
 
 /** Puts one AI run on the queue. Swappable so tests need no BullMQ. */
 export type EnqueueVideoAi = (data: VideoAiJobData) => Promise<unknown>;
@@ -50,7 +50,8 @@ async function isRunning(videoId: string): Promise<boolean> {
  * until the new run replaces them.
  */
 export async function scheduleVideoAi(videoId: string): Promise<ScheduleResult> {
-  const stages = plannedStages(aiCapabilities(aiConfig()));
+  const config = aiConfig();
+  const stages = plannedStages(aiCapabilities(config));
   if (stages.length === 0) return { ok: false, reason: "disabled" };
 
   const video = await db.query.videos.findFirst({
@@ -67,7 +68,7 @@ export async function scheduleVideoAi(videoId: string): Promise<ScheduleResult> 
     await tx.delete(aiJobs).where(eq(aiJobs.videoId, videoId));
     const rows = await tx
       .insert(aiJobs)
-      .values(stages.map((type) => ({ orgId: video.orgId, videoId, type, provider: STAGE_PROVIDER[type] })))
+      .values(stages.map((type) => ({ orgId: video.orgId, videoId, type, provider: stageProvider(type, config) })))
       .returning({ id: aiJobs.id });
     return rows.map((r) => r.id);
   });
