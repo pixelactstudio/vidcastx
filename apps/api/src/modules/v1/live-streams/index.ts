@@ -1,0 +1,259 @@
+import type { LiveSessionEndReason, LiveStreamStatus } from "@vidcastx/database/schema/live-stream-schema";
+import { accessControl } from "@server/auth";
+import { emitLiveSessionEnded, emitLiveStreamDeleted, emitLiveStreamEvent } from "@server/live/events";
+import { moveLiveStream } from "@server/live/lifecycle";
+import { presentLiveStream } from "@server/live/presenter";
+import { liveSettings } from "@server/live/settings";
+import { isLive } from "@server/live/transitions";
+import { decodeListCursor } from "@server/modules/v1/videos/list-cursor";
+import { operation } from "@server/openapi/operation";
+import { Elysia } from "elysia";
+
+import {
+  CreateLiveStreamBody,
+  DeleteLiveStreamResponse,
+  ErrorResponse,
+  ListLiveSessionsQuery,
+  ListLiveStreamsQuery,
+  LiveSessionListResponse,
+  LiveStreamIdParam,
+  LiveStreamListResponse,
+  LiveStreamResponse,
+  LiveStreamWithKeyResponse,
+  UpdateLiveStreamBody,
+} from "./model";
+import { LiveStreamService } from "./service";
+
+/** Responses of the routes that move a stream between statuses. */
+const MOVE_RESPONSES = { 200: LiveStreamResponse, 403: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse };
+
+/**
+ * Move the caller's stream to `to`. A stream already there is left alone
+ * (the call is idempotent); any other refused move is a 409.
+ */
+async function moveTo(id: string, orgId: string, to: LiveStreamStatus, endReason: LiveSessionEndReason) {
+  const result = await moveLiveStream(id, to, { endReason, orgId });
+  if (!result.ok && result.reason === "not_found") {
+    return { ok: false as const, code: 404 as const, error: "Live stream not found" };
+  }
+  if (!result.ok && result.current !== to) {
+    return { ok: false as const, code: 409 as const, error: `The live stream is ${result.current}` };
+  }
+  const stream = await LiveStreamService.get(id, orgId);
+  if (!stream) return { ok: false as const, code: 404 as const, error: "Live stream not found" };
+  return { ok: true as const, stream: presentLiveStream(stream) };
+}
+
+/**
+ * Operations on one live stream (/:id and sub-routes). The resolve sits at
+ * the top level, as in the video controller, to avoid the Elysia v1.4 bug
+ * that skips resolve hooks inside group callbacks.
+ */
+const liveStreamItemController = new Elysia({
+  prefix: "/:id",
+  name: "live-stream-item-controller",
+})
+  // Live streaming is off unless LIVE_ENABLED is set: every route then answers 404, before any auth check.
+  .onBeforeHandle(function requireLiveEnabled({ status }) {
+    return liveSettings.enabled ? undefined : status(404, { error: "Not found" });
+  })
+  .use(accessControl)
+  .guard({ principal: true, params: LiveStreamIdParam })
+  .resolve(async ({ params, principal, status }) => {
+    const liveStream = await LiveStreamService.get(params.id, principal.orgId);
+    if (!liveStream) return status(404, { error: "Live stream not found" });
+    return { liveStream };
+  })
+
+  .get(
+    "/",
+    async function getLiveStream({ liveStream }) {
+      return presentLiveStream(liveStream);
+    },
+    {
+      detail: operation("Live Streams", "Get a live stream", {
+        description: "The stream's settings and status. The stream key is never returned here.",
+      }),
+      response: { 200: LiveStreamResponse, 404: ErrorResponse },
+    },
+  )
+
+  .patch(
+    "/",
+    async function updateLiveStream({ liveStream, body, status }) {
+      const result = await LiveStreamService.update(liveStream, body);
+      if (!result.ok) return status(400, { error: result.error });
+      await emitLiveStreamEvent("live_stream.updated", liveStream.id);
+      return result.stream;
+    },
+    {
+      detail: operation("Live Streams", "Update a live stream", {
+        description:
+          "Change the name, folder, visibility, mode, reconnect window, recording, `externalId` or `passthrough`. Mode and recording changes apply from the next session. Sends `live_stream.updated`.",
+      }),
+      body: UpdateLiveStreamBody,
+      response: { 200: LiveStreamResponse, 400: ErrorResponse, 404: ErrorResponse },
+    },
+  )
+
+  .delete(
+    "/",
+    async function deleteLiveStream({ liveStream, status }) {
+      const result = await LiveStreamService.delete(liveStream);
+      if (!result) return status(404, { error: "Live stream not found" });
+      if (result.endedSession) await emitLiveSessionEnded(result.endedSession, result.deleted);
+      await emitLiveStreamDeleted(result.deleted);
+      return { status: "deleted" as const, id: liveStream.id };
+    },
+    {
+      detail: operation("Live Streams", "Delete a live stream", {
+        description:
+          "Deletes the stream and its session history; recordings stay in the library as videos. A live session is ended first (`live_session.ended`, reason `deleted`). Sends `live_stream.deleted`. Needs an owner or admin role (API keys qualify).",
+      }),
+      requireManager: true,
+      response: { 200: DeleteLiveStreamResponse, 403: ErrorResponse, 404: ErrorResponse },
+    },
+  )
+
+  .post(
+    "/reset-stream-key",
+    async function resetStreamKey({ liveStream }) {
+      return LiveStreamService.resetStreamKey(liveStream);
+    },
+    {
+      detail: operation("Live Streams", "Reset the stream key", {
+        description:
+          "Replaces the stream key and returns the new one, once. The old key stops working for new connections at once; an encoder already streaming is not cut off. Needs an owner or admin role (API keys qualify).",
+      }),
+      requireManager: true,
+      response: { 200: LiveStreamWithKeyResponse, 403: ErrorResponse, 404: ErrorResponse },
+    },
+  )
+
+  .post(
+    "/disable",
+    async function disableLiveStream({ liveStream, principal, status }) {
+      const result = await moveTo(liveStream.id, principal.orgId, "disabled", "disabled");
+      return result.ok ? result.stream : status(result.code, { error: result.error });
+    },
+    {
+      detail: operation("Live Streams", "Disable a live stream", {
+        description:
+          "The stream refuses encoders until it is enabled. A live session is ended (`live_session.ended`, reason `disabled`). Sends `live_stream.disabled`; does nothing on a disabled stream. Needs an owner or admin role (API keys qualify).",
+      }),
+      requireManager: true,
+      response: MOVE_RESPONSES,
+    },
+  )
+
+  .post(
+    "/enable",
+    async function enableLiveStream({ liveStream, principal, status }) {
+      if (liveStream.status !== "disabled") return presentLiveStream(liveStream);
+      const result = await moveTo(liveStream.id, principal.orgId, "idle", "disconnected");
+      return result.ok ? result.stream : status(result.code, { error: result.error });
+    },
+    {
+      detail: operation("Live Streams", "Enable a live stream", {
+        description:
+          "A disabled stream becomes `idle` and accepts encoders again. Sends `live_stream.idle`; does nothing on a stream that is not disabled. Needs an owner or admin role (API keys qualify).",
+      }),
+      requireManager: true,
+      response: MOVE_RESPONSES,
+    },
+  )
+
+  .post(
+    "/complete",
+    async function completeLiveStream({ liveStream, principal, status }) {
+      if (!isLive(liveStream.status)) return status(409, { error: `The live stream is ${liveStream.status}` });
+      const result = await moveTo(liveStream.id, principal.orgId, "idle", "completed");
+      return result.ok ? result.stream : status(result.code, { error: result.error });
+    },
+    {
+      detail: operation("Live Streams", "End the current session", {
+        description:
+          "Ends the live session now, without waiting for the encoder or the reconnect window: the stream becomes `idle` and its recording is finished. Sends `live_session.ended` (reason `completed`) and `live_stream.idle`. 409 when the stream is not live. Needs an owner or admin role (API keys qualify).",
+      }),
+      requireManager: true,
+      response: MOVE_RESPONSES,
+    },
+  )
+
+  .get(
+    "/sessions",
+    async function listLiveSessions({ liveStream, query, status }) {
+      const cursor = query.cursor === undefined ? undefined : decodeListCursor(query.cursor, "lss");
+      if (cursor === null) return status(400, { error: "Invalid cursor" });
+      return LiveStreamService.listSessions(liveStream.id, { limit: query.limit ?? 20, cursor });
+    },
+    {
+      detail: operation("Live Streams", "List a live stream's sessions", {
+        description:
+          "Each time the stream went live, newest first: when it started and ended, why it ended, and the video its recording became. Pass the previous response's `nextCursor` as `cursor` for the next page.",
+      }),
+      query: ListLiveSessionsQuery,
+      response: { 200: LiveSessionListResponse, 400: ErrorResponse, 404: ErrorResponse },
+    },
+  );
+
+/** Live streams: collection routes, plus the item controller for one stream. */
+export const liveStreamController = new Elysia({
+  prefix: "/live-streams",
+  name: "live-stream-controller",
+})
+  // Live streaming is off unless LIVE_ENABLED is set: every route then answers 404, before any auth check.
+  .onBeforeHandle(function requireLiveEnabled({ status }) {
+    return liveSettings.enabled ? undefined : status(404, { error: "Not found" });
+  })
+  .use(accessControl)
+  .guard({ principal: true })
+
+  .get(
+    "/",
+    async function listLiveStreams({ query, principal, status }) {
+      const cursor = query.cursor === undefined ? undefined : decodeListCursor(query.cursor, "ls");
+      if (cursor === null) return status(400, { error: "Invalid cursor" });
+      const page = query.page ?? 1;
+      const limit = query.limit ?? 10;
+      const result = await LiveStreamService.list(principal.orgId, {
+        page,
+        limit,
+        cursor,
+        status: query.status,
+        folderId: query.folderId,
+        externalId: query.externalId,
+        createdAfter: query.createdAfter === undefined ? undefined : new Date(query.createdAfter),
+        createdBefore: query.createdBefore === undefined ? undefined : new Date(query.createdBefore),
+      });
+      return { page, limit, ...result };
+    },
+    {
+      detail: operation("Live Streams", "List live streams", {
+        description:
+          "Newest first. Filter by `status`, `folderId`, `externalId`, `createdAfter` and `createdBefore` (both exclusive). Page with `page`, or pass the previous response's `nextCursor` as `cursor`.",
+      }),
+      query: ListLiveStreamsQuery,
+      response: { 200: LiveStreamListResponse, 400: ErrorResponse },
+    },
+  )
+
+  .post(
+    "/",
+    async function createLiveStream({ body, principal, status }) {
+      const result = await LiveStreamService.create(principal.orgId, principal.userId, body);
+      if (!result.ok) return status(result.code, { error: result.error });
+      await emitLiveStreamEvent("live_stream.created", result.stream.id);
+      return result.stream;
+    },
+    {
+      detail: operation("Live Streams", "Create a live stream", {
+        description:
+          "Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 409 when the organization already has `LIVE_MAX_STREAMS_PER_ORG` streams.",
+      }),
+      body: CreateLiveStreamBody,
+      response: { 200: LiveStreamWithKeyResponse, 400: ErrorResponse, 409: ErrorResponse },
+    },
+  )
+
+  .use(liveStreamItemController);

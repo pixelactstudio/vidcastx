@@ -27,6 +27,10 @@ export const env = createEnv({
     STALE_JOB_MAX_REQUEUES: z.coerce.number().int().min(0).default(2),
     // Transcodes one organization may have active (dispatched or processing) at once. Workers still cap the total.
     MAX_TRANSCODES_PER_ORG: z.coerce.number().int().min(1).default(2),
+    // Live streaming (off by default): with it off, /v1/live-streams answers 404.
+    LIVE_ENABLED: z.stringbool().default(false),
+    // Live streams one organization may have (idle or live).
+    LIVE_MAX_STREAMS_PER_ORG: z.coerce.number().int().min(1).default(10),
     // SSRF guard off-switch: allow webhook URLs on loopback/private networks (local dev only).
     WEBHOOKS_ALLOW_PRIVATE_URLS: z.stringbool().default(false),
     // AI (all optional: with none set, uploads, playback and webhooks work as before).
