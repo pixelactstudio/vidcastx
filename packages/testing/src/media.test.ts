@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { mediaFixtureArgs } from "./media";
+import { mediaFixtureArgs, rotateFixtureArgs } from "./media";
 
 describe("mediaFixtureArgs", () => {
   it("renders lavfi test video and a tone into H.264 and AAC", () => {
@@ -18,5 +18,44 @@ describe("mediaFixtureArgs", () => {
 
     expect(args.some((arg) => arg.startsWith("sine="))).toBe(false);
     expect(args).not.toContain("aac");
+  });
+});
+
+describe("mediaFixtureArgs for odd frame sizes", () => {
+  it("crops an even source to the odd size and keeps it in 4:4:4", () => {
+    const args = mediaFixtureArgs("/tmp/out.mp4", { width: 321, height: 241 });
+
+    expect(args).toContain("testsrc2=size=322x242:rate=25:duration=2");
+    expect(args).toContain("format=yuv444p,crop=321:241:exact=1");
+    expect(args[args.indexOf("-pix_fmt") + 1]).toBe("yuv444p");
+  });
+
+  it("leaves even sizes in 4:2:0 without a crop", () => {
+    const args = mediaFixtureArgs("/tmp/out.mp4", { width: 320, height: 240 });
+
+    expect(args.some((arg) => arg.startsWith("format="))).toBe(false);
+    expect(args[args.indexOf("-pix_fmt") + 1]).toBe("yuv420p");
+  });
+});
+
+describe("rotateFixtureArgs", () => {
+  it("copies the streams and sets the display rotation as an input option", () => {
+    const args = rotateFixtureArgs("/tmp/in.mp4", "/tmp/out.mp4", 90);
+
+    expect(args.slice(args.indexOf("-display_rotation"), args.indexOf("-display_rotation") + 4)).toEqual([
+      "-display_rotation",
+      "90",
+      "-i",
+      "/tmp/in.mp4",
+    ]);
+    expect(args).toContain("copy");
+    expect(args.at(-1)).toBe("/tmp/out.mp4");
+  });
+
+  it("falls back to the rotate tag for FFmpeg older than 6.0", () => {
+    const args = rotateFixtureArgs("/tmp/in.mp4", "/tmp/out.mp4", 270, "rotate-tag");
+
+    expect(args).not.toContain("-display_rotation");
+    expect(args).toContain("rotate=270");
   });
 });
