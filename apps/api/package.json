@@ -7,7 +7,7 @@
     "openapi:export": "SKIP_ENV_VALIDATION=1 bun run src/openapi/export.ts",
     "start": "dist/index",
     "check-types": "bun run with-env -- tsc --noEmit",
-    "test": "vitest run --coverage",
+    "test": "vitest run",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "test:watch": "vitest",

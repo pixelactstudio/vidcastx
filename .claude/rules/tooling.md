@@ -69,7 +69,7 @@ Every workspace with tests has a `vitest.config` built by `defineWorkspaceTestCo
 - `unit`: `*.test.ts`, pure logic, Node only (`pnpm test:unit`).
 - `integration`: `*.integration.test.ts`, real Postgres (pgvector), Redis and MinIO started by Testcontainers in the project's global setup, with a fresh database, Redis database and bucket per file (`@vidcastx/testing/file-setup`). Needs Docker only (`pnpm test:integration`).
 
-`pnpm test` runs both with V8 coverage and fails under the workspace's `coverageFloor`; floors only go up. No test reads `.env`: the API's defaults live in `apps/api/test/setup/env.ts`. The API tests run on Node; the API itself stays on Bun. `packages/testing/src/**` may touch `process.env` (lint override): it is the bootstrap that publishes where the containers listen.
+`pnpm test` runs both without coverage. CI passes `--coverage`, merges the shards' blob reports (`scripts/ci-test-report.sh`) and fails under the workspace's `coverageFloor`; floors only go up. No test reads `.env`: the API's defaults live in `apps/api/test/setup/env.ts`. The API tests run on Node; the API itself stays on Bun. `packages/testing/src/**` may touch `process.env` (lint override): it is the bootstrap that publishes where the containers listen.
 
 ## knip
 

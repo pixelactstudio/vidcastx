@@ -19,7 +19,7 @@
   "scripts": {
     "clean": "git clean -xdf .cache .turbo coverage node_modules",
     "check-types": "tsc --noEmit --emitDeclarationOnly false",
-    "test": "vitest run --coverage",
+    "test": "vitest run",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration"
   },

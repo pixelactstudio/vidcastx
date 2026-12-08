@@ -44,7 +44,7 @@ function filesIn(directories: string[], pattern: string): string[] {
  * coverage held to a floor.
  *
  * `vitest run --project unit` and `--project integration` run one level;
- * `vitest run --coverage` runs both and enforces the floor.
+ * `vitest run` runs both; `vitest run --coverage` (CI) also enforces the floor.
  */
 export function defineWorkspaceTestConfig(options: WorkspaceTestOptions): ViteUserConfig {
   const integrationFiles = filesIn(options.testDirectories, INTEGRATION_SUFFIX);
