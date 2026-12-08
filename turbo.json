@@ -27,8 +27,9 @@
     },
 
     "test:system": {
+      "description": "System suites (API, browser, self-host) against stacks built from the production images. Needs Docker; see apps/system.",
       "cache": false,
-      "passThroughEnv": ["SYSTEM_*"]
+      "passThroughEnv": ["SYSTEM_*", "CI", "DOCKER_*", "PLAYWRIGHT_*", "TESTCONTAINERS_*"]
     },
 
     "check-types": {

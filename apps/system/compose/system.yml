@@ -1,0 +1,56 @@
+# Test-only settings layered over docker-compose.prod.yml for the API and browser suites:
+#
+#   docker compose -f docker-compose.prod.yml -f apps/system/compose/system.yml --project-directory . ...
+#
+# (`src/stack.ts` runs it; paths here are relative to the repository root, the project directory.)
+#
+# - fakes: the webhook receiver and fake AI providers (apps/system/src/fakes), so AI runs produce a
+#   known transcript and chapters and webhooks land somewhere the tests can read. A container on the
+#   stack's network: containers cannot reliably call back to the host (firewalls drop it).
+# - mailpit: catches every email the API sends (invitations), readable through its HTTP API.
+# - api: points SMTP and AI at them and allows webhook URLs on the private network.
+services:
+  fakes:
+    image: node:24.21.0-bookworm-slim
+    command: ["node", "/fakes/fake-services.ts"]
+    volumes:
+      - ./apps/system/src/fakes:/fakes:ro
+    ports:
+      - "127.0.0.1:${SYSTEM_FAKES_PORT:-18080}:8080"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:8080/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  mailpit:
+    image: axllent/mailpit:v1.29.6
+    ports:
+      - "127.0.0.1:${SYSTEM_MAILPIT_PORT:-18025}:8025"
+
+  api:
+    environment:
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_SECURE: "false"
+      EMAIL_FROM: VidcastX <no-reply@system.test>
+      # The suites sign up without opening a verification email first.
+      EMAIL_VERIFICATION_REQUIRED: "false"
+      WEBHOOKS_ALLOW_PRIVATE_URLS: "true"
+      AI_STT_BASE_URL: http://fakes:8080/v1
+      AI_STT_API_KEY: fake
+      ANTHROPIC_API_KEY: fake
+      ANTHROPIC_BASE_URL: http://fakes:8080
+      AI_EMBEDDINGS_BASE_URL: http://fakes:8080/v1
+      AI_EMBEDDINGS_API_KEY: fake
+    depends_on:
+      fakes:
+        condition: service_healthy
+      mailpit:
+        condition: service_started

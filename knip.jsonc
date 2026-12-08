@@ -15,6 +15,10 @@
       // Kept for the component tests the test-suite batch (T2) adds; nothing imports them yet.
       "ignoreDependencies": ["@testing-library/dom", "@testing-library/react"],
     },
+    "apps/system": {
+      // The fakes: a container runs them with plain Node (compose/system.yml).
+      "entry": ["src/fakes/fake-services.ts"],
+    },
     "packages/auth": {
       // Read by `pnpm --filter @vidcastx/auth generate` (`@better-auth/cli --config script/auth-cli.ts`).
       "entry": ["script/auth-cli.ts"],
