@@ -25,6 +25,10 @@ beforeAll(async () => {
   };
 });
 
+function base64url(value: string): string {
+  return Buffer.from(value).toString("base64url");
+}
+
 describe("signed playback", () => {
   it("refuses the video without a token", async () => {
     expect((await fetch(`${urls.api}/api/v1/playback/${playbackId}`)).status).toBe(401);
@@ -32,8 +36,7 @@ describe("signed playback", () => {
   });
 
   it("refuses a token that was not signed by the instance", async () => {
-    const part = (value: string) => Buffer.from(value).toString("base64url");
-    const forged = [part('{"alg":"HS256"}'), part('{"sub":"pb_forged"}'), part("signature")].join(".");
+    const forged = [base64url('{"alg":"HS256"}'), base64url('{"sub":"pb_forged"}'), base64url("signature")].join(".");
     expect((await fetch(`${urls.api}/api/v1/playback/${playbackId}?token=${forged}`)).status).toBe(403);
   });
 
