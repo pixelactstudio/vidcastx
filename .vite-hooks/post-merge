@@ -1,12 +1,14 @@
-# ─── Post-merge: sync deps + flag pending migrations ─
+# ─── Post-merge: flag dependency changes + pending migrations ─
 # Runs after `git merge` (and thus `git pull`). Arg $1 = 1 if squash.
 # Uses ORIG_HEAD..HEAD to see what the merge brought in.
 
 changed=$(git diff --name-only ORIG_HEAD HEAD)
 
 if echo "$changed" | grep -qE '(^|/)(package\.json|pnpm-lock\.yaml)$'; then
-  echo "⟳ Lockfile/package.json changed — running pnpm install"
-  pnpm install
+  echo ""
+  echo "⚠  Lockfile/package.json changed."
+  echo "   Run: pnpm install   (not run automatically, to keep hooks light)"
+  echo ""
 fi
 
 if echo "$changed" | grep -qE '^packages/database/src/schema/'; then
