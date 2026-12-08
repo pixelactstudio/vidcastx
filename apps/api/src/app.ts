@@ -5,6 +5,7 @@ import { auth } from "./auth/server";
 import { env } from "./env";
 import { authProvidersController } from "./modules/config";
 import { healthController } from "./modules/health";
+import { mcpController } from "./modules/mcp";
 import { answerViewsPreflight } from "./modules/v1/playback";
 import { apiRouter } from "./router";
 
@@ -49,5 +50,6 @@ export const app = new Elysia({ name: "api-app" })
   })
   .use(healthController)
   .use(authProvidersController)
+  .use(mcpController)
   .use(apiRouter)
   .mount(auth.handler);
