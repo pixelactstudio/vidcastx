@@ -2,6 +2,7 @@ import type { TranscodeJobData } from "@vidcastx/queue/types";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 
 import {
+  liveQueue,
   transcodeQueue,
   UnrecoverableError,
   videoAiQueue,
@@ -36,6 +37,7 @@ afterAll(async () => {
     videoAiQueue.close(),
     webhookDeliveryQueue.close(),
     videoIngestQueue.close(),
+    liveQueue.close(),
   ]);
   redis.disconnect();
 });
@@ -47,11 +49,13 @@ describe("queue names", () => {
       VIDEO_AI: "video-ai",
       WEBHOOK_DELIVERY: "webhook-delivery",
       VIDEO_INGEST: "video-ingest",
+      LIVE: "live",
     });
     expect(transcodeQueue.name).toBe("video-transcode");
     expect(videoAiQueue.name).toBe("video-ai");
     expect(webhookDeliveryQueue.name).toBe("webhook-delivery");
     expect(videoIngestQueue.name).toBe("video-ingest");
+    expect(liveQueue.name).toBe("live");
   });
 });
 
@@ -143,5 +147,15 @@ describe("retry policy of each queue", () => {
       removeOnFail: { age: WEEK_IN_SECONDS },
     });
     await webhookDeliveryQueue.obliterate({ force: true });
+  });
+
+  it("live: one attempt keyed by the session, failures kept for a day", async () => {
+    const data = { streamId: "ls_1", sessionId: "lss_1", orgId: "org_1", mode: "standard" as const };
+    const job = await liveQueue.add("live", data, { jobId: data.sessionId });
+
+    expect(job.id).toBe("lss_1");
+    expect(job.data).toEqual(data);
+    expect(job.opts).toMatchObject({ attempts: 1, removeOnComplete: true, removeOnFail: { age: 24 * 60 * 60 } });
+    await liveQueue.obliterate({ force: true });
   });
 });

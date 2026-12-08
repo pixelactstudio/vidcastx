@@ -3,7 +3,13 @@ import { Queue } from "bullmq";
 
 import { redis } from "@vidcastx/redis";
 
-import type { TranscodeJobData, VideoAiJobData, VideoIngestJobData, WebhookDeliveryJobData } from "./types";
+import type {
+  LiveJobData,
+  TranscodeJobData,
+  VideoAiJobData,
+  VideoIngestJobData,
+  WebhookDeliveryJobData,
+} from "./types";
 import { QUEUES } from "./types";
 import { WEBHOOK_JOB_OPTIONS } from "./webhooks";
 
@@ -47,6 +53,21 @@ export const videoAiQueue = new Queue<VideoAiJobData>(QUEUES.VIDEO_AI, {
  * kept only a day.
  */
 export const videoIngestQueue = new Queue<VideoIngestJobData>(QUEUES.VIDEO_INGEST, {
+  connection: redis,
+  defaultJobOptions: {
+    attempts: 1,
+    removeOnComplete: true,
+    removeOnFail: { age: 24 * 60 * 60 },
+  },
+});
+
+/**
+ * One job per live session, running as long as the stream does. Not retried:
+ * the worker restarts FFmpeg itself and reports a session it cannot keep up as
+ * errored. A worker that dies mid-session leaves the job stalled, and BullMQ
+ * hands it to another worker.
+ */
+export const liveQueue = new Queue<LiveJobData>(QUEUES.LIVE, {
   connection: redis,
   defaultJobOptions: {
     attempts: 1,
