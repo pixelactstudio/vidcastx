@@ -2,13 +2,11 @@
 # Every pull request to dev or main, and every push to them, goes through:
 #
 #   plan        what to run: the affected workspaces (Turbo) or everything, and how many test shards
-#   checks      runtime versions, format, lint, knip, sherif, type check, migration checks
-#   scans       actionlint, shellcheck, gitleaks, Semgrep (new findings only)
-#   build       every affected workspace builds, the docs site included
-#   unit        unit tests, coverage as a blob report
-#   integration integration tests in shards, with Docker (Testcontainers) and FFmpeg
+#   checks      one install: runtime versions, format, lint, knip, sherif, type check, migrations (unchanged
+#               and in order, Squawk, schema drift, replay on a fresh pgvector Postgres), the builds and docs site
+#   scans       actionlint, shellcheck, gitleaks, Semgrep (new findings only); Docker only, no install
+#   tests       integration tests in shards with Docker (Testcontainers) and FFmpeg; shard 1 adds the unit tests
 #   test-report merges the shards' reports: coverage floors, coverage and slowest files in the summary
-#   migrations  every migration applied to a fresh pgvector Postgres
 #   CI          the one required check: fails when any job above failed or was cancelled
 #
 # Scripts: scripts/ci-*.sh, scripts/check-*.sh, scripts/shellcheck.sh. Tool images are pinned in `env` below
@@ -94,12 +92,29 @@ jobs:
           retention-days: 14
           overwrite: true
 
+  # One install for every check that needs the workspace: CI is the only place lint, types, knip and the
+  # builds run, so each step runs even when an earlier one failed, and the job fails if any did.
   checks:
     name: Checks
     needs: plan
     if: needs.plan.outputs.gate-passed != 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    services:
+      postgres:
+        # For the migration replay. The image docker-compose.yml and docker-compose.prod.yml run.
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d ci"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
     env:
       TURBO_SCM_BASE: ${{ needs.plan.outputs.base }}
       TURBO_SCM_HEAD: ${{ github.sha }}
@@ -107,6 +122,7 @@ jobs:
       # Optional Turbo remote cache: set the TURBO_TEAM variable and the TURBO_TOKEN secret to turn it on.
       TURBO_TEAM: ${{ vars.TURBO_TEAM }}
       TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+      DATABASE_URL: postgres://ci:ci@127.0.0.1:5432/ci
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -119,6 +135,7 @@ jobs:
 
       - name: Set up the workspace
         id: setup
+        if: ${{ !cancelled() }}
         uses: ./.github/actions/setup
 
       - name: Format
@@ -146,12 +163,10 @@ jobs:
           git diff --relative --name-only -z --no-renames --diff-filter=AM "$TURBO_SCM_BASE" "$TURBO_SCM_HEAD" -- 'drizzle/*.sql' |
             xargs -0 -r pnpm exec squawk
 
+      # drizzle-kit generate reads no database; it compares the schema with the last snapshot.
       - name: Migrations match the schema
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         working-directory: packages/database
-        env:
-          # drizzle-kit generate reads no database; env.ts only needs a well-formed URL.
-          DATABASE_URL: postgres://ci:ci@127.0.0.1:5432/ci
         run: |
           pnpm exec drizzle-kit generate --name=schema_drift_check
           if [ -n "$(git status --porcelain -- drizzle)" ]; then
@@ -160,6 +175,23 @@ jobs:
             exit 1
           fi
 
+      # The entry point the API image compiles into its `migrate` binary, on an empty pgvector Postgres.
+      - name: Replay every migration on an empty database
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && needs.plan.outputs.migrations == 'true' }}
+        run: |
+          bun packages/database/src/migrate.ts
+          expected="$(jq '.entries | length' packages/database/drizzle/meta/_journal.json)"
+          applied="$(psql "$DATABASE_URL" --tuples-only --no-align --command 'select count(*) from drizzle.__drizzle_migrations')"
+          echo "Applied $applied of $expected migrations."
+          [ "$applied" = "$expected" ]
+          echo "A second run applies nothing:"
+          bun packages/database/src/migrate.ts
+
+      - name: Build every affected workspace, the docs site included
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: pnpm exec turbo run build ${TURBO_SCOPE:+"$TURBO_SCOPE"} --continue
+
+  # Docker only, no install.
   scans:
     name: Scans
     needs: plan
@@ -202,82 +234,18 @@ jobs:
           semgrep scan --config p/typescript --config p/owasp-top-ten
           ${BASE:+--baseline-commit "$BASE"} --error --metrics off
 
-  build:
-    name: Build
+      - name: Free the runner's disk
+        if: always()
+        run: docker image prune --all --force > /dev/null
+
+  # Integration tests in shards; shard 1 also runs the unit tests. Each writes Vitest blob reports with
+  # coverage (floors off here: they hold only once every shard is merged, in test-report).
+  tests:
+    name: Tests (${{ matrix.shard }}/${{ needs.plan.outputs.shard-count }})
     needs: plan
     if: needs.plan.outputs.gate-passed != 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      TURBO_SCM_BASE: ${{ needs.plan.outputs.base }}
-      TURBO_SCM_HEAD: ${{ github.sha }}
-      TURBO_SCOPE: ${{ needs.plan.outputs.turbo-scope }}
-      # Optional Turbo remote cache: set the TURBO_TEAM variable and the TURBO_TOKEN secret to turn it on.
-      TURBO_TEAM: ${{ vars.TURBO_TEAM }}
-      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
-    steps:
-      - name: Check out the repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Set up the workspace
-        uses: ./.github/actions/setup
-
-      - name: Build every affected workspace, the docs site included
-        run: pnpm exec turbo run build ${TURBO_SCOPE:+"$TURBO_SCOPE"} --continue
-
-  unit:
-    name: Unit tests
-    needs: plan
-    if: needs.plan.outputs.gate-passed != 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      TURBO_SCM_BASE: ${{ needs.plan.outputs.base }}
-      TURBO_SCM_HEAD: ${{ github.sha }}
-      TURBO_SCOPE: ${{ needs.plan.outputs.turbo-scope }}
-      # Optional Turbo remote cache: set the TURBO_TEAM variable and the TURBO_TOKEN secret to turn it on.
-      TURBO_TEAM: ${{ vars.TURBO_TEAM }}
-      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
-    steps:
-      - name: Check out the repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Set up the workspace
-        uses: ./.github/actions/setup
-
-      # Coverage floors are checked once every shard is merged (test-report), so not here.
-      - name: Unit tests
-        run: >-
-          pnpm exec turbo run test:unit ${TURBO_SCOPE:+"$TURBO_SCOPE"} --continue --
-          --coverage --coverage.thresholds.statements=0 --coverage.thresholds.branches=0
-          --coverage.thresholds.functions=0 --coverage.thresholds.lines=0
-          --reporter=default --reporter=blob --outputFile.blob=.vitest-reports/unit.json
-
-      - name: Upload the blob reports
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: vitest-blobs-unit
-          path: |
-            apps/*/.vitest-reports/
-            packages/*/.vitest-reports/
-            workers/*/.vitest-reports/
-          include-hidden-files: true
-          if-no-files-found: ignore
-          retention-days: 3
-
-  integration:
-    name: Integration tests (${{ matrix.shard }}/${{ needs.plan.outputs.shard-count }})
-    needs: plan
-    if: needs.plan.outputs.gate-passed != 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -316,6 +284,7 @@ jobs:
           docker cp "$container:/ffmpeg" ~/.local/ffmpeg/ffmpeg
           docker cp "$container:/ffprobe" ~/.local/ffmpeg/ffprobe
           docker rm "$container"
+          docker image rm "$FFMPEG_IMAGE"
 
       - name: Put FFmpeg on the PATH
         run: |
@@ -323,9 +292,19 @@ jobs:
           "$HOME/.local/ffmpeg/ffmpeg" -hide_banner -version | head -n 1
 
       - name: Set up the workspace
+        id: setup
         uses: ./.github/actions/setup
 
+      - name: Unit tests
+        if: matrix.shard == 1
+        run: >-
+          pnpm exec turbo run test:unit ${TURBO_SCOPE:+"$TURBO_SCOPE"} --continue --
+          --coverage --coverage.thresholds.statements=0 --coverage.thresholds.branches=0
+          --coverage.thresholds.functions=0 --coverage.thresholds.lines=0
+          --reporter=default --reporter=blob --outputFile.blob=.vitest-reports/unit.json
+
       - name: Integration tests
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: >-
           pnpm exec turbo run test:integration ${TURBO_SCOPE:+"$TURBO_SCOPE"} --continue --concurrency=1 --
           --shard="$SHARD"
@@ -337,7 +316,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: vitest-blobs-integration-${{ matrix.shard }}
+          name: vitest-blobs-${{ matrix.shard }}
           path: |
             apps/*/.vitest-reports/
             packages/*/.vitest-reports/
@@ -346,9 +325,13 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+      - name: Free the runner's disk
+        if: always()
+        run: docker image prune --all --force > /dev/null
+
   test-report:
     name: Test report
-    needs: [plan, unit, integration]
+    needs: [plan, tests]
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.gate-passed != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -370,60 +353,14 @@ jobs:
       - name: Merge the reports, hold coverage to its floors and summarize
         run: scripts/ci-test-report.sh
 
-  migrations:
-    name: Migration replay
-    needs: plan
-    if: needs.plan.outputs.gate-passed != 'true' && needs.plan.outputs.migrations == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    services:
-      postgres:
-        # The image docker-compose.yml and docker-compose.prod.yml run.
-        image: pgvector/pgvector:pg16
-        env:
-          POSTGRES_USER: ci
-          POSTGRES_PASSWORD: ci
-          POSTGRES_DB: ci
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U ci -d ci"
-          --health-interval 2s
-          --health-timeout 5s
-          --health-retries 30
-    env:
-      DATABASE_URL: postgres://ci:ci@127.0.0.1:5432/ci
-    steps:
-      - name: Check out the repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up the workspace
-        uses: ./.github/actions/setup
-
-      # The same entry point the API image compiles into its `migrate` binary.
-      - name: Apply every migration to an empty database
-        run: bun packages/database/src/migrate.ts
-
-      - name: Every journal entry was applied once
-        run: |
-          expected="$(jq '.entries | length' packages/database/drizzle/meta/_journal.json)"
-          applied="$(psql "$DATABASE_URL" --tuples-only --no-align --command 'select count(*) from drizzle.__drizzle_migrations')"
-          echo "Applied $applied of $expected migrations."
-          [ "$applied" = "$expected" ]
-
-      - name: A second run is a no-op
-        run: bun packages/database/src/migrate.ts
-
   ci:
     name: CI
     if: always()
-    needs: [plan, checks, scans, build, unit, integration, test-report, migrations]
+    needs: [plan, checks, scans, tests, test-report]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # Skipped jobs pass: the plan skips them on drafts, on a push that already passed, or when not needed.
+      # Skipped jobs pass: the plan skips them on drafts and on a push whose tree already passed.
       - name: Fail if any job failed or was cancelled
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
