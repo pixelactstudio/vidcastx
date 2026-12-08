@@ -1,14 +1,24 @@
-# ─── Self-host system test ────────────────────────────
-# Builds the production images, starts docker-compose.prod.yml and drives it end to end
-# (sign up, upload, transcode, play, webhook, search, delete): apps/api/system/system.test.ts.
-# It is slow (image builds + a real transcode), so it runs on PRs to main and on demand,
-# not on every push, and it is not part of the required "CI" check.
+# ─── System tests ─────────────────────────────────────
+# Builds the production images and runs every system suite against them (apps/system):
+#   api       the public REST API, webhooks and playback URLs (Vitest)
+#   browser   the web app in Chromium (Playwright)
+#   selfhost  a fresh install on empty volumes, and an upgrade from the previous release
+# `pnpm test:system` starts and stops the stacks itself. It is slow (image builds and real
+# transcodes), so it runs on PRs to main, on PRs to dev that touch the suites or the stack, and on
+# demand. It is not part of the required "CI" check yet.
 name: System test
 
 on:
+  # Every PR into main; into dev only when the suites or the stack definition change, until T6 runs
+  # them on every PR. A `paths` filter would apply to main too, so the "Decide" job filters instead.
   pull_request:
-    branches: [main]
+    branches: [main, dev]
   workflow_dispatch:
+    inputs:
+      previous_ref:
+        description: Release to upgrade from (tag, branch or commit). Empty means the newest tag, else origin/main.
+        required: false
+        default: ""
 
 concurrency:
   group: system-${{ github.workflow }}-${{ github.ref }}
@@ -20,45 +30,58 @@ permissions:
 env:
   TURBO_TELEMETRY_DISABLED: 1
   DO_NOT_TRACK: 1
-  COMPOSE: docker compose -f docker-compose.prod.yml -f apps/api/system/docker-compose.system.yml -p vidcastx-system --env-file prod.env
 
 jobs:
-  self-host:
-    name: Self-host stack
+  changes:
+    name: Decide
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$EVENT" != "pull_request" ] || [ "$BASE_REF" = "main" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          elif git diff --name-only "$BASE_SHA" HEAD | grep -qE '^(apps/system/|docker-compose\.prod\.yml$|\.github/workflows/system-test\.yml$|apps/[a-z]+/Dockerfile$|workers/transcoder/Dockerfile$)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  system:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    name: System suites
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The upgrade suite checks out the previous release: it needs the tags and origin/main.
+          fetch-depth: 0
+
       - uses: ./.github/actions/setup
 
-      - name: Write the stack configuration
-        run: |
-          secret() { openssl rand -hex "$1"; }
-          cat > prod.env <<EOF
-          APP_URL=http://localhost:4000
-          API_PUBLIC_URL=http://localhost:4001
-          S3_PUBLIC_ENDPOINT=http://localhost:9000
-          POSTGRES_PASSWORD=$(secret 16)
-          REDIS_PASSWORD=$(secret 16)
-          MINIO_ROOT_PASSWORD=$(secret 16)
-          BETTER_AUTH_SECRET=$(secret 32)
-          JWT_SECRET=$(secret 32)
-          PLAYBACK_SIGNING_SECRET=$(secret 32)
-          TRANSCODER_SECRET=$(secret 32)
-          EMAIL_VERIFICATION_REQUIRED=false
-          WEBHOOKS_ALLOW_PRIVATE_URLS=true
-          EOF
+      - name: Install Chromium for Playwright
+        run: pnpm --filter @vidcastx/system exec playwright install --with-deps chromium
 
-      - name: Build the images and start the stack
-        run: $COMPOSE up -d --build --wait --wait-timeout 300
-
-      - name: Run the system test
+      - name: Run the system suites
         run: pnpm test:system
+        env:
+          SYSTEM_PREVIOUS_REF: ${{ inputs.previous_ref }}
 
-      - name: Show service logs
+      - name: Upload traces, screenshots and service logs
         if: failure()
-        run: $COMPOSE logs --no-color --tail 200
-
-      - name: Stop the stack
-        if: always()
-        run: $COMPOSE down -v
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: system-test-artifacts
+          path: apps/system/artifacts
+          retention-days: 14
+          if-no-files-found: ignore

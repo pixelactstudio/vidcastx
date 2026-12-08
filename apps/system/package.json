@@ -1,0 +1,27 @@
+{
+  "name": "@vidcastx/system",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "test:system": "node src/run.ts",
+    "test:system:api": "node src/run.ts api",
+    "test:system:browser": "node src/run.ts browser",
+    "test:system:selfhost": "node src/run.ts selfhost",
+    "stack:up": "node src/run.ts stack-up",
+    "stack:down": "node src/run.ts stack-down",
+    "check-types": "tsc --noEmit",
+    "clean": "git clean -xdf .cache .turbo .stack artifacts node_modules"
+  },
+  "dependencies": {
+    "@playwright/test": "^1.65.2",
+    "@t3-oss/env-core": "^0.13.10",
+    "@vidcastx/testing": "workspace:*",
+    "vitest": "^5.1.2",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/node": "^25.3.3",
+    "@vidcastx/typescript-config": "workspace:*"
+  }
+}

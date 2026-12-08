@@ -25,6 +25,8 @@ export const env = createEnv({
     STALE_JOB_TIMEOUT_MINUTES: z.coerce.number().int().min(1).default(180),
     // Re-queues before a stuck video is marked failed.
     STALE_JOB_MAX_REQUEUES: z.coerce.number().int().min(0).default(2),
+    // Transcodes one organization may have active (dispatched or processing) at once. Workers still cap the total.
+    MAX_TRANSCODES_PER_ORG: z.coerce.number().int().min(1).default(2),
     // SSRF guard off-switch: allow webhook URLs on loopback/private networks (local dev only).
     WEBHOOKS_ALLOW_PRIVATE_URLS: z.stringbool().default(false),
     // AI (all optional: with none set, uploads, playback and webhooks work as before).
@@ -34,6 +36,8 @@ export const env = createEnv({
     AI_STT_MODEL: z.string().min(1).optional(),
     // Chapters and summary via Claude (Anthropic Messages API).
     ANTHROPIC_API_KEY: z.string().min(1).optional(),
+    // Where Claude requests go (default https://api.anthropic.com): a gateway or proxy.
+    ANTHROPIC_BASE_URL: z.url().optional(),
     AI_LLM_MODEL: z.string().min(1).optional(),
     // Embeddings for semantic search, any OpenAI-compatible `/embeddings` returning 1536 dimensions.
     AI_EMBEDDINGS_BASE_URL: z.url().optional(),

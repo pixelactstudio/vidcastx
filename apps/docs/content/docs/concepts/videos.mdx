@@ -84,7 +84,7 @@ Poll `GET /api/v1/videos/{id}` until the status is `ready`, or subscribe to the 
 
 ### Fair queuing
 
-A video is not handed to a worker the moment it is queued. A scheduler in the API runs every 5 seconds and admits **one transcode per organization at a time**, oldest first. One organization uploading hundreds of videos therefore cannot starve the others: its videos wait in the database while other organizations' videos go through. The [video pipeline](/docs/architecture/video-pipeline) page explains the mechanics.
+A video is not handed to a worker the moment it is queued. A scheduler in the API runs every 5 seconds and admits up to **two transcodes per organization at a time** by default (`MAX_TRANSCODES_PER_ORG`), oldest first. One organization uploading hundreds of videos therefore cannot starve the others: its videos wait in the database while other organizations' videos go through. The [video pipeline](/docs/architecture/video-pipeline) page explains the mechanics.
 
 ### Failures and retries
 

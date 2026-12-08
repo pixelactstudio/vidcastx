@@ -24,8 +24,8 @@ export interface HlsPlayback {
 const OFF = -1;
 
 /**
- * Attaches an HLS stream to a `<video>`: natively where the browser can
- * (Safari), with hls.js otherwise. Also surfaces the stream's subtitle
+ * Attaches an HLS stream to a `<video>`: with hls.js wherever Media Source
+ * Extensions work, natively otherwise (iOS). Also surfaces the stream's subtitle
  * rendition as selectable captions.
  */
 export function useHlsPlayback(videoRef: RefObject<HTMLVideoElement | null>, src: string): HlsPlayback {
@@ -55,7 +55,10 @@ export function useHlsPlayback(videoRef: RefObject<HTMLVideoElement | null>, src
 
     async function start(element: HTMLVideoElement) {
       const nativeHls = element.canPlayType(HLS_MIME_TYPE) !== "";
-      if (selectPlayerEngine({ nativeHls, hlsJsSupported: true }) === "native") {
+      const { default: Hls } = await import("hls.js");
+      if (cancelled) return;
+      const chosen = selectPlayerEngine({ nativeHls, hlsJsSupported: Hls.isSupported() });
+      if (chosen === "native") {
         const onError = () => {
           setError("The video could not be played");
         };
@@ -69,10 +72,6 @@ export function useHlsPlayback(videoRef: RefObject<HTMLVideoElement | null>, src
         setEngine("native");
         return;
       }
-
-      const { default: Hls } = await import("hls.js");
-      if (cancelled) return;
-      const chosen = selectPlayerEngine({ nativeHls, hlsJsSupported: Hls.isSupported() });
       if (chosen === "unsupported") {
         setEngine("unsupported");
         setError("This browser cannot play HLS video");

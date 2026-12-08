@@ -62,13 +62,13 @@ The OpenAPI document is generated from the route schemas (TypeBox) and served at
 
 The API process also runs background work, so a deployment has only three application containers:
 
-| Job              | Schedule or trigger          | What it does                                                                    |
-| ---------------- | ---------------------------- | ------------------------------------------------------------------------------- |
-| Dispatcher       | Every 5 seconds              | Moves `queued` videos onto the transcode queue, one per organization at a time. |
-| Stale-job reaper | Every minute                 | Re-queues, then fails, videos whose worker disappeared.                         |
-| Trash purge      | Hourly                       | Permanently deletes videos that have been in the trash for more than 30 days.   |
-| Webhook worker   | On every queued delivery     | Sends the signed `POST`s, with retries.                                         |
-| AI worker        | When a video becomes `ready` | Runs the AI stages. Only starts when speech-to-text is configured.              |
+| Job              | Schedule or trigger          | What it does                                                                                     |
+| ---------------- | ---------------------------- | ------------------------------------------------------------------------------------------------ |
+| Dispatcher       | Every 5 seconds              | Moves `queued` videos onto the transcode queue, up to `MAX_TRANSCODES_PER_ORG` per organization. |
+| Stale-job reaper | Every minute                 | Re-queues, then fails, videos whose worker disappeared.                                          |
+| Trash purge      | Hourly                       | Permanently deletes videos that have been in the trash for more than 30 days.                    |
+| Webhook worker   | On every queued delivery     | Sends the signed `POST`s, with retries.                                                          |
+| AI worker        | When a video becomes `ready` | Runs the AI stages. Only starts when speech-to-text is configured.                               |
 
 Cron jobs take a Redis lock first, so running several API instances does not repeat the work.
 
