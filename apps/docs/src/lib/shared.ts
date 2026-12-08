@@ -3,7 +3,7 @@ import { createGetUrl } from "fumadocs-core/source";
 export const APP_NAME = "VidcastX Docs";
 export const DOCS_ROUTE = "/docs";
 
-const   getDocsUrl = createGetUrl( DOCS_ROUTE )
+const getDocsUrl = createGetUrl(DOCS_ROUTE);
 
 /** URL of a page's raw-markdown twin: `["a", "b"]` → `/docs/a/b.md`, `[]` → `/docs/index.md`. */
 export function getPageMarkdownUrl(slugs: readonly string[]): string {
