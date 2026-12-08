@@ -155,7 +155,7 @@ describe("the emails Better-Auth asks for", () => {
     });
 
     await expect.poll(() => smtp?.messages.length).toBe(3);
-    const bySubject = new Map((smtp?.messages ?? []).map((message) => [message.headers.subject, message] as const));
+    const bySubject = new Map(smtp.messages.map((message) => [message.headers.subject, message] as const));
     expect(bySubject.get("Verify your email for VidcastX")?.parts[0]?.body).toContain(
       "https://api.example.com/verify?t=1",
     );

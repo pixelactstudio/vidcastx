@@ -19,7 +19,7 @@ const releases: (() => void)[] = [];
 function slowWorker(): { worker: Worker<TranscodeJobData>; started: Promise<Job<TranscodeJobData>> } {
   const worker = new Worker<TranscodeJobData>(
     QUEUES.VIDEO_TRANSCODE,
-    (job) =>
+    () =>
       new Promise<void>((resolve) => {
         releases.push(resolve);
       }),

@@ -169,7 +169,7 @@ describe("when the token exchange fails", () => {
 
     const failure = await failureOf(client.request("/api/ping"));
 
-    expect(failure).toMatchObject({ message: expect.stringContaining("Unexpected token response") });
+    expect(String(failure)).toContain("Unexpected token response");
   });
 });
 
