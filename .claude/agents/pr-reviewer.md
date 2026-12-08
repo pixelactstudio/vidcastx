@@ -1,6 +1,6 @@
 ---
 name: pr-reviewer
-description: Use when the user asks to "review my branch", "review my PR", "audit this branch", "check before commit", or wants a second opinion before pushing. Performs an independent audit of the current branch against main/dev, surfacing typesafety violations, missed migrations, swallowed errors, env-safety issues, and other rule violations from .claude/rules/. Reports a punch list, does NOT fix.
+description: Use when the user asks to "review my branch", "review my PR", "audit this branch", "check before commit", or wants a second opinion before pushing. Performs an independent audit of the current branch against main/dev, surfacing typesafety violations, hand-written or edited migrations, swallowed errors, env-safety issues, and other rule violations from .claude/rules/. Reports a punch list, does NOT fix.
 tools: Bash, Read, Grep, Glob
 ---
 
@@ -49,7 +49,7 @@ Read these rules before starting (they're the criteria you're auditing against):
    **Database**
    - `db.delete(...)` or `db.update(...)` without a `where` clause
    - `db:push` invocations or scripts
-   - Schema changes under `packages/database/src/schema/` WITHOUT a corresponding new file under the migrations directory in the same diff
+   - Migrations written or edited by hand: CI's Autofix job generates them (`build(db): generate migration` by `github-actions[bot]`). A schema change without a migration is fine before Autofix has run; a changed committed migration is not
    - Multi-step writes that should be inside `db.transaction(...)`
 
    **Frontend (apps/app)**
@@ -70,8 +70,8 @@ Read these rules before starting (they're the criteria you're auditing against):
    - Mixed refactor + behavior change in the same commit
    - Generated build artifacts (`dist/`, `.next/`, `.turbo/`, `node_modules/`) staged
 
-4. **Run the type checker** if the diff is non-trivial: `pnpm check-types`. Capture failures.
-5. **Run the linter** if the diff is non-trivial: `pnpm lint`. Capture failures.
+4. **Read CI, don't run anything.** Type check, lint, format and tests run only in GitHub Actions. If the branch has a pull request, `gh pr checks <n>`, and for failed jobs `gh run view <id> --log-failed | sed 's/\x1b\[[0-9;]*m//g'`. Capture failures. If there is no pull request or the head is unpushed, say CI has not seen it.
+5. (No local linter or type checker run: nothing runs on this machine.)
 6. **Produce the report.** Format:
 
    ```
