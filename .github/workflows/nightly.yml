@@ -23,9 +23,6 @@ on:
   schedule:
     - cron: "17 2 * * *"
   workflow_dispatch:
-  # TEMPORARY, to be reverted: GitHub refuses to dispatch a workflow that is not on the default branch yet.
-  push:
-    branches: [ci/nightly]
 
 concurrency:
   group: nightly-${{ github.workflow }}-${{ github.ref }}
