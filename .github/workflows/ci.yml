@@ -463,7 +463,7 @@ jobs:
       BUILDX_NO_DEFAULT_ATTESTATIONS: 1
       SUITES: ${{ matrix.suites }}
       SYSTEM_SKIP_BUILD: true
-      SYSTEM_PREVIOUS_REF: ${{ inputs.previous_ref }}
+      SYSTEM_PREVIOUS_REF: ${{ inputs.previous_ref || 'origin/dev' }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
