@@ -1,0 +1,133 @@
+import type { TranscodeJobData } from "@vidcastx/queue/types";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
+
+import { transcodeQueue, UnrecoverableError, videoAiQueue, webhookDeliveryQueue, Worker } from "@vidcastx/queue";
+import { QUEUES } from "@vidcastx/queue/types";
+import { redis } from "@vidcastx/redis";
+
+const JOB: TranscodeJobData = { videoId: "vid_1", orgId: "org_1", s3InputKey: "raw/org_1/vid_1.mp4", userId: "usr_1" };
+const SECONDS = 1000;
+const WEEK_IN_SECONDS = 7 * 24 * 60 * 60;
+
+const workers: Worker[] = [];
+
+/** A worker on the transcode queue; closed after the test. */
+function consume(processor: ConstructorParameters<typeof Worker<TranscodeJobData>>[1]) {
+  const worker = new Worker<TranscodeJobData>(QUEUES.VIDEO_TRANSCODE, processor, { connection: redis });
+  workers.push(worker);
+  return worker;
+}
+
+afterEach(async () => {
+  await Promise.all(workers.splice(0).map((worker) => worker.close(true)));
+  await transcodeQueue.obliterate({ force: true });
+});
+
+afterAll(async () => {
+  await Promise.all([transcodeQueue.close(), videoAiQueue.close(), webhookDeliveryQueue.close()]);
+  redis.disconnect();
+});
+
+describe("queue names", () => {
+  it("are the ones the transcoder and the API agree on", () => {
+    expect(QUEUES).toEqual({
+      VIDEO_TRANSCODE: "video-transcode",
+      VIDEO_AI: "video-ai",
+      WEBHOOK_DELIVERY: "webhook-delivery",
+    });
+    expect(transcodeQueue.name).toBe("video-transcode");
+    expect(videoAiQueue.name).toBe("video-ai");
+    expect(webhookDeliveryQueue.name).toBe("webhook-delivery");
+  });
+});
+
+describe("a job on the transcode queue", () => {
+  it("reaches a worker with its data intact", async () => {
+    const received = new Promise<TranscodeJobData>((resolve) => {
+      consume((job) => {
+        resolve(job.data);
+        return Promise.resolve();
+      });
+    });
+
+    await transcodeQueue.add("transcode", JOB);
+
+    expect(await received).toEqual(JOB);
+  });
+
+  it("is removed once it completes", async () => {
+    consume(() => Promise.resolve());
+    const job = await transcodeQueue.add("transcode", JOB);
+
+    await expect.poll(() => transcodeQueue.getJob(job.id ?? ""), { timeout: 10 * SECONDS }).toBeUndefined();
+  });
+
+  it("is retried with growing delays, and kept as failed after the third attempt", async () => {
+    const attemptTimes: number[] = [];
+    consume(() => {
+      attemptTimes.push(Date.now());
+      return Promise.reject(new Error("ffmpeg crashed"));
+    });
+    const job = await transcodeQueue.add("transcode", JOB);
+
+    await expect.poll(() => job.getState(), { timeout: 20 * SECONDS, interval: 200 }).toBe("failed");
+
+    expect(attemptTimes).toHaveLength(3);
+    const [first = 0, second = 0, third = 0] = attemptTimes;
+    expect(second - first).toBeGreaterThanOrEqual(900);
+    expect(third - second).toBeGreaterThanOrEqual(1900);
+    expect(third - second).toBeGreaterThan(second - first);
+    const kept = await transcodeQueue.getJob(job.id ?? "");
+    expect(kept?.failedReason).toBe("ffmpeg crashed");
+  });
+
+  it("is not retried when the worker gives up for good", async () => {
+    let attempts = 0;
+    consume(() => {
+      attempts += 1;
+      return Promise.reject(new UnrecoverableError("input is not a video"));
+    });
+    const job = await transcodeQueue.add("transcode", JOB);
+
+    await expect.poll(() => job.getState(), { timeout: 10 * SECONDS, interval: 100 }).toBe("failed");
+
+    expect(attempts).toBe(1);
+  });
+});
+
+describe("retry policy of each queue", () => {
+  it("transcode: 3 attempts, exponential backoff from 1 second, failures kept", async () => {
+    const job = await transcodeQueue.add("transcode", JOB);
+
+    expect(job.opts).toMatchObject({
+      attempts: 3,
+      backoff: { type: "exponential", delay: 1000 },
+      removeOnComplete: true,
+      removeOnFail: false,
+    });
+  });
+
+  it("video AI: 3 attempts from 30 seconds apart, failures kept for 7 days", async () => {
+    const job = await videoAiQueue.add("run", { videoId: "vid_1", orgId: "org_1" });
+
+    expect(job.opts).toMatchObject({
+      attempts: 3,
+      backoff: { type: "exponential", delay: 30_000 },
+      removeOnComplete: true,
+      removeOnFail: { age: WEEK_IN_SECONDS },
+    });
+    await videoAiQueue.obliterate({ force: true });
+  });
+
+  it("webhook delivery: 8 attempts from 30 seconds apart, failures kept for 7 days", async () => {
+    const job = await webhookDeliveryQueue.add("deliver", { deliveryId: "whd_1" });
+
+    expect(job.opts).toMatchObject({
+      attempts: 8,
+      backoff: { type: "exponential", delay: 30_000 },
+      removeOnComplete: true,
+      removeOnFail: { age: WEEK_IN_SECONDS },
+    });
+    await webhookDeliveryQueue.obliterate({ force: true });
+  });
+});

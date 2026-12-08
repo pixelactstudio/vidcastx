@@ -11,13 +11,19 @@
   "scripts": {
     "clean": "git clean -xdf .cache .turbo dist node_modules",
     "check-types": "tsc --noEmit --emitDeclarationOnly false",
+    "test": "vitest run --coverage",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
     "with-env": "dotenv -e ../../.env --",
     "generate": "bun run with-env -- pnpm dlx @better-auth/cli generate --config script/auth-cli.ts --output ../database/src/schema/auth-schema.ts"
   },
   "devDependencies": {
     "@types/node": "^25.3.3",
+    "@vidcastx/testing": "workspace:*",
     "@vidcastx/typescript-config": "workspace:*",
-    "dotenv-cli": "^11.0.0"
+    "@vitest/coverage-v8": "^5.1.2",
+    "dotenv-cli": "^11.0.0",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "~1.7.0",
