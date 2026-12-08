@@ -57,7 +57,7 @@ npm run check
 ### Usage
 
 ```ts
-import { env } from "#/env";
+import { env } from "#app/env";
 
 console.log(env.VITE_APP_TITLE);
 ```
