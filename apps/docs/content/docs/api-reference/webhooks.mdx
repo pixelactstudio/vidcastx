@@ -44,7 +44,7 @@ curl "$VIDCASTX_URL/api/v1/webhooks" \
 
 `POST` `/api/v1/webhooks`
 
-The signing secret is returned once, in this response. Verify every delivery with it (see [Verifying webhooks](/docs/api-reference/verifying-webhooks)).
+The signing secret is returned once, in this response, and never again. Verify every delivery with it (see [Verifying webhooks](/docs/api-reference/verifying-webhooks)).
 
 **Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
 
