@@ -1,6 +1,6 @@
 import { startTestServices } from "@vidcastx/testing/services";
 
-/** Integration global setup: the transcoder's tests need Redis for BullMQ. */
+/** Integration global setup: BullMQ needs Redis, and the job handler stores its output in MinIO. */
 export default function setup(): Promise<() => Promise<void>> {
-  return startTestServices({ redis: true });
+  return startTestServices({ redis: true, objectStorage: true });
 }
