@@ -109,4 +109,4 @@ Install Playwright's Chromium once with `pnpm --filter @vidcastx/system exec pla
 
 When a suite fails, look in `apps/system/artifacts/`: `logs/` holds every service's log, `playwright/` the traces, screenshots and videos of failed browser tests (`pnpm exec playwright show-trace <trace.zip>`), and `playwright-report/` the HTML report.
 
-GitHub Actions runs every suite on pull requests into `main` and on demand (`.github/workflows/system-test.yml`), and uploads `artifacts/` when one fails.
+CI (`.github/workflows/ci.yml`) runs every suite on every pull request, as part of the required `CI` check, and uploads `artifacts/` when one fails. Its images job builds the images with Buildx from the GitHub Actions cache and smoke-tests each one whose inputs changed: the API migrates an empty database and answers `/health` and `/ready`, the app renders the sign-in page, and the transcoder's health endpoint answers. The system jobs build the same images from that cache and run the suites in two shards: the API and browser suites, and the self-host suite. Run CI by hand with a `previous_ref` to upgrade from a chosen release.

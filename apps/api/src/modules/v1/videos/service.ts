@@ -1,4 +1,5 @@
 import { objectStorage } from "@server/lib/object-storage";
+import { invalidatePlayable } from "@server/modules/v1/playback/cache";
 
 import { and, desc, eq, gt, isNotNull, isNull, lt, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -89,6 +90,11 @@ function resolveSource(source: DraftSource): ResolvedSource {
   const extension = videoFileExtension(source.filename);
   if (!extension) return { ok: false, error: "Unsupported file type" };
   return { ok: true, extension, defaultTitle: source.filename };
+}
+
+/** Drop the cached playback lookup of every changed video (see `playback/cache.ts`). */
+async function invalidateAll(changed: { playbackId: string }[]): Promise<void> {
+  await Promise.all(changed.map(async ({ playbackId }) => invalidatePlayable(playbackId)));
 }
 
 export const VideoService = {
@@ -199,15 +205,18 @@ export const VideoService = {
       .update(videos)
       .set({ deletedAt: new Date() })
       .where(and(eq(videos.id, videoId), eq(videos.orgId, orgId), isNull(videos.deletedAt)))
-      .returning({ id: videos.id });
+      .returning({ playbackId: videos.playbackId });
+    await invalidateAll(moved);
     return moved.length > 0;
   },
 
   async restoreFromTrash(videoId: string, orgId: string) {
-    await db
+    const restored = await db
       .update(videos)
       .set({ deletedAt: null })
-      .where(and(eq(videos.id, videoId), eq(videos.orgId, orgId)));
+      .where(and(eq(videos.id, videoId), eq(videos.orgId, orgId)))
+      .returning({ playbackId: videos.playbackId });
+    await invalidateAll(restored);
   },
 
   /**
@@ -263,10 +272,13 @@ export const VideoService = {
     if (patch.folderId && !(await folderBelongsToOrg(patch.folderId, orgId))) {
       return { ok: false as const, error: "Folder not found" };
     }
-    await db
+    const updated = await db
       .update(videos)
       .set(patch)
-      .where(and(eq(videos.id, videoId), eq(videos.orgId, orgId)));
+      .where(and(eq(videos.id, videoId), eq(videos.orgId, orgId)))
+      .returning({ playbackId: videos.playbackId });
+    // Title, description and visibility show on the watch page; visibility decides who may play.
+    await invalidateAll(updated);
     return { ok: true as const };
   },
 
@@ -387,7 +399,7 @@ export const VideoService = {
     const outcome = await db.transaction(async (tx) => {
       // Lock the row so the previous status is exact: `video.processing` fires on the transition only.
       const [existing] = await tx
-        .select({ status: videos.status })
+        .select({ status: videos.status, playbackId: videos.playbackId })
         .from(videos)
         .where(eq(videos.id, videoId))
         .for("update");
@@ -405,7 +417,7 @@ export const VideoService = {
         })
         .where(eq(videos.id, videoId));
       if (data?.assets) await VideoService.addProcessingAssets(videoId, data.assets, tx);
-      return { ok: true as const, previous: existing.status };
+      return { ok: true as const, previous: existing.status, playbackId: existing.playbackId };
     });
 
     if (!outcome) return { ok: false as const, code: 404 as const, error: "Video not found" };
@@ -414,6 +426,8 @@ export const VideoService = {
       return { ok: false as const, code: 409 as const, error: `Video is ${outcome.current}, not being processed` };
     }
 
+    // After the commit: `ready` makes the video playable, and a re-transcode brings new assets.
+    await invalidatePlayable(outcome.playbackId);
     console.warn(`[Internal API] Video ${videoId} status updated to ${status}`);
     return { ok: true as const, previous: outcome.previous };
   },
