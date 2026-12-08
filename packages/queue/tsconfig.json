@@ -3,7 +3,8 @@
   "compilerOptions": {
     "paths": {
       "@vidcastx/queue/*": ["./src/*"]
-    }
+    },
+    "allowImportingTsExtensions": true
   },
   "include": ["**/*.ts", "**/*.tsx"],
   "exclude": ["node_modules"]
