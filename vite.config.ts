@@ -486,6 +486,17 @@ export default defineConfig({
         },
       },
       {
+        // k6 scenarios (apps/system/load) run in k6's own runtime: its modules and `__ENV` have no types here.
+        files: ["apps/system/load/**/*.js"],
+        rules: {
+          "typescript/no-unsafe-argument": "off",
+          "typescript/no-unsafe-assignment": "off",
+          "typescript/no-unsafe-call": "off",
+          "typescript/no-unsafe-member-access": "off",
+          "typescript/no-unsafe-return": "off",
+        },
+      },
+      {
         // The transcoder logs progress to stdout on purpose.
         files: ["workers/transcoder/src/**/*.ts"],
         rules: {

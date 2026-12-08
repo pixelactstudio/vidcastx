@@ -14,6 +14,9 @@
     "apps/system": {
       // The fakes: a container runs them with plain Node (compose/system.yml).
       "entry": ["src/fakes/fake-services.ts"],
+      // The k6 scenarios run in k6's own JavaScript runtime (a container, src/load.ts), not in Node: their imports
+      // are k6 modules, which knip cannot resolve.
+      "ignore": ["load/**"],
     },
     "packages/auth": {
       // Read by `pnpm --filter @vidcastx/auth generate` (`@better-auth/cli --config script/auth-cli.ts`).
