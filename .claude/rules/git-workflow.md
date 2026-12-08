@@ -22,24 +22,23 @@ While working on a feature that takes more than a day:
 1. `git fetch origin`
 2. `git merge origin/dev` into your branch (prefer merge over rebase on shared branches; rebase only on purely local branches)
 3. Resolve any conflicts (see below)
-4. **Regenerate migrations if the schema moved upstream** — run `pnpm run db:migrate -- --name="..."` if `packages/database/src/schema/` changed during the merge
+4. Push. If upstream added a migration and your branch has one too, they collide in `packages/database/drizzle/`: resolve as below, and CI's Autofix job generates yours again on top of upstream's
 
 ## Resolving merge conflicts
 
 - **Always ask the user** before making non-trivial resolution decisions. If the conflict involves two different pieces of real logic colliding, surface both sides and ask which intent to keep.
 - Trivial conflicts (import ordering, formatting, unrelated neighboring edits) can be resolved without asking, but note them in the commit message.
-- After resolving, run the tests for the files you touched, push, and let CI re-run type check, lint and the full suite before continuing work on the branch.
+- After resolving, push and let CI run the format, type check, lint and the full suite. Run nothing locally. Pull Autofix's commits before continuing work on the branch.
+- Conflicts in `pnpm-lock.yaml`: take dev's lockfile and push; Autofix updates it for your `package.json` changes. Conflicts in `packages/database/drizzle/`: take dev's files, drop your branch's generated migration and push; Autofix generates it again.
 - **Never** use `git checkout --theirs` / `--ours` globally to "make it go away." That discards work.
 
 ## Migrations around git operations
 
-**This is a checklist you must run through every time:**
+CI generates migrations; nobody writes or generates one locally.
 
-- **After pulling / fetching / merging**: if `packages/database/src/schema/` changed upstream, run `pnpm run db:migrate -- --name="..."` so your local DB matches the new schema.
-- **Before committing**: if you changed schema files, you must have run `pnpm run db:migrate -- --name="..."` and staged the generated migration file in the same commit.
-- **Before pushing**: confirm migrations are committed alongside schema changes — never push a schema change without its migration.
-
-Concretely, whenever you think about "commit" or "pull/fetch," also think "migrations."
+- **Before committing or pushing a schema change**: nothing to do. Commit the schema change without a migration; Autofix commits `build(db): generate migration` on the branch.
+- **After Autofix pushed**: `git pull --ff-only` before your next commit.
+- **After pulling / merging, to keep the local app working**: if `post-merge` says the schema changed, `pnpm db:migrate` applies the committed migrations to your local database. That is using the app, not generating anything.
 
 ## Pushing
 

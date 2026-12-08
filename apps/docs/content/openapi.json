@@ -1917,6 +1917,128 @@
         "operationId": "postApiV1VideosByIdAiRerun"
       }
     },
+    "/api/v1/videos/{id}/storyboard": {
+      "post": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "Generate a storyboard",
+        "description": "Queues a storyboard-only job that renders the scrub-preview storyboard from the kept source file, for videos transcoded before storyboards existed. The video stays ready and playable meanwhile; once done, playback metadata carries `storyboardUrl`. Needs an owner or admin role (API keys qualify).",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "queued",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Response for status 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1VideosByIdStoryboard"
+      }
+    },
     "/api/v1/videos/{id}/playback-token": {
       "post": {
         "tags": [
@@ -4273,6 +4395,7 @@
                     "posterUrl",
                     "previewUrl",
                     "playbackUrl",
+                    "storyboardUrl",
                     "createdAt"
                   ],
                   "properties": {
@@ -4334,6 +4457,14 @@
                     "playbackUrl": {
                       "nullable": true,
                       "description": "HLS master playlist URL (carries the token for signed videos)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "storyboardUrl": {
+                      "nullable": true,
+                      "description": "Storyboard WebVTT URL for scrub previews (carries the token for signed videos)",
                       "type": [
                         "string",
                         "null"
@@ -4811,6 +4942,102 @@
           }
         ],
         "operationId": "getApiV1PlaybackByPlaybackIdPreview.webm"
+      }
+    },
+    "/api/v1/playback/{playbackId}/storyboard.vtt": {
+      "get": {
+        "tags": [
+          "Playback"
+        ],
+        "summary": "Get the storyboard",
+        "description": "WebVTT scrub previews: each cue points at a region of a presigned sprite sheet (`…sheet-0.jpg?…#xywh=x,y,w,h`). Signed videos need `?token=`.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "playbackId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^pb_[A-Za-z0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1PlaybackByPlaybackIdStoryboard.vtt"
       }
     },
     "/api/v1/playback/{playbackId}/subtitles/{file}": {

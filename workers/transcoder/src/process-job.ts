@@ -7,7 +7,7 @@ import type { Job } from "bullmq";
 
 import { downloadToPath, uploadFile } from "@vidcastx/storage";
 
-import { notifyApiStatus } from "./api";
+import { notifyApiStatus, notifyApiStoryboard } from "./api";
 import { reportFailure } from "./failure";
 import {
   AUDIO_CONTENT_TYPE,
@@ -15,16 +15,21 @@ import {
   extractAudio,
   generateHoverPreview,
   generatePoster,
+  probeVideo,
   runFFmpegTranscode,
   thumbnailOffsetSeconds,
 } from "./ffmpeg";
 import { startHeartbeat } from "@vidcastx/worker-kit/heartbeat";
 import { downloadProgress, transcodeProgress, uploadProgress } from "./progress";
+import { createStoryboard } from "./storyboard";
 import { isSupersededReport } from "./superseded";
 import { jobWorkspacePath } from "./workspace";
 
 /** What a finished job returns to BullMQ. */
-export type TranscodeJobResult = { status: "success"; playbackUrl: string } | { status: "superseded" };
+export type TranscodeJobResult =
+  | { status: "success"; playbackUrl: string }
+  | { status: "storyboard"; storyboardKey: string }
+  | { status: "superseded" };
 
 interface TranscodeProcessorOptions {
   /** How often a running job tells the API it is alive. Defaults to the production interval. */
@@ -33,7 +38,8 @@ interface TranscodeProcessorOptions {
 
 /** A BullMQ processor for transcode jobs. Production uses `processTranscodeJob`; tests shorten the heartbeat. */
 export function createTranscodeProcessor({ heartbeatIntervalMs }: TranscodeProcessorOptions = {}) {
-  return (job: Job<TranscodeJobData>): Promise<TranscodeJobResult> => transcodeVideo(job, heartbeatIntervalMs);
+  return (job: Job<TranscodeJobData>): Promise<TranscodeJobResult> =>
+    job.data.kind === "storyboard" ? backfillStoryboard(job) : transcodeVideo(job, heartbeatIntervalMs);
 }
 
 export const processTranscodeJob = createTranscodeProcessor();
@@ -136,6 +142,20 @@ async function transcodeVideo(job: Job<TranscodeJobData>, heartbeatIntervalMs?: 
       }
     }
 
+    // Scrub-preview storyboard. Best effort like the poster: never fails the job.
+    let uploadedStoryboardKey: string | undefined;
+    try {
+      uploadedStoryboardKey = await createStoryboard({
+        orgId,
+        videoId,
+        inputPath,
+        jobWorkspace,
+        durationSeconds: probe.duration,
+      });
+    } catch (error) {
+      console.error(`[Job ${job.id}] Storyboard generation failed:`, error);
+    }
+
     console.log(`[Job ${job.id}] 💾 Notifying API of completion...`);
     const masterPlaylistKey = `processed/${orgId}/${videoId}/master.m3u8`;
 
@@ -146,6 +166,7 @@ async function transcodeVideo(job: Job<TranscodeJobData>, heartbeatIntervalMs?: 
       thumbnailKey: uploadedThumbnailKey,
       previewKey: uploadedPreviewKey,
       audioKey: uploadedAudioKey,
+      storyboardKey: uploadedStoryboardKey,
       duration: Math.round(probe.duration),
       resolution: `${probe.height}p`,
     });
@@ -171,5 +192,45 @@ async function transcodeVideo(job: Job<TranscodeJobData>, heartbeatIntervalMs?: 
       console.error(`[Job ${job.id}] Cleanup failed:`, error);
     });
     console.log(`[Job ${job.id}] Cleaned up local workspace.`);
+  }
+}
+
+/**
+ * Storyboard-only job for a video that is already ready (`POST /v1/videos/:id/storyboard`):
+ * download the kept source, render the storyboard and record it. The video's
+ * status is never touched; a failure fails only this job, which BullMQ retries.
+ */
+async function backfillStoryboard(job: Job<TranscodeJobData>): Promise<TranscodeJobResult> {
+  const { videoId, orgId, s3InputKey } = job.data;
+  console.log(`\n[Job ${job.id}] Storyboard for video: ${videoId}`);
+  const jobWorkspace = jobWorkspacePath(os.tmpdir(), job.id);
+  const inputPath = path.join(jobWorkspace, "source-video.mp4");
+
+  try {
+    await fsp.mkdir(jobWorkspace, { recursive: true });
+    await downloadToPath(s3InputKey, inputPath);
+    await job.updateProgress(downloadProgress());
+    const probe = await probeVideo(inputPath);
+    const storyboardKey = await createStoryboard({
+      orgId,
+      videoId,
+      inputPath,
+      jobWorkspace,
+      durationSeconds: probe.duration,
+    });
+    await notifyApiStoryboard(videoId, storyboardKey);
+    await job.updateProgress(100);
+    return { status: "storyboard", storyboardKey };
+  } catch (error: unknown) {
+    if (isSupersededReport(error)) {
+      console.warn(`[Job ${job.id}] Superseded: video ${videoId} is no longer ready or is gone. Stopping.`);
+      return { status: "superseded" };
+    }
+    console.error(`[Job ${job.id}] Storyboard failed:`, error);
+    throw error;
+  } finally {
+    await fsp.rm(jobWorkspace, { recursive: true, force: true }).catch((error: unknown) => {
+      console.error(`[Job ${job.id}] Cleanup failed:`, error);
+    });
   }
 }

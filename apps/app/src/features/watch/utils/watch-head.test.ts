@@ -17,6 +17,7 @@ function ready(overrides: Partial<Extract<PlaybackLoad, { ok: true }>["playback"
       posterUrl: "https://api.example.com/api/v1/playback/pb_abc/thumbnail.jpg",
       previewUrl: null,
       playbackUrl: "https://api.example.com/api/v1/playback/pb_abc/master.m3u8",
+      storyboardUrl: null,
       createdAt: new Date("2026-01-01"),
       ...overrides,
     },
