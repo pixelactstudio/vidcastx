@@ -1,0 +1,161 @@
+import { relations, sql } from "drizzle-orm";
+import { boolean, index, integer, pgEnum, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+
+import { generateId } from "../utils/id";
+import { organization, user } from "./auth-schema";
+import { folders } from "./folder-schema";
+import { PLAYBACK_POLICIES, videos, visibilityEnum } from "./video-schema";
+
+/**
+ * Where a live stream is in its life:
+ * - `idle` — no encoder is connected; ready to go live.
+ * - `connected` — an encoder is publishing, no playable output yet.
+ * - `active` — the live worker produces segments; viewers can watch.
+ * - `disconnected` — the encoder dropped; the session stays open for the reconnect window.
+ * - `disabled` — refuses encoders until it is enabled again.
+ */
+export const LIVE_STREAM_STATUSES = ["idle", "connected", "active", "disconnected", "disabled"] as const;
+export type LiveStreamStatus = (typeof LIVE_STREAM_STATUSES)[number];
+
+export const liveStreamStatusEnum = pgEnum("live_stream_status", LIVE_STREAM_STATUSES);
+
+/**
+ * How the live worker turns the input into HLS:
+ * - `standard` — the same H.264 quality ladder as on-demand video.
+ * - `passthrough` — the encoder's stream as-is, no re-encode (cheapest).
+ */
+export const LIVE_STREAM_MODES = ["standard", "passthrough"] as const;
+export type LiveStreamMode = (typeof LIVE_STREAM_MODES)[number];
+
+export const liveStreamModeEnum = pgEnum("live_stream_mode", LIVE_STREAM_MODES);
+
+/** Why a live session ended. */
+export const LIVE_SESSION_END_REASONS = [
+  /** The encoder went away and did not come back within the reconnect window. */
+  "disconnected",
+  /** `POST /v1/live-streams/:id/complete`. */
+  "completed",
+  /** The stream was disabled while live. */
+  "disabled",
+  /** The stream was deleted while live. */
+  "deleted",
+  /** Ingest or the live worker failed. */
+  "error",
+] as const;
+export type LiveSessionEndReason = (typeof LIVE_SESSION_END_REASONS)[number];
+
+export const liveSessionEndReasonEnum = pgEnum("live_session_end_reason", LIVE_SESSION_END_REASONS);
+
+/**
+ * A live stream: a long-lived ingest point an encoder (OBS, FFmpeg) publishes
+ * to with its stream key, played through its own playback ID.
+ */
+export const liveStreams = pgTable(
+  "live_stream",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => generateId("ls")),
+    orgId: text("org_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    name: text("name").notNull(),
+    /** Folder the recordings land in. */
+    folderId: text("folder_id").references(() => folders.id, { onDelete: "set null" }),
+    visibility: visibilityEnum("visibility").default("private").notNull(),
+    /** Public, unguessable handle used in playback URLs (never the stream ID). */
+    playbackId: text("playback_id")
+      .notNull()
+      .unique()
+      .$defaultFn(() => generateId("pb")),
+    /** Derived from `visibility`, as for videos: public streams play with the ID alone. */
+    playbackPolicy: text("playback_policy", { enum: PLAYBACK_POLICIES })
+      .notNull()
+      .generatedAlwaysAs(sql`CASE WHEN "visibility" = 'public' THEN 'public' ELSE 'signed' END`),
+    status: liveStreamStatusEnum("status").default("idle").notNull(),
+    mode: liveStreamModeEnum("mode").default("standard").notNull(),
+    /** Hex SHA-256 of the stream key's secret part. The key itself is shown once, on create and on reset. */
+    streamKeyHash: text("stream_key_hash").notNull(),
+    /** Seconds an encoder may be gone before the session ends. */
+    reconnectWindowSeconds: integer("reconnect_window_seconds").notNull().default(60),
+    /** Whether each session's recording becomes a video. */
+    recordingEnabled: boolean("recording_enabled").notNull().default(true),
+    /** The caller's own ID (≤128 chars, validated by the API); not unique. */
+    externalId: text("external_id"),
+    /** Opaque caller data (≤1,000 chars, validated by the API), stored and returned untouched. */
+    passthrough: text("passthrough"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("live_stream_orgId_idx").on(table.orgId),
+    index("live_stream_status_idx").on(table.status),
+    index("live_stream_orgId_externalId_idx").on(table.orgId, table.externalId),
+    // Keyset pagination of the list: newest first, id breaks ties.
+    index("live_stream_orgId_createdAt_id_idx").on(table.orgId, table.createdAt.desc(), table.id.desc()),
+  ],
+);
+
+/** One period a live stream was live: from the encoder connecting until the session ends. */
+export const liveSessions = pgTable(
+  "live_session",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => generateId("lss")),
+    liveStreamId: text("live_stream_id")
+      .notNull()
+      .references(() => liveStreams.id, { onDelete: "cascade" }),
+    orgId: text("org_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    startedAt: timestamp("started_at").defaultNow().notNull(),
+    endedAt: timestamp("ended_at"),
+    endReason: liveSessionEndReasonEnum("end_reason"),
+    /** The video the session's recording became (L7). */
+    recordingVideoId: text("recording_video_id").references(() => videos.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("live_session_streamId_startedAt_id_idx").on(table.liveStreamId, table.startedAt.desc(), table.id.desc()),
+    // At most one open session per stream.
+    uniqueIndex("live_session_open_uidx")
+      .on(table.liveStreamId)
+      .where(sql`${table.endedAt} IS NULL`),
+  ],
+);
+
+export const liveStreamsRelations = relations(liveStreams, ({ one, many }) => ({
+  organization: one(organization, {
+    fields: [liveStreams.orgId],
+    references: [organization.id],
+  }),
+  creator: one(user, {
+    fields: [liveStreams.createdBy],
+    references: [user.id],
+  }),
+  folder: one(folders, {
+    fields: [liveStreams.folderId],
+    references: [folders.id],
+  }),
+  sessions: many(liveSessions),
+}));
+
+export const liveSessionsRelations = relations(liveSessions, ({ one }) => ({
+  liveStream: one(liveStreams, {
+    fields: [liveSessions.liveStreamId],
+    references: [liveStreams.id],
+  }),
+  organization: one(organization, {
+    fields: [liveSessions.orgId],
+    references: [organization.id],
+  }),
+  recordingVideo: one(videos, {
+    fields: [liveSessions.recordingVideoId],
+    references: [videos.id],
+  }),
+}));
