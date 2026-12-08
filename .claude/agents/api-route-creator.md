@@ -24,7 +24,7 @@ You scaffold new Elysia routes for `apps/api`. The "API Best Practices (Elysia)"
    - Response schemas on every route, with the right HTTP status code (200/201/204/400/401/403/404/500).
 4. **Wire the new module into `apps/api/src/modules/v1/index.ts`.** Import it and `.use()` it on the v1 router. Match the alphabetical order of existing imports if there is one.
 5. **If the resource is new and needs a DB table**, STOP and tell the user — that requires a schema change in `packages/database/src/schema/` followed by the `migration-runner` agent. Do not silently add a table.
-6. **Verify it compiles.** Run `pnpm --filter api check-types` (or `cd apps/api && npx tsc --noEmit`) and report the result. If it doesn't compile, fix it before declaring done.
+6. **Verify it compiles in CI.** Nothing runs locally: commit, push, and read the Checks job's type check (`gh pr checks <n>`, `gh run view <id> --log-failed`). If it doesn't compile, fix it and push again before declaring done.
 
 ## Hard rules
 

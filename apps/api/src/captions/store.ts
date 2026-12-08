@@ -1,10 +1,12 @@
 import type { CaptionSource } from "@vidcastx/database/schema/caption-schema";
 import { objectStorage } from "@server/lib/object-storage";
+import { invalidatePlayable } from "@server/modules/v1/playback/cache";
 import { emitCaptionsReady } from "@server/modules/v1/videos/events";
 
 import { and, asc, eq, ne } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { captionTracks } from "@vidcastx/database/schema/caption-schema";
+import { videos } from "@vidcastx/database/schema/video-schema";
 
 import { byteLength, languageLabel } from "./webvtt";
 
@@ -47,6 +49,16 @@ export interface SaveCaptionTrack {
   vtt: string;
   /** Defaults to the language's English name ("English"). */
   label?: string;
+}
+
+/** Playback caches the video's track list: drop it after every change. */
+async function invalidatePlayback(videoId: string): Promise<void> {
+  const [video] = await db
+    .select({ playbackId: videos.playbackId })
+    .from(videos)
+    .where(eq(videos.id, videoId))
+    .limit(1);
+  if (video) await invalidatePlayable(video.playbackId);
 }
 
 /** A video's caption tracks, oldest first. */
@@ -106,6 +118,7 @@ export async function saveCaptionTrack(input: SaveCaptionTrack): Promise<Caption
     return null;
   }
   if (previous && previous.storageKey !== storageKey) await objectStorage().deleteObject(previous.storageKey);
+  await invalidatePlayback(input.videoId);
 
   await emitCaptionsReady(input.videoId, { language: track.language, label: track.label, source: track.source });
   return track;
@@ -117,6 +130,7 @@ export async function deleteCaptionTrack(videoId: string, language: string): Pro
   if (!track) return false;
   await objectStorage().deleteObject(track.storageKey);
   await db.delete(captionTracks).where(and(eq(captionTracks.videoId, videoId), eq(captionTracks.language, language)));
+  await invalidatePlayback(videoId);
   return true;
 }
 
@@ -146,4 +160,5 @@ export async function removeGeneratedTracksExcept(videoId: string, language: str
         ne(captionTracks.language, language),
       ),
     );
+  await invalidatePlayback(videoId);
 }

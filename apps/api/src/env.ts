@@ -29,6 +29,18 @@ export const env = createEnv({
     MAX_TRANSCODES_PER_ORG: z.coerce.number().int().min(1).default(2),
     // SSRF guard off-switch: allow webhook URLs on loopback/private networks (local dev only).
     WEBHOOKS_ALLOW_PRIVATE_URLS: z.stringbool().default(false),
+    // Upload from a URL (`POST /v1/videos` with `input.url`): largest source file, counted while streaming (default 10 GiB).
+    INGEST_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .default(10 * 1024 ** 3),
+    // Seconds to connect and receive the response headers, per request (redirects included).
+    INGEST_CONNECT_TIMEOUT_SECONDS: z.coerce.number().int().min(1).default(30),
+    // Seconds for the whole fetch, body included.
+    INGEST_TIMEOUT_SECONDS: z.coerce.number().int().min(1).default(3600),
+    // SSRF guard off-switch: allow source URLs on loopback/private networks (local dev only).
+    INGEST_ALLOW_PRIVATE_URLS: z.stringbool().default(false),
     // AI (all optional: with none set, uploads, playback and webhooks work as before).
     // Speech-to-text, any OpenAI-compatible `/audio/transcriptions` (default OpenAI).
     AI_STT_BASE_URL: z.url().optional(),

@@ -29,26 +29,27 @@ What a watch or embed page needs. Signed videos need `?token=`; every URL in the
 
 ### Response 200
 
-| Field                 | Type                 | Description                                                   |
-| --------------------- | -------------------- | ------------------------------------------------------------- |
-| `playbackId`          | `string`             |                                                               |
-| `title`               | `string`             |                                                               |
-| `description`         | `string \| null`     |                                                               |
-| `status`              | `"ready"`            |                                                               |
-| `duration`            | `number \| null`     | Duration in seconds                                           |
-| `resolution`          | `string \| null`     |                                                               |
-| `aspectRatio`         | `string \| null`     |                                                               |
-| `posterUrl`           | `string \| null`     | Poster image URL (carries the token for signed videos)        |
-| `previewUrl`          | `string \| null`     | Hover preview URL (carries the token for signed videos)       |
-| `playbackUrl`         | `string \| null`     | HLS master playlist URL (carries the token for signed videos) |
-| `createdAt`           | `string (date-time)` |                                                               |
-| `chapters`            | `array<object>`      |                                                               |
-| `chapters[].start`    | `number`             |                                                               |
-| `chapters[].title`    | `string`             |                                                               |
-| `captions`            | `array<object>`      |                                                               |
-| `captions[].language` | `string`             |                                                               |
-| `captions[].label`    | `string`             |                                                               |
-| `captions[].url`      | `string`             |                                                               |
+| Field                 | Type                 | Description                                                                    |
+| --------------------- | -------------------- | ------------------------------------------------------------------------------ |
+| `playbackId`          | `string`             |                                                                                |
+| `title`               | `string`             |                                                                                |
+| `description`         | `string \| null`     |                                                                                |
+| `status`              | `"ready"`            |                                                                                |
+| `duration`            | `number \| null`     | Duration in seconds                                                            |
+| `resolution`          | `string \| null`     |                                                                                |
+| `aspectRatio`         | `string \| null`     |                                                                                |
+| `posterUrl`           | `string \| null`     | Poster image URL (carries the token for signed videos)                         |
+| `previewUrl`          | `string \| null`     | Hover preview URL (carries the token for signed videos)                        |
+| `playbackUrl`         | `string \| null`     | HLS master playlist URL (carries the token for signed videos)                  |
+| `storyboardUrl`       | `string \| null`     | Storyboard WebVTT URL for scrub previews (carries the token for signed videos) |
+| `createdAt`           | `string (date-time)` |                                                                                |
+| `chapters`            | `array<object>`      |                                                                                |
+| `chapters[].start`    | `number`             |                                                                                |
+| `chapters[].title`    | `string`             |                                                                                |
+| `captions`            | `array<object>`      |                                                                                |
+| `captions[].language` | `string`             |                                                                                |
+| `captions[].label`    | `string`             |                                                                                |
+| `captions[].url`      | `string`             |                                                                                |
 
 ### Errors
 
@@ -229,6 +230,44 @@ Errors are JSON, `{ "error": "message" }`.
 ```bash
 curl "$VIDCASTX_URL/api/v1/playback/pb_abc123/preview.webm" \
   -L
+```
+
+## Get the storyboard
+
+`GET` `/api/v1/playback/{playbackId}/storyboard.vtt`
+
+WebVTT scrub previews: each cue points at a region of a presigned sprite sheet (`…sheet-0.jpg?…#xywh=x,y,w,h`). Signed videos need `?token=`.
+
+**Authentication.** None. Videos with a `signed` playback policy need a `token` query parameter (see [Create a playback token](/docs/api-reference/videos#create-a-playback-token)).
+
+### Path parameters
+
+| Name         | Type     | Required | Description                 |
+| ------------ | -------- | -------- | --------------------------- |
+| `playbackId` | `string` | yes      | pattern `^pb_[A-Za-z0-9]+$` |
+
+### Query parameters
+
+| Name    | Type     | Required |
+| ------- | -------- | -------- |
+| `token` | `string` | no       |
+
+### Response 200
+
+Returns `text/plain`.
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `401` Unauthorized
+- `403` Forbidden
+- `404` Not found
+
+### Example
+
+```bash
+curl "$VIDCASTX_URL/api/v1/playback/pb_abc123/storyboard.vtt"
 ```
 
 ## Get a subtitle playlist

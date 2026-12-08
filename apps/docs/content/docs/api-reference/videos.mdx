@@ -80,7 +80,7 @@ curl "$VIDCASTX_URL/api/v1/videos" \
 
 `POST` `/api/v1/videos`
 
-Creates a draft video and sends `video.created`. Upload the file with the multipart routes to start processing.
+Creates a draft video and sends `video.created`. With `filename`, upload the file with the multipart routes to start processing. With `input.url` instead, the API fetches the file: the video stays `draft` while fetching, then is queued like an upload, or becomes `failed` with `failureReason` "Could not fetch the source URL" and sends `video.failed`.
 
 **Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
 
@@ -90,8 +90,10 @@ JSON.
 
 | Field         | Type                    | Required | Description                                                                                  |
 | ------------- | ----------------------- | -------- | -------------------------------------------------------------------------------------------- |
-| `filename`    | `string`                | yes      | max 255 characters                                                                           |
-| `contentType` | `string`                | yes      | pattern `^video/`                                                                            |
+| `filename`    | `string`                | no       | Name of the file you will upload; omit it when you send `input`. max 255 characters          |
+| `contentType` | `string`                | no       | pattern `^video/`                                                                            |
+| `input`       | `object`                | no       | Fetch the file from a URL instead of uploading it; omit `filename` and `contentType`         |
+| `input.url`   | `string`                | yes      | Public http(s) URL of the video file. max 2048 characters                                    |
 | `title`       | `string`                | no       | max 200 characters                                                                           |
 | `description` | `string`                | no       | max 5000 characters                                                                          |
 | `folderId`    | `string \| null`        | no       | pattern `^fld_`                                                                              |
@@ -409,6 +411,42 @@ Errors are JSON, `{ "error": "message" }`.
 
 ```bash
 curl -X POST "$VIDCASTX_URL/api/v1/videos/vid_abc123/ai/rerun" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+## Generate a storyboard
+
+`POST` `/api/v1/videos/{id}/storyboard`
+
+Queues a storyboard-only job that renders the scrub-preview storyboard from the kept source file, for videos transcoded before storyboards existed. The video stays ready and playable meanwhile; once done, playback metadata carries `storyboardUrl`. Needs an owner or admin role (API keys qualify).
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Path parameters
+
+| Name | Type     | Required | Description     |
+| ---- | -------- | -------- | --------------- |
+| `id` | `string` | yes      | pattern `^vid_` |
+
+### Response 200
+
+| Field    | Type       |
+| -------- | ---------- |
+| `status` | `"queued"` |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `403` Forbidden
+- `404` Not found
+- `409` Conflict
+- `503` Error
+
+### Example
+
+```bash
+curl -X POST "$VIDCASTX_URL/api/v1/videos/vid_abc123/storyboard" \
   -H "Authorization: Bearer $VIDCASTX_API_KEY"
 ```
 

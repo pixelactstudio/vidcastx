@@ -19,6 +19,30 @@ IDs carry a type prefix: `vid_…` for videos, `fld_…` for folders, `pb_…` f
 
 The video starts `private` unless you pass `visibility: "public"` (see [Playback IDs and policies](/docs/concepts/playback)).
 
+## Creating a video from a URL
+
+When the file is already online, send `input.url` instead of `filename` and `contentType`, and VidcastX fetches it for you:
+
+```bash
+curl -X POST "$VIDCASTX_URL/api/v1/videos" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"input":{"url":"https://files.example.com/keynote.mp4"},"title":"Keynote"}'
+```
+
+The response is the new video, still a `draft`, and `video.created` is sent. The API then downloads the file in the background and streams it into storage without holding it in memory. When the download finishes, the video is `queued` and goes through transcoding like an upload. The title defaults to the file name in the URL.
+
+If the download fails, the video becomes `failed` with `failureReason` set to `Could not fetch the source URL`, and `video.failed` is sent. The exact cause stays in the API's log. A download fails when:
+
+- the URL does not use `http` or `https`, or contains a user name or password (these are refused at once with a `400`);
+- the host is, or resolves to, a loopback, private, link-local or other special address, such as `127.0.0.1`, `10.0.0.0/8` or the cloud metadata address `169.254.169.254`;
+- it redirects more than three times, or a redirect leads to such an address (every redirect is checked again);
+- the answer is not a `2xx`, or its `Content-Type` is not `video/*` or `application/octet-stream`;
+- the file is larger than `INGEST_MAX_BYTES` (10 GiB by default). The limit is counted while the file streams, whatever `Content-Length` says;
+- the server does not answer with headers within `INGEST_CONNECT_TIMEOUT_SECONDS` (30), or the whole download takes longer than `INGEST_TIMEOUT_SECONDS` (one hour).
+
+A failed download is not retried: create the video again. The API connects only to the address it checked, so a DNS answer that changes between the check and the request cannot send it elsewhere. A self-hosted instance can allow private addresses for local testing with `INGEST_ALLOW_PRIVATE_URLS=true`; keep it `false` on a public instance.
+
 ## Your own IDs and data
 
 Two optional fields link a video to your own app. Set them when you create the video, change or clear them (`null`) with `PATCH /api/v1/videos/{id}`:
@@ -64,20 +88,20 @@ curl "$VIDCASTX_URL/api/v1/videos?externalId=lesson-42&status=ready&limit=50" \
 
 `status` is one of these values:
 
-| Status       | Meaning                                                                                                  |
-| ------------ | -------------------------------------------------------------------------------------------------------- |
-| `draft`      | The video exists and its storage location is reserved. No file has arrived yet.                          |
-| `uploaded`   | The upload completed. This lasts only for an instant: the API moves the video straight on to `queued`.   |
-| `queued`     | The file is in storage and waiting for its turn.                                                         |
-| `dispatched` | A transcode job has been put on the queue for a worker.                                                  |
-| `processing` | A worker picked the job up and is transcoding.                                                           |
-| `ready`      | The renditions, poster and preview exist. The video can play.                                            |
-| `failed`     | Upload or processing failed. `failureReason` says whether the upload was cancelled or processing failed. |
+| Status       | Meaning                                                                                                                                        |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `draft`      | The video exists and its storage location is reserved. No file has arrived yet, or it is being fetched from a URL.                             |
+| `uploaded`   | The upload completed. This lasts only for an instant: the API moves the video straight on to `queued`.                                         |
+| `queued`     | The file is in storage and waiting for its turn.                                                                                               |
+| `dispatched` | A transcode job has been put on the queue for a worker.                                                                                        |
+| `processing` | A worker picked the job up and is transcoding.                                                                                                 |
+| `ready`      | The renditions, poster and preview exist. The video can play.                                                                                  |
+| `failed`     | Upload or processing failed. `failureReason` says whether the upload was cancelled, the source URL could not be fetched, or processing failed. |
 
 ```text
-draft ──complete──► uploaded ──► queued ──► dispatched ──► processing ──► ready
-  │                                                            │
-  └─ abort ──► failed ◄───────── retries exhausted ────────────┘
+draft ──complete or fetched──► uploaded ──► queued ──► dispatched ──► processing ──► ready
+  │                                                                       │
+  └─ abort or fetch failed ──► failed ◄───────── retries exhausted ───────┘
 ```
 
 Poll `GET /api/v1/videos/{id}` until the status is `ready`, or subscribe to the `video.processing`, `video.ready` and `video.failed` [webhooks](/docs/webhooks).

@@ -33,6 +33,8 @@ applyTestEnv({
     DISCORD_CLIENT_SECRET: "test-discord-client-secret",
     // Tests exercise the SSRF guard; suites that need a local receiver opt in per test (`webhookSettings`).
     WEBHOOKS_ALLOW_PRIVATE_URLS: "false",
+    // Same for source URLs (`ingestSettings`).
+    INGEST_ALLOW_PRIVATE_URLS: "false",
     // AI is off unless a suite points it at fake providers (`setAiConfig`), so real keys are never called.
     AI_STT_BASE_URL: "",
     AI_STT_API_KEY: "",

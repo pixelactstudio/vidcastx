@@ -6,6 +6,7 @@ import { db } from "@vidcastx/database/client";
 import { videos } from "@vidcastx/database/schema/video-schema";
 import { redis } from "@vidcastx/redis";
 
+import { cachedPlayable, cachedPlaylist } from "./cache";
 import {
   addSubtitleRenditions,
   isRenditionPlaylistName,
@@ -14,6 +15,7 @@ import {
   rewritePlaylistUris,
   subtitleMediaPlaylist,
 } from "./playlist";
+import { rewriteStoryboardSheets, storyboardSheetUris } from "./storyboard";
 import { verifyPlaybackToken } from "./token";
 import {
   captionsUrl,
@@ -21,6 +23,7 @@ import {
   playbackBaseUrl,
   posterUrl,
   previewUrl,
+  storyboardUrl,
   subtitlePlaylistUrl,
   tokenQuery,
 } from "./urls";
@@ -39,6 +42,8 @@ export interface Playable {
   playbackId: string;
   policy: PlaybackPolicy;
   storageKeys: Map<AssetType, string>;
+  /** Changes whenever the transcoder writes the playlists again; null without playlists. */
+  playlistVersion: string | null;
   title: string;
   description: string | null;
   duration: number | null;
@@ -84,6 +89,7 @@ export interface PlaybackMetadata {
   posterUrl: string | null;
   previewUrl: string | null;
   playbackUrl: string | null;
+  storyboardUrl: string | null;
   createdAt: Date;
   chapters: PlaybackChapter[];
   captions: PlaybackCaption[];
@@ -93,8 +99,8 @@ export type PlaybackAccess =
   | { ok: true; playable: Playable; token: string | undefined }
   | { ok: false; code: 401 | 403 | 404; error: string };
 
-/** A ready, non-trashed video for this playback ID, with its asset keys. */
-async function findPlayable(playbackId: string): Promise<Playable | null> {
+/** A ready, non-trashed video for this playback ID, with its asset keys, from the database. */
+async function loadPlayable(playbackId: string): Promise<Playable | null> {
   const video = await db.query.videos.findFirst({
     columns: {
       playbackId: true,
@@ -108,7 +114,7 @@ async function findPlayable(playbackId: string): Promise<Playable | null> {
     },
     where: and(eq(videos.playbackId, playbackId), eq(videos.status, "ready"), isNull(videos.deletedAt)),
     with: {
-      assets: { columns: { type: true, storageKey: true } },
+      assets: { columns: { type: true, storageKey: true, updatedAt: true } },
       captionTracks: {
         columns: { language: true, label: true, storageKey: true },
         orderBy: (track) => [asc(track.createdAt), asc(track.language)],
@@ -121,10 +127,13 @@ async function findPlayable(playbackId: string): Promise<Playable | null> {
     },
   });
   if (!video) return null;
+  const playlist = video.assets.find((a) => a.type === "hls_playlist");
   return {
     playbackId: video.playbackId,
     policy: video.playbackPolicy,
     storageKeys: new Map(video.assets.map((a) => [a.type, a.storageKey])),
+    // The transcoder's report upserts the playlist asset, which moves `updatedAt`.
+    playlistVersion: playlist ? String(playlist.updatedAt.getTime()) : null,
     title: video.title,
     description: video.description,
     duration: video.duration,
@@ -134,6 +143,18 @@ async function findPlayable(playbackId: string): Promise<Playable | null> {
     captions: video.captionTracks,
     chapters: video.chapters.map((c) => ({ start: c.timestamp, title: c.title })),
   };
+}
+
+/** `loadPlayable`, cached in Redis for a short while (see `cache.ts`). */
+function findPlayable(playbackId: string): Promise<Playable | null> {
+  return cachedPlayable(playbackId, loadPlayable);
+}
+
+/** A playlist file of `playable`, cached by key and playlist version. */
+function readPlaylist(playable: Playable, key: string): Promise<string | null> {
+  const version = playable.playlistVersion;
+  if (version === null) return objectStorage().readText(key);
+  return cachedPlaylist(key, version, (k) => objectStorage().readText(k));
 }
 
 function viewKey(playbackId: string, viewerId: string): string {
@@ -175,6 +196,7 @@ export const PlaybackService = {
       posterUrl: storageKeys.has("thumbnail") ? posterUrl(playbackId, token) : null,
       previewUrl: storageKeys.has("preview_gif") ? previewUrl(playbackId, token) : null,
       playbackUrl: storageKeys.has("hls_playlist") ? masterPlaylistUrl(playbackId, token) : null,
+      storyboardUrl: storageKeys.has("storyboard") ? storyboardUrl(playbackId, token) : null,
       createdAt: playable.createdAt,
       chapters: playable.chapters,
       captions: playable.captions.map(({ language, label }) => ({
@@ -189,7 +211,7 @@ export const PlaybackService = {
   async masterPlaylist(playable: Playable, token: string | undefined): Promise<string | null> {
     const masterKey = playable.storageKeys.get("hls_playlist");
     if (!masterKey) return null;
-    const master = await objectStorage().readText(masterKey);
+    const master = await readPlaylist(playable, masterKey);
     if (master === null) return null;
 
     const base = playbackBaseUrl(playable.playbackId);
@@ -228,7 +250,7 @@ export const PlaybackService = {
     const masterKey = playable.storageKeys.get("hls_playlist");
     if (!masterKey || !isRenditionPlaylistName(name)) return null;
     const dir = directoryOf(masterKey);
-    const playlist = await objectStorage().readText(`${dir}/${name}`);
+    const playlist = await readPlaylist(playable, `${dir}/${name}`);
     if (playlist === null) return null;
 
     const signed = new Map<string, string>();
@@ -239,6 +261,29 @@ export const PlaybackService = {
       }),
     );
     return rewritePlaylistUris(playlist, (uri) => signed.get(uri) ?? null);
+  },
+
+  /**
+   * The storyboard WebVTT with every sprite sheet presigned for
+   * `SEGMENT_URL_TTL_SECONDS` (a player keeps it for the whole session).
+   * Null when the video has no storyboard. Only sheets next to the VTT are
+   * signed; anything else is left as written.
+   */
+  async storyboard(playable: Playable): Promise<string | null> {
+    const key = playable.storageKeys.get("storyboard");
+    if (!key) return null;
+    const vtt = await objectStorage().readText(key);
+    if (vtt === null) return null;
+
+    const dir = directoryOf(key);
+    const signed = new Map<string, string>();
+    await Promise.all(
+      storyboardSheetUris(vtt).map(async (uri) => {
+        const sheetKey = resolvePlaylistKey(dir, uri);
+        if (sheetKey) signed.set(uri, await objectStorage().signedGetUrl(sheetKey, SEGMENT_URL_TTL_SECONDS));
+      }),
+    );
+    return rewriteStoryboardSheets(vtt, (uri) => signed.get(uri) ?? null);
   },
 
   /** Presigned URL of a still/preview asset, or null when the video has none. */

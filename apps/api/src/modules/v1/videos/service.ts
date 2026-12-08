@@ -1,4 +1,5 @@
 import { objectStorage } from "@server/lib/object-storage";
+import { invalidatePlayable } from "@server/modules/v1/playback/cache";
 
 import { and, desc, eq, gt, isNotNull, isNull, lt, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -25,6 +26,20 @@ export interface ListVideosOptions {
   createdBefore?: Date;
 }
 
+/** Storage keys a transcode job reports when the video is ready. */
+interface ProcessingAssetKeys {
+  thumbnailKey?: string;
+  previewKey?: string;
+  playbackKey?: string;
+  audioKey?: string;
+  storyboardKey?: string;
+}
+
+/** Where every file of a video's storyboard lives (the transcoder writes nothing else there). */
+export function storyboardPrefix(orgId: string, videoId: string): string {
+  return `storyboards/${orgId}/${videoId}/`;
+}
+
 /** States in which a transcoder is entitled to report on a video. */
 const WORKER_ACTIVE_STATUSES = new Set<Video["status"]>(["dispatched", "processing"]);
 
@@ -41,17 +56,72 @@ async function folderBelongsToOrg(folderId: string, orgId: string): Promise<bool
   return Boolean(row);
 }
 
+/** What a new video's file comes from: an upload named `filename`, or a URL the API fetches. */
+interface DraftSource {
+  filename?: string;
+  input?: { url: string };
+}
+
+type ResolvedSource = { ok: true; extension: string; defaultTitle: string } | { ok: false; error: string };
+
+/** Extension used for a URL source whose path names no known container (FFmpeg probes the file anyway). */
+const DEFAULT_URL_EXTENSION = "mp4";
+
+/** The last path segment of a URL, decoded when it can be. */
+function lastPathSegment(url: URL): string {
+  const segment = url.pathname.split("/").findLast((part) => part.length > 0) ?? "";
+  try {
+    return decodeURIComponent(segment);
+  } catch (error) {
+    if (error instanceof URIError) return segment;
+    throw error;
+  }
+}
+
+/**
+ * Check a URL source's shape: http(s) and no credentials. Its address is
+ * checked later, by the ingest worker, before every request.
+ */
+function resolveUrlSource(raw: string): ResolvedSource {
+  if (!URL.canParse(raw)) return { ok: false, error: "input.url is not a valid URL" };
+  const url = new URL(raw);
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    return { ok: false, error: "input.url must use http or https" };
+  }
+  if (url.username || url.password) return { ok: false, error: "input.url must not contain credentials" };
+  const segment = lastPathSegment(url);
+  return {
+    ok: true,
+    extension: videoFileExtension(segment) ?? DEFAULT_URL_EXTENSION,
+    defaultTitle: (segment || url.hostname).slice(0, 200),
+  };
+}
+
+function resolveSource(source: DraftSource): ResolvedSource {
+  if (source.input && source.filename) return { ok: false, error: "Send either filename or input, not both" };
+  if (source.input) return resolveUrlSource(source.input.url);
+  if (!source.filename) return { ok: false, error: "Send filename to upload a file, or input.url to fetch one" };
+  const extension = videoFileExtension(source.filename);
+  if (!extension) return { ok: false, error: "Unsupported file type" };
+  return { ok: true, extension, defaultTitle: source.filename };
+}
+
+/** Drop the cached playback lookup of every changed video (see `playback/cache.ts`). */
+async function invalidateAll(changed: { playbackId: string }[]): Promise<void> {
+  await Promise.all(changed.map(async ({ playbackId }) => invalidatePlayable(playbackId)));
+}
+
 export const VideoService = {
   /**
-   * Create a draft video and its raw-upload storage key. Fails when the
-   * file type is not an allowed video container or the folder is not in
-   * the caller's organization.
+   * Create a draft video and its raw storage key, for an upload (`filename`)
+   * or a fetch (`input.url`). Fails when the file type is not an allowed
+   * video container, the URL is not http(s), or the folder is not in the
+   * caller's organization.
    */
   async createDraft(
     userId: string | null,
     orgId: string,
-    data: {
-      filename: string;
+    data: DraftSource & {
       title?: string;
       description?: string;
       folderId?: string | null;
@@ -60,8 +130,8 @@ export const VideoService = {
       passthrough?: string | null;
     },
   ) {
-    const extension = videoFileExtension(data.filename);
-    if (!extension) return { ok: false as const, error: "Unsupported file type" };
+    const source = resolveSource(data);
+    if (!source.ok) return { ok: false as const, error: source.error };
     if (data.folderId && !(await folderBelongsToOrg(data.folderId, orgId))) {
       return { ok: false as const, error: "Folder not found" };
     }
@@ -73,11 +143,11 @@ export const VideoService = {
         id: videoId,
         orgId,
         uploaderId: userId,
-        title: data.title ?? data.filename,
+        title: data.title ?? source.defaultTitle,
         description: data.description ?? null,
         visibility: data.visibility ?? "private",
         status: "draft",
-        masterAccessUrl: `raw/${orgId}/${videoId}.${extension}`,
+        masterAccessUrl: `raw/${orgId}/${videoId}.${source.extension}`,
         folderId: data.folderId ?? null,
         externalId: data.externalId ?? null,
         passthrough: data.passthrough ?? null,
@@ -149,26 +219,25 @@ export const VideoService = {
       .update(videos)
       .set({ deletedAt: new Date() })
       .where(and(eq(videos.id, videoId), eq(videos.orgId, orgId), isNull(videos.deletedAt)))
-      .returning({ id: videos.id });
+      .returning({ playbackId: videos.playbackId });
+    await invalidateAll(moved);
     return moved.length > 0;
   },
 
   async restoreFromTrash(videoId: string, orgId: string) {
-    await db
+    const restored = await db
       .update(videos)
       .set({ deletedAt: null })
-      .where(and(eq(videos.id, videoId), eq(videos.orgId, orgId)));
+      .where(and(eq(videos.id, videoId), eq(videos.orgId, orgId)))
+      .returning({ playbackId: videos.playbackId });
+    await invalidateAll(restored);
   },
 
   /**
-   * Record the thumbnail, preview, playlist and speech track produced by the transcoder.
+   * Record the thumbnail, preview, playlist, speech track and storyboard produced by the transcoder.
    * Idempotent: a retried job overwrites the key instead of adding a row.
    */
-  async addProcessingAssets(
-    videoId: string,
-    items: { thumbnailKey?: string; previewKey?: string; playbackKey?: string; audioKey?: string },
-    executor: Pick<typeof db, "insert"> = db,
-  ) {
+  async addProcessingAssets(videoId: string, items: ProcessingAssetKeys, executor: Pick<typeof db, "insert"> = db) {
     const rows: (typeof assets.$inferInsert)[] = [];
     if (items.thumbnailKey) {
       rows.push({ videoId, type: "thumbnail", storageKey: items.thumbnailKey });
@@ -181,6 +250,9 @@ export const VideoService = {
     }
     if (items.audioKey) {
       rows.push({ videoId, type: "audio", storageKey: items.audioKey });
+    }
+    if (items.storyboardKey) {
+      rows.push({ videoId, type: "storyboard", storageKey: items.storyboardKey });
     }
     if (rows.length === 0) return;
     await executor
@@ -213,10 +285,13 @@ export const VideoService = {
     if (patch.folderId && !(await folderBelongsToOrg(patch.folderId, orgId))) {
       return { ok: false as const, error: "Folder not found" };
     }
-    await db
+    const updated = await db
       .update(videos)
       .set(patch)
-      .where(and(eq(videos.id, videoId), eq(videos.orgId, orgId)));
+      .where(and(eq(videos.id, videoId), eq(videos.orgId, orgId)))
+      .returning({ playbackId: videos.playbackId });
+    // Title, description and visibility show on the watch page; visibility decides who may play.
+    await invalidateAll(updated);
     return { ok: true as const };
   },
 
@@ -331,13 +406,13 @@ export const VideoService = {
       errorReason?: string;
       duration?: number;
       resolution?: string;
-      assets?: { thumbnailKey?: string; previewKey?: string; playbackKey?: string; audioKey?: string };
+      assets?: ProcessingAssetKeys;
     },
   ) {
     const outcome = await db.transaction(async (tx) => {
       // Lock the row so the previous status is exact: `video.processing` fires on the transition only.
       const [existing] = await tx
-        .select({ status: videos.status })
+        .select({ status: videos.status, playbackId: videos.playbackId })
         .from(videos)
         .where(eq(videos.id, videoId))
         .for("update");
@@ -355,7 +430,7 @@ export const VideoService = {
         })
         .where(eq(videos.id, videoId));
       if (data?.assets) await VideoService.addProcessingAssets(videoId, data.assets, tx);
-      return { ok: true as const, previous: existing.status };
+      return { ok: true as const, previous: existing.status, playbackId: existing.playbackId };
     });
 
     if (!outcome) return { ok: false as const, code: 404 as const, error: "Video not found" };
@@ -364,7 +439,39 @@ export const VideoService = {
       return { ok: false as const, code: 409 as const, error: `Video is ${outcome.current}, not being processed` };
     }
 
+    // After the commit: `ready` makes the video playable, and a re-transcode brings new assets.
+    await invalidatePlayable(outcome.playbackId);
     console.warn(`[Internal API] Video ${videoId} status updated to ${status}`);
     return { ok: true as const, previous: outcome.previous };
+  },
+
+  /**
+   * Record the storyboard a storyboard-only job made for a ready video. The
+   * status is left alone, and only a key inside the video's own storyboard
+   * folder is accepted. A video that is gone (404) or no longer ready (409)
+   * tells the worker its result is no longer wanted. The cached playback
+   * lookup is dropped, so `storyboardUrl` shows on the next request.
+   */
+  async recordStoryboard(videoId: string, storyboardKey: string) {
+    const video = await db.query.videos.findFirst({
+      columns: { id: true, orgId: true, status: true, playbackId: true },
+      where: eq(videos.id, videoId),
+    });
+    if (!video) return { ok: false as const, code: 404 as const, error: "Video not found" };
+    const prefix = storyboardPrefix(video.orgId, video.id);
+    if (!storyboardKey.startsWith(prefix) || storyboardKey.slice(prefix.length).includes("/")) {
+      return {
+        ok: false as const,
+        code: 400 as const,
+        error: "Storyboard key is outside the video's storyboard folder",
+      };
+    }
+    if (video.status !== "ready") {
+      return { ok: false as const, code: 409 as const, error: `Video is ${video.status}, not ready` };
+    }
+    await VideoService.addProcessingAssets(videoId, { storyboardKey });
+    // A cached lookup would hide the new storyboard from players until it expired.
+    await invalidatePlayable(video.playbackId);
+    return { ok: true as const };
   },
 };

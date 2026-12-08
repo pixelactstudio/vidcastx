@@ -2,9 +2,17 @@ export const QUEUES = {
   VIDEO_TRANSCODE: "video-transcode",
   VIDEO_AI: "video-ai",
   WEBHOOK_DELIVERY: "webhook-delivery",
+  VIDEO_INGEST: "video-ingest",
 } as const;
 
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
+
+/**
+ * What a transcode job does: `transcode` (the default when absent) runs the
+ * whole pipeline and moves the video to ready; `storyboard` only renders the
+ * scrub-preview storyboard of an already ready video from its kept source.
+ */
+export type TranscodeJobKind = "transcode" | "storyboard";
 
 // Define specific job payloads
 export interface TranscodeJobData {
@@ -13,6 +21,8 @@ export interface TranscodeJobData {
   s3InputKey: string;
   /** Who uploaded it; null when an API key created the video. */
   userId: string | null;
+  /** Absent on jobs queued before storyboards existed, which are full transcodes. */
+  kind?: TranscodeJobKind;
 }
 
 /** Run the AI stages (transcript, captions, chapters, summary, embeddings) planned for a video. */
@@ -24,4 +34,12 @@ export interface VideoAiJobData {
 /** One webhook delivery to attempt; the row in `webhook_delivery` holds the rest. */
 export interface WebhookDeliveryJobData {
   deliveryId: string;
+}
+
+/** Fetch a video's source file from a URL into storage, then queue it like a finished upload. */
+export interface VideoIngestJobData {
+  videoId: string;
+  orgId: string;
+  /** The http(s) URL the caller gave; checked against the SSRF guard before every request. */
+  url: string;
 }
