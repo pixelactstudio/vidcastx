@@ -1,8 +1,8 @@
-import type { MailMessage, MailTransport, SmtpTransportOptions } from "@vidcastx/auth/email";
 import type { MockInstance } from "vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createMailer, resolveEmailSettings } from "@vidcastx/auth/email";
+import type { MailMessage, MailTransport, SmtpTransportOptions } from "../../src/email";
+import { createMailer, resolveEmailSettings } from "../../src/email";
 
 const MESSAGE: MailMessage = {
   to: "ada@example.com",
