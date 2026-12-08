@@ -281,7 +281,9 @@ describe("GET /api/v1/live-streams", () => {
       );
     }
     // Two rows created in the same instant: the id breaks the tie.
-    inserted.push(await insertLiveStream(session.orgId, { id: digitId(6), createdAt: new Date("2026-01-05T00:00:00Z") }));
+    inserted.push(
+      await insertLiveStream(session.orgId, { id: digitId(6), createdAt: new Date("2026-01-05T00:00:00Z") }),
+    );
     const expected = inserted
       .toSorted((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1))
       .map((s) => s.id);
