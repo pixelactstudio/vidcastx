@@ -7,12 +7,15 @@ packages:
 allowBuilds:
   core-js: false
   core-js-pure: false
+  # Optional native speed-ups of ssh2 (pulled in by testcontainers' Docker client); its JS fallback works.
+  cpu-features: false
   esbuild: true
   lightningcss: true
   msgpackr-extract: true
   msw: false
   protobufjs: false
   sharp: true
+  ssh2: false
   unrs-resolver: true
 
 linkWorkspacePackages: true
