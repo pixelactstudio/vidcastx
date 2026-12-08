@@ -54,7 +54,9 @@ interface StageOutcome {
 }
 
 export type AiRunOutcome =
-  { status: "skipped" } | { status: "completed" } | { status: "failed"; failedStages: AiStage[] };
+  | { status: "skipped" }
+  | { status: "completed" }
+  | { status: "failed"; failedStages: AiStage[] };
 
 const VTT_CONTENT_TYPE = "text/vtt; charset=utf-8";
 const UPSTREAM_FAILED = "Skipped: transcription failed";
