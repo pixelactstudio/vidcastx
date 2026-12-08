@@ -141,7 +141,7 @@ function findPlayable(playbackId: string): Promise<Playable | null> {
 function readPlaylist(playable: Playable, key: string): Promise<string | null> {
   const version = playable.playlistVersion;
   if (version === null) return objectStorage().readText(key);
-  return cachedPlaylist(key, version, async (k) => objectStorage().readText(k));
+  return cachedPlaylist(key, version, (k) => objectStorage().readText(k));
 }
 
 function viewKey(playbackId: string, viewerId: string): string {

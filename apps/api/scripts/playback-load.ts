@@ -159,9 +159,7 @@ async function main(): Promise<void> {
   const recorder = new Recorder();
   const started = performance.now();
   const deadline = started + options.durationSeconds * 1000;
-  await Promise.all(
-    Array.from({ length: options.viewers }, async (_, index) => viewer(index, options, recorder, deadline)),
-  );
+  await Promise.all(Array.from({ length: options.viewers }, (_, index) => viewer(index, options, recorder, deadline)));
   const seconds = (performance.now() - started) / 1000;
   // Errors are part of the result (the table counts them), not a failure of the run.
   process.stdout.write(`${report(recorder.samples, seconds, options)}\n`);
