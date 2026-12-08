@@ -36,6 +36,21 @@ export class RateLimiter {
     return true;
   }
 
+  /** True when `key` has used up its attempts in the current window. Records nothing. */
+  isLimited(key: string, now: number = Date.now()): boolean {
+    this.sweepIfDue(now);
+    const recent = (this.attempts.get(key) ?? []).filter((time) => now - time < this.windowMs);
+    return recent.length >= this.limit;
+  }
+
+  /** Count one attempt for `key` (for limits that count only failures). */
+  record(key: string, now: number = Date.now()): void {
+    this.sweepIfDue(now);
+    const recent = (this.attempts.get(key) ?? []).filter((time) => now - time < this.windowMs);
+    recent.push(now);
+    this.attempts.set(key, recent);
+  }
+
   clear(): void {
     this.attempts.clear();
     this.lastSweep = 0;
@@ -52,3 +67,10 @@ export class RateLimiter {
 
 /** `POST /internal/token`: 10 attempts per minute per client address. */
 export const tokenRateLimiter = new RateLimiter({ limit: 10, windowMs: 60_000 });
+
+/**
+ * `POST /internal/live/auth`: 10 refused attempts per minute per encoder
+ * address. Only refusals count, so a live worker reading many streams and
+ * encoders reconnecting with a valid key are never slowed down.
+ */
+export const liveAuthRateLimiter = new RateLimiter({ limit: 10, windowMs: 60_000 });

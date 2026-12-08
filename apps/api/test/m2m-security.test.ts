@@ -69,6 +69,18 @@ describe("RateLimiter", () => {
     expect(limiter.isAllowed("a", 1001)).toBe(true);
   });
 
+  it("can count only failures: isLimited looks without counting, record counts", () => {
+    const limiter = new RateLimiter({ limit: 2, windowMs: 1000 });
+    expect(limiter.isLimited("ip", 0)).toBe(false);
+    expect(limiter.isLimited("ip", 0)).toBe(false);
+    limiter.record("ip", 10);
+    expect(limiter.isLimited("ip", 20)).toBe(false);
+    limiter.record("ip", 30);
+    expect(limiter.isLimited("ip", 40)).toBe(true);
+    expect(limiter.isLimited("other", 40)).toBe(false);
+    expect(limiter.isLimited("ip", 1011)).toBe(false);
+  });
+
   it("forgets idle addresses so the map cannot grow without bound", () => {
     const limiter = new RateLimiter({ limit: 5, windowMs: 1000 });
     for (let index = 0; index < 100; index++) limiter.isAllowed(`ip-${String(index)}`, 0);
