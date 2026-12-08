@@ -9,12 +9,14 @@ import { VideoService } from "../v1/videos/service";
 import { resolveClientIp } from "./client-ip";
 import { checkWorkerCredentials } from "./credentials";
 import { ErrorResponse, InternalModel, TokenResponse, UpdateStatusResponse } from "./model";
+import { LIVE_WORKER_ID } from "./live-sessions";
 import { tokenRateLimiter } from "./rate-limiter";
 import { M2M_TOKEN_TTL_SECONDS, signM2MToken, verifyM2MToken } from "./token";
 
-// Allowed workers and their shared secrets
+// Allowed workers and their shared secrets. Every internal worker uses TRANSCODER_SECRET; each has its own ID.
 const VALID_WORKERS: Readonly<Record<string, string>> = {
   "worker-transcoder": env.TRANSCODER_SECRET,
+  [LIVE_WORKER_ID]: env.TRANSCODER_SECRET,
 };
 
 /**
