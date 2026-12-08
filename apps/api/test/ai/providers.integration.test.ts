@@ -283,9 +283,7 @@ describe("OpenAI-compatible insights", () => {
     expect(requests).toHaveLength(2);
     const repair = requests[1]?.body ?? {};
     expect(repair).toMatchObject({ response_format: { type: "json_object" } });
-    expect(repair.messages).toEqual(
-      expect.arrayContaining([{ role: "assistant", content: '{"short_summary": "A tour."}' }]),
-    );
+    expect(repair.messages).toContainEqual({ role: "assistant", content: '{"short_summary": "A tour."}' });
     expect(lastMessage(repair)).toContain("summary");
     expect(lastMessage(repair)).toMatch(/wrong shape/);
   });
@@ -295,8 +293,8 @@ describe("OpenAI-compatible insights", () => {
 
     const error = await rejectionOf(local().generate(input));
 
-    expect(error).toBeInstanceOf(InsightsFormatError);
-    expect(error).toMatchObject({ message: expect.stringMatching(/llama3\.1.*invalid.*twice.*not JSON/s) });
+    if (!(error instanceof InsightsFormatError)) throw new Error("expected an InsightsFormatError");
+    expect(error.message).toMatch(/llama3\.1.*invalid.*twice.*not JSON/s);
     expect(fake.requestsTo("/v1/chat/completions")).toHaveLength(2);
   });
 
