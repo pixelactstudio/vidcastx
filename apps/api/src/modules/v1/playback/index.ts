@@ -1,9 +1,8 @@
+import type { ObjectInfo } from "@vidcastx/storage";
 import { env } from "@server/env";
 import { resolveClientIp } from "@server/modules/internal/client-ip";
 import { operation } from "@server/openapi/operation";
 import { Elysia, t } from "elysia";
-
-import type { ObjectInfo } from "@vidcastx/storage";
 
 import type { Playable, ServableSegment } from "./service";
 import { viewRateLimiter } from "./rate-limit";
@@ -357,6 +356,8 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
     async function getSegment({ params, query, request }) {
       const access = await PlaybackService.authorizeSegment(segmentRequest(params, query));
       if (!access.ok) return errorResponse(access.code, access.error);
+      // Elysia answers HEAD with the GET route: send the headers without reading the file.
+      if (request.method === "HEAD") return segmentHead(access.segment);
       return serveSegment(access.segment, request.headers.get("range"));
     },
     {
@@ -366,20 +367,6 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
           "With `PLAYBACK_DELIVERY=cdn`, rendition playlists point at these URLs on the CDN, and the CDN fetches them here: public segments are cached for a year (`immutable`), signed ones only behind the edge's token check (`?token=`, or Bunny's `token`, `expires` and `token_path`). Supports `Range` and `HEAD`.",
         responses: SEGMENT_RESPONSES,
       }),
-      params: SegmentParams,
-      query: SegmentQuery,
-    },
-  )
-  .head(
-    "/:playbackId/segments/:access/:version/:file",
-    async function headSegment({ params, query }) {
-      const access = await PlaybackService.authorizeSegment(segmentRequest(params, query));
-      if (!access.ok) return errorResponse(access.code, access.error);
-      return segmentHead(access.segment);
-    },
-    {
-      // The GET's twin for CDNs that check a file before fetching it; documented with the GET.
-      detail: { hide: true },
       params: SegmentParams,
       query: SegmentQuery,
     },
