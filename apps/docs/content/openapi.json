@@ -459,7 +459,7 @@
           "Videos"
         ],
         "summary": "Create a video",
-        "description": "Creates a draft video and sends `video.created`. Upload the file with the multipart routes to start processing.",
+        "description": "Creates a draft video and sends `video.created`. With `filename`, upload the file with the multipart routes to start processing. With `input.url` instead, the API fetches the file: the video stays `draft` while fetching, then is queued like an upload, or becomes `failed` with `failureReason` \"Could not fetch the source URL\" and sends `video.failed`.",
         "security": [
           {
             "apiKey": []
@@ -474,19 +474,31 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": [
-                  "filename",
-                  "contentType"
-                ],
                 "properties": {
                   "filename": {
                     "minLength": 1,
                     "maxLength": 255,
+                    "description": "Name of the file you will upload; omit it when you send `input`",
                     "type": "string"
                   },
                   "contentType": {
                     "pattern": "^video/",
                     "type": "string"
+                  },
+                  "input": {
+                    "description": "Fetch the file from a URL instead of uploading it; omit `filename` and `contentType`",
+                    "type": "object",
+                    "required": [
+                      "url"
+                    ],
+                    "properties": {
+                      "url": {
+                        "minLength": 1,
+                        "maxLength": 2048,
+                        "description": "Public http(s) URL of the video file",
+                        "type": "string"
+                      }
+                    }
                   },
                   "title": {
                     "minLength": 1,
@@ -537,19 +549,31 @@
             "application/x-www-form-urlencoded": {
               "schema": {
                 "type": "object",
-                "required": [
-                  "filename",
-                  "contentType"
-                ],
                 "properties": {
                   "filename": {
                     "minLength": 1,
                     "maxLength": 255,
+                    "description": "Name of the file you will upload; omit it when you send `input`",
                     "type": "string"
                   },
                   "contentType": {
                     "pattern": "^video/",
                     "type": "string"
+                  },
+                  "input": {
+                    "description": "Fetch the file from a URL instead of uploading it; omit `filename` and `contentType`",
+                    "type": "object",
+                    "required": [
+                      "url"
+                    ],
+                    "properties": {
+                      "url": {
+                        "minLength": 1,
+                        "maxLength": 2048,
+                        "description": "Public http(s) URL of the video file",
+                        "type": "string"
+                      }
+                    }
                   },
                   "title": {
                     "minLength": 1,
@@ -600,19 +624,31 @@
             "multipart/form-data": {
               "schema": {
                 "type": "object",
-                "required": [
-                  "filename",
-                  "contentType"
-                ],
                 "properties": {
                   "filename": {
                     "minLength": 1,
                     "maxLength": 255,
+                    "description": "Name of the file you will upload; omit it when you send `input`",
                     "type": "string"
                   },
                   "contentType": {
                     "pattern": "^video/",
                     "type": "string"
+                  },
+                  "input": {
+                    "description": "Fetch the file from a URL instead of uploading it; omit `filename` and `contentType`",
+                    "type": "object",
+                    "required": [
+                      "url"
+                    ],
+                    "properties": {
+                      "url": {
+                        "minLength": 1,
+                        "maxLength": 2048,
+                        "description": "Public http(s) URL of the video file",
+                        "type": "string"
+                      }
+                    }
                   },
                   "title": {
                     "minLength": 1,

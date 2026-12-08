@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { CompletedPart } from "@aws-sdk/client-s3";
 import {
@@ -226,12 +227,13 @@ export async function downloadToPath(key: string, localPath: string) {
 }
 
 /**
- * Uploads a local file stream to S3 using multipart upload if necessary.
+ * Uploads a stream (a local file, or a body of unknown length) to S3 using
+ * multipart upload if necessary. Only a few parts are held in memory at once.
  * @param key - The S3 key (destination path).
- * @param fileStream - The read stream of the local file.
+ * @param fileStream - The readable stream to store.
  * @param contentType - Optional MIME type.
  */
-export async function uploadFile(key: string, fileStream: fs.ReadStream, contentType?: string) {
+export async function uploadFile(key: string, fileStream: Readable, contentType?: string) {
   const upload = new Upload({
     client: s3Client,
     params: {

@@ -1,3 +1,4 @@
+import type { Readable } from "node:stream";
 import type { ObjectInfo, ObjectStreamResult } from "@vidcastx/storage";
 
 import {
@@ -15,6 +16,7 @@ import {
   objectExists,
   putObject,
   signMultipartPart,
+  uploadFile,
 } from "@vidcastx/storage";
 
 export interface UploadedPart {
@@ -44,6 +46,8 @@ export interface ObjectStorage {
   stat: (key: string) => Promise<ObjectInfo | null>;
   /** Store a small object (captions). */
   writeObject: (key: string, body: string | Uint8Array, contentType: string) => Promise<void>;
+  /** Stream a body of unknown length into an object (a fetched source file); rejects if the stream errors. */
+  writeStream: (key: string, body: Readable, contentType: string) => Promise<void>;
   initMultipartUpload: (key: string, contentType: string) => Promise<string>;
   signMultipartPart: (key: string, uploadId: string, partNumber: number) => Promise<string>;
   completeMultipartUpload: (
@@ -66,6 +70,9 @@ export const s3ObjectStorage: ObjectStorage = {
   readStream: getObjectStream,
   stat: headObject,
   writeObject: putObject,
+  async writeStream(key, body, contentType) {
+    await uploadFile(key, body, contentType);
+  },
   initMultipartUpload,
   signMultipartPart,
   async completeMultipartUpload(key, uploadId, parts) {

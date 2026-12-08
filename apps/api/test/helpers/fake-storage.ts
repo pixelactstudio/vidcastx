@@ -1,3 +1,5 @@
+import type { Readable } from "node:stream";
+import { buffer } from "node:stream/consumers";
 import type { ObjectStorage, UploadedPart } from "@server/lib/object-storage";
 import type { ObjectInfo, ObjectStreamResult } from "@vidcastx/storage";
 
@@ -108,6 +110,10 @@ export class FakeObjectStorage implements ObjectStorage {
     else this.putBytes(key, body);
     this.contentTypes.set(key, contentType);
     return Promise.resolve();
+  }
+
+  async writeStream(key: string, body: Readable, contentType: string): Promise<void> {
+    await this.writeObject(key, new Uint8Array(await buffer(body)), contentType);
   }
 
   initMultipartUpload(key: string): Promise<string> {

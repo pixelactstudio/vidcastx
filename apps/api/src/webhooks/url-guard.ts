@@ -61,6 +61,8 @@ const resolveWithDns: ResolveHost = async (hostname) =>
 interface GuardOptions {
   allowPrivate: boolean;
   resolve?: ResolveHost;
+  /** Which addresses count as private; `isPrivateAddress` unless a test needs a local server to pass. */
+  isPrivate?: (ip: string) => boolean;
 }
 
 /**
@@ -69,7 +71,7 @@ interface GuardOptions {
  */
 export async function resolveWebhookTarget(
   raw: string,
-  { allowPrivate, resolve = resolveWithDns }: GuardOptions,
+  { allowPrivate, resolve = resolveWithDns, isPrivate = isPrivateAddress }: GuardOptions,
 ): Promise<WebhookTarget> {
   if (!URL.canParse(raw)) return { ok: false, error: "URL is not valid" };
   const url = new URL(raw);
@@ -93,7 +95,7 @@ export async function resolveWebhookTarget(
     }
   }
   if (addresses.length === 0) return { ok: false, error: "URL host could not be resolved" };
-  if (addresses.some((address) => isPrivateAddress(address))) {
+  if (addresses.some((address) => isPrivate(address))) {
     return { ok: false, error: "URL must not point to a private, loopback or link-local address" };
   }
   return { ok: true, addresses: isLiteral ? [] : addresses };
