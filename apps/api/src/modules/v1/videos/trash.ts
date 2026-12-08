@@ -1,4 +1,5 @@
 import { objectStorage } from "@server/lib/object-storage";
+import { invalidatePlayable } from "@server/modules/v1/playback/cache";
 
 import { and, eq, isNotNull, lt } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -43,6 +44,7 @@ export async function deleteVideoPermanently(video: DeletableVideo): Promise<voi
   await Promise.all(prefixes.map(async (prefix) => storage.deletePrefix(prefix)));
   await Promise.all([...keys].map(async (key) => storage.deleteObject(key)));
   await db.delete(videos).where(and(eq(videos.id, video.id), eq(videos.orgId, video.orgId)));
+  await invalidatePlayable(video.playbackId);
 
   await emitVideoDeleted(video);
 }

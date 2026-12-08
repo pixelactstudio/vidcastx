@@ -1,5 +1,5 @@
 // Shared by the k6 scenarios. k6 runs these files in its own JavaScript runtime (a container, see
-// src/load.ts), not in Node: the imports below are k6 modules, and `__ENV` is its environment.
+// src/nightly-load.ts), not in Node: the imports below are k6 modules, and `__ENV` is its environment.
 import http from "k6/http";
 
 export const API_URL = __ENV.API_URL;

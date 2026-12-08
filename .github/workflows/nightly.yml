@@ -6,8 +6,8 @@
 #   tests     every unit and integration suite, with no affected filter, in shards (Docker, Testcontainers, FFmpeg)
 #   system    every system suite (API, browser, self-host) against the production images
 #   dast      OWASP ZAP against the running stack: the baseline scan on the web app, the API scan driven by the
-#             exported OpenAPI document (apps/system/src/dast.ts)
-#   load      k6 against the running stack: playback and the upload API, with thresholds (apps/system/src/load.ts)
+#             exported OpenAPI document (apps/system/src/nightly-dast.ts)
+#   load      k6 against the running stack: playback and the upload API, with thresholds (apps/system/src/nightly-load.ts)
 #   semgrep   the full Semgrep scan; CI only fails on findings a change introduces (CodeQL stays weekly)
 #   images    builds the three images and writes the build cache the system, DAST and load jobs read
 #   nightly   the result: a table in the summary, and a red run when any job failed
@@ -269,7 +269,7 @@ jobs:
         if: always()
         run: docker image prune --all --force > /dev/null
 
-  # ZAP against a fresh stack. The scans and the pass/fail rule are in apps/system/src/dast.ts.
+  # ZAP against a fresh stack. The scans and the pass/fail rule are in apps/system/src/nightly-dast.ts.
   dast:
     name: DAST (OWASP ZAP)
     needs: [plan, images]
@@ -319,7 +319,7 @@ jobs:
         if: always()
         run: docker image prune --all --force > /dev/null
 
-  # k6 against a fresh stack. The scenarios are in apps/system/load, the driver in apps/system/src/load.ts.
+  # k6 against a fresh stack. The scenarios are in apps/system/load, the driver in apps/system/src/nightly-load.ts.
   load:
     name: Load (k6)
     needs: [plan, images]

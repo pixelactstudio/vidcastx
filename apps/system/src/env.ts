@@ -20,15 +20,15 @@ export const env = createEnv({
     SYSTEM_SKIP_BUILD: z.stringbool().default(false),
     // Leave the API/browser stack running after the suites (to poke at it, or to re-run one file).
     SYSTEM_KEEP_STACK: z.stringbool().default(false),
-    // The nightly's scans and load tests (`src/dast.ts`, `src/load.ts`). The workflow pins the images; locally,
+    // The nightly's scans and load tests (`src/nightly-dast.ts`, `src/nightly-load.ts`). The workflow pins the images; locally,
     // set them to the versions in .github/workflows/nightly.yml.
     ZAP_IMAGE: z.string().min(1).optional(),
     K6_IMAGE: z.string().min(1).optional(),
     LOAD_PLAYBACK_VUS: z.coerce.number().int().min(1).default(20),
     LOAD_UPLOAD_VUS: z.coerce.number().int().min(1).default(5),
-    // Set by GitHub Actions: the Markdown file a job's summary is appended to.
-    GITHUB_STEP_SUMMARY: z.string().min(1).optional(),
     CI: z.stringbool().default(false),
+    // Set by GitHub Actions: the Markdown file a job's summary is appended to (the playback load job and the nightly).
+    GITHUB_STEP_SUMMARY: z.string().min(1).optional(),
   },
   runtimeEnv: process.env,
   emptyStringAsUndefined: true,

@@ -1,146 +1,89 @@
 /**
- * Load tests: k6 against the running system stack (the nightly workflow runs this).
+ * Playback load, before and after a change, on one machine:
  *
- *   K6_IMAGE=grafana/k6:1.8.3 node src/load.ts
+ *   node src/load.ts [base-ref]     # default origin/dev
  *
- * Starts the stack on empty volumes, uploads one clip and waits until it is ready, then runs the scenarios in
- * `load/` one after another, each in a k6 container on the host network:
+ * For the base ref and then this checkout, it builds the production images, starts the system stack
+ * on empty volumes, uploads the test clip as a public video, waits until it is transcoded (and its
+ * AI run is over, so nothing else loads the API), runs `apps/api/scripts/playback-load.ts` against
+ * it and tears the stack down. The load script always comes from this checkout, so both runs
+ * measure the same way. Prints both tables, and adds them to the GitHub job summary in CI.
  *
- * - playback: the metadata, the master playlist, a rendition and its first segments, as a player requests them
- * - upload: the upload API (create, start, sign a part, put it, abort), as an application calls it
- *
- * Each scenario has thresholds; k6 exits non-zero when one is breached, and so does this. The Markdown tables and the
- * raw summaries land in `artifacts/load/` and in the job summary.
+ * Heavy (two image builds, real transcodes, a saturating load): CI runs it
+ * (.github/workflows/playback-load.yml), not a laptop.
  */
-import { chmod, mkdir, readFile, rm } from "node:fs/promises";
+import { appendFile } from "node:fs/promises";
 import path from "node:path";
+import { z } from "zod";
 
-import { ARTIFACTS_DIRECTORY, SYSTEM_ROOT, urls } from "./config.ts";
+import type { Tenant } from "./lib/api-client.ts";
+import { REPO_ROOT, urls } from "./config.ts";
 import { env } from "./env.ts";
 import { newTenant } from "./lib/api-client.ts";
-import { CommandError, run } from "./lib/process.ts";
-import { markdownTable, writeSummary } from "./lib/summary.ts";
-import { startFreshSystemStack } from "./lib/system-stack.ts";
+import { parseJson, waitFor } from "./lib/http.ts";
+import { run } from "./lib/process.ts";
+import { checkOut } from "./previous-release.ts";
+import { Stack } from "./stack.ts";
 
-const SCENARIOS = ["playback", "upload"] as const;
-type Scenario = (typeof SCENARIOS)[number];
+const LOAD_SCRIPT = path.join(REPO_ROOT, "apps/api/scripts/playback-load.ts");
+const LOAD_ARGS = ["--viewers", "50", "--duration", "30", "--segments", "3"];
+const AI_TIMEOUT_MS = 3 * 60_000;
 
-const LOAD_DIRECTORY = path.join(SYSTEM_ROOT, "load");
-const REPORT_DIRECTORY = path.join(ARTIFACTS_DIRECTORY, "load");
+const InsightsSchema = z.object({ status: z.string() });
 
-interface Outcome {
-  scenario: Scenario;
-  exitCode: number;
-}
-
-async function runScenario(image: string, scenario: Scenario, playbackId: string, apiKey: string): Promise<Outcome> {
-  console.warn(`\n▶ k6 ${scenario}`);
-  try {
-    await run(
-      "docker",
-      [
-        "run",
-        "--rm",
-        "--network",
-        "host",
-        "-v",
-        `${LOAD_DIRECTORY}:/load:ro`,
-        "-v",
-        `${REPORT_DIRECTORY}:/reports:rw`,
-        // Only the names: the values come from this process's environment, not the command line.
-        "-e",
-        "API_KEY",
-        "-e",
-        "API_URL",
-        "-e",
-        "PLAYBACK_ID",
-        "-e",
-        "PLAYBACK_VUS",
-        "-e",
-        "UPLOAD_VUS",
-        image,
-        "run",
-        `/load/${scenario}.js`,
-      ],
-      {
-        env: {
-          API_KEY: apiKey,
-          API_URL: urls.api,
-          PLAYBACK_ID: playbackId,
-          PLAYBACK_VUS: String(env.LOAD_PLAYBACK_VUS),
-          UPLOAD_VUS: String(env.LOAD_UPLOAD_VUS),
-        },
-      },
+/** Waits until the video's AI run is no longer queued or running. */
+async function waitForAi(tenant: Tenant, videoId: string): Promise<void> {
+  await waitFor(`AI run of ${videoId} to finish`, AI_TIMEOUT_MS, async () => {
+    const { status } = await parseJson(
+      await tenant.api.request("GET", `/api/v1/videos/${videoId}/insights`),
+      InsightsSchema,
+      "get the insights",
     );
-    return { scenario, exitCode: 0 };
-  } catch (error) {
-    if (!(error instanceof CommandError)) throw error;
-    console.error(`✖ k6 ${scenario}: ${error.message.split("\n")[0] ?? ""}`);
-    return { scenario, exitCode: error.exitCode ?? 1 };
-  }
+    return status === "pending" || status === "processing" ? null : status;
+  });
 }
 
-/** k6 exits with 99 when a threshold was crossed; anything else is a script or setup error. */
-function describe(outcome: Outcome): string {
-  if (outcome.exitCode === 0) return "passed";
-  if (outcome.exitCode === 99) return "**a threshold was breached**";
-  return `**failed** (k6 exit code ${String(outcome.exitCode)})`;
-}
-
-async function readReport(scenario: Scenario): Promise<string> {
-  try {
-    return await readFile(path.join(REPORT_DIRECTORY, `${scenario}.md`), "utf8");
-  } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
-      return `No report for \`${scenario}\`: k6 stopped before it could write one. See the job log.`;
-    }
-    throw error;
-  }
-}
-
-async function summarize(outcomes: Outcome[]): Promise<void> {
-  const reports = await Promise.all(outcomes.map((outcome) => readReport(outcome.scenario)));
-  await writeSummary(
-    [
-      "### Load tests",
-      "",
-      markdownTable(
-        ["Scenario", "Result"],
-        outcomes.map((outcome) => [`\`${outcome.scenario}\``, describe(outcome)]),
-      ),
-      "",
-      ...reports,
-    ].join("\n"),
-  );
-}
-
-async function main(): Promise<number> {
-  const image = env.K6_IMAGE;
-  if (!image) {
-    console.error("K6_IMAGE is not set: name the k6 image to run (see .github/workflows/nightly.yml).");
-    return 2;
-  }
-  await rm(REPORT_DIRECTORY, { recursive: true, force: true });
-  await mkdir(REPORT_DIRECTORY, { recursive: true });
-  // k6 writes its reports as a user of its own.
-  await chmod(REPORT_DIRECTORY, 0o777);
-
-  const stack = await startFreshSystemStack();
-  let failed = true;
+/** Builds and starts `checkout`'s stack, loads one public video and returns the load report. */
+async function measure(label: string, checkout: string, tag: string): Promise<string> {
+  const stack = new Stack({ project: "vidcastx-load", checkout, tag, withOverlay: true });
+  await stack.writeSettings();
+  await stack.build();
+  await stack.destroy();
+  await stack.up();
+  let passed = false;
   try {
     const tenant = await newTenant("load");
-    const video = await tenant.api.uploadReadyVideo({ title: "Load test clip", visibility: "public" });
-    const outcomes: Outcome[] = [];
-    for (const scenario of SCENARIOS) {
-      outcomes.push(await runScenario(image, scenario, video.playbackId, tenant.api.apiKey));
-    }
-    await summarize(outcomes);
-    failed = outcomes.some((outcome) => outcome.exitCode !== 0);
+    const video = await tenant.api.uploadReadyVideo({ title: "Playback load", visibility: "public" });
+    await waitForAi(tenant, video.id);
+    const table = await run(
+      "bun",
+      [LOAD_SCRIPT, "--base-url", urls.api, "--playback-id", video.playbackId, ...LOAD_ARGS],
+      {
+        capture: true,
+      },
+    );
+    passed = true;
+    return `### ${label}\n\n${table.trim()}\n`;
   } finally {
-    if (failed) console.warn(`service logs: ${await stack.saveLogs()}`);
+    if (!passed) console.warn(`service logs: ${await stack.saveLogs(`load-${tag}`)}`);
     await stack.destroy();
   }
-  return failed ? 1 : 0;
 }
 
-process.exitCode = await main();
+async function main(args: string[]): Promise<void> {
+  const baseRef = args[0] ?? "origin/dev";
+  const base = await checkOut(baseRef);
+  let before: string;
+  try {
+    before = await measure(`Before (${baseRef})`, base.directory, "load-base");
+  } finally {
+    await base.remove();
+  }
+  const after = await measure("After (this checkout)", REPO_ROOT, "load-head");
+
+  const summary = `## Playback load\n\n${before}\n${after}`;
+  process.stdout.write(`${summary}\n`);
+  if (env.GITHUB_STEP_SUMMARY) await appendFile(env.GITHUB_STEP_SUMMARY, `${summary}\n`);
+}
+
+await main(process.argv.slice(2));

@@ -19,6 +19,19 @@ export async function signInAs(page: Page, credentials: { email: string; passwor
   await expect(page).toHaveURL(/\/library/);
 }
 
+/**
+ * Submits an auth form with `button`, then submits it again while Better-Auth answers "Too many
+ * requests", the way a person would, until `done` passes. Every test signs up and signs in from one
+ * IP, and Better-Auth allows only a few of those per IP every 10 seconds.
+ */
+export async function submitPolitely(page: Page, button: Locator, done: () => Promise<void>): Promise<void> {
+  await button.click();
+  await expect(async () => {
+    if (await page.getByText(/too many requests/i).isVisible()) await button.click();
+    await done();
+  }).toPass({ timeout: 90_000, intervals: [2000, 5000, 10_000] });
+}
+
 /** Waits until the AI run of a video has completed (chapters and transcript exist). */
 export async function waitForAi(tenant: Tenant, videoId: string): Promise<void> {
   await waitFor("the AI run to complete", 120_000, async () => {

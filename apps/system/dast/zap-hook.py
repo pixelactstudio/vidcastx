@@ -1,4 +1,4 @@
-"""ZAP hook for the nightly API scan (apps/system/src/dast.ts passes it with --hook).
+"""ZAP hook for the nightly API scan (apps/system/src/nightly-dast.ts passes it with --hook).
 
 Makes ZAP send the nightly's API key as `Authorization: Bearer <key>` with every request, so the scan reaches the
 operations behind authentication. The key comes from the ZAP_API_KEY environment variable of the container.

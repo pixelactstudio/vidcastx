@@ -1,7 +1,7 @@
 /**
  * Dynamic security scans: OWASP ZAP against the running system stack (the nightly workflow runs this).
  *
- *   ZAP_IMAGE=ghcr.io/zaproxy/zaproxy:2.17.0 node src/dast.ts
+ *   ZAP_IMAGE=ghcr.io/zaproxy/zaproxy:2.17.0 node src/nightly-dast.ts
  *
  * Starts the stack on empty volumes, exports the API's OpenAPI document from the current code, then runs:
  *

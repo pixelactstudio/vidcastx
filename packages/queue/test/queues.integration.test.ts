@@ -1,7 +1,14 @@
 import type { TranscodeJobData } from "@vidcastx/queue/types";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 
-import { transcodeQueue, UnrecoverableError, videoAiQueue, webhookDeliveryQueue, Worker } from "@vidcastx/queue";
+import {
+  transcodeQueue,
+  UnrecoverableError,
+  videoAiQueue,
+  videoIngestQueue,
+  webhookDeliveryQueue,
+  Worker,
+} from "@vidcastx/queue";
 import { QUEUES } from "@vidcastx/queue/types";
 import { redis } from "@vidcastx/redis";
 
@@ -24,7 +31,12 @@ afterEach(async () => {
 });
 
 afterAll(async () => {
-  await Promise.all([transcodeQueue.close(), videoAiQueue.close(), webhookDeliveryQueue.close()]);
+  await Promise.all([
+    transcodeQueue.close(),
+    videoAiQueue.close(),
+    webhookDeliveryQueue.close(),
+    videoIngestQueue.close(),
+  ]);
   redis.disconnect();
 });
 
@@ -34,10 +46,12 @@ describe("queue names", () => {
       VIDEO_TRANSCODE: "video-transcode",
       VIDEO_AI: "video-ai",
       WEBHOOK_DELIVERY: "webhook-delivery",
+      VIDEO_INGEST: "video-ingest",
     });
     expect(transcodeQueue.name).toBe("video-transcode");
     expect(videoAiQueue.name).toBe("video-ai");
     expect(webhookDeliveryQueue.name).toBe("webhook-delivery");
+    expect(videoIngestQueue.name).toBe("video-ingest");
   });
 });
 
