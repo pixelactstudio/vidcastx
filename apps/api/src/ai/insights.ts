@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { Chapter, TranscriptSegment, VideoInsights } from "./types";
+import type { Chapter, InsightsInput, TranscriptSegment, VideoInsights } from "./types";
 
 /** The model's reply did not match the requested JSON shape. */
 export class InsightsFormatError extends Error {
@@ -105,4 +105,29 @@ export function formatTranscriptForPrompt(segments: TranscriptSegment[]): string
     .filter((s) => s.text.trim())
     .map((s) => `[${timestamp(s.start)}] ${s.text.trim()}`)
     .join("\n");
+}
+
+/** Instructions for any model that writes chapters and a summary. */
+export const INSIGHTS_SYSTEM_PROMPT = [
+  "You write chapters and a summary for a video from its timestamped transcript.",
+  "Chapters mark where the topic changes: usually one every few minutes, fewer for short videos, never more than one per 30 seconds.",
+  "Each chapter's start_seconds is the time of the transcript line where it begins; the first chapter starts at 0.",
+  "Titles are short (2 to 6 words) and specific. Summaries describe what the video covers, in the language of the transcript.",
+  "Use only what the transcript says.",
+].join("\n");
+
+function durationLabel(seconds: number): string {
+  return `${String(Math.floor(seconds / 60))} min ${String(Math.round(seconds % 60))} s`;
+}
+
+/** The user message: title, duration and the timestamped transcript. */
+export function insightsUserPrompt({ title, durationSeconds, segments }: InsightsInput): string {
+  return [
+    `Title: ${title}`,
+    `Duration: ${durationLabel(durationSeconds)} (${String(Math.round(durationSeconds))} seconds)`,
+    "",
+    "<transcript>",
+    formatTranscriptForPrompt(segments),
+    "</transcript>",
+  ].join("\n");
 }
