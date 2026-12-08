@@ -47,6 +47,17 @@ function claude() {
   return createClaudeInsights(config);
 }
 
+function local() {
+  const config = fake.config({ llm: "openai-compatible" }).llm;
+  if (config?.provider !== "openai-compatible") throw new Error("openai-compatible llm config missing");
+  return createOpenAiInsights(config);
+}
+
+function lastMessage(body: Record<string, unknown>): string {
+  const messages = Array.isArray(body.messages) ? body.messages : [];
+  return JSON.stringify(messages.at(-1));
+}
+
 describe("OpenAI-compatible transcription", () => {
   it("uploads the audio for timestamped segments and returns them", async () => {
     fake.segments = [
@@ -232,17 +243,6 @@ describe("OpenAI-compatible insights", () => {
     ],
   };
 
-  function local() {
-    const config = fake.config({ llm: "openai-compatible" }).llm;
-    if (config?.provider !== "openai-compatible") throw new Error("openai-compatible llm config missing");
-    return createOpenAiInsights(config);
-  }
-
-  function lastMessage(body: Record<string, unknown>): string {
-    const messages = Array.isArray(body.messages) ? body.messages : [];
-    return JSON.stringify(messages.at(-1));
-  }
-
   it("asks for a JSON object that follows the schema and returns valid insights", async () => {
     fake.chatReplies = [JSON.stringify(validReply)];
 
@@ -293,7 +293,7 @@ describe("OpenAI-compatible insights", () => {
 
     const error = await rejectionOf(local().generate(input));
 
-    if (!(error instanceof InsightsFormatError)) throw new Error("expected an InsightsFormatError");
+    if (!(error instanceof InsightsFormatError)) throw new TypeError("expected an InsightsFormatError");
     expect(error.message).toMatch(/llama3\.1.*invalid.*twice.*not JSON/s);
     expect(fake.requestsTo("/v1/chat/completions")).toHaveLength(2);
   });
