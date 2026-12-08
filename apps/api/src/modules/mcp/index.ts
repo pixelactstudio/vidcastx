@@ -24,10 +24,7 @@ const REFUSALS: Record<Refusal, { status: 400 | 401 | 403; message: string }> = 
 };
 
 function jsonRpcError(status: number, message: string, headers?: Record<string, string>): Response {
-  return new Response(JSON.stringify({ jsonrpc: "2.0", error: { code: SERVER_ERROR, message }, id: null }), {
-    status,
-    headers: { "content-type": "application/json", ...headers },
-  });
+  return Response.json({ jsonrpc: "2.0", error: { code: SERVER_ERROR, message }, id: null }, { status, headers });
 }
 
 function refusal(reason: Refusal): Response {

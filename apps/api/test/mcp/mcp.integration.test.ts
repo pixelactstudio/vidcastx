@@ -57,7 +57,7 @@ afterEach(async () => {
 });
 
 function routeToApp(url: string | URL, init?: RequestInit): Promise<Response> {
-  return app.handle(new Request(url, init));
+  return app.handle(new Request(url.toString(), init));
 }
 
 /** An MCP client connected to /mcp with these request headers. */
@@ -181,9 +181,10 @@ describe("MCP server: connecting", () => {
     const response = await rawPost({}, INITIALIZE);
     expect(response.status).toBe(401);
     expect(response.headers.get("www-authenticate")).toContain("Bearer");
-    expect(await response.json()).toEqual(
-      expect.objectContaining({ jsonrpc: "2.0", error: expect.objectContaining({ code: -32_000 }) }),
-    );
+    const body = z
+      .object({ jsonrpc: z.literal("2.0"), error: z.object({ code: z.number(), message: z.string() }) })
+      .parse(await response.json());
+    expect(body.error.code).toBe(-32_000);
   });
 
   it("refuses an unknown or revoked API key", async () => {
