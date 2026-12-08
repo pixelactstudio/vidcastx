@@ -14,6 +14,7 @@ import {
   NoSuchKey,
   NotFound,
   PutObjectCommand,
+  S3ServiceException,
   UploadPartCommand,
 } from "@aws-sdk/client-s3";
 import { Upload } from "@aws-sdk/lib-storage";
@@ -105,6 +106,90 @@ export async function getObjectBytes(key: string): Promise<Uint8Array | null> {
     return await Body.transformToByteArray();
   } catch (error) {
     if (error instanceof NoSuchKey) return null;
+    throw error;
+  }
+}
+
+/** What a reader needs to know about an object without its bytes. */
+export interface ObjectInfo {
+  /** Total size in bytes. */
+  size: number;
+  contentType: string | undefined;
+  etag: string | undefined;
+  lastModified: Date | undefined;
+}
+
+/** Part or all of an object, as a stream. */
+export interface ObjectStream extends ObjectInfo {
+  body: ReadableStream<Uint8Array>;
+  /** Bytes in `body`: `size` for the whole object, less for a range. */
+  contentLength: number;
+  /** `bytes first-last/size` when a range was served, else `null`. */
+  contentRange: string | null;
+}
+
+export type ObjectStreamResult =
+  | { kind: "found"; object: ObjectStream }
+  | { kind: "missing" }
+  /** The range starts past the end of the object; `size` is the object's real size. */
+  | { kind: "unsatisfiable"; size: number };
+
+/**
+ * Size, type and validators of an object, without downloading it.
+ * @param key - The S3 key (file path).
+ * @returns The object's details, or `null` when it does not exist.
+ */
+export async function headObject(key: string): Promise<ObjectInfo | null> {
+  try {
+    const response = await s3Client.send(new HeadObjectCommand({ Bucket: BUCKET_NAME, Key: key }));
+    return {
+      size: response.ContentLength ?? 0,
+      contentType: response.ContentType,
+      etag: response.ETag,
+      lastModified: response.LastModified,
+    };
+  } catch (error) {
+    if (error instanceof NotFound) return null;
+    throw error;
+  }
+}
+
+function isInvalidRange(error: unknown): boolean {
+  return error instanceof S3ServiceException && error.name === "InvalidRange";
+}
+
+/**
+ * Streams an object, or one byte range of it, without holding it in memory (video segments).
+ * @param key - The S3 key (file path).
+ * @param range - An HTTP `Range` value with one range (`bytes=0-99`, `bytes=100-`, `bytes=-100`).
+ */
+export async function getObjectStream(key: string, range?: string): Promise<ObjectStreamResult> {
+  try {
+    const response = await s3Client.send(new GetObjectCommand({ Bucket: BUCKET_NAME, Key: key, Range: range }));
+    if (!response.Body) return { kind: "missing" };
+    const contentRange = response.ContentRange ?? null;
+    const contentLength = response.ContentLength ?? 0;
+    // `bytes 0-99/1234`: the total is after the slash. Without a range the body is the whole object.
+    const total = contentRange ? Number.parseInt(contentRange.slice(contentRange.lastIndexOf("/") + 1), 10) : Number.NaN;
+    return {
+      kind: "found",
+      object: {
+        // The SDK types its web stream as `ReadableStream<any>`; the identity transform types it as bytes.
+        body: response.Body.transformToWebStream().pipeThrough(new TransformStream<Uint8Array, Uint8Array>()),
+        size: Number.isNaN(total) ? contentLength : total,
+        contentLength,
+        contentRange,
+        contentType: response.ContentType,
+        etag: response.ETag,
+        lastModified: response.LastModified,
+      },
+    };
+  } catch (error) {
+    if (error instanceof NoSuchKey) return { kind: "missing" };
+    if (isInvalidRange(error)) {
+      const info = await headObject(key);
+      return info ? { kind: "unsatisfiable", size: info.size } : { kind: "missing" };
+    }
     throw error;
   }
 }

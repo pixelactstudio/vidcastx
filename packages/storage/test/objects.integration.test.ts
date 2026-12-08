@@ -11,8 +11,10 @@ import {
   getDownloadUrl,
   getFileMetadata,
   getObjectBytes,
+  getObjectStream,
   getObjectText,
   getUploadUrl,
+  headObject,
   objectExists,
   putObject,
   uploadFile,
@@ -79,6 +81,63 @@ describe("small objects", () => {
 
     expect(await objectExists("delete/a.txt")).toBe(false);
     expect(await objectExists("delete/b.txt")).toBe(true);
+  });
+});
+
+async function streamedText(stream: ReadableStream<Uint8Array>): Promise<string> {
+  return new Response(stream).text();
+}
+
+describe("streamed reads", () => {
+  it("streams a whole object with its size, type and validators", async () => {
+    await putObject("segments/whole.ts", "0123456789", "video/mp2t");
+
+    const result = await getObjectStream("segments/whole.ts");
+
+    if (result.kind !== "found") throw new Error(`expected the object, got ${result.kind}`);
+    expect(await streamedText(result.object.body)).toBe("0123456789");
+    expect(result.object.size).toBe(10);
+    expect(result.object.contentLength).toBe(10);
+    expect(result.object.contentRange).toBeNull();
+    expect(result.object.contentType).toBe("video/mp2t");
+    expect(result.object.etag).toMatch(/^".+"$/);
+    expect(result.object.lastModified).toBeInstanceOf(Date);
+  });
+
+  it("streams one byte range", async () => {
+    await putObject("segments/ranged.ts", "0123456789", "video/mp2t");
+
+    const middle = await getObjectStream("segments/ranged.ts", "bytes=2-5");
+    const tail = await getObjectStream("segments/ranged.ts", "bytes=-3");
+
+    if (middle.kind !== "found" || tail.kind !== "found") throw new Error("expected both ranges");
+    expect(await streamedText(middle.object.body)).toBe("2345");
+    expect(middle.object.contentLength).toBe(4);
+    expect(middle.object.contentRange).toBe("bytes 2-5/10");
+    expect(middle.object.size).toBe(10);
+    expect(await streamedText(tail.object.body)).toBe("789");
+    expect(tail.object.contentRange).toBe("bytes 7-9/10");
+  });
+
+  it("reports a range past the end as unsatisfiable, with the real size", async () => {
+    await putObject("segments/short.ts", "0123456789", "video/mp2t");
+
+    expect(await getObjectStream("segments/short.ts", "bytes=50-60")).toEqual({ kind: "unsatisfiable", size: 10 });
+  });
+
+  it("reports a missing object", async () => {
+    expect(await getObjectStream("segments/absent.ts")).toEqual({ kind: "missing" });
+    expect(await headObject("segments/absent.ts")).toBeNull();
+  });
+
+  it("describes an object without its bytes", async () => {
+    await putObject("segments/head.ts", "0123456789", "video/mp2t");
+
+    const info = await headObject("segments/head.ts");
+
+    expect(info?.size).toBe(10);
+    expect(info?.contentType).toBe("video/mp2t");
+    expect(info?.etag).toMatch(/^".+"$/);
   });
 });
 
