@@ -40,7 +40,7 @@ If you prefer not to use Tailwind CSS:
 
 ## Linting & Formatting
 
-This project uses [eslint](https://eslint.org/) and [prettier](https://prettier.io/) for linting and formatting. Eslint is configured using [tanstack/eslint-config](https://tanstack.com/config/latest/docs/eslint). The following scripts are available:
+The repository lints with `vp lint` (Oxlint) and formats with `vp fmt` (Oxfmt), configured in the root `vite.config.ts`. Run them from the repository root:
 
 ```bash
 npm run lint

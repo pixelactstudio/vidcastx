@@ -38,14 +38,15 @@ pnpm check-types          # TypeScript type checking across all workspaces
 ### Linting & Formatting
 
 ```bash
-pnpm lint                 # Lint all packages (ESLint 9 flat config, type-aware)
+pnpm lint                 # Lint the whole repo (vp lint: Oxlint, type-aware)
 pnpm lint:fix             # Auto-fix lint issues
-pnpm format               # Check formatting (Prettier 3)
+pnpm format               # Check formatting (vp fmt: Oxfmt)
 pnpm format:fix           # Auto-fix formatting
 pnpm lint:ws              # Check workspace consistency with sherif
+pnpm knip                 # Unused files, exports and dependencies (knip)
 ```
 
-Config lives in `tooling/eslint-config/`, `tooling/typescript-config/`, `tooling/prettier/`. Before modifying any of those, read `.claude/rules/tooling.md` — several flags are explicitly off for documented reasons (e.g. `exactOptionalPropertyTypes`, `noPropertyAccessFromIndexSignature`).
+Lint, format and the staged-file checks are configured in the root `vite.config.ts` (Vite+), knip in `knip.jsonc`, TypeScript in `tooling/typescript-config/`. Before modifying any of those, read `.claude/rules/tooling.md` — several flags are explicitly off for documented reasons (e.g. `exactOptionalPropertyTypes`, `noPropertyAccessFromIndexSignature`).
 
 ### Database
 
@@ -87,7 +88,7 @@ Self-hosting runs from `docker-compose.prod.yml` configured by `prod.env` (copy 
 - **`packages/storage`** — S3 abstraction layer (presigned URLs, multipart, upload/download, delete).
 - **`packages/redis`** — Shared ioredis client.
 - **`packages/ui`** — Shadcn/Radix component library and the single source of truth for theme tokens.
-- **`tooling/`** — Shared ESLint (flat v9), Prettier 3, TypeScript configs. See `.claude/rules/tooling.md` for the full posture (TS strict flags, wired ESLint plugins, Prettier options, Husky hooks, lint-staged).
+- **`tooling/`** — Shared TypeScript configs. Lint and format live in the root `vite.config.ts`; see `.claude/rules/tooling.md` for the full posture (TS strict flags, lint rules, format options, Vite+ git hooks, knip).
 
 ### API Design (Elysia)
 
@@ -131,7 +132,7 @@ Each app uses `@t3-oss/env-core` for Zod-validated environment variables defined
 
 ## Code Style Guidelines
 
-Canonical style rules live in `.claude/rules/code-style.md` + `typesafety.md` + `error-handling.md`. Lint enforces most automatically (`unused-imports` autofix, type-aware strict rules, prettier on save).
+Canonical style rules live in `.claude/rules/code-style.md` + `typesafety.md` + `error-handling.md`. Lint enforces most automatically (unused-import autofix, type-aware strict rules, `vp fmt` on commit).
 
 Quick reminders:
 
@@ -252,7 +253,7 @@ Commits use the user's configured `user.name` / `user.email`. **Never add a `Co-
 
 Read the relevant rule before acting in that domain:
 
-- `tooling.md` — TS/ESLint/Prettier/Husky posture, which flags are off + why
+- `tooling.md` — TS/Oxlint/Oxfmt/git-hook posture, which flags are off + why
 - `api.md` — Elysia conventions
 - `frontend.md` — TanStack Start (apps/app) conventions, backend-package boundary
 - `features.md` — `apps/app/src/features/<name>/` structure + barrels
@@ -267,4 +268,4 @@ Read the relevant rule before acting in that domain:
 - `pre-change-verification.md` — read before edit, trace callers before refactor
 - `response-hygiene.md` — never expose internal fields via API responses
 - `shadcn.md` — never edit `packages/ui/src/components/**`, fix at use-site
-- `code-style.md` — style reminders (most enforced by ESLint)
+- `code-style.md` — style reminders (most enforced by `vp lint`)

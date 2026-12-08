@@ -42,23 +42,25 @@ Never commit `.env` files, build output, or debug leftovers (`console.log`, `deb
 
 ## Checks
 
-Run these before opening a PR. CI runs the type check, lint, format check and tests, plus a full build, on every PR into `main` or `dev`, so they must pass there too. PRs into `main` also run the [system test](/docs/contributing/testing#system-test).
+Run these before opening a PR. CI runs the type check, lint, format check, knip and tests, plus a full build, on every PR into `main` or `dev`, so they must pass there too. PRs into `main` also run the [system test](/docs/contributing/testing#system-test).
 
 ```bash
 pnpm check-types   # TypeScript, all workspaces
-pnpm lint          # ESLint; zero warnings allowed
-pnpm format        # Prettier check (fix with pnpm format:fix)
+pnpm lint          # vp lint (Oxlint, type-aware); zero warnings allowed
+pnpm format        # vp fmt check (fix with pnpm format:fix)
+pnpm knip          # unused files, exports and dependencies
 pnpm test          # API (bun test), web app and worker (vitest), docs (node --test)
 pnpm lint:ws       # sherif: consistent dependency versions across workspaces
 ```
 
-The git hooks run part of this automatically:
+The git hooks (Vite+, scripts in `.vite-hooks/`) run part of this automatically:
 
-| Hook                          | What it does                                                                                                        |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `pre-commit`                  | Runs ESLint `--fix` and Prettier on staged files. Blocks the commit if schema files are staged without a migration. |
-| `pre-push`                    | Refuses pushes to protected branches and force-pushes, then runs `pnpm check-types` and `pnpm lint`.                |
-| `post-merge`, `post-checkout` | Reinstall dependencies if the lockfile changed, and warn if the database schema changed.                            |
+| Hook                          | What it does                                                                                                                      |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `pre-commit`                  | Runs `vp staged`: `vp lint --fix` and `vp fmt` on staged files. Blocks the commit if schema files are staged without a migration. |
+| `pre-push`                    | Refuses pushes to protected branches and force-pushes, then runs `pnpm check-types` and `pnpm lint`.                              |
+| `post-merge`, `post-checkout` | Reinstall dependencies if the lockfile changed, and warn if the database schema changed.                                          |
+| `pre-rebase`                  | Refuses to rebase `main` or `dev`.                                                                                                |
 
 Don't bypass a hook with `--no-verify`. If a hook fails, fix the cause.
 
