@@ -5,11 +5,11 @@ description: Unit, integration and system tests, and how to run each.
 
 VidcastX has three layers of tests. Each answers a different question, and each runs differently.
 
-| Layer       | Question                                                | Command                 | Needs                                     |
-| ----------- | ------------------------------------------------------- | ----------------------- | ----------------------------------------- |
-| Unit        | Does this pure logic behave?                            | `pnpm test:unit`        | Node                                      |
-| Integration | Does this service work against real Postgres and Redis? | `pnpm test:integration` | Docker                                    |
-| System      | Does a freshly built production stack work end to end?  | `pnpm test:system`      | A running `docker-compose.prod.yml` stack |
+| Layer       | Question                                                | Command                 | Needs  |
+| ----------- | ------------------------------------------------------- | ----------------------- | ------ |
+| Unit        | Does this pure logic behave?                            | `pnpm test:unit`        | Node   |
+| Integration | Does this service work against real Postgres and Redis? | `pnpm test:integration` | Docker |
+| System      | Does a freshly built production stack work end to end?  | `pnpm test:system`      | Docker |
 
 `pnpm test` runs unit and integration tests together and checks each workspace's coverage floor. Neither level reads `.env` or needs `docker compose up`.
 
@@ -61,20 +61,50 @@ cd apps/api && pnpm vitest --project unit   # watch mode
 
 Write the test first, watch it fail, then make it pass. Cover pure logic with unit tests and routes with integration tests against the real services. Fake an external system only when it is irrelevant to what you test: storage for a route that never reads a file, for example.
 
-## System test
+## System tests
 
-`apps/api/system/system.test.ts` drives a running **production** stack from the outside, the way a user and a developer would: sign up, create an API key, upload a generated clip, wait for transcoding, play it, receive signed webhooks, search, trash it and delete it permanently. It is not part of `pnpm test`.
-
-The stack must run with `EMAIL_VERIFICATION_REQUIRED=false` (the test signs up without a mailbox) and `WEBHOOKS_ALLOW_PRIVATE_URLS=true` (its webhook receiver is a private address). Layer the receiver on top of the production compose file:
+`apps/system` (`@vidcastx/system`) drives the whole product, built from the **production** images with `docker-compose.prod.yml`, from the outside: the way a developer calls the API and a person uses the web app. It is not part of `pnpm test`. It needs Docker and nothing else: no `.env`, no `prod.env`, no stack you started yourself.
 
 ```bash
-docker compose -f docker-compose.prod.yml -f apps/api/system/docker-compose.system.yml \
-  -p vidcastx-system --env-file prod.env up -d --build --wait
-pnpm test:system
-docker compose -f docker-compose.prod.yml -f apps/api/system/docker-compose.system.yml \
-  -p vidcastx-system --env-file prod.env down -v
+pnpm test:system                                     # every suite
+pnpm --filter @vidcastx/system test:system:api       # one suite
+pnpm --filter @vidcastx/system test:system:browser
+pnpm --filter @vidcastx/system test:system:selfhost
 ```
 
-Use a throwaway `prod.env` (see [Self-hosting](/docs/self-hosting)). The test generates its clip with FFmpeg in the transcoder image; set `SYSTEM_FFMPEG_BIN` to use a local binary. The other `SYSTEM_*` variables at the top of the file change the addresses it talks to.
+| Suite      | Runner     | What it covers                                                                                                                                                                                                |
+| ---------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `api`      | Vitest     | `api/`: accounts and organizations, upload, transcode and play, signed playback, signed webhooks, AI and search, trash and delete, API keys.                                                                  |
+| `browser`  | Playwright | `browser/`, in Chromium: sign up and sign in, upload with progress, the watch page and the embed on another origin, chapter and transcript seeking, members and invitations, the API keys and webhooks pages. |
+| `selfhost` | Vitest     | `selfhost/`: a fresh install from the shipped compose file on empty volumes, and an upgrade from the previous release with its data kept.                                                                     |
 
-GitHub Actions runs it on every pull request into `main` (`.github/workflows/system-test.yml`) and on demand.
+How a run goes (`apps/system/src/run.ts`):
+
+1. The images are built once, tagged `vidcastx/*:system`.
+2. The API and browser suites share one stack: `docker-compose.prod.yml` plus `apps/system/compose/system.yml`, started on empty volumes. The overlay adds what only tests need: a container of fakes (`apps/system/src/fakes`) that receives webhooks and plays the AI providers with a fixed transcript and chapters, [Mailpit](https://mailpit.axllent.org) to catch emails, and `WEBHOOKS_ALLOW_PRIVATE_URLS=true`. Each test file signs up its own user and organization, so files run in parallel.
+3. The self-host suite starts its own stacks. The fresh install uses the compose file exactly as shipped. The upgrade checks out the previous release in a temporary git worktree, builds and starts its images, uploads a video, then starts the current images on the same volumes and checks that the migrations ran and the video still plays.
+
+The stacks listen on `localhost:14000` (app), `14001` (API) and `19000` (storage), clear of the dev servers. Settings, all optional:
+
+| Variable              | Default                                     | Effect                                                                                                                                        |
+| --------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SYSTEM_PREVIOUS_REF` | the newest tag, else `origin/main`          | The release the upgrade starts from. A ref without `docker-compose.prod.yml` cannot be self-hosted, so the upgrade is skipped with a message. |
+| `SYSTEM_SKIP_BUILD`   | `false`                                     | Reuse the `vidcastx/*:system` images from the last run.                                                                                       |
+| `SYSTEM_KEEP_STACK`   | `false`                                     | Leave the API/browser stack running afterwards.                                                                                               |
+| `SYSTEM_*_PORT`       | `14000`, `14001`, `19000`, `18025`, `18080` | Host ports of the app, API, storage, Mailpit and the fakes (`src/env.ts`).                                                                    |
+
+For a quicker loop on one file, start the stack once and run the runner directly:
+
+```bash
+cd apps/system
+pnpm stack:up                                  # build and start the API/browser stack
+pnpm exec vitest run --project api api/webhooks.system.test.ts
+pnpm exec playwright test browser/watch.spec.ts
+pnpm stack:down
+```
+
+Install Playwright's Chromium once with `pnpm --filter @vidcastx/system exec playwright install chromium` (add `--with-deps` on a fresh Linux machine).
+
+When a suite fails, look in `apps/system/artifacts/`: `logs/` holds every service's log, `playwright/` the traces, screenshots and videos of failed browser tests (`pnpm exec playwright show-trace <trace.zip>`), and `playwright-report/` the HTML report.
+
+GitHub Actions runs every suite on pull requests into `main` and on demand (`.github/workflows/system-test.yml`), and uploads `artifacts/` when one fails.

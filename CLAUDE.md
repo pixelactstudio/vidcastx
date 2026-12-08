@@ -63,7 +63,7 @@ pnpm db:studio            # Open Drizzle Studio
 pnpm test                 # unit + integration with coverage floors (Vitest in every workspace)
 pnpm test:unit            # *.test.ts: pure logic, needs only Node
 pnpm test:integration     # *.integration.test.ts: real Postgres/Redis/MinIO via Testcontainers, needs only Docker
-pnpm test:system          # end-to-end against a running docker-compose.prod.yml stack (see apps/api/system/)
+pnpm test:system          # API, browser and self-host suites against the production images (apps/system), needs only Docker
 ```
 
 ### Local Infrastructure
@@ -83,6 +83,7 @@ Self-hosting runs from `docker-compose.prod.yml` configured by `prod.env` (copy 
 - **`apps/docs`** — Fumadocs documentation site on TanStack Start, port `4002`. Runs fully offline; user-facing and how-it-works docs go here.
 - **`workers/transcoder`** — Node worker that drives the FFmpeg CLI: HLS ABR ladder, poster, hover preview and a speech audio track.
 - **`apps/studio`** — launcher for Drizzle Studio and the `db:*` scripts (no source code).
+- **`apps/system`** — system test suites (Vitest API suite, Playwright browser suite, self-host install and upgrade) against stacks built from the production images; `src/run.ts` drives them.
 - **`packages/database`** — Drizzle ORM schemas and migrations. All schema files are in `src/schema/`.
 - **`packages/auth`** — Better-Auth configuration shared between API and the frontend apps.
 - **`packages/queue`** — BullMQ queues (`video-transcode`, `video-ai`, `webhook-delivery`) and job types shared between the API and the transcoder worker.
