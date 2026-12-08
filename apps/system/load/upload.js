@@ -39,7 +39,7 @@ function call(method, url, kind, body) {
   return http.request(method, url, payload, { headers: apiHeaders(), tags: { kind } });
 }
 
-export default function () {
+export default function upload() {
   const created = call("POST", `${API_URL}/api/v1/videos`, "create", {
     filename: "load.mp4",
     contentType: "video/mp4",

@@ -26,6 +26,8 @@ export class CommandError extends Error {
 export async function run(command: string, args: string[], options: RunOptions = {}): Promise<string> {
   const child = spawn(command, args, {
     cwd: options.cwd,
+    // The child gets this process's environment plus the extras: a copy, not a setting read.
+    // oxlint-disable-next-line no-restricted-properties -- spawn's `env` replaces the environment, so it is rebuilt here
     env: options.env ? { ...process.env, ...options.env } : process.env,
     stdio: ["ignore", options.capture ? "pipe" : "inherit", "pipe"],
   });

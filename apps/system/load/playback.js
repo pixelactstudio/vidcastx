@@ -47,7 +47,7 @@ function pick(list) {
   return list[Math.floor(Math.random() * list.length)];
 }
 
-export default function () {
+export default function playback() {
   const metadataResponse = get(`${API_URL}/api/v1/playback/${PLAYBACK_ID}`, "metadata");
   const metadataOk = check(metadataResponse, { "metadata is 200": (response) => response.status === 200 });
   if (!metadataOk) return;

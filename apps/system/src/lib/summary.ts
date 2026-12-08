@@ -8,8 +8,11 @@ export async function writeSummary(markdown: string): Promise<void> {
   else console.warn(markdown);
 }
 
+function tableRow(cells: string[]): string {
+  return `| ${cells.join(" | ")} |`;
+}
+
 /** A Markdown table from a header row and the rows below it. */
 export function markdownTable(header: string[], rows: string[][]): string {
-  const line = (cells: string[]): string => `| ${cells.join(" | ")} |`;
-  return [line(header), line(header.map(() => "---")), ...rows.map(line)].join("\n");
+  return [tableRow(header), tableRow(header.map(() => "---")), ...rows.map((row) => tableRow(row))].join("\n");
 }
