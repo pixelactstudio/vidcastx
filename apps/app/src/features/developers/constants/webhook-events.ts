@@ -9,6 +9,9 @@ export type WebhookEventType = NonNullable<CreateWebhookBody["events"]>[number];
 
 /** What each event means. A `Record` over the API's event type: a missing or misspelled event fails type-checking. */
 const EVENT_DESCRIPTIONS: Record<WebhookEventType, string> = {
+  "video.created": "A video was created, before its file is uploaded.",
+  "video.updated": "A video's details were changed.",
+  "video.processing": "Processing of an uploaded video started.",
   "video.ready": "A video finished processing and can be played.",
   "video.failed": "Processing a video failed.",
   "video.ai.ready": "Captions, chapters, summary and search index are ready.",
@@ -18,6 +21,9 @@ const EVENT_DESCRIPTIONS: Record<WebhookEventType, string> = {
 
 /** The events an endpoint can subscribe to, in the order the form lists them. */
 export const WEBHOOK_EVENT_TYPES = [
+  "video.created",
+  "video.updated",
+  "video.processing",
   "video.ready",
   "video.failed",
   "video.ai.ready",

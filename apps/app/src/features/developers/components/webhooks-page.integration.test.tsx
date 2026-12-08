@@ -121,6 +121,7 @@ describe("Webhooks page", () => {
     const dialog = await screen.findByRole("dialog", { name: "Add a webhook" });
     await user.type(within(dialog).getByLabelText("Endpoint URL"), "https://api.example.org/vidcastx");
     await user.click(within(dialog).getByRole("switch", { name: "Only send selected events" }));
+    await user.click(within(dialog).getByRole("checkbox", { name: /video\.processing/ }));
     await user.click(within(dialog).getByRole("checkbox", { name: /video\.ready/ }));
     await user.click(within(dialog).getByRole("checkbox", { name: /video\.deleted/ }));
     await user.click(within(dialog).getByRole("button", { name: "Add webhook" }));
@@ -132,7 +133,7 @@ describe("Webhooks page", () => {
         url: "https://api.example.org/vidcastx",
         description: null,
         enabled: true,
-        events: ["video.ready", "video.deleted"],
+        events: ["video.processing", "video.ready", "video.deleted"],
       },
     ]);
 
