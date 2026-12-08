@@ -13,5 +13,3 @@ export const auth = createAuthClient({
     inferAdditionalFields<Auth>(),
   ],
 });
-
-export type AuthSession = Auth["$Infer"]["Session"];
