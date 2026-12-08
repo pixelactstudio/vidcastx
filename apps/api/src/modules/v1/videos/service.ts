@@ -41,17 +41,67 @@ async function folderBelongsToOrg(folderId: string, orgId: string): Promise<bool
   return Boolean(row);
 }
 
+/** What a new video's file comes from: an upload named `filename`, or a URL the API fetches. */
+interface DraftSource {
+  filename?: string;
+  input?: { url: string };
+}
+
+type ResolvedSource = { ok: true; extension: string; defaultTitle: string } | { ok: false; error: string };
+
+/** Extension used for a URL source whose path names no known container (FFmpeg probes the file anyway). */
+const DEFAULT_URL_EXTENSION = "mp4";
+
+/** The last path segment of a URL, decoded when it can be. */
+function lastPathSegment(url: URL): string {
+  const segment = url.pathname.split("/").findLast((part) => part.length > 0) ?? "";
+  try {
+    return decodeURIComponent(segment);
+  } catch (error) {
+    if (error instanceof URIError) return segment;
+    throw error;
+  }
+}
+
+/**
+ * Check a URL source's shape: http(s) and no credentials. Its address is
+ * checked later, by the ingest worker, before every request.
+ */
+function resolveUrlSource(raw: string): ResolvedSource {
+  if (!URL.canParse(raw)) return { ok: false, error: "input.url is not a valid URL" };
+  const url = new URL(raw);
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    return { ok: false, error: "input.url must use http or https" };
+  }
+  if (url.username || url.password) return { ok: false, error: "input.url must not contain credentials" };
+  const segment = lastPathSegment(url);
+  return {
+    ok: true,
+    extension: videoFileExtension(segment) ?? DEFAULT_URL_EXTENSION,
+    defaultTitle: (segment || url.hostname).slice(0, 200),
+  };
+}
+
+function resolveSource(source: DraftSource): ResolvedSource {
+  if (source.input && source.filename) return { ok: false, error: "Send either filename or input, not both" };
+  if (source.input) return resolveUrlSource(source.input.url);
+  if (!source.filename) return { ok: false, error: "Send filename to upload a file, or input.url to fetch one" };
+  const extension = videoFileExtension(source.filename);
+  if (!extension) return { ok: false, error: "Unsupported file type" };
+  return { ok: true, extension, defaultTitle: source.filename };
+}
+
 export const VideoService = {
   /**
-   * Create a draft video and its raw-upload storage key. Fails when the
-   * file type is not an allowed video container or the folder is not in
-   * the caller's organization.
+   * Create a draft video and its raw storage key, for an upload (`filename`)
+   * or a fetch (`input.url`). Fails when the file type is not an allowed
+   * video container, the URL is not http(s), or the folder is not in the
+   * caller's organization.
    */
   async createDraft(
     userId: string | null,
     orgId: string,
-    data: {
-      filename: string;
+    data: DraftSource & {
       title?: string;
       description?: string;
       folderId?: string | null;
@@ -60,8 +110,8 @@ export const VideoService = {
       passthrough?: string | null;
     },
   ) {
-    const extension = videoFileExtension(data.filename);
-    if (!extension) return { ok: false as const, error: "Unsupported file type" };
+    const source = resolveSource(data);
+    if (!source.ok) return { ok: false as const, error: source.error };
     if (data.folderId && !(await folderBelongsToOrg(data.folderId, orgId))) {
       return { ok: false as const, error: "Folder not found" };
     }
@@ -73,11 +123,11 @@ export const VideoService = {
         id: videoId,
         orgId,
         uploaderId: userId,
-        title: data.title ?? data.filename,
+        title: data.title ?? source.defaultTitle,
         description: data.description ?? null,
         visibility: data.visibility ?? "private",
         status: "draft",
-        masterAccessUrl: `raw/${orgId}/${videoId}.${extension}`,
+        masterAccessUrl: `raw/${orgId}/${videoId}.${source.extension}`,
         folderId: data.folderId ?? null,
         externalId: data.externalId ?? null,
         passthrough: data.passthrough ?? null,
