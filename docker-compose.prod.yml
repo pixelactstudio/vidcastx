@@ -129,6 +129,8 @@ services:
       # Stuck-job reaper: re-queue a video idle this long, at most this many times, then fail it
       STALE_JOB_TIMEOUT_MINUTES: ${STALE_JOB_TIMEOUT_MINUTES:-180}
       STALE_JOB_MAX_REQUEUES: ${STALE_JOB_MAX_REQUEUES:-2}
+      # Transcodes one organization may have running at once; workers still cap the total (CONCURRENT_JOBS)
+      MAX_TRANSCODES_PER_ORG: ${MAX_TRANSCODES_PER_ORG:-2}
       # Email (all optional; empty SMTP_HOST means emails are only logged and sign-up needs no verification)
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}

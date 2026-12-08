@@ -1,7 +1,8 @@
 import type { TranscodeJobData } from "@vidcastx/queue/types";
+import { env } from "@server/env";
 import { tryCatch } from "@server/utils/try-catch";
 
-import { and, eq, inArray, isNull } from "@vidcastx/database";
+import { and, count, eq, inArray, isNull } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { videos } from "@vidcastx/database/schema/video-schema";
 import { transcodeQueue } from "@vidcastx/queue";
@@ -15,22 +16,28 @@ export type EnqueueTranscode = (job: TranscodeJobData) => Promise<unknown>;
 const enqueueOnBullMq: EnqueueTranscode = (job) => transcodeQueue.add("process-video", job);
 
 /**
- * Fairness rule: strictly one active transcode per organization. From the
- * queued videos (oldest first) pick the head of each organization's line,
- * skipping organizations that already have a dispatched/processing video.
+ * Fairness rule: each organization may have `maxPerOrg` transcodes active
+ * (dispatched or processing) at once. Organizations fill their free slots in
+ * turns: every organization's oldest queued video goes first, then every
+ * organization's second oldest, and so on. Inside a turn the oldest video goes
+ * first, so one organization with a long line cannot starve the others.
  */
 export function planDispatch<T extends { orgId: string; createdAt: Date }>(
   queued: readonly T[],
-  busyOrgIds: ReadonlySet<string>,
+  runningByOrg: ReadonlyMap<string, number>,
+  maxPerOrg: number,
 ): T[] {
-  const claimed = new Set(busyOrgIds);
-  const plan: T[] = [];
-  for (const video of queued.toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime())) {
-    if (claimed.has(video.orgId)) continue;
-    claimed.add(video.orgId);
-    plan.push(video);
+  const oldestFirst = queued.toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  const turnsTaken = new Map<string, number>();
+  const picks: { video: T; turn: number }[] = [];
+  for (const video of oldestFirst) {
+    const turn = turnsTaken.get(video.orgId) ?? 0;
+    if ((runningByOrg.get(video.orgId) ?? 0) + turn >= maxPerOrg) continue;
+    turnsTaken.set(video.orgId, turn + 1);
+    picks.push({ video, turn });
   }
-  return plan;
+  // The sort is stable, so videos in the same turn stay oldest first.
+  return picks.toSorted((a, b) => a.turn - b.turn).map((pick) => pick.video);
 }
 
 type QueuedVideo = typeof videos.$inferSelect;
@@ -71,18 +78,22 @@ async function dispatchOne(video: QueuedVideo, enqueue: EnqueueTranscode): Promi
 }
 
 /** One dispatch pass (no locking). Exported for tests; production goes through `dispatchFairly`. */
-export async function dispatchQueuedVideos(enqueue: EnqueueTranscode): Promise<void> {
+export async function dispatchQueuedVideos(
+  enqueue: EnqueueTranscode,
+  maxPerOrg: number = env.MAX_TRANSCODES_PER_ORG,
+): Promise<void> {
   const active = await db
-    .select({ orgId: videos.orgId })
+    .select({ orgId: videos.orgId, running: count() })
     .from(videos)
-    .where(inArray(videos.status, ["dispatched", "processing"]));
+    .where(inArray(videos.status, ["dispatched", "processing"]))
+    .groupBy(videos.orgId);
 
   const queued = await db
     .select()
     .from(videos)
     .where(and(eq(videos.status, "queued"), isNull(videos.deletedAt)));
 
-  const plan = planDispatch(queued, new Set(active.map((video) => video.orgId)));
+  const plan = planDispatch(queued, new Map(active.map((row) => [row.orgId, row.running])), maxPerOrg);
   if (plan.length === 0) return;
 
   console.warn(`[Dispatcher] Found ${String(plan.length)} fair jobs to dispatch...`);
@@ -90,9 +101,9 @@ export async function dispatchQueuedVideos(enqueue: EnqueueTranscode): Promise<v
 }
 
 /**
- * Runs every few seconds to safely move videos from the DB into BullMQ
- * ensuring strictly 1 active transcode per organization. A Redis lock keeps
- * multiple API instances from dispatching at once.
+ * Runs every few seconds to safely move videos from the DB into BullMQ,
+ * keeping each organization within MAX_TRANSCODES_PER_ORG active transcodes.
+ * A Redis lock keeps multiple API instances from dispatching at once.
  */
 export async function dispatchFairly(): Promise<void> {
   const acquiredLock = await redis.set(DISPATCHER_LOCK, "locked", "EX", 10, "NX");
