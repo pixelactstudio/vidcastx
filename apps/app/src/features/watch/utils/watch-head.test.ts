@@ -58,4 +58,70 @@ describe("watchHead", () => {
     expect(meta[0]).toEqual({ title: "Video not found · VidcastX" });
     expect(find(meta, "name", "robots")).toBe("noindex");
   });
+
+  describe("link cards", () => {
+    const APP = "https://vidcast.example.com";
+    const card = { appUrl: APP, token: undefined };
+
+    it("adds no card tags without a link", () => {
+      const { meta, links } = watchHead(ready());
+      expect(find(meta, "property", "og:video")).toBeUndefined();
+      expect(find(meta, "name", "twitter:player")).toBeUndefined();
+      expect(links).toEqual([]);
+    });
+
+    it("points to the oEmbed endpoint for the watch page", () => {
+      const { links } = watchHead(ready(), card);
+      expect(links).toEqual([
+        {
+          rel: "alternate",
+          type: "application/json+oembed",
+          href: "https://vidcast.example.com/oembed?url=https%3A%2F%2Fvidcast.example.com%2Fv%2Fpb_abc&format=json",
+          title: "Launch keynote",
+        },
+      ]);
+    });
+
+    it("offers the embed page as an Open Graph video", () => {
+      const { meta } = watchHead(ready(), card);
+      expect(find(meta, "property", "og:video")).toBe("https://vidcast.example.com/embed/pb_abc");
+      expect(find(meta, "property", "og:video:type")).toBe("text/html");
+      expect(find(meta, "property", "og:video:width")).toBe("640");
+      expect(find(meta, "property", "og:video:height")).toBe("360");
+      expect(find(meta, "property", "og:image")).toBe("https://api.example.com/api/v1/playback/pb_abc/thumbnail.jpg");
+    });
+
+    it("turns the Twitter card into a player card", () => {
+      const { meta } = watchHead(ready(), card);
+      expect(find(meta, "name", "twitter:card")).toBe("player");
+      expect(find(meta, "name", "twitter:player")).toBe("https://vidcast.example.com/embed/pb_abc");
+      expect(find(meta, "name", "twitter:player:width")).toBe("640");
+      expect(find(meta, "name", "twitter:player:height")).toBe("360");
+    });
+
+    it("sizes the player to the video's aspect ratio", () => {
+      const { meta } = watchHead(ready({ aspectRatio: "9:16" }), card);
+      expect(find(meta, "property", "og:video:width")).toBe("203");
+      expect(find(meta, "name", "twitter:player:height")).toBe("360");
+    });
+
+    it("tolerates a trailing slash on the app URL", () => {
+      const { meta } = watchHead(ready(), { appUrl: `${APP}/`, token: undefined });
+      expect(find(meta, "property", "og:video")).toBe("https://vidcast.example.com/embed/pb_abc");
+    });
+
+    it("gives no card to a link that carries an access token", () => {
+      const { meta, links } = watchHead(ready(), { appUrl: APP, token: "eyJ.signed.token" });
+      expect(find(meta, "property", "og:video")).toBeUndefined();
+      expect(find(meta, "name", "twitter:player")).toBeUndefined();
+      expect(find(meta, "name", "twitter:card")).toBe("summary_large_image");
+      expect(links).toEqual([]);
+    });
+
+    it("gives no card to an unavailable video", () => {
+      const { meta, links } = watchHead({ ok: false, failure: "needs-token" }, card);
+      expect(find(meta, "property", "og:video")).toBeUndefined();
+      expect(links).toEqual([]);
+    });
+  });
 });

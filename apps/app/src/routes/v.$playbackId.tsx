@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
+import { env } from "#app/env";
 import { loadPlayback, watchHead, WatchPage } from "#app/features/watch";
 import { parseStartTime } from "#app/lib/start-time";
 
@@ -15,7 +16,7 @@ export const Route = createFileRoute("/v/$playbackId")({
   }),
   loaderDeps: ({ search }) => ({ token: search.token }),
   loader: ({ params, deps }) => loadPlayback({ data: { playbackId: params.playbackId, token: deps.token } }),
-  head: ({ loaderData }) => watchHead(loaderData),
+  head: ({ loaderData, match }) => watchHead(loaderData, { appUrl: env.VITE_APP_URL, token: match.search.token }),
   component: WatchRoute,
 });
 
