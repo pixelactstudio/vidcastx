@@ -42,7 +42,7 @@ Never commit `.env` files, build output, or debug leftovers (`console.log`, `deb
 
 ## Checks
 
-Run these before opening a PR. CI runs the type check, lint, format check, knip and tests, plus a full build, on every PR into `main` or `dev`, so they must pass there too. PRs into `main` also run the [system tests](/docs/contributing/testing#system-tests).
+Run these before opening a PR. CI runs the type check, lint, format check, knip and tests, plus a full build, on every PR into `main` or `dev`, so they must pass there too. Every PR also runs the [system tests](/docs/contributing/testing#system-tests) against the production images.
 
 ```bash
 pnpm check-types   # TypeScript, all workspaces
