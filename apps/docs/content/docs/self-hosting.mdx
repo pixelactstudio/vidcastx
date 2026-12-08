@@ -135,10 +135,11 @@ Everything below is set in `prod.env`. Variables marked **required** have no def
 
 ### API behavior
 
-| Variable                      | Default | Notes                                                                                                                                     |
-| ----------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `TRUST_PROXY`                 | `false` | Set `true` only behind a reverse proxy you control. The rate limiter then trusts `X-Forwarded-For`; otherwise it uses the socket address. |
-| `WEBHOOKS_ALLOW_PRIVATE_URLS` | `false` | Allow [webhook](/docs/webhooks) URLs on loopback and private networks. Keep `false` on a public instance: it is the SSRF guard.           |
+| Variable                      | Default | Notes                                                                                                                                                                                          |
+| ----------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TRUST_PROXY`                 | `false` | Set `true` only behind a reverse proxy you control. The rate limiter then trusts `X-Forwarded-For`; otherwise it uses the socket address.                                                      |
+| `WEBHOOKS_ALLOW_PRIVATE_URLS` | `false` | Allow [webhook](/docs/webhooks) URLs on loopback and private networks. Keep `false` on a public instance: it is the SSRF guard.                                                                |
+| `MAX_TRANSCODES_PER_ORG`      | `2`     | Videos one organization may have transcoding at once. Workers still cap the total with `CONCURRENT_JOBS`. See [Transcoding](/docs/architecture/transcoding#how-many-videos-transcode-at-once). |
 
 ### Email (optional)
 
