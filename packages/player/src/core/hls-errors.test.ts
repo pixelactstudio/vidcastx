@@ -23,7 +23,11 @@ describe("fatalErrorAction", () => {
 
 describe("hlsErrorType", () => {
   it("reads the hls.js error type the media element keeps with its error", () => {
-    const error = { code: 2, message: "network", data: { type: "networkError", details: "fragLoadError", fatal: true } };
+    const error = {
+      code: 2,
+      message: "network",
+      data: { type: "networkError", details: "fragLoadError", fatal: true },
+    };
     expect(hlsErrorType(error)).toBe("networkError");
   });
 

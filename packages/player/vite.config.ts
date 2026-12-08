@@ -1,5 +1,4 @@
 import { fileURLToPath } from "node:url";
-
 import { defineConfig } from "vite";
 
 const src = (path: string) => fileURLToPath(new URL(`src/${path}`, import.meta.url));

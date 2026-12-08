@@ -51,41 +51,41 @@ When the token expires, set a new one (the `token` property, or the attribute) a
 
 ## Attributes
 
-| Attribute     | Description                                                                                          |
-| ------------- | ---------------------------------------------------------------------------------------------------- |
-| `playback-id` | The video's playback ID (`pb_…`). Required.                                                          |
-| `api-url`     | Your VidcastX API, such as `https://api.example.com`. Required.                                      |
-| `token`       | The playback token of a signed video.                                                                |
-| `start-time`  | Where to start: seconds (`90`), a clock (`1:30`) or units (`1m30s`).                                 |
-| `autoplay`    | Start playing once loaded. Browsers allow it only together with `muted`, or after an interaction.    |
-| `muted`       | Start muted.                                                                                         |
-| `loop`        | Play again from the start at the end.                                                                |
-| `poster`      | An image URL that replaces the video's poster.                                                       |
+| Attribute     | Description                                                                                       |
+| ------------- | ------------------------------------------------------------------------------------------------- |
+| `playback-id` | The video's playback ID (`pb_…`). Required.                                                       |
+| `api-url`     | Your VidcastX API, such as `https://api.example.com`. Required.                                   |
+| `token`       | The playback token of a signed video.                                                             |
+| `start-time`  | Where to start: seconds (`90`), a clock (`1:30`) or units (`1m30s`).                              |
+| `autoplay`    | Start playing once loaded. Browsers allow it only together with `muted`, or after an interaction. |
+| `muted`       | Start muted.                                                                                      |
+| `loop`        | Play again from the start at the end.                                                             |
+| `poster`      | An image URL that replaces the video's poster.                                                    |
 
 Every attribute has a matching property: `playbackId`, `apiUrl`, `token`, `startTime`, `autoplay`, `muted`, `loop` and `poster`.
 
 ## Control it from JavaScript
 
-| Member                      | Description                                                          |
-| --------------------------- | -------------------------------------------------------------------- |
-| `play()`, `pause()`         | Start and pause playback.                                            |
-| `seekTo(seconds, { play })` | Jump to a time. Starts playing unless `play` is `false`.             |
-| `currentTime`               | The playhead in seconds. Setting it seeks.                           |
-| `duration`, `paused`        | Read-only playback state.                                            |
-| `metadata`                  | The loaded playback metadata, or `null`.                             |
-| `chapters`                  | The chapters in order, each `{ index, startTime, endTime, title }`.  |
-| `reload()`                  | Load the video again.                                                |
+| Member                      | Description                                                         |
+| --------------------------- | ------------------------------------------------------------------- |
+| `play()`, `pause()`         | Start and pause playback.                                           |
+| `seekTo(seconds, { play })` | Jump to a time. Starts playing unless `play` is `false`.            |
+| `currentTime`               | The playhead in seconds. Setting it seeks.                          |
+| `duration`, `paused`        | Read-only playback state.                                           |
+| `metadata`                  | The loaded playback metadata, or `null`.                            |
+| `chapters`                  | The chapters in order, each `{ index, startTime, endTime, title }`. |
+| `reload()`                  | Load the video again.                                               |
 
 ## Events
 
-| Event           | Fired when                                                                                                         |
-| --------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `play`          | Playback starts.                                                                                                   |
-| `pause`         | Playback pauses.                                                                                                   |
-| `ended`         | Playback reaches the end.                                                                                          |
-| `timeupdate`    | The playhead moves. Read `event.currentTime` and `event.duration`, in seconds.                                     |
-| `chapterchange` | Playback enters another chapter. `event.chapter` is the chapter, or `null` before the first one.                   |
-| `error`         | Nothing can be played. `event.code` says why and `event.message` is the text the player shows.                     |
+| Event           | Fired when                                                                                       |
+| --------------- | ------------------------------------------------------------------------------------------------ |
+| `play`          | Playback starts.                                                                                 |
+| `pause`         | Playback pauses.                                                                                 |
+| `ended`         | Playback reaches the end.                                                                        |
+| `timeupdate`    | The playhead moves. Read `event.currentTime` and `event.duration`, in seconds.                   |
+| `chapterchange` | Playback enters another chapter. `event.chapter` is the chapter, or `null` before the first one. |
+| `error`         | Nothing can be played. `event.code` says why and `event.message` is the text the player shows.   |
 
 ```js
 const player = document.querySelector("vidcastx-player");
@@ -153,17 +153,17 @@ Give the element a height to fill a box regardless of the video's ratio.
 
 With the player focused:
 
-| Keys                     | Action                          |
-| ------------------------ | ------------------------------- |
-| Space, `k`               | Play or pause                   |
-| Left, Right, `j`, `l`    | Seek 10 seconds                 |
-| Up, Down                 | Volume                          |
-| `m`                      | Mute                            |
-| `c`                      | Captions on or off              |
-| `f`                      | Fullscreen                      |
-| `i`                      | Picture-in-picture              |
-| `0` to `9`               | Jump to 0 %, 10 %, … 90 %       |
-| `<`, `>`                 | Slower, faster                  |
+| Keys                  | Action                    |
+| --------------------- | ------------------------- |
+| Space, `k`            | Play or pause             |
+| Left, Right, `j`, `l` | Seek 10 seconds           |
+| Up, Down              | Volume                    |
+| `m`                   | Mute                      |
+| `c`                   | Captions on or off        |
+| `f`                   | Fullscreen                |
+| `i`                   | Picture-in-picture        |
+| `0` to `9`            | Jump to 0 %, 10 %, … 90 % |
+| `<`, `>`              | Slower, faster            |
 
 In the **Chapters** menu, the arrow keys, Home and End move between chapters, Enter plays one, and Escape closes the menu.
 

@@ -37,40 +37,40 @@ The CDN file registers the element and exposes the module as the global `Vidcast
 
 ## Attributes
 
-| Attribute     | Description                                                                                       |
-| ------------- | ------------------------------------------------------------------------------------------------- |
-| `playback-id` | The video's playback ID (`pb_…`). Required.                                                       |
-| `api-url`     | Your VidcastX API, such as `https://api.example.com`. Required.                                   |
-| `token`       | The playback token of a signed (private) video, from `POST /api/v1/videos/{id}/playback-token`.   |
-| `start-time`  | Where to start: seconds (`90`), a clock (`1:30`) or units (`1m30s`).                              |
+| Attribute     | Description                                                                                         |
+| ------------- | --------------------------------------------------------------------------------------------------- |
+| `playback-id` | The video's playback ID (`pb_…`). Required.                                                         |
+| `api-url`     | Your VidcastX API, such as `https://api.example.com`. Required.                                     |
+| `token`       | The playback token of a signed (private) video, from `POST /api/v1/videos/{id}/playback-token`.     |
+| `start-time`  | Where to start: seconds (`90`), a clock (`1:30`) or units (`1m30s`).                                |
 | `autoplay`    | Start playing once loaded. Browsers allow it only when `muted` is set too, or after an interaction. |
-| `muted`       | Start muted.                                                                                      |
-| `loop`        | Play again from the start at the end.                                                             |
-| `poster`      | An image URL that replaces the video's poster.                                                    |
+| `muted`       | Start muted.                                                                                        |
+| `loop`        | Play again from the start at the end.                                                               |
+| `poster`      | An image URL that replaces the video's poster.                                                      |
 
 Each attribute has a matching property (`playbackId`, `apiUrl`, `token`, `startTime`, `autoplay`, `muted`, `loop`, `poster`). Changing `playback-id`, `api-url` or `token` loads the video again.
 
 ## Properties and methods
 
-| Member                              | Description                                                             |
-| ----------------------------------- | ----------------------------------------------------------------------- |
-| `play()`, `pause()`                 | Start and pause playback.                                               |
-| `seekTo(seconds, { play })`         | Jump to a time; starts playing unless `play: false`.                    |
-| `currentTime`                       | The playhead in seconds. Setting it seeks.                              |
-| `duration`, `paused`                | Read-only playback state.                                               |
-| `metadata`                          | The loaded playback metadata, or `null`.                                |
-| `chapters`                          | The chapters, in order: `{ index, startTime, endTime, title }`.         |
-| `reload()`                          | Load the video again, for example after its token was renewed.         |
+| Member                      | Description                                                     |
+| --------------------------- | --------------------------------------------------------------- |
+| `play()`, `pause()`         | Start and pause playback.                                       |
+| `seekTo(seconds, { play })` | Jump to a time; starts playing unless `play: false`.            |
+| `currentTime`               | The playhead in seconds. Setting it seeks.                      |
+| `duration`, `paused`        | Read-only playback state.                                       |
+| `metadata`                  | The loaded playback metadata, or `null`.                        |
+| `chapters`                  | The chapters, in order: `{ index, startTime, endTime, title }`. |
+| `reload()`                  | Load the video again, for example after its token was renewed.  |
 
 ## Events
 
-| Event           | Description                                                                                                    |
-| --------------- | -------------------------------------------------------------------------------------------------------------- |
-| `play`          | Playback started.                                                                                              |
-| `pause`         | Playback paused.                                                                                               |
-| `ended`         | Playback reached the end.                                                                                      |
-| `timeupdate`    | The playhead moved. `event.currentTime` and `event.duration` (seconds).                                        |
-| `chapterchange` | Playback entered another chapter. `event.chapter` is the chapter, or `null` before the first one.              |
+| Event           | Description                                                                                                                                                                                   |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `play`          | Playback started.                                                                                                                                                                             |
+| `pause`         | Playback paused.                                                                                                                                                                              |
+| `ended`         | Playback reached the end.                                                                                                                                                                     |
+| `timeupdate`    | The playhead moved. `event.currentTime` and `event.duration` (seconds).                                                                                                                       |
+| `chapterchange` | Playback entered another chapter. `event.chapter` is the chapter, or `null` before the first one.                                                                                             |
 | `error`         | Nothing can be played. `event.code` (`not-found`, `needs-token`, `bad-token`, `not-ready`, `unavailable`, `invalid-attributes`, `playback`) and `event.message`, which the player also shows. |
 
 The events are `VidcastxTimeUpdateEvent`, `VidcastxChapterChangeEvent` and `VidcastxErrorEvent`, all exported.
@@ -79,6 +79,7 @@ The events are `VidcastxTimeUpdateEvent`, `VidcastxChapterChangeEvent` and `Vidc
 
 ```tsx
 import { useRef } from "react";
+
 import { VidcastxPlayer, type VidcastxPlayerHandle } from "@vidcastx/player/react";
 
 export function Watch({ token }: { token?: string }) {
@@ -101,16 +102,16 @@ The component is safe to render on the server: it loads the player code on the c
 
 Set the Video.js skin variables on the element or any ancestor. The chapters menu and the player's messages use them too.
 
-| Variable                  | Changes                                                             |
-| ------------------------- | ------------------------------------------------------------------- |
-| `--media-accent-color`    | Slider fills, highlighted controls and menu items, the current chapter |
-| `--media-accent-text-color` | Text on the accent color                                          |
-| `--media-border-radius`   | The player's corners                                                |
-| `--media-font-family`     | The interface font                                                  |
-| `--media-focus-ring-color` | The keyboard focus ring                                            |
-| `--media-object-fit`      | How the video fills the player (`contain`, `cover`)                 |
-| `--vidcastx-aspect-ratio` | The player's aspect ratio; the video's own ratio by default        |
-| `--vidcastx-background`   | Behind the video and messages; black by default                     |
+| Variable                    | Changes                                                                |
+| --------------------------- | ---------------------------------------------------------------------- |
+| `--media-accent-color`      | Slider fills, highlighted controls and menu items, the current chapter |
+| `--media-accent-text-color` | Text on the accent color                                               |
+| `--media-border-radius`     | The player's corners                                                   |
+| `--media-font-family`       | The interface font                                                     |
+| `--media-focus-ring-color`  | The keyboard focus ring                                                |
+| `--media-object-fit`        | How the video fills the player (`contain`, `cover`)                    |
+| `--vidcastx-aspect-ratio`   | The player's aspect ratio; the video's own ratio by default            |
+| `--vidcastx-background`     | Behind the video and messages; black by default                        |
 
 The player is as wide as its container and as tall as the aspect ratio makes it. Give it a height to fill a box instead.
 

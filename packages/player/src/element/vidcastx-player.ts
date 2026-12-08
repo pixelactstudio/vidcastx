@@ -1,7 +1,6 @@
 import "@videojs/html/video/player";
 import "@videojs/html/video/skin";
 import "@videojs/html/media/hlsjs-video";
-
 import type { HlsJsVideoElement } from "@videojs/html/media/hlsjs-video";
 import type { VideoPlayerElement } from "@videojs/html/video";
 
@@ -406,7 +405,9 @@ export class VidcastxPlayerElement extends HTMLElement {
       this.#tracks.push(player.store.addTextTrack({ kind: "chapters", cues: tracks.chapters }));
     }
     if (tracks.thumbnailsSrc) {
-      this.#tracks.push(player.store.addTextTrack({ kind: "metadata", label: "thumbnails", src: tracks.thumbnailsSrc }));
+      this.#tracks.push(
+        player.store.addTextTrack({ kind: "metadata", label: "thumbnails", src: tracks.thumbnailsSrc }),
+      );
     }
     this.#chapters = tracks.chapters;
     menu.setChapters(tracks.chapters);
