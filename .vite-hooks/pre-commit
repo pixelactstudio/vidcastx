@@ -1,4 +1,4 @@
-# ─── Pre-commit: migration gate + lint/format the staged files ────
+# ─── Pre-commit: migration gate + format the staged files ────
 # Runs under `sh -e` through the Vite+ hook dispatcher (.vite-hooks/_), so POSIX sh only.
 
 echo ""
@@ -27,7 +27,7 @@ if [ -n "$staged" ]; then
 fi
 
 # `vp staged` runs the `staged` tasks in vite.config.ts on the staged files only:
-# `vp lint --fix` + `vp fmt --write` on code, `vp fmt --write` on JSON, CSS, Markdown and YAML.
+# `vp fmt --write`. Lint, type check and tests run in CI on the pull request.
 echo "  • staged checks"
 echo ""
 
