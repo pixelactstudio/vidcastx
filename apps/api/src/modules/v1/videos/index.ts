@@ -7,6 +7,7 @@ import { Elysia } from "elysia";
 
 import { signPlaybackToken } from "../playback/token";
 import { emitVideoEvent } from "./events";
+import { decodeListCursor } from "./list-cursor";
 import {
   AiRerunResponse,
   CreateVideoBody,
@@ -132,12 +133,13 @@ const videoItemController = new Elysia({
     async ({ video, body, principal, status }) => {
       const result = await VideoService.updateMetadata(video.id, principal.orgId, body);
       if (!result.ok) return status(400, { error: result.error });
+      await emitVideoEvent("video.updated", video.id);
       return { status: "updated", videoId: video.id };
     },
     {
       detail: operation("Videos", "Update a video", {
         description:
-          "Change the title, description, visibility, folder, pin state or schedule. Making a video public switches its playback policy to `public`.",
+          "Change the title, description, visibility, folder, pin state, schedule, `externalId` or `passthrough`. Making a video public switches its playback policy to `public`. Sends `video.updated`.",
       }),
       body: UpdateVideoBody,
       response: { 200: SuccessResponse, 400: ErrorResponse, 404: ErrorResponse },
@@ -317,20 +319,31 @@ export const videoController = new Elysia({
   .use(accessControl)
   .guard({ principal: true })
 
-  // List videos (paginated)
+  // List videos (filters; page or cursor paging)
   .get(
     "/",
-    async ({ query, principal }) => {
+    async ({ query, principal, status }) => {
+      const cursor = query.cursor === undefined ? undefined : decodeListCursor(query.cursor);
+      if (cursor === null) return status(400, { error: "Invalid cursor" });
       const page = query.page ?? 1;
       const limit = query.limit ?? 10;
-      const { videos, total } = await VideoService.listByOrg(principal.orgId, page, limit, {
+      const { videos, total, nextCursor } = await VideoService.listByOrg(principal.orgId, {
+        page,
+        limit,
+        cursor,
         trashed: query.trashed ?? false,
+        status: query.status,
+        folderId: query.folderId,
+        externalId: query.externalId,
+        createdAfter: query.createdAfter === undefined ? undefined : new Date(query.createdAfter),
+        createdBefore: query.createdBefore === undefined ? undefined : new Date(query.createdBefore),
       });
-      return { page, limit, total, videos };
+      return { page, limit, total, nextCursor, videos };
     },
     {
       detail: operation("Videos", "List videos", {
-        description: "Newest first. Pass `trashed=true` to list the trash instead.",
+        description:
+          "Newest first. Filter by `status`, `folderId`, `externalId`, `createdAfter` and `createdBefore` (both exclusive). Page with `page`, or pass the previous response's `nextCursor` as `cursor`. Pass `trashed=true` to list the trash instead.",
       }),
       query: ListVideosQuery,
       response: { 200: VideoListResponse, 400: ErrorResponse },
@@ -343,11 +356,13 @@ export const videoController = new Elysia({
     async ({ body, principal, status }) => {
       const result = await VideoService.createDraft(principal.userId, principal.orgId, body);
       if (!result.ok) return status(400, { error: result.error });
+      await emitVideoEvent("video.created", result.video.id);
       return { status: "created", data: result.video };
     },
     {
       detail: operation("Videos", "Create a video", {
-        description: "Creates a draft video. Upload the file with the multipart routes to start processing.",
+        description:
+          "Creates a draft video and sends `video.created`. Upload the file with the multipart routes to start processing.",
       }),
       body: CreateVideoBody,
       response: { 200: CreateVideoResponse, 400: ErrorResponse },

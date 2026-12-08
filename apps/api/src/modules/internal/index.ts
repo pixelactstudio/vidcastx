@@ -108,6 +108,10 @@ export default new Elysia({
       if (body.status === "ready" || body.status === "failed") {
         await emitVideoEvent(`video.${body.status}`, params.id);
       }
+      // Heartbeats repeat `processing`; only the first report is news.
+      if (body.status === "processing" && result.previous !== "processing") {
+        await emitVideoEvent("video.processing", params.id);
+      }
       if (body.status === "ready") {
         // AI is optional: a failure to plan it never fails the transcoder's report.
         const [, error] = await tryCatch(scheduleVideoAi(params.id));

@@ -1,7 +1,7 @@
 import { createSelectSchema } from "drizzle-typebox";
 import { t } from "elysia";
 
-import { videos } from "@vidcastx/database/schema/video-schema";
+import { videos, videoStatusEnum } from "@vidcastx/database/schema/video-schema";
 
 /**
  * Schemas derived from Drizzle table using drizzle-typebox
@@ -17,6 +17,8 @@ export const VideoResponse = t.Composite([
     "id",
     "title",
     "description",
+    "externalId",
+    "passthrough",
     "folderId",
     "visibility",
     "pinned",
@@ -42,6 +44,16 @@ export const VideoResponse = t.Composite([
   }),
 ]);
 
+const ExternalId = t.String({
+  minLength: 1,
+  maxLength: 128,
+  description: "Your own ID for this video, such as a record ID in your app. Not unique.",
+});
+const Passthrough = t.String({
+  maxLength: 1000,
+  description: "Up to 1,000 characters of your own data, stored and returned untouched.",
+});
+
 // Create draft video — filename and contentType are API-only, not stored in DB
 export const CreateVideoBody = t.Object({
   filename: t.String({ minLength: 1, maxLength: 255 }),
@@ -50,18 +62,37 @@ export const CreateVideoBody = t.Object({
   description: t.Optional(t.String({ maxLength: 5000 })),
   folderId: t.Optional(t.Nullable(t.String({ pattern: "^fld_" }))),
   visibility: t.Optional(t.Union([t.Literal("private"), t.Literal("public")])),
+  externalId: t.Optional(t.Nullable(ExternalId)),
+  passthrough: t.Optional(t.Nullable(Passthrough)),
 });
 
 // Update video metadata
-export const UpdateVideoBody = t.Partial(
-  t.Pick(_videoSelect, ["title", "description", "visibility", "scheduledAt", "folderId", "pinned"]),
-);
+export const UpdateVideoBody = t.Composite([
+  t.Partial(t.Pick(_videoSelect, ["title", "description", "visibility", "scheduledAt", "folderId", "pinned"])),
+  t.Object({
+    externalId: t.Optional(t.Nullable(ExternalId)),
+    passthrough: t.Optional(t.Nullable(Passthrough)),
+  }),
+]);
 
-// List query: pagination, plus `trashed=true` to list the trash instead
+// List query: filters, page or cursor paging, plus `trashed=true` to list the trash instead
 export const ListVideosQuery = t.Object({
   page: t.Optional(t.Numeric({ minimum: 1, default: 1 })),
   limit: t.Optional(t.Numeric({ minimum: 1, maximum: 100, default: 10 })),
+  cursor: t.Optional(
+    t.String({ minLength: 1, description: "`nextCursor` from the previous page. Takes precedence over `page`." }),
+  ),
   trashed: t.Optional(t.BooleanString()),
+  // Not t.UnionEnum: it defaults to its first value, which would filter every list to drafts.
+  status: t.Optional(t.Union(videoStatusEnum.enumValues.map((value) => t.Literal(value)))),
+  folderId: t.Optional(t.String({ pattern: "^fld_" })),
+  externalId: t.Optional(t.String({ minLength: 1, maxLength: 128 })),
+  createdAfter: t.Optional(
+    t.String({ format: "date-time", description: "Only videos created strictly after this time (ISO 8601)." }),
+  ),
+  createdBefore: t.Optional(
+    t.String({ format: "date-time", description: "Only videos created strictly before this time (ISO 8601)." }),
+  ),
 });
 
 // Mint a playback token; TTL defaults to one hour, at most seven days
@@ -118,6 +149,7 @@ export const VideoListResponse = t.Object({
   page: t.Numeric(),
   limit: t.Numeric(),
   total: t.Numeric(),
+  nextCursor: t.Nullable(t.String({ description: "Pass as `cursor` for the next page; null on the last page." })),
   videos: t.Array(VideoResponse),
 });
 

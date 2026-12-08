@@ -70,6 +70,10 @@ export const videos = pgTable(
     }),
     title: text("title").notNull().default("Untitled Video"), // The title of the video
     description: text("description"), // The description of the video
+    /** The caller's own ID for this video (≤128 chars, validated by the API); not unique. */
+    externalId: text("external_id"),
+    /** Opaque caller data (≤1,000 chars, validated by the API), stored and returned untouched. */
+    passthrough: text("passthrough"),
     visibility: visibilityEnum("visibility").default("private").notNull(), // The visibility of the video
     pinned: boolean("pinned").notNull().default(false), // Whether the video is pinned to the top of its folder
     scheduledAt: timestamp("scheduled_at"), // The timestamp when the video is scheduled to be published
@@ -107,6 +111,9 @@ export const videos = pgTable(
     index("video_orgId_idx").on(table.orgId),
     index("video_status_idx").on(table.status),
     index("video_folderId_idx").on(table.folderId),
+    index("video_orgId_externalId_idx").on(table.orgId, table.externalId),
+    // Keyset pagination of the library: newest first, id breaks ties.
+    index("video_orgId_createdAt_id_idx").on(table.orgId, table.createdAt.desc(), table.id.desc()),
     index("video_pinned_idx")
       .on(table.orgId, table.pinned)
       .where(sql`${table.pinned} = true`),

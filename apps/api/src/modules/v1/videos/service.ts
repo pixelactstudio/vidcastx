@@ -1,18 +1,32 @@
 import { objectStorage } from "@server/lib/object-storage";
 
-import { and, desc, eq, inArray, isNotNull, isNull, sql } from "@vidcastx/database";
+import { and, desc, eq, gt, isNotNull, isNull, lt, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { folders } from "@vidcastx/database/schema/folder-schema";
 import { assets, videos } from "@vidcastx/database/schema/video-schema";
 import { generateId } from "@vidcastx/database/utils/id";
 
+import type { ListCursor } from "./list-cursor";
 import { videoFileExtension } from "./file-extension";
+import { encodeListCursor } from "./list-cursor";
 import { presentVideo, UPLOAD_ABORTED_REASON } from "./presenter";
 
 type Video = typeof videos.$inferSelect;
 
+export interface ListVideosOptions {
+  page: number;
+  limit: number;
+  trashed: boolean;
+  cursor?: ListCursor;
+  status?: Video["status"];
+  folderId?: string;
+  externalId?: string;
+  createdAfter?: Date;
+  createdBefore?: Date;
+}
+
 /** States in which a transcoder is entitled to report on a video. */
-const WORKER_ACTIVE_STATUSES: Video["status"][] = ["dispatched", "processing"];
+const WORKER_ACTIVE_STATUSES = new Set<Video["status"]>(["dispatched", "processing"]);
 
 function notDraft() {
   return { ok: false as const, code: 409 as const, error: "Upload already completed or video not in draft" };
@@ -42,6 +56,8 @@ export const VideoService = {
       description?: string;
       folderId?: string | null;
       visibility?: "private" | "public";
+      externalId?: string | null;
+      passthrough?: string | null;
     },
   ) {
     const extension = videoFileExtension(data.filename);
@@ -63,6 +79,8 @@ export const VideoService = {
         status: "draft",
         masterAccessUrl: `raw/${orgId}/${videoId}.${extension}`,
         folderId: data.folderId ?? null,
+        externalId: data.externalId ?? null,
+        passthrough: data.passthrough ?? null,
       })
       .returning();
     if (!video) throw new Error(`Insert of video ${videoId} returned no row`);
@@ -71,21 +89,34 @@ export const VideoService = {
   },
 
   /**
-   * List videos for an organization, excluding soft-deleted rows.
+   * List an organization's videos, newest first (the trash: most recently
+   * trashed first), with optional filters. Pages either by `page` (offset)
+   * or by `cursor` (keyset on the sort time and id); `nextCursor` is set
+   * whenever more rows follow, whichever was used.
    */
-  async listByOrg(orgId: string, page: number, limit: number, options: { trashed: boolean }) {
-    const offset = (page - 1) * limit;
-    const where = and(
+  async listByOrg(orgId: string, query: ListVideosOptions) {
+    const sortColumn = query.trashed ? videos.deletedAt : videos.createdAt;
+    const filters = and(
       eq(videos.orgId, orgId),
-      options.trashed ? isNotNull(videos.deletedAt) : isNull(videos.deletedAt),
+      query.trashed ? isNotNull(videos.deletedAt) : isNull(videos.deletedAt),
+      query.status ? eq(videos.status, query.status) : undefined,
+      query.folderId ? eq(videos.folderId, query.folderId) : undefined,
+      query.externalId ? eq(videos.externalId, query.externalId) : undefined,
+      query.createdAfter ? gt(videos.createdAt, query.createdAfter) : undefined,
+      query.createdBefore ? lt(videos.createdAt, query.createdBefore) : undefined,
     );
+    const afterCursor = query.cursor
+      ? sql`(${sortColumn}, ${videos.id}) < (${query.cursor.at}::timestamp, ${query.cursor.id})`
+      : undefined;
 
     const [rows, totalRow] = await Promise.all([
       db.query.videos.findMany({
-        where,
-        orderBy: options.trashed ? [desc(videos.deletedAt)] : [desc(videos.createdAt)],
-        limit,
-        offset,
+        where: and(filters, afterCursor),
+        orderBy: [desc(sortColumn), desc(videos.id)],
+        // One extra row tells whether another page follows.
+        limit: query.limit + 1,
+        offset: query.cursor ? 0 : (query.page - 1) * query.limit,
+        extras: { cursorAt: sql<string>`${sortColumn}::text`.as("cursor_at") },
         with: {
           assets: {
             columns: { type: true, storageKey: true },
@@ -95,12 +126,18 @@ export const VideoService = {
       db
         .select({ count: sql<number>`count(*)::int` })
         .from(videos)
-        .where(where),
+        .where(filters),
     ]);
 
-    const hydrated = await Promise.all(rows.map(async ({ assets: refs, ...video }) => presentVideo(video, refs)));
+    const pageRows = rows.slice(0, query.limit);
+    const last = pageRows.at(-1);
+    const nextCursor = rows.length > query.limit && last ? encodeListCursor({ at: last.cursorAt, id: last.id }) : null;
 
-    return { videos: hydrated, total: totalRow[0]?.count ?? 0 };
+    const hydrated = await Promise.all(
+      pageRows.map(async ({ assets: refs, cursorAt: _cursorAt, ...video }) => presentVideo(video, refs)),
+    );
+
+    return { videos: hydrated, total: totalRow[0]?.count ?? 0, nextCursor };
   },
 
   /**
@@ -169,6 +206,8 @@ export const VideoService = {
       scheduledAt: Date | null;
       folderId: string | null;
       pinned: boolean;
+      externalId: string | null;
+      passthrough: string | null;
     }>,
   ) {
     if (patch.folderId && !(await folderBelongsToOrg(patch.folderId, orgId))) {
@@ -282,6 +321,8 @@ export const VideoService = {
    * (`dispatched` or `processing`) takes it, so a late or duplicate report
    * cannot flip a `ready`, `failed` or re-queued video. The status change and
    * the assets it brings are one transaction: a rejected report writes nothing.
+   * Returns the status the video had before, so callers can tell a transition
+   * from a heartbeat.
    */
   async updateProcessingStatus(
     videoId: string,
@@ -294,7 +335,17 @@ export const VideoService = {
     },
   ) {
     const outcome = await db.transaction(async (tx) => {
-      const updated = await tx
+      // Lock the row so the previous status is exact: `video.processing` fires on the transition only.
+      const [existing] = await tx
+        .select({ status: videos.status })
+        .from(videos)
+        .where(eq(videos.id, videoId))
+        .for("update");
+      if (!existing) return null;
+      if (!WORKER_ACTIVE_STATUSES.has(existing.status)) {
+        return { ok: false as const, current: existing.status };
+      }
+      await tx
         .update(videos)
         .set({
           status,
@@ -302,14 +353,9 @@ export const VideoService = {
           duration: data?.duration,
           resolution: data?.resolution,
         })
-        .where(and(eq(videos.id, videoId), inArray(videos.status, WORKER_ACTIVE_STATUSES)))
-        .returning({ id: videos.id });
-      if (updated.length === 0) {
-        const [existing] = await tx.select({ status: videos.status }).from(videos).where(eq(videos.id, videoId));
-        return existing ? ({ ok: false as const, code: 409 as const, current: existing.status } as const) : null;
-      }
+        .where(eq(videos.id, videoId));
       if (data?.assets) await VideoService.addProcessingAssets(videoId, data.assets, tx);
-      return { ok: true as const };
+      return { ok: true as const, previous: existing.status };
     });
 
     if (!outcome) return { ok: false as const, code: 404 as const, error: "Video not found" };
@@ -319,6 +365,6 @@ export const VideoService = {
     }
 
     console.warn(`[Internal API] Video ${videoId} status updated to ${status}`);
-    return { ok: true as const };
+    return { ok: true as const, previous: outcome.previous };
   },
 };

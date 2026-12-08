@@ -11,48 +11,57 @@ Create, upload, update, trash and delete videos.
 
 `GET` `/api/v1/videos`
 
-Newest first. Pass `trashed=true` to list the trash instead.
+Newest first. Filter by `status`, `folderId`, `externalId`, `createdAfter` and `createdBefore` (both exclusive). Page with `page`, or pass the previous response's `nextCursor` as `cursor`. Pass `trashed=true` to list the trash instead.
 
 **Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
 
 ### Query parameters
 
-| Name      | Type      | Required | Description            |
-| --------- | --------- | -------- | ---------------------- |
-| `page`    | `number`  | no       | min 1. default `1`     |
-| `limit`   | `number`  | no       | 1 to 100. default `10` |
-| `trashed` | `boolean` | no       |                        |
+| Name            | Type                                                                                       | Required | Description            |
+| --------------- | ------------------------------------------------------------------------------------------ | -------- | ---------------------- |
+| `page`          | `number`                                                                                   | no       | min 1. default `1`     |
+| `limit`         | `number`                                                                                   | no       | 1 to 100. default `10` |
+| `cursor`        | `string`                                                                                   | no       |                        |
+| `trashed`       | `boolean`                                                                                  | no       |                        |
+| `status`        | `"draft" \| "uploaded" \| "queued" \| "dispatched" \| "processing" \| "ready" \| "failed"` | no       |                        |
+| `folderId`      | `string`                                                                                   | no       | pattern `^fld_`        |
+| `externalId`    | `string`                                                                                   | no       | max 128 characters     |
+| `createdAfter`  | `string (date-time)`                                                                       | no       |                        |
+| `createdBefore` | `string (date-time)`                                                                       | no       |                        |
 
 ### Response 200
 
-| Field                     | Type                                                                                       |
-| ------------------------- | ------------------------------------------------------------------------------------------ |
-| `page`                    | `number`                                                                                   |
-| `limit`                   | `number`                                                                                   |
-| `total`                   | `number`                                                                                   |
-| `videos`                  | `array<object>`                                                                            |
-| `videos[].id`             | `string`                                                                                   |
-| `videos[].title`          | `string`                                                                                   |
-| `videos[].description`    | `string \| null`                                                                           |
-| `videos[].folderId`       | `string \| null`                                                                           |
-| `videos[].visibility`     | `"public" \| "private"`                                                                    |
-| `videos[].pinned`         | `boolean`                                                                                  |
-| `videos[].status`         | `"draft" \| "uploaded" \| "queued" \| "dispatched" \| "processing" \| "ready" \| "failed"` |
-| `videos[].playbackId`     | `string`                                                                                   |
-| `videos[].playbackPolicy` | `"public" \| "signed"`                                                                     |
-| `videos[].duration`       | `number \| null`                                                                           |
-| `videos[].resolution`     | `string \| null`                                                                           |
-| `videos[].aspectRatio`    | `string \| null`                                                                           |
-| `videos[].views`          | `number`                                                                                   |
-| `videos[].scheduledAt`    | `string (date-time) \| null`                                                               |
-| `videos[].publishedAt`    | `string (date-time) \| null`                                                               |
-| `videos[].createdAt`      | `string (date-time)`                                                                       |
-| `videos[].updatedAt`      | `string (date-time)`                                                                       |
-| `videos[].deletedAt`      | `string (date-time) \| null`                                                               |
-| `videos[].failureReason`  | `string \| null`                                                                           |
-| `videos[].thumbnailUrl`   | `string \| null`                                                                           |
-| `videos[].previewUrl`     | `string \| null`                                                                           |
-| `videos[].playbackUrl`    | `string \| null`                                                                           |
+| Field                     | Type                                                                                       | Description                                                |
+| ------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| `page`                    | `number`                                                                                   |                                                            |
+| `limit`                   | `number`                                                                                   |                                                            |
+| `total`                   | `number`                                                                                   |                                                            |
+| `nextCursor`              | `string \| null`                                                                           | Pass as `cursor` for the next page; null on the last page. |
+| `videos`                  | `array<object>`                                                                            |                                                            |
+| `videos[].id`             | `string`                                                                                   |                                                            |
+| `videos[].title`          | `string`                                                                                   |                                                            |
+| `videos[].description`    | `string \| null`                                                                           |                                                            |
+| `videos[].externalId`     | `string \| null`                                                                           |                                                            |
+| `videos[].passthrough`    | `string \| null`                                                                           |                                                            |
+| `videos[].folderId`       | `string \| null`                                                                           |                                                            |
+| `videos[].visibility`     | `"public" \| "private"`                                                                    |                                                            |
+| `videos[].pinned`         | `boolean`                                                                                  |                                                            |
+| `videos[].status`         | `"draft" \| "uploaded" \| "queued" \| "dispatched" \| "processing" \| "ready" \| "failed"` |                                                            |
+| `videos[].playbackId`     | `string`                                                                                   |                                                            |
+| `videos[].playbackPolicy` | `"public" \| "signed"`                                                                     |                                                            |
+| `videos[].duration`       | `number \| null`                                                                           |                                                            |
+| `videos[].resolution`     | `string \| null`                                                                           |                                                            |
+| `videos[].aspectRatio`    | `string \| null`                                                                           |                                                            |
+| `videos[].views`          | `number`                                                                                   |                                                            |
+| `videos[].scheduledAt`    | `string (date-time) \| null`                                                               |                                                            |
+| `videos[].publishedAt`    | `string (date-time) \| null`                                                               |                                                            |
+| `videos[].createdAt`      | `string (date-time)`                                                                       |                                                            |
+| `videos[].updatedAt`      | `string (date-time)`                                                                       |                                                            |
+| `videos[].deletedAt`      | `string (date-time) \| null`                                                               |                                                            |
+| `videos[].failureReason`  | `string \| null`                                                                           |                                                            |
+| `videos[].thumbnailUrl`   | `string \| null`                                                                           |                                                            |
+| `videos[].previewUrl`     | `string \| null`                                                                           |                                                            |
+| `videos[].playbackUrl`    | `string \| null`                                                                           |                                                            |
 
 ### Errors
 
@@ -71,7 +80,7 @@ curl "$VIDCASTX_URL/api/v1/videos" \
 
 `POST` `/api/v1/videos`
 
-Creates a draft video. Upload the file with the multipart routes to start processing.
+Creates a draft video and sends `video.created`. Upload the file with the multipart routes to start processing.
 
 **Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
 
@@ -79,14 +88,16 @@ Creates a draft video. Upload the file with the multipart routes to start proces
 
 JSON.
 
-| Field         | Type                    | Required | Description         |
-| ------------- | ----------------------- | -------- | ------------------- |
-| `filename`    | `string`                | yes      | max 255 characters  |
-| `contentType` | `string`                | yes      | pattern `^video/`   |
-| `title`       | `string`                | no       | max 200 characters  |
-| `description` | `string`                | no       | max 5000 characters |
-| `folderId`    | `string \| null`        | no       | pattern `^fld_`     |
-| `visibility`  | `"private" \| "public"` | no       |                     |
+| Field         | Type                    | Required | Description                                                                                  |
+| ------------- | ----------------------- | -------- | -------------------------------------------------------------------------------------------- |
+| `filename`    | `string`                | yes      | max 255 characters                                                                           |
+| `contentType` | `string`                | yes      | pattern `^video/`                                                                            |
+| `title`       | `string`                | no       | max 200 characters                                                                           |
+| `description` | `string`                | no       | max 5000 characters                                                                          |
+| `folderId`    | `string \| null`        | no       | pattern `^fld_`                                                                              |
+| `visibility`  | `"private" \| "public"` | no       |                                                                                              |
+| `externalId`  | `string \| null`        | no       | Your own ID for this video, such as a record ID in your app. Not unique.. max 128 characters |
+| `passthrough` | `string \| null`        | no       | Up to 1,000 characters of your own data, stored and returned untouched.. max 1000 characters |
 
 ### Response 200
 
@@ -97,6 +108,8 @@ JSON.
 | `data.id`             | `string`                                                                                   |
 | `data.title`          | `string`                                                                                   |
 | `data.description`    | `string \| null`                                                                           |
+| `data.externalId`     | `string \| null`                                                                           |
+| `data.passthrough`    | `string \| null`                                                                           |
 | `data.folderId`       | `string \| null`                                                                           |
 | `data.visibility`     | `"public" \| "private"`                                                                    |
 | `data.pinned`         | `boolean`                                                                                  |
@@ -151,6 +164,8 @@ curl -X POST "$VIDCASTX_URL/api/v1/videos" \
 | `id`             | `string`                                                                                   |
 | `title`          | `string`                                                                                   |
 | `description`    | `string \| null`                                                                           |
+| `externalId`     | `string \| null`                                                                           |
+| `passthrough`    | `string \| null`                                                                           |
 | `folderId`       | `string \| null`                                                                           |
 | `visibility`     | `"public" \| "private"`                                                                    |
 | `pinned`         | `boolean`                                                                                  |
@@ -188,7 +203,7 @@ curl "$VIDCASTX_URL/api/v1/videos/vid_abc123" \
 
 `PATCH` `/api/v1/videos/{id}`
 
-Change the title, description, visibility, folder, pin state or schedule. Making a video public switches its playback policy to `public`.
+Change the title, description, visibility, folder, pin state, schedule, `externalId` or `passthrough`. Making a video public switches its playback policy to `public`. Sends `video.updated`.
 
 **Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
 
@@ -202,14 +217,16 @@ Change the title, description, visibility, folder, pin state or schedule. Making
 
 JSON.
 
-| Field         | Type                         | Required |
-| ------------- | ---------------------------- | -------- |
-| `title`       | `string`                     | no       |
-| `description` | `string \| null`             | no       |
-| `visibility`  | `"public" \| "private"`      | no       |
-| `scheduledAt` | `string (date-time) \| null` | no       |
-| `folderId`    | `string \| null`             | no       |
-| `pinned`      | `boolean`                    | no       |
+| Field         | Type                         | Required | Description                                                                                  |
+| ------------- | ---------------------------- | -------- | -------------------------------------------------------------------------------------------- |
+| `title`       | `string`                     | no       |                                                                                              |
+| `description` | `string \| null`             | no       |                                                                                              |
+| `visibility`  | `"public" \| "private"`      | no       |                                                                                              |
+| `scheduledAt` | `string (date-time) \| null` | no       |                                                                                              |
+| `folderId`    | `string \| null`             | no       |                                                                                              |
+| `pinned`      | `boolean`                    | no       |                                                                                              |
+| `externalId`  | `string \| null`             | no       | Your own ID for this video, such as a record ID in your app. Not unique.. max 128 characters |
+| `passthrough` | `string \| null`             | no       | Up to 1,000 characters of your own data, stored and returned untouched.. max 1000 characters |
 
 ### Response 200
 
@@ -476,7 +493,7 @@ curl -X POST "$VIDCASTX_URL/api/v1/videos/vid_abc123/restore" \
 
 `DELETE` `/api/v1/videos/{id}/permanent`
 
-Removes the video and every stored file. Cannot be undone. Needs an owner or admin role (API keys qualify).
+Removes the video and every stored file. Cannot be undone. Needs an owner or admin role (API keys qualify); anyone may discard their own draft, an upload they started and never finished.
 
 **Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
 
@@ -541,6 +558,7 @@ JSON.
 Errors are JSON, `{ "error": "message" }`.
 
 - `400` Bad request
+- `409` Conflict
 
 ### Example
 
@@ -581,6 +599,7 @@ curl -X POST "$VIDCASTX_URL/api/v1/videos/vid_abc123/multipart/init" \
 Errors are JSON, `{ "error": "message" }`.
 
 - `400` Bad request
+- `409` Conflict
 
 ### Example
 
@@ -670,6 +689,7 @@ Lists the parts already uploaded, so an interrupted upload can resume.
 Errors are JSON, `{ "error": "message" }`.
 
 - `400` Bad request
+- `409` Conflict
 
 ### Example
 
@@ -710,6 +730,7 @@ JSON.
 Errors are JSON, `{ "error": "message" }`.
 
 - `400` Bad request
+- `409` Conflict
 
 ### Example
 

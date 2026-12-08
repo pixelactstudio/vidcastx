@@ -40,6 +40,8 @@ export async function presentVideo(video: Video, assetRefs: AssetRef[] = []) {
     id: video.id,
     title: video.title,
     description: video.description,
+    externalId: video.externalId,
+    passthrough: video.passthrough,
     folderId: video.folderId,
     visibility: video.visibility,
     pinned: video.pinned,

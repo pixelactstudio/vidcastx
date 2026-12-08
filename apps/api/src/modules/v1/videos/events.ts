@@ -20,7 +20,14 @@ async function bestEffort(label: string, task: Promise<unknown>): Promise<void> 
 
 /** Emit a video event with the video's current public shape. */
 export async function emitVideoEvent(
-  type: "video.ready" | "video.failed" | "video.trashed" | "video.ai.ready",
+  type:
+    | "video.created"
+    | "video.updated"
+    | "video.processing"
+    | "video.ready"
+    | "video.failed"
+    | "video.trashed"
+    | "video.ai.ready",
   videoId: string,
 ): Promise<void> {
   await bestEffort(
