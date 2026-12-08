@@ -65,27 +65,16 @@ jobs:
   test:
     name: Test
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    # API route tests run against real Postgres + Redis; the test preload
-    # creates and migrates a `vidcastx_test` database on this server.
-    services:
-      postgres:
-        image: pgvector/pgvector:pg16
-        env:
-          POSTGRES_USER: admin
-          POSTGRES_PASSWORD: password
-          POSTGRES_DB: vidcastx
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U admin" --health-interval 5s --health-timeout 5s --health-retries 10
-      redis:
-        image: redis:7-alpine
-        ports: ["6380:6379"]
-        options: >-
-          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    timeout-minutes: 20
+    # Unit tests need only Node. Integration tests start their own Postgres
+    # (pgvector), Redis and MinIO with Testcontainers on the runner's Docker,
+    # and render media fixtures with FFmpeg.
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg
+      # Unit and integration tests, with each workspace's coverage floor.
       - run: pnpm test
 
   build:
