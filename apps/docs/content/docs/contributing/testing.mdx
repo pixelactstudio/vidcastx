@@ -82,16 +82,17 @@ pnpm --filter @vidcastx/system test:system:selfhost
 
 How a run goes (`apps/system/src/run.ts`):
 
-1. The images are built once, tagged `vidcastx/*:system`.
+1. The images are built once, tagged `ghcr.io/pixelactstudio/vidcastx-*:system`.
 2. The API and browser suites share one stack: `docker-compose.prod.yml` plus `apps/system/compose/system.yml`, started on empty volumes. The overlay adds what only tests need: a container of fakes (`apps/system/src/fakes`) that receives webhooks and plays the AI providers with a fixed transcript and chapters, [Mailpit](https://mailpit.axllent.org) to catch emails, and `WEBHOOKS_ALLOW_PRIVATE_URLS=true`. Each test file signs up its own user and organization, so files run in parallel.
-3. The self-host suite starts its own stacks. The fresh install uses the compose file exactly as shipped. The upgrade checks out the previous release in a temporary git worktree, builds and starts its images, uploads a video, then starts the current images on the same volumes and checks that the migrations ran and the video still plays.
+3. The self-host suite starts its own stacks. The fresh install uses the compose file exactly as shipped. The upgrade checks out the previous release in a temporary git worktree, starts its images (pulled from the registry when the previous release is a tag that published them, built from the checkout otherwise), uploads a video, then starts the current images on the same volumes and checks that the migrations ran and the video still plays.
 
 The stacks listen on `localhost:14000` (app), `14001` (API) and `19000` (storage), clear of the dev servers. Settings, all optional:
 
 | Variable              | Default                                     | Effect                                                                                                                                        |
 | --------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `SYSTEM_PREVIOUS_REF` | the newest tag, else `origin/main`          | The release the upgrade starts from. A ref without `docker-compose.prod.yml` cannot be self-hosted, so the upgrade is skipped with a message. |
-| `SYSTEM_SKIP_BUILD`   | `false`                                     | Reuse the `vidcastx/*:system` images from the last run.                                                                                       |
+| `SYSTEM_SKIP_BUILD`   | `false`                                     | Reuse the `ghcr.io/pixelactstudio/vidcastx-*:system` images from the last run.                                                                |
+| `SYSTEM_IMAGE_TAG`    | `system`                                    | Tag of the images the stacks run. With `SYSTEM_SKIP_BUILD`, a release's version runs the suites against the images it published.              |
 | `SYSTEM_KEEP_STACK`   | `false`                                     | Leave the API/browser stack running afterwards.                                                                                               |
 | `SYSTEM_*_PORT`       | `14000`, `14001`, `19000`, `18025`, `18080` | Host ports of the app, API, storage, Mailpit and the fakes (`src/env.ts`).                                                                    |
 
