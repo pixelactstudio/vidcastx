@@ -38,6 +38,19 @@ export interface DraftSettings {
 
 /** Title of a draft created without a title or a file name. */
 const UNTITLED_VIDEO = "Untitled video";
+/** Storage keys a transcode job reports when the video is ready. */
+interface ProcessingAssetKeys {
+  thumbnailKey?: string;
+  previewKey?: string;
+  playbackKey?: string;
+  audioKey?: string;
+  storyboardKey?: string;
+}
+
+/** Where every file of a video's storyboard lives (the transcoder writes nothing else there). */
+export function storyboardPrefix(orgId: string, videoId: string): string {
+  return `storyboards/${orgId}/${videoId}/`;
+}
 
 /** States in which a transcoder is entitled to report on a video. */
 const WORKER_ACTIVE_STATUSES = new Set<Video["status"]>(["dispatched", "processing"]);
@@ -236,14 +249,10 @@ export const VideoService = {
   },
 
   /**
-   * Record the thumbnail, preview, playlist and speech track produced by the transcoder.
+   * Record the thumbnail, preview, playlist, speech track and storyboard produced by the transcoder.
    * Idempotent: a retried job overwrites the key instead of adding a row.
    */
-  async addProcessingAssets(
-    videoId: string,
-    items: { thumbnailKey?: string; previewKey?: string; playbackKey?: string; audioKey?: string },
-    executor: Pick<typeof db, "insert"> = db,
-  ) {
+  async addProcessingAssets(videoId: string, items: ProcessingAssetKeys, executor: Pick<typeof db, "insert"> = db) {
     const rows: (typeof assets.$inferInsert)[] = [];
     if (items.thumbnailKey) {
       rows.push({ videoId, type: "thumbnail", storageKey: items.thumbnailKey });
@@ -256,6 +265,9 @@ export const VideoService = {
     }
     if (items.audioKey) {
       rows.push({ videoId, type: "audio", storageKey: items.audioKey });
+    }
+    if (items.storyboardKey) {
+      rows.push({ videoId, type: "storyboard", storageKey: items.storyboardKey });
     }
     if (rows.length === 0) return;
     await executor
@@ -424,7 +436,7 @@ export const VideoService = {
       errorReason?: string;
       duration?: number;
       resolution?: string;
-      assets?: { thumbnailKey?: string; previewKey?: string; playbackKey?: string; audioKey?: string };
+      assets?: ProcessingAssetKeys;
     },
   ) {
     const outcome = await db.transaction(async (tx) => {
@@ -461,5 +473,35 @@ export const VideoService = {
     await invalidatePlayable(outcome.playbackId);
     console.warn(`[Internal API] Video ${videoId} status updated to ${status}`);
     return { ok: true as const, previous: outcome.previous };
+  },
+
+  /**
+   * Record the storyboard a storyboard-only job made for a ready video. The
+   * status is left alone, and only a key inside the video's own storyboard
+   * folder is accepted. A video that is gone (404) or no longer ready (409)
+   * tells the worker its result is no longer wanted. The cached playback
+   * lookup is dropped, so `storyboardUrl` shows on the next request.
+   */
+  async recordStoryboard(videoId: string, storyboardKey: string) {
+    const video = await db.query.videos.findFirst({
+      columns: { id: true, orgId: true, status: true, playbackId: true },
+      where: eq(videos.id, videoId),
+    });
+    if (!video) return { ok: false as const, code: 404 as const, error: "Video not found" };
+    const prefix = storyboardPrefix(video.orgId, video.id);
+    if (!storyboardKey.startsWith(prefix) || storyboardKey.slice(prefix.length).includes("/")) {
+      return {
+        ok: false as const,
+        code: 400 as const,
+        error: "Storyboard key is outside the video's storyboard folder",
+      };
+    }
+    if (video.status !== "ready") {
+      return { ok: false as const, code: 409 as const, error: `Video is ${video.status}, not ready` };
+    }
+    await VideoService.addProcessingAssets(videoId, { storyboardKey });
+    // A cached lookup would hide the new storyboard from players until it expired.
+    await invalidatePlayable(video.playbackId);
+    return { ok: true as const };
   },
 };

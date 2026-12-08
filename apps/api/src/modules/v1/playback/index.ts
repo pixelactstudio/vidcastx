@@ -8,6 +8,7 @@ import { viewRateLimiter } from "./rate-limit";
 import { PlaybackService } from "./service";
 
 const HLS_CONTENT_TYPE = "application/vnd.apple.mpegurl";
+const VTT_CONTENT_TYPE = "text/vtt; charset=utf-8";
 
 const PlaybackParams = t.Object({ playbackId: t.String({ pattern: "^pb_[A-Za-z0-9]+$" }) });
 const RenditionParams = t.Object({ playbackId: t.String({ pattern: "^pb_[A-Za-z0-9]+$" }), rendition: t.String() });
@@ -36,6 +37,9 @@ const PlaybackMetadataResponse = t.Object({
   posterUrl: t.Nullable(t.String({ description: "Poster image URL (carries the token for signed videos)" })),
   previewUrl: t.Nullable(t.String({ description: "Hover preview URL (carries the token for signed videos)" })),
   playbackUrl: t.Nullable(t.String({ description: "HLS master playlist URL (carries the token for signed videos)" })),
+  storyboardUrl: t.Nullable(
+    t.String({ description: "Storyboard WebVTT URL for scrub previews (carries the token for signed videos)" }),
+  ),
   createdAt: t.Date(),
   chapters: t.Optional(t.Array(t.Object({ start: t.Number(), title: t.String() }))),
   captions: t.Optional(t.Array(t.Object({ language: t.String(), label: t.String(), url: t.String() }))),
@@ -220,6 +224,29 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
       }),
       params: PlaybackParams,
       query: PlaybackQuery,
+    },
+  )
+  .get(
+    "/:playbackId/storyboard.vtt",
+    async function getStoryboard({ params, query, set, status }) {
+      const access = await PlaybackService.authorize(params.playbackId, query.token);
+      if (!access.ok) return status(access.code, { error: access.error });
+
+      const body = await PlaybackService.storyboard(access.playable);
+      if (body === null) return status(404, { error: "Storyboard not found" });
+      set.headers["content-type"] = VTT_CONTENT_TYPE;
+      set.headers["cache-control"] = cacheControl(access.playable, "presigned");
+      return body;
+    },
+    {
+      detail: operation("Playback", "Get the storyboard", {
+        auth: "public",
+        description:
+          "WebVTT scrub previews: each cue points at a region of a presigned sprite sheet (`…sheet-0.jpg?…#xywh=x,y,w,h`). Signed videos need `?token=`.",
+      }),
+      params: PlaybackParams,
+      query: PlaybackQuery,
+      response: { 200: t.String(), 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse },
     },
   )
   .get(
