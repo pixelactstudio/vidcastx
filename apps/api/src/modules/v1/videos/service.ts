@@ -178,11 +178,7 @@ export const VideoService = {
    * Record the thumbnail, preview, playlist, speech track and storyboard produced by the transcoder.
    * Idempotent: a retried job overwrites the key instead of adding a row.
    */
-  async addProcessingAssets(
-    videoId: string,
-    items: ProcessingAssetKeys,
-    executor: Pick<typeof db, "insert"> = db,
-  ) {
+  async addProcessingAssets(videoId: string, items: ProcessingAssetKeys, executor: Pick<typeof db, "insert"> = db) {
     const rows: (typeof assets.$inferInsert)[] = [];
     if (items.thumbnailKey) {
       rows.push({ videoId, type: "thumbnail", storageKey: items.thumbnailKey });

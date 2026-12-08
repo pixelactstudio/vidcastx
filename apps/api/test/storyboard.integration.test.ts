@@ -312,10 +312,7 @@ describe("PUT /api/internal/videos/:id/storyboard", () => {
 
     expect(status).toBe(200);
     expect(await storyboardAssetOf(video.id)).toBe(key);
-    const [row] = await db
-      .select({ status: videos.status })
-      .from(videos)
-      .where(eq(videos.id, video.id));
+    const [row] = await db.select({ status: videos.status }).from(videos).where(eq(videos.id, video.id));
     expect(row?.status).toBe("ready");
   });
 
@@ -327,8 +324,8 @@ describe("PUT /api/internal/videos/:id/storyboard", () => {
 
     await api.internal.videos({ id: video.id }).storyboard.put({ storyboardKey: key }, worker());
 
-    const rows = await db.select().from(assets).where(and(eq(assets.videoId, video.id), eq(assets.type, "storyboard")));
-    expect(rows.map((r) => r.storageKey)).toEqual([key]);
+    const rows = await db.select().from(assets).where(eq(assets.videoId, video.id));
+    expect(rows.filter((r) => r.type === "storyboard").map((r) => r.storageKey)).toEqual([key]);
   });
 
   it("answers 409 for a video that is no longer ready, and 404 for one that is gone", async () => {
