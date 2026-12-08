@@ -78,10 +78,7 @@ API_PUBLIC_URL=https://api.video.example.com
 S3_PUBLIC_ENDPOINT=https://media.video.example.com   # proxies to the minio service, port 9000
 ```
 
-<Callout type="warn" title="APP_URL and API_PUBLIC_URL are baked into the web app">
-  The web app image inlines both addresses into its browser bundle at build time. After changing them, rebuild with `up
-  -d --build`, not just `up -d`.
-</Callout>
+The web app image has no address built in: it reads `APP_URL`, `API_PUBLIC_URL` and `DOCS_URL` when the container starts. After changing them, `up -d` recreates the app container and nothing needs rebuilding.
 
 Also set `TRUST_PROXY=true` when you run behind a proxy you control, so the rate limiter reads the client address from `X-Forwarded-For`.
 

@@ -27,9 +27,8 @@ function secret(): string {
 }
 
 /**
- * The settings file (`--env-file`) of a stack: the public addresses every stack shares (they are
- * baked into the app image) and fresh secrets. Mirrors `prod.env.example`; secrets stay in the
- * git-ignored `.stack/` folder.
+ * The settings file (`--env-file`) of a stack: the public addresses every stack shares and fresh secrets.
+ * Mirrors `prod.env.example`; secrets stay in the git-ignored `.stack/` folder.
  */
 function envFileContents(tag: string): string {
   const values: Record<string, string> = {

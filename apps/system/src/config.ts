@@ -14,7 +14,7 @@ export const ARTIFACTS_DIRECTORY = fileURLToPath(new URL("../artifacts/", import
 /** Image tag of the current build. */
 export const CURRENT_TAG = "system";
 
-/** Where a browser (and the tests) reach the stack. Baked into the app image, so every stack uses them. */
+/** Where a browser (and the tests) reach the stack. Every stack uses them: one stack runs at a time. */
 export const urls = {
   app: `http://localhost:${String(env.SYSTEM_APP_PORT)}`,
   api: `http://localhost:${String(env.SYSTEM_API_PORT)}`,
