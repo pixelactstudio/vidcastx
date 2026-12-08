@@ -20,8 +20,10 @@ import { parseStartTime } from "../core/start-time";
 import { chapterIndexAt, playerTracks } from "../core/tracks";
 import { createViewBeacon } from "../core/view-beacon";
 import { browserViewerId } from "../core/viewer-id";
-import { VidcastxChaptersElement } from "./chapters-menu";
+import type { VidcastxChaptersElement } from "./chapters-menu";
+import type { PlayerStore, TextTrackHandle } from "./player-store";
 import { VidcastxChapterChangeEvent, VidcastxErrorEvent, VidcastxTimeUpdateEvent } from "./events";
+import { playerStore } from "./player-store";
 import { adoptStyles, PLAYER_CSS } from "./styles";
 
 const HLS_MIME_TYPE = "application/vnd.apple.mpegurl";
@@ -30,10 +32,6 @@ const HLS_MIME_TYPE = "application/vnd.apple.mpegurl";
 const SOURCE_ATTRIBUTES = new Set(["playback-id", "token", "api-url"]);
 /** Boolean attributes handed to the media element. */
 const MEDIA_FLAGS = ["autoplay", "muted", "loop"] as const;
-
-interface Removable {
-  remove(): void;
-}
 
 function chapterOf(chapters: readonly ChapterCue[], index: number): PlayerChapter | null {
   const cue = chapters[index];
@@ -69,6 +67,7 @@ export class VidcastxPlayerElement extends HTMLElement {
   }
 
   #player: VideoPlayerElement | null = null;
+  #store: PlayerStore | null = null;
   #media: HlsJsVideoElement | null = null;
   #menu: VidcastxChaptersElement | null = null;
   #message: HTMLElement | null = null;
@@ -77,7 +76,7 @@ export class VidcastxPlayerElement extends HTMLElement {
   /** Cancels the metadata request of the current load. */
   #loading: AbortController | null = null;
   #loadQueued = false;
-  #tracks: Removable[] = [];
+  #tracks: TextTrackHandle[] = [];
   #releaseControls: (() => void) | null = null;
 
   #metadata: PlaybackMetadata | null = null;
@@ -291,7 +290,12 @@ export class VidcastxPlayerElement extends HTMLElement {
       { signal },
     );
 
-    const { store } = player;
+    const store = playerStore(player);
+    this.#store = store;
+    if (!store) {
+      console.error("vidcastx-player: <video-player> has no store, so chapters and thumbnails are off");
+      return;
+    }
     const syncMenuVisibility = () => {
       menu.toggleAttribute("data-hidden", !store.controlsVisible && !menu.open);
     };
@@ -316,6 +320,7 @@ export class VidcastxPlayerElement extends HTMLElement {
     if (this.#menu) this.#menu.onOpenChange = null;
     this.replaceChildren();
     this.#player = null;
+    this.#store = null;
     this.#media = null;
     this.#menu = null;
     this.#message = null;
@@ -401,12 +406,13 @@ export class VidcastxPlayerElement extends HTMLElement {
     }
 
     const tracks = playerTracks(metadata);
-    if (tracks.chapters.length > 0) {
-      this.#tracks.push(player.store.addTextTrack({ kind: "chapters", cues: tracks.chapters }));
+    const store = this.#store;
+    if (store && tracks.chapters.length > 0) {
+      this.#tracks.push(store.addTextTrack({ kind: "chapters", cues: tracks.chapters }));
     }
-    if (tracks.thumbnailsSrc) {
+    if (store && tracks.thumbnailsSrc) {
       this.#tracks.push(
-        player.store.addTextTrack({ kind: "metadata", label: "thumbnails", src: tracks.thumbnailsSrc }),
+        store.addTextTrack({ kind: "metadata", label: "thumbnails", src: tracks.thumbnailsSrc }),
       );
     }
     this.#chapters = tracks.chapters;
@@ -471,13 +477,13 @@ export class VidcastxPlayerElement extends HTMLElement {
     const action = fatalErrorAction(hlsErrorType(media.error), this.#attempts);
     if (engine && action === "retry-load") {
       this.#attempts.network += 1;
-      this.#player?.store.dismissError();
+      this.#store?.dismissError();
       engine.startLoad();
       return;
     }
     if (engine && action === "recover-media") {
       this.#attempts.media += 1;
-      this.#player?.store.dismissError();
+      this.#store?.dismissError();
       engine.recoverMediaError();
       return;
     }

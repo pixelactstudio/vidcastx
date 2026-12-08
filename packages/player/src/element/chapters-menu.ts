@@ -155,7 +155,8 @@ export class VidcastxChaptersElement extends HTMLElement {
       return;
     }
     if (!this.open || this.#items.length === 0) return;
-    const focused = this.#items.findIndex((item) => item === this.shadowRoot?.activeElement);
+    const active = this.shadowRoot?.activeElement;
+    const focused = active instanceof HTMLButtonElement ? this.#items.indexOf(active) : -1;
     const last = this.#items.length - 1;
     const next = nextIndex(event.key, focused, last);
     if (next === null) return;

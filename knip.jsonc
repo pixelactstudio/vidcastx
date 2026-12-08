@@ -35,8 +35,6 @@
     "packages/player": {
       // The test page's script, loaded by src/test-page/index.html under `vite` (dev).
       "entry": ["src/test-page/main.ts"],
-      // Loaded through `@videojs/html/media/hlsjs-video`, which lists it as a peer dependency.
-      "ignoreDependencies": ["@videojs/hlsjs-video"],
     },
     "packages/ui": {
       // Only named in a JSDoc type annotation in postcss.config.mjs.
