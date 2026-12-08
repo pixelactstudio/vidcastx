@@ -62,6 +62,15 @@ Prettier-compatible output: `printWidth: 120`, double quotes, semicolons, `trail
 
 Not formatted: `packages/ui/src/components/**` (vendored), `pnpm-lock.yaml`, generated files (`routeTree.gen.ts`, `apps/docs/content/openapi.json`, `.source/`), `turbo/generators/templates/**` (Handlebars) and the vendored skills under `.agents/` and `.claude/skills/`.
 
+## Tests (Vitest)
+
+Every workspace with tests has a `vitest.config` built by `defineWorkspaceTestConfig` from `@vidcastx/testing/vitest-config`, with two projects:
+
+- `unit`: `*.test.ts`, pure logic, Node only (`pnpm test:unit`).
+- `integration`: `*.integration.test.ts`, real Postgres (pgvector), Redis and MinIO started by Testcontainers in the project's global setup, with a fresh database, Redis database and bucket per file (`@vidcastx/testing/file-setup`). Needs Docker only (`pnpm test:integration`).
+
+`pnpm test` runs both with V8 coverage and fails under the workspace's `coverageFloor`; floors only go up. No test reads `.env`: the API's defaults live in `apps/api/test/setup/env.ts`. The API tests run on Node; the API itself stays on Bun. `packages/testing/src/**` may touch `process.env` (lint override): it is the bootstrap that publishes where the containers listen.
+
 ## knip
 
 `knip.jsonc` at the root: unused files, exports, types and dependencies in every workspace. Exports the module itself also uses are allowed (`ignoreExportsUsedInFile`). Every ignore or extra entry carries a comment saying why; add one only for a real false positive (generated code, an entry knip cannot see, a binary installed by the OS). Before deleting something knip reports, grep for it (`pre-change-verification.md`).

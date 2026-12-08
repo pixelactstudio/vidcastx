@@ -49,7 +49,7 @@ pnpm check-types   # TypeScript, all workspaces
 pnpm lint          # vp lint (Oxlint, type-aware); zero warnings allowed
 pnpm format        # vp fmt check (fix with pnpm format:fix)
 pnpm knip          # unused files, exports and dependencies
-pnpm test          # API (bun test), web app and worker (vitest), docs (node --test)
+pnpm test          # unit + integration tests (Vitest; integration needs Docker)
 pnpm lint:ws       # sherif: consistent dependency versions across workspaces
 ```
 
