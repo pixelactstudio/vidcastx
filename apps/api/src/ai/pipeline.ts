@@ -1,7 +1,8 @@
+import { removeGeneratedTracksExcept, saveCaptionTrack } from "@server/captions/store";
 import { objectStorage } from "@server/lib/object-storage";
 import { emitVideoEvent } from "@server/modules/v1/videos/events";
 
-import { eq, sql } from "@vidcastx/database";
+import { eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { aiJobs } from "@vidcastx/database/schema/ai-schema";
 import {
@@ -10,7 +11,7 @@ import {
   videoChapters,
   videoSummaries,
 } from "@vidcastx/database/schema/transcript-schema";
-import { assets, videos } from "@vidcastx/database/schema/video-schema";
+import { videos } from "@vidcastx/database/schema/video-schema";
 
 import type { AiConfig, LlmConfig } from "./config";
 import type { AiStage } from "./stages";
@@ -20,7 +21,7 @@ import { chunkTranscript } from "./chunking";
 import { aiConfig } from "./config";
 import { createClaudeInsights } from "./providers/anthropic";
 import { createOpenAiEmbeddings, createOpenAiInsights, createOpenAiTranscription } from "./providers/openai-compatible";
-import { AI_STAGES, captionsStorageKey, isAiStage, languageLabel } from "./stages";
+import { AI_STAGES, isAiStage } from "./stages";
 import { findTranscript } from "./transcript-store";
 import { buildWebVtt } from "./vtt";
 
@@ -69,7 +70,6 @@ export type AiRunOutcome =
   | { status: "completed" }
   | { status: "failed"; failedStages: AiStage[] };
 
-const VTT_CONTENT_TYPE = "text/vtt; charset=utf-8";
 const UPSTREAM_FAILED = "Skipped: transcription failed";
 
 /** Seconds of video the chapters may cover. */
@@ -84,12 +84,7 @@ async function runTranscribe(video: Video, provider: TranscriptionProvider): Pro
   if (!bytes) throw new Error("Audio file is missing from storage");
 
   const result = await provider.transcribe(bytes, "audio.mp3");
-  const vtt = buildWebVtt(result.segments);
-  const captionsKey = captionsStorageKey(video.orgId, video.id, result.language);
-  const previousCaptions = video.assets.find((a) => a.type === "captions")?.storageKey;
-  await objectStorage().writeObject(captionsKey, vtt, VTT_CONTENT_TYPE);
-
-  const captionsAssetId = await db.transaction(async (tx) => {
+  await db.transaction(async (tx) => {
     // The transcript cascade removes the previous run's embeddings too.
     await tx.delete(transcripts).where(eq(transcripts.videoId, video.id));
     await tx.insert(transcripts).values({
@@ -101,33 +96,19 @@ async function runTranscribe(video: Video, provider: TranscriptionProvider): Pro
       provider: provider.name,
       durationProcessed: result.durationSeconds === null ? null : Math.round(result.durationSeconds),
     });
-    const [asset] = await tx
-      .insert(assets)
-      .values({
-        videoId: video.id,
-        type: "captions",
-        storageKey: captionsKey,
-        language: result.language,
-        label: languageLabel(result.language),
-        byteSize: new TextEncoder().encode(vtt).byteLength,
-      })
-      .onConflictDoUpdate({
-        target: [assets.videoId, assets.type],
-        set: {
-          storageKey: sql`excluded.storage_key`,
-          language: sql`excluded.language`,
-          label: sql`excluded.label`,
-          byteSize: sql`excluded.byte_size`,
-          updatedAt: new Date(),
-        },
-      })
-      .returning({ id: assets.id });
-    return asset?.id ?? null;
   });
 
-  // A re-run in another language leaves the old file behind; remove it.
-  if (previousCaptions && previousCaptions !== captionsKey) await objectStorage().deleteObject(previousCaptions);
-  return { outputAssetId: captionsAssetId };
+  // Captions in the transcript's language; an uploaded track in that language is kept.
+  await saveCaptionTrack({
+    orgId: video.orgId,
+    videoId: video.id,
+    language: result.language,
+    source: "generated",
+    vtt: buildWebVtt(result.segments),
+  });
+  // A re-run in another language leaves the previous run's captions behind; remove them.
+  await removeGeneratedTracksExcept(video.id, result.language);
+  return {};
 }
 
 async function runInsights(video: Video, transcript: StoredTranscript, provider: InsightsProvider) {

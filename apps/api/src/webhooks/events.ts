@@ -1,4 +1,13 @@
+import type { CaptionSource } from "@vidcastx/database/schema/caption-schema";
 import type { PublicVideo } from "@server/modules/v1/videos/presenter";
+
+/** The caption track a `video.captions.ready` event is about. */
+export interface CaptionTrackEvent {
+  /** BCP 47 language tag, e.g. `en`. */
+  language: string;
+  label: string;
+  source: CaptionSource;
+}
 
 /**
  * Every event VidcastX sends, mapped to its `data`. Video events carry the
@@ -17,6 +26,8 @@ export interface WebhookEventData {
   "video.deleted": PublicVideo;
   /** Every AI stage of a run (transcript, captions, chapters, summary, search index) completed. */
   "video.ai.ready": PublicVideo;
+  /** A caption track was added or replaced (generated, translated or uploaded). */
+  "video.captions.ready": { video: PublicVideo; track: CaptionTrackEvent };
   /** Sent on demand from `POST /v1/webhooks/:id/test`, ignoring the endpoint's filter. */
   "webhook.test": { message: string };
 }
@@ -33,6 +44,7 @@ export const SUBSCRIBABLE_EVENT_TYPES = [
   "video.trashed",
   "video.deleted",
   "video.ai.ready",
+  "video.captions.ready",
 ] as const satisfies readonly WebhookEventType[];
 
 export type SubscribableEventType = (typeof SUBSCRIBABLE_EVENT_TYPES)[number];

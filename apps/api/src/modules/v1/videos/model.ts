@@ -1,6 +1,9 @@
 import { createSelectSchema } from "drizzle-typebox";
 import { t } from "elysia";
 
+import { LANGUAGE_PATTERN, MAX_CAPTIONS_BYTES } from "@server/captions/webvtt";
+
+import { CAPTION_SOURCES } from "@vidcastx/database/schema/caption-schema";
 import { videos, videoStatusEnum } from "@vidcastx/database/schema/video-schema";
 
 /**
@@ -247,4 +250,51 @@ export const TranscriptResponse = t.Object({
 export const AiRerunResponse = t.Object({
   status: t.Literal("queued"),
   stages: t.Array(t.Union([t.Literal("transcribe"), t.Literal("generate_metadata"), t.Literal("embed")])),
+});
+
+const CaptionLanguage = t.String({
+  pattern: LANGUAGE_PATTERN,
+  description: "BCP 47 language tag of the track, e.g. `en` or `pt-BR`",
+});
+
+export const CaptionTrackParams = t.Object({
+  id: t.String({ pattern: "^vid_" }),
+  language: CaptionLanguage,
+});
+
+// Storage keys stay internal; the file is reachable through a presigned URL only.
+export const CaptionTrackResponse = t.Object({
+  language: t.String({ description: "BCP 47 language tag, e.g. `en`" }),
+  label: t.String({ description: "What players show in their captions menu" }),
+  source: t.UnionEnum(CAPTION_SOURCES, {
+    description: "`generated` from the transcript, `translated` from another track, or `uploaded`",
+  }),
+  url: t.String({ description: "Presigned WebVTT URL" }),
+  createdAt: t.Date(),
+  updatedAt: t.Date(),
+});
+
+export const CaptionTrackListResponse = t.Object({
+  captions: t.Array(CaptionTrackResponse),
+});
+
+export const UploadCaptionsBody = t.Object({
+  language: CaptionLanguage,
+  label: t.Optional(
+    t.String({
+      minLength: 1,
+      maxLength: 100,
+      description: "What players show in their captions menu. Defaults to the language's name, e.g. `English`.",
+    }),
+  ),
+  vtt: t.String({
+    minLength: 1,
+    maxLength: MAX_CAPTIONS_BYTES,
+    description: "The WebVTT file's contents, at most 1 MB",
+  }),
+});
+
+export const DeleteCaptionsResponse = t.Object({
+  status: t.Literal("deleted"),
+  language: t.String(),
 });
