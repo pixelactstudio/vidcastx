@@ -1,7 +1,7 @@
 // The upload API an application calls: create a draft video, start a multipart upload, sign a part, put the part
 // to storage and abort. It stops short of `complete`, which would queue a transcode per iteration and measure FFmpeg.
-import http from "k6/http";
 import { check, sleep } from "k6";
+import http from "k6/http";
 
 import { API_URL, apiHeaders, summarize } from "./common.js";
 
