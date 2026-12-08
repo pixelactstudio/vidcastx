@@ -3,7 +3,7 @@ import { Queue } from "bullmq";
 
 import { redis } from "@vidcastx/redis";
 
-import type { TranscodeJobData, VideoAiJobData, WebhookDeliveryJobData } from "./types";
+import type { TranscodeJobData, VideoAiJobData, VideoIngestJobData, WebhookDeliveryJobData } from "./types";
 import { QUEUES } from "./types";
 import { WEBHOOK_JOB_OPTIONS } from "./webhooks";
 
@@ -38,6 +38,20 @@ export const videoAiQueue = new Queue<VideoAiJobData>(QUEUES.VIDEO_AI, {
     backoff: { type: "exponential", delay: 30_000 },
     removeOnComplete: true,
     removeOnFail: { age: 7 * 24 * 60 * 60 },
+  },
+});
+
+/**
+ * Fetching a source URL is not retried: a failure marks the video failed and
+ * the caller can create it again. Failed jobs (and the URL they carry) are
+ * kept only a day.
+ */
+export const videoIngestQueue = new Queue<VideoIngestJobData>(QUEUES.VIDEO_INGEST, {
+  connection: redis,
+  defaultJobOptions: {
+    attempts: 1,
+    removeOnComplete: true,
+    removeOnFail: { age: 24 * 60 * 60 },
   },
 });
 

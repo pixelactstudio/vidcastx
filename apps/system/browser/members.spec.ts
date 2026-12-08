@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 import { urls } from "../src/config.ts";
 import { newTenant, PASSWORD, uniqueToken } from "../src/lib/api-client.ts";
 import { linkIn, waitForEmail } from "../src/lib/mailpit.ts";
-import { signInAs } from "./helpers.ts";
+import { signInAs, submitPolitely } from "./helpers.ts";
 
 test("an invited person signs up from the email and joins the organization", async ({ page, browser }) => {
   const owner = await newTenant("owner");
@@ -30,9 +30,11 @@ test("an invited person signs up from the email and joins the organization", asy
   await theirs.getByLabel("Name").fill("Ivy Invitee");
   await theirs.getByLabel("Email").fill(invitee);
   await theirs.getByLabel("Password").fill(PASSWORD);
-  await theirs.getByRole("button", { name: "Create account" }).click();
-
-  await theirs.getByRole("button", { name: "Accept invitation" }).click();
+  const accept = theirs.getByRole("button", { name: "Accept invitation" });
+  await submitPolitely(theirs, theirs.getByRole("button", { name: "Create account" }), async () => {
+    await expect(accept).toBeVisible({ timeout: 5000 });
+  });
+  await accept.click();
   await expect(theirs).toHaveURL(/\/library/);
   await context.close();
 

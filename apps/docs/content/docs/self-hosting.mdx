@@ -135,13 +135,17 @@ Everything below is set in `prod.env`. Variables marked **required** have no def
 
 ### API behavior
 
-| Variable                      | Default | Notes                                                                                                                                                                                          |
-| ----------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TRUST_PROXY`                 | `false` | Set `true` only behind a reverse proxy you control. The rate limiter then trusts `X-Forwarded-For`; otherwise it uses the socket address.                                                      |
-| `WEBHOOKS_ALLOW_PRIVATE_URLS` | `false` | Allow [webhook](/docs/webhooks) URLs on loopback and private networks. Keep `false` on a public instance: it is the SSRF guard.                                                                |
-| `MAX_TRANSCODES_PER_ORG`      | `2`     | Videos one organization may have transcoding at once. Workers still cap the total with `CONCURRENT_JOBS`. See [Transcoding](/docs/architecture/transcoding#how-many-videos-transcode-at-once). |
-| `LIVE_ENABLED`                | `false` | Turn on the [live streams](/docs/concepts/live-streams) API. Off, `/api/v1/live-streams` answers 404.                                                                                          |
-| `LIVE_MAX_STREAMS_PER_ORG`    | `10`    | Live streams one organization may have. Creating one more answers 409.                                                                                                                         |
+| Variable                         | Default       | Notes                                                                                                                                                                                          |
+| -------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TRUST_PROXY`                    | `false`       | Set `true` only behind a reverse proxy you control. The rate limiter then trusts `X-Forwarded-For`; otherwise it uses the socket address.                                                      |
+| `WEBHOOKS_ALLOW_PRIVATE_URLS`    | `false`       | Allow [webhook](/docs/webhooks) URLs on loopback and private networks. Keep `false` on a public instance: it is the SSRF guard.                                                                |
+| `INGEST_MAX_BYTES`               | `10737418240` | Largest file a [video created from a URL](/docs/concepts/videos#creating-a-video-from-a-url) may have (10 GiB), counted while it streams.                                                      |
+| `INGEST_CONNECT_TIMEOUT_SECONDS` | `30`          | Seconds to connect to a source URL and receive its response headers.                                                                                                                           |
+| `INGEST_TIMEOUT_SECONDS`         | `3600`        | Seconds for a whole download from a source URL.                                                                                                                                                |
+| `INGEST_ALLOW_PRIVATE_URLS`      | `false`       | Allow source URLs on loopback and private networks. Keep `false` on a public instance: it is the SSRF guard.                                                                                   |
+| `MAX_TRANSCODES_PER_ORG`         | `2`           | Videos one organization may have transcoding at once. Workers still cap the total with `CONCURRENT_JOBS`. See [Transcoding](/docs/architecture/transcoding#how-many-videos-transcode-at-once). |
+| `LIVE_ENABLED`                   | `false`       | Turn on the [live streams](/docs/concepts/live-streams) API. Off, `/api/v1/live-streams` answers 404.                                                                                          |
+| `LIVE_MAX_STREAMS_PER_ORG`       | `10`          | Live streams one organization may have. Creating one more answers 409.                                                                                                                         |
 
 ### Email (optional)
 
