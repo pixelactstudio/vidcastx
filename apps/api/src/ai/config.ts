@@ -38,6 +38,7 @@ export interface AiEnv {
   AI_STT_API_KEY?: string;
   AI_STT_MODEL?: string;
   ANTHROPIC_API_KEY?: string;
+  ANTHROPIC_BASE_URL?: string;
   AI_LLM_MODEL?: string;
   AI_EMBEDDINGS_BASE_URL?: string;
   AI_EMBEDDINGS_API_KEY?: string;
@@ -65,7 +66,7 @@ export function resolveAiConfig(source: AiEnv): AiConfig {
     stt: openAiCompatible(source.AI_STT_BASE_URL, source.AI_STT_API_KEY, source.AI_STT_MODEL, DEFAULT_STT_MODEL),
     llm: source.ANTHROPIC_API_KEY
       ? {
-          baseUrl: ANTHROPIC_BASE_URL,
+          baseUrl: trimSlash(source.ANTHROPIC_BASE_URL ?? ANTHROPIC_BASE_URL),
           apiKey: source.ANTHROPIC_API_KEY,
           model: source.AI_LLM_MODEL ?? DEFAULT_LLM_MODEL,
         }

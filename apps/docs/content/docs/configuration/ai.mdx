@@ -24,7 +24,7 @@ The `video.ai.ready` [webhook](/docs/webhooks) fires once every stage of a run h
 | Job               | Provider                                      | Variables                                                                |
 | ----------------- | --------------------------------------------- | ------------------------------------------------------------------------ |
 | Speech-to-text    | Any OpenAI-compatible `/audio/transcriptions` | `AI_STT_BASE_URL`, `AI_STT_API_KEY`, `AI_STT_MODEL`                      |
-| Chapters, summary | Claude, through the Anthropic Messages API    | `ANTHROPIC_API_KEY`, `AI_LLM_MODEL`                                      |
+| Chapters, summary | Claude, through the Anthropic Messages API    | `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`, `AI_LLM_MODEL`                |
 | Embeddings        | Any OpenAI-compatible `/embeddings`           | `AI_EMBEDDINGS_BASE_URL`, `AI_EMBEDDINGS_API_KEY`, `AI_EMBEDDINGS_MODEL` |
 
 Set them on the API (`prod.env` when [self-hosting](/docs/self-hosting), `.env` in development).
@@ -35,6 +35,7 @@ Set them on the API (`prod.env` when [self-hosting](/docs/self-hosting), `.env` 
 | `AI_STT_API_KEY`         | none                        | Speech-to-text is on when a key **or** a base URL is set.                                |
 | `AI_STT_MODEL`           | `whisper-1`                 |                                                                                          |
 | `ANTHROPIC_API_KEY`      | none                        | Chapters and summary are on when this is set.                                            |
+| `ANTHROPIC_BASE_URL`     | `https://api.anthropic.com` | Where Claude requests go: set it to send them through a gateway or proxy.                |
 | `AI_LLM_MODEL`           | `claude-sonnet-5-5`         | Any Claude model ID your key can use.                                                    |
 | `AI_EMBEDDINGS_BASE_URL` | `https://api.openai.com/v1` | Where `/embeddings` lives.                                                               |
 | `AI_EMBEDDINGS_API_KEY`  | none                        | Embeddings are on when a key **or** a base URL is set.                                   |
