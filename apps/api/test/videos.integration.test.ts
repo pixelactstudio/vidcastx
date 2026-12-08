@@ -182,3 +182,88 @@ describe("PATCH /api/v1/videos/:id", () => {
     expect(data?.folderId).toBeNull();
   });
 });
+
+describe("externalId and passthrough", () => {
+  const PASSTHROUGH = '{"orderId":42,"note":"  keep  my spacing "}';
+
+  it("stores both on create and returns them untouched", async () => {
+    const session = await createSession();
+    const { data, status } = await api.v1.videos.post(
+      { filename: "clip.mp4", contentType: "video/mp4", externalId: "course-7/lesson-3", passthrough: PASSTHROUGH },
+      { headers: session.headers },
+    );
+    expect(status).toBe(200);
+    expect(data?.data.externalId).toBe("course-7/lesson-3");
+    expect(data?.data.passthrough).toBe(PASSTHROUGH);
+
+    const { data: read } = await api.v1.videos({ id: data?.data.id ?? "" }).get({ headers: session.headers });
+    expect(read?.externalId).toBe("course-7/lesson-3");
+    expect(read?.passthrough).toBe(PASSTHROUGH);
+  });
+
+  it("defaults both to null", async () => {
+    const session = await createSession();
+    const { data } = await api.v1.videos.post(
+      { filename: "clip.mp4", contentType: "video/mp4" },
+      { headers: session.headers },
+    );
+    expect(data?.data.externalId).toBeNull();
+    expect(data?.data.passthrough).toBeNull();
+  });
+
+  it("changes and clears both on update", async () => {
+    const session = await createSession();
+    const video = await insertVideo(session.orgId, { externalId: "old", passthrough: "old data" });
+
+    await api.v1
+      .videos({ id: video.id })
+      .patch({ externalId: "user-99", passthrough: PASSTHROUGH }, { headers: session.headers });
+    const { data: changed } = await api.v1.videos({ id: video.id }).get({ headers: session.headers });
+    expect(changed?.externalId).toBe("user-99");
+    expect(changed?.passthrough).toBe(PASSTHROUGH);
+
+    await api.v1.videos({ id: video.id }).patch({ externalId: null, passthrough: null }, { headers: session.headers });
+    const { data: cleared } = await api.v1.videos({ id: video.id }).get({ headers: session.headers });
+    expect(cleared?.externalId).toBeNull();
+    expect(cleared?.passthrough).toBeNull();
+  });
+
+  it("accepts an externalId of 128 characters and a passthrough of 1,000", async () => {
+    const session = await createSession();
+    const { status } = await api.v1.videos.post(
+      { filename: "clip.mp4", contentType: "video/mp4", externalId: "x".repeat(128), passthrough: "p".repeat(1000) },
+      { headers: session.headers },
+    );
+    expect(status).toBe(200);
+  });
+
+  it("rejects an externalId over 128 characters", async () => {
+    const session = await createSession();
+    const { status } = await api.v1.videos.post(
+      { filename: "clip.mp4", contentType: "video/mp4", externalId: "x".repeat(129) },
+      { headers: session.headers },
+    );
+    expect(status).toBe(400);
+  });
+
+  it("rejects a passthrough over 1,000 characters on create and update", async () => {
+    const session = await createSession();
+    const video = await insertVideo(session.orgId);
+    const tooLong = "p".repeat(1001);
+
+    const created = await api.v1.videos.post(
+      { filename: "clip.mp4", contentType: "video/mp4", passthrough: tooLong },
+      { headers: session.headers },
+    );
+    expect(created.status).toBe(400);
+    const updated = await api.v1.videos({ id: video.id }).patch({ passthrough: tooLong }, { headers: session.headers });
+    expect(updated.status).toBe(400);
+  });
+
+  it("appears in the list response", async () => {
+    const session = await createSession();
+    await insertVideo(session.orgId, { externalId: "ext-1", passthrough: "pt" });
+    const { data } = await api.v1.videos.get({ query: {}, headers: session.headers });
+    expect(data?.videos[0]).toMatchObject({ externalId: "ext-1", passthrough: "pt" });
+  });
+});

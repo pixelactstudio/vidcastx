@@ -42,6 +42,8 @@ export const VideoService = {
       description?: string;
       folderId?: string | null;
       visibility?: "private" | "public";
+      externalId?: string | null;
+      passthrough?: string | null;
     },
   ) {
     const extension = videoFileExtension(data.filename);
@@ -63,6 +65,8 @@ export const VideoService = {
         status: "draft",
         masterAccessUrl: `raw/${orgId}/${videoId}.${extension}`,
         folderId: data.folderId ?? null,
+        externalId: data.externalId ?? null,
+        passthrough: data.passthrough ?? null,
       })
       .returning();
     if (!video) throw new Error(`Insert of video ${videoId} returned no row`);
@@ -169,6 +173,8 @@ export const VideoService = {
       scheduledAt: Date | null;
       folderId: string | null;
       pinned: boolean;
+      externalId: string | null;
+      passthrough: string | null;
     }>,
   ) {
     if (patch.folderId && !(await folderBelongsToOrg(patch.folderId, orgId))) {

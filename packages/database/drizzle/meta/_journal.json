@@ -85,6 +85,13 @@
       "when": 1796669496264,
       "tag": "0011_ai_assets_and_embedding_index",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796761105457,
+      "tag": "0012_add_video_external_id_and_passthrough",
+      "breakpoints": true
     }
   ]
 }

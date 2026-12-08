@@ -17,6 +17,8 @@ export const VideoResponse = t.Composite([
     "id",
     "title",
     "description",
+    "externalId",
+    "passthrough",
     "folderId",
     "visibility",
     "pinned",
@@ -42,6 +44,16 @@ export const VideoResponse = t.Composite([
   }),
 ]);
 
+const ExternalId = t.String({
+  minLength: 1,
+  maxLength: 128,
+  description: "Your own ID for this video, such as a record ID in your app. Not unique.",
+});
+const Passthrough = t.String({
+  maxLength: 1000,
+  description: "Up to 1,000 characters of your own data, stored and returned untouched.",
+});
+
 // Create draft video — filename and contentType are API-only, not stored in DB
 export const CreateVideoBody = t.Object({
   filename: t.String({ minLength: 1, maxLength: 255 }),
@@ -50,12 +62,18 @@ export const CreateVideoBody = t.Object({
   description: t.Optional(t.String({ maxLength: 5000 })),
   folderId: t.Optional(t.Nullable(t.String({ pattern: "^fld_" }))),
   visibility: t.Optional(t.Union([t.Literal("private"), t.Literal("public")])),
+  externalId: t.Optional(t.Nullable(ExternalId)),
+  passthrough: t.Optional(t.Nullable(Passthrough)),
 });
 
 // Update video metadata
-export const UpdateVideoBody = t.Partial(
-  t.Pick(_videoSelect, ["title", "description", "visibility", "scheduledAt", "folderId", "pinned"]),
-);
+export const UpdateVideoBody = t.Composite([
+  t.Partial(t.Pick(_videoSelect, ["title", "description", "visibility", "scheduledAt", "folderId", "pinned"])),
+  t.Object({
+    externalId: t.Optional(t.Nullable(ExternalId)),
+    passthrough: t.Optional(t.Nullable(Passthrough)),
+  }),
+]);
 
 // List query: pagination, plus `trashed=true` to list the trash instead
 export const ListVideosQuery = t.Object({
