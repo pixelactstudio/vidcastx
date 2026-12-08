@@ -22,7 +22,7 @@ describe("startHeartbeat", () => {
     await vi.advanceTimersByTimeAsync(INTERVAL * 3);
 
     expect(beat).toHaveBeenCalledTimes(3);
-    stop();
+    await stop();
   });
 
   it("stops reporting once stopped", async () => {
@@ -30,7 +30,7 @@ describe("startHeartbeat", () => {
     const stop = startHeartbeat(beat, INTERVAL);
 
     await vi.advanceTimersByTimeAsync(INTERVAL);
-    stop();
+    await stop();
     await vi.advanceTimersByTimeAsync(INTERVAL * 5);
 
     expect(beat).toHaveBeenCalledTimes(1);
@@ -46,7 +46,7 @@ describe("startHeartbeat", () => {
 
     expect(beat).toHaveBeenCalledTimes(2);
     expect(consoleError.mock.calls.flat()).toContain(failure);
-    stop();
+    await stop();
   });
 
   it("does not start a new report while the previous one is still in flight", async () => {
@@ -65,6 +65,30 @@ describe("startHeartbeat", () => {
     finish?.();
     await vi.advanceTimersByTimeAsync(INTERVAL);
     expect(beat).toHaveBeenCalledTimes(2);
-    stop();
+    finish?.();
+    await stop();
+  });
+
+  it("settles only after a report already in flight has finished", async () => {
+    let finish: (() => void) | undefined;
+    const beat = vi.fn<() => Promise<void>>().mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const stop = startHeartbeat(beat, INTERVAL);
+    await vi.advanceTimersByTimeAsync(INTERVAL);
+
+    let stopped = false;
+    const stopping = stop().then(() => {
+      stopped = true;
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(stopped).toBe(false);
+
+    finish?.();
+    await stopping;
+    expect(stopped).toBe(true);
   });
 });
