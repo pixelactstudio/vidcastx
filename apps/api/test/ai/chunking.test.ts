@@ -1,6 +1,6 @@
 import type { TranscriptSegment } from "@server/ai/types";
 import { chunkTranscript } from "@server/ai/chunking";
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "vitest";
 
 /** Consecutive segments of `seconds` each, texts "s0", "s1", … */
 function evenSegments(count: number, seconds: number): TranscriptSegment[] {

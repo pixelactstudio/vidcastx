@@ -4,7 +4,7 @@ import {
   resolvePlaylistKey,
   rewritePlaylistUris,
 } from "@server/modules/v1/playback/playlist";
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "vitest";
 
 // Shapes produced by the transcoder's `ffmpeg -master_pl_name master.m3u8 … %v_playlist.m3u8`.
 const MASTER = `#EXTM3U

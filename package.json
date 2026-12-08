@@ -10,6 +10,8 @@
     "dev:docs": "turbo watch dev -F docs...",
     "start": "turbo start",
     "test": "turbo run test",
+    "test:unit": "turbo run test:unit",
+    "test:integration": "turbo run test:integration",
     "test:system": "turbo run test:system",
     "lint": "vp lint . --deny-warnings",
     "lint:fix": "vp lint . --fix --deny-warnings",

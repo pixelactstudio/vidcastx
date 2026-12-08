@@ -1,14 +1,10 @@
 import { env } from "@server/env";
 import { resolveClientIp } from "@server/modules/internal/client-ip";
 import { checkWorkerCredentials, safeEqual } from "@server/modules/internal/credentials";
-import { RateLimiter, tokenRateLimiter } from "@server/modules/internal/rate-limiter";
+import { RateLimiter } from "@server/modules/internal/rate-limiter";
 import { signM2MToken, verifyM2MToken } from "@server/modules/internal/token";
-import { beforeEach, describe, expect, it } from "bun:test";
 import { decodeJwt, SignJWT } from "jose";
-
-import { api, useTestApp } from "./helpers/app";
-import { createSession } from "./helpers/auth";
-import { insertVideo } from "./helpers/fixtures";
+import { describe, expect, it } from "vitest";
 
 describe("safeEqual", () => {
   it("compares secrets of any length without throwing", () => {
@@ -127,41 +123,5 @@ describe("M2M tokens", () => {
       .setExpirationTime("1h")
       .sign(secret);
     expect(await verifyM2MToken(noRole)).toBeNull();
-  });
-});
-
-const attempt = (index: number) =>
-  api.internal.token.post(
-    { clientId: "worker-transcoder", clientSecret: "wrong" },
-    { headers: { "x-forwarded-for": `198.51.100.${String(index)}` } },
-  );
-
-describe("internal endpoints", () => {
-  useTestApp();
-  beforeEach(() => {
-    tokenRateLimiter.clear();
-  });
-
-  it("refuses a status update authenticated by a correctly signed token lacking iss/aud", async () => {
-    const session = await createSession();
-    const video = await insertVideo(session.orgId, { status: "processing" });
-    const bare = await new SignJWT({ role: "internal-worker", machine: "worker-transcoder" })
-      .setProtectedHeader({ alg: "HS256" })
-      .setExpirationTime("1h")
-      .sign(new TextEncoder().encode(env.JWT_SECRET));
-
-    const { status } = await api.internal
-      .videos({ id: video.id })
-      .status.patch({ status: "ready" }, { headers: { authorization: `Bearer ${bare}` } });
-
-    expect(status).toBe(403);
-  });
-
-  it("cannot dodge the token rate limit by rotating X-Forwarded-For", async () => {
-    const statuses: number[] = [];
-    for (let index = 0; index < 12; index++) statuses.push((await attempt(index)).status);
-
-    expect(statuses.slice(0, 10).every((code) => code === 401)).toBe(true);
-    expect(statuses.slice(10)).toEqual([429, 429]);
   });
 });

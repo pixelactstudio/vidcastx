@@ -1,5 +1,6 @@
 import type { MailMessage, MailTransport, SmtpTransportOptions } from "@vidcastx/auth/email";
-import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
+import type { MockInstance } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createMailer, resolveEmailSettings } from "@vidcastx/auth/email";
 
@@ -123,9 +124,9 @@ describe("createMailer with SMTP configured", () => {
 });
 
 describe("createMailer without SMTP", () => {
-  let warn: ReturnType<typeof spyOn<Console, "warn">>;
+  let warn: MockInstance<Console["warn"]>;
   beforeEach(() => {
-    warn = spyOn(console, "warn").mockImplementation(() => undefined);
+    warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
   });
   afterEach(() => {
     warn.mockRestore();

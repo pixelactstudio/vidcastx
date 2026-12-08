@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { signWebhookPayload, verifyWebhookSignature } from "@server/webhooks/signature";
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "vitest";
 
 const SECRET = "whsec_test_secret";
 const BODY = '{"id":"evt_1","type":"video.ready","createdAt":"2026-01-01T00:00:00.000Z","data":{}}';

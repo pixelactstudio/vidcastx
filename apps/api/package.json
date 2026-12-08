@@ -7,9 +7,11 @@
     "openapi:export": "SKIP_ENV_VALIDATION=1 bun run src/openapi/export.ts",
     "start": "dist/index",
     "check-types": "bun run with-env -- tsc --noEmit",
-    "test": "bun run with-env -- bun test",
+    "test": "vitest run --coverage",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "test:watch": "vitest",
     "test:system": "cd system && bun test",
-    "test:watch": "bun run with-env -- bun test --watch",
     "clean": "git clean -xdf .cache .next .dist .turbo node_modules",
     "with-env": "dotenv -e ../../.env --"
   },
@@ -36,7 +38,10 @@
   "devDependencies": {
     "@elysiajs/eden": "^1.4.8",
     "@types/node": "^25.3.3",
+    "@vidcastx/testing": "workspace:*",
+    "@vitest/coverage-v8": "^5.1.2",
     "bun-types": "^1.4.2",
-    "dotenv-cli": "^11.0.0"
+    "dotenv-cli": "^11.0.0",
+    "vitest": "^5.1.2"
   }
 }

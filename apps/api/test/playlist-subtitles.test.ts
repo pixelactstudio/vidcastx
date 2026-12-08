@@ -1,5 +1,5 @@
 import { addSubtitleRendition, subtitleMediaPlaylist } from "@server/modules/v1/playback/playlist";
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "vitest";
 
 const MASTER = `#EXTM3U
 #EXT-X-VERSION:3

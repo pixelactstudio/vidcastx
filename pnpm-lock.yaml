@@ -116,12 +116,21 @@ importers:
       '@types/node':
         specifier: ^25.3.3
         version: 25.9.8
+      '@vidcastx/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+      '@vitest/coverage-v8':
+        specifier: ^5.1.2
+        version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
       bun-types:
         specifier: ^1.4.2
         version: 1.4.2
       dotenv-cli:
         specifier: ^11.0.0
         version: 11.0.0
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.9.8)(@vitest/browser-preview@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(jsdom@28.1.0(@noble/hashes@2.4.0)(supports-color@7.2.0))(vite@8.4.1(@types/node@25.9.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   apps/app:
     dependencies:
@@ -213,12 +222,18 @@ importers:
       '@types/react-dom':
         specifier: ^19.2.3
         version: 19.3.0(@types/react@19.3.0)
+      '@vidcastx/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
       '@vidcastx/typescript-config':
         specifier: workspace:*
         version: link:../../tooling/typescript-config
       '@vitejs/plugin-react':
         specifier: ^5.2.0
         version: 5.2.0(supports-color@7.2.0)(vite@7.3.7(@types/node@25.9.8)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)(yaml@2.9.1))
+      '@vitest/coverage-v8':
+        specifier: ^5.1.2
+        version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
       dotenv-cli:
         specifier: ^11.0.0
         version: 11.0.0
@@ -277,12 +292,18 @@ importers:
       '@types/react-dom':
         specifier: ^19.2.3
         version: 19.3.0(@types/react@19.3.0)
+      '@vidcastx/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
       '@vidcastx/typescript-config':
         specifier: workspace:*
         version: link:../../tooling/typescript-config
       '@vitejs/plugin-react':
         specifier: ^5.2.0
         version: 5.2.0(supports-color@7.2.0)(vite@7.3.7(@types/node@25.9.8)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)(yaml@2.9.1))
+      '@vitest/coverage-v8':
+        specifier: ^5.1.2
+        version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
       tailwindcss:
         specifier: ^4.2.2
         version: 4.3.3
@@ -295,6 +316,9 @@ importers:
       vite-tsconfig-paths:
         specifier: ^5.1.4
         version: 5.1.4(supports-color@7.2.0)(typescript@6.0.3)(vite@7.3.7(@types/node@25.9.8)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)(yaml@2.9.1))
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@25.9.8)(@vitest/browser-preview@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(jsdom@28.1.0(@noble/hashes@2.4.0)(supports-color@7.2.0))(vite@7.3.7(@types/node@25.9.8)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)(yaml@2.9.1))
 
   apps/studio:
     devDependencies:
@@ -621,9 +645,15 @@ importers:
       '@types/node':
         specifier: ^25.3.3
         version: 25.9.8
+      '@vidcastx/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
       '@vidcastx/typescript-config':
         specifier: workspace:*
         version: link:../../tooling/typescript-config
+      '@vitest/coverage-v8':
+        specifier: ^5.1.2
+        version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
       tsup:
         specifier: ^8.5.1
         version: 8.5.1(jiti@2.7.0)(postcss@8.5.34)(supports-color@7.2.0)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)

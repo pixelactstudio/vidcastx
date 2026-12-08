@@ -1,5 +1,5 @@
 import { aiRunStatus } from "@server/ai/status";
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "vitest";
 
 describe("aiRunStatus", () => {
   it("is disabled without stages when AI is off, none when it is on", () => {

@@ -1,5 +1,5 @@
 import { InsightsFormatError, parseInsights } from "@server/ai/insights";
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "vitest";
 
 function reply(overrides: Record<string, unknown> = {}): string {
   return JSON.stringify({

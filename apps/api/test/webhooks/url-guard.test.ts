@@ -1,5 +1,5 @@
 import { checkWebhookUrl, isPrivateAddress, pinToAddress, resolveWebhookTarget } from "@server/webhooks/url-guard";
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "vitest";
 
 describe("isPrivateAddress", () => {
   it.each([
