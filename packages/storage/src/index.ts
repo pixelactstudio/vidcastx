@@ -170,7 +170,9 @@ export async function getObjectStream(key: string, range?: string): Promise<Obje
     const contentRange = response.ContentRange ?? null;
     const contentLength = response.ContentLength ?? 0;
     // `bytes 0-99/1234`: the total is after the slash. Without a range the body is the whole object.
-    const total = contentRange ? Number.parseInt(contentRange.slice(contentRange.lastIndexOf("/") + 1), 10) : Number.NaN;
+    const total = contentRange
+      ? Number.parseInt(contentRange.slice(contentRange.lastIndexOf("/") + 1), 10)
+      : Number.NaN;
     return {
       kind: "found",
       object: {

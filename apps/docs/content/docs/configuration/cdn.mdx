@@ -22,23 +22,23 @@ player ──► CDN   /api/v1/playback/pb_…/segments/public/<version>/0_segme
 
 ## Settings
 
-| Variable                       | Value                                                                                         |
-| ------------------------------ | --------------------------------------------------------------------------------------------- |
-| `PLAYBACK_DELIVERY`            | `cdn` (default `presigned`)                                                                   |
-| `PLAYBACK_CDN_URL`             | The CDN's address, e.g. `https://cdn.example.com`                                              |
-| `PLAYBACK_CDN_EDGE_AUTH`       | How the CDN guards signed videos: `none` (default), `token` or `bunny`. See below.             |
-| `PLAYBACK_CDN_BUNNY_TOKEN_KEY` | Only with `bunny`: the pull zone's token authentication key.                                  |
+| Variable                       | Value                                                                              |
+| ------------------------------ | ---------------------------------------------------------------------------------- |
+| `PLAYBACK_DELIVERY`            | `cdn` (default `presigned`)                                                        |
+| `PLAYBACK_CDN_URL`             | The CDN's address, e.g. `https://cdn.example.com`                                  |
+| `PLAYBACK_CDN_EDGE_AUTH`       | How the CDN guards signed videos: `none` (default), `token` or `bunny`. See below. |
+| `PLAYBACK_CDN_BUNNY_TOKEN_KEY` | Only with `bunny`: the pull zone's token authentication key.                       |
 
 The API refuses to start with `cdn` and no `PLAYBACK_CDN_URL`, with a URL that has a path, or with `bunny` and no key.
 
 ## What is cached, and for how long
 
-| Response                                 | Cache-Control                                         | Who may cache it                                                |
-| ---------------------------------------- | ----------------------------------------------------- | --------------------------------------------------------------- |
-| Public segment                           | `public, max-age=31536000, immutable`                 | Everyone, for a year.                                           |
-| Signed segment (edge check configured)   | `private, max-age=<until the token expires>`, plus `CDN-Cache-Control: public, max-age=31536000, immutable` | The CDN, behind its token check. Browsers until the token expires. |
-| Public master and CDN rendition playlists | `public, max-age=60`                                  | Anyone, for a minute.                                           |
-| Anything for a signed video's playlists  | `private, no-store`                                   | Nobody (the URLs inside carry the viewer's token).              |
+| Response                                  | Cache-Control                                                                                               | Who may cache it                                                   |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Public segment                            | `public, max-age=31536000, immutable`                                                                       | Everyone, for a year.                                              |
+| Signed segment (edge check configured)    | `private, max-age=<until the token expires>`, plus `CDN-Cache-Control: public, max-age=31536000, immutable` | The CDN, behind its token check. Browsers until the token expires. |
+| Public master and CDN rendition playlists | `public, max-age=60`                                                                                        | Anyone, for a minute.                                              |
+| Anything for a signed video's playlists   | `private, no-store`                                                                                         | Nobody (the URLs inside carry the viewer's token).                 |
 
 ## Signed videos
 
@@ -113,13 +113,8 @@ async function validToken(token, playbackId, secret) {
   try {
     const [header, payload, signature] = token.split(".");
     if (!header || !payload || !signature) return false;
-    const key = await crypto.subtle.importKey(
-      "raw",
-      new TextEncoder().encode(secret),
-      { name: "HMAC", hash: "SHA-256" },
-      false,
-      ["verify"],
-    );
+    const algorithm = { name: "HMAC", hash: "SHA-256" };
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), algorithm, false, ["verify"]);
     const data = new TextEncoder().encode(`${header}.${payload}`);
     if (!(await crypto.subtle.verify("HMAC", key, base64url(signature), data))) return false;
     if (JSON.parse(text(header)).alg !== "HS256") return false;

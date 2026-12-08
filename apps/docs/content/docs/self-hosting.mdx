@@ -143,12 +143,12 @@ Everything below is set in `prod.env`. Variables marked **required** have no def
 
 ### Video delivery (optional)
 
-| Variable                       | Default     | Notes                                                                                                                                     |
-| ------------------------------ | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Variable                       | Default     | Notes                                                                                                                                      |
+| ------------------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `PLAYBACK_DELIVERY`            | `presigned` | `presigned`: players fetch segments from `S3_PUBLIC_ENDPOINT` with short-lived URLs. `cdn`: stable segment URLs on `PLAYBACK_CDN_URL`.     |
 | `PLAYBACK_CDN_URL`             |             | The CDN's scheme and host (no path). It forwards `/api/v1/playback/*` to `API_PUBLIC_URL`. Required with `cdn`.                            |
 | `PLAYBACK_CDN_EDGE_AUTH`       | `none`      | Signed videos in `cdn` mode: `none` keeps them presigned and uncached, `token` means the edge checks `?token=`, `bunny` uses Bunny tokens. |
-| `PLAYBACK_CDN_BUNNY_TOKEN_KEY` |             | The Bunny pull zone's token authentication key. Required with `bunny`.                                                                    |
+| `PLAYBACK_CDN_BUNNY_TOKEN_KEY` |             | The Bunny pull zone's token authentication key. Required with `bunny`.                                                                     |
 
 See [Serving video through a CDN](/docs/configuration/cdn).
 

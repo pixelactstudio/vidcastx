@@ -72,7 +72,7 @@ export class FakeObjectStorage implements ObjectStorage {
     this.streamed.push({ key, range });
     const body = this.body(key);
     if (body === undefined) return Promise.resolve({ kind: "missing" });
-    const info = { size: body.length, contentType: this.contentTypes.get(key), etag: FAKE_ETAG, lastModified: FAKE_LAST_MODIFIED };
+    const info = this.info(key, body);
     const span = range === undefined ? { first: 0, last: body.length - 1 } : byteRange(range, body.length);
     if (span === null) return Promise.resolve({ kind: "unsatisfiable", size: body.length });
     const slice = body.slice(span.first, span.last + 1);
@@ -82,7 +82,8 @@ export class FakeObjectStorage implements ObjectStorage {
         ...info,
         body: new Blob([slice]).stream(),
         contentLength: slice.length,
-        contentRange: range === undefined ? null : `bytes ${String(span.first)}-${String(span.last)}/${String(body.length)}`,
+        contentRange:
+          range === undefined ? null : `bytes ${String(span.first)}-${String(span.last)}/${String(body.length)}`,
       },
     });
   }
@@ -90,7 +91,16 @@ export class FakeObjectStorage implements ObjectStorage {
   stat(key: string): Promise<ObjectInfo | null> {
     const body = this.body(key);
     if (body === undefined) return Promise.resolve(null);
-    return Promise.resolve({ size: body.length, contentType: this.contentTypes.get(key), etag: FAKE_ETAG, lastModified: FAKE_LAST_MODIFIED });
+    return Promise.resolve(this.info(key, body));
+  }
+
+  private info(key: string, body: Uint8Array): ObjectInfo {
+    return {
+      size: body.length,
+      contentType: this.contentTypes.get(key),
+      etag: FAKE_ETAG,
+      lastModified: FAKE_LAST_MODIFIED,
+    };
   }
 
   writeObject(key: string, body: string | Uint8Array, contentType: string): Promise<void> {
