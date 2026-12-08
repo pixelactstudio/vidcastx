@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
 import type { PlaybackInfo } from "#app/features/watch/api/playback.functions";
 import { handleOembed } from "#app/features/watch/api/oembed";
@@ -22,6 +23,10 @@ const PLAYBACK: PlaybackInfo = {
   playbackUrl: "https://api.example.com/api/v1/playback/pb_abc/master.m3u8",
   createdAt: new Date("2026-01-01"),
 };
+
+async function bodyOf(response: Response): Promise<Record<string, unknown>> {
+  return z.record(z.string(), z.unknown()).parse(await response.json());
+}
 
 function get(query: Record<string, string>): Promise<Response> {
   const url = new URL(`${APP}/oembed`);
@@ -66,23 +71,23 @@ describe("handleOembed", () => {
 
   it("leaves out the thumbnail when the video has no poster", async () => {
     vi.mocked(loadPlayback).mockResolvedValue({ ok: true, playback: { ...PLAYBACK, posterUrl: null } });
-    const body: Record<string, unknown> = await (await get({ url: WATCH })).json();
+    const body = await bodyOf(await get({ url: WATCH }));
     expect(body).not.toHaveProperty("thumbnail_url");
   });
 
   it("scales the embed down to maxwidth", async () => {
-    const body: Record<string, unknown> = await (await get({ url: WATCH, maxwidth: "320" })).json();
+    const body = await bodyOf(await get({ url: WATCH, maxwidth: "320" }));
     expect(body).toMatchObject({ width: 320, height: 180 });
     expect(body.html).toContain('width="320" height="180"');
   });
 
   it("scales the embed down to maxheight", async () => {
-    const body: Record<string, unknown> = await (await get({ url: WATCH, maxheight: "180" })).json();
+    const body = await bodyOf(await get({ url: WATCH, maxheight: "180" }));
     expect(body).toMatchObject({ width: 320, height: 180 });
   });
 
   it("fits both maxwidth and maxheight", async () => {
-    const body: Record<string, unknown> = await (await get({ url: WATCH, maxwidth: "1000", maxheight: "90" })).json();
+    const body = await bodyOf(await get({ url: WATCH, maxwidth: "1000", maxheight: "90" }));
     expect(body).toMatchObject({ width: 160, height: 90 });
   });
 
