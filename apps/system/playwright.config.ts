@@ -24,5 +24,7 @@ export default defineConfig({
     screenshot: "only-on-failure",
     video: "retain-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // `channel: "chromium"` runs the full Chromium build in new headless mode. The default headless
+  // shell cannot decode H.264/AAC, so HLS playback fails in it with "no supported source".
+  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], channel: "chromium" } }],
 });

@@ -16,12 +16,12 @@ test("a member uploads a video with progress and it becomes ready", async ({ pag
     await route.continue();
   });
 
-  await page.getByRole("button", { name: "Upload" }).first().click();
+  await page.getByRole("button", { name: "Upload", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Upload a video" });
   await dialog.getByLabel("Video file").setInputFiles(clip);
   await dialog.getByLabel("Title").fill("Uploaded from the browser");
   await dialog.getByLabel("Visibility").selectOption("public");
-  await dialog.getByRole("button", { name: "Upload" }).click();
+  await dialog.getByRole("button", { name: "Upload", exact: true }).click();
 
   await expect(dialog.getByRole("progressbar")).toBeVisible();
   await dialog.getByRole("link", { name: "Open video" }).click();
