@@ -32,6 +32,7 @@ pnpm worktree:setup          # Prepare a worktree created by another tool
 | -------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------- |
 | Format (Oxfmt)       | Autofix: `vp fmt . --write`, committed as `style: format`                   | `pnpm format:fix`                                       |
 | Migration generation | Autofix: drizzle-kit generate, committed as `build(db): generate migration` | `pnpm --filter studio db:generate --name=<branch slug>` |
+| API reference        | Autofix: committed as `docs: regenerate the API reference`                  | `pnpm --filter api openapi:export`, `pnpm --filter docs api-reference` |
 | Lockfile             | Autofix: committed as `build: update lockfile`                              | `pnpm install --lockfile-only`                          |
 | Lint, knip, sherif   | Checks                                                                      | `pnpm lint`, `pnpm knip`, `pnpm lint:ws`                |
 | Type check, builds   | Checks                                                                      | `pnpm check-types`, `pnpm build`                        |
