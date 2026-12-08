@@ -21,14 +21,15 @@ export const options = {
       gracefulRampDown: "10s",
     },
   },
-  // Generous: GitHub's runner hosts the whole stack and k6 itself. Tighten them as the nightly's history shows.
+  // About 20 times what the first nightly measured (p95 of 2 to 7 ms) on GitHub's runner, which hosts the whole stack and
+  // k6 itself: a regression trips them, runner noise does not.
   thresholds: {
     http_req_failed: ["rate<0.01"],
     checks: ["rate>0.99"],
-    "http_req_duration{kind:metadata}": ["p(95)<500"],
-    "http_req_duration{kind:master}": ["p(95)<500"],
-    "http_req_duration{kind:rendition}": ["p(95)<500"],
-    "http_req_duration{kind:segment}": ["p(95)<1000"],
+    "http_req_duration{kind:metadata}": ["p(95)<100"],
+    "http_req_duration{kind:master}": ["p(95)<100"],
+    "http_req_duration{kind:rendition}": ["p(95)<100"],
+    "http_req_duration{kind:segment}": ["p(95)<200"],
   },
 };
 
