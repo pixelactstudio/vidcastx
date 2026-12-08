@@ -6,6 +6,7 @@ import { env } from "./env";
 import { authProvidersController } from "./modules/config";
 import { healthController } from "./modules/health";
 import { answerViewsPreflight } from "./modules/v1/playback";
+import { answerDirectUploadPreflight } from "./modules/v1/uploads";
 import { apiRouter } from "./router";
 
 /**
@@ -15,6 +16,8 @@ import { apiRouter } from "./router";
 export const app = new Elysia({ name: "api-app" })
   // Before CORS: public view reporting answers its preflight for every origin.
   .onRequest(answerViewsPreflight)
+  // Likewise, a direct upload answers its preflight for its own `corsOrigin` only.
+  .onRequest(answerDirectUploadPreflight)
   .use(
     cors({
       origin: env.TRUSTED_ORIGINS,

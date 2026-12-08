@@ -99,6 +99,13 @@
       "when": 1796763705985,
       "tag": "0013_add_video_source_content_type",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796763707182,
+      "tag": "0014_add_direct_uploads",
+      "breakpoints": true
     }
   ]
 }

@@ -25,6 +25,19 @@ export interface ListVideosOptions {
   createdBefore?: Date;
 }
 
+/** The settings a new draft video can be created with. */
+export interface DraftSettings {
+  title?: string;
+  description?: string;
+  folderId?: string | null;
+  visibility?: "private" | "public";
+  externalId?: string | null;
+  passthrough?: string | null;
+}
+
+/** Title of a draft created without a title or a file name. */
+const UNTITLED_VIDEO = "Untitled video";
+
 /** States in which a transcoder is entitled to report on a video. */
 const WORKER_ACTIVE_STATUSES = new Set<Video["status"]>(["dispatched", "processing"]);
 
@@ -47,46 +60,43 @@ export const VideoService = {
    * file type is not an allowed video container or the folder is not in
    * the caller's organization.
    */
-  async createDraft(
-    userId: string | null,
-    orgId: string,
-    data: {
-      filename: string;
-      title?: string;
-      description?: string;
-      folderId?: string | null;
-      visibility?: "private" | "public";
-      externalId?: string | null;
-      passthrough?: string | null;
-    },
-  ) {
+  async createDraft(userId: string | null, orgId: string, data: DraftSettings & { filename: string }) {
     const extension = videoFileExtension(data.filename);
     if (!extension) return { ok: false as const, error: "Unsupported file type" };
     if (data.folderId && !(await folderBelongsToOrg(data.folderId, orgId))) {
       return { ok: false as const, error: "Folder not found" };
     }
 
-    const videoId = generateId("vid");
-    const [video] = await db
-      .insert(videos)
-      .values({
-        id: videoId,
-        orgId,
-        uploaderId: userId,
-        title: data.title ?? data.filename,
-        description: data.description ?? null,
-        visibility: data.visibility ?? "private",
-        status: "draft",
-        masterAccessUrl: `raw/${orgId}/${videoId}.${extension}`,
-        folderId: data.folderId ?? null,
-        externalId: data.externalId ?? null,
-        passthrough: data.passthrough ?? null,
-      })
-      .returning();
-    if (!video) throw new Error(`Insert of video ${videoId} returned no row`);
+    const values = VideoService.draftValues(userId, orgId, { ...data, title: data.title ?? data.filename }, extension);
+    const [video] = await db.insert(videos).values(values).returning();
+    if (!video) throw new Error(`Insert of video ${values.id} returned no row`);
 
     return { ok: true as const, video: await presentVideo(video) };
   },
+
+  /**
+   * The row of a new draft. Its raw key ends in `extension` when the file
+   * name is known (direct uploads create the draft before it is).
+   */
+  draftValues(userId: string | null, orgId: string, data: DraftSettings, extension: string | null) {
+    const id = generateId("vid");
+    return {
+      id,
+      orgId,
+      uploaderId: userId,
+      title: data.title ?? UNTITLED_VIDEO,
+      description: data.description ?? null,
+      visibility: data.visibility ?? "private",
+      status: "draft",
+      masterAccessUrl: extension ? `raw/${orgId}/${id}.${extension}` : `raw/${orgId}/${id}`,
+      folderId: data.folderId ?? null,
+      externalId: data.externalId ?? null,
+      passthrough: data.passthrough ?? null,
+    } satisfies typeof videos.$inferInsert;
+  },
+
+  /** Whether `folderId` is a folder of `orgId`. */
+  folderBelongsToOrg,
 
   /**
    * List an organization's videos, newest first (the trash: most recently
