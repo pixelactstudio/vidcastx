@@ -33,9 +33,6 @@ permissions:
 env:
   TURBO_TELEMETRY_DISABLED: 1
   DO_NOT_TRACK: 1
-  # Optional Turbo remote cache: set the TURBO_TEAM variable and the TURBO_TOKEN secret to turn it on.
-  TURBO_TEAM: ${{ vars.TURBO_TEAM }}
-  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
   # renovate: datasource=docker depName=rhysd/actionlint
   ACTIONLINT_IMAGE: rhysd/actionlint:1.7.12
   # renovate: datasource=docker depName=ghcr.io/gitleaks/gitleaks
@@ -107,6 +104,9 @@ jobs:
       TURBO_SCM_BASE: ${{ needs.plan.outputs.base }}
       TURBO_SCM_HEAD: ${{ github.sha }}
       TURBO_SCOPE: ${{ needs.plan.outputs.turbo-scope }}
+      # Optional Turbo remote cache: set the TURBO_TEAM variable and the TURBO_TOKEN secret to turn it on.
+      TURBO_TEAM: ${{ vars.TURBO_TEAM }}
+      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -212,6 +212,9 @@ jobs:
       TURBO_SCM_BASE: ${{ needs.plan.outputs.base }}
       TURBO_SCM_HEAD: ${{ github.sha }}
       TURBO_SCOPE: ${{ needs.plan.outputs.turbo-scope }}
+      # Optional Turbo remote cache: set the TURBO_TEAM variable and the TURBO_TOKEN secret to turn it on.
+      TURBO_TEAM: ${{ vars.TURBO_TEAM }}
+      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -235,6 +238,9 @@ jobs:
       TURBO_SCM_BASE: ${{ needs.plan.outputs.base }}
       TURBO_SCM_HEAD: ${{ github.sha }}
       TURBO_SCOPE: ${{ needs.plan.outputs.turbo-scope }}
+      # Optional Turbo remote cache: set the TURBO_TEAM variable and the TURBO_TOKEN secret to turn it on.
+      TURBO_TEAM: ${{ vars.TURBO_TEAM }}
+      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -280,6 +286,9 @@ jobs:
       TURBO_SCM_BASE: ${{ needs.plan.outputs.base }}
       TURBO_SCM_HEAD: ${{ github.sha }}
       TURBO_SCOPE: ${{ needs.plan.outputs.turbo-scope }}
+      # Optional Turbo remote cache: set the TURBO_TEAM variable and the TURBO_TOKEN secret to turn it on.
+      TURBO_TEAM: ${{ vars.TURBO_TEAM }}
+      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
       SHARD_INDEX: ${{ matrix.shard }}
       SHARD: ${{ matrix.shard }}/${{ needs.plan.outputs.shard-count }}
     steps:

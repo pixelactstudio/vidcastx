@@ -54,6 +54,8 @@ percent() {
       tests="?"
       failed="?"
     fi
+    # The backticks are Markdown code spans, not command substitution.
+    # shellcheck disable=SC2016
     printf '| `%s` | %s | %s | %s%% | %s%% | %s%% | %s%% |\n' "$workspace" "$tests" "$failed" \
       "$(percent "$workspace" statements)" "$(percent "$workspace" branches)" \
       "$(percent "$workspace" functions)" "$(percent "$workspace" lines)"

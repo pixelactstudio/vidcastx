@@ -20,7 +20,8 @@ output="${GITHUB_OUTPUT:-/dev/stdout}"
 summary="${GITHUB_STEP_SUMMARY:-/dev/null}"
 script_directory="$(cd "$(dirname "$0")" && pwd)"
 
-# Integration test shards when the API is affected or everything runs; one otherwise.
+# Integration test shards when this workspace is affected or everything runs; one otherwise.
+wide_workspace=api
 wide_shards=2
 
 run_everything_paths='^(\.github/workflows/ci\.yml|\.github/actions/|scripts/ci-|scripts/check-|turbo\.json|[^/]+/[^/]+/turbo\.json|package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.node-version|\.bun-version|vite\.config\.ts|tsconfig\.json|tooling/|packages/testing/|[^/]+/[^/]+/vitest\.config\.[cm]?[jt]s)$|^(\.github/actions|tooling|packages/testing)/'
@@ -91,9 +92,13 @@ main() {
   if [ -z "$reason" ]; then
     turbo_scope="--affected"
     if workspaces="$(affected_workspaces "$base")"; then
+      # The backticks are Markdown code spans for the summary, not command substitution.
+      # shellcheck disable=SC2016
       affected="$(printf '%s\n' "$workspaces" | grep -vx '//' | sed 's/.*/`&`/' | paste -sd, - | sed 's/,/, /g')"
       [ -n "$affected" ] || affected="none"
-      printf '%s\n' "$workspaces" | grep -qx api || shard_count=1
+      if ! printf '%s\n' "$workspaces" | grep -qxF "$wide_workspace"; then
+        shard_count=1
+      fi
     else
       affected="unknown (Turbo could not list them), so the API's shards stay on"
     fi
