@@ -31,13 +31,8 @@ export const CreateUploadBody = t.Object({
     description:
       "The browser origin allowed to use the upload URL, such as `https://app.example.com` (scheme, host and port; no path).",
   }),
-  timeoutSeconds: t.Optional(
-    t.Integer({
-      minimum: 60,
-      maximum: MAX_TIMEOUT_SECONDS,
-      description: "How long the URL stays valid. One hour by default, at most a week.",
-    }),
-  ),
+  // How long the URL stays valid: one hour by default, at most a week (see the operation's description).
+  timeoutSeconds: t.Optional(t.Integer({ minimum: 60, maximum: MAX_TIMEOUT_SECONDS })),
   video: t.Optional(
     t.Object(
       {
@@ -53,16 +48,16 @@ export const CreateUploadBody = t.Object({
   ),
 });
 
-export const CreatedUploadResponse = t.Object({
-  id: t.String(),
-  videoId: t.Nullable(t.String()),
-  url: t.String({
-    description:
-      "Where the browser uploads, with the multipart routes under it. It carries the secret upload token and is shown only here.",
+export const CreatedUploadResponse = t.Composite([
+  t.Pick(_uploadSelect, ["id", "videoId", "expiresAt"]),
+  t.Object({
+    url: t.String({
+      description:
+        "Where the browser uploads, with the multipart routes under it. It carries the secret upload token and is shown only here.",
+    }),
+    status: t.Literal("waiting"),
   }),
-  status: t.Literal("waiting"),
-  expiresAt: t.Date(),
-});
+]);
 
 export const ListUploadsQuery = t.Object({
   page: t.Optional(t.Numeric({ minimum: 1, default: 1 })),

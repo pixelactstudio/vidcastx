@@ -51,7 +51,7 @@ export const uploadController = new Elysia({ prefix: "/uploads", name: "upload-c
     {
       detail: operation("Uploads", "Create a direct upload", {
         description:
-          "Creates the draft video at once and returns a `url` the browser uploads to without any key, from `corsOrigin` only, until `expiresAt` (one hour by default). The `url` carries a secret token and is returned only here. Sends `upload.created`.",
+          "Creates the draft video at once and returns a `url` the browser uploads to without any key, from `corsOrigin` only, until `expiresAt`. `timeoutSeconds` sets how long the URL stays valid: one hour by default, from 60 seconds to a week. The `url` carries a secret token and is returned only here. Sends `upload.created`.",
       }),
       body: CreateUploadBody,
       response: { 200: CreatedUploadResponse, 400: ErrorResponse },
