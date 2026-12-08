@@ -5625,7 +5625,7 @@
           "Webhooks"
         ],
         "summary": "Create a webhook endpoint",
-        "description": "The signing secret is returned once, in this response, and never again. Verify every delivery with it (see [Verifying webhooks](/docs/api-reference/verifying-webhooks)).",
+        "description": "The signing secret is returned once, in this response. Verify every delivery with it (see [Verifying webhooks](/docs/api-reference/verifying-webhooks)).",
         "security": [
           {
             "apiKey": []
