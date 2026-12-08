@@ -55,9 +55,11 @@
   "paths": {
     "/api/v1/videos": {
       "get": {
-        "tags": ["Videos"],
+        "tags": [
+          "Videos"
+        ],
         "summary": "List videos",
-        "description": "Newest first. Pass `trashed=true` to list the trash instead.",
+        "description": "Newest first. Filter by `status`, `folderId`, `externalId`, `createdAfter` and `createdBefore` (both exclusive). Page with `page`, or pass the previous response's `nextCursor` as `cursor`. Pass `trashed=true` to list the trash instead.",
         "security": [
           {
             "apiKey": []
@@ -112,6 +114,16 @@
             }
           },
           {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "description": "`nextCursor` from the previous page. Takes precedence over `page`.",
+              "type": "string"
+            }
+          },
+          {
             "name": "trashed",
             "in": "query",
             "required": false,
@@ -127,6 +139,62 @@
                 }
               ]
             }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "uploaded",
+                "queued",
+                "dispatched",
+                "processing",
+                "ready",
+                "failed"
+              ]
+            }
+          },
+          {
+            "name": "folderId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "pattern": "^fld_",
+              "type": "string"
+            }
+          },
+          {
+            "name": "externalId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "name": "createdAfter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "format": "date-time",
+              "description": "Only videos created strictly after this time (ISO 8601).",
+              "type": "string"
+            }
+          },
+          {
+            "name": "createdBefore",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "format": "date-time",
+              "description": "Only videos created strictly before this time (ISO 8601).",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -136,7 +204,13 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["page", "limit", "total", "videos"],
+                  "required": [
+                    "page",
+                    "limit",
+                    "total",
+                    "nextCursor",
+                    "videos"
+                  ],
                   "properties": {
                     "page": {
                       "anyOf": [
@@ -174,6 +248,14 @@
                         }
                       ]
                     },
+                    "nextCursor": {
+                      "nullable": true,
+                      "description": "Pass as `cursor` for the next page; null on the last page.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "videos": {
                       "type": "array",
                       "items": {
@@ -182,6 +264,8 @@
                           "id",
                           "title",
                           "description",
+                          "externalId",
+                          "passthrough",
                           "folderId",
                           "visibility",
                           "pinned",
@@ -210,47 +294,94 @@
                             "type": "string"
                           },
                           "description": {
-                            "type": ["string", "null"]
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "externalId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "passthrough": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "folderId": {
-                            "type": ["string", "null"]
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "visibility": {
                             "type": "string",
-                            "enum": ["public", "private"]
+                            "enum": [
+                              "public",
+                              "private"
+                            ]
                           },
                           "pinned": {
                             "type": "boolean"
                           },
                           "status": {
                             "type": "string",
-                            "enum": ["draft", "uploaded", "queued", "dispatched", "processing", "ready", "failed"]
+                            "enum": [
+                              "draft",
+                              "uploaded",
+                              "queued",
+                              "dispatched",
+                              "processing",
+                              "ready",
+                              "failed"
+                            ]
                           },
                           "playbackId": {
                             "type": "string"
                           },
                           "playbackPolicy": {
                             "type": "string",
-                            "enum": ["public", "signed"]
+                            "enum": [
+                              "public",
+                              "signed"
+                            ]
                           },
                           "duration": {
-                            "type": ["number", "null"]
+                            "type": [
+                              "number",
+                              "null"
+                            ]
                           },
                           "resolution": {
-                            "type": ["string", "null"]
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "aspectRatio": {
-                            "type": ["string", "null"]
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "views": {
                             "type": "number"
                           },
                           "scheduledAt": {
-                            "type": ["string", "null"],
+                            "type": [
+                              "string",
+                              "null"
+                            ],
                             "format": "date-time"
                           },
                           "publishedAt": {
-                            "type": ["string", "null"],
+                            "type": [
+                              "string",
+                              "null"
+                            ],
                             "format": "date-time"
                           },
                           "createdAt": {
@@ -260,24 +391,39 @@
                             "type": "Date"
                           },
                           "deletedAt": {
-                            "type": ["string", "null"],
+                            "type": [
+                              "string",
+                              "null"
+                            ],
                             "format": "date-time"
                           },
                           "failureReason": {
                             "nullable": true,
-                            "type": ["string", "null"]
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "thumbnailUrl": {
                             "nullable": true,
-                            "type": ["string", "null"]
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "previewUrl": {
                             "nullable": true,
-                            "type": ["string", "null"]
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "playbackUrl": {
                             "nullable": true,
-                            "type": ["string", "null"]
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         }
                       }
@@ -293,7 +439,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -307,9 +455,11 @@
         "operationId": "getApiV1Videos"
       },
       "post": {
-        "tags": ["Videos"],
+        "tags": [
+          "Videos"
+        ],
         "summary": "Create a video",
-        "description": "Creates a draft video. Upload the file with the multipart routes to start processing.",
+        "description": "Creates a draft video and sends `video.created`. Upload the file with the multipart routes to start processing.",
         "security": [
           {
             "apiKey": []
@@ -324,7 +474,10 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["filename", "contentType"],
+                "required": [
+                  "filename",
+                  "contentType"
+                ],
                 "properties": {
                   "filename": {
                     "minLength": 1,
@@ -347,11 +500,36 @@
                   "folderId": {
                     "nullable": true,
                     "pattern": "^fld_",
-                    "type": ["string", "null"]
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "visibility": {
                     "type": "string",
-                    "enum": ["private", "public"]
+                    "enum": [
+                      "private",
+                      "public"
+                    ]
+                  },
+                  "externalId": {
+                    "nullable": true,
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "Your own ID for this video, such as a record ID in your app. Not unique.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "passthrough": {
+                    "nullable": true,
+                    "maxLength": 1000,
+                    "description": "Up to 1,000 characters of your own data, stored and returned untouched.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 }
               }
@@ -359,7 +537,10 @@
             "application/x-www-form-urlencoded": {
               "schema": {
                 "type": "object",
-                "required": ["filename", "contentType"],
+                "required": [
+                  "filename",
+                  "contentType"
+                ],
                 "properties": {
                   "filename": {
                     "minLength": 1,
@@ -382,11 +563,36 @@
                   "folderId": {
                     "nullable": true,
                     "pattern": "^fld_",
-                    "type": ["string", "null"]
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "visibility": {
                     "type": "string",
-                    "enum": ["private", "public"]
+                    "enum": [
+                      "private",
+                      "public"
+                    ]
+                  },
+                  "externalId": {
+                    "nullable": true,
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "Your own ID for this video, such as a record ID in your app. Not unique.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "passthrough": {
+                    "nullable": true,
+                    "maxLength": 1000,
+                    "description": "Up to 1,000 characters of your own data, stored and returned untouched.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 }
               }
@@ -394,7 +600,10 @@
             "multipart/form-data": {
               "schema": {
                 "type": "object",
-                "required": ["filename", "contentType"],
+                "required": [
+                  "filename",
+                  "contentType"
+                ],
                 "properties": {
                   "filename": {
                     "minLength": 1,
@@ -417,11 +626,36 @@
                   "folderId": {
                     "nullable": true,
                     "pattern": "^fld_",
-                    "type": ["string", "null"]
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "visibility": {
                     "type": "string",
-                    "enum": ["private", "public"]
+                    "enum": [
+                      "private",
+                      "public"
+                    ]
+                  },
+                  "externalId": {
+                    "nullable": true,
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "Your own ID for this video, such as a record ID in your app. Not unique.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "passthrough": {
+                    "nullable": true,
+                    "maxLength": 1000,
+                    "description": "Up to 1,000 characters of your own data, stored and returned untouched.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 }
               }
@@ -435,7 +669,10 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "const": "created",
@@ -447,6 +684,8 @@
                         "id",
                         "title",
                         "description",
+                        "externalId",
+                        "passthrough",
                         "folderId",
                         "visibility",
                         "pinned",
@@ -475,47 +714,94 @@
                           "type": "string"
                         },
                         "description": {
-                          "type": ["string", "null"]
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "externalId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "passthrough": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "folderId": {
-                          "type": ["string", "null"]
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "visibility": {
                           "type": "string",
-                          "enum": ["public", "private"]
+                          "enum": [
+                            "public",
+                            "private"
+                          ]
                         },
                         "pinned": {
                           "type": "boolean"
                         },
                         "status": {
                           "type": "string",
-                          "enum": ["draft", "uploaded", "queued", "dispatched", "processing", "ready", "failed"]
+                          "enum": [
+                            "draft",
+                            "uploaded",
+                            "queued",
+                            "dispatched",
+                            "processing",
+                            "ready",
+                            "failed"
+                          ]
                         },
                         "playbackId": {
                           "type": "string"
                         },
                         "playbackPolicy": {
                           "type": "string",
-                          "enum": ["public", "signed"]
+                          "enum": [
+                            "public",
+                            "signed"
+                          ]
                         },
                         "duration": {
-                          "type": ["number", "null"]
+                          "type": [
+                            "number",
+                            "null"
+                          ]
                         },
                         "resolution": {
-                          "type": ["string", "null"]
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "aspectRatio": {
-                          "type": ["string", "null"]
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "views": {
                           "type": "number"
                         },
                         "scheduledAt": {
-                          "type": ["string", "null"],
+                          "type": [
+                            "string",
+                            "null"
+                          ],
                           "format": "date-time"
                         },
                         "publishedAt": {
-                          "type": ["string", "null"],
+                          "type": [
+                            "string",
+                            "null"
+                          ],
                           "format": "date-time"
                         },
                         "createdAt": {
@@ -525,24 +811,39 @@
                           "type": "Date"
                         },
                         "deletedAt": {
-                          "type": ["string", "null"],
+                          "type": [
+                            "string",
+                            "null"
+                          ],
                           "format": "date-time"
                         },
                         "failureReason": {
                           "nullable": true,
-                          "type": ["string", "null"]
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "thumbnailUrl": {
                           "nullable": true,
-                          "type": ["string", "null"]
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "previewUrl": {
                           "nullable": true,
-                          "type": ["string", "null"]
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "playbackUrl": {
                           "nullable": true,
-                          "type": ["string", "null"]
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       }
                     }
@@ -557,7 +858,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -573,7 +876,9 @@
     },
     "/api/v1/videos/{id}": {
       "get": {
-        "tags": ["Videos"],
+        "tags": [
+          "Videos"
+        ],
         "summary": "Get a video",
         "security": [
           {
@@ -605,6 +910,8 @@
                     "id",
                     "title",
                     "description",
+                    "externalId",
+                    "passthrough",
                     "folderId",
                     "visibility",
                     "pinned",
@@ -633,47 +940,94 @@
                       "type": "string"
                     },
                     "description": {
-                      "type": ["string", "null"]
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "externalId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "passthrough": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "folderId": {
-                      "type": ["string", "null"]
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "visibility": {
                       "type": "string",
-                      "enum": ["public", "private"]
+                      "enum": [
+                        "public",
+                        "private"
+                      ]
                     },
                     "pinned": {
                       "type": "boolean"
                     },
                     "status": {
                       "type": "string",
-                      "enum": ["draft", "uploaded", "queued", "dispatched", "processing", "ready", "failed"]
+                      "enum": [
+                        "draft",
+                        "uploaded",
+                        "queued",
+                        "dispatched",
+                        "processing",
+                        "ready",
+                        "failed"
+                      ]
                     },
                     "playbackId": {
                       "type": "string"
                     },
                     "playbackPolicy": {
                       "type": "string",
-                      "enum": ["public", "signed"]
+                      "enum": [
+                        "public",
+                        "signed"
+                      ]
                     },
                     "duration": {
-                      "type": ["number", "null"]
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     },
                     "resolution": {
-                      "type": ["string", "null"]
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "aspectRatio": {
-                      "type": ["string", "null"]
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "views": {
                       "type": "number"
                     },
                     "scheduledAt": {
-                      "type": ["string", "null"],
+                      "type": [
+                        "string",
+                        "null"
+                      ],
                       "format": "date-time"
                     },
                     "publishedAt": {
-                      "type": ["string", "null"],
+                      "type": [
+                        "string",
+                        "null"
+                      ],
                       "format": "date-time"
                     },
                     "createdAt": {
@@ -683,24 +1037,39 @@
                       "type": "Date"
                     },
                     "deletedAt": {
-                      "type": ["string", "null"],
+                      "type": [
+                        "string",
+                        "null"
+                      ],
                       "format": "date-time"
                     },
                     "failureReason": {
                       "nullable": true,
-                      "type": ["string", "null"]
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "thumbnailUrl": {
                       "nullable": true,
-                      "type": ["string", "null"]
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "previewUrl": {
                       "nullable": true,
-                      "type": ["string", "null"]
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "playbackUrl": {
                       "nullable": true,
-                      "type": ["string", "null"]
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   }
                 }
@@ -713,7 +1082,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -727,9 +1098,11 @@
         "operationId": "getApiV1VideosById"
       },
       "patch": {
-        "tags": ["Videos"],
+        "tags": [
+          "Videos"
+        ],
         "summary": "Update a video",
-        "description": "Change the title, description, visibility, folder, pin state or schedule. Making a video public switches its playback policy to `public`.",
+        "description": "Change the title, description, visibility, folder, pin state, schedule, `externalId` or `passthrough`. Making a video public switches its playback policy to `public`. Sends `video.updated`.",
         "security": [
           {
             "apiKey": []
@@ -760,21 +1133,52 @@
                     "type": "string"
                   },
                   "description": {
-                    "type": ["string", "null"]
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "visibility": {
                     "type": "string",
-                    "enum": ["public", "private"]
+                    "enum": [
+                      "public",
+                      "private"
+                    ]
                   },
                   "scheduledAt": {
-                    "type": ["string", "null"],
+                    "type": [
+                      "string",
+                      "null"
+                    ],
                     "format": "date-time"
                   },
                   "folderId": {
-                    "type": ["string", "null"]
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "pinned": {
                     "type": "boolean"
+                  },
+                  "externalId": {
+                    "nullable": true,
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "Your own ID for this video, such as a record ID in your app. Not unique.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "passthrough": {
+                    "nullable": true,
+                    "maxLength": 1000,
+                    "description": "Up to 1,000 characters of your own data, stored and returned untouched.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 }
               }
@@ -787,21 +1191,52 @@
                     "type": "string"
                   },
                   "description": {
-                    "type": ["string", "null"]
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "visibility": {
                     "type": "string",
-                    "enum": ["public", "private"]
+                    "enum": [
+                      "public",
+                      "private"
+                    ]
                   },
                   "scheduledAt": {
-                    "type": ["string", "null"],
+                    "type": [
+                      "string",
+                      "null"
+                    ],
                     "format": "date-time"
                   },
                   "folderId": {
-                    "type": ["string", "null"]
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "pinned": {
                     "type": "boolean"
+                  },
+                  "externalId": {
+                    "nullable": true,
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "Your own ID for this video, such as a record ID in your app. Not unique.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "passthrough": {
+                    "nullable": true,
+                    "maxLength": 1000,
+                    "description": "Up to 1,000 characters of your own data, stored and returned untouched.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 }
               }
@@ -814,21 +1249,52 @@
                     "type": "string"
                   },
                   "description": {
-                    "type": ["string", "null"]
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "visibility": {
                     "type": "string",
-                    "enum": ["public", "private"]
+                    "enum": [
+                      "public",
+                      "private"
+                    ]
                   },
                   "scheduledAt": {
-                    "type": ["string", "null"],
+                    "type": [
+                      "string",
+                      "null"
+                    ],
                     "format": "date-time"
                   },
                   "folderId": {
-                    "type": ["string", "null"]
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "pinned": {
                     "type": "boolean"
+                  },
+                  "externalId": {
+                    "nullable": true,
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "Your own ID for this video, such as a record ID in your app. Not unique.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "passthrough": {
+                    "nullable": true,
+                    "maxLength": 1000,
+                    "description": "Up to 1,000 characters of your own data, stored and returned untouched.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 }
               }
@@ -842,7 +1308,10 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "videoId"],
+                  "required": [
+                    "status",
+                    "videoId"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string"
@@ -861,7 +1330,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -877,7 +1348,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -891,7 +1364,9 @@
         "operationId": "patchApiV1VideosById"
       },
       "delete": {
-        "tags": ["Videos"],
+        "tags": [
+          "Videos"
+        ],
         "summary": "Move a video to the trash",
         "description": "Soft delete: the video stops playing and can be restored until the trash is purged. Needs an owner or admin role (API keys qualify).",
         "security": [
@@ -920,7 +1395,10 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "videoId"],
+                  "required": [
+                    "status",
+                    "videoId"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string"
@@ -939,7 +1417,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -955,7 +1435,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -971,7 +1453,9 @@
     },
     "/api/v1/videos/{id}/insights": {
       "get": {
-        "tags": ["Videos"],
+        "tags": [
+          "Videos"
+        ],
         "summary": "Get a video's AI insights",
         "description": "Status of the AI run (transcript, captions, chapters, summary, search index) and what it produced. `status` is `disabled` when the server has no AI provider configured.",
         "security": [
@@ -1000,37 +1484,72 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "stages", "transcript", "summary", "chapters", "captions"],
+                  "required": [
+                    "status",
+                    "stages",
+                    "transcript",
+                    "summary",
+                    "chapters",
+                    "captions"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["disabled", "none", "pending", "processing", "completed", "failed"]
+                      "enum": [
+                        "disabled",
+                        "none",
+                        "pending",
+                        "processing",
+                        "completed",
+                        "failed"
+                      ]
                     },
                     "stages": {
                       "type": "array",
                       "items": {
                         "type": "object",
-                        "required": ["stage", "status", "tokensUsed"],
+                        "required": [
+                          "stage",
+                          "status",
+                          "tokensUsed"
+                        ],
                         "properties": {
                           "stage": {
                             "type": "string",
-                            "enum": ["transcribe", "generate_metadata", "embed"]
+                            "enum": [
+                              "transcribe",
+                              "generate_metadata",
+                              "embed"
+                            ]
                           },
                           "status": {
                             "type": "string",
-                            "enum": ["pending", "processing", "completed", "failed"]
+                            "enum": [
+                              "pending",
+                              "processing",
+                              "completed",
+                              "failed"
+                            ]
                           },
                           "tokensUsed": {
                             "nullable": true,
-                            "type": ["number", "null"]
+                            "type": [
+                              "number",
+                              "null"
+                            ]
                           }
                         }
                       }
                     },
                     "transcript": {
                       "nullable": true,
-                      "type": ["object", "null"],
-                      "required": ["language"],
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "required": [
+                        "language"
+                      ],
                       "properties": {
                         "language": {
                           "type": "string"
@@ -1039,8 +1558,16 @@
                     },
                     "summary": {
                       "nullable": true,
-                      "type": ["object", "null"],
-                      "required": ["short", "text", "keyPoints", "topics"],
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "required": [
+                        "short",
+                        "text",
+                        "keyPoints",
+                        "topics"
+                      ],
                       "properties": {
                         "short": {
                           "type": "string"
@@ -1066,14 +1593,21 @@
                       "type": "array",
                       "items": {
                         "type": "object",
-                        "required": ["start", "end", "title"],
+                        "required": [
+                          "start",
+                          "end",
+                          "title"
+                        ],
                         "properties": {
                           "start": {
                             "type": "number"
                           },
                           "end": {
                             "nullable": true,
-                            "type": ["number", "null"]
+                            "type": [
+                              "number",
+                              "null"
+                            ]
                           },
                           "title": {
                             "type": "string"
@@ -1085,7 +1619,11 @@
                       "type": "array",
                       "items": {
                         "type": "object",
-                        "required": ["language", "label", "url"],
+                        "required": [
+                          "language",
+                          "label",
+                          "url"
+                        ],
                         "properties": {
                           "language": {
                             "type": "string"
@@ -1111,7 +1649,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -1127,7 +1667,9 @@
     },
     "/api/v1/videos/{id}/transcript": {
       "get": {
-        "tags": ["Videos"],
+        "tags": [
+          "Videos"
+        ],
         "summary": "Get a video's transcript",
         "description": "The speech-to-text transcript, with segment start and end times in seconds.",
         "security": [
@@ -1156,7 +1698,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["language", "text", "segments"],
+                  "required": [
+                    "language",
+                    "text",
+                    "segments"
+                  ],
                   "properties": {
                     "language": {
                       "type": "string"
@@ -1168,7 +1714,11 @@
                       "type": "array",
                       "items": {
                         "type": "object",
-                        "required": ["start", "end", "text"],
+                        "required": [
+                          "start",
+                          "end",
+                          "text"
+                        ],
                         "properties": {
                           "start": {
                             "description": "Seconds from the start",
@@ -1195,7 +1745,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -1211,7 +1763,9 @@
     },
     "/api/v1/videos/{id}/ai/rerun": {
       "post": {
-        "tags": ["Videos"],
+        "tags": [
+          "Videos"
+        ],
         "summary": "Re-run AI processing",
         "description": "Queues the transcript, captions, chapters, summary and search index again, replacing the previous ones. Needs an owner or admin role (API keys qualify).",
         "security": [
@@ -1240,7 +1794,10 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "stages"],
+                  "required": [
+                    "status",
+                    "stages"
+                  ],
                   "properties": {
                     "status": {
                       "const": "queued",
@@ -1250,7 +1807,11 @@
                       "type": "array",
                       "items": {
                         "type": "string",
-                        "enum": ["transcribe", "generate_metadata", "embed"]
+                        "enum": [
+                          "transcribe",
+                          "generate_metadata",
+                          "embed"
+                        ]
                       }
                     }
                   }
@@ -1264,7 +1825,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -1280,7 +1843,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -1296,7 +1861,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -1312,7 +1879,9 @@
     },
     "/api/v1/videos/{id}/playback-token": {
       "post": {
-        "tags": ["Videos"],
+        "tags": [
+          "Videos"
+        ],
         "summary": "Create a playback token",
         "description": "Mint a short-lived JWT for playing a `signed` (private) video. Pass it as `?token=` on every playback URL. The lifetime defaults to one hour and is at most seven days.",
         "security": [
@@ -1415,7 +1984,10 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["token", "expiresAt"],
+                  "required": [
+                    "token",
+                    "expiresAt"
+                  ],
                   "properties": {
                     "token": {
                       "type": "string"
@@ -1435,7 +2007,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -1451,7 +2025,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -1467,7 +2043,9 @@
     },
     "/api/v1/videos/{id}/restore": {
       "post": {
-        "tags": ["Videos"],
+        "tags": [
+          "Videos"
+        ],
         "summary": "Restore a video from the trash",
         "security": [
           {
@@ -1495,7 +2073,10 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "videoId"],
+                  "required": [
+                    "status",
+                    "videoId"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string"
@@ -1514,7 +2095,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -1530,7 +2113,9 @@
     },
     "/api/v1/videos/{id}/permanent": {
       "delete": {
-        "tags": ["Videos"],
+        "tags": [
+          "Videos"
+        ],
         "summary": "Permanently delete a video",
         "description": "Removes the video and every stored file. Cannot be undone. Needs an owner or admin role (API keys qualify); anyone may discard their own draft, an upload they started and never finished.",
         "security": [
@@ -1559,7 +2144,10 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "videoId"],
+                  "required": [
+                    "status",
+                    "videoId"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string"
@@ -1578,7 +2166,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -1594,7 +2184,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -1610,7 +2202,9 @@
     },
     "/api/v1/videos/{id}/multipart/init": {
       "post": {
-        "tags": ["Videos"],
+        "tags": [
+          "Videos"
+        ],
         "summary": "Start a multipart upload",
         "description": "Begins an S3 multipart upload of the video file. Then upload each part to a URL from `sign-part` and finish with `complete`.",
         "security": [
@@ -1638,7 +2232,9 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["contentType"],
+                "required": [
+                  "contentType"
+                ],
                 "properties": {
                   "contentType": {
                     "pattern": "^video/",
@@ -1650,7 +2246,9 @@
             "application/x-www-form-urlencoded": {
               "schema": {
                 "type": "object",
-                "required": ["contentType"],
+                "required": [
+                  "contentType"
+                ],
                 "properties": {
                   "contentType": {
                     "pattern": "^video/",
@@ -1662,7 +2260,9 @@
             "multipart/form-data": {
               "schema": {
                 "type": "object",
-                "required": ["contentType"],
+                "required": [
+                  "contentType"
+                ],
                 "properties": {
                   "contentType": {
                     "pattern": "^video/",
@@ -1680,7 +2280,10 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["uploadId", "key"],
+                  "required": [
+                    "uploadId",
+                    "key"
+                  ],
                   "properties": {
                     "uploadId": {
                       "type": "string"
@@ -1699,7 +2302,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -1715,7 +2320,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -1731,7 +2338,9 @@
     },
     "/api/v1/videos/{id}/multipart/sign-part": {
       "get": {
-        "tags": ["Videos"],
+        "tags": [
+          "Videos"
+        ],
         "summary": "Get a presigned URL for an upload part",
         "security": [
           {
@@ -1786,7 +2395,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["url"],
+                  "required": [
+                    "url"
+                  ],
                   "properties": {
                     "url": {
                       "type": "string"
@@ -1802,7 +2413,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -1818,7 +2431,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -1834,7 +2449,9 @@
     },
     "/api/v1/videos/{id}/multipart/complete": {
       "post": {
-        "tags": ["Videos"],
+        "tags": [
+          "Videos"
+        ],
         "summary": "Complete a multipart upload",
         "description": "Stitches the uploaded parts together and queues the video for transcoding.",
         "security": [
@@ -1862,7 +2479,10 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["uploadId", "parts"],
+                "required": [
+                  "uploadId",
+                  "parts"
+                ],
                 "properties": {
                   "uploadId": {
                     "type": "string"
@@ -1871,7 +2491,10 @@
                     "type": "array",
                     "items": {
                       "type": "object",
-                      "required": ["ETag", "PartNumber"],
+                      "required": [
+                        "ETag",
+                        "PartNumber"
+                      ],
                       "properties": {
                         "ETag": {
                           "type": "string"
@@ -1897,7 +2520,10 @@
             "application/x-www-form-urlencoded": {
               "schema": {
                 "type": "object",
-                "required": ["uploadId", "parts"],
+                "required": [
+                  "uploadId",
+                  "parts"
+                ],
                 "properties": {
                   "uploadId": {
                     "type": "string"
@@ -1906,7 +2532,10 @@
                     "type": "array",
                     "items": {
                       "type": "object",
-                      "required": ["ETag", "PartNumber"],
+                      "required": [
+                        "ETag",
+                        "PartNumber"
+                      ],
                       "properties": {
                         "ETag": {
                           "type": "string"
@@ -1932,7 +2561,10 @@
             "multipart/form-data": {
               "schema": {
                 "type": "object",
-                "required": ["uploadId", "parts"],
+                "required": [
+                  "uploadId",
+                  "parts"
+                ],
                 "properties": {
                   "uploadId": {
                     "type": "string"
@@ -1941,7 +2573,10 @@
                     "type": "array",
                     "items": {
                       "type": "object",
-                      "required": ["ETag", "PartNumber"],
+                      "required": [
+                        "ETag",
+                        "PartNumber"
+                      ],
                       "properties": {
                         "ETag": {
                           "type": "string"
@@ -1973,7 +2608,10 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "videoId"],
+                  "required": [
+                    "status",
+                    "videoId"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string"
@@ -1992,7 +2630,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -2008,7 +2648,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -2024,7 +2666,9 @@
     },
     "/api/v1/videos/{id}/multipart/list-parts": {
       "get": {
-        "tags": ["Videos"],
+        "tags": [
+          "Videos"
+        ],
         "summary": "List uploaded parts",
         "description": "Lists the parts already uploaded, so an interrupted upload can resume.",
         "security": [
@@ -2085,7 +2729,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -2101,7 +2747,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -2117,7 +2765,9 @@
     },
     "/api/v1/videos/{id}/multipart/abort": {
       "delete": {
-        "tags": ["Videos"],
+        "tags": [
+          "Videos"
+        ],
         "summary": "Abort a multipart upload",
         "security": [
           {
@@ -2144,7 +2794,9 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["uploadId"],
+                "required": [
+                  "uploadId"
+                ],
                 "properties": {
                   "uploadId": {
                     "type": "string"
@@ -2155,7 +2807,9 @@
             "application/x-www-form-urlencoded": {
               "schema": {
                 "type": "object",
-                "required": ["uploadId"],
+                "required": [
+                  "uploadId"
+                ],
                 "properties": {
                   "uploadId": {
                     "type": "string"
@@ -2166,7 +2820,9 @@
             "multipart/form-data": {
               "schema": {
                 "type": "object",
-                "required": ["uploadId"],
+                "required": [
+                  "uploadId"
+                ],
                 "properties": {
                   "uploadId": {
                     "type": "string"
@@ -2183,7 +2839,10 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "videoId"],
+                  "required": [
+                    "status",
+                    "videoId"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string"
@@ -2202,7 +2861,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -2218,7 +2879,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -2234,7 +2897,9 @@
     },
     "/api/v1/folders/browse": {
       "get": {
-        "tags": ["Folders"],
+        "tags": [
+          "Folders"
+        ],
         "summary": "Browse the library",
         "description": "The folders and videos directly inside a folder (the root when `parentId` is omitted), with the folder's ancestors.",
         "security": [
@@ -2263,11 +2928,21 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["folder", "ancestors", "folders", "videos", "pinnedFolders", "pinnedVideos"],
+                  "required": [
+                    "folder",
+                    "ancestors",
+                    "folders",
+                    "videos",
+                    "pinnedFolders",
+                    "pinnedVideos"
+                  ],
                   "properties": {
                     "folder": {
                       "nullable": true,
-                      "type": ["object", "null"],
+                      "type": [
+                        "object",
+                        "null"
+                      ],
                       "required": [
                         "id",
                         "name",
@@ -2289,21 +2964,33 @@
                           "type": "string"
                         },
                         "parentId": {
-                          "type": ["string", "null"]
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "visibility": {
                           "type": "string",
-                          "enum": ["private", "public"]
+                          "enum": [
+                            "private",
+                            "public"
+                          ]
                         },
                         "color": {
                           "type": "string",
                           "maxLength": 7
                         },
                         "coverImageUrl": {
-                          "type": ["string", "null"]
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "description": {
-                          "type": ["string", "null"]
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "pinned": {
                           "type": "boolean"
@@ -2323,7 +3010,11 @@
                       "type": "array",
                       "items": {
                         "type": "object",
-                        "required": ["id", "name", "parentId"],
+                        "required": [
+                          "id",
+                          "name",
+                          "parentId"
+                        ],
                         "properties": {
                           "id": {
                             "type": "string"
@@ -2332,7 +3023,10 @@
                             "type": "string"
                           },
                           "parentId": {
-                            "type": ["string", "null"]
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         }
                       }
@@ -2362,18 +3056,27 @@
                             "type": "string"
                           },
                           "parentId": {
-                            "type": ["string", "null"]
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "visibility": {
                             "type": "string",
-                            "enum": ["private", "public"]
+                            "enum": [
+                              "private",
+                              "public"
+                            ]
                           },
                           "color": {
                             "type": "string",
                             "maxLength": 7
                           },
                           "coverImageUrl": {
-                            "type": ["string", "null"]
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "pinned": {
                             "type": "boolean"
@@ -2419,31 +3122,51 @@
                             "type": "string"
                           },
                           "folderId": {
-                            "type": ["string", "null"]
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "visibility": {
                             "type": "string",
-                            "enum": ["public", "private"]
+                            "enum": [
+                              "public",
+                              "private"
+                            ]
                           },
                           "pinned": {
                             "type": "boolean"
                           },
                           "duration": {
-                            "type": ["number", "null"]
+                            "type": [
+                              "number",
+                              "null"
+                            ]
                           },
                           "views": {
                             "type": "number"
                           },
                           "status": {
                             "type": "string",
-                            "enum": ["draft", "uploaded", "queued", "dispatched", "processing", "ready", "failed"]
+                            "enum": [
+                              "draft",
+                              "uploaded",
+                              "queued",
+                              "dispatched",
+                              "processing",
+                              "ready",
+                              "failed"
+                            ]
                           },
                           "playbackId": {
                             "type": "string"
                           },
                           "playbackPolicy": {
                             "type": "string",
-                            "enum": ["public", "signed"]
+                            "enum": [
+                              "public",
+                              "signed"
+                            ]
                           },
                           "createdAt": {
                             "type": "Date"
@@ -2453,15 +3176,24 @@
                           },
                           "thumbnailUrl": {
                             "nullable": true,
-                            "type": ["string", "null"]
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "previewUrl": {
                             "nullable": true,
-                            "type": ["string", "null"]
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "playbackUrl": {
                             "nullable": true,
-                            "type": ["string", "null"]
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         }
                       }
@@ -2491,18 +3223,27 @@
                             "type": "string"
                           },
                           "parentId": {
-                            "type": ["string", "null"]
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "visibility": {
                             "type": "string",
-                            "enum": ["private", "public"]
+                            "enum": [
+                              "private",
+                              "public"
+                            ]
                           },
                           "color": {
                             "type": "string",
                             "maxLength": 7
                           },
                           "coverImageUrl": {
-                            "type": ["string", "null"]
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "pinned": {
                             "type": "boolean"
@@ -2548,31 +3289,51 @@
                             "type": "string"
                           },
                           "folderId": {
-                            "type": ["string", "null"]
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "visibility": {
                             "type": "string",
-                            "enum": ["public", "private"]
+                            "enum": [
+                              "public",
+                              "private"
+                            ]
                           },
                           "pinned": {
                             "type": "boolean"
                           },
                           "duration": {
-                            "type": ["number", "null"]
+                            "type": [
+                              "number",
+                              "null"
+                            ]
                           },
                           "views": {
                             "type": "number"
                           },
                           "status": {
                             "type": "string",
-                            "enum": ["draft", "uploaded", "queued", "dispatched", "processing", "ready", "failed"]
+                            "enum": [
+                              "draft",
+                              "uploaded",
+                              "queued",
+                              "dispatched",
+                              "processing",
+                              "ready",
+                              "failed"
+                            ]
                           },
                           "playbackId": {
                             "type": "string"
                           },
                           "playbackPolicy": {
                             "type": "string",
-                            "enum": ["public", "signed"]
+                            "enum": [
+                              "public",
+                              "signed"
+                            ]
                           },
                           "createdAt": {
                             "type": "Date"
@@ -2582,15 +3343,24 @@
                           },
                           "thumbnailUrl": {
                             "nullable": true,
-                            "type": ["string", "null"]
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "previewUrl": {
                             "nullable": true,
-                            "type": ["string", "null"]
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "playbackUrl": {
                             "nullable": true,
-                            "type": ["string", "null"]
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         }
                       }
@@ -2606,7 +3376,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -2622,7 +3394,9 @@
     },
     "/api/v1/folders": {
       "post": {
-        "tags": ["Folders"],
+        "tags": [
+          "Folders"
+        ],
         "summary": "Create a folder",
         "security": [
           {
@@ -2638,7 +3412,13 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["name", "visibility", "color", "pinned", "defaultVideoPrivate"],
+                "required": [
+                  "name",
+                  "visibility",
+                  "color",
+                  "pinned",
+                  "defaultVideoPrivate"
+                ],
                 "properties": {
                   "name": {
                     "minLength": 1,
@@ -2648,11 +3428,17 @@
                   "parentId": {
                     "nullable": true,
                     "pattern": "^fld_",
-                    "type": ["string", "null"]
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "visibility": {
                     "type": "string",
-                    "enum": ["private", "public"]
+                    "enum": [
+                      "private",
+                      "public"
+                    ]
                   },
                   "color": {
                     "pattern": "^#[0-9a-fA-F]{6}$",
@@ -2660,12 +3446,18 @@
                   },
                   "coverImageUrl": {
                     "nullable": true,
-                    "type": ["string", "null"]
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "description": {
                     "nullable": true,
                     "maxLength": 280,
-                    "type": ["string", "null"]
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "pinned": {
                     "type": "boolean"
@@ -2679,7 +3471,13 @@
             "application/x-www-form-urlencoded": {
               "schema": {
                 "type": "object",
-                "required": ["name", "visibility", "color", "pinned", "defaultVideoPrivate"],
+                "required": [
+                  "name",
+                  "visibility",
+                  "color",
+                  "pinned",
+                  "defaultVideoPrivate"
+                ],
                 "properties": {
                   "name": {
                     "minLength": 1,
@@ -2689,11 +3487,17 @@
                   "parentId": {
                     "nullable": true,
                     "pattern": "^fld_",
-                    "type": ["string", "null"]
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "visibility": {
                     "type": "string",
-                    "enum": ["private", "public"]
+                    "enum": [
+                      "private",
+                      "public"
+                    ]
                   },
                   "color": {
                     "pattern": "^#[0-9a-fA-F]{6}$",
@@ -2701,12 +3505,18 @@
                   },
                   "coverImageUrl": {
                     "nullable": true,
-                    "type": ["string", "null"]
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "description": {
                     "nullable": true,
                     "maxLength": 280,
-                    "type": ["string", "null"]
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "pinned": {
                     "type": "boolean"
@@ -2720,7 +3530,13 @@
             "multipart/form-data": {
               "schema": {
                 "type": "object",
-                "required": ["name", "visibility", "color", "pinned", "defaultVideoPrivate"],
+                "required": [
+                  "name",
+                  "visibility",
+                  "color",
+                  "pinned",
+                  "defaultVideoPrivate"
+                ],
                 "properties": {
                   "name": {
                     "minLength": 1,
@@ -2730,11 +3546,17 @@
                   "parentId": {
                     "nullable": true,
                     "pattern": "^fld_",
-                    "type": ["string", "null"]
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "visibility": {
                     "type": "string",
-                    "enum": ["private", "public"]
+                    "enum": [
+                      "private",
+                      "public"
+                    ]
                   },
                   "color": {
                     "pattern": "^#[0-9a-fA-F]{6}$",
@@ -2742,12 +3564,18 @@
                   },
                   "coverImageUrl": {
                     "nullable": true,
-                    "type": ["string", "null"]
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "description": {
                     "nullable": true,
                     "maxLength": 280,
-                    "type": ["string", "null"]
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "pinned": {
                     "type": "boolean"
@@ -2788,21 +3616,33 @@
                       "type": "string"
                     },
                     "parentId": {
-                      "type": ["string", "null"]
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "visibility": {
                       "type": "string",
-                      "enum": ["private", "public"]
+                      "enum": [
+                        "private",
+                        "public"
+                      ]
                     },
                     "color": {
                       "type": "string",
                       "maxLength": 7
                     },
                     "coverImageUrl": {
-                      "type": ["string", "null"]
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "description": {
-                      "type": ["string", "null"]
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "pinned": {
                       "type": "boolean"
@@ -2827,7 +3667,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -2843,7 +3685,9 @@
     },
     "/api/v1/folders/{id}": {
       "get": {
-        "tags": ["Folders"],
+        "tags": [
+          "Folders"
+        ],
         "summary": "Get a folder",
         "security": [
           {
@@ -2892,21 +3736,33 @@
                       "type": "string"
                     },
                     "parentId": {
-                      "type": ["string", "null"]
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "visibility": {
                       "type": "string",
-                      "enum": ["private", "public"]
+                      "enum": [
+                        "private",
+                        "public"
+                      ]
                     },
                     "color": {
                       "type": "string",
                       "maxLength": 7
                     },
                     "coverImageUrl": {
-                      "type": ["string", "null"]
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "description": {
-                      "type": ["string", "null"]
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "pinned": {
                       "type": "boolean"
@@ -2931,7 +3787,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -2945,7 +3803,9 @@
         "operationId": "getApiV1FoldersById"
       },
       "patch": {
-        "tags": ["Folders"],
+        "tags": [
+          "Folders"
+        ],
         "summary": "Update a folder",
         "security": [
           {
@@ -2981,11 +3841,17 @@
                   "parentId": {
                     "nullable": true,
                     "pattern": "^fld_",
-                    "type": ["string", "null"]
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "visibility": {
                     "type": "string",
-                    "enum": ["private", "public"]
+                    "enum": [
+                      "private",
+                      "public"
+                    ]
                   },
                   "color": {
                     "pattern": "^#[0-9a-fA-F]{6}$",
@@ -2993,12 +3859,18 @@
                   },
                   "coverImageUrl": {
                     "nullable": true,
-                    "type": ["string", "null"]
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "description": {
                     "nullable": true,
                     "maxLength": 280,
-                    "type": ["string", "null"]
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "pinned": {
                     "type": "boolean"
@@ -3021,11 +3893,17 @@
                   "parentId": {
                     "nullable": true,
                     "pattern": "^fld_",
-                    "type": ["string", "null"]
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "visibility": {
                     "type": "string",
-                    "enum": ["private", "public"]
+                    "enum": [
+                      "private",
+                      "public"
+                    ]
                   },
                   "color": {
                     "pattern": "^#[0-9a-fA-F]{6}$",
@@ -3033,12 +3911,18 @@
                   },
                   "coverImageUrl": {
                     "nullable": true,
-                    "type": ["string", "null"]
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "description": {
                     "nullable": true,
                     "maxLength": 280,
-                    "type": ["string", "null"]
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "pinned": {
                     "type": "boolean"
@@ -3061,11 +3945,17 @@
                   "parentId": {
                     "nullable": true,
                     "pattern": "^fld_",
-                    "type": ["string", "null"]
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "visibility": {
                     "type": "string",
-                    "enum": ["private", "public"]
+                    "enum": [
+                      "private",
+                      "public"
+                    ]
                   },
                   "color": {
                     "pattern": "^#[0-9a-fA-F]{6}$",
@@ -3073,12 +3963,18 @@
                   },
                   "coverImageUrl": {
                     "nullable": true,
-                    "type": ["string", "null"]
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "description": {
                     "nullable": true,
                     "maxLength": 280,
-                    "type": ["string", "null"]
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "pinned": {
                     "type": "boolean"
@@ -3119,21 +4015,33 @@
                       "type": "string"
                     },
                     "parentId": {
-                      "type": ["string", "null"]
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "visibility": {
                       "type": "string",
-                      "enum": ["private", "public"]
+                      "enum": [
+                        "private",
+                        "public"
+                      ]
                     },
                     "color": {
                       "type": "string",
                       "maxLength": 7
                     },
                     "coverImageUrl": {
-                      "type": ["string", "null"]
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "description": {
-                      "type": ["string", "null"]
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "pinned": {
                       "type": "boolean"
@@ -3158,7 +4066,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -3174,7 +4084,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -3188,7 +4100,9 @@
         "operationId": "patchApiV1FoldersById"
       },
       "delete": {
-        "tags": ["Folders"],
+        "tags": [
+          "Folders"
+        ],
         "summary": "Delete a folder",
         "description": "Needs an owner or admin role (API keys qualify).",
         "security": [
@@ -3217,7 +4131,10 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "folderId"],
+                  "required": [
+                    "status",
+                    "folderId"
+                  ],
                   "properties": {
                     "status": {
                       "const": "deleted",
@@ -3237,7 +4154,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -3253,7 +4172,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -3269,7 +4190,9 @@
     },
     "/api/v1/playback/{playbackId}": {
       "get": {
-        "tags": ["Playback"],
+        "tags": [
+          "Playback"
+        ],
         "summary": "Get playback metadata",
         "description": "What a watch or embed page needs. Signed videos need `?token=`; every URL in the response carries it.",
         "security": [],
@@ -3321,7 +4244,10 @@
                     },
                     "description": {
                       "nullable": true,
-                      "type": ["string", "null"]
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "status": {
                       "const": "ready",
@@ -3330,30 +4256,48 @@
                     "duration": {
                       "nullable": true,
                       "description": "Duration in seconds",
-                      "type": ["number", "null"]
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     },
                     "resolution": {
                       "nullable": true,
-                      "type": ["string", "null"]
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "aspectRatio": {
                       "nullable": true,
-                      "type": ["string", "null"]
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "posterUrl": {
                       "nullable": true,
                       "description": "Poster image URL (carries the token for signed videos)",
-                      "type": ["string", "null"]
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "previewUrl": {
                       "nullable": true,
                       "description": "Hover preview URL (carries the token for signed videos)",
-                      "type": ["string", "null"]
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "playbackUrl": {
                       "nullable": true,
                       "description": "HLS master playlist URL (carries the token for signed videos)",
-                      "type": ["string", "null"]
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "createdAt": {
                       "anyOf": [
@@ -3374,7 +4318,10 @@
                       "type": "array",
                       "items": {
                         "type": "object",
-                        "required": ["start", "title"],
+                        "required": [
+                          "start",
+                          "title"
+                        ],
                         "properties": {
                           "start": {
                             "type": "number"
@@ -3389,7 +4336,11 @@
                       "type": "array",
                       "items": {
                         "type": "object",
-                        "required": ["language", "label", "url"],
+                        "required": [
+                          "language",
+                          "label",
+                          "url"
+                        ],
                         "properties": {
                           "language": {
                             "type": "string"
@@ -3414,7 +4365,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -3430,7 +4383,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -3446,7 +4401,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -3462,7 +4419,9 @@
     },
     "/api/v1/playback/{playbackId}/views": {
       "post": {
-        "tags": ["Playback"],
+        "tags": [
+          "Playback"
+        ],
         "summary": "Count a view",
         "description": "Call once when playback starts. A `viewerId` counts once per video per 30 minutes. Signed videos need `?token=`.",
         "security": [],
@@ -3491,7 +4450,9 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["viewerId"],
+                "required": [
+                  "viewerId"
+                ],
                 "properties": {
                   "viewerId": {
                     "pattern": "^[A-Za-z0-9_-]{8,64}$",
@@ -3504,7 +4465,9 @@
             "application/x-www-form-urlencoded": {
               "schema": {
                 "type": "object",
-                "required": ["viewerId"],
+                "required": [
+                  "viewerId"
+                ],
                 "properties": {
                   "viewerId": {
                     "pattern": "^[A-Za-z0-9_-]{8,64}$",
@@ -3517,7 +4480,9 @@
             "multipart/form-data": {
               "schema": {
                 "type": "object",
-                "required": ["viewerId"],
+                "required": [
+                  "viewerId"
+                ],
                 "properties": {
                   "viewerId": {
                     "pattern": "^[A-Za-z0-9_-]{8,64}$",
@@ -3536,7 +4501,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["counted"],
+                  "required": [
+                    "counted"
+                  ],
                   "properties": {
                     "counted": {
                       "type": "boolean"
@@ -3552,7 +4519,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -3568,7 +4537,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -3584,7 +4555,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -3600,7 +4573,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -3616,7 +4591,9 @@
     },
     "/api/v1/playback/{playbackId}/master.m3u8": {
       "get": {
-        "tags": ["Playback"],
+        "tags": [
+          "Playback"
+        ],
         "summary": "Get the HLS master playlist",
         "description": "Variant playlists point back at this API; signed videos need `?token=`.",
         "security": [],
@@ -3656,7 +4633,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -3672,7 +4651,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -3688,7 +4669,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -3704,7 +4687,9 @@
     },
     "/api/v1/playback/{playbackId}/thumbnail.jpg": {
       "get": {
-        "tags": ["Playback"],
+        "tags": [
+          "Playback"
+        ],
         "summary": "Get the poster image",
         "description": "Redirects to the thumbnail.",
         "security": [],
@@ -3746,7 +4731,9 @@
     },
     "/api/v1/playback/{playbackId}/preview.webm": {
       "get": {
-        "tags": ["Playback"],
+        "tags": [
+          "Playback"
+        ],
         "summary": "Get the hover preview",
         "description": "Redirects to the short preview clip.",
         "security": [],
@@ -3788,7 +4775,9 @@
     },
     "/api/v1/playback/{playbackId}/subtitles/{file}": {
       "get": {
-        "tags": ["Playback"],
+        "tags": [
+          "Playback"
+        ],
         "summary": "Get a subtitle playlist",
         "description": "The HLS subtitles rendition of a caption track (e.g. `en.m3u8`), pointing at its presigned WebVTT file.",
         "security": [],
@@ -3836,7 +4825,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -3852,7 +4843,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -3868,7 +4861,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -3884,7 +4879,9 @@
     },
     "/api/v1/playback/{playbackId}/captions/{file}": {
       "get": {
-        "tags": ["Playback"],
+        "tags": [
+          "Playback"
+        ],
         "summary": "Get a captions file",
         "description": "Redirects to the WebVTT captions of the track (e.g. `en.vtt`).",
         "security": [],
@@ -3934,7 +4931,9 @@
     },
     "/api/v1/playback/{playbackId}/{rendition}": {
       "get": {
-        "tags": ["Playback"],
+        "tags": [
+          "Playback"
+        ],
         "summary": "Get a rendition playlist",
         "description": "A variant playlist whose segment URLs are presigned for two hours.",
         "security": [],
@@ -3982,7 +4981,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -3998,7 +4999,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -4014,7 +5017,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -4030,7 +5035,9 @@
     },
     "/api/v1/search": {
       "get": {
-        "tags": ["Search"],
+        "tags": [
+          "Search"
+        ],
         "summary": "Search the library",
         "description": "Finds moments in the organization's videos (trash excluded). With embeddings configured, results are transcript passages ranked by meaning, each with the second to jump to; otherwise titles and transcripts are matched as text.",
         "security": [
@@ -4084,11 +5091,17 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["mode", "results"],
+                  "required": [
+                    "mode",
+                    "results"
+                  ],
                   "properties": {
                     "mode": {
                       "type": "string",
-                      "enum": ["semantic", "text"]
+                      "enum": [
+                        "semantic",
+                        "text"
+                      ]
                     },
                     "results": {
                       "type": "array",
@@ -4119,17 +5132,26 @@
                           },
                           "endSeconds": {
                             "nullable": true,
-                            "type": ["number", "null"]
+                            "type": [
+                              "number",
+                              "null"
+                            ]
                           },
                           "snippet": {
                             "nullable": true,
                             "description": "The matching transcript text; null for a title match",
-                            "type": ["string", "null"]
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "score": {
                             "nullable": true,
                             "description": "Cosine similarity, semantic mode only",
-                            "type": ["number", "null"]
+                            "type": [
+                              "number",
+                              "null"
+                            ]
                           }
                         }
                       }
@@ -4145,7 +5167,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -4161,7 +5185,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -4177,7 +5203,9 @@
     },
     "/api/v1/api-keys": {
       "post": {
-        "tags": ["API Keys"],
+        "tags": [
+          "API Keys"
+        ],
         "summary": "Create an API key",
         "description": "The secret is returned once, in this response. API keys cannot create keys: sign in as an owner or admin.",
         "security": [
@@ -4191,7 +5219,9 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["name"],
+                "required": [
+                  "name"
+                ],
                 "properties": {
                   "name": {
                     "minLength": 1,
@@ -4204,7 +5234,9 @@
             "application/x-www-form-urlencoded": {
               "schema": {
                 "type": "object",
-                "required": ["name"],
+                "required": [
+                  "name"
+                ],
                 "properties": {
                   "name": {
                     "minLength": 1,
@@ -4217,7 +5249,9 @@
             "multipart/form-data": {
               "schema": {
                 "type": "object",
-                "required": ["name"],
+                "required": [
+                  "name"
+                ],
                 "properties": {
                   "name": {
                     "minLength": 1,
@@ -4236,7 +5270,15 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["id", "name", "prefix", "lastUsedAt", "revokedAt", "createdAt", "secret"],
+                  "required": [
+                    "id",
+                    "name",
+                    "prefix",
+                    "lastUsedAt",
+                    "revokedAt",
+                    "createdAt",
+                    "secret"
+                  ],
                   "properties": {
                     "id": {
                       "type": "string"
@@ -4248,11 +5290,17 @@
                       "type": "string"
                     },
                     "lastUsedAt": {
-                      "type": ["string", "null"],
+                      "type": [
+                        "string",
+                        "null"
+                      ],
                       "format": "date-time"
                     },
                     "revokedAt": {
-                      "type": ["string", "null"],
+                      "type": [
+                        "string",
+                        "null"
+                      ],
                       "format": "date-time"
                     },
                     "createdAt": {
@@ -4272,7 +5320,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -4288,7 +5338,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -4304,7 +5356,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -4318,7 +5372,9 @@
         "operationId": "postApiV1Api-keys"
       },
       "get": {
-        "tags": ["API Keys"],
+        "tags": [
+          "API Keys"
+        ],
         "summary": "List API keys",
         "security": [
           {
@@ -4332,13 +5388,22 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["keys"],
+                  "required": [
+                    "keys"
+                  ],
                   "properties": {
                     "keys": {
                       "type": "array",
                       "items": {
                         "type": "object",
-                        "required": ["id", "name", "prefix", "lastUsedAt", "revokedAt", "createdAt"],
+                        "required": [
+                          "id",
+                          "name",
+                          "prefix",
+                          "lastUsedAt",
+                          "revokedAt",
+                          "createdAt"
+                        ],
                         "properties": {
                           "id": {
                             "type": "string"
@@ -4350,11 +5415,17 @@
                             "type": "string"
                           },
                           "lastUsedAt": {
-                            "type": ["string", "null"],
+                            "type": [
+                              "string",
+                              "null"
+                            ],
                             "format": "date-time"
                           },
                           "revokedAt": {
-                            "type": ["string", "null"],
+                            "type": [
+                              "string",
+                              "null"
+                            ],
                             "format": "date-time"
                           },
                           "createdAt": {
@@ -4374,7 +5445,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -4390,7 +5463,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -4406,7 +5481,9 @@
     },
     "/api/v1/api-keys/{id}": {
       "delete": {
-        "tags": ["API Keys"],
+        "tags": [
+          "API Keys"
+        ],
         "summary": "Revoke an API key",
         "security": [
           {
@@ -4431,7 +5508,10 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "id"],
+                  "required": [
+                    "status",
+                    "id"
+                  ],
                   "properties": {
                     "status": {
                       "const": "revoked",
@@ -4451,7 +5531,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -4467,7 +5549,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -4483,7 +5567,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -4499,7 +5585,9 @@
     },
     "/api/v1/webhooks": {
       "post": {
-        "tags": ["Webhooks"],
+        "tags": [
+          "Webhooks"
+        ],
         "summary": "Create a webhook endpoint",
         "description": "The signing secret is returned once, in this response. Verify every delivery with it (see [Verifying webhooks](/docs/api-reference/verifying-webhooks)).",
         "security": [
@@ -4516,7 +5604,9 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["url"],
+                "required": [
+                  "url"
+                ],
                 "properties": {
                   "url": {
                     "minLength": 1,
@@ -4526,7 +5616,10 @@
                   "description": {
                     "nullable": true,
                     "maxLength": 500,
-                    "type": ["string", "null"]
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "enabled": {
                     "type": "boolean"
@@ -4536,9 +5629,18 @@
                     "description": "Event types to receive. Empty or omitted means every event.",
                     "type": "array",
                     "items": {
-                      "default": "video.ready",
+                      "default": "video.created",
                       "type": "string",
-                      "enum": ["video.ready", "video.failed", "video.trashed", "video.deleted", "video.ai.ready"]
+                      "enum": [
+                        "video.created",
+                        "video.updated",
+                        "video.processing",
+                        "video.ready",
+                        "video.failed",
+                        "video.trashed",
+                        "video.deleted",
+                        "video.ai.ready"
+                      ]
                     }
                   }
                 }
@@ -4547,7 +5649,9 @@
             "application/x-www-form-urlencoded": {
               "schema": {
                 "type": "object",
-                "required": ["url"],
+                "required": [
+                  "url"
+                ],
                 "properties": {
                   "url": {
                     "minLength": 1,
@@ -4557,7 +5661,10 @@
                   "description": {
                     "nullable": true,
                     "maxLength": 500,
-                    "type": ["string", "null"]
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "enabled": {
                     "type": "boolean"
@@ -4567,9 +5674,18 @@
                     "description": "Event types to receive. Empty or omitted means every event.",
                     "type": "array",
                     "items": {
-                      "default": "video.ready",
+                      "default": "video.created",
                       "type": "string",
-                      "enum": ["video.ready", "video.failed", "video.trashed", "video.deleted", "video.ai.ready"]
+                      "enum": [
+                        "video.created",
+                        "video.updated",
+                        "video.processing",
+                        "video.ready",
+                        "video.failed",
+                        "video.trashed",
+                        "video.deleted",
+                        "video.ai.ready"
+                      ]
                     }
                   }
                 }
@@ -4578,7 +5694,9 @@
             "multipart/form-data": {
               "schema": {
                 "type": "object",
-                "required": ["url"],
+                "required": [
+                  "url"
+                ],
                 "properties": {
                   "url": {
                     "minLength": 1,
@@ -4588,7 +5706,10 @@
                   "description": {
                     "nullable": true,
                     "maxLength": 500,
-                    "type": ["string", "null"]
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "enabled": {
                     "type": "boolean"
@@ -4598,9 +5719,18 @@
                     "description": "Event types to receive. Empty or omitted means every event.",
                     "type": "array",
                     "items": {
-                      "default": "video.ready",
+                      "default": "video.created",
                       "type": "string",
-                      "enum": ["video.ready", "video.failed", "video.trashed", "video.deleted", "video.ai.ready"]
+                      "enum": [
+                        "video.created",
+                        "video.updated",
+                        "video.processing",
+                        "video.ready",
+                        "video.failed",
+                        "video.trashed",
+                        "video.deleted",
+                        "video.ai.ready"
+                      ]
                     }
                   }
                 }
@@ -4615,7 +5745,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["id", "url", "description", "enabled", "createdAt", "updatedAt", "events", "secret"],
+                  "required": [
+                    "id",
+                    "url",
+                    "description",
+                    "enabled",
+                    "createdAt",
+                    "updatedAt",
+                    "events",
+                    "secret"
+                  ],
                   "properties": {
                     "id": {
                       "type": "string"
@@ -4624,7 +5763,10 @@
                       "type": "string"
                     },
                     "description": {
-                      "type": ["string", "null"]
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "enabled": {
                       "type": "boolean"
@@ -4655,7 +5797,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -4671,7 +5815,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -4687,7 +5833,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -4701,7 +5849,9 @@
         "operationId": "postApiV1Webhooks"
       },
       "get": {
-        "tags": ["Webhooks"],
+        "tags": [
+          "Webhooks"
+        ],
         "summary": "List webhook endpoints",
         "security": [
           {
@@ -4718,13 +5868,23 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["webhooks"],
+                  "required": [
+                    "webhooks"
+                  ],
                   "properties": {
                     "webhooks": {
                       "type": "array",
                       "items": {
                         "type": "object",
-                        "required": ["id", "url", "description", "enabled", "createdAt", "updatedAt", "events"],
+                        "required": [
+                          "id",
+                          "url",
+                          "description",
+                          "enabled",
+                          "createdAt",
+                          "updatedAt",
+                          "events"
+                        ],
                         "properties": {
                           "id": {
                             "type": "string"
@@ -4733,7 +5893,10 @@
                             "type": "string"
                           },
                           "description": {
-                            "type": ["string", "null"]
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "enabled": {
                             "type": "boolean"
@@ -4764,7 +5927,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -4780,7 +5945,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -4796,7 +5963,9 @@
     },
     "/api/v1/webhooks/{id}": {
       "get": {
-        "tags": ["Webhooks"],
+        "tags": [
+          "Webhooks"
+        ],
         "summary": "Get a webhook endpoint",
         "security": [
           {
@@ -4824,7 +5993,15 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["id", "url", "description", "enabled", "createdAt", "updatedAt", "events"],
+                  "required": [
+                    "id",
+                    "url",
+                    "description",
+                    "enabled",
+                    "createdAt",
+                    "updatedAt",
+                    "events"
+                  ],
                   "properties": {
                     "id": {
                       "type": "string"
@@ -4833,7 +6010,10 @@
                       "type": "string"
                     },
                     "description": {
-                      "type": ["string", "null"]
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "enabled": {
                       "type": "boolean"
@@ -4861,7 +6041,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -4877,7 +6059,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -4893,7 +6077,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -4907,7 +6093,9 @@
         "operationId": "getApiV1WebhooksById"
       },
       "patch": {
-        "tags": ["Webhooks"],
+        "tags": [
+          "Webhooks"
+        ],
         "summary": "Update a webhook endpoint",
         "security": [
           {
@@ -4943,7 +6131,10 @@
                   "description": {
                     "nullable": true,
                     "maxLength": 500,
-                    "type": ["string", "null"]
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "enabled": {
                     "type": "boolean"
@@ -4953,9 +6144,18 @@
                     "description": "Event types to receive. Empty or omitted means every event.",
                     "type": "array",
                     "items": {
-                      "default": "video.ready",
+                      "default": "video.created",
                       "type": "string",
-                      "enum": ["video.ready", "video.failed", "video.trashed", "video.deleted", "video.ai.ready"]
+                      "enum": [
+                        "video.created",
+                        "video.updated",
+                        "video.processing",
+                        "video.ready",
+                        "video.failed",
+                        "video.trashed",
+                        "video.deleted",
+                        "video.ai.ready"
+                      ]
                     }
                   }
                 }
@@ -4973,7 +6173,10 @@
                   "description": {
                     "nullable": true,
                     "maxLength": 500,
-                    "type": ["string", "null"]
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "enabled": {
                     "type": "boolean"
@@ -4983,9 +6186,18 @@
                     "description": "Event types to receive. Empty or omitted means every event.",
                     "type": "array",
                     "items": {
-                      "default": "video.ready",
+                      "default": "video.created",
                       "type": "string",
-                      "enum": ["video.ready", "video.failed", "video.trashed", "video.deleted", "video.ai.ready"]
+                      "enum": [
+                        "video.created",
+                        "video.updated",
+                        "video.processing",
+                        "video.ready",
+                        "video.failed",
+                        "video.trashed",
+                        "video.deleted",
+                        "video.ai.ready"
+                      ]
                     }
                   }
                 }
@@ -5003,7 +6215,10 @@
                   "description": {
                     "nullable": true,
                     "maxLength": 500,
-                    "type": ["string", "null"]
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "enabled": {
                     "type": "boolean"
@@ -5013,9 +6228,18 @@
                     "description": "Event types to receive. Empty or omitted means every event.",
                     "type": "array",
                     "items": {
-                      "default": "video.ready",
+                      "default": "video.created",
                       "type": "string",
-                      "enum": ["video.ready", "video.failed", "video.trashed", "video.deleted", "video.ai.ready"]
+                      "enum": [
+                        "video.created",
+                        "video.updated",
+                        "video.processing",
+                        "video.ready",
+                        "video.failed",
+                        "video.trashed",
+                        "video.deleted",
+                        "video.ai.ready"
+                      ]
                     }
                   }
                 }
@@ -5030,7 +6254,15 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["id", "url", "description", "enabled", "createdAt", "updatedAt", "events"],
+                  "required": [
+                    "id",
+                    "url",
+                    "description",
+                    "enabled",
+                    "createdAt",
+                    "updatedAt",
+                    "events"
+                  ],
                   "properties": {
                     "id": {
                       "type": "string"
@@ -5039,7 +6271,10 @@
                       "type": "string"
                     },
                     "description": {
-                      "type": ["string", "null"]
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "enabled": {
                       "type": "boolean"
@@ -5067,7 +6302,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -5083,7 +6320,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -5099,7 +6338,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -5115,7 +6356,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -5129,7 +6372,9 @@
         "operationId": "patchApiV1WebhooksById"
       },
       "delete": {
-        "tags": ["Webhooks"],
+        "tags": [
+          "Webhooks"
+        ],
         "summary": "Delete a webhook endpoint",
         "security": [
           {
@@ -5157,7 +6402,10 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "id"],
+                  "required": [
+                    "status",
+                    "id"
+                  ],
                   "properties": {
                     "status": {
                       "const": "deleted",
@@ -5177,7 +6425,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -5193,7 +6443,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -5209,7 +6461,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -5225,7 +6479,9 @@
     },
     "/api/v1/webhooks/{id}/rotate-secret": {
       "post": {
-        "tags": ["Webhooks"],
+        "tags": [
+          "Webhooks"
+        ],
         "summary": "Rotate the signing secret",
         "description": "Issues a new signing secret; the old one stops verifying immediately. The secret is shown only in this response.",
         "security": [
@@ -5254,7 +6510,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["secret"],
+                  "required": [
+                    "secret"
+                  ],
                   "properties": {
                     "secret": {
                       "type": "string"
@@ -5270,7 +6528,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -5286,7 +6546,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -5302,7 +6564,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -5318,7 +6582,9 @@
     },
     "/api/v1/webhooks/{id}/deliveries": {
       "get": {
-        "tags": ["Webhooks"],
+        "tags": [
+          "Webhooks"
+        ],
         "summary": "List deliveries",
         "description": "The delivery log of one endpoint, newest first: status, attempts and the last error.",
         "security": [
@@ -5370,7 +6636,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["deliveries"],
+                  "required": [
+                    "deliveries"
+                  ],
                   "properties": {
                     "deliveries": {
                       "type": "array",
@@ -5401,23 +6669,39 @@
                           },
                           "status": {
                             "type": "string",
-                            "enum": ["pending", "succeeded", "failed"]
+                            "enum": [
+                              "pending",
+                              "succeeded",
+                              "failed"
+                            ]
                           },
                           "attemptCount": {
                             "type": "number"
                           },
                           "lastResponseCode": {
-                            "type": ["number", "null"]
+                            "type": [
+                              "number",
+                              "null"
+                            ]
                           },
                           "lastError": {
-                            "type": ["string", "null"]
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "nextAttemptAt": {
-                            "type": ["string", "null"],
+                            "type": [
+                              "string",
+                              "null"
+                            ],
                             "format": "date-time"
                           },
                           "deliveredAt": {
-                            "type": ["string", "null"],
+                            "type": [
+                              "string",
+                              "null"
+                            ],
                             "format": "date-time"
                           },
                           "createdAt": {
@@ -5438,7 +6722,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -5454,7 +6740,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -5470,7 +6758,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -5486,7 +6776,9 @@
     },
     "/api/v1/webhooks/{id}/test": {
       "post": {
-        "tags": ["Webhooks"],
+        "tags": [
+          "Webhooks"
+        ],
         "summary": "Send a test event",
         "description": "Queues a `webhook.test` event for this endpoint, whatever its event filter or state.",
         "security": [
@@ -5515,7 +6807,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["deliveryId"],
+                  "required": [
+                    "deliveryId"
+                  ],
                   "properties": {
                     "deliveryId": {
                       "type": "string"
@@ -5531,7 +6825,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -5547,7 +6843,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"
@@ -5563,7 +6861,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["error"],
+                  "required": [
+                    "error"
+                  ],
                   "properties": {
                     "error": {
                       "type": "string"

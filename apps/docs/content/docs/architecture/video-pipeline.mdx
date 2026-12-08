@@ -89,7 +89,7 @@ The worker calls `PATCH /api/internal/videos/{id}/status` with its machine-to-ma
 
 `status` is `processing`, `ready` or `failed`. The API stores each key as an `asset` row (one per kind per video, so a retried job replaces rather than duplicates), updates the video, and then:
 
-- sends the `video.ready` or `video.failed` [webhook](/docs/webhooks);
+- sends the `video.ready` or `video.failed` [webhook](/docs/webhooks), or `video.processing` on the first `processing` report (the worker repeats `processing` as a heartbeat; those repeats send nothing);
 - when the video is `ready`, plans and queues the [AI run](/docs/configuration/ai), if any provider is configured. A failure to plan it never affects the status report.
 
 </Step>

@@ -19,6 +19,47 @@ IDs carry a type prefix: `vid_…` for videos, `fld_…` for folders, `pb_…` f
 
 The video starts `private` unless you pass `visibility: "public"` (see [Playback IDs and policies](/docs/concepts/playback)).
 
+## Your own IDs and data
+
+Two optional fields link a video to your own app. Set them when you create the video, change or clear them (`null`) with `PATCH /api/v1/videos/{id}`:
+
+| Field         | Limit            | Use                                                                                                                         |
+| ------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `externalId`  | 128 characters   | Your record's ID, such as a lesson or user ID. Not unique: several videos can share one. Filter the list by it.             |
+| `passthrough` | 1,000 characters | Any text, often JSON. VidcastX stores it and returns it exactly as sent, in every video response and every webhook payload. |
+
+Both appear in every video response and webhook payload. VidcastX never reads them.
+
+```bash
+curl -X POST "$VIDCASTX_URL/api/v1/videos" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"filename":"intro.mp4","contentType":"video/mp4","externalId":"lesson-42","passthrough":"{\"courseId\":7}"}'
+```
+
+## Listing and filtering
+
+`GET /api/v1/videos` lists the organization's videos, newest first. Narrow it with any combination of:
+
+| Query parameter                 | Keeps videos                                                                                |
+| ------------------------------- | ------------------------------------------------------------------------------------------- |
+| `status`                        | in that [status](#statuses), such as `ready`.                                               |
+| `folderId`                      | in that folder.                                                                             |
+| `externalId`                    | with exactly that `externalId`.                                                             |
+| `createdAfter`, `createdBefore` | created strictly after or strictly before an ISO 8601 time, such as `2026-03-01T00:00:00Z`. |
+
+`total` counts every video that matches the filters, across all pages.
+
+Page through the results in either of two ways:
+
+- **Cursor (recommended).** Each response has a `nextCursor`. Pass it back as `cursor`, with the same filters, for the next page. It is `null` on the last page. Cursor paging never skips or repeats a video when new ones arrive between requests. Treat the cursor as opaque.
+- **Page number.** `page` (from 1) and `limit` (1 to 100, default 10) still work. A `cursor` takes precedence over `page`.
+
+```bash
+curl "$VIDCASTX_URL/api/v1/videos?externalId=lesson-42&status=ready&limit=50" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
 ## Statuses
 
 `status` is one of these values:
@@ -39,7 +80,7 @@ draft ──complete──► uploaded ──► queued ──► dispatched ─
   └─ abort ──► failed ◄───────── retries exhausted ────────────┘
 ```
 
-Poll `GET /api/v1/videos/{id}` until the status is `ready`, or subscribe to the `video.ready` and `video.failed` [webhooks](/docs/webhooks).
+Poll `GET /api/v1/videos/{id}` until the status is `ready`, or subscribe to the `video.processing`, `video.ready` and `video.failed` [webhooks](/docs/webhooks).
 
 ### Fair queuing
 
