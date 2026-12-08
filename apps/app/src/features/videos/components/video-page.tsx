@@ -13,6 +13,7 @@ import { PageHeader } from "#app/components/page-header";
 import { useActiveOrg, useCanManage } from "#app/features/organizations";
 import { insightsQueryOptions, videoQueryOptions } from "#app/features/videos/api/video-queries";
 import { AiStatusCard } from "#app/features/videos/components/ai-status-card";
+import { CaptionsCard } from "#app/features/videos/components/captions-card";
 import { InsightsTabs } from "#app/features/videos/components/insights-tabs";
 import { ShareCard } from "#app/features/videos/components/share-card";
 import { TrashVideoButton } from "#app/features/videos/components/trash-video-button";
@@ -143,6 +144,7 @@ export function VideoPage({ videoId, startAt }: { videoId: string; startAt?: num
           {ready && insights.data ? (
             <AiStatusCard videoId={data.id} videoStatus={data.status} insights={insights.data} canManage={canManage} />
           ) : null}
+          {data.deletedAt ? null : <CaptionsCard orgId={orgId} videoId={data.id} canManage={canManage} />}
           <ShareCard video={data} />
 
           {data.deletedAt ? null : (

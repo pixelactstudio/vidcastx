@@ -61,3 +61,10 @@ export function trashQueryOptions(orgId: string, page: number, limit: number) {
     queryFn: async () => unwrap(await api.api.v1.videos.get({ query: { trashed: true, page, limit } })),
   });
 }
+
+export function captionsQueryOptions(orgId: string, videoId: string) {
+  return queryOptions({
+    queryKey: [...queryKeys.videos(orgId), videoId, "captions"] as const,
+    queryFn: async () => unwrap(await api.api.v1.videos({ id: videoId }).captions.get()),
+  });
+}

@@ -1,0 +1,196 @@
+import { useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Captions, Trash2 } from "lucide-react";
+
+import { Badge } from "@vidcastx/ui/components/badge";
+import { Button } from "@vidcastx/ui/components/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
+import { Field, FieldDescription, FieldLabel } from "@vidcastx/ui/components/field";
+import { Input } from "@vidcastx/ui/components/input";
+import { Skeleton } from "@vidcastx/ui/components/skeleton";
+
+import type { CaptionTrack } from "#app/features/videos/types";
+import { ConfirmDialog } from "#app/components/confirm-dialog";
+import { ErrorState } from "#app/components/error-state";
+import { FormError } from "#app/components/form/form-error";
+import { useAppForm } from "#app/components/form/use-app-form";
+import { useDeleteCaptions, useUploadCaptions } from "#app/features/videos/api/video-mutations";
+import { captionsQueryOptions } from "#app/features/videos/api/video-queries";
+import {
+  CaptionUploadSchema,
+  captionUploadBody,
+  MAX_CAPTIONS_BYTES,
+} from "#app/features/videos/validator/caption-schema";
+import { errorMessage } from "#app/lib/api-error";
+
+const SOURCE_LABELS = {
+  generated: "AI",
+  translated: "Translated",
+  uploaded: "Uploaded",
+} as const;
+
+interface CaptionsCardProps {
+  orgId: string;
+  videoId: string;
+  /** Uploading and deleting need an owner or admin. */
+  canManage: boolean;
+}
+
+function TrackRow({ track, videoId, canManage }: { track: CaptionTrack; videoId: string; canManage: boolean }) {
+  const [confirming, setConfirming] = useState(false);
+  const remove = useDeleteCaptions(videoId);
+
+  return (
+    <li className="flex items-center justify-between gap-2 text-xs">
+      <a className="truncate hover:underline" href={track.url} target="_blank" rel="noreferrer">
+        {track.label} <span className="text-muted-foreground">({track.language})</span>
+      </a>
+      <span className="flex items-center gap-1">
+        <Badge variant="outline">{SOURCE_LABELS[track.source]}</Badge>
+        {canManage ? (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Delete ${track.label} captions`}
+            onClick={() => {
+              setConfirming(true);
+            }}
+          >
+            <Trash2 />
+          </Button>
+        ) : null}
+      </span>
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title="Delete this caption track?"
+        description={`The ${track.label} captions stop showing in the player. This cannot be undone.`}
+        confirmLabel="Delete"
+        destructive
+        pending={remove.isPending}
+        onConfirm={() => {
+          remove.mutate(track.language, {
+            onSuccess: () => {
+              setConfirming(false);
+            },
+          });
+        }}
+      />
+    </li>
+  );
+}
+
+/** Upload a WebVTT file for a language; it replaces the track in that language. */
+function UploadCaptionsForm({ videoId }: { videoId: string }) {
+  const upload = useUploadCaptions(videoId);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const form = useAppForm({
+    defaultValues: { language: "", label: "" },
+    validators: { onSubmit: CaptionUploadSchema },
+    onSubmit: async ({ value, formApi }) => {
+      setSubmitError(null);
+      if (!file) {
+        setSubmitError("Choose a WebVTT (.vtt) file");
+        return;
+      }
+      if (file.size > MAX_CAPTIONS_BYTES) {
+        setSubmitError("The file is larger than 1 MB");
+        return;
+      }
+      try {
+        await upload.mutateAsync(captionUploadBody(value, await file.text()));
+        formApi.reset();
+        setFile(null);
+        if (fileInput.current) fileInput.current.value = "";
+      } catch (error) {
+        // useUploadCaptions already logged and toasted; keep the message next to the form too.
+        setSubmitError(errorMessage(error, "Could not upload the captions"));
+      }
+    },
+  });
+
+  return (
+    <form
+      className="flex flex-col gap-3"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        void form.handleSubmit();
+      }}
+    >
+      <form.AppField name="language">
+        {(field) => <field.TextField label="Language" placeholder="en" description="A code such as en, es or pt-BR." />}
+      </form.AppField>
+      <form.AppField name="label">
+        {(field) => <field.TextField label="Label (optional)" placeholder="English" />}
+      </form.AppField>
+      <Field>
+        <FieldLabel htmlFor="captions-file">WebVTT file</FieldLabel>
+        <Input
+          ref={fileInput}
+          id="captions-file"
+          type="file"
+          accept=".vtt,text/vtt"
+          onChange={(event) => {
+            setFile(event.target.files?.[0] ?? null);
+          }}
+        />
+        <FieldDescription>At most 1 MB. Replaces the track in that language.</FieldDescription>
+      </Field>
+      <FormError message={submitError} />
+      <form.AppForm>
+        <form.SubmitButton className="self-start" pendingLabel="Uploading...">
+          Upload captions
+        </form.SubmitButton>
+      </form.AppForm>
+    </form>
+  );
+}
+
+/** The video's caption tracks, one per language, and the upload form. */
+export function CaptionsCard({ orgId, videoId, canManage }: CaptionsCardProps) {
+  const captions = useQuery(captionsQueryOptions(orgId, videoId));
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Captions className="size-4" />
+          Captions
+        </CardTitle>
+        <CardDescription>One track per language, shown in the player&apos;s captions menu.</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {captions.isPending ? <Skeleton className="h-10 w-full" /> : null}
+        {captions.isError ? (
+          <ErrorState
+            title="Could not load the captions"
+            error={captions.error}
+            onRetry={() => {
+              void captions.refetch();
+            }}
+          />
+        ) : null}
+        {captions.data ? (
+          captions.data.captions.length > 0 ? (
+            <ul className="flex flex-col gap-1.5">
+              {captions.data.captions.map((track) => (
+                <TrackRow key={track.language} track={track} videoId={videoId} canManage={canManage} />
+              ))}
+            </ul>
+          ) : (
+            <p className="text-muted-foreground text-xs">No caption tracks yet.</p>
+          )
+        ) : null}
+        {canManage ? (
+          <UploadCaptionsForm videoId={videoId} />
+        ) : (
+          <p className="text-muted-foreground text-[11px]">Only owners and admins can upload or delete captions.</p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
