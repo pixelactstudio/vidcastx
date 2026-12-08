@@ -91,8 +91,8 @@ const routeTable: Record<string, Route> = {
     response.write(VIDEO_BYTES.subarray(0, CHUNK));
   },
 };
-// A Map, so a request path can only reach a route above, never an Object.prototype member.
-const routes = new Map(Object.entries(routeTable));
+// Matched by comparing paths, so a request path never indexes into an object.
+const routes = Object.entries(routeTable);
 
 let server: Server;
 let origin = "";
@@ -102,8 +102,9 @@ beforeAll(async () => {
   server = createServer((request, response) => {
     const path = request.url ?? "/";
     requested.push(path);
-    const route = routes.get(path);
-    if (route) {
+    const match = routes.find(([routePath]) => routePath === path);
+    if (match) {
+      const [, route] = match;
       route(request, response);
       return;
     }
