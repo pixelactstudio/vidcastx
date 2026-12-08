@@ -109,7 +109,7 @@ One bucket, `S3_BUCKET_NAME`, namespaced by organization:
 | `thumbnails/{orgId}/{videoId}.jpg`          | The transcoder | The poster                                                      |
 | `previews/{orgId}/{videoId}.webm`           | The transcoder | The six-second hover preview                                    |
 | `audio/{orgId}/{videoId}.mp3`               | The transcoder | The 16 kHz mono speech track, input to transcription            |
-| `captions/{orgId}/{videoId}/{language}.vtt` | The API        | WebVTT captions from the AI pipeline                            |
+| `captions/{orgId}/{videoId}/{language}.{source}.vtt` | The API        | One WebVTT file per caption track (`generated`, `translated` or `uploaded`) |
 
 The bucket has no public access. Reads go through presigned URLs, and the API signs them for `S3_PUBLIC_ENDPOINT` when that differs from its internal endpoint ([why](/docs/self-hosting#public-addresses-and-s3_public_endpoint)).
 

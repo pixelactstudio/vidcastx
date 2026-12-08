@@ -57,7 +57,7 @@ JSON.
 | `url`         | `string`                                                                                                                                                       | yes      | max 2048 characters                                         |
 | `description` | `string \| null`                                                                                                                                               | no       | max 500 characters                                          |
 | `enabled`     | `boolean`                                                                                                                                                      | no       |                                                             |
-| `events`      | `array<"video.created" \| "video.updated" \| "video.processing" \| "video.ready" \| "video.failed" \| "video.trashed" \| "video.deleted" \| "video.ai.ready">` | no       | Event types to receive. Empty or omitted means every event. |
+| `events`      | `array<"video.created" \| "video.updated" \| "video.processing" \| "video.ready" \| "video.failed" \| "video.trashed" \| "video.deleted" \| "video.ai.ready" \| "video.captions.ready">` | no       | Event types to receive. Empty or omitted means every event. |
 
 ### Response 200
 
@@ -149,7 +149,7 @@ JSON.
 | `url`         | `string`                                                                                                                                                       | no       | max 2048 characters                                         |
 | `description` | `string \| null`                                                                                                                                               | no       | max 500 characters                                          |
 | `enabled`     | `boolean`                                                                                                                                                      | no       |                                                             |
-| `events`      | `array<"video.created" \| "video.updated" \| "video.processing" \| "video.ready" \| "video.failed" \| "video.trashed" \| "video.deleted" \| "video.ai.ready">` | no       | Event types to receive. Empty or omitted means every event. |
+| `events`      | `array<"video.created" \| "video.updated" \| "video.processing" \| "video.ready" \| "video.failed" \| "video.trashed" \| "video.deleted" \| "video.ai.ready" \| "video.captions.ready">` | no       | Event types to receive. Empty or omitted means every event. |
 
 ### Response 200
 

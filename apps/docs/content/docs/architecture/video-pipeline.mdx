@@ -103,6 +103,6 @@ A worker that is running reports `processing` again every minute, which keeps th
 
 ## After `ready`: AI and playback
 
-If AI is configured, the `video-ai` queue runs the stages described in [AI setup](/docs/configuration/ai). They write the transcript, the captions file (`captions/{orgId}/{videoId}/{language}.vtt`), chapters, a summary and embeddings, and the API sends `video.ai.ready` when all of them complete.
+If AI is configured, the `video-ai` queue runs the stages described in [AI setup](/docs/configuration/ai). They write the transcript, a `generated` caption track (`captions/{orgId}/{videoId}/{language}.generated.vtt`), chapters, a summary and embeddings, and the API sends `video.ai.ready` when all of them complete.
 
-Playback never exposes the bucket. The player asks the API for `master.m3u8`; the API reads the playlist from storage, rewrites its links to point at the API again, and for each rendition playlist replaces every segment with a presigned URL valid for two hours. When captions exist, the master playlist gets a WebVTT subtitle track. See [Playback IDs and policies](/docs/concepts/playback).
+Playback never exposes the bucket. The player asks the API for `master.m3u8`; the API reads the playlist from storage, rewrites its links to point at the API again, and for each rendition playlist replaces every segment with a presigned URL valid for two hours. The master playlist gets one WebVTT subtitles rendition per [caption track](/docs/concepts/captions). See [Playback IDs and policies](/docs/concepts/playback).

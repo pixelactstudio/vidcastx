@@ -29,7 +29,8 @@ All of them live under `/api/v1/playback/{playbackId}` on your API:
 | `GET /{rendition}`     | A rendition playlist, such as `1080p_playlist.m3u8`. The master playlist links to these.       |
 | `GET /thumbnail.jpg`   | The poster image (a redirect to a short-lived presigned URL).                                  |
 | `GET /preview.webm`    | The six-second hover preview (a redirect).                                                     |
-| `GET /captions/en.vtt` | The WebVTT captions, when AI produced them (a redirect).                                       |
+| `GET /captions/en.vtt` | A [caption track](/docs/concepts/captions)'s WebVTT file, by language (a redirect).            |
+| `GET /subtitles/en.m3u8` | The HLS subtitles playlist of a caption track. The master playlist links to these.          |
 | `POST /views`          | Counts a view.                                                                                 |
 
 For a `signed` video every one of these takes `?token=…`, and the URLs inside the responses already carry it.
@@ -46,7 +47,7 @@ These routes allow requests from any origin, so a player on another site can cal
 
 The web app serves two public pages for every playback ID:
 
-- `/v/{playbackId}`: a watch page with the player, plus chapters and captions where AI produced them.
+- `/v/{playbackId}`: a watch page with the player, plus chapters where AI produced them and every caption track.
 - `/embed/{playbackId}`: a bare player for an `<iframe>`.
 
 ```html

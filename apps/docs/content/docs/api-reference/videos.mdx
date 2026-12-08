@@ -740,3 +740,131 @@ curl -X DELETE "$VIDCASTX_URL/api/v1/videos/vid_abc123/multipart/abort" \
   -H "Content-Type: application/json" \
   -d '{"uploadId":"<uploadId>"}'
 ```
+
+## List caption tracks
+
+`GET` `/api/v1/videos/{id}/captions`
+
+Every caption track of the video, oldest first: generated from the transcript, translated, or uploaded. Each `url` is a presigned WebVTT URL.
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Path parameters
+
+| Name | Type     | Required | Description     |
+| ---- | -------- | -------- | --------------- |
+| `id` | `string` | yes      | pattern `^vid_` |
+
+### Response 200
+
+| Field                  | Type                                        | Description                                                                         |
+| ---------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `captions`             | `array<object>`                             |                                                                                     |
+| `captions[].language`  | `string`                                    | BCP 47 language tag, e.g. `en`                                                      |
+| `captions[].label`     | `string`                                    | What players show in their captions menu                                            |
+| `captions[].source`    | `"generated" \| "translated" \| "uploaded"` | `generated` from the transcript, `translated` from another track, or `uploaded`     |
+| `captions[].url`       | `string`                                    | Presigned WebVTT URL                                                                |
+| `captions[].createdAt` | `string (date-time)`                        |                                                                                     |
+| `captions[].updatedAt` | `string (date-time)`                        |                                                                                     |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `404` Not found
+
+### Example
+
+```bash
+curl "$VIDCASTX_URL/api/v1/videos/vid_abc123/captions" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+## Upload a caption track
+
+`POST` `/api/v1/videos/{id}/captions`
+
+Adds your own WebVTT captions (at most 1 MB) in a language, replacing the video's track in that language. Machine-made tracks never replace an uploaded one. Sends `video.captions.ready`. Needs an owner or admin role (API keys qualify).
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Path parameters
+
+| Name | Type     | Required | Description     |
+| ---- | -------- | -------- | --------------- |
+| `id` | `string` | yes      | pattern `^vid_` |
+
+### Request body
+
+JSON.
+
+| Field      | Type     | Required | Description                                                                                                      |
+| ---------- | -------- | -------- | ---------------------------------------------------------------------------------------------------------------- |
+| `language` | `string` | yes      | BCP 47 language tag of the track, e.g. `en` or `pt-BR`. pattern `^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$`               |
+| `label`    | `string` | no       | What players show in their captions menu. Defaults to the language's name, e.g. `English`. 1 to 100 characters |
+| `vtt`      | `string` | yes      | The WebVTT file's contents, at most 1 MB. 1 to 1000000 characters                                               |
+
+### Response 200
+
+| Field       | Type                                        | Description                                                                     |
+| ----------- | ------------------------------------------- | ------------------------------------------------------------------------------- |
+| `language`  | `string`                                    | BCP 47 language tag, e.g. `en`                                                  |
+| `label`     | `string`                                    | What players show in their captions menu                                        |
+| `source`    | `"generated" \| "translated" \| "uploaded"` | `generated` from the transcript, `translated` from another track, or `uploaded` |
+| `url`       | `string`                                    | Presigned WebVTT URL                                                            |
+| `createdAt` | `string (date-time)`                        |                                                                                 |
+| `updatedAt` | `string (date-time)`                        |                                                                                 |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `400` Bad request
+- `403` Forbidden
+- `404` Not found
+- `409` Conflict
+
+### Example
+
+```bash
+curl -X POST "$VIDCASTX_URL/api/v1/videos/vid_abc123/captions" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"language":"en","vtt":"<vtt>"}'
+```
+
+## Delete a caption track
+
+`DELETE` `/api/v1/videos/{id}/captions/{language}`
+
+Removes the video's caption track in that language and its file. Needs an owner or admin role (API keys qualify).
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Path parameters
+
+| Name       | Type     | Required | Description                                                                                        |
+| ---------- | -------- | -------- | -------------------------------------------------------------------------------------------------- |
+| `id`       | `string` | yes      | pattern `^vid_`                                                                                    |
+| `language` | `string` | yes      | BCP 47 language tag of the track, e.g. `en` or `pt-BR`. pattern `^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$` |
+
+### Response 200
+
+| Field      | Type        |
+| ---------- | ----------- |
+| `status`   | `"deleted"` |
+| `language` | `string`    |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `403` Forbidden
+- `404` Not found
+
+### Example
+
+```bash
+curl -X DELETE "$VIDCASTX_URL/api/v1/videos/vid_abc123/captions/en" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
