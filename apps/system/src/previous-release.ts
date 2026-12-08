@@ -28,6 +28,28 @@ export async function isSelfHostable(ref: string): Promise<boolean> {
   }
 }
 
+/** `v1.2.3` or `v1.2.3-rc.1`: what release-please tags. */
+const RELEASE_TAG = /^v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/;
+
+/**
+ * The tag of the images a release published (its version, without the `v`), or null when `ref` has none to pull:
+ * it is not a release tag, or its compose file still builds the images locally.
+ */
+export async function publishedImageTag(ref: string): Promise<string | null> {
+  const version = RELEASE_TAG.exec(ref)?.[1];
+  if (!version) return null;
+  try {
+    await git(["rev-parse", "--verify", "--quiet", `refs/tags/${ref}`]);
+    return (await git(["show", `${ref}:docker-compose.prod.yml`])).includes("ghcr.io/") ? version : null;
+  } catch (error) {
+    if (error instanceof CommandError) {
+      console.warn(`${ref} is not a release tag with a compose file to pull from: ${error.message}`);
+      return null;
+    }
+    throw error;
+  }
+}
+
 /** A detached checkout of `ref` in a temp folder, for building that release's images. */
 export interface Checkout {
   directory: string;

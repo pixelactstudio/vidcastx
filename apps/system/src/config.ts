@@ -11,8 +11,8 @@ export const STACK_DIRECTORY = fileURLToPath(new URL("../.stack/", import.meta.u
 /** Playwright traces and screenshots, service logs: git-ignored, uploaded by CI on failure. */
 export const ARTIFACTS_DIRECTORY = fileURLToPath(new URL("../artifacts/", import.meta.url));
 
-/** Image tag of the current build. */
-export const CURRENT_TAG = "system";
+/** Image tag of the current build (a published release's version when running against its images). */
+export const CURRENT_TAG = env.SYSTEM_IMAGE_TAG;
 
 /** Where a browser (and the tests) reach the stack. Every stack uses them: one stack runs at a time. */
 export const urls = {
