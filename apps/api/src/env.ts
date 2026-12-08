@@ -25,6 +25,8 @@ export const env = createEnv({
     STALE_JOB_TIMEOUT_MINUTES: z.coerce.number().int().min(1).default(180),
     // Re-queues before a stuck video is marked failed.
     STALE_JOB_MAX_REQUEUES: z.coerce.number().int().min(0).default(2),
+    // Transcodes one organization may have active (dispatched or processing) at once. Workers still cap the total.
+    MAX_TRANSCODES_PER_ORG: z.coerce.number().int().min(1).default(2),
     // SSRF guard off-switch: allow webhook URLs on loopback/private networks (local dev only).
     WEBHOOKS_ALLOW_PRIVATE_URLS: z.stringbool().default(false),
     // AI (all optional: with none set, uploads, playback and webhooks work as before).

@@ -38,8 +38,8 @@ The API inserts a `draft` row and reserves the storage key of the original, `raw
 `apps/api/src/modules/internal/cron.ts` runs a scheduler in the API every 5 seconds. Each tick calls `dispatchFairly()`, which:
 
 1. Takes a Redis lock (`dispatcher:lock`, 10 seconds, `SET … NX`). If another API instance holds it, the tick ends.
-2. Finds the organizations that already have a video `dispatched` or `processing`. They are busy.
-3. Loads the `queued` videos, oldest first, and picks the first one of each organization that is not busy.
+2. Counts the videos each organization already has `dispatched` or `processing`.
+3. Loads the `queued` videos, oldest first, and fills the free slots of each organization in turns (the oldest video of every organization, then the second oldest of every organization, and so on). An organization may have `MAX_TRANSCODES_PER_ORG` videos active at once (default 2); see [How many videos transcode at once](/docs/architecture/transcoding#how-many-videos-transcode-at-once).
 4. Sets each pick to `dispatched` and adds a `process-video` job to the `video-transcode` queue with `{ videoId, orgId, userId, s3InputKey }`. If adding the job fails, the video goes back to `queued` and the next tick tries again.
 
 A queued video with no source key is failed with the reason `Source file is missing` so it cannot sit at the head of its organization's line forever.

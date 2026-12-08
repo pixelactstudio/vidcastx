@@ -311,6 +311,23 @@ If the source has audio, `src/ffmpeg/audio.ts` extracts its first audio stream a
 
 `-preset fast` is passed whichever encoder you choose. Not every hardware encoder has a preset option with that name. Check with `ffmpeg -h encoder=<name>`.
 
+## How many videos transcode at once
+
+Two settings decide how many videos are transcoded at the same time:
+
+| Setting                  | Where it applies       | Default | What it limits                                                         |
+| ------------------------ | ---------------------- | ------- | ---------------------------------------------------------------------- |
+| `MAX_TRANSCODES_PER_ORG` | The API (dispatcher)   | `2`     | Videos one organization may have `dispatched` or `processing` at once. |
+| `CONCURRENT_JOBS`        | Each transcoder worker | `2`     | Videos that one worker transcodes in parallel, whichever organization. |
+
+The dispatcher uses `MAX_TRANSCODES_PER_ORG` to decide which queued videos to hand to the workers. Videos that are already `dispatched` or `processing` count toward the limit. A self-hosted install usually has one organization, so this setting is what lets it transcode more than one video at a time.
+
+When several organizations have videos waiting, the dispatcher fills them in turns: every organization's oldest queued video goes first, then every organization's second oldest, and so on up to the limit. An organization with a long line cannot keep the others waiting.
+
+The workers still cap the total. With the defaults, one worker transcodes at most two videos at once, even if three organizations have two videos each in the queue. The rest wait in the queue. To transcode more at once, raise `CONCURRENT_JOBS` (or add workers) and, if one organization uploads most of the videos, `MAX_TRANSCODES_PER_ORG` too. Every transcode runs a full FFmpeg ladder, so raise them only if the machine has cores to spare.
+
+`MAX_TRANSCODES_PER_ORG` must be a positive integer. The API refuses to start with `0` or a negative number. Set it in the API's environment file, or in `prod.env` for Docker.
+
 ## Limits of the current approach
 
 These are deliberate simplifications. They are useful to understand before you change the ladder.
