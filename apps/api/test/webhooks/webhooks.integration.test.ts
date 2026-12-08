@@ -8,7 +8,7 @@ import { eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { organization } from "@vidcastx/database/schema/auth-schema";
 import { webhookDeliveries } from "@vidcastx/database/schema/webhook-schema";
-import { insertAsset, insertVideo } from "@vidcastx/testing/fixtures";
+import { insertAsset, insertFolder, insertVideo } from "@vidcastx/testing/fixtures";
 
 import { api, useTestApp } from "../helpers/app";
 import { createSession } from "../helpers/auth";
@@ -93,6 +93,14 @@ describe("webhook endpoint CRUD", () => {
     });
     expect(data?.secret).toMatch(/^whsec_/);
     expect(data?.secret).not.toBe(created.secret);
+  });
+
+  it("accepts the video.created, video.updated and video.processing events", async () => {
+    const owner = await createSession();
+    const created = await createEndpoint(owner.headers, {
+      events: ["video.created", "video.updated", "video.processing"],
+    });
+    expect(created.events).toEqual(["video.created", "video.updated", "video.processing"]);
   });
 
   it("rejects unknown event types", async () => {
@@ -259,12 +267,82 @@ describe("event fan-out", () => {
     expect(delivery?.payload).toMatchObject({ data: { failureReason: "Processing failed" } });
   });
 
-  it("does not send an event for the processing status", async () => {
+  it("sends video.processing once, when the transcoder starts, not on heartbeats", async () => {
     const owner = await createSession();
-    const endpoint = await createEndpoint(owner.headers);
-    const video = await insertVideo(owner.orgId, { status: "dispatched" });
+    const endpoint = await createEndpoint(owner.headers, { events: ["video.processing"] });
+    const video = await insertVideo(owner.orgId, { status: "dispatched", externalId: "ext-1", passthrough: "pt" });
 
     await api.internal.videos({ id: video.id }).status.patch({ status: "processing" }, worker());
+    await api.internal.videos({ id: video.id }).status.patch({ status: "processing" }, worker());
+    await api.internal.videos({ id: video.id }).status.patch({ status: "processing" }, worker());
+
+    const deliveries = await deliveriesOf(endpoint.id);
+    expect(deliveries.map((d) => d.eventType)).toEqual(["video.processing"]);
+    expect(deliveries[0]?.payload).toMatchObject({
+      type: "video.processing",
+      data: { id: video.id, status: "processing", externalId: "ext-1", passthrough: "pt" },
+    });
+  });
+
+  it("sends video.created with the caller's externalId and passthrough", async () => {
+    const owner = await createSession();
+    const endpoint = await createEndpoint(owner.headers, { events: ["video.created"] });
+
+    const { data } = await api.v1.videos.post(
+      {
+        filename: "clip.mp4",
+        contentType: "video/mp4",
+        title: "Intro",
+        externalId: "lesson-1",
+        passthrough: '{"a":1}',
+      },
+      { headers: owner.headers },
+    );
+
+    const deliveries = await deliveriesOf(endpoint.id);
+    expect(deliveries.map((d) => d.eventType)).toEqual(["video.created"]);
+    expect(deliveries[0]?.payload).toMatchObject({
+      type: "video.created",
+      data: { id: data?.data.id, title: "Intro", status: "draft", externalId: "lesson-1", passthrough: '{"a":1}' },
+    });
+  });
+
+  it("does not send video.created when the create is refused", async () => {
+    const owner = await createSession();
+    const endpoint = await createEndpoint(owner.headers);
+
+    await api.v1.videos.post({ filename: "payload.php", contentType: "video/mp4" }, { headers: owner.headers });
+    expect(await deliveriesOf(endpoint.id)).toHaveLength(0);
+  });
+
+  it("sends video.updated with the new values", async () => {
+    const owner = await createSession();
+    const endpoint = await createEndpoint(owner.headers, { events: ["video.updated"] });
+    const video = await insertVideo(owner.orgId, { externalId: "old" });
+
+    await api.v1
+      .videos({ id: video.id })
+      .patch({ title: "Renamed", externalId: "new", passthrough: "data" }, { headers: owner.headers });
+
+    const deliveries = await deliveriesOf(endpoint.id);
+    expect(deliveries.map((d) => d.eventType)).toEqual(["video.updated"]);
+    expect(deliveries[0]?.payload).toMatchObject({
+      type: "video.updated",
+      data: { id: video.id, title: "Renamed", externalId: "new", passthrough: "data" },
+    });
+  });
+
+  it("does not send video.updated when the update is refused", async () => {
+    const owner = await createSession();
+    const other = await createSession();
+    const endpoint = await createEndpoint(owner.headers);
+    const video = await insertVideo(owner.orgId);
+    const foreign = await insertFolder(other.orgId);
+
+    const { status } = await api.v1
+      .videos({ id: video.id })
+      .patch({ folderId: foreign.id }, { headers: owner.headers });
+    expect(status).toBe(400);
     expect(await deliveriesOf(endpoint.id)).toHaveLength(0);
   });
 

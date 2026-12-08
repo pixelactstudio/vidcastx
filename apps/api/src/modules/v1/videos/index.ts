@@ -133,12 +133,13 @@ const videoItemController = new Elysia({
     async ({ video, body, principal, status }) => {
       const result = await VideoService.updateMetadata(video.id, principal.orgId, body);
       if (!result.ok) return status(400, { error: result.error });
+      await emitVideoEvent("video.updated", video.id);
       return { status: "updated", videoId: video.id };
     },
     {
       detail: operation("Videos", "Update a video", {
         description:
-          "Change the title, description, visibility, folder, pin state or schedule. Making a video public switches its playback policy to `public`.",
+          "Change the title, description, visibility, folder, pin state, schedule, `externalId` or `passthrough`. Making a video public switches its playback policy to `public`. Sends `video.updated`.",
       }),
       body: UpdateVideoBody,
       response: { 200: SuccessResponse, 400: ErrorResponse, 404: ErrorResponse },
@@ -355,11 +356,13 @@ export const videoController = new Elysia({
     async ({ body, principal, status }) => {
       const result = await VideoService.createDraft(principal.userId, principal.orgId, body);
       if (!result.ok) return status(400, { error: result.error });
+      await emitVideoEvent("video.created", result.video.id);
       return { status: "created", data: result.video };
     },
     {
       detail: operation("Videos", "Create a video", {
-        description: "Creates a draft video. Upload the file with the multipart routes to start processing.",
+        description:
+          "Creates a draft video and sends `video.created`. Upload the file with the multipart routes to start processing.",
       }),
       body: CreateVideoBody,
       response: { 200: CreateVideoResponse, 400: ErrorResponse },

@@ -5,6 +5,12 @@ import type { PublicVideo } from "@server/modules/v1/videos/presenter";
  * same public video shape the API returns.
  */
 export interface WebhookEventData {
+  /** A video was created (as a draft, before its file is uploaded). */
+  "video.created": PublicVideo;
+  /** A video's editable fields changed through `PATCH /v1/videos/:id`. */
+  "video.updated": PublicVideo;
+  /** The transcoder started on the video. Sent once, not on progress reports. */
+  "video.processing": PublicVideo;
   "video.ready": PublicVideo;
   "video.failed": PublicVideo;
   "video.trashed": PublicVideo;
@@ -19,6 +25,9 @@ export type WebhookEventType = keyof WebhookEventData;
 
 /** Event types an endpoint can subscribe to (`webhook.test` is always delivered on request). */
 export const SUBSCRIBABLE_EVENT_TYPES = [
+  "video.created",
+  "video.updated",
+  "video.processing",
   "video.ready",
   "video.failed",
   "video.trashed",

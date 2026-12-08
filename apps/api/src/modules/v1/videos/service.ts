@@ -321,6 +321,8 @@ export const VideoService = {
    * (`dispatched` or `processing`) takes it, so a late or duplicate report
    * cannot flip a `ready`, `failed` or re-queued video. The status change and
    * the assets it brings are one transaction: a rejected report writes nothing.
+   * Returns the status the video had before, so callers can tell a transition
+   * from a heartbeat.
    */
   async updateProcessingStatus(
     videoId: string,
@@ -333,7 +335,17 @@ export const VideoService = {
     },
   ) {
     const outcome = await db.transaction(async (tx) => {
-      const updated = await tx
+      // Lock the row so the previous status is exact: `video.processing` fires on the transition only.
+      const [existing] = await tx
+        .select({ status: videos.status })
+        .from(videos)
+        .where(eq(videos.id, videoId))
+        .for("update");
+      if (!existing) return null;
+      if (!WORKER_ACTIVE_STATUSES.includes(existing.status)) {
+        return { ok: false as const, current: existing.status };
+      }
+      await tx
         .update(videos)
         .set({
           status,
@@ -341,14 +353,9 @@ export const VideoService = {
           duration: data?.duration,
           resolution: data?.resolution,
         })
-        .where(and(eq(videos.id, videoId), inArray(videos.status, WORKER_ACTIVE_STATUSES)))
-        .returning({ id: videos.id });
-      if (updated.length === 0) {
-        const [existing] = await tx.select({ status: videos.status }).from(videos).where(eq(videos.id, videoId));
-        return existing ? ({ ok: false as const, code: 409 as const, current: existing.status } as const) : null;
-      }
+        .where(eq(videos.id, videoId));
       if (data?.assets) await VideoService.addProcessingAssets(videoId, data.assets, tx);
-      return { ok: true as const };
+      return { ok: true as const, previous: existing.status };
     });
 
     if (!outcome) return { ok: false as const, code: 404 as const, error: "Video not found" };
@@ -358,6 +365,6 @@ export const VideoService = {
     }
 
     console.warn(`[Internal API] Video ${videoId} status updated to ${status}`);
-    return { ok: true as const };
+    return { ok: true as const, previous: outcome.previous };
   },
 };
