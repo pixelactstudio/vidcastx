@@ -12,13 +12,18 @@ export interface AssetRef {
 /** `errorReason` written when a client aborts its multipart upload. */
 export const UPLOAD_ABORTED_REASON = "Upload aborted";
 
+/** `errorReason` written when an upload from a URL fails; already client-safe, the cause is only logged. */
+export const INGEST_FAILED_REASON = "Could not fetch the source URL";
+
 /**
  * Coarse, client-safe failure reason. The raw `errorReason` can hold
  * transcoder output and internal paths, so it never leaves the API.
  */
 export function toFailureReason(video: Pick<Video, "status" | "errorReason">): string | null {
   if (video.status !== "failed") return null;
-  return video.errorReason === UPLOAD_ABORTED_REASON ? "Upload was cancelled" : "Processing failed";
+  if (video.errorReason === UPLOAD_ABORTED_REASON) return "Upload was cancelled";
+  if (video.errorReason === INGEST_FAILED_REASON) return INGEST_FAILED_REASON;
+  return "Processing failed";
 }
 
 async function signedUrlFor(assetsByType: Map<AssetType, AssetRef>, type: AssetType): Promise<string | null> {

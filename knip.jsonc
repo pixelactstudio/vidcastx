@@ -11,9 +11,14 @@
   // System binaries the transcoder image installs with apt, not npm packages.
   "ignoreBinaries": ["ffmpeg", "ffprobe"],
   "workspaces": {
+    "apps/api": {
+      // Run by hand with Bun, and by the playback load job (apps/system/src/load.ts).
+      "entry": ["scripts/playback-load.ts"],
+    },
     "apps/system": {
       // The fakes: a container runs them with plain Node (compose/system.yml).
-      "entry": ["src/fakes/fake-services.ts"],
+      // The playback load job, run by .github/workflows/playback-load.yml.
+      "entry": ["src/fakes/fake-services.ts", "src/load.ts"],
     },
     "packages/auth": {
       // Read by `pnpm --filter @vidcastx/auth generate` (`@better-auth/cli --config script/auth-cli.ts`).
