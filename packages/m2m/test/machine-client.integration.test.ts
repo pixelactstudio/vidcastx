@@ -155,7 +155,7 @@ describe("when the token exchange fails", () => {
     expect(api.requests.at(-1)?.authorization).toBe("Bearer recovered");
   });
 
-  it.each([
+  it.each<[string, unknown]>([
     ["no token", { expires_in: 60 }],
     ["an empty token", { access_token: "", expires_in: 60 }],
     ["no lifetime", { access_token: "abc" }],

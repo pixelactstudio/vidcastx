@@ -17,20 +17,18 @@ const releases: (() => void)[] = [];
 
 /** A worker whose jobs run until the test releases them. */
 function slowWorker(): { worker: Worker<TranscodeJobData>; started: Promise<Job<TranscodeJobData>> } {
-  let markStarted: (job: Job<TranscodeJobData>) => void = () => undefined;
-  const started = new Promise<Job<TranscodeJobData>>((resolve) => {
-    markStarted = resolve;
-  });
   const worker = new Worker<TranscodeJobData>(
     QUEUES.VIDEO_TRANSCODE,
     (job) =>
       new Promise<void>((resolve) => {
         releases.push(resolve);
-        markStarted(job);
       }),
     { connection: redis },
   );
   workers.push(worker);
+  const started = new Promise<Job<TranscodeJobData>>((resolve) => {
+    worker.once("active", resolve);
+  });
   return { worker, started };
 }
 
@@ -53,9 +51,7 @@ describe("drainWorker with a real worker", () => {
 
     const draining = drainWorker(worker, 10 * SECONDS);
     const waiting = await transcodeQueue.add("transcode", { ...JOB, videoId: "vid_2" });
-    releases.splice(0).forEach((release) => {
-      release();
-    });
+    for (const release of releases.splice(0)) release();
 
     expect(await draining).toBe("drained");
     // A completed job is removed from Redis (removeOnComplete), which BullMQ reports as "unknown".
@@ -75,7 +71,7 @@ describe("drainWorker with a real worker", () => {
 
 /** Run a script that registers the shutdown handlers, then signal it the way a deploy does. */
 async function runUntilSignalled(signal: NodeJS.Signals) {
-  const script = fileURLToPath(new URL("fixtures/shutdown-script.ts", import.meta.url));
+  const script = fileURLToPath(new URL("fixtures/shutdown-script.mjs", import.meta.url));
   const child = spawn(process.execPath, [script], { stdio: ["ignore", "pipe", "pipe"] });
   let output = "";
   child.stdout.on("data", (chunk: Buffer) => (output += chunk.toString()));

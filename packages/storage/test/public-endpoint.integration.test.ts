@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { putObject } from "@vidcastx/storage";
+import { BUCKET_NAME, putObject } from "@vidcastx/storage";
 import { createS3Clients, presignGetObject } from "@vidcastx/storage/clients";
 import { testObjectStorageServer } from "@vidcastx/testing/object-storage";
 
@@ -9,7 +9,7 @@ const { port } = new URL(server.endpoint);
 /** The same MinIO reached at two different addresses: the server's own and the one browsers use. */
 const INTERNAL = `http://127.0.0.1:${port}`;
 const PUBLIC = `http://localhost:${port}`;
-const bucket = process.env.S3_BUCKET_NAME ?? "";
+const bucket = BUCKET_NAME;
 
 const clients = createS3Clients({
   region: server.region,

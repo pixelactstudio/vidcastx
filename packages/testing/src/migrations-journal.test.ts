@@ -22,10 +22,10 @@ describe("the migration journal", () => {
   });
 
   it("numbers the migrations 0000, 0001, … in order, with no gaps", () => {
-    journal.entries.forEach((entry, position) => {
+    for (const [position, entry] of journal.entries.entries()) {
       expect(entry.idx).toBe(position);
       expect(entry.tag).toMatch(new RegExp(`^${String(position).padStart(4, "0")}_[a-z0-9_]+$`));
-    });
+    }
   });
 
   it("dates each migration after the one before it, because the migrator applies by date", () => {

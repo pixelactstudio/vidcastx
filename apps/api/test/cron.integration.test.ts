@@ -36,6 +36,11 @@ beforeEach(async () => {
   await transcodeQueue.obliterate({ force: true });
 });
 
+function gap(name: string): number | null {
+  const [first, second] = nextRuns[name] ?? [];
+  return first && second ? second.getTime() - first.getTime() : null;
+}
+
 async function statusOf(videoId: string): Promise<string | undefined> {
   const [row] = await db.select({ status: videos.status }).from(videos).where(eq(videos.id, videoId));
   return row?.status;
@@ -95,11 +100,6 @@ describe("the scheduled jobs", () => {
   });
 
   it("run the dispatcher every 5 seconds, the reaper every minute and the trash purge once an hour", () => {
-    const gap = (name: string) => {
-      const [first, second] = nextRuns[name] ?? [];
-      return first && second ? second.getTime() - first.getTime() : null;
-    };
-
     expect(gap("fairness-dispatcher")).toBe(5000);
     expect(gap("stale-job-reaper")).toBe(60_000);
     expect(gap("trash-purge")).toBe(HOUR);
@@ -111,7 +111,7 @@ describe("the fairness-dispatcher job", () => {
     const orgId = await createOrganization();
     const video = await insertVideo(orgId, { status: "queued", masterAccessUrl: `raw/${orgId}/a.mp4` });
 
-    await jobs["fairness-dispatcher"]?.trigger();
+    await jobs["fairness-dispatcher"].trigger();
 
     expect(await statusOf(video.id)).toBe("dispatched");
   });
@@ -124,7 +124,7 @@ describe("the trash-purge job", () => {
     const recent = await insertVideo(orgId, { deletedAt: daysAgo(29) });
     storage().objects.add(`raw/${orgId}/${expired.id}.mp4`);
 
-    await jobs["trash-purge"]?.trigger();
+    await jobs["trash-purge"].trigger();
 
     expect(await videoExists(expired.id)).toBe(false);
     expect(await videoExists(recent.id)).toBe(true);
@@ -136,17 +136,17 @@ describe("the trash-purge job", () => {
     const expired = await insertVideo(orgId, { deletedAt: daysAgo(31) });
     await redis.set("trash-purge:lock", "locked", "EX", 600);
 
-    await jobs["trash-purge"]?.trigger();
+    await jobs["trash-purge"].trigger();
 
     expect(await videoExists(expired.id)).toBe(true);
   });
 
   it("can run again right after, because it gives its lock back", async () => {
     const orgId = await createOrganization();
-    await jobs["trash-purge"]?.trigger();
+    await jobs["trash-purge"].trigger();
     const expired = await insertVideo(orgId, { deletedAt: daysAgo(31) });
 
-    await jobs["trash-purge"]?.trigger();
+    await jobs["trash-purge"].trigger();
 
     expect(await videoExists(expired.id)).toBe(false);
   });
@@ -167,7 +167,7 @@ describe("the stale-job-reaper job", () => {
       updatedAt: new Date(Date.now() - HOUR),
     });
 
-    await jobs["stale-job-reaper"]?.trigger();
+    await jobs["stale-job-reaper"].trigger();
 
     expect(await statusOf(stuck.id)).toBe("queued");
     expect(await statusOf(fresh.id)).toBe("processing");
@@ -178,7 +178,7 @@ describe("the stale-job-reaper job", () => {
     const stuck = await insertVideo(orgId, { status: "processing", updatedAt: new Date(Date.now() - 4 * HOUR) });
     await redis.set("stale-reaper:lock", "locked", "EX", 60);
 
-    await jobs["stale-job-reaper"]?.trigger();
+    await jobs["stale-job-reaper"].trigger();
 
     expect(await statusOf(stuck.id)).toBe("processing");
   });

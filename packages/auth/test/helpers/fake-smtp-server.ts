@@ -48,7 +48,7 @@ function decodeQuotedPrintable(text: string): Buffer {
       bytes.push(Number.parseInt(hex, 16));
       index += 2;
     } else {
-      bytes.push(unfolded.charCodeAt(index));
+      bytes.push(unfolded.codePointAt(index) ?? 0);
     }
   }
   return Buffer.from(bytes);
@@ -208,7 +208,7 @@ function conversation(socket: Socket, options: FakeSmtpOptions, onMessage: (mess
 
   const finishData = (data: string): void => {
     // Undo dot-stuffing: a line the client started with "." arrives with a second one.
-    const raw = data.replaceAll(/\r\n\.\./g, `${CRLF}.`);
+    const raw = data.replaceAll(`${CRLF}..`, `${CRLF}.`);
     onMessage({ from, recipients, authenticatedAs, ...parseMessage(raw) });
     inData = false;
     reply("250 2.0.0 Ok: queued");

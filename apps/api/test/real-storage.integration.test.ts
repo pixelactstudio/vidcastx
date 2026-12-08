@@ -92,20 +92,20 @@ describe("uploading a video from the browser", () => {
   });
 });
 
-describe("watching a transcoded video", () => {
-  async function seedReadyVideo() {
-    const session = await createSession();
-    const video = await insertVideo(session.orgId, { status: "ready", visibility: "public" });
-    const dir = `processed/${session.orgId}/${video.id}`;
-    await putObject(`${dir}/master.m3u8`, MASTER, "application/vnd.apple.mpegurl");
-    await putObject(`${dir}/0_playlist.m3u8`, RENDITION, "application/vnd.apple.mpegurl");
-    await putObject(`${dir}/0_segment000.ts`, "segment-bytes", "video/mp2t");
-    await putObject(`thumbnails/${session.orgId}/${video.id}.jpg`, "jpeg-bytes", "image/jpeg");
-    await insertAsset(video.id, "hls_playlist", `${dir}/master.m3u8`);
-    await insertAsset(video.id, "thumbnail", `thumbnails/${session.orgId}/${video.id}.jpg`);
-    return { video, dir };
-  }
+async function seedReadyVideo() {
+  const session = await createSession();
+  const video = await insertVideo(session.orgId, { status: "ready", visibility: "public" });
+  const dir = `processed/${session.orgId}/${video.id}`;
+  await putObject(`${dir}/master.m3u8`, MASTER, "application/vnd.apple.mpegurl");
+  await putObject(`${dir}/0_playlist.m3u8`, RENDITION, "application/vnd.apple.mpegurl");
+  await putObject(`${dir}/0_segment000.ts`, "segment-bytes", "video/mp2t");
+  await putObject(`thumbnails/${session.orgId}/${video.id}.jpg`, "jpeg-bytes", "image/jpeg");
+  await insertAsset(video.id, "hls_playlist", `${dir}/master.m3u8`);
+  await insertAsset(video.id, "thumbnail", `thumbnails/${session.orgId}/${video.id}.jpg`);
+  return { video, dir };
+}
 
+describe("watching a transcoded video", () => {
   it("serves the master playlist through the API and the segments from the bucket", async () => {
     const { video } = await seedReadyVideo();
 

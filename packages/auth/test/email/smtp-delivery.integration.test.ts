@@ -21,11 +21,7 @@ afterEach(async () => {
   smtp = null;
 });
 
-async function mailerFor(
-  server: FakeSmtpServer,
-  auth: { user: string; pass: string } | null = null,
-  from: string = FROM,
-) {
+function mailerFor(server: FakeSmtpServer, auth: { user: string; pass: string } | null = null, from: string = FROM) {
   return createMailer({
     smtp: { host: server.host, port: server.port, secure: false, auth },
     from,
@@ -45,7 +41,7 @@ async function failureOf(promise: Promise<unknown>): Promise<unknown> {
 describe("delivering through SMTP", () => {
   it("hands the server a message with the right sender, recipient, subject and both bodies", async () => {
     smtp = await startFakeSmtpServer();
-    const mailer = await mailerFor(smtp);
+    const mailer = mailerFor(smtp);
 
     await mailer.send(MESSAGE);
 
@@ -65,7 +61,7 @@ describe("delivering through SMTP", () => {
 
   it("keeps non-ASCII text intact", async () => {
     smtp = await startFakeSmtpServer();
-    const mailer = await mailerFor(smtp);
+    const mailer = mailerFor(smtp);
     const content = verificationEmail({
       appName: "VidcastX",
       userName: "Zoë Müller",
@@ -82,7 +78,7 @@ describe("delivering through SMTP", () => {
 
   it("logs in when the server needs a login", async () => {
     smtp = await startFakeSmtpServer({ credentials: { user: "mailer", pass: "p@ss word" } });
-    const mailer = await mailerFor(smtp, { user: "mailer", pass: "p@ss word" });
+    const mailer = mailerFor(smtp, { user: "mailer", pass: "p@ss word" });
 
     await mailer.send(MESSAGE);
 
@@ -91,7 +87,7 @@ describe("delivering through SMTP", () => {
 
   it("rejects when the login is wrong, and delivers nothing", async () => {
     smtp = await startFakeSmtpServer({ credentials: { user: "mailer", pass: "right" } });
-    const mailer = await mailerFor(smtp, { user: "mailer", pass: "wrong" });
+    const mailer = mailerFor(smtp, { user: "mailer", pass: "wrong" });
 
     const failure = await failureOf(mailer.send(MESSAGE));
 
@@ -101,14 +97,14 @@ describe("delivering through SMTP", () => {
 
   it("rejects when the server needs a login and none was configured", async () => {
     smtp = await startFakeSmtpServer({ credentials: { user: "mailer", pass: "right" } });
-    const mailer = await mailerFor(smtp);
+    const mailer = mailerFor(smtp);
 
     expect(await failureOf(mailer.send(MESSAGE))).toMatchObject({ responseCode: 530 });
   });
 
   it("rejects when the server refuses the recipient", async () => {
     smtp = await startFakeSmtpServer({ refuseRecipients: ["ada@example.com"] });
-    const mailer = await mailerFor(smtp);
+    const mailer = mailerFor(smtp);
 
     expect(await failureOf(mailer.send(MESSAGE))).toMatchObject({ responseCode: 550 });
     expect(smtp.messages).toEqual([]);
@@ -140,7 +136,7 @@ describe("the emails Better-Auth asks for", () => {
   it("arrive through SMTP: a verification link, a reset link and an invitation", async () => {
     smtp = await startFakeSmtpServer();
     const emails = createAuthEmails({
-      mailer: await mailerFor(smtp),
+      mailer: mailerFor(smtp),
       appName: "VidcastX",
       appUrl: "https://app.example.com",
     });
@@ -159,12 +155,14 @@ describe("the emails Better-Auth asks for", () => {
     });
 
     await expect.poll(() => smtp?.messages.length).toBe(3);
-    const bySubject = Object.fromEntries(
-      (smtp?.messages ?? []).map((message) => [message.headers.subject, message] as const),
+    const bySubject = new Map((smtp?.messages ?? []).map((message) => [message.headers.subject, message] as const));
+    expect(bySubject.get("Verify your email for VidcastX")?.parts[0]?.body).toContain(
+      "https://api.example.com/verify?t=1",
     );
-    expect(bySubject["Verify your email for VidcastX"]?.parts[0]?.body).toContain("https://api.example.com/verify?t=1");
-    expect(bySubject["Reset your VidcastX password"]?.parts[0]?.body).toContain("https://app.example.com/reset/xyz");
-    const invitation = bySubject["Ada invited you to Acme on VidcastX"];
+    expect(bySubject.get("Reset your VidcastX password")?.parts[0]?.body).toContain(
+      "https://app.example.com/reset/xyz",
+    );
+    const invitation = bySubject.get("Ada invited you to Acme on VidcastX");
     expect(invitation?.recipients).toEqual(["grace@example.com"]);
     expect(invitation?.parts[0]?.body).toContain("https://app.example.com/accept-invitation/inv%201%2F2");
   });
