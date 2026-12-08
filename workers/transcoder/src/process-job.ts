@@ -26,11 +26,23 @@ import { jobWorkspacePath } from "./workspace";
 /** What a finished job returns to BullMQ. */
 export type TranscodeJobResult = { status: "success"; playbackUrl: string } | { status: "superseded" };
 
+interface TranscodeProcessorOptions {
+  /** How often a running job tells the API it is alive. Defaults to the production interval. */
+  heartbeatIntervalMs?: number;
+}
+
+/** A BullMQ processor for transcode jobs. Production uses `processTranscodeJob`; tests shorten the heartbeat. */
+export function createTranscodeProcessor({ heartbeatIntervalMs }: TranscodeProcessorOptions = {}) {
+  return (job: Job<TranscodeJobData>): Promise<TranscodeJobResult> => transcodeVideo(job, heartbeatIntervalMs);
+}
+
+export const processTranscodeJob = createTranscodeProcessor();
+
 /**
  * Transcode one video: download the source, render the HLS ladder, poster,
  * hover preview and speech track, upload them and report each step to the API.
  */
-export async function processTranscodeJob(job: Job<TranscodeJobData>): Promise<TranscodeJobResult> {
+async function transcodeVideo(job: Job<TranscodeJobData>, heartbeatIntervalMs?: number): Promise<TranscodeJobResult> {
   const { videoId, orgId, s3InputKey } = job.data;
   console.log(`\n[Job ${job.id}] Starting Video: ${videoId}`);
 
@@ -43,7 +55,7 @@ export async function processTranscodeJob(job: Job<TranscodeJobData>): Promise<T
   try {
     await notifyApiStatus(videoId, "processing");
     // A long transcode must keep touching the video, or the API's reaper re-queues it as abandoned.
-    stopHeartbeat = startHeartbeat(() => notifyApiStatus(videoId, "processing"));
+    stopHeartbeat = startHeartbeat(() => notifyApiStatus(videoId, "processing"), heartbeatIntervalMs);
     // Prepare local directories
     await fsp.mkdir(jobWorkspace, { recursive: true });
     await fsp.mkdir(outputDir, { recursive: true });
