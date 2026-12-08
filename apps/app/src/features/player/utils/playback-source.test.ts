@@ -3,13 +3,14 @@ import { describe, expect, it } from "vitest";
 import { fatalErrorAction, selectPlayerEngine, withPlaybackToken } from "./playback-source";
 
 describe("selectPlayerEngine", () => {
-  it("prefers the browser's own HLS player", () => {
-    expect(selectPlayerEngine({ nativeHls: true, hlsJsSupported: true })).toBe("native");
-    expect(selectPlayerEngine({ nativeHls: true, hlsJsSupported: false })).toBe("native");
+  it("prefers hls.js wherever Media Source Extensions work, even when the browser claims native HLS", () => {
+    // Chrome now answers canPlayType("application/vnd.apple.mpegurl"), but its own player fails on our streams.
+    expect(selectPlayerEngine({ nativeHls: true, hlsJsSupported: true })).toBe("hlsjs");
+    expect(selectPlayerEngine({ nativeHls: false, hlsJsSupported: true })).toBe("hlsjs");
   });
 
-  it("falls back to hls.js", () => {
-    expect(selectPlayerEngine({ nativeHls: false, hlsJsSupported: true })).toBe("hlsjs");
+  it("falls back to the browser's own HLS player without Media Source Extensions (iOS)", () => {
+    expect(selectPlayerEngine({ nativeHls: true, hlsJsSupported: false })).toBe("native");
   });
 
   it("reports when neither works", () => {

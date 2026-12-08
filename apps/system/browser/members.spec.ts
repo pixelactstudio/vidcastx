@@ -1,0 +1,42 @@
+/** An owner invites someone by email; the invitation arrives (Mailpit) and its link lets them join. */
+import { expect, test } from "@playwright/test";
+
+import { urls } from "../src/config.ts";
+import { newTenant, PASSWORD, uniqueToken } from "../src/lib/api-client.ts";
+import { linkIn, waitForEmail } from "../src/lib/mailpit.ts";
+import { signInAs } from "./helpers.ts";
+
+test("an invited person signs up from the email and joins the organization", async ({ page, browser }) => {
+  const owner = await newTenant("owner");
+  const invitee = `${uniqueToken("invitee")}@example.com`;
+
+  await signInAs(page, owner);
+  await page.goto("/members");
+  await page.getByRole("button", { name: "Invite" }).click();
+  const dialog = page.getByRole("dialog", { name: "Invite a member" });
+  await dialog.getByLabel("Email").fill(invitee);
+  await dialog.getByRole("button", { name: "Send invitation" }).click();
+  await expect(page.getByRole("region", { name: "Pending invitations" }).getByText(invitee)).toBeVisible();
+
+  const email = await waitForEmail(invitee);
+  const link = linkIn(email, `${urls.app}/accept-invitation/`);
+
+  // The invitee, in their own browser.
+  const context = await browser.newContext();
+  const theirs = await context.newPage();
+  await theirs.goto(link);
+  await expect(theirs.getByText("You have been invited")).toBeVisible();
+  await theirs.getByRole("link", { name: "Create an account" }).click();
+  await theirs.getByLabel("Name").fill("Ivy Invitee");
+  await theirs.getByLabel("Email").fill(invitee);
+  await theirs.getByLabel("Password").fill(PASSWORD);
+  await theirs.getByRole("button", { name: "Create account" }).click();
+
+  await theirs.getByRole("button", { name: "Accept invitation" }).click();
+  await expect(theirs).toHaveURL(/\/library/);
+  await context.close();
+
+  await page.reload();
+  await expect(page.getByRole("cell", { name: /Ivy Invitee/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Pending invitations" })).toHaveCount(0);
+});

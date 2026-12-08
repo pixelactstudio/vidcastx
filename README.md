@@ -82,7 +82,7 @@ The example configuration is for local development only. Replace every secret be
 ```bash
 pnpm check-types && pnpm lint && pnpm format
 pnpm test          # unit + integration (needs `docker compose up -d`)
-pnpm test:system   # end to end against a running production stack
+pnpm test:system   # API, browser and self-host suites against the production images (Docker)
 ```
 
 The API's tests run against the real local Postgres, Redis and MinIO. The system test signs up, uploads a clip to a freshly built production stack, waits for transcoding, plays it, receives webhooks, searches and deletes. CI runs the checks and a build on every pull request, and the system test on pull requests into `main`.
