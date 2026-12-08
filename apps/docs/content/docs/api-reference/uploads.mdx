@@ -17,28 +17,28 @@ Newest first. Filter by `status`.
 
 ### Query parameters
 
-| Name     | Type                                                                | Required | Description            |
-| -------- | ------------------------------------------------------------------- | -------- | ---------------------- |
-| `page`   | `number`                                                            | no       | min 1. default `1`     |
-| `limit`  | `number`                                                            | no       | 1 to 100. default `10` |
+| Name     | Type                                                                  | Required | Description            |
+| -------- | --------------------------------------------------------------------- | -------- | ---------------------- |
+| `page`   | `number`                                                              | no       | min 1. default `1`     |
+| `limit`  | `number`                                                              | no       | 1 to 100. default `10` |
 | `status` | `"waiting" \| "completed" \| "cancelled" \| "timed_out" \| "errored"` | no       |                        |
 
 ### Response 200
 
-| Field                      | Type                                                                |
-| -------------------------- | ------------------------------------------------------------------- |
-| `page`                     | `number`                                                            |
-| `limit`                    | `number`                                                            |
-| `total`                    | `number`                                                            |
-| `uploads`                  | `array<object>`                                                     |
-| `uploads[].id`             | `string`                                                            |
-| `uploads[].videoId`        | `string \| null`                                                    |
+| Field                      | Type                                                                  |
+| -------------------------- | --------------------------------------------------------------------- |
+| `page`                     | `number`                                                              |
+| `limit`                    | `number`                                                              |
+| `total`                    | `number`                                                              |
+| `uploads`                  | `array<object>`                                                       |
+| `uploads[].id`             | `string`                                                              |
+| `uploads[].videoId`        | `string \| null`                                                      |
 | `uploads[].status`         | `"waiting" \| "completed" \| "cancelled" \| "timed_out" \| "errored"` |
-| `uploads[].corsOrigin`     | `string`                                                            |
-| `uploads[].timeoutSeconds` | `number`                                                            |
-| `uploads[].expiresAt`      | `string (date-time)`                                                |
-| `uploads[].createdAt`      | `string (date-time)`                                                |
-| `uploads[].updatedAt`      | `string (date-time)`                                                |
+| `uploads[].corsOrigin`     | `string`                                                              |
+| `uploads[].timeoutSeconds` | `number`                                                              |
+| `uploads[].expiresAt`      | `string (date-time)`                                                  |
+| `uploads[].createdAt`      | `string (date-time)`                                                  |
+| `uploads[].updatedAt`      | `string (date-time)`                                                  |
 
 ### Example
 
@@ -59,27 +59,27 @@ Creates the draft video at once and returns a `url` the browser uploads to witho
 
 JSON.
 
-| Field               | Type                    | Required | Description                                                                                                                         |
-| ------------------- | ----------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Field               | Type                    | Required | Description                                                                                                                                |
+| ------------------- | ----------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `corsOrigin`        | `string`                | yes      | The browser origin allowed to use the upload URL, such as `https://app.example.com` (scheme, host and port; no path).. max 2048 characters |
-| `timeoutSeconds`    | `integer`               | no       | 60 to 604800                                                                                                                        |
-| `video`             | `object`                | no       | Settings of the video the upload creates.                                                                                           |
-| `video.title`       | `string`                | no       | max 200 characters                                                                                                                  |
-| `video.description` | `string`                | no       | max 5000 characters                                                                                                                 |
-| `video.folderId`    | `string \| null`        | no       | pattern `^fld_`                                                                                                                     |
-| `video.visibility`  | `"private" \| "public"` | no       |                                                                                                                                     |
-| `video.externalId`  | `string \| null`        | no       | Your own ID for this video, such as a record ID in your app. Not unique.. max 128 characters                                        |
-| `video.passthrough` | `string \| null`        | no       | Up to 1,000 characters of your own data, stored and returned untouched.. max 1000 characters                                        |
+| `timeoutSeconds`    | `integer`               | no       | 60 to 604800                                                                                                                               |
+| `video`             | `object`                | no       | Settings of the video the upload creates.                                                                                                  |
+| `video.title`       | `string`                | no       | max 200 characters                                                                                                                         |
+| `video.description` | `string`                | no       | max 5000 characters                                                                                                                        |
+| `video.folderId`    | `string \| null`        | no       | pattern `^fld_`                                                                                                                            |
+| `video.visibility`  | `"private" \| "public"` | no       |                                                                                                                                            |
+| `video.externalId`  | `string \| null`        | no       | Your own ID for this video, such as a record ID in your app. Not unique.. max 128 characters                                               |
+| `video.passthrough` | `string \| null`        | no       | Up to 1,000 characters of your own data, stored and returned untouched.. max 1000 characters                                               |
 
 ### Response 200
 
-| Field       | Type                 | Description                                                                                                              |
-| ----------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `id`        | `string`             |                                                                                                                          |
-| `videoId`   | `string \| null`     |                                                                                                                          |
-| `expiresAt` | `string (date-time)` |                                                                                                                          |
+| Field       | Type                 | Description                                                                                                               |
+| ----------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `id`        | `string`             |                                                                                                                           |
+| `videoId`   | `string \| null`     |                                                                                                                           |
+| `expiresAt` | `string (date-time)` |                                                                                                                           |
 | `url`       | `string`             | Where the browser uploads, with the multipart routes under it. It carries the secret upload token and is shown only here. |
-| `status`    | `"waiting"`          |                                                                                                                          |
+| `status`    | `"waiting"`          |                                                                                                                           |
 
 ### Errors
 
@@ -110,16 +110,16 @@ curl -X POST "$VIDCASTX_URL/api/v1/uploads" \
 
 ### Response 200
 
-| Field            | Type                                                                |
-| ---------------- | ------------------------------------------------------------------- |
-| `id`             | `string`                                                            |
-| `videoId`        | `string \| null`                                                    |
+| Field            | Type                                                                  |
+| ---------------- | --------------------------------------------------------------------- |
+| `id`             | `string`                                                              |
+| `videoId`        | `string \| null`                                                      |
 | `status`         | `"waiting" \| "completed" \| "cancelled" \| "timed_out" \| "errored"` |
-| `corsOrigin`     | `string`                                                            |
-| `timeoutSeconds` | `number`                                                            |
-| `expiresAt`      | `string (date-time)`                                                |
-| `createdAt`      | `string (date-time)`                                                |
-| `updatedAt`      | `string (date-time)`                                                |
+| `corsOrigin`     | `string`                                                              |
+| `timeoutSeconds` | `number`                                                              |
+| `expiresAt`      | `string (date-time)`                                                  |
+| `createdAt`      | `string (date-time)`                                                  |
+| `updatedAt`      | `string (date-time)`                                                  |
 
 ### Errors
 
@@ -150,16 +150,16 @@ Stops a `waiting` upload: the URL stops working, what the browser sent is discar
 
 ### Response 200
 
-| Field            | Type                                                                |
-| ---------------- | ------------------------------------------------------------------- |
-| `id`             | `string`                                                            |
-| `videoId`        | `string \| null`                                                    |
+| Field            | Type                                                                  |
+| ---------------- | --------------------------------------------------------------------- |
+| `id`             | `string`                                                              |
+| `videoId`        | `string \| null`                                                      |
 | `status`         | `"waiting" \| "completed" \| "cancelled" \| "timed_out" \| "errored"` |
-| `corsOrigin`     | `string`                                                            |
-| `timeoutSeconds` | `number`                                                            |
-| `expiresAt`      | `string (date-time)`                                                |
-| `createdAt`      | `string (date-time)`                                                |
-| `updatedAt`      | `string (date-time)`                                                |
+| `corsOrigin`     | `string`                                                              |
+| `timeoutSeconds` | `number`                                                              |
+| `expiresAt`      | `string (date-time)`                                                  |
+| `createdAt`      | `string (date-time)`                                                  |
+| `updatedAt`      | `string (date-time)`                                                  |
 
 ### Errors
 

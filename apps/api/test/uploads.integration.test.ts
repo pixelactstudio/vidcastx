@@ -19,7 +19,8 @@ async function createUpload(session: TestSession, body?: Parameters<typeof api.v
   const { data, status, error } = await api.v1.uploads.post(body ?? { corsOrigin: ORIGIN }, {
     headers: session.headers,
   });
-  if (status !== 200 || !data) throw new Error(`could not create an upload (status ${String(status)}): ${JSON.stringify(error)}`);
+  if (status !== 200 || !data)
+    throw new Error(`could not create an upload (status ${String(status)}): ${JSON.stringify(error)}`);
   return data;
 }
 
@@ -335,7 +336,10 @@ describe("the browser's upload, authorized by the token alone", () => {
       .set({ expiresAt: new Date(Date.now() - 1000) })
       .where(eq(uploads.id, created.id));
 
-    const response = await browser(created.url, "/multipart/init", { method: "POST", body: { contentType: "video/mp4" } });
+    const response = await browser(created.url, "/multipart/init", {
+      method: "POST",
+      body: { contentType: "video/mp4" },
+    });
 
     expect(response.status).toBe(410);
     expect(await json(response)).toEqual({ error: "This upload has expired" });
@@ -363,7 +367,10 @@ describe("the browser's upload, authorized by the token alone", () => {
       body: { uploadId, parts: [{ ETag: "etag-1", PartNumber: 1 }] },
     });
 
-    const response = await browser(created.url, "/multipart/init", { method: "POST", body: { contentType: "video/mp4" } });
+    const response = await browser(created.url, "/multipart/init", {
+      method: "POST",
+      body: { contentType: "video/mp4" },
+    });
 
     expect(response.status).toBe(409);
   });
@@ -438,7 +445,10 @@ describe("the browser's upload, authorized by the token alone", () => {
     const otherId = await startUpload(other.url);
 
     for (let part = 1; part <= 100; part += 1) {
-      const response = await browser(created.url, `/multipart/sign-part?uploadId=${uploadId}&partNumber=${String(part)}`);
+      const response = await browser(
+        created.url,
+        `/multipart/sign-part?uploadId=${uploadId}&partNumber=${String(part)}`,
+      );
       expect(response.status).toBe(200);
     }
     const limited = await browser(created.url, `/multipart/sign-part?uploadId=${uploadId}&partNumber=101`);

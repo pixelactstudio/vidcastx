@@ -1,3 +1,4 @@
+import { app } from "@server/app";
 import { dispatcherCronPlugin } from "@server/modules/internal/cron";
 import { dispatchFairly } from "@server/modules/internal/dispatcher";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -9,8 +10,6 @@ import { videos } from "@vidcastx/database/schema/video-schema";
 import { transcodeQueue } from "@vidcastx/queue";
 import { redis } from "@vidcastx/redis";
 import { daysAgo, insertVideo } from "@vidcastx/testing/fixtures";
-
-import { app } from "@server/app";
 
 import { api, useTestApp } from "./helpers/app";
 import { createOrganization, createSession } from "./helpers/auth";
@@ -211,7 +210,10 @@ describe("the upload-timeout job", () => {
   /** A direct upload whose browser started its multipart session; returns it with its raw key. */
   async function startedUpload(timeoutSeconds = 3600) {
     const session = await createSession();
-    const { data: created } = await api.v1.uploads.post({ corsOrigin: ORIGIN, timeoutSeconds }, { headers: session.headers });
+    const { data: created } = await api.v1.uploads.post(
+      { corsOrigin: ORIGIN, timeoutSeconds },
+      { headers: session.headers },
+    );
     if (!created) throw new Error("could not create an upload");
     const init = await app.handle(
       new Request(`${created.url}/multipart/init`, {

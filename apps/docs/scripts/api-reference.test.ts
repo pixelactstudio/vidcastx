@@ -111,7 +111,10 @@ describe("renderApiReference", () => {
       },
     });
 
-    assert.match(pageContent(pages, "playback.mdx"), /\*\*Authentication\.\*\* None\. Videos with a `signed` playback policy/);
+    assert.match(
+      pageContent(pages, "playback.mdx"),
+      /\*\*Authentication\.\*\* None\. Videos with a `signed` playback policy/,
+    );
     const uploads = pageContent(pages, "uploads.mdx");
     assert.match(uploads, /\*\*Authentication\.\*\* None: the upload token in the path authorizes the request/);
     assert.match(uploads, /- `410` Gone/);

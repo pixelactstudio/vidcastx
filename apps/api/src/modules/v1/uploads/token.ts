@@ -1,5 +1,4 @@
 import { createHash, randomBytes } from "node:crypto";
-
 import { env } from "@server/env";
 
 /** Prefix of upload tokens, so a leaked one is recognisable. */

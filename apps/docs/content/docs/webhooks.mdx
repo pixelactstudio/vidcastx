@@ -19,7 +19,7 @@ Webhook endpoints belong to an organization. Manage them in the dashboard under 
 | `video.trashed`    | The video was moved to the [trash](/docs/concepts/folders-and-trash).                                               |
 | `video.deleted`    | The video was permanently deleted, by you or when the trash was purged.                                             |
 | `video.ai.ready`   | Every [AI stage](/docs/configuration/ai) of a run completed: transcript, captions, chapters, summary, search index. |
-| `upload.created`   | A [direct upload](/docs/direct-uploads) was created. Its draft video exists.                                         |
+| `upload.created`   | A [direct upload](/docs/direct-uploads) was created. Its draft video exists.                                        |
 | `upload.completed` | The browser completed a direct upload. Its video is queued.                                                         |
 | `upload.cancelled` | A direct upload was cancelled with `POST /api/v1/uploads/{id}/cancel`. Its draft was deleted.                       |
 | `upload.timed_out` | A direct upload expired before it was completed. Its draft was deleted.                                             |

@@ -164,7 +164,8 @@ export const directUploadController = new Elysia({ prefix: "/direct-uploads/:tok
     {
       detail: operation("Uploads", "Get a presigned URL for a direct upload part", {
         auth: "public",
-        description: "PUT the part's bytes to `url` with `headers`. Limited to 100 signatures per 5 seconds per upload.",
+        description:
+          "PUT the part's bytes to `url` with `headers`. Limited to 100 signatures per 5 seconds per upload.",
       }),
       query: MultipartSignQuery,
       response: {

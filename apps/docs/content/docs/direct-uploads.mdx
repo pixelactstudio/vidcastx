@@ -32,10 +32,10 @@ curl -X POST "$VIDCASTX_URL/api/v1/uploads" \
 }
 ```
 
-| Field            | Required | Meaning                                                                                                                                                     |
-| ---------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `corsOrigin`     | yes      | The origin of the page that uploads, such as `https://app.example.com`: scheme, host and port, no path. The `url` works from that origin only.              |
-| `timeoutSeconds` | no       | How long the `url` stays valid. One hour by default, from 60 seconds to a week.                                                                             |
+| Field            | Required | Meaning                                                                                                                                                  |
+| ---------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `corsOrigin`     | yes      | The origin of the page that uploads, such as `https://app.example.com`: scheme, host and port, no path. The `url` works from that origin only.           |
+| `timeoutSeconds` | no       | How long the `url` stays valid. One hour by default, from 60 seconds to a week.                                                                          |
 | `video`          | no       | The new video's `title`, `description`, `folderId`, `visibility`, `externalId` and `passthrough`, as for [`POST /api/v1/videos`](/docs/concepts/videos). |
 
 The `url` carries a secret token. It is returned only in this response, and VidcastX keeps only a hash of it. Treat it like a password: give it to the one browser that uploads, and do not log it. Keep `videoId` (or set your own `externalId`) to match the video to your record later.
@@ -75,8 +75,7 @@ Copy this page, put the `url` your server created in `UPLOAD_URL`, and serve it 
 
       const uppy = new Uppy({ restrictions: { maxNumberOfFiles: 1 } }).use(AwsS3, {
         shouldUseMultipart: true,
-        createMultipartUpload: (file) =>
-          call("POST", "/multipart/init", { contentType: file.type || "video/mp4" }),
+        createMultipartUpload: (file) => call("POST", "/multipart/init", { contentType: file.type || "video/mp4" }),
         // Send the headers back with each part: storage only accepts the part with them.
         signPart: (file, { uploadId, partNumber }) =>
           call("GET", `/multipart/sign-part?uploadId=${encodeURIComponent(uploadId)}&partNumber=${partNumber}`),
@@ -134,13 +133,13 @@ The parts go from the browser straight to the bucket, so the bucket's CORS rules
 
 ## Statuses
 
-| Status      | Meaning                                                                                            |
-| ----------- | -------------------------------------------------------------------------------------------------- |
-| `waiting`   | The `url` is live. The draft video exists and waits for its file.                                  |
-| `completed` | The browser finished the upload. The video is `queued` for processing.                             |
-| `cancelled` | Your server cancelled the upload. The `url` stopped working and the draft was deleted.             |
+| Status      | Meaning                                                                                              |
+| ----------- | ---------------------------------------------------------------------------------------------------- |
+| `waiting`   | The `url` is live. The draft video exists and waits for its file.                                    |
+| `completed` | The browser finished the upload. The video is `queued` for processing.                               |
+| `cancelled` | Your server cancelled the upload. The `url` stopped working and the draft was deleted.               |
 | `timed_out` | Nothing was completed before `expiresAt`. What the browser sent was discarded and the draft deleted. |
-| `errored`   | The browser aborted the upload (`DELETE {url}/multipart/abort`). The video is `failed`.            |
+| `errored`   | The browser aborted the upload (`DELETE {url}/multipart/abort`). The video is `failed`.              |
 
 Only `waiting` changes. Every other status is final, and the `url` then answers `409` (completed or aborted) or `410` (cancelled or expired). It also answers `410` as soon as `expiresAt` passes, before the timeout job has run.
 
@@ -162,11 +161,11 @@ A job runs every minute and times out the uploads past `expiresAt` the same way.
 
 Subscribe an endpoint to these events to follow uploads without polling. `data` is the upload, as `GET /api/v1/uploads/{id}` returns it.
 
-| Event              | Sent when                                                         |
-| ------------------ | ----------------------------------------------------------------- |
-| `upload.created`   | The upload was created. Its draft video exists.                   |
-| `upload.completed` | The browser completed the upload. Its video is queued.            |
-| `upload.cancelled` | Your server cancelled the upload. Its draft was deleted.          |
+| Event              | Sent when                                                          |
+| ------------------ | ------------------------------------------------------------------ |
+| `upload.created`   | The upload was created. Its draft video exists.                    |
+| `upload.completed` | The browser completed the upload. Its video is queued.             |
+| `upload.cancelled` | Your server cancelled the upload. Its draft was deleted.           |
 | `upload.timed_out` | The upload expired before it was completed. Its draft was deleted. |
 
 The video itself still sends its own events, such as `video.ready` once it can play, and `video.deleted` when a cancelled or expired upload's draft is deleted.

@@ -9,8 +9,8 @@ import { videos } from "@vidcastx/database/schema/video-schema";
 import { generateId } from "@vidcastx/database/utils/id";
 
 import type { DraftSettings } from "../videos/service";
-import { deleteVideoPermanently } from "../videos/trash";
 import { VideoService } from "../videos/service";
+import { deleteVideoPermanently } from "../videos/trash";
 import { DEFAULT_TIMEOUT_SECONDS } from "./model";
 import { presentUpload } from "./presenter";
 import { directUploadUrl, generateUploadToken, hashUploadToken, parseCorsOrigin } from "./token";
