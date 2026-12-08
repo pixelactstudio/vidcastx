@@ -1,0 +1,51 @@
+---
+title: "Search"
+description: "Find moments across the library by meaning or by text."
+---
+
+{/* Generated from openapi.json by `pnpm --filter docs api-reference`. Do not edit. */}
+
+Find moments across the library by meaning or by text.
+
+## Search the library
+
+`GET` `/api/v1/search`
+
+Finds moments in the organization's videos (trash excluded). With embeddings configured, results are transcript passages ranked by meaning, each with the second to jump to; otherwise titles and transcripts are matched as text.
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Query parameters
+
+| Name    | Type     | Required | Description           |
+| ------- | -------- | -------- | --------------------- |
+| `q`     | `string` | yes      | max 500 characters    |
+| `limit` | `number` | no       | 1 to 50. default `10` |
+
+### Response 200
+
+| Field                    | Type                   | Description                                          |
+| ------------------------ | ---------------------- | ---------------------------------------------------- |
+| `mode`                   | `"semantic" \| "text"` |                                                      |
+| `results`                | `array<object>`        |                                                      |
+| `results[].videoId`      | `string`               |                                                      |
+| `results[].title`        | `string`               |                                                      |
+| `results[].playbackId`   | `string`               |                                                      |
+| `results[].startSeconds` | `number`               | Where the match starts; seek the player here         |
+| `results[].endSeconds`   | `number \| null`       |                                                      |
+| `results[].snippet`      | `string \| null`       | The matching transcript text; null for a title match |
+| `results[].score`        | `number \| null`       | Cosine similarity, semantic mode only                |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `400` Bad request
+- `401` Unauthorized
+
+### Example
+
+```bash
+curl "$VIDCASTX_URL/api/v1/search?q=<q>" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```

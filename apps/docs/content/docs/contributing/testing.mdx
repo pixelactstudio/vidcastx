@@ -1,0 +1,64 @@
+---
+title: Testing
+description: Unit, integration and system tests, and how to run each.
+---
+
+VidcastX has three layers of tests. Each answers a different question, and each runs differently.
+
+| Layer       | Question                                               | Command            | Needs                                     |
+| ----------- | ------------------------------------------------------ | ------------------ | ----------------------------------------- |
+| Unit        | Does this pure logic behave?                           | `pnpm test`        | Nothing                                   |
+| Integration | Does this API route work against real services?        | `pnpm test`        | `docker compose up -d`                    |
+| System      | Does a freshly built production stack work end to end? | `pnpm test:system` | A running `docker-compose.prod.yml` stack |
+
+## Unit and integration tests (`pnpm test`)
+
+`pnpm test` runs the tests of every workspace through Turbo:
+
+| Workspace            | Runner        | What it covers                                                                                         |
+| -------------------- | ------------- | ------------------------------------------------------------------------------------------------------ |
+| `apps/api`           | `bun test`    | Routes, playback, tokens, webhooks, the scheduler and reaper, AI stages, search, email, OpenAPI.       |
+| `apps/app`           | `vitest`      | Pure helpers and validators of the web app.                                                            |
+| `workers/transcoder` | `vitest`      | FFmpeg argument builders, the ladder, probe parsing, progress, failure reporting, health and shutdown. |
+| `apps/docs`          | `node --test` | The API-reference generator, and that every endpoint appears in the generated pages.                   |
+
+The API tests are **integration tests**: they drive the real app with `app.handle()` against the real local PostgreSQL, Redis and MinIO, not mocks. Start the infrastructure first:
+
+```bash
+docker compose up -d
+pnpm test
+```
+
+The test setup (`apps/api/test/setup/preload.ts`) creates and migrates an isolated `<database>_test` database on the same server, fills in local defaults for any variable your `.env` leaves out, and forces AI and private webhook URLs off, so your real keys are never called. Suites that need an AI provider or a webhook receiver start a fake one.
+
+To run one workspace, or one file:
+
+```bash
+pnpm --filter api test
+cd apps/api && bun run with-env -- bun test test/playback.test.ts
+pnpm --filter app test
+```
+
+FFmpeg itself is not needed for `pnpm test`: the worker tests exercise the functions that build FFmpeg arguments.
+
+### Writing tests
+
+Write the test first, watch it fail, then make it pass. Cover pure logic with unit tests and routes with integration tests against the real services. Fake an external system only when it is irrelevant to what you test: storage for a route that never reads a file, for example.
+
+## System test
+
+`apps/api/system/system.test.ts` drives a running **production** stack from the outside, the way a user and a developer would: sign up, create an API key, upload a generated clip, wait for transcoding, play it, receive signed webhooks, search, trash it and delete it permanently. It is not part of `pnpm test`.
+
+The stack must run with `EMAIL_VERIFICATION_REQUIRED=false` (the test signs up without a mailbox) and `WEBHOOKS_ALLOW_PRIVATE_URLS=true` (its webhook receiver is a private address). Layer the receiver on top of the production compose file:
+
+```bash
+docker compose -f docker-compose.prod.yml -f apps/api/system/docker-compose.system.yml \
+  -p vidcastx-system --env-file prod.env up -d --build --wait
+pnpm test:system
+docker compose -f docker-compose.prod.yml -f apps/api/system/docker-compose.system.yml \
+  -p vidcastx-system --env-file prod.env down -v
+```
+
+Use a throwaway `prod.env` (see [Self-hosting](/docs/self-hosting)). The test generates its clip with FFmpeg in the transcoder image; set `SYSTEM_FFMPEG_BIN` to use a local binary. The other `SYSTEM_*` variables at the top of the file change the addresses it talks to.
+
+GitHub Actions runs it on every pull request into `main` (`.github/workflows/system-test.yml`) and on demand.

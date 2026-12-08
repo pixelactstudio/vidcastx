@@ -1,10 +1,19 @@
-import { betterAuth } from "@server/auth";
+import { videoInsights, videoTranscript } from "@server/ai/read";
+import { scheduleVideoAi } from "@server/ai/schedule";
+import { accessControl } from "@server/auth";
+import { canManage } from "@server/auth/principal";
+import { operation } from "@server/openapi/operation";
 import { Elysia } from "elysia";
 
+import { signPlaybackToken } from "../playback/token";
+import { emitVideoEvent } from "./events";
 import {
+  AiRerunResponse,
   CreateVideoBody,
   CreateVideoResponse,
   ErrorResponse,
+  InsightsResponse,
+  ListVideosQuery,
   MultipartAbortBody,
   MultipartCompleteBody,
   MultipartInitBody,
@@ -13,14 +22,34 @@ import {
   MultipartPartsResponse,
   MultipartSignQuery,
   MultipartSignResponse,
-  PaginationQuery,
+  PlaybackTokenBody,
+  PlaybackTokenResponse,
   SuccessResponse,
+  TranscriptResponse,
   UpdateVideoBody,
   VideoIdParam,
   VideoListResponse,
   VideoResponse,
 } from "./model";
+import { presentVideo } from "./presenter";
 import { VideoService } from "./service";
+import { deleteVideoPermanently } from "./trash";
+
+/** Why an AI re-run was refused, as the client sees it. */
+const RERUN_REFUSALS = {
+  disabled: "AI is not configured on this server",
+  not_ready: "The video is not ready",
+  no_audio: "The video has no audio track",
+  running: "An AI run is already in progress",
+} as const;
+
+/** An upload its uploader started and never finished (they may discard it without a manager role). */
+function isOwnDraft(video: { status: string; uploaderId: string | null }, userId: string | null): boolean {
+  return video.status === "draft" && userId !== null && video.uploaderId === userId;
+}
+
+/** Default playback-token lifetime: one hour. */
+const DEFAULT_TOKEN_TTL_SECONDS = 60 * 60;
 
 /**
  * Handles all operations on a single video (/:id and sub-routes).
@@ -32,63 +61,159 @@ const videoItemController = new Elysia({
   prefix: "/:id",
   name: "video-item-controller",
 })
-  .use(betterAuth)
-  .guard({ auth: true, params: VideoIdParam })
-  // Re-derive orgId from session (same logic as videoController)
-  .resolve(({ session, status }) => {
-    if (!session.activeOrganizationId) {
-      return status(400, {
-        error: "No active organization. Please select an organization first.",
-      });
-    }
-    return { orgId: session.activeOrganizationId };
-  })
+  .use(accessControl)
+  .guard({ principal: true, params: VideoIdParam })
   // Video ownership middleware at the top level — injects video into context
-  .resolve(async ({ params, orgId, status }) => {
-    const video = await VideoService.getVideoIfOwner(params.id, orgId);
+  .resolve(async ({ params, principal, status }) => {
+    const video = await VideoService.getVideoIfOwner(params.id, principal.orgId);
     if (!video) return status(404, { error: "Video not found" });
     return { video };
   })
 
   // Get video details
-  .get("/", ({ video }) => video, {
+  .get("/", async ({ video: { assets, ...video } }) => presentVideo(video, assets), {
+    detail: operation("Videos", "Get a video"),
     response: { 200: VideoResponse, 404: ErrorResponse },
   })
+
+  // AI outputs: run status, summary, chapters, captions
+  .get(
+    "/insights",
+    async function getVideoInsights({ video }) {
+      return videoInsights(video.id);
+    },
+    {
+      detail: operation("Videos", "Get a video's AI insights", {
+        description:
+          "Status of the AI run (transcript, captions, chapters, summary, search index) and what it produced. `status` is `disabled` when the server has no AI provider configured.",
+      }),
+      response: { 200: InsightsResponse, 404: ErrorResponse },
+    },
+  )
+
+  // Full transcript with timed segments
+  .get(
+    "/transcript",
+    async function getVideoTranscript({ video, status }) {
+      const transcript = await videoTranscript(video.id);
+      if (!transcript) return status(404, { error: "Transcript not found" });
+      return transcript;
+    },
+    {
+      detail: operation("Videos", "Get a video's transcript", {
+        description: "The speech-to-text transcript, with segment start and end times in seconds.",
+      }),
+      response: { 200: TranscriptResponse, 404: ErrorResponse },
+    },
+  )
+
+  // Re-run the AI pipeline (replaces the previous outputs)
+  .post(
+    "/ai/rerun",
+    async function rerunVideoAi({ video, status }) {
+      const result = await scheduleVideoAi(video.id);
+      if (result.ok) return { status: "queued" as const, stages: result.stages };
+      if (result.reason === "not_found") return status(404, { error: "Video not found" });
+      return status(409, { error: RERUN_REFUSALS[result.reason] });
+    },
+    {
+      detail: operation("Videos", "Re-run AI processing", {
+        description:
+          "Queues the transcript, captions, chapters, summary and search index again, replacing the previous ones. Needs an owner or admin role (API keys qualify).",
+      }),
+      requireManager: true,
+      response: { 200: AiRerunResponse, 403: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse },
+    },
+  )
 
   // Update metadata
   .patch(
     "/",
-    async ({ video, body, orgId }) => {
-      await VideoService.updateMetadata(video.id, orgId, body);
+    async ({ video, body, principal, status }) => {
+      const result = await VideoService.updateMetadata(video.id, principal.orgId, body);
+      if (!result.ok) return status(400, { error: result.error });
       return { status: "updated", videoId: video.id };
     },
     {
+      detail: operation("Videos", "Update a video", {
+        description:
+          "Change the title, description, visibility, folder, pin state or schedule. Making a video public switches its playback policy to `public`.",
+      }),
       body: UpdateVideoBody,
       response: { 200: SuccessResponse, 400: ErrorResponse, 404: ErrorResponse },
     },
   )
 
-  // Delete video (soft delete)
+  // Mint a playback token for `signed` playback (any org member)
+  .post(
+    "/playback-token",
+    async function createPlaybackToken({ video, body }) {
+      const { token, expiresAt } = await signPlaybackToken(
+        video.playbackId,
+        body?.ttlSeconds ?? DEFAULT_TOKEN_TTL_SECONDS,
+      );
+      return { token, expiresAt: expiresAt.toISOString() };
+    },
+    {
+      detail: operation("Videos", "Create a playback token", {
+        description:
+          "Mint a short-lived JWT for playing a `signed` (private) video. Pass it as `?token=` on every playback URL. The lifetime defaults to one hour and is at most seven days.",
+      }),
+      body: PlaybackTokenBody,
+      response: { 200: PlaybackTokenResponse, 400: ErrorResponse, 404: ErrorResponse },
+    },
+  )
+
+  // Move to trash (soft delete). Restorable until the purge job runs.
   .delete(
     "/",
-    async ({ video }) => ({
-      status: "deleted",
-      videoId: video.id,
-    }),
+    async ({ video, principal }) => {
+      if (await VideoService.moveToTrash(video.id, principal.orgId)) {
+        await emitVideoEvent("video.trashed", video.id);
+      }
+      return { status: "deleted", videoId: video.id };
+    },
     {
+      detail: operation("Videos", "Move a video to the trash", {
+        description:
+          "Soft delete: the video stops playing and can be restored until the trash is purged. Needs an owner or admin role (API keys qualify).",
+      }),
+      requireManager: true,
+      response: { 200: SuccessResponse, 403: ErrorResponse, 404: ErrorResponse },
+    },
+  )
+
+  // Restore from trash
+  .post(
+    "/restore",
+    async ({ video, principal }) => {
+      await VideoService.restoreFromTrash(video.id, principal.orgId);
+      return { status: "restored", videoId: video.id };
+    },
+    {
+      detail: operation("Videos", "Restore a video from the trash"),
       response: { 200: SuccessResponse, 404: ErrorResponse },
     },
   )
 
-  // Restore deleted video
-  .post(
-    "/restore",
-    async ({ video }) => ({
-      status: "restored",
-      videoId: video.id,
-    }),
+  // Permanently delete: removes the row and every stored object
+  .delete(
+    "/permanent",
+    async ({ video }) => {
+      await deleteVideoPermanently(video);
+      return { status: "deleted_permanently", videoId: video.id };
+    },
     {
-      response: { 200: SuccessResponse, 404: ErrorResponse },
+      detail: operation("Videos", "Permanently delete a video", {
+        description:
+          "Removes the video and every stored file. Cannot be undone. Needs an owner or admin role (API keys qualify); anyone may discard their own draft, an upload they started and never finished.",
+      }),
+      beforeHandle: function requireManagerOrOwnDraft({ video, principal, status }) {
+        return canManage(principal.role) || isOwnDraft(video, principal.userId)
+          ? undefined
+          : status(403, { error: "This action requires an owner or admin role" });
+      },
+      response: { 200: SuccessResponse, 403: ErrorResponse, 404: ErrorResponse },
     },
   )
 
@@ -98,64 +223,85 @@ const videoItemController = new Elysia({
       // Initialize multipart upload
       .post(
         "/init",
-        async ({ video, body }) => {
+        async function initUpload({ video, body, status }) {
+          // Uploading only makes sense for a draft; once queued the source file is the transcoder's.
+          const refusal = VideoService.requireDraft(video);
+          if (refusal) return status(refusal.code, { error: refusal.error });
           return await VideoService.initMultipart(video, body.contentType);
         },
         {
+          detail: operation("Videos", "Start a multipart upload", {
+            description:
+              "Begins an S3 multipart upload of the video file. Then upload each part to a URL from `sign-part` and finish with `complete`.",
+          }),
           body: MultipartInitBody,
-          response: { 200: MultipartInitResponse, 400: ErrorResponse },
+          response: { 200: MultipartInitResponse, 400: ErrorResponse, 409: ErrorResponse },
         },
       )
 
       // Get presigned URL for part
       .get(
         "/sign-part",
-        async ({ video, query }) => {
+        async function signUploadPart({ video, query, status }) {
+          const refusal = VideoService.requireDraft(video);
+          if (refusal) return status(refusal.code, { error: refusal.error });
           if (!video.masterAccessUrl) throw new Error("Video has no access URL");
           const url = await VideoService.signPart(video.masterAccessUrl, query.uploadId, query.partNumber);
           return { url };
         },
         {
+          detail: operation("Videos", "Get a presigned URL for an upload part"),
           query: MultipartSignQuery,
-          response: { 200: MultipartSignResponse, 400: ErrorResponse },
+          response: { 200: MultipartSignResponse, 400: ErrorResponse, 409: ErrorResponse },
         },
       )
 
       // Complete multipart upload
       .post(
         "/complete",
-        async ({ video, body }) => {
-          await VideoService.completeMultipart(video, body.uploadId, body.parts);
+        async function completeUpload({ video, body, status }) {
+          const result = await VideoService.completeMultipart(video, body.uploadId, body.parts);
+          if (!result.ok) return status(result.code, { error: result.error });
           return { status: "success", videoId: video.id };
         },
         {
+          detail: operation("Videos", "Complete a multipart upload", {
+            description: "Stitches the uploaded parts together and queues the video for transcoding.",
+          }),
           body: MultipartCompleteBody,
-          response: { 200: SuccessResponse, 400: ErrorResponse },
+          response: { 200: SuccessResponse, 400: ErrorResponse, 409: ErrorResponse },
         },
       )
 
       // List uploaded parts
       .get(
         "/list-parts",
-        async ({ video, query }) => {
+        async function listUploadParts({ video, query, status }) {
+          const refusal = VideoService.requireDraft(video);
+          if (refusal) return status(refusal.code, { error: refusal.error });
           return await VideoService.listParts(video, query.uploadId);
         },
         {
+          detail: operation("Videos", "List uploaded parts", {
+            description: "Lists the parts already uploaded, so an interrupted upload can resume.",
+          }),
           query: MultipartListPartsQuery,
-          response: { 200: MultipartPartsResponse, 400: ErrorResponse },
+          response: { 200: MultipartPartsResponse, 400: ErrorResponse, 409: ErrorResponse },
         },
       )
 
       // Abort multipart upload
       .delete(
         "/abort",
-        async ({ video, body }) => {
-          await VideoService.abortMultipart(video, body.uploadId);
+        async function abortUpload({ video, body, status }) {
+          const result = await VideoService.abortMultipart(video, body.uploadId);
+          if (!result.ok) return status(result.code, { error: result.error });
           return { status: "success", videoId: video.id };
         },
         {
+          detail: operation("Videos", "Abort a multipart upload"),
           body: MultipartAbortBody,
-          response: { 200: SuccessResponse, 400: ErrorResponse },
+          response: { 200: SuccessResponse, 400: ErrorResponse, 409: ErrorResponse },
         },
       ),
   );
@@ -168,29 +314,25 @@ export const videoController = new Elysia({
   prefix: "/videos",
   name: "video-controller",
 })
-  .use(betterAuth)
-  .guard({ auth: true })
-  // Inject orgId — all video routes require an active organization
-  .resolve(({ session, status }) => {
-    if (!session.activeOrganizationId) {
-      return status(400, {
-        error: "No active organization. Please select an organization first.",
-      });
-    }
-    return { orgId: session.activeOrganizationId };
-  })
+  .use(accessControl)
+  .guard({ principal: true })
 
   // List videos (paginated)
   .get(
     "/",
-    async ({ query, orgId }) => {
+    async ({ query, principal }) => {
       const page = query.page ?? 1;
       const limit = query.limit ?? 10;
-      const { videos, total } = await VideoService.listByOrg(orgId, page, limit);
+      const { videos, total } = await VideoService.listByOrg(principal.orgId, page, limit, {
+        trashed: query.trashed ?? false,
+      });
       return { page, limit, total, videos };
     },
     {
-      query: PaginationQuery,
+      detail: operation("Videos", "List videos", {
+        description: "Newest first. Pass `trashed=true` to list the trash instead.",
+      }),
+      query: ListVideosQuery,
       response: { 200: VideoListResponse, 400: ErrorResponse },
     },
   )
@@ -198,14 +340,17 @@ export const videoController = new Elysia({
   // Create draft video
   .post(
     "/",
-    async ({ body, user, orgId, status }) => {
-      const video = await VideoService.createDraft(user.id, orgId, body);
-      if (!video) return status(500, { error: "Failed to create video" });
-      return { status: "created", data: video };
+    async ({ body, principal, status }) => {
+      const result = await VideoService.createDraft(principal.userId, principal.orgId, body);
+      if (!result.ok) return status(400, { error: result.error });
+      return { status: "created", data: result.video };
     },
     {
+      detail: operation("Videos", "Create a video", {
+        description: "Creates a draft video. Upload the file with the multipart routes to start processing.",
+      }),
       body: CreateVideoBody,
-      response: { 200: CreateVideoResponse, 400: ErrorResponse, 500: ErrorResponse },
+      response: { 200: CreateVideoResponse, 400: ErrorResponse },
     },
   )
 

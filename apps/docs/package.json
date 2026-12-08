@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "vite dev --port 4002",
     "build": "vite build",
+    "api-reference": "node scripts/generate-api-reference.ts && prettier --write content/docs/api-reference",
+    "test": "node --test \"scripts/**/*.test.ts\"",
     "start": "vite preview --port 4002",
     "lint": "eslint --max-warnings 0",
     "format": "prettier --check . --ignore-path ../../.gitignore --ignore-path .prettierignore",
@@ -12,8 +14,8 @@
     "clean": "git clean -xdf .cache .source .tanstack .turbo dist node_modules"
   },
   "dependencies": {
-    "@tanstack/react-router": "^1.170.38",
-    "@tanstack/react-start": "^1.168.57",
+    "@tanstack/react-router": "~1.170.42",
+    "@tanstack/react-start": "~1.168.60",
     "fumadocs-core": "16.15.12",
     "fumadocs-mdx": "15.4.3",
     "fumadocs-ui": "npm:@fumadocs/base-ui@16.15.12",

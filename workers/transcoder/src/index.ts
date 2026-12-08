@@ -6,12 +6,28 @@ import type { TranscodeJobData } from "@vidcastx/queue/types";
 import type { Job } from "bullmq";
 import { Worker } from "bullmq";
 
+import { registerWorkerShutdown } from "@vidcastx/queue/shutdown";
 import { QUEUES } from "@vidcastx/queue/types";
 import { redis } from "@vidcastx/redis";
 import { downloadToPath, uploadFile } from "@vidcastx/storage";
 
 import { notifyApiStatus } from "./api";
-import { generateHoverPreview, generatePoster, runFFmpegTranscode } from "./ffmpeg";
+import { env } from "./env";
+import { reportFailure } from "./failure";
+import {
+  AUDIO_CONTENT_TYPE,
+  audioStorageKey,
+  extractAudio,
+  generateHoverPreview,
+  generatePoster,
+  runFFmpegTranscode,
+  thumbnailOffsetSeconds,
+} from "./ffmpeg";
+import { startHealthServer } from "./health";
+import { startHeartbeat } from "./heartbeat";
+import { downloadProgress, transcodeProgress, uploadProgress } from "./progress";
+import { isSupersededReport } from "./superseded";
+import { jobWorkspacePath } from "./workspace";
 
 console.log("Native HLS Transcoder Worker Started. Listening for jobs...");
 
@@ -21,20 +37,23 @@ const transcoderWorker = new Worker<TranscodeJobData>(
     const { videoId, orgId, s3InputKey } = job.data;
     console.log(`\n[Job ${job.id}] Starting Video: ${videoId}`);
 
-    // Create a unique temporary workspace for this specific job
-    const jobWorkspace = path.join(os.tmpdir(), `vidcastx-transcode-${videoId}`);
+    // A unique temporary workspace for this specific job (not per video: duplicate jobs must not collide)
+    const jobWorkspace = jobWorkspacePath(os.tmpdir(), job.id);
     const inputPath = path.join(jobWorkspace, "source-video.mp4");
     const outputDir = path.join(jobWorkspace, "output_hls");
+    let stopHeartbeat: (() => void) | undefined;
 
     try {
       await notifyApiStatus(videoId, "processing");
+      // A long transcode must keep touching the video, or the API's reaper re-queues it as abandoned.
+      stopHeartbeat = startHeartbeat(() => notifyApiStatus(videoId, "processing"));
       // Prepare local directories
       await fsp.mkdir(jobWorkspace, { recursive: true });
       await fsp.mkdir(outputDir, { recursive: true });
 
       // Download Video
       console.log(`[Job ${job.id}] Downloading from S3: ${s3InputKey}`);
-      await job.updateProgress(5);
+      await job.updateProgress(downloadProgress());
       await downloadToPath(s3InputKey, inputPath);
 
       // Transcode (Adaptive Bitrate HLS)
@@ -43,9 +62,7 @@ const transcoderWorker = new Worker<TranscodeJobData>(
         inputPath,
         outputDir,
         onProgress: (percent) => {
-          // Scale FFmpeg progress (0-100) to the middle chunk of the worker progress (10-90%)
-          const overallProgress = 10 + Math.floor(percent * 0.8);
-          void job.updateProgress(overallProgress);
+          void job.updateProgress(transcodeProgress(percent));
         },
       });
 
@@ -64,8 +81,7 @@ const transcoderWorker = new Worker<TranscodeJobData>(
         await uploadFile(s3TargetKey, fileStream, contentType);
 
         uploadedCount++;
-        const uploadProgress = 90 * Math.floor(uploadedCount / outputFiles.length);
-        await job.updateProgress(uploadProgress);
+        await job.updateProgress(uploadProgress(uploadedCount, outputFiles.length));
       }
       // Generate poster + hover preview in parallel
       console.log(`[Job ${job.id}] Generating poster + hover preview...`);
@@ -78,7 +94,11 @@ const transcoderWorker = new Worker<TranscodeJobData>(
       let uploadedPreviewKey: string | undefined;
 
       try {
-        await Promise.all([generatePoster(inputPath, posterPath), generateHoverPreview(inputPath, previewPath)]);
+        const offset = thumbnailOffsetSeconds(probe.duration);
+        await Promise.all([
+          generatePoster(inputPath, posterPath, offset),
+          generateHoverPreview(inputPath, previewPath, offset),
+        ]);
 
         await uploadFile(thumbnailKey, fs.createReadStream(posterPath), "image/jpeg");
         uploadedThumbnailKey = thumbnailKey;
@@ -90,6 +110,20 @@ const transcoderWorker = new Worker<TranscodeJobData>(
         console.error(`[Job ${job.id}] Poster/preview generation failed:`, error);
       }
 
+      // Speech track for transcription (Phase 3 AI). Optional like the poster: never fails the job.
+      let uploadedAudioKey: string | undefined;
+      if (probe.hasAudio) {
+        try {
+          const audioPath = path.join(jobWorkspace, "audio.mp3");
+          const audioKey = audioStorageKey(orgId, videoId);
+          await extractAudio(inputPath, audioPath);
+          await uploadFile(audioKey, fs.createReadStream(audioPath), AUDIO_CONTENT_TYPE);
+          uploadedAudioKey = audioKey;
+        } catch (error) {
+          console.error(`[Job ${job.id}] Audio extraction failed:`, error);
+        }
+      }
+
       console.log(`[Job ${job.id}] 💾 Notifying API of completion...`);
       const masterPlaylistKey = `processed/${orgId}/${videoId}/master.m3u8`;
 
@@ -97,6 +131,7 @@ const transcoderWorker = new Worker<TranscodeJobData>(
         playbackKey: masterPlaylistKey,
         thumbnailKey: uploadedThumbnailKey,
         previewKey: uploadedPreviewKey,
+        audioKey: uploadedAudioKey,
         duration: Math.round(probe.duration),
         resolution: `${probe.height}p`,
       });
@@ -104,13 +139,19 @@ const transcoderWorker = new Worker<TranscodeJobData>(
       await job.updateProgress(100);
       return { status: "success", playbackUrl: masterPlaylistKey };
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
-      console.error(`\n[Job ${job.id}] Failed:`, message);
+      if (isSupersededReport(error)) {
+        // The API moved the video on (re-queued, finished by another job, or deleted): retrying cannot help.
+        console.warn(`[Job ${job.id}] Superseded: the API no longer expects a report for video ${videoId}. Stopping.`);
+        return { status: "superseded" };
+      }
+      console.error(`\n[Job ${job.id}] Failed:`, error);
 
-      await notifyApiStatus(videoId, "failed", { errorReason: message });
+      // Only the final attempt marks the video failed; earlier ones leave it `processing` for the retry.
+      await reportFailure(job, error, (errorReason) => notifyApiStatus(videoId, "failed", { errorReason }));
 
       throw error;
     } finally {
+      stopHeartbeat?.();
       await fsp.rm(jobWorkspace, { recursive: true, force: true }).catch((error: unknown) => {
         console.error(`[Job ${job.id}] Cleanup failed:`, error);
       });
@@ -119,7 +160,7 @@ const transcoderWorker = new Worker<TranscodeJobData>(
   },
   {
     connection: redis,
-    concurrency: 1,
+    concurrency: env.CONCURRENT_JOBS,
   },
 );
 
@@ -130,3 +171,15 @@ transcoderWorker.on("failed", (job, err) => {
 transcoderWorker.on("completed", (job) => {
   console.log(`Job ${job.id} has completed successfully!`);
 });
+
+startHealthServer(transcoderWorker, env.HEALTH_PORT).then(
+  () => {
+    console.log(`Health endpoint listening on :${String(env.HEALTH_PORT)}/health`);
+  },
+  (error: unknown) => {
+    console.error(`Could not start the health endpoint on :${String(env.HEALTH_PORT)}`, error);
+    process.exit(1);
+  },
+);
+
+registerWorkerShutdown(transcoderWorker, { label: "transcoder", graceMs: env.SHUTDOWN_GRACE_SECONDS * 1000 });

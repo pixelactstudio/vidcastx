@@ -1,0 +1,338 @@
+---
+title: "Webhooks"
+description: "Endpoints that receive signed video events, and their delivery log."
+---
+
+{/* Generated from openapi.json by `pnpm --filter docs api-reference`. Do not edit. */}
+
+Endpoints that receive signed video events, and their delivery log.
+
+## List webhook endpoints
+
+`GET` `/api/v1/webhooks`
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Response 200
+
+| Field                    | Type                 |
+| ------------------------ | -------------------- |
+| `webhooks`               | `array<object>`      |
+| `webhooks[].id`          | `string`             |
+| `webhooks[].url`         | `string`             |
+| `webhooks[].description` | `string \| null`     |
+| `webhooks[].enabled`     | `boolean`            |
+| `webhooks[].createdAt`   | `string (date-time)` |
+| `webhooks[].updatedAt`   | `string (date-time)` |
+| `webhooks[].events`      | `array<string>`      |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `401` Unauthorized
+- `403` Forbidden
+
+### Example
+
+```bash
+curl "$VIDCASTX_URL/api/v1/webhooks" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+## Create a webhook endpoint
+
+`POST` `/api/v1/webhooks`
+
+The signing secret is returned once, in this response. Verify every delivery with it (see [Verifying webhooks](/docs/api-reference/verifying-webhooks)).
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Request body
+
+JSON.
+
+| Field         | Type                                                                                               | Required | Description                                                 |
+| ------------- | -------------------------------------------------------------------------------------------------- | -------- | ----------------------------------------------------------- |
+| `url`         | `string`                                                                                           | yes      | max 2048 characters                                         |
+| `description` | `string \| null`                                                                                   | no       | max 500 characters                                          |
+| `enabled`     | `boolean`                                                                                          | no       |                                                             |
+| `events`      | `array<"video.ready" \| "video.failed" \| "video.trashed" \| "video.deleted" \| "video.ai.ready">` | no       | Event types to receive. Empty or omitted means every event. |
+
+### Response 200
+
+| Field         | Type                 |
+| ------------- | -------------------- |
+| `id`          | `string`             |
+| `url`         | `string`             |
+| `description` | `string \| null`     |
+| `enabled`     | `boolean`            |
+| `createdAt`   | `string (date-time)` |
+| `updatedAt`   | `string (date-time)` |
+| `events`      | `array<string>`      |
+| `secret`      | `string`             |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `400` Bad request
+- `401` Unauthorized
+- `403` Forbidden
+
+### Example
+
+```bash
+curl -X POST "$VIDCASTX_URL/api/v1/webhooks" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"url":"https://example.com/webhooks/vidcastx"}'
+```
+
+## Get a webhook endpoint
+
+`GET` `/api/v1/webhooks/{id}`
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Path parameters
+
+| Name | Type     | Required | Description    |
+| ---- | -------- | -------- | -------------- |
+| `id` | `string` | yes      | pattern `^wh_` |
+
+### Response 200
+
+| Field         | Type                 |
+| ------------- | -------------------- |
+| `id`          | `string`             |
+| `url`         | `string`             |
+| `description` | `string \| null`     |
+| `enabled`     | `boolean`            |
+| `createdAt`   | `string (date-time)` |
+| `updatedAt`   | `string (date-time)` |
+| `events`      | `array<string>`      |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `401` Unauthorized
+- `403` Forbidden
+- `404` Not found
+
+### Example
+
+```bash
+curl "$VIDCASTX_URL/api/v1/webhooks/wh_abc123" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+## Update a webhook endpoint
+
+`PATCH` `/api/v1/webhooks/{id}`
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Path parameters
+
+| Name | Type     | Required | Description    |
+| ---- | -------- | -------- | -------------- |
+| `id` | `string` | yes      | pattern `^wh_` |
+
+### Request body
+
+JSON.
+
+| Field         | Type                                                                                               | Required | Description                                                 |
+| ------------- | -------------------------------------------------------------------------------------------------- | -------- | ----------------------------------------------------------- |
+| `url`         | `string`                                                                                           | no       | max 2048 characters                                         |
+| `description` | `string \| null`                                                                                   | no       | max 500 characters                                          |
+| `enabled`     | `boolean`                                                                                          | no       |                                                             |
+| `events`      | `array<"video.ready" \| "video.failed" \| "video.trashed" \| "video.deleted" \| "video.ai.ready">` | no       | Event types to receive. Empty or omitted means every event. |
+
+### Response 200
+
+| Field         | Type                 |
+| ------------- | -------------------- |
+| `id`          | `string`             |
+| `url`         | `string`             |
+| `description` | `string \| null`     |
+| `enabled`     | `boolean`            |
+| `createdAt`   | `string (date-time)` |
+| `updatedAt`   | `string (date-time)` |
+| `events`      | `array<string>`      |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `400` Bad request
+- `401` Unauthorized
+- `403` Forbidden
+- `404` Not found
+
+### Example
+
+```bash
+curl -X PATCH "$VIDCASTX_URL/api/v1/webhooks/wh_abc123" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"url":"https://example.com/webhooks/vidcastx","description":"<description>"}'
+```
+
+## Delete a webhook endpoint
+
+`DELETE` `/api/v1/webhooks/{id}`
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Path parameters
+
+| Name | Type     | Required | Description    |
+| ---- | -------- | -------- | -------------- |
+| `id` | `string` | yes      | pattern `^wh_` |
+
+### Response 200
+
+| Field    | Type        |
+| -------- | ----------- |
+| `status` | `"deleted"` |
+| `id`     | `string`    |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `401` Unauthorized
+- `403` Forbidden
+- `404` Not found
+
+### Example
+
+```bash
+curl -X DELETE "$VIDCASTX_URL/api/v1/webhooks/wh_abc123" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+## Rotate the signing secret
+
+`POST` `/api/v1/webhooks/{id}/rotate-secret`
+
+Issues a new signing secret; the old one stops verifying immediately. The secret is shown only in this response.
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Path parameters
+
+| Name | Type     | Required | Description    |
+| ---- | -------- | -------- | -------------- |
+| `id` | `string` | yes      | pattern `^wh_` |
+
+### Response 200
+
+| Field    | Type     |
+| -------- | -------- |
+| `secret` | `string` |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `401` Unauthorized
+- `403` Forbidden
+- `404` Not found
+
+### Example
+
+```bash
+curl -X POST "$VIDCASTX_URL/api/v1/webhooks/wh_abc123/rotate-secret" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+## List deliveries
+
+`GET` `/api/v1/webhooks/{id}/deliveries`
+
+The delivery log of one endpoint, newest first: status, attempts and the last error.
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Path parameters
+
+| Name | Type     | Required | Description    |
+| ---- | -------- | -------- | -------------- |
+| `id` | `string` | yes      | pattern `^wh_` |
+
+### Query parameters
+
+| Name    | Type     | Required | Description            |
+| ------- | -------- | -------- | ---------------------- |
+| `limit` | `number` | no       | 1 to 100. default `50` |
+
+### Response 200
+
+| Field                           | Type                                   |
+| ------------------------------- | -------------------------------------- |
+| `deliveries`                    | `array<object>`                        |
+| `deliveries[].id`               | `string`                               |
+| `deliveries[].eventId`          | `string`                               |
+| `deliveries[].eventType`        | `string`                               |
+| `deliveries[].status`           | `"pending" \| "succeeded" \| "failed"` |
+| `deliveries[].attemptCount`     | `number`                               |
+| `deliveries[].lastResponseCode` | `number \| null`                       |
+| `deliveries[].lastError`        | `string \| null`                       |
+| `deliveries[].nextAttemptAt`    | `string (date-time) \| null`           |
+| `deliveries[].deliveredAt`      | `string (date-time) \| null`           |
+| `deliveries[].createdAt`        | `string (date-time)`                   |
+| `deliveries[].payload`          | `any`                                  |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `401` Unauthorized
+- `403` Forbidden
+- `404` Not found
+
+### Example
+
+```bash
+curl "$VIDCASTX_URL/api/v1/webhooks/wh_abc123/deliveries" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+## Send a test event
+
+`POST` `/api/v1/webhooks/{id}/test`
+
+Queues a `webhook.test` event for this endpoint, whatever its event filter or state.
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Path parameters
+
+| Name | Type     | Required | Description    |
+| ---- | -------- | -------- | -------------- |
+| `id` | `string` | yes      | pattern `^wh_` |
+
+### Response 200
+
+| Field        | Type     |
+| ------------ | -------- |
+| `deliveryId` | `string` |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `401` Unauthorized
+- `403` Forbidden
+- `404` Not found
+
+### Example
+
+```bash
+curl -X POST "$VIDCASTX_URL/api/v1/webhooks/wh_abc123/test" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```

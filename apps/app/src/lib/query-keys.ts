@@ -1,0 +1,17 @@
+/**
+ * Query-key roots. Everything the API returns is scoped to the active
+ * organization, so the organization id leads every key: switching
+ * organizations can never show another organization's cached data.
+ */
+export const queryKeys = {
+  /** Folder browsing and the trash. */
+  library: (orgId: string) => ["org", orgId, "library"] as const,
+  /** Single-video reads: detail, insights, transcript, playback token. */
+  videos: (orgId: string) => ["org", orgId, "videos"] as const,
+  /** Search results. */
+  search: (orgId: string) => ["org", orgId, "search"] as const,
+  /** API keys and webhooks. */
+  developers: (orgId: string) => ["org", orgId, "developers"] as const,
+  /** Members and invitations. */
+  members: (orgId: string) => ["org", orgId, "members"] as const,
+};

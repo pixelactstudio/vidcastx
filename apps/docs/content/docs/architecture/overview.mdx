@@ -1,85 +1,131 @@
 ---
-title: Architecture overview
-description: The components of VidcastX and how they talk to each other.
+title: Overview
+description: The API, the web app, the worker, the queues and the storage layout, and how they fit together.
 ---
 
 ## The pieces
 
-| Component            | Runtime         | Responsibility                                                                                                                  |
-| -------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/app`           | Node (Vite SSR) | Dashboard UI. Holds no business logic: reads and writes go to the API.                                                          |
-| `apps/api`           | Bun             | Auth, organizations, video and folder CRUD, presigned upload URLs, the dispatcher cron, and the internal endpoints for workers. |
-| `workers/transcoder` | Node + FFmpeg   | Pulls transcode jobs from Redis, runs FFmpeg, writes HLS output to storage, and reports status to the API.                      |
-| PostgreSQL           | Docker          | System of record: users, organizations, videos, assets, folders. Accessed through Drizzle.                                      |
-| Redis                | Docker          | BullMQ job queue, Better Auth secondary storage, and the dispatcher lock.                                                       |
-| S3 / MinIO           | Docker          | Raw uploads and every processed output (playlists, segments, posters, previews).                                                |
-
-## How they connect
+| Component            | Runtime         | Responsibility                                                                                                                             |
+| -------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `apps/api`           | Bun             | Auth, organizations, videos, folders, playback, search, API keys, webhooks. Also runs the scheduler, the webhook worker and the AI worker. |
+| `apps/app`           | Node (Vite SSR) | The web app: library, video page, search, developer pages, members, and the public watch and embed pages. Holds no business logic.         |
+| `workers/transcoder` | Node + FFmpeg   | Takes transcode jobs from Redis, runs FFmpeg, writes the output to storage and reports status to the API.                                  |
+| `apps/docs`          | Node (Vite SSR) | This site. It runs fully offline.                                                                                                          |
+| PostgreSQL           | Docker          | The system of record, with pgvector for search embeddings. Accessed through Drizzle.                                                       |
+| Redis                | Docker          | BullMQ queues, Better Auth session storage, cross-instance locks and the view-dedupe keys.                                                 |
+| S3-compatible store  | Docker (MinIO)  | Originals and every produced file. The bucket is private.                                                                                  |
 
 ```text
-                 ┌──────────────────────────────┐
-  Browser ──────►│ apps/app   TanStack Start    │ :4000
-     │           └──────────────┬───────────────┘
-     │                          │ HTTP, Eden Treaty (typed)
-     │                          ▼
-     │           ┌──────────────────────────────┐        ┌──────────────┐
-     │           │ apps/api   Elysia on Bun     │◄──────►│ PostgreSQL   │
-     │           │  /api/v1/*        (users)    │        └──────────────┘
-     │           │  /api/internal/*  (workers)  │        ┌──────────────┐
-     │           │  dispatcher cron (every 5 s) │◄──────►│ Redis        │
-     │           └───────┬──────────────▲───────┘        │ BullMQ queue │
-     │                   │ presigned    │ status         └──────▲───────┘
-     │                   │ part URLs    │ callbacks             │ video-transcode
-     │                   ▼              │ (M2M JWT)             │ jobs
-     │  PUT parts  ┌────────────┐       │            ┌──────────┴─────────┐
-     └────────────►│ S3 / MinIO │◄──────┼────────────┤ workers/transcoder │
-                   └────────────┘ download source,   │ Node + FFmpeg CLI  │
-                                  upload HLS output  └────────────────────┘
+  Browser ──► apps/app (web app) ──HTTP──► apps/api (Elysia on Bun) ◄──► PostgreSQL
+     │                                       │   │   │                   Redis (BullMQ)
+     │                                       │   │   └─ signed webhooks ─► your endpoints
+     │                                       │   └─ AI stages (optional) ─► AI providers
+     │                                       │
+     │  presigned part and segment URLs      │ video-transcode jobs (Redis)
+     ▼                                       ▼
+  S3 / MinIO (private bucket) ◄──────── workers/transcoder (Node + FFmpeg)
+                                             │
+                                             └─ status callbacks ──► apps/api /api/internal
 ```
 
 Three properties of this layout:
 
-- **Upload bytes never pass through the API.** The API signs one URL per upload part, and the browser `PUT`s each part directly to S3. The API only coordinates the upload.
-- **The worker never touches the database.** It gets everything it needs from the job payload. It writes results back through the API's internal endpoints, so the API stays the only writer to PostgreSQL.
-- **The queue is fed by a scheduler, not by request handlers.** Finishing an upload only marks the video `queued`. A cron in the API decides when each video enters BullMQ. See [Video pipeline](/docs/architecture/video-pipeline).
+- **Video bytes never pass through the API.** Uploads go from the browser to storage with presigned part URLs. Playback gives the player presigned segment URLs. The API only coordinates.
+- **The worker never touches the database.** It gets what it needs from the job payload and reports back through the API's internal endpoints, so the API is the only writer to PostgreSQL.
+- **A scheduler feeds the queue, not the request handlers.** Finishing an upload only marks the video `queued`. See [Video pipeline](/docs/architecture/video-pipeline).
 
-## API surface
+## The API
 
-Every route is mounted under `/api` and described by OpenAPI at `/openapi`.
+An Elysia server. All routes are under `/api`; the exceptions are the probes `GET /health` and `GET /ready` and the public `GET /api/auth-providers`.
 
-- **`/api/v1/*`** is the user-facing API. It is guarded by the Better Auth session and scoped to the session's active organization. Requests without an active organization get `400`.
-- **`/api/internal/*`** is for workers only. It never sees a Better Auth session.
-- **Better Auth** is mounted on the same server, at its default `/api/auth` base path.
+| Prefix             | Who calls it                   | Purpose                                                                |
+| ------------------ | ------------------------------ | ---------------------------------------------------------------------- |
+| `/api/v1/videos`   | The web app, API keys          | Videos, multipart upload, playback tokens, AI insights, trash          |
+| `/api/v1/folders`  | The web app, API keys          | Folders and browsing the library                                       |
+| `/api/v1/search`   | The web app, API keys          | Search across the library                                              |
+| `/api/v1/api-keys` | The web app (sessions only)    | Create, list and revoke API keys                                       |
+| `/api/v1/webhooks` | The web app, API keys          | Webhook endpoints and the delivery log                                 |
+| `/api/v1/playback` | Players, watch and embed pages | Public playback: metadata, playlists, poster, preview, captions, views |
+| `/api/internal`    | The transcoder only            | Token exchange and status callbacks. Hidden from the OpenAPI document. |
+| `/api/auth`        | The web app                    | Better Auth: sign-in, sessions, organizations, invitations             |
 
-Request and response bodies are TypeBox schemas. Many are derived from the Drizzle tables with `drizzle-typebox`. Errors share one shape, `{ "error": string }`.
+The OpenAPI document is generated from the route schemas (TypeBox) and served at `/openapi`. The [API reference](/docs/api-reference) is rendered from it. Request and response bodies are explicit allowlists, so storage keys and internal columns never leave the API.
 
-## Authentication
+### Authentication
 
-**Users** sign in through Better Auth with email/password, GitHub or Discord. Sessions are stored in PostgreSQL and cached in Redis. The organization plugin adds organizations, members, invitations and roles, and every video and folder belongs to an organization.
+- **People** sign in through Better Auth with email and password, plus GitHub or Discord when configured. Sessions are cached in Redis. The organization plugin provides organizations, members, invitations and the roles `owner`, `admin` and `member`.
+- **Servers** use API keys (`Authorization: Bearer vcx_live_…`). A key belongs to one organization and acts as an admin there, except that it cannot manage API keys.
+- **Viewers** need nothing for `public` videos, or a [playback token](/docs/concepts/signed-playback) for `signed` ones.
+- **The worker** exchanges `TRANSCODER_SECRET` for a one-hour JWT at `/api/internal/token` (rate limited to 10 requests per minute per address) and sends it on `/api/internal/*` calls.
 
-**Workers** use an OAuth2-style client-credentials exchange implemented in `apps/api/src/modules/internal`:
+### Processes inside the API
 
-1. The worker `POST`s `{ clientId, clientSecret }` to `/api/internal/token`. The API checks the secret against `TRANSCODER_SECRET` and signs a JWT with `JWT_SECRET`. The JWT carries `role: "internal-worker"` and expires after 1 hour.
-2. The worker sends that JWT as a bearer token on `/api/internal/*` calls. `MachineClient` in `packages/m2m` caches the token and refreshes it 60 seconds before it expires.
+The API process also runs background work, so a deployment has only three application containers:
 
-The token endpoint is rate limited to 10 requests per minute per client IP. The limiter is in-memory, so each API process counts separately.
+| Job              | Schedule or trigger          | What it does                                                                    |
+| ---------------- | ---------------------------- | ------------------------------------------------------------------------------- |
+| Dispatcher       | Every 5 seconds              | Moves `queued` videos onto the transcode queue, one per organization at a time. |
+| Stale-job reaper | Every minute                 | Re-queues, then fails, videos whose worker disappeared.                         |
+| Trash purge      | Hourly                       | Permanently deletes videos that have been in the trash for more than 30 days.   |
+| Webhook worker   | On every queued delivery     | Sends the signed `POST`s, with retries.                                         |
+| AI worker        | When a video becomes `ready` | Runs the AI stages. Only starts when speech-to-text is configured.              |
+
+Cron jobs take a Redis lock first, so running several API instances does not repeat the work.
+
+## Queues
+
+All queues are BullMQ queues in Redis, defined in `packages/queue`.
+
+| Queue              | Producer                                  | Consumer                 | Attempts | Notes                                                            |
+| ------------------ | ----------------------------------------- | ------------------------ | -------- | ---------------------------------------------------------------- |
+| `video-transcode`  | The dispatcher                            | The transcoder           | 3        | Exponential backoff from 1 second. Failed jobs are kept.         |
+| `video-ai`         | The internal status route, and `ai/rerun` | The API's AI worker      | 3        | Backoff from 30 seconds. A retry repeats only unfinished stages. |
+| `webhook-delivery` | Event emitters                            | The API's webhook worker | 8        | Backoff from 30 seconds, doubling.                               |
 
 ## Data model
 
-The two tables that matter for media are in `packages/database/src/schema/video-schema.ts`:
+The schema is in `packages/database/src/schema/`, one file per area:
 
-- **`video`**: one row per upload. Holds `org_id`, `uploader_id`, `folder_id`, `title`, `visibility`, `status`, `error_reason`, `duration`, `resolution`, soft-delete `deleted_at`, and `master_access_url`. That last column holds the storage key of the raw upload, not a URL.
-- **`asset`**: one row per produced file. `type` is one of `hls_playlist`, `thumbnail`, `preview_gif`, `audio_track`, `subtitle_track`, `storyboard` or `source_file`, and `storage_key` points into the bucket. The transcoder currently produces the first three.
+| File                   | Tables                                                                                 |
+| ---------------------- | -------------------------------------------------------------------------------------- |
+| `auth-schema.ts`       | Users, sessions, accounts, organizations, members and invitations (Better Auth)        |
+| `video-schema.ts`      | `video` and `asset`: one asset row per kind of produced file per video                 |
+| `folder-schema.ts`     | `folder`                                                                               |
+| `api-key-schema.ts`    | `api_key`: only a hash of each key is stored                                           |
+| `webhook-schema.ts`    | `webhook` and `webhook_delivery`                                                       |
+| `transcript-schema.ts` | `transcript`, `video_chapter`, `video_summary` and `transcript_embedding` (HNSW index) |
+| `ai-schema.ts`         | `ai_job`: one row per AI stage, with status, tokens and timing                         |
 
-Application tables use 21-character nanoids with a type prefix, generated by `generateId()` in the database package: `vid_…` for videos, `ast_…` for assets, `fld_…` for folders. Users and organizations come from Better Auth and use its IDs.
+IDs are nanoids with a type prefix (`vid_`, `ast_`, `fld_`, `key_`, `wh_`, `whd_`, `evt_`, `pb_`). Migrations are plain SQL under `packages/database/drizzle`, applied by the `migrate` job.
 
 ## Storage layout
 
-All objects live in one bucket (`S3_BUCKET_NAME`), namespaced by organization:
+One bucket, `S3_BUCKET_NAME`, namespaced by organization:
 
-| Key                                | Written by | Contents                                                |
-| ---------------------------------- | ---------- | ------------------------------------------------------- |
-| `raw/{orgId}/{videoId}.{ext}`      | Browser    | The original upload (multipart).                        |
-| `processed/{orgId}/{videoId}/*`    | Transcoder | `master.m3u8`, per-rendition playlists, `.ts` segments. |
-| `thumbnails/{orgId}/{videoId}.jpg` | Transcoder | Poster frame.                                           |
-| `previews/{orgId}/{videoId}.webm`  | Transcoder | Six-second muted hover preview.                         |
+| Key                                         | Written by     | Contents                                                        |
+| ------------------------------------------- | -------------- | --------------------------------------------------------------- |
+| `raw/{orgId}/{videoId}.{ext}`               | The browser    | The original upload (multipart)                                 |
+| `processed/{orgId}/{videoId}/*`             | The transcoder | `master.m3u8`, a playlist per rendition, and the `.ts` segments |
+| `thumbnails/{orgId}/{videoId}.jpg`          | The transcoder | The poster                                                      |
+| `previews/{orgId}/{videoId}.webm`           | The transcoder | The six-second hover preview                                    |
+| `audio/{orgId}/{videoId}.mp3`               | The transcoder | The 16 kHz mono speech track, input to transcription            |
+| `captions/{orgId}/{videoId}/{language}.vtt` | The API        | WebVTT captions from the AI pipeline                            |
+
+The bucket has no public access. Reads go through presigned URLs, and the API signs them for `S3_PUBLIC_ENDPOINT` when that differs from its internal endpoint ([why](/docs/self-hosting#public-addresses-and-s3_public_endpoint)).
+
+## The web app
+
+TanStack Start with React 19: file-based routes, server rendering, TanStack Query for server state and a typed Eden Treaty client for the API. Features live in `apps/app/src/features/` (`auth`, `library`, `folders`, `videos`, `uploads`, `search`, `developers`, `members`, `organizations`, `invitations`, `player`, `watch`, `shell`), and shared UI comes from `packages/ui`. The app server calls the API at its internal address (`API_URL`), while the browser calls `VITE_API_URL`.
+
+## Packages
+
+| Package             | Provides                                                                     |
+| ------------------- | ---------------------------------------------------------------------------- |
+| `packages/auth`     | Better Auth configuration, social providers and the email layer (nodemailer) |
+| `packages/database` | Drizzle schema, client, migrations and the `migrate` entry point             |
+| `packages/m2m`      | The client the worker uses to get and refresh its API token                  |
+| `packages/queue`    | BullMQ queues, job payload types and graceful shutdown                       |
+| `packages/redis`    | The shared ioredis client                                                    |
+| `packages/storage`  | S3 helpers: presigned URLs, multipart, upload, download, delete              |
+| `packages/ui`       | shadcn components on Base UI, and the theme tokens                           |
+| `tooling/*`         | Shared ESLint, Prettier and TypeScript configuration                         |

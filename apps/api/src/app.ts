@@ -1,0 +1,53 @@
+import { cors } from "@elysiajs/cors";
+import { Elysia } from "elysia";
+
+import { auth } from "./auth/server";
+import { env } from "./env";
+import { authProvidersController } from "./modules/config";
+import { healthController } from "./modules/health";
+import { answerViewsPreflight } from "./modules/v1/playback";
+import { apiRouter } from "./router";
+
+/**
+ * The HTTP application without process concerns (listening, cron, tracing).
+ * `index.ts` wraps it for production; tests drive it via `app.handle()`.
+ */
+export const app = new Elysia({ name: "api-app" })
+  // Before CORS: public view reporting answers its preflight for every origin.
+  .onRequest(answerViewsPreflight)
+  .use(
+    cors({
+      origin: env.TRUSTED_ORIGINS,
+      methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"],
+      allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
+      credentials: true,
+      maxAge: 300,
+    }),
+  )
+  // Centralized error handling — registered before routes so it catches all of them
+  .onError(({ code, error, status }) => {
+    // Schema validation failed (body, query, params, headers)
+    if (code === "VALIDATION") {
+      const first =
+        "all" in error && Array.isArray(error.all) ? (error.all[0] as { message?: string } | undefined) : undefined;
+      return status(400, { error: first?.message ?? "Validation failed" });
+    }
+
+    // Body could not be parsed (malformed JSON, wrong content-type, etc.)
+    if (code === "PARSE") {
+      return status(400, { error: "Could not parse request body" });
+    }
+
+    // No route matched
+    if (code === "NOT_FOUND") {
+      return status(404, { error: "Endpoint not found" });
+    }
+
+    // Anything else is unexpected — log it and return a generic 500
+    console.error("[API Error]", code, error);
+    return status(500, { error: "Internal server error" });
+  })
+  .use(healthController)
+  .use(authProvidersController)
+  .use(apiRouter)
+  .mount(auth.handler);

@@ -19,15 +19,38 @@ const BASE_RESOLUTIONS = [
   { namePrefix: "480p", height: 480, baseBitrate: 1400 },
 ];
 
+const LOWEST_RUNG = BASE_RESOLUTIONS.at(-1);
+
+/** Floor to an even number (H.264 yuv420p needs even dimensions), never below 2. */
+function evenHeight(height: number): number {
+  return Math.max(2, Math.floor(height / 2) * 2);
+}
+
+/**
+ * Sources shorter than the lowest ladder rung get a single rung at their own
+ * height. Bitrate scales with pixel count relative to the lowest rung.
+ */
+function sourceSizedVariant(sourceHeight: number, sourceFps: number): StreamVariant {
+  const height = evenHeight(sourceHeight);
+  const lowest = LOWEST_RUNG ?? { height, baseBitrate: 1400 };
+  const scale = (height / lowest.height) ** 2;
+  return {
+    name: `${height}p`,
+    height,
+    fps: Math.min(sourceFps, 30),
+    bitrate: Math.max(100, Math.round(lowest.baseBitrate * scale)),
+  };
+}
+
 /**
  * Generates an array of optimal stream variants based on the source video's constraints.
- * Ensures the transcoder never attempts to upscale resolutions or interpolate framerates.
+ * Never upscales (rungs above the source height are dropped) and never interpolates framerates.
  */
 export function buildStreamVariants(sourceHeight: number, sourceFps: number): StreamVariant[] {
   const variants: StreamVariant[] = [];
 
   for (const res of BASE_RESOLUTIONS) {
-    if (res.height > sourceHeight && res.height !== 480) continue;
+    if (res.height > sourceHeight) continue;
 
     let targetFramerates = [Math.min(sourceFps, 30)];
 
@@ -57,5 +80,5 @@ export function buildStreamVariants(sourceHeight: number, sourceFps: number): St
     }
   }
 
-  return variants;
+  return variants.length > 0 ? variants : [sourceSizedVariant(sourceHeight, sourceFps)];
 }

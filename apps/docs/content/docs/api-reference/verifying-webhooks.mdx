@@ -1,0 +1,114 @@
+---
+title: Verifying webhooks
+description: How VidcastX signs webhook deliveries and how to verify the VidcastX-Signature header.
+---
+
+VidcastX sends an HTTP `POST` to your [webhook endpoint](/docs/webhooks) for each event. Anyone who finds your URL could send you fake events, so verify the signature on every request before you trust it.
+
+## The delivery
+
+Each delivery is a `POST` with a JSON body and these headers:
+
+| Header               | Value                                   |
+| -------------------- | --------------------------------------- |
+| `Content-Type`       | `application/json`                      |
+| `User-Agent`         | `VidcastX-Webhooks/1`                   |
+| `VidcastX-Signature` | `t=<unix seconds>,v1=<hex HMAC-SHA256>` |
+
+The body is an event envelope with an `id`, a `type`, `createdAt` and `data`. The [Webhooks](/docs/webhooks) page lists the event types and shows a full payload.
+
+## The signature
+
+The `VidcastX-Signature` header is `t=<timestamp>,v1=<signature>`:
+
+- `t` is the Unix time in seconds when VidcastX signed the delivery.
+- `v1` is the lowercase hex of `HMAC-SHA256(secret, "<t>.<raw body>")`: the timestamp, a literal dot, then the exact request body bytes.
+
+The `secret` is the endpoint's signing secret, returned once when you [create the endpoint](/docs/api-reference/webhooks#create-a-webhook-endpoint) or [rotate its secret](/docs/api-reference/webhooks#rotate-the-signing-secret).
+
+To verify a request:
+
+1. Read the **raw** body as a string. Do not parse and re-serialize the JSON: different whitespace or key order gives a different signature.
+2. Split the header on `,` and read `t` and `v1`.
+3. Compute the HMAC-SHA256 of `t + "." + body` with your secret and compare it to `v1` in constant time.
+4. Reject the request if `t` is more than 5 minutes away from your clock, so a captured request cannot be replayed later.
+
+<Tabs items={["Node.js", "Python"]}>
+<Tab value="Node.js">
+
+```ts
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+export function verifyVidcastxSignature(options: {
+  secret: string;
+  rawBody: string;
+  header: string;
+  toleranceSeconds?: number;
+}): boolean {
+  const { secret, rawBody, header, toleranceSeconds = 300 } = options;
+
+  let timestamp: number | null = null;
+  const signatures: string[] = [];
+  for (const part of header.split(",")) {
+    const [key, value] = part.trim().split("=");
+    if (key === "t" && value && /^\d+$/.test(value)) timestamp = Number(value);
+    if (key === "v1" && value && /^[0-9a-f]{64}$/.test(value)) signatures.push(value);
+  }
+  if (timestamp === null || signatures.length === 0) return false;
+
+  const ageSeconds = Math.abs(Math.floor(Date.now() / 1000) - timestamp);
+  if (ageSeconds > toleranceSeconds) return false;
+
+  const expected = createHmac("sha256", secret).update(`${timestamp}.${rawBody}`).digest();
+  return signatures.some((signature) => timingSafeEqual(expected, Buffer.from(signature, "hex")));
+}
+```
+
+In an HTTP handler, pass the body as it arrived and the header as a string. With Express, mount `express.raw({ type: "application/json" })` on the route and use `req.body.toString("utf8")`. With a fetch-style handler, use `await request.text()`.
+
+</Tab>
+<Tab value="Python">
+
+```python
+import hashlib
+import hmac
+import re
+import time
+
+
+def verify_vidcastx_signature(secret: str, raw_body: bytes, header: str, tolerance_seconds: int = 300) -> bool:
+    timestamp = None
+    signatures = []
+    for part in header.split(","):
+        key, _, value = part.strip().partition("=")
+        if key == "t" and value.isdigit():
+            timestamp = int(value)
+        elif key == "v1" and re.fullmatch(r"[0-9a-f]{64}", value):
+            signatures.append(value)
+    if timestamp is None or not signatures:
+        return False
+
+    if abs(int(time.time()) - timestamp) > tolerance_seconds:
+        return False
+
+    signed = f"{timestamp}.".encode() + raw_body
+    expected = hmac.new(secret.encode(), signed, hashlib.sha256).hexdigest()
+    return any(hmac.compare_digest(expected, signature) for signature in signatures)
+```
+
+</Tab>
+</Tabs>
+
+## Responding and retries
+
+Answer with any `2xx` status as soon as you have stored the event, and do the real work afterwards. VidcastX waits up to 10 seconds for a response and does not follow redirects.
+
+Anything else counts as a failure (a non-2xx status, a timeout or a connection error). VidcastX retries up to 8 attempts in total, doubling the wait each time from 30 seconds. After the last attempt the delivery is marked `failed`. Every attempt is visible in the [delivery log](/docs/api-reference/webhooks#list-deliveries).
+
+Deliveries can arrive more than once and out of order. Use the event `id` to ignore events you have already handled.
+
+## Test your endpoint
+
+`POST /api/v1/webhooks/{id}/test` queues a `webhook.test` event for one endpoint, whatever its event filter. Check that your handler accepts it and rejects the same body with a changed signature.
+
+Webhook URLs must be public: addresses on loopback, private networks and link-local ranges are refused, so a local receiver needs a tunnel. A self-hosted instance can allow them for local development with `WEBHOOKS_ALLOW_PRIVATE_URLS=true`.

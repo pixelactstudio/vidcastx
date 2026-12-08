@@ -2,9 +2,8 @@ import { relations } from "drizzle-orm";
 import { boolean, index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 import { aiJobs } from "./ai-schema";
-import { integrations } from "./distribution-schema";
-import { channels, webhooks } from "./live-schema";
 import { videos } from "./video-schema";
+import { webhooks } from "./webhook-schema";
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -164,9 +163,7 @@ export const organizationRelations = relations(organization, ({ many }) => ({
   invitations: many(invitation),
 
   videos: many(videos),
-  channels: many(channels),
   webhooks: many(webhooks),
-  integrations: many(integrations),
   aiJobs: many(aiJobs),
 }));
 

@@ -1,5 +1,4 @@
 import { createEnv } from "@t3-oss/env-core";
-import { env as transcoderEnv } from "@transcoder/env";
 import { z } from "zod";
 
 import { authEnv } from "@vidcastx/auth/env";
@@ -8,11 +7,51 @@ import { env as redisEnv } from "@vidcastx/redis/env";
 import { env as storageEnv } from "@vidcastx/storage/env";
 
 export const env = createEnv({
-  extends: [databaseEnv, redisEnv, storageEnv, authEnv(), transcoderEnv],
+  extends: [databaseEnv, redisEnv, storageEnv, authEnv()],
 
   server: {
     PORT: z.coerce.number().default(3001),
     JWT_SECRET: z.string(),
+    // Shared secret the transcoder worker uses to authenticate against /internal.
+    TRANSCODER_SECRET: z.string(),
+    // Public base URL of this API (no trailing slash), used to build playback URLs.
+    API_PUBLIC_URL: z.url().transform((url) => url.replace(/\/+$/, "")),
+    // HMAC secret for signed-playback JWTs (`?token=` on /v1/playback).
+    PLAYBACK_SIGNING_SECRET: z.string().min(32),
+    // Set to true only behind a reverse proxy you control: the rate limiter then
+    // trusts the proxy's X-Forwarded-For instead of the socket address.
+    TRUST_PROXY: z.stringbool().default(false),
+    // A video stuck in dispatched/processing for this long is re-queued by the reaper.
+    STALE_JOB_TIMEOUT_MINUTES: z.coerce.number().int().min(1).default(180),
+    // Re-queues before a stuck video is marked failed.
+    STALE_JOB_MAX_REQUEUES: z.coerce.number().int().min(0).default(2),
+    // SSRF guard off-switch: allow webhook URLs on loopback/private networks (local dev only).
+    WEBHOOKS_ALLOW_PRIVATE_URLS: z.stringbool().default(false),
+    // AI (all optional: with none set, uploads, playback and webhooks work as before).
+    // Speech-to-text, any OpenAI-compatible `/audio/transcriptions` (default OpenAI).
+    AI_STT_BASE_URL: z.url().optional(),
+    AI_STT_API_KEY: z.string().min(1).optional(),
+    AI_STT_MODEL: z.string().min(1).optional(),
+    // Chapters and summary via Claude (Anthropic Messages API).
+    ANTHROPIC_API_KEY: z.string().min(1).optional(),
+    AI_LLM_MODEL: z.string().min(1).optional(),
+    // Embeddings for semantic search, any OpenAI-compatible `/embeddings` returning 1536 dimensions.
+    AI_EMBEDDINGS_BASE_URL: z.url().optional(),
+    AI_EMBEDDINGS_API_KEY: z.string().min(1).optional(),
+    AI_EMBEDDINGS_MODEL: z.string().min(1).optional(),
+    // Run the AI worker in this API process (turn off on replicas that should only serve HTTP).
+    AI_WORKER_ENABLED: z.stringbool().default(true),
+    // Comma-separated browser origins allowed to call the API with
+    // credentials (CORS) and to start/finish auth flows (Better-Auth).
+    TRUSTED_ORIGINS: z
+      .string()
+      .transform((value) =>
+        value
+          .split(",")
+          .map((origin) => origin.trim())
+          .filter(Boolean),
+      )
+      .pipe(z.array(z.url()).min(1)),
   },
 
   shared: {

@@ -1,4 +1,14 @@
 {
   "title": "VidcastX",
-  "pages": ["index", "getting-started", "architecture", "development", "contributing"]
+  "pages": [
+    "index",
+    "quickstart",
+    "self-hosting",
+    "configuration",
+    "concepts",
+    "webhooks",
+    "api-reference",
+    "architecture",
+    "contributing"
+  ]
 }

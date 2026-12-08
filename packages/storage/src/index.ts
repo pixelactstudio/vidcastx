@@ -11,35 +11,38 @@ import {
   HeadObjectCommand,
   ListObjectsV2Command,
   ListPartsCommand,
+  NoSuchKey,
+  NotFound,
   PutObjectCommand,
-  S3Client,
   UploadPartCommand,
 } from "@aws-sdk/client-s3";
 import { Upload } from "@aws-sdk/lib-storage";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
+import { createS3Clients } from "./clients";
 import { env } from "./env";
 
-export const s3Client = new S3Client({
+export const { s3Client, presignClient } = createS3Clients({
   region: env.S3_REGION,
   endpoint: env.S3_ENDPOINT,
-  credentials: {
-    accessKeyId: env.S3_ACCESS_KEY_ID,
-    secretAccessKey: env.S3_SECRET_ACCESS_KEY,
-  },
+  publicEndpoint: env.S3_PUBLIC_ENDPOINT,
+  accessKeyId: env.S3_ACCESS_KEY_ID,
+  secretAccessKey: env.S3_SECRET_ACCESS_KEY,
   forcePathStyle: env.S3_FORCE_PATH_STYLE,
 });
 
 export const BUCKET_NAME = env.S3_BUCKET_NAME;
 
+/** Default lifetime of a presigned URL: 1 hour. */
+const DEFAULT_PRESIGN_SECONDS = 3600;
+
 /**
  * Helper to generate a presigned URL for a given command.
- * Expiration is set to 1 hour.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- AWS SDK v3 Command generic surface varies per command; any is the pragmatic boundary
-async function generatePresignedUrl(command: any) {
+async function generatePresignedUrl(command: any, expiresIn = DEFAULT_PRESIGN_SECONDS) {
   // eslint-disable-next-line @typescript-eslint/no-unsafe-argument -- see above
-  return getSignedUrl(s3Client, command, { expiresIn: 3600 });
+  return getSignedUrl(presignClient, command, { expiresIn });
 }
 
 /**
@@ -61,15 +64,59 @@ export async function getUploadUrl(key: string, contentType: string) {
 /**
  * Generates a presigned URL for downloading/viewing a file from S3.
  * @param key - The S3 key (file path).
+ * @param expiresIn - URL lifetime in seconds (default 1 hour).
  * @returns A promise that resolves to the signed download URL.
  */
-export async function getDownloadUrl(key: string) {
+export async function getDownloadUrl(key: string, expiresIn = DEFAULT_PRESIGN_SECONDS) {
   return generatePresignedUrl(
     new GetObjectCommand({
       Bucket: BUCKET_NAME,
       Key: key,
     }),
+    expiresIn,
   );
+}
+
+/**
+ * Reads a small text object (e.g. an HLS playlist) into memory.
+ * @param key - The S3 key (file path).
+ * @returns The object's body as UTF-8 text, or `null` when it does not exist.
+ */
+export async function getObjectText(key: string): Promise<string | null> {
+  try {
+    const { Body } = await s3Client.send(new GetObjectCommand({ Bucket: BUCKET_NAME, Key: key }));
+    if (!Body) return null;
+    return await Body.transformToString("utf8");
+  } catch (error) {
+    if (error instanceof NoSuchKey) return null;
+    throw error;
+  }
+}
+
+/**
+ * Reads an object into memory (e.g. a speech track for transcription).
+ * @param key - The S3 key (file path).
+ * @returns The object's bytes, or `null` when it does not exist.
+ */
+export async function getObjectBytes(key: string): Promise<Uint8Array | null> {
+  try {
+    const { Body } = await s3Client.send(new GetObjectCommand({ Bucket: BUCKET_NAME, Key: key }));
+    if (!Body) return null;
+    return await Body.transformToByteArray();
+  } catch (error) {
+    if (error instanceof NoSuchKey) return null;
+    throw error;
+  }
+}
+
+/**
+ * Writes a small in-memory object (e.g. a WebVTT captions file).
+ * @param key - The S3 key (destination path).
+ * @param body - Text or bytes to store.
+ * @param contentType - MIME type served with the object.
+ */
+export async function putObject(key: string, body: string | Uint8Array, contentType: string): Promise<void> {
+  await s3Client.send(new PutObjectCommand({ Bucket: BUCKET_NAME, Key: key, Body: body, ContentType: contentType }));
 }
 
 /**
@@ -128,6 +175,21 @@ export async function getFileMetadata(key: string) {
     contentType: response.ContentType,
     lastModified: response.LastModified,
   };
+}
+
+/**
+ * Checks whether an object exists, without downloading it.
+ * @param key - The S3 key (file path).
+ * @returns `true` when the object exists, `false` when S3 reports it missing.
+ */
+export async function objectExists(key: string): Promise<boolean> {
+  try {
+    await s3Client.send(new HeadObjectCommand({ Bucket: BUCKET_NAME, Key: key }));
+    return true;
+  } catch (error) {
+    if (error instanceof NotFound) return false;
+    throw error;
+  }
 }
 
 /**

@@ -1,3 +1,6 @@
-export { SignupForm } from "./components/signup-form";
-export { AuthHeader } from "./components/auth-header";
-export { LoginForm } from "./components/login-form";
+export { signOut } from "./api/auth-actions";
+export { AuthLayout } from "./components/auth-layout";
+export { ForgotPasswordForm } from "./components/forgot-password-form";
+export { ResetPasswordForm } from "./components/reset-password-form";
+export { SignInForm } from "./components/sign-in-form";
+export { SignUpForm } from "./components/sign-up-form";

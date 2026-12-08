@@ -1,5 +1,16 @@
 import { relations, sql } from "drizzle-orm";
-import { bigint, boolean, index, integer, jsonb, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import {
+  bigint,
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
 
 import { generateId } from "../utils/id";
 import { organization, user } from "./auth-schema";
@@ -26,7 +37,19 @@ export const assetTypeEnum = pgEnum("asset_type", [
   "subtitle_track",
   "storyboard",
   "source_file",
+  /** Small mono speech track the transcoder extracts for transcription. */
+  "audio",
+  /** WebVTT captions built from the transcript. */
+  "captions",
 ]);
+
+/**
+ * How a video's playback ID may be played:
+ * - `public` — anyone holding the playback ID can stream it.
+ * - `signed` — the request must carry a valid playback token (JWT).
+ */
+export const PLAYBACK_POLICIES = ["public", "signed"] as const;
+export type PlaybackPolicy = (typeof PLAYBACK_POLICIES)[number];
 
 export type AssetType = (typeof assetTypeEnum.enumValues)[number];
 
@@ -53,10 +76,24 @@ export const videos = pgTable(
     publishedAt: timestamp("published_at"), // The timestamp when the video was published
     status: videoStatusEnum("status").default("draft").notNull(), // The status of the video
     errorReason: text("error_reason"), // The reason for any errors
+    requeueCount: integer("requeue_count").notNull().default(0), // Times the stale-job reaper put it back in the queue
     duration: integer("duration"), // The duration of the video in seconds
     resolution: text("resolution"), // The resolution of the video
     aspectRatio: text("aspect_ratio"), // The aspect ratio of the video
     frameCount: integer("frame_count"), // The frame count of the video
+    views: integer("views").notNull().default(0), // Deduped plays counted via POST /v1/playback/:playbackId/views
+    /** Public, unguessable handle used in playback URLs (never the video ID). */
+    playbackId: text("playback_id")
+      .notNull()
+      .unique()
+      .$defaultFn(() => generateId("pb")),
+    /**
+     * Derived from `visibility` by Postgres, so it can never drift:
+     * public videos play with the ID alone, private videos need a signed token.
+     */
+    playbackPolicy: text("playback_policy", { enum: PLAYBACK_POLICIES })
+      .notNull()
+      .generatedAlwaysAs(sql`CASE WHEN "visibility" = 'public' THEN 'public' ELSE 'signed' END`),
     masterAccessUrl: text("master_access_url"), // The master access URL for the video
     metadata: jsonb("metadata").default({}), // Metadata associated with the video
     createdAt: timestamp("created_at").defaultNow().notNull(), // The timestamp when the video was created
@@ -99,7 +136,11 @@ export const assets = pgTable(
       .notNull(), // The timestamp when the asset was last updated
     deletedAt: timestamp("deleted_at"), // The timestamp when the asset was deleted
   },
-  (table) => [index("asset_videoId_idx").on(table.videoId)],
+  (table) => [
+    index("asset_videoId_idx").on(table.videoId),
+    // One asset per kind per video, so a retried job upserts instead of duplicating.
+    uniqueIndex("asset_videoId_type_uidx").on(table.videoId, table.type),
+  ],
 );
 
 export const videosRelations = relations(videos, ({ one, many }) => ({

@@ -1,0 +1,67 @@
+---
+title: Playback IDs and policies
+description: How a video is addressed for playback, who may play it, and how the bucket stays private.
+---
+
+Every video gets a **playback ID** (`pb_…`) when it is created. It is the public handle for streaming that video, so you can share it without exposing the video ID or any storage path. The playback routes need no API key and no session.
+
+## Policies
+
+A video's `playbackPolicy` follows its `visibility`:
+
+| `visibility` | `playbackPolicy` | Who can play it                                                                       |
+| ------------ | ---------------- | ------------------------------------------------------------------------------------- |
+| `public`     | `public`         | Anyone who has the playback ID.                                                       |
+| `private`    | `signed`         | Only a request that carries a valid [playback token](/docs/concepts/signed-playback). |
+
+New videos are `private`. Change a video's visibility with `PATCH /api/v1/videos/{id}`. The policy is derived by the database from the visibility, so the two cannot disagree.
+
+A request for a video that does not exist, is not `ready`, or is in the trash answers `404`. For a `signed` video, a missing token answers `401` and an invalid or expired one `403`.
+
+## Playback URLs
+
+All of them live under `/api/v1/playback/{playbackId}` on your API:
+
+| Route                  | Returns                                                                                        |
+| ---------------------- | ---------------------------------------------------------------------------------------------- |
+| `GET /`                | Metadata for a watch page: title, duration, poster, preview, playback URL, chapters, captions. |
+| `GET /master.m3u8`     | The HLS master playlist. Give this URL to any HLS player.                                      |
+| `GET /{rendition}`     | A rendition playlist, such as `1080p_playlist.m3u8`. The master playlist links to these.       |
+| `GET /thumbnail.jpg`   | The poster image (a redirect to a short-lived presigned URL).                                  |
+| `GET /preview.webm`    | The six-second hover preview (a redirect).                                                     |
+| `GET /captions/en.vtt` | The WebVTT captions, when AI produced them (a redirect).                                       |
+| `POST /views`          | Counts a view.                                                                                 |
+
+For a `signed` video every one of these takes `?token=…`, and the URLs inside the responses already carry it.
+
+### The bucket stays private
+
+The API serves playlists itself and rewrites them on the way out. The master playlist and every rendition playlist point back at the API, and each **segment** in a rendition playlist is replaced by a presigned storage URL that expires after two hours. A player therefore streams the video bytes directly from storage, but only through URLs the API chose to hand out, and only for a video it was willing to play. Nothing in the bucket is publicly readable, and no response contains a storage key.
+
+Responses for `signed` videos are never cached. Public master playlists may be cached briefly; anything holding presigned URLs is marked private.
+
+These routes allow requests from any origin, so a player on another site can call them.
+
+## Watch page and embed
+
+The web app serves two public pages for every playback ID:
+
+- `/v/{playbackId}`: a watch page with the player, plus chapters and captions where AI produced them.
+- `/embed/{playbackId}`: a bare player for an `<iframe>`.
+
+```html
+<iframe
+  src="https://video.example.com/embed/pb_abc123"
+  width="640"
+  height="360"
+  frameborder="0"
+  allow="autoplay; fullscreen; picture-in-picture"
+  allowfullscreen
+></iframe>
+```
+
+Both accept `?t=` to start part way in (seconds) and `?token=` for a `signed` video. The video page of the dashboard builds these links for you.
+
+## Counting views
+
+A player reports a view once when playback starts: `POST /api/v1/playback/{playbackId}/views` with a `viewerId`, a random ID (8 to 64 characters of `A-Z a-z 0-9 _ -`) that the player generates and keeps. The same `viewerId` counts **once per video per 30 minutes**, and the endpoint accepts 30 reports per minute per client address. The watch page and the embed do this automatically. The count appears as `views` on the video.

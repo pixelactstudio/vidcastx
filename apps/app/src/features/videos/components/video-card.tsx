@@ -1,175 +1,96 @@
+import type { ReactNode } from "react";
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import {
-  BarChart3,
-  Copy,
-  Download,
-  Eye,
-  EyeOff,
-  FolderInput,
-  Globe,
-  Link as LinkIcon,
-  MoreVertical,
-  Pencil,
-  Share2,
-  Trash2,
-} from "lucide-react";
+import { Film, Globe, Lock } from "lucide-react";
 
-import { Button } from "@vidcastx/ui/components/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@vidcastx/ui/components/dropdown-menu";
+import type { VideoStatus } from "#app/features/videos/utils/video-status";
+import { VideoStatusBadge } from "#app/features/videos/components/video-status-badge";
+import { formatDate, formatDuration, formatViews } from "#app/lib/format";
 
-import { VideoThumb } from "#app/components/video-thumb";
-
-interface VideoCardVideo {
+/** What a video card needs; both the library listing and the trash listing provide it. */
+export interface VideoCardData {
   id: string;
   title: string;
-  description: string | null;
-  visibility: string;
-  status: string;
+  status: VideoStatus;
   duration: number | null;
-  resolution: string | null;
-  createdAt: string | Date;
+  views: number;
+  visibility: "public" | "private";
   thumbnailUrl?: string | null;
   previewUrl?: string | null;
+  createdAt: Date | string;
 }
 
-const pad2 = (n: number) => n.toString().padStart(2, "0");
-
-function formatDuration(seconds: number | null | undefined) {
-  if (!seconds || seconds <= 0) return null;
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = seconds % 60;
-  return h > 0 ? `${h}:${pad2(m)}:${pad2(s)}` : `${m}:${pad2(s)}`;
+interface VideoCardProps {
+  video: VideoCardData;
+  /** A menu or buttons shown over the poster's top-right corner. */
+  actions?: ReactNode;
+  /** The trash lists videos that can no longer be opened. */
+  linked?: boolean;
 }
 
-function formatRelative(date: string | Date) {
-  const d = new Date(date);
-  const diff = (Date.now() - d.getTime()) / 1000;
-  if (diff < 60) return "just now";
-  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-  if (diff < 86_400) return `${Math.floor(diff / 3600)}h ago`;
-  if (diff < 604_800) return `${Math.floor(diff / 86_400)}d ago`;
-  return d.toLocaleDateString();
-}
+export function VideoCard({ video, actions, linked = true }: VideoCardProps) {
+  const [hovered, setHovered] = useState(false);
+  const showPreview = hovered && video.status === "ready" && Boolean(video.previewUrl);
 
-function VisibilityIcon({ visibility }: { visibility: string }) {
-  if (visibility === "public") return <Globe className="h-3 w-3" />;
-  if (visibility === "unlisted") return <Eye className="h-3 w-3" />;
-  return <EyeOff className="h-3 w-3" />;
-}
-
-export function VideoCard({ video }: { video: VideoCardVideo }) {
-  const duration = formatDuration(video.duration);
-
-  return (
-    <div className="group flex flex-col gap-3">
-      <Link to="/dashboard/videos/$videoId" params={{ videoId: video.id }} className="block">
-        <VideoThumb
-          poster={video.thumbnailUrl}
-          preview={video.previewUrl}
-          title={video.title}
-          status={video.status}
-          duration={duration}
-        />
-      </Link>
-
-      <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1 space-y-1">
-          <Link to="/dashboard/videos/$videoId" params={{ videoId: video.id }} className="block">
-            <h3 className="line-clamp-2 text-sm leading-snug font-semibold group-hover:underline">{video.title}</h3>
-          </Link>
-          {video.description && <p className="text-muted-foreground line-clamp-1 text-xs">{video.description}</p>}
-          <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-            <span className="inline-flex items-center gap-1">
-              <VisibilityIcon visibility={video.visibility} />
-              <span className="capitalize">{video.visibility}</span>
-            </span>
-            <span>•</span>
-            <span>{formatRelative(video.createdAt)}</span>
-            {video.resolution && (
-              <>
-                <span>•</span>
-                <span className="font-mono">{video.resolution}</span>
-              </>
-            )}
-          </div>
+  const poster = (
+    <div
+      className="bg-muted relative aspect-video w-full overflow-hidden"
+      onPointerEnter={() => {
+        setHovered(true);
+      }}
+      onPointerLeave={() => {
+        setHovered(false);
+      }}
+    >
+      {video.thumbnailUrl ? (
+        <img src={video.thumbnailUrl} alt="" loading="lazy" className="size-full object-cover" />
+      ) : (
+        <div className="text-muted-foreground flex size-full items-center justify-center">
+          <Film className="size-6" />
         </div>
-
-        <VideoCardMenu videoId={video.id} />
+      )}
+      {showPreview && video.previewUrl ? (
+        <video
+          src={video.previewUrl}
+          className="absolute inset-0 size-full object-cover"
+          autoPlay
+          muted
+          loop
+          playsInline
+        />
+      ) : null}
+      <div className="absolute bottom-1.5 left-1.5">
+        {video.status === "ready" ? null : <VideoStatusBadge status={video.status} />}
       </div>
+      {video.status === "ready" ? (
+        <span className="absolute right-1.5 bottom-1.5 bg-black/70 px-1.5 py-0.5 text-[11px] text-white tabular-nums">
+          {formatDuration(video.duration)}
+        </span>
+      ) : null}
     </div>
   );
-}
 
-function VideoCardMenu({ videoId: _videoId }: { videoId: string }) {
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 data-[state=open]:opacity-100"
-            aria-label="Video actions"
-          />
-        }
-      >
-        <MoreVertical className="h-4 w-4" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52">
-        <DropdownMenuGroup>
-          <DropdownMenuItem>
-            <Pencil className="h-4 w-4" />
-            Edit metadata
-          </DropdownMenuItem>
-          <DropdownMenuItem>
-            <FolderInput className="h-4 w-4" />
-            Move to folder
-          </DropdownMenuItem>
-          <DropdownMenuItem>
-            <Copy className="h-4 w-4" />
-            Duplicate
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuItem>
-            <Share2 className="h-4 w-4" />
-            Share
-          </DropdownMenuItem>
-          <DropdownMenuItem>
-            <LinkIcon className="h-4 w-4" />
-            Copy link
-          </DropdownMenuItem>
-          <DropdownMenuItem>
-            <Download className="h-4 w-4" />
-            Download source
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuItem>
-            <BarChart3 className="h-4 w-4" />
-            Analytics
-          </DropdownMenuItem>
-          <DropdownMenuItem>
-            <Eye className="h-4 w-4" />
-            View public page
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive">
-          <Trash2 className="h-4 w-4" />
-          Move to trash
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <div className="group/video relative flex flex-col gap-2">
+      {linked ? (
+        <Link to="/videos/$videoId" params={{ videoId: video.id }} className="block" aria-label={video.title}>
+          {poster}
+        </Link>
+      ) : (
+        poster
+      )}
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <p className="truncate text-xs font-medium" title={video.title}>
+          {video.title}
+        </p>
+        <p className="text-muted-foreground flex items-center gap-1.5 text-[11px]">
+          {video.visibility === "public" ? <Globe className="size-3" /> : <Lock className="size-3" />}
+          <span>{formatViews(video.views)}</span>
+          <span aria-hidden>·</span>
+          <span>{formatDate(video.createdAt)}</span>
+        </p>
+      </div>
+      {actions ? <div className="absolute top-1.5 right-1.5">{actions}</div> : null}
+    </div>
   );
 }

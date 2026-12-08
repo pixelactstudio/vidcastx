@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
-import path from "node:path";
 
 import { env } from "../env";
+import { buildTranscodeArgs } from "./args";
 import { probeVideo } from "./probe";
 import { buildStreamVariants } from "./variants";
 
@@ -29,7 +29,7 @@ export async function runFFmpegTranscode({
   inputPath,
   outputDir,
   onProgress,
-}: TranscodeOptions): Promise<{ duration: number; height: number; fps: number }> {
+}: TranscodeOptions): Promise<{ duration: number; height: number; fps: number; hasAudio: boolean }> {
   const { duration: totalDuration, height: inputHeight, fps: inputFps, hasAudio } = await probeVideo(inputPath);
 
   console.log(
@@ -43,59 +43,13 @@ export async function runFFmpegTranscode({
     streamVariants.map((v) => v.name).join(", "),
   );
 
-  const args = ["-i", inputPath, "-y"];
-  let varStreamMap = "";
-
-  for (const [idx, variant] of streamVariants.entries()) {
-    args.push("-map", "0:v:0");
-    if (hasAudio) {
-      args.push("-map", "0:a:0");
-    }
-
-    args.push(
-      `-c:v:${idx}`,
-      VIDEO_ENCODER,
-      `-b:v:${idx}`,
-      `${variant.bitrate}k`,
-      `-maxrate:v:${idx}`,
-      `${Math.round(variant.bitrate * 1.05)}k`,
-      `-bufsize:v:${idx}`,
-      `${Math.round(variant.bitrate * 1.5)}k`,
-      `-filter:v:${idx}`,
-      `scale=-2:${variant.height}`,
-      `-r:v:${idx}`,
-      `${variant.fps}`,
-      `-preset`,
-      "fast",
-    );
-
-    if (VIDEO_ENCODER === "libx264") {
-      args.push(`-crf`, "23");
-    }
-
-    if (hasAudio) {
-      args.push(`-c:a:${idx}`, "aac", `-b:a:${idx}`, "128k", `-ac:${idx}`, "2");
-    }
-
-    const audioMap = hasAudio ? `,a:${idx}` : "";
-    varStreamMap += `v:${idx}${audioMap},name:${variant.name} `;
-  }
-
-  args.push(
-    "-f",
-    "hls",
-    "-hls_time",
-    "6",
-    "-hls_playlist_type",
-    "vod",
-    "-hls_segment_filename",
-    path.join(outputDir, "%v_segment%03d.ts"),
-    "-master_pl_name",
-    "master.m3u8",
-    "-var_stream_map",
-    varStreamMap.trim(),
-    path.join(outputDir, "%v_playlist.m3u8"),
-  );
+  const args = buildTranscodeArgs({
+    inputPath,
+    outputDir,
+    variants: streamVariants,
+    hasAudio,
+    encoder: VIDEO_ENCODER,
+  });
 
   return new Promise((resolve, reject) => {
     const ffmpeg = spawn("ffmpeg", args);
@@ -125,7 +79,7 @@ export async function runFFmpegTranscode({
       process.stdout.write("\n");
       if (code === 0) {
         if (onProgress) onProgress(100);
-        resolve({ duration: totalDuration, height: inputHeight, fps: inputFps });
+        resolve({ duration: totalDuration, height: inputHeight, fps: inputFps, hasAudio });
       } else {
         reject(new Error(`FFmpeg exited with error code ${code}`));
       }

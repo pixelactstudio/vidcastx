@@ -1,0 +1,141 @@
+import { describe, expect, it } from "bun:test";
+
+import { api, useTestApp } from "./helpers/app";
+import { createSession } from "./helpers/auth";
+import { insertVideo } from "./helpers/fixtures";
+
+const { storage } = useTestApp();
+
+const parts = [{ ETag: "etag-1", PartNumber: 1 }];
+
+describe("multipart upload", () => {
+  it("initialises, signs parts and lists uploaded parts for a draft", async () => {
+    const session = await createSession({ role: "member" });
+    const video = await insertVideo(session.orgId);
+    const item = api.v1.videos({ id: video.id }).multipart;
+
+    const { data: init } = await item.init.post({ contentType: "video/mp4" }, { headers: session.headers });
+    expect(init?.key).toBe(`raw/${session.orgId}/${video.id}.mp4`);
+    const uploadId = init?.uploadId ?? "";
+
+    const { data: signed } = await item["sign-part"].get({
+      query: { uploadId, partNumber: 1 },
+      headers: session.headers,
+    });
+    expect(signed?.url).toContain("part=1");
+
+    const { data: listed } = await item["list-parts"].get({ query: { uploadId }, headers: session.headers });
+    expect(listed).toEqual([{ PartNumber: 1, ETag: "etag-1", Size: 1024 }]);
+  });
+
+  it("queues a draft once the object is confirmed in storage", async () => {
+    const session = await createSession({ role: "member" });
+    const video = await insertVideo(session.orgId);
+
+    const { status } = await api.v1
+      .videos({ id: video.id })
+      .multipart.complete.post({ uploadId: "u1", parts }, { headers: session.headers });
+    expect(status).toBe(200);
+
+    const { data } = await api.v1.videos({ id: video.id }).get({ headers: session.headers });
+    expect(data?.status).toBe("queued");
+  });
+
+  it.each(["queued", "processing", "ready", "failed"] as const)("refuses to complete a %s video", async (state) => {
+    const session = await createSession();
+    const video = await insertVideo(session.orgId, { status: state });
+
+    const { status } = await api.v1
+      .videos({ id: video.id })
+      .multipart.complete.post({ uploadId: "u1", parts }, { headers: session.headers });
+    expect(status).toBe(409);
+    expect(storage().completedUploads).toEqual([]);
+    const { data } = await api.v1.videos({ id: video.id }).get({ headers: session.headers });
+    expect(data?.status).toBe(state);
+  });
+
+  it("keeps the draft when the uploaded object is missing", async () => {
+    const session = await createSession();
+    const video = await insertVideo(session.orgId);
+    storage().loseCompletedObjects = true;
+
+    const { status } = await api.v1
+      .videos({ id: video.id })
+      .multipart.complete.post({ uploadId: "u1", parts }, { headers: session.headers });
+    expect(status).toBe(400);
+    const { data } = await api.v1.videos({ id: video.id }).get({ headers: session.headers });
+    expect(data?.status).toBe("draft");
+  });
+
+  it("marks the video failed with a generic reason when the upload is aborted", async () => {
+    const session = await createSession();
+    const video = await insertVideo(session.orgId);
+
+    const { status } = await api.v1
+      .videos({ id: video.id })
+      .multipart.abort.delete({ uploadId: "u1" }, { headers: session.headers });
+    expect(status).toBe(200);
+    const { data } = await api.v1.videos({ id: video.id }).get({ headers: session.headers });
+    expect(data?.status).toBe("failed");
+    expect(data?.failureReason).toBe("Upload was cancelled");
+  });
+
+  describe("once the upload is no longer a draft", () => {
+    const states: ("uploaded" | "queued" | "dispatched" | "processing" | "ready" | "failed")[] = [
+      "uploaded",
+      "queued",
+      "dispatched",
+      "processing",
+      "ready",
+      "failed",
+    ];
+
+    it.each(states)("refuses to start a new upload for a %s video", async (state) => {
+      const session = await createSession({ role: "member" });
+      const video = await insertVideo(session.orgId, { status: state });
+
+      const { status } = await api.v1
+        .videos({ id: video.id })
+        .multipart.init.post({ contentType: "video/mp4" }, { headers: session.headers });
+
+      expect(status).toBe(409);
+      expect(storage().initiatedUploads).toEqual([]);
+    });
+
+    it.each(states)("refuses to sign a part for a %s video", async (state) => {
+      const session = await createSession({ role: "member" });
+      const video = await insertVideo(session.orgId, { status: state });
+
+      const { status } = await api.v1
+        .videos({ id: video.id })
+        .multipart["sign-part"].get({ query: { uploadId: "u1", partNumber: 1 }, headers: session.headers });
+
+      expect(status).toBe(409);
+    });
+
+    it.each(states)("refuses to list parts for a %s video", async (state) => {
+      const session = await createSession({ role: "member" });
+      const video = await insertVideo(session.orgId, { status: state });
+
+      const { status } = await api.v1
+        .videos({ id: video.id })
+        .multipart["list-parts"].get({ query: { uploadId: "u1" }, headers: session.headers });
+
+      expect(status).toBe(409);
+    });
+
+    it.each(states)("refuses to abort a %s video and leaves it untouched", async (state) => {
+      const session = await createSession({ role: "member" });
+      const video = await insertVideo(session.orgId, { status: state });
+
+      const { status } = await api.v1
+        .videos({ id: video.id })
+        .multipart.abort.delete({ uploadId: "u1" }, { headers: session.headers });
+
+      expect(status).toBe(409);
+      expect(storage().abortedUploads).toEqual([]);
+      const { data } = await api.v1.videos({ id: video.id }).get({ headers: session.headers });
+      expect(data?.status).toBe(state);
+    });
+  });
+});

@@ -4,6 +4,8 @@ import { z } from "zod";
 export const env = createEnv({
   server: {
     DATABASE_URL: z.url(),
+    // Folder of drizzle migrations for `migrate.ts`. Unset: the `drizzle/` folder next to `src/`.
+    MIGRATIONS_FOLDER: z.string().min(1).optional(),
   },
 
   shared: {
