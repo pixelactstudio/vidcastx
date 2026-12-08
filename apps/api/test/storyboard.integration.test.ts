@@ -148,6 +148,13 @@ describe("storyboardUrl in the playback metadata", () => {
   });
 });
 
+/** A ready video whose source upload is still in storage. */
+async function readyVideo(orgId: string, overrides: Parameters<typeof insertVideo>[1] = {}) {
+  const video = await insertVideo(orgId, { status: "ready", ...overrides });
+  storage().objects.add(`raw/${orgId}/${video.id}.mp4`);
+  return video;
+}
+
 describe("POST /api/v1/videos/:id/storyboard", () => {
   let queued: TranscodeJobData[] = [];
   let failQueue = false;
@@ -161,13 +168,6 @@ describe("POST /api/v1/videos/:id/storyboard", () => {
       return Promise.resolve();
     });
   });
-
-  /** A ready video whose source upload is still in storage. */
-  async function readyVideo(orgId: string, overrides: Parameters<typeof insertVideo>[1] = {}) {
-    const video = await insertVideo(orgId, { status: "ready", ...overrides });
-    storage().objects.add(`raw/${orgId}/${video.id}.mp4`);
-    return video;
-  }
 
   it("queues a storyboard-only job from the kept source file", async () => {
     const session = await createSession();

@@ -124,12 +124,15 @@ export function storyboardCues(options: StoryboardCueOptions): StoryboardCue[] {
   return cues;
 }
 
+function pad(value: number, width = 2): string {
+  return String(value).padStart(width, "0");
+}
+
 /** `HH:MM:SS.mmm`, the WebVTT timestamp form that works for any length. */
 export function formatVttTimestamp(seconds: number): string {
   const totalMs = Math.max(0, Math.round(seconds * 1000));
   const ms = totalMs % 1000;
   const totalSeconds = Math.floor(totalMs / 1000);
-  const pad = (value: number, width = 2) => String(value).padStart(width, "0");
   return `${pad(Math.floor(totalSeconds / 3600))}:${pad(Math.floor(totalSeconds / 60) % 60)}:${pad(totalSeconds % 60)}.${pad(ms, 3)}`;
 }
 
