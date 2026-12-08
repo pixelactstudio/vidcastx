@@ -1,0 +1,183 @@
+---
+title: Player
+description: Play VidcastX videos on your own site with the @vidcastx/player web component or its React wrapper.
+---
+
+`@vidcastx/player` plays a VidcastX video anywhere: a web component, `<vidcastx-player>`, and a React wrapper. Give it a playback ID and the URL of your API. It loads the video's [playback metadata](/docs/concepts/playback#playback-urls), then plays the HLS stream with:
+
+- chapters marked on the timeline and listed in a **Chapters** menu
+- storyboard thumbnails while scrubbing, for videos that have a storyboard
+- a settings menu with captions (every track of the stream), quality and playback speed
+- keyboard shortcuts, picture-in-picture and fullscreen
+- theming with CSS variables
+- one counted [view](/docs/concepts/playback#counting-views) per page load, when playback starts
+
+It plays through hls.js wherever Media Source Extensions work and through the browser's own HLS elsewhere (iOS). The controls come from [Video.js v10](https://videojs.org) (Apache-2.0): every control is reachable by keyboard and labelled for screen readers.
+
+## Add it to a page
+
+With a bundler:
+
+```sh
+npm install @vidcastx/player
+```
+
+```js
+import "@vidcastx/player";
+```
+
+```html
+<vidcastx-player playback-id="pb_abc123" api-url="https://api.example.com"></vidcastx-player>
+```
+
+Without one, from a single script tag. Pin the version you tested:
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/@vidcastx/player@0.1.0/dist/cdn/vidcastx-player.js"></script>
+<vidcastx-player playback-id="pb_abc123" api-url="https://api.example.com"></vidcastx-player>
+```
+
+The player is as wide as its container and takes the video's aspect ratio. The playback routes allow any origin, so the page can live on any site.
+
+### Signed videos
+
+A `signed` video needs a [playback token](/docs/concepts/signed-playback). Mint it on your server and put it on the element:
+
+```html
+<vidcastx-player playback-id="pb_abc123" api-url="https://api.example.com" token="eyJhbGciOi…"></vidcastx-player>
+```
+
+When the token expires, set a new one (the `token` property, or the attribute) and the player loads the video again.
+
+## Attributes
+
+| Attribute     | Description                                                                                          |
+| ------------- | ---------------------------------------------------------------------------------------------------- |
+| `playback-id` | The video's playback ID (`pb_…`). Required.                                                          |
+| `api-url`     | Your VidcastX API, such as `https://api.example.com`. Required.                                      |
+| `token`       | The playback token of a signed video.                                                                |
+| `start-time`  | Where to start: seconds (`90`), a clock (`1:30`) or units (`1m30s`).                                 |
+| `autoplay`    | Start playing once loaded. Browsers allow it only together with `muted`, or after an interaction.    |
+| `muted`       | Start muted.                                                                                         |
+| `loop`        | Play again from the start at the end.                                                                |
+| `poster`      | An image URL that replaces the video's poster.                                                       |
+
+Every attribute has a matching property: `playbackId`, `apiUrl`, `token`, `startTime`, `autoplay`, `muted`, `loop` and `poster`.
+
+## Control it from JavaScript
+
+| Member                      | Description                                                          |
+| --------------------------- | -------------------------------------------------------------------- |
+| `play()`, `pause()`         | Start and pause playback.                                            |
+| `seekTo(seconds, { play })` | Jump to a time. Starts playing unless `play` is `false`.             |
+| `currentTime`               | The playhead in seconds. Setting it seeks.                           |
+| `duration`, `paused`        | Read-only playback state.                                            |
+| `metadata`                  | The loaded playback metadata, or `null`.                             |
+| `chapters`                  | The chapters in order, each `{ index, startTime, endTime, title }`.  |
+| `reload()`                  | Load the video again.                                                |
+
+## Events
+
+| Event           | Fired when                                                                                                         |
+| --------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `play`          | Playback starts.                                                                                                   |
+| `pause`         | Playback pauses.                                                                                                   |
+| `ended`         | Playback reaches the end.                                                                                          |
+| `timeupdate`    | The playhead moves. Read `event.currentTime` and `event.duration`, in seconds.                                     |
+| `chapterchange` | Playback enters another chapter. `event.chapter` is the chapter, or `null` before the first one.                   |
+| `error`         | Nothing can be played. `event.code` says why and `event.message` is the text the player shows.                     |
+
+```js
+const player = document.querySelector("vidcastx-player");
+player.addEventListener("chapterchange", (event) => {
+  console.log("now playing", event.chapter?.title);
+});
+player.addEventListener("error", (event) => {
+  console.warn(event.code, event.message);
+});
+```
+
+The `error` codes are `not-found` (unknown, trashed or not processed yet), `needs-token`, `bad-token` (invalid or expired), `not-ready` (no stream yet), `unavailable` (the API could not be reached), `invalid-attributes` and `playback` (the stream failed after the player's retries).
+
+## React
+
+```tsx
+import { useRef } from "react";
+import { VidcastxPlayer, type VidcastxPlayerHandle } from "@vidcastx/player/react";
+
+export function Lesson({ token }: { token?: string }) {
+  const player = useRef<VidcastxPlayerHandle>(null);
+  return (
+    <>
+      <VidcastxPlayer
+        ref={player}
+        playbackId="pb_abc123"
+        apiUrl="https://api.example.com"
+        token={token}
+        onChapterChange={(chapter) => console.log(chapter?.title)}
+      />
+      <button onClick={() => player.current?.seekTo(95)}>Jump to the demo</button>
+    </>
+  );
+}
+```
+
+The props mirror the attributes (`playbackId`, `apiUrl`, `token`, `startTime`, `autoplay`, `muted`, `loop`, `poster`, `className`, `style`) and the events (`onPlay`, `onPause`, `onEnded`, `onTimeUpdate`, `onChapterChange`, `onError`). The component renders on the server and loads the player code in the browser.
+
+## Theme it
+
+Set CSS variables on the element or any ancestor:
+
+```css
+vidcastx-player {
+  --media-accent-color: #e11d48;
+  --media-border-radius: 12px;
+  --media-font-family: "Inter", sans-serif;
+}
+```
+
+| Variable                    | Changes                                                                 |
+| --------------------------- | ----------------------------------------------------------------------- |
+| `--media-accent-color`      | Slider fills, highlighted controls and menu items, the current chapter. |
+| `--media-accent-text-color` | Text on the accent color.                                               |
+| `--media-border-radius`     | The player's corners.                                                   |
+| `--media-font-family`       | The interface font.                                                     |
+| `--media-focus-ring-color`  | The keyboard focus ring around the player.                              |
+| `--media-object-fit`        | How the video fills the player, such as `contain` or `cover`.           |
+| `--vidcastx-aspect-ratio`   | The player's aspect ratio. The video's own ratio by default.            |
+| `--vidcastx-background`     | Behind the video and the player's messages. Black by default.           |
+
+Give the element a height to fill a box regardless of the video's ratio.
+
+## Keyboard shortcuts
+
+With the player focused:
+
+| Keys                     | Action                          |
+| ------------------------ | ------------------------------- |
+| Space, `k`               | Play or pause                   |
+| Left, Right, `j`, `l`    | Seek 10 seconds                 |
+| Up, Down                 | Volume                          |
+| `m`                      | Mute                            |
+| `c`                      | Captions on or off              |
+| `f`                      | Fullscreen                      |
+| `i`                      | Picture-in-picture              |
+| `0` to `9`               | Jump to 0 %, 10 %, … 90 %       |
+| `<`, `>`                 | Slower, faster                  |
+
+In the **Chapters** menu, the arrow keys, Home and End move between chapters, Enter plays one, and Escape closes the menu.
+
+## Chapters, captions and thumbnails
+
+- **Chapters** come from the video's chapters (the AI phase fills them in, and you can edit them). The timeline is split at each chapter and shows its title while you scrub.
+- **Captions** are the subtitle tracks of the HLS stream, so the settings menu lists every track the video has.
+- **Thumbnails** appear while scrubbing when the playback metadata has a `storyboardUrl`. Videos without a storyboard simply show the time.
+
+## Content Security Policy
+
+If your site sends a Content Security Policy, allow:
+
+- your API in `connect-src` and `media-src`
+- your storage, where segments, posters and storyboards are served from presigned URLs, in `connect-src`, `media-src` and `img-src`
+- `media-src blob:` and `worker-src blob:` for hls.js
+- the CDN in `script-src` if you load the player from it
