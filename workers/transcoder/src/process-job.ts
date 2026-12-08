@@ -38,6 +38,9 @@ export function createTranscodeProcessor({ heartbeatIntervalMs }: TranscodeProce
 
 export const processTranscodeJob = createTranscodeProcessor();
 
+/** Stands in for the heartbeat's `stop` until the heartbeat has started. */
+const noHeartbeat = (): Promise<void> => Promise.resolve();
+
 /**
  * Transcode one video: download the source, render the HLS ladder, poster,
  * hover preview and speech track, upload them and report each step to the API.
@@ -50,7 +53,7 @@ async function transcodeVideo(job: Job<TranscodeJobData>, heartbeatIntervalMs?: 
   const jobWorkspace = jobWorkspacePath(os.tmpdir(), job.id);
   const inputPath = path.join(jobWorkspace, "source-video.mp4");
   const outputDir = path.join(jobWorkspace, "output_hls");
-  let stopHeartbeat: (() => void) | undefined;
+  let stopHeartbeat = noHeartbeat;
 
   try {
     await notifyApiStatus(videoId, "processing");
@@ -136,6 +139,8 @@ async function transcodeVideo(job: Job<TranscodeJobData>, heartbeatIntervalMs?: 
     console.log(`[Job ${job.id}] 💾 Notifying API of completion...`);
     const masterPlaylistKey = `processed/${orgId}/${videoId}/master.m3u8`;
 
+    // A beat landing after this report would set the ready video back to processing.
+    await stopHeartbeat();
     await notifyApiStatus(videoId, "ready", {
       playbackKey: masterPlaylistKey,
       thumbnailKey: uploadedThumbnailKey,
@@ -148,6 +153,7 @@ async function transcodeVideo(job: Job<TranscodeJobData>, heartbeatIntervalMs?: 
     await job.updateProgress(100);
     return { status: "success", playbackUrl: masterPlaylistKey };
   } catch (error: unknown) {
+    await stopHeartbeat();
     if (isSupersededReport(error)) {
       // The API moved the video on (re-queued, finished by another job, or deleted): retrying cannot help.
       console.warn(`[Job ${job.id}] Superseded: the API no longer expects a report for video ${videoId}. Stopping.`);
@@ -160,7 +166,7 @@ async function transcodeVideo(job: Job<TranscodeJobData>, heartbeatIntervalMs?: 
 
     throw error;
   } finally {
-    stopHeartbeat?.();
+    await stopHeartbeat();
     await fsp.rm(jobWorkspace, { recursive: true, force: true }).catch((error: unknown) => {
       console.error(`[Job ${job.id}] Cleanup failed:`, error);
     });
