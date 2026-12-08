@@ -75,15 +75,13 @@ describe("MCP server", () => {
   });
 
   it("initializes and lists its tools", async () => {
-    const initialized = z
-      .object({ protocolVersion: z.string(), serverInfo: z.object({ name: z.string() }) })
-      .parse(
-        await rpc("initialize", {
-          protocolVersion: PROTOCOL_VERSION,
-          capabilities: {},
-          clientInfo: { name: "system", version: "1" },
-        }),
-      );
+    const initialized = z.object({ protocolVersion: z.string(), serverInfo: z.object({ name: z.string() }) }).parse(
+      await rpc("initialize", {
+        protocolVersion: PROTOCOL_VERSION,
+        capabilities: {},
+        clientInfo: { name: "system", version: "1" },
+      }),
+    );
     expect(initialized.serverInfo.name).toBe("vidcastx");
 
     const { tools } = z.object({ tools: z.array(z.object({ name: z.string() })) }).parse(await rpc("tools/list", {}));

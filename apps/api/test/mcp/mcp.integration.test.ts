@@ -240,7 +240,12 @@ describe("MCP server: connecting", () => {
     const client = await connect(member.headers);
 
     const listed = await callOk(client, "list_videos", {});
-    expect(z.array(VideoShape).parse(listed.videos).map((v) => v.id)).toEqual([video.id]);
+    expect(
+      z
+        .array(VideoShape)
+        .parse(listed.videos)
+        .map((v) => v.id),
+    ).toEqual([video.id]);
   });
 });
 
@@ -278,21 +283,46 @@ describe("MCP tools", () => {
 
     const all = await callOk(client, "list_videos", {});
     expect(all.total).toBe(3);
-    expect(z.array(VideoShape).parse(all.videos).map((v) => v.id)).toEqual([draft.id, middle.id, oldest.id]);
+    expect(
+      z
+        .array(VideoShape)
+        .parse(all.videos)
+        .map((v) => v.id),
+    ).toEqual([draft.id, middle.id, oldest.id]);
     expectNoInternalFields(all, orgId);
 
     const ready = await callOk(client, "list_videos", { status: "ready" });
-    expect(z.array(VideoShape).parse(ready.videos).map((v) => v.id)).toEqual([middle.id, oldest.id]);
+    expect(
+      z
+        .array(VideoShape)
+        .parse(ready.videos)
+        .map((v) => v.id),
+    ).toEqual([middle.id, oldest.id]);
 
     const firstPage = await callOk(client, "list_videos", { limit: 2 });
-    expect(z.array(VideoShape).parse(firstPage.videos).map((v) => v.id)).toEqual([draft.id, middle.id]);
+    expect(
+      z
+        .array(VideoShape)
+        .parse(firstPage.videos)
+        .map((v) => v.id),
+    ).toEqual([draft.id, middle.id]);
     const cursor = z.string().parse(firstPage.nextCursor);
     const secondPage = await callOk(client, "list_videos", { limit: 2, cursor });
-    expect(z.array(VideoShape).parse(secondPage.videos).map((v) => v.id)).toEqual([oldest.id]);
+    expect(
+      z
+        .array(VideoShape)
+        .parse(secondPage.videos)
+        .map((v) => v.id),
+    ).toEqual([oldest.id]);
     expect(secondPage.nextCursor).toBeNull();
 
     const before = await callOk(client, "list_videos", { createdBefore: "2026-01-02T00:00:00Z" });
-    expect(z.array(VideoShape).parse(before.videos).map((v) => v.id)).toEqual([oldest.id]);
+    expect(
+      z
+        .array(VideoShape)
+        .parse(before.videos)
+        .map((v) => v.id),
+    ).toEqual([oldest.id]);
 
     expect(await callError(client, "list_videos", { cursor: "not-a-cursor" })).toContain("Invalid cursor");
   });
@@ -473,9 +503,7 @@ describe("MCP tools", () => {
     expect(VideoShape.parse(titleOnly)).toEqual(expect.objectContaining({ title: "Newer", visibility: "public" }));
 
     expect(await callError(client, "update_video", { videoId: video.id })).toContain("at least one");
-    expect(await callError(client, "update_video", { videoId: foreign.id, title: "Hijacked" })).toBe(
-      "Video not found",
-    );
+    expect(await callError(client, "update_video", { videoId: foreign.id, title: "Hijacked" })).toBe("Video not found");
     const [theirs] = await db.select({ title: videos.title }).from(videos).where(eq(videos.id, foreign.id));
     expect(theirs?.title).toBe("Theirs");
   });

@@ -20,16 +20,16 @@ Requests without valid credentials get `401` with a `WWW-Authenticate: Bearer` c
 
 ## Tools
 
-| Tool                    | Arguments                                                                                                  | Returns                                                                                       |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `search_videos`         | `query`, `limit` (1 to 50, default 10)                                                                     | Matching moments: video, title, `startSeconds`, `endSeconds` and the matching transcript text |
-| `list_videos`           | `status`, `folderId`, `externalId`, `createdAfter`, `createdBefore`, `limit` (1 to 100, default 20), `cursor` | A page of videos, newest first, with `total` and `nextCursor`                              |
-| `get_video`             | `videoId`                                                                                                  | The video's details, as `GET /api/v1/videos/{id}` returns them                                |
-| `get_transcript`        | `videoId`, `from`, `to` (seconds, both optional)                                                           | The transcript text and its timed segments, or only those spoken between `from` and `to`      |
-| `get_insights`          | `videoId`                                                                                                  | AI status, summary with key points, topics and chapters                                       |
-| `get_watch_link`        | `videoId`, `atSeconds` (default 0)                                                                         | A watch page URL that starts at that second                                                   |
-| `create_video_from_url` | `url`, `title`                                                                                             | The new video, a draft until the file is fetched                                              |
-| `update_video`          | `videoId`, `title`, `description`, `visibility`                                                            | The updated video                                                                             |
+| Tool                    | Arguments                                                                                                     | Returns                                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `search_videos`         | `query`, `limit` (1 to 50, default 10)                                                                        | Matching moments: video, title, `startSeconds`, `endSeconds` and the matching transcript text |
+| `list_videos`           | `status`, `folderId`, `externalId`, `createdAfter`, `createdBefore`, `limit` (1 to 100, default 20), `cursor` | A page of videos, newest first, with `total` and `nextCursor`                                 |
+| `get_video`             | `videoId`                                                                                                     | The video's details, as `GET /api/v1/videos/{id}` returns them                                |
+| `get_transcript`        | `videoId`, `from`, `to` (seconds, both optional)                                                              | The transcript text and its timed segments, or only those spoken between `from` and `to`      |
+| `get_insights`          | `videoId`                                                                                                     | AI status, summary with key points, topics and chapters                                       |
+| `get_watch_link`        | `videoId`, `atSeconds` (default 0)                                                                            | A watch page URL that starts at that second                                                   |
+| `create_video_from_url` | `url`, `title`                                                                                                | The new video, a draft until the file is fetched                                              |
+| `update_video`          | `videoId`, `title`, `description`, `visibility`                                                               | The updated video                                                                             |
 
 Nothing is destructive: the server cannot move videos to the trash or delete them.
 

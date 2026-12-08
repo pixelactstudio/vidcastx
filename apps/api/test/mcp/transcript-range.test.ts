@@ -13,10 +13,7 @@ describe("segmentsInRange", () => {
   });
 
   it("keeps segments that overlap the range, even partly", () => {
-    expect(segmentsInRange(segments, { from: 5, to: 10 }).map((s) => s.text)).toEqual([
-      "Orange penguins.",
-      "Goodbye.",
-    ]);
+    expect(segmentsInRange(segments, { from: 5, to: 10 }).map((s) => s.text)).toEqual(["Orange penguins.", "Goodbye."]);
   });
 
   it("leaves out a segment that ends where the range starts", () => {

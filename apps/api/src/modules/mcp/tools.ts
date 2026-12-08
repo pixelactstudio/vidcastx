@@ -117,7 +117,11 @@ const listVideos = defineTool({
     "List the organization's videos, newest first (trash excluded), with optional filters. Pass the previous result's `nextCursor` as `cursor` for the next page; it is null on the last page.",
   input: z.object({
     status: z.enum(videoStatusEnum.enumValues).optional().describe("Only videos in this processing state"),
-    folderId: z.string().regex(/^fld_/, "A folder ID starts with fld_").optional().describe("Only videos in this folder"),
+    folderId: z
+      .string()
+      .regex(/^fld_/, "A folder ID starts with fld_")
+      .optional()
+      .describe("Only videos in this folder"),
     externalId: z.string().min(1).max(128).optional().describe("Only videos with this external ID (your own ID)"),
     createdAfter: Timestamp.optional().describe("Only videos created strictly after this time (ISO 8601)"),
     createdBefore: Timestamp.optional().describe("Only videos created strictly before this time (ISO 8601)"),
