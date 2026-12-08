@@ -3,6 +3,7 @@ import { setAiConfig } from "@server/ai/config";
 import { processVideoAi } from "@server/ai/pipeline";
 import { setVideoAiEnqueuer } from "@server/ai/schedule";
 import { createAiWorker } from "@server/ai/worker";
+import { app } from "@server/app";
 import { env } from "@server/env";
 import { tokenRateLimiter } from "@server/modules/internal/rate-limiter";
 import { setWebhookEnqueuer } from "@server/webhooks/emit";
@@ -205,6 +206,28 @@ describe("with AI configured", () => {
     expect(meta.data?.captions?.[0]?.language).toBe("en");
 
     expect(await deliveredEvents(session.orgId)).toEqual(["video.ai.ready"]);
+  });
+
+  it("shows the new captions and chapters on the watch page right after the run", async () => {
+    const session = await createSession();
+    const video = await transcodedVideo(session);
+    const metadata = async () => {
+      const res = await app.handle(new Request(`http://localhost:4001/api/v1/playback/${video.playbackId}`));
+      const body: unknown = await res.json();
+      return body;
+    };
+    expect(await metadata()).toMatchObject({ chapters: [], captions: [] });
+
+    expect(await processVideoAi(video.id)).toEqual({ status: "completed" });
+
+    expect(await metadata()).toMatchObject({
+      chapters: [
+        { start: 0, title: "Welcome" },
+        { start: 30, title: "Cameras and lenses" },
+        { start: 60, title: "Lighting" },
+      ],
+      captions: [{ language: "en", label: "English" }],
+    });
   });
 
   it("keeps each organization's search to its own library and leaves out the trash", async () => {

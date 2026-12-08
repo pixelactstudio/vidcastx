@@ -1,4 +1,5 @@
 import { objectStorage } from "@server/lib/object-storage";
+import { invalidatePlayable } from "@server/modules/v1/playback/cache";
 import { emitVideoEvent } from "@server/modules/v1/videos/events";
 
 import { eq, sql } from "@vidcastx/database";
@@ -113,6 +114,8 @@ async function runTranscribe(video: Video, provider: TranscriptionProvider): Pro
       .returning({ id: assets.id });
     return asset?.id ?? null;
   });
+  // The watch page and the master playlist offer the new caption track.
+  await invalidatePlayable(video.playbackId);
 
   // A re-run in another language leaves the old file behind; remove it.
   if (previousCaptions && previousCaptions !== captionsKey) await objectStorage().deleteObject(previousCaptions);
@@ -153,6 +156,8 @@ async function runInsights(video: Video, transcript: StoredTranscript, provider:
       tokensUsed,
     });
   });
+  // The watch page shows the new chapters.
+  await invalidatePlayable(video.playbackId);
   return { tokensUsed };
 }
 

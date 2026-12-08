@@ -6,6 +6,7 @@ import { db } from "@vidcastx/database/client";
 import { videos } from "@vidcastx/database/schema/video-schema";
 import { redis } from "@vidcastx/redis";
 
+import { cachedPlayable, cachedPlaylist } from "./cache";
 import {
   addSubtitleRendition,
   isRenditionPlaylistName,
@@ -39,6 +40,8 @@ export interface Playable {
   playbackId: string;
   policy: PlaybackPolicy;
   storageKeys: Map<AssetType, string>;
+  /** Changes whenever the transcoder writes the playlists again; null without playlists. */
+  playlistVersion: string | null;
   title: string;
   description: string | null;
   duration: number | null;
@@ -86,8 +89,8 @@ export type PlaybackAccess =
   | { ok: true; playable: Playable; token: string | undefined }
   | { ok: false; code: 401 | 403 | 404; error: string };
 
-/** A ready, non-trashed video for this playback ID, with its asset keys. */
-async function findPlayable(playbackId: string): Promise<Playable | null> {
+/** A ready, non-trashed video for this playback ID, with its asset keys, from the database. */
+async function loadPlayable(playbackId: string): Promise<Playable | null> {
   const video = await db.query.videos.findFirst({
     columns: {
       playbackId: true,
@@ -101,7 +104,7 @@ async function findPlayable(playbackId: string): Promise<Playable | null> {
     },
     where: and(eq(videos.playbackId, playbackId), eq(videos.status, "ready"), isNull(videos.deletedAt)),
     with: {
-      assets: { columns: { type: true, storageKey: true, language: true, label: true } },
+      assets: { columns: { type: true, storageKey: true, language: true, label: true, updatedAt: true } },
       chapters: {
         columns: { timestamp: true, title: true },
         where: (chapter) => isNull(chapter.deletedAt),
@@ -111,10 +114,13 @@ async function findPlayable(playbackId: string): Promise<Playable | null> {
   });
   if (!video) return null;
   const captions = video.assets.find((a) => a.type === "captions");
+  const playlist = video.assets.find((a) => a.type === "hls_playlist");
   return {
     playbackId: video.playbackId,
     policy: video.playbackPolicy,
     storageKeys: new Map(video.assets.map((a) => [a.type, a.storageKey])),
+    // The transcoder's report upserts the playlist asset, which moves `updatedAt`.
+    playlistVersion: playlist ? String(playlist.updatedAt.getTime()) : null,
     title: video.title,
     description: video.description,
     duration: video.duration,
@@ -124,6 +130,18 @@ async function findPlayable(playbackId: string): Promise<Playable | null> {
     captions: captions ? { language: captions.language ?? "en", label: captions.label ?? "Captions" } : null,
     chapters: video.chapters.map((c) => ({ start: c.timestamp, title: c.title })),
   };
+}
+
+/** `loadPlayable`, cached in Redis for a short while (see `cache.ts`). */
+function findPlayable(playbackId: string): Promise<Playable | null> {
+  return cachedPlayable(playbackId, loadPlayable);
+}
+
+/** A playlist file of `playable`, cached by key and playlist version. */
+function readPlaylist(playable: Playable, key: string): Promise<string | null> {
+  const version = playable.playlistVersion;
+  if (version === null) return objectStorage().readText(key);
+  return cachedPlaylist(key, version, async (k) => objectStorage().readText(k));
 }
 
 function viewKey(playbackId: string, viewerId: string): string {
@@ -177,7 +195,7 @@ export const PlaybackService = {
   async masterPlaylist(playable: Playable, token: string | undefined): Promise<string | null> {
     const masterKey = playable.storageKeys.get("hls_playlist");
     if (!masterKey) return null;
-    const master = await objectStorage().readText(masterKey);
+    const master = await readPlaylist(playable, masterKey);
     if (master === null) return null;
 
     const base = playbackBaseUrl(playable.playbackId);
@@ -214,7 +232,7 @@ export const PlaybackService = {
     const masterKey = playable.storageKeys.get("hls_playlist");
     if (!masterKey || !isRenditionPlaylistName(name)) return null;
     const dir = directoryOf(masterKey);
-    const playlist = await objectStorage().readText(`${dir}/${name}`);
+    const playlist = await readPlaylist(playable, `${dir}/${name}`);
     if (playlist === null) return null;
 
     const signed = new Map<string, string>();
