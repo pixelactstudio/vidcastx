@@ -38,7 +38,7 @@ const VIDEO_BYTES = Buffer.alloc(4 * CHUNK, 7);
  */
 type Route = (request: IncomingMessage, response: ServerResponse) => void;
 
-const routes: Record<string, Route> = {
+const routeTable: Record<string, Route> = {
   "/video.mp4": (_request, response) => {
     response.writeHead(200, { "content-type": "video/mp4", "content-length": String(VIDEO_BYTES.length) });
     response.end(VIDEO_BYTES);
@@ -91,6 +91,8 @@ const routes: Record<string, Route> = {
     response.write(VIDEO_BYTES.subarray(0, CHUNK));
   },
 };
+// A Map, so a request path can only reach a route above, never an Object.prototype member.
+const routes = new Map(Object.entries(routeTable));
 
 let server: Server;
 let origin = "";
@@ -100,7 +102,7 @@ beforeAll(async () => {
   server = createServer((request, response) => {
     const path = request.url ?? "/";
     requested.push(path);
-    const route = routes[path];
+    const route = routes.get(path);
     if (route) {
       route(request, response);
       return;
@@ -115,7 +117,11 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   server.closeAllConnections();
-  await new Promise<void>((resolve) => server.close(() => resolve()));
+  await new Promise<void>((resolve) => {
+    server.close(() => {
+      resolve();
+    });
+  });
 });
 
 /** Fetches the routes queue, captured instead of BullMQ so each test drives `ingestVideo`. */
