@@ -21,6 +21,7 @@ export const urls = {
   storage: `http://localhost:${String(env.SYSTEM_MINIO_PORT)}`,
   mailpit: `http://127.0.0.1:${String(env.SYSTEM_MAILPIT_PORT)}`,
   fakes: `http://127.0.0.1:${String(env.SYSTEM_FAKES_PORT)}`,
+  cdn: `http://localhost:${String(env.SYSTEM_CDN_PORT)}`,
 } as const;
 
 /** The webhook receiver as the API container sees it. */
