@@ -1,4 +1,20 @@
 import type { ObjectStorage, UploadedPart } from "@server/lib/object-storage";
+import type { ObjectInfo, ObjectStreamResult } from "@vidcastx/storage";
+
+const FAKE_ETAG = '"fake-etag"';
+const FAKE_LAST_MODIFIED = new Date("2026-01-01T00:00:00Z");
+
+/** First and last byte of a single `Range` value over `size` bytes, or null when it starts past the end. */
+function byteRange(range: string, size: number): { first: number; last: number } | null {
+  const [start = "", end = ""] = range.replace("bytes=", "").split("-");
+  if (start === "") {
+    const suffix = Math.min(Number(end), size);
+    return { first: size - suffix, last: size - 1 };
+  }
+  const first = Number(start);
+  if (first >= size) return null;
+  return { first, last: end === "" ? size - 1 : Math.min(Number(end), size - 1) };
+}
 
 /**
  * In-memory stand-in for S3. Keeps a set of existing keys so routes that
@@ -41,6 +57,40 @@ export class FakeObjectStorage implements ObjectStorage {
 
   readBytes(key: string): Promise<Uint8Array | null> {
     return Promise.resolve(this.bytes.get(key) ?? null);
+  }
+
+  /** The stored body of `key` as bytes (text bodies encoded as UTF-8), or undefined. */
+  private body(key: string): Uint8Array | undefined {
+    const text = this.texts.get(key);
+    return text === undefined ? this.bytes.get(key) : new TextEncoder().encode(text);
+  }
+
+  /** Every key read with `readStream`, with the range asked for: what the CDN origin fetched. */
+  readonly streamed: { key: string; range: string | undefined }[] = [];
+
+  readStream(key: string, range?: string): Promise<ObjectStreamResult> {
+    this.streamed.push({ key, range });
+    const body = this.body(key);
+    if (body === undefined) return Promise.resolve({ kind: "missing" });
+    const info = { size: body.length, contentType: this.contentTypes.get(key), etag: FAKE_ETAG, lastModified: FAKE_LAST_MODIFIED };
+    const span = range === undefined ? { first: 0, last: body.length - 1 } : byteRange(range, body.length);
+    if (span === null) return Promise.resolve({ kind: "unsatisfiable", size: body.length });
+    const slice = body.slice(span.first, span.last + 1);
+    return Promise.resolve({
+      kind: "found",
+      object: {
+        ...info,
+        body: new Blob([slice]).stream(),
+        contentLength: slice.length,
+        contentRange: range === undefined ? null : `bytes ${String(span.first)}-${String(span.last)}/${String(body.length)}`,
+      },
+    });
+  }
+
+  stat(key: string): Promise<ObjectInfo | null> {
+    const body = this.body(key);
+    if (body === undefined) return Promise.resolve(null);
+    return Promise.resolve({ size: body.length, contentType: this.contentTypes.get(key), etag: FAKE_ETAG, lastModified: FAKE_LAST_MODIFIED });
   }
 
   writeObject(key: string, body: string | Uint8Array, contentType: string): Promise<void> {

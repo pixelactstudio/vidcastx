@@ -1,3 +1,4 @@
+import type { ObjectInfo, ObjectStreamResult } from "@vidcastx/storage";
 import {
   abortMultipartUpload,
   completeMultipartUpload,
@@ -5,7 +6,9 @@ import {
   deleteFolder,
   getDownloadUrl,
   getObjectBytes,
+  getObjectStream,
   getObjectText,
+  headObject,
   initMultipartUpload,
   listParts,
   objectExists,
@@ -31,6 +34,13 @@ export interface ObjectStorage {
   readText: (key: string) => Promise<string | null>;
   /** An object's bytes (speech tracks), or `null` when it does not exist. */
   readBytes: (key: string) => Promise<Uint8Array | null>;
+  /**
+   * Stream an object, or one byte range of it (`range` is an HTTP `Range` value with a single
+   * range), without holding it in memory: video segments served as a CDN's origin.
+   */
+  readStream: (key: string, range?: string) => Promise<ObjectStreamResult>;
+  /** Size, type and validators of an object (HEAD), or `null` when it does not exist. */
+  stat: (key: string) => Promise<ObjectInfo | null>;
   /** Store a small object (captions). */
   writeObject: (key: string, body: string | Uint8Array, contentType: string) => Promise<void>;
   initMultipartUpload: (key: string, contentType: string) => Promise<string>;
@@ -52,6 +62,8 @@ export const s3ObjectStorage: ObjectStorage = {
   signedGetUrl: getDownloadUrl,
   readText: getObjectText,
   readBytes: getObjectBytes,
+  readStream: getObjectStream,
+  stat: headObject,
   writeObject: putObject,
   initMultipartUpload,
   signMultipartPart,

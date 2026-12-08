@@ -3,7 +3,9 @@ import { resolveClientIp } from "@server/modules/internal/client-ip";
 import { operation } from "@server/openapi/operation";
 import { Elysia, t } from "elysia";
 
-import type { Playable } from "./service";
+import type { ObjectInfo } from "@vidcastx/storage";
+
+import type { Playable, ServableSegment } from "./service";
 import { viewRateLimiter } from "./rate-limit";
 import { PlaybackService } from "./service";
 
@@ -13,6 +15,19 @@ const PlaybackParams = t.Object({ playbackId: t.String({ pattern: "^pb_[A-Za-z0-
 const RenditionParams = t.Object({ playbackId: t.String({ pattern: "^pb_[A-Za-z0-9]+$" }), rendition: t.String() });
 const CaptionFileParams = t.Object({ playbackId: t.String({ pattern: "^pb_[A-Za-z0-9]+$" }), file: t.String() });
 const PlaybackQuery = t.Object({ token: t.Optional(t.String()) });
+// access: `public` or `signed`; version: the playlist version; file: e.g. `0_segment000.ts`.
+const SegmentParams = t.Object({
+  playbackId: t.String({ pattern: "^pb_[A-Za-z0-9]+$" }),
+  access: t.String(),
+  version: t.String(),
+  file: t.String(),
+});
+// `token` is the playback token, or Bunny's token (with `expires` and `token_path`) in Bunny mode.
+const SegmentQuery = t.Object({
+  token: t.Optional(t.String()),
+  expires: t.Optional(t.String()),
+  token_path: t.Optional(t.String()),
+});
 const ErrorResponse = t.Object({ error: t.String() });
 
 // The player makes this up once and keeps it (e.g. in localStorage).
@@ -41,24 +56,90 @@ const PlaybackMetadataResponse = t.Object({
   captions: t.Optional(t.Array(t.Object({ language: t.String(), label: t.String(), url: t.String() }))),
 });
 
-type Headers = Record<string, string | number>;
+type HeaderMap = Record<string, string | number>;
 
 /**
  * Cache rules: anything for a `signed` video is never stored (it is only
  * valid as long as the token). Public masters hold no secrets and may be
  * shared-cached briefly; responses carrying presigned URLs stay private.
  */
-function cacheControl(playable: Playable, kind: "master" | "presigned"): string {
+function cacheControl(playable: Playable, kind: "shared" | "presigned"): string {
   if (playable.policy === "signed") return "private, no-store";
-  return kind === "master" ? "public, max-age=60" : "private, max-age=60";
+  return kind === "shared" ? "public, max-age=60" : "private, max-age=60";
 }
+
+/** One byte range (`bytes=0-99`, `bytes=100-`, `bytes=-100`); anything else is ignored (whole file). */
+const SINGLE_RANGE = /^bytes=(\d+-\d*|-\d+)$/;
+
+/** Headers every segment response carries; the body-specific ones are added by the caller. */
+function segmentHeaders(segment: ServableSegment, info: ObjectInfo): Headers {
+  const headers = new Headers({
+    "content-type": segment.contentType,
+    "cache-control": segment.cacheControl,
+    "accept-ranges": "bytes",
+    "access-control-allow-origin": "*",
+  });
+  if (segment.cdnCacheControl) headers.set("cdn-cache-control", segment.cdnCacheControl);
+  if (info.etag) headers.set("etag", info.etag);
+  if (info.lastModified) headers.set("last-modified", info.lastModified.toUTCString());
+  return headers;
+}
+
+function segmentRequest(
+  params: { playbackId: string; access: string; version: string; file: string },
+  query: { token?: string | undefined; expires?: string | undefined; token_path?: string | undefined },
+) {
+  return {
+    ...params,
+    credentials: { token: query.token, expires: query.expires, tokenPath: query.token_path },
+  };
+}
+
+function errorResponse(code: number, error: string): Response {
+  return Response.json({ error }, { status: code, headers: { "access-control-allow-origin": "*" } });
+}
+
+/** Streams a segment from storage: 200, 206 for a range, 416 for a range past the end. */
+async function serveSegment(segment: ServableSegment, rangeHeader: string | null): Promise<Response> {
+  const range = rangeHeader && SINGLE_RANGE.test(rangeHeader) ? rangeHeader : undefined;
+  const result = await PlaybackService.readSegment(segment, range);
+  if (result.kind === "missing") return errorResponse(404, "Segment not found");
+  if (result.kind === "unsatisfiable") {
+    return new Response(null, {
+      status: 416,
+      headers: { "content-range": `bytes */${String(result.size)}`, "access-control-allow-origin": "*" },
+    });
+  }
+  const { object } = result;
+  const headers = segmentHeaders(segment, object);
+  headers.set("content-length", String(object.contentLength));
+  if (object.contentRange) headers.set("content-range", object.contentRange);
+  return new Response(object.body, { status: object.contentRange ? 206 : 200, headers });
+}
+
+async function segmentHead(segment: ServableSegment): Promise<Response> {
+  const info = await PlaybackService.statSegment(segment);
+  if (!info) return errorResponse(404, "Segment not found");
+  const headers = segmentHeaders(segment, info);
+  headers.set("content-length", String(info.size));
+  return new Response(null, { status: 200, headers });
+}
+
+const SEGMENT_RESPONSES = {
+  200: { description: "The segment's bytes" },
+  206: { description: "One byte range of the segment" },
+  401: { description: "Signed video and no token" },
+  403: { description: "Invalid or expired token" },
+  404: { description: "CDN delivery off, unknown video, outdated version or not a segment file" },
+  416: { description: "The range starts past the end of the segment" },
+};
 
 /**
  * Players on any site may load playback, so these routes answer with
  * `Access-Control-Allow-Origin: *` (and therefore never with credentials),
  * overriding the app-wide CORS policy.
  */
-function allowAnyOrigin(headers: Headers): void {
+function allowAnyOrigin(headers: HeaderMap): void {
   headers["access-control-allow-origin"] = "*";
   delete headers["access-control-allow-credentials"];
   delete headers.vary;
@@ -157,7 +238,7 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
       const body = await PlaybackService.masterPlaylist(access.playable, access.token);
       if (body === null) return status(404, { error: "Playback not found" });
       set.headers["content-type"] = HLS_CONTENT_TYPE;
-      set.headers["cache-control"] = cacheControl(access.playable, "master");
+      set.headers["cache-control"] = cacheControl(access.playable, "shared");
       return body;
     },
     {
@@ -272,21 +353,55 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
     },
   )
   .get(
+    "/:playbackId/segments/:access/:version/:file",
+    async function getSegment({ params, query, request }) {
+      const access = await PlaybackService.authorizeSegment(segmentRequest(params, query));
+      if (!access.ok) return errorResponse(access.code, access.error);
+      return serveSegment(access.segment, request.headers.get("range"));
+    },
+    {
+      detail: operation("Playback", "Get a video segment (CDN origin)", {
+        auth: "public",
+        description:
+          "With `PLAYBACK_DELIVERY=cdn`, rendition playlists point at these URLs on the CDN, and the CDN fetches them here: public segments are cached for a year (`immutable`), signed ones only behind the edge's token check (`?token=`, or Bunny's `token`, `expires` and `token_path`). Supports `Range` and `HEAD`.",
+        responses: SEGMENT_RESPONSES,
+      }),
+      params: SegmentParams,
+      query: SegmentQuery,
+    },
+  )
+  .head(
+    "/:playbackId/segments/:access/:version/:file",
+    async function headSegment({ params, query }) {
+      const access = await PlaybackService.authorizeSegment(segmentRequest(params, query));
+      if (!access.ok) return errorResponse(access.code, access.error);
+      return segmentHead(access.segment);
+    },
+    {
+      // The GET's twin for CDNs that check a file before fetching it; documented with the GET.
+      detail: { hide: true },
+      params: SegmentParams,
+      query: SegmentQuery,
+    },
+  )
+  .get(
     "/:playbackId/:rendition",
     async function getRenditionPlaylist({ params, query, set, status }) {
       const access = await PlaybackService.authorize(params.playbackId, query.token);
       if (!access.ok) return status(access.code, { error: access.error });
 
-      const body = await PlaybackService.renditionPlaylist(access.playable, params.rendition);
+      const body = await PlaybackService.renditionPlaylist(access.playable, params.rendition, access.grant);
       if (body === null) return status(404, { error: "Rendition not found" });
       set.headers["content-type"] = HLS_CONTENT_TYPE;
-      set.headers["cache-control"] = cacheControl(access.playable, "presigned");
+      const shareable = PlaybackService.hasShareablePlaylists(access.playable);
+      set.headers["cache-control"] = cacheControl(access.playable, shareable ? "shared" : "presigned");
       return body;
     },
     {
       detail: operation("Playback", "Get a rendition playlist", {
         auth: "public",
-        description: "A variant playlist whose segment URLs are presigned for two hours.",
+        description:
+          "A variant playlist. Segment URLs are presigned for two hours, or point at the CDN when `PLAYBACK_DELIVERY=cdn`.",
       }),
       params: RenditionParams,
       query: PlaybackQuery,

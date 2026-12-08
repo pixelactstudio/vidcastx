@@ -4929,13 +4929,103 @@
         "operationId": "getApiV1PlaybackByPlaybackIdCaptionsByFile"
       }
     },
+    "/api/v1/playback/{playbackId}/segments/{access}/{version}/{file}": {
+      "get": {
+        "tags": [
+          "Playback"
+        ],
+        "summary": "Get a video segment (CDN origin)",
+        "description": "With `PLAYBACK_DELIVERY=cdn`, rendition playlists point at these URLs on the CDN, and the CDN fetches them here: public segments are cached for a year (`immutable`), signed ones only behind the edge's token check (`?token=`, or Bunny's `token`, `expires` and `token_path`). Supports `Range` and `HEAD`.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The segment's bytes"
+          },
+          "206": {
+            "description": "One byte range of the segment"
+          },
+          "401": {
+            "description": "Signed video and no token"
+          },
+          "403": {
+            "description": "Invalid or expired token"
+          },
+          "404": {
+            "description": "CDN delivery off, unknown video, outdated version or not a segment file"
+          },
+          "416": {
+            "description": "The range starts past the end of the segment"
+          }
+        },
+        "parameters": [
+          {
+            "name": "playbackId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^pb_[A-Za-z0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "access",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "file",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "expires",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token_path",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "operationId": "getApiV1PlaybackByPlaybackIdSegmentsByAccessByVersionByFile"
+      }
+    },
     "/api/v1/playback/{playbackId}/{rendition}": {
       "get": {
         "tags": [
           "Playback"
         ],
         "summary": "Get a rendition playlist",
-        "description": "A variant playlist whose segment URLs are presigned for two hours.",
+        "description": "A variant playlist. Segment URLs are presigned for two hours, or point at the CDN when `PLAYBACK_DELIVERY=cdn`.",
         "security": [],
         "parameters": [
           {

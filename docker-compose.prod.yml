@@ -125,6 +125,11 @@ services:
       PLAYBACK_SIGNING_SECRET: ${PLAYBACK_SIGNING_SECRET:?set PLAYBACK_SIGNING_SECRET}
       TRANSCODER_SECRET: ${TRANSCODER_SECRET:?set TRANSCODER_SECRET}
       TRUST_PROXY: ${TRUST_PROXY:-false}
+      # Segment delivery: presigned (default) or cdn, with this API as the CDN's origin
+      PLAYBACK_DELIVERY: ${PLAYBACK_DELIVERY:-presigned}
+      PLAYBACK_CDN_URL: ${PLAYBACK_CDN_URL:-}
+      PLAYBACK_CDN_EDGE_AUTH: ${PLAYBACK_CDN_EDGE_AUTH:-none}
+      PLAYBACK_CDN_BUNNY_TOKEN_KEY: ${PLAYBACK_CDN_BUNNY_TOKEN_KEY:-}
       WEBHOOKS_ALLOW_PRIVATE_URLS: ${WEBHOOKS_ALLOW_PRIVATE_URLS:-false}
       # Stuck-job reaper: re-queue a video idle this long, at most this many times, then fail it
       STALE_JOB_TIMEOUT_MINUTES: ${STALE_JOB_TIMEOUT_MINUTES:-180}
