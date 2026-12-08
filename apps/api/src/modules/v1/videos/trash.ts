@@ -5,6 +5,7 @@ import { db } from "@vidcastx/database/client";
 import { videos } from "@vidcastx/database/schema/video-schema";
 
 import { emitVideoDeleted } from "./events";
+import { storyboardPrefix } from "./service";
 
 /** How long a trashed video is kept before the purge job removes it. */
 export const TRASH_RETENTION_DAYS = 30;
@@ -18,12 +19,16 @@ export function trashCutoff(now: Date): Date {
 }
 
 /**
- * Prefixes owned by one video: every HLS rendition the transcoder wrote,
- * and every caption file the AI pipeline wrote (including ones from earlier
- * runs that no asset row points at any more).
+ * Prefixes owned by one video: every HLS rendition and storyboard sheet the
+ * transcoder wrote, and every caption file the AI pipeline wrote (including
+ * ones from earlier runs that no asset row points at any more).
  */
 function videoPrefixes(video: Pick<DeletableVideo, "id" | "orgId">): string[] {
-  return [`processed/${video.orgId}/${video.id}/`, `captions/${video.orgId}/${video.id}/`];
+  return [
+    `processed/${video.orgId}/${video.id}/`,
+    `captions/${video.orgId}/${video.id}/`,
+    storyboardPrefix(video.orgId, video.id),
+  ];
 }
 
 /**

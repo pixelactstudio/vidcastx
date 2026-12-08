@@ -14,6 +14,7 @@ import {
   rewritePlaylistUris,
   subtitleMediaPlaylist,
 } from "./playlist";
+import { rewriteStoryboardSheets, storyboardSheetUris } from "./storyboard";
 import { verifyPlaybackToken } from "./token";
 import {
   captionsUrl,
@@ -21,6 +22,7 @@ import {
   playbackBaseUrl,
   posterUrl,
   previewUrl,
+  storyboardUrl,
   subtitlePlaylistUrl,
   tokenQuery,
 } from "./urls";
@@ -77,6 +79,7 @@ export interface PlaybackMetadata {
   posterUrl: string | null;
   previewUrl: string | null;
   playbackUrl: string | null;
+  storyboardUrl: string | null;
   createdAt: Date;
   chapters: PlaybackChapter[];
   captions: PlaybackCaption[];
@@ -165,6 +168,7 @@ export const PlaybackService = {
       posterUrl: storageKeys.has("thumbnail") ? posterUrl(playbackId, token) : null,
       previewUrl: storageKeys.has("preview_gif") ? previewUrl(playbackId, token) : null,
       playbackUrl: storageKeys.has("hls_playlist") ? masterPlaylistUrl(playbackId, token) : null,
+      storyboardUrl: storageKeys.has("storyboard") ? storyboardUrl(playbackId, token) : null,
       createdAt: playable.createdAt,
       chapters: playable.chapters,
       captions: playable.captions
@@ -225,6 +229,29 @@ export const PlaybackService = {
       }),
     );
     return rewritePlaylistUris(playlist, (uri) => signed.get(uri) ?? null);
+  },
+
+  /**
+   * The storyboard WebVTT with every sprite sheet presigned for
+   * `SEGMENT_URL_TTL_SECONDS` (a player keeps it for the whole session).
+   * Null when the video has no storyboard. Only sheets next to the VTT are
+   * signed; anything else is left as written.
+   */
+  async storyboard(playable: Playable): Promise<string | null> {
+    const key = playable.storageKeys.get("storyboard");
+    if (!key) return null;
+    const vtt = await objectStorage().readText(key);
+    if (vtt === null) return null;
+
+    const dir = directoryOf(key);
+    const signed = new Map<string, string>();
+    await Promise.all(
+      storyboardSheetUris(vtt).map(async (uri) => {
+        const sheetKey = resolvePlaylistKey(dir, uri);
+        if (sheetKey) signed.set(uri, await objectStorage().signedGetUrl(sheetKey, SEGMENT_URL_TTL_SECONDS));
+      }),
+    );
+    return rewriteStoryboardSheets(vtt, (uri) => signed.get(uri) ?? null);
   },
 
   /** Presigned URL of a still/preview asset, or null when the video has none. */
