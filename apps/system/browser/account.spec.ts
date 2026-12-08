@@ -26,8 +26,11 @@ test("a visitor signs up, creates an organization, then signs out and back in", 
 
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/library/);
+  // Every test signs in from one IP, so Better-Auth may answer 429 here: submit again, as a person would.
+  await expect(async () => {
+    if (page.url().includes("/sign-in")) await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page).toHaveURL(/\/library/, { timeout: 5000 });
+  }).toPass({ timeout: 90_000, intervals: [2000, 5000, 10_000] });
   await expect(page.getByText(organization).first()).toBeVisible();
 });
 
