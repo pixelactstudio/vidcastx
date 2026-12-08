@@ -62,6 +62,14 @@ The web app serves two public pages for every playback ID:
 
 Both accept `?t=` to start part way in (seconds) and `?token=` for a `signed` video. The video page of the dashboard builds these links for you.
 
+## Link cards
+
+A `public` video's watch link unfurls as a rich card when pasted into chat apps and social networks. The watch page carries Open Graph tags (`og:title`, `og:description`, `og:image` with the poster, `og:video` with the embed page), a Twitter `player` card, and a discovery link to the oEmbed endpoint. Every URL in them is absolute, built from `VITE_APP_URL`.
+
+`GET /oembed?url={watchUrl}&format=json` returns the oEmbed description of a watch or embed link: type `video`, the `<iframe>` HTML of the embed page, `title`, `thumbnail_url`, `width`, `height` and `provider_name`. `maxwidth` and `maxheight` scale the size down and keep the aspect ratio. Unknown links and `signed` videos answer `404`, and `format` other than `json` answers `501`.
+
+Apps like Discord play a video inline only from a direct MP4 file. They still show the card, with the poster and title, but not the player.
+
 ## Counting views
 
 A player reports a view once when playback starts: `POST /api/v1/playback/{playbackId}/views` with a `viewerId`, a random ID (8 to 64 characters of `A-Z a-z 0-9 _ -`) that the player generates and keeps. The same `viewerId` counts **once per video per 30 minutes**, and the endpoint accepts 30 reports per minute per client address. The watch page and the embed do this automatically. The count appears as `views` on the video.
