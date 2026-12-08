@@ -1,7 +1,7 @@
 /**
  * An upgrade: the previous release (SYSTEM_PREVIOUS_REF, else the newest tag, else origin/main) runs
  * on fresh volumes and gets a ready video; then the current build starts on the same volumes. A release
- * tag that published its images (ghcr.io) starts from those, pulled as a self-hoster would; any other
+ * tag that published its images (its compose file has VIDCASTX_REGISTRY) starts from those, pulled as a self-hoster would; any other
  * ref is built from its checkout. Its migrations must run and the video must still play.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

@@ -40,7 +40,8 @@ export async function publishedImageTag(ref: string): Promise<string | null> {
   if (!version) return null;
   try {
     await git(["rev-parse", "--verify", "--quiet", `refs/tags/${ref}`]);
-    return (await git(["show", `${ref}:docker-compose.prod.yml`])).includes("ghcr.io/") ? version : null;
+    // Releases that publish images name them with VIDCASTX_REGISTRY; older ones only build.
+    return (await git(["show", `${ref}:docker-compose.prod.yml`])).includes("VIDCASTX_REGISTRY") ? version : null;
   } catch (error) {
     if (error instanceof CommandError) {
       console.warn(`${ref} is not a release tag with a compose file to pull from: ${error.message}`);

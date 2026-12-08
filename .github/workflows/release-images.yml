@@ -395,8 +395,17 @@ jobs:
           echo "$HOME/.local/ffmpeg" >> "$GITHUB_PATH"
           "$HOME/.local/ffmpeg/ffmpeg" -hide_banner -version | head -n 1
 
-      - name: Set up the workspace
-        uses: ./.github/actions/setup
+      # Not ./.github/actions/setup: it restores caches, and this job runs a ref chosen by whoever dispatches it.
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      - name: Install the system suites' dependencies
+        run: pnpm install --frozen-lockfile --filter @vidcastx/system...
 
       # Sign-up, an upload, a real transcode, playback and webhooks, against the published images.
       - name: Run the API system suite on the published images
