@@ -46,12 +46,12 @@ Lint, format and knip run once at the repository root, configured by the root `v
 
 These scripts go through `apps/studio`, which runs `drizzle-kit` inside `packages/database` with the root `.env` loaded.
 
-| Command            | What it runs           | Notes                                          |
-| ------------------ | ---------------------- | ---------------------------------------------- |
+| Command            | What it runs           | Notes                                                   |
+| ------------------ | ---------------------- | ------------------------------------------------------- |
 | `pnpm db:generate` | `drizzle-kit generate` | CI only: generates a SQL migration from schema changes. |
-| `pnpm db:migrate`  | `drizzle-kit migrate`  | Applies pending migrations to `DATABASE_URL`.  |
-| `pnpm db:studio`   | `drizzle-kit studio`   | Opens Drizzle Studio to browse the database.   |
-| `pnpm db:push`     | `drizzle-kit push`     | Syncs the schema without a migration file.     |
+| `pnpm db:migrate`  | `drizzle-kit migrate`  | Applies pending migrations to `DATABASE_URL`.           |
+| `pnpm db:studio`   | `drizzle-kit studio`   | Opens Drizzle Studio to browse the database.            |
+| `pnpm db:push`     | `drizzle-kit push`     | Syncs the schema without a migration file.              |
 
 <Callout type="warn" title="Don't use db:push">
   `db:push` skips migration history, and environments drift apart as a result. The repository rules forbid it. Change

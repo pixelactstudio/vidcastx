@@ -28,16 +28,16 @@ pnpm worktree:setup          # Prepare a worktree created by another tool
 
 ### Run in CI (never locally)
 
-| What                   | Where in `.github/workflows/ci.yml`                                    | Script                                                              |
-| ---------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Format (Oxfmt)         | Autofix: `vp fmt . --write`, committed as `style: format`              | `pnpm format:fix`                                                   |
-| Migration generation   | Autofix: drizzle-kit generate, committed as `build(db): generate migration` | `pnpm --filter studio db:generate --name=<branch slug>`        |
-| Lockfile               | Autofix: committed as `build: update lockfile`                         | `pnpm install --lockfile-only`                                      |
-| Lint, knip, sherif     | Checks                                                                 | `pnpm lint`, `pnpm knip`, `pnpm lint:ws`                            |
-| Type check, builds     | Checks                                                                 | `pnpm check-types`, `pnpm build`                                    |
-| Migration checks       | Checks: unchanged and in order, Squawk, replay on an empty database    | `scripts/check-migrations.sh`                                       |
-| Unit, integration      | Tests (sharded), Test report (coverage floors)                         | `pnpm test:unit`, `pnpm test:integration`                           |
-| System suites          | Images, System                                                         | `pnpm test:system` (apps/system)                                    |
+| What                 | Where in `.github/workflows/ci.yml`                                         | Script                                                  |
+| -------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------- |
+| Format (Oxfmt)       | Autofix: `vp fmt . --write`, committed as `style: format`                   | `pnpm format:fix`                                       |
+| Migration generation | Autofix: drizzle-kit generate, committed as `build(db): generate migration` | `pnpm --filter studio db:generate --name=<branch slug>` |
+| Lockfile             | Autofix: committed as `build: update lockfile`                              | `pnpm install --lockfile-only`                          |
+| Lint, knip, sherif   | Checks                                                                      | `pnpm lint`, `pnpm knip`, `pnpm lint:ws`                |
+| Type check, builds   | Checks                                                                      | `pnpm check-types`, `pnpm build`                        |
+| Migration checks     | Checks: unchanged and in order, Squawk, replay on an empty database         | `scripts/check-migrations.sh`                           |
+| Unit, integration    | Tests (sharded), Test report (coverage floors)                              | `pnpm test:unit`, `pnpm test:integration`               |
+| System suites        | Images, System                                                              | `pnpm test:system` (apps/system)                        |
 
 Lint and format are configured in the root `vite.config.ts` (Vite+), knip in `knip.jsonc`, TypeScript in `tooling/typescript-config/`. Before modifying any of those, read `.claude/rules/tooling.md` — several flags are explicitly off for documented reasons (e.g. `exactOptionalPropertyTypes`, `noPropertyAccessFromIndexSignature`). `pnpm db:push` is never used.
 
