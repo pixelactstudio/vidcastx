@@ -51,13 +51,9 @@ on:
         type: boolean
         required: false
         default: true
-  # TEMPORARY: proves the workflow before it reaches the default branch. Removed before merge.
-  pull_request:
-    paths:
-      - .github/workflows/release-images.yml
 
 concurrency:
-  group: release-images-${{ inputs.version || github.event.number }}
+  group: release-images-${{ inputs.version }}
   cancel-in-progress: false
 
 permissions:
@@ -90,17 +86,10 @@ jobs:
           INPUT_REF: ${{ inputs.ref }}
           INPUT_PUBLISH: ${{ inputs.publish }}
           OWNER: ${{ github.repository_owner }}
-          PR_NUMBER: ${{ github.event.number }}
-          PR_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           version="${INPUT_VERSION#v}"
           ref="${INPUT_REF:-}"
-          if [ -z "$version" ]; then
-            # The temporary pull request trigger: a test version of this pull request.
-            version="0.0.0-pr${PR_NUMBER}"
-            ref="$PR_SHA"
-          fi
           if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
             echo "::error::'$version' is not a version (1.2.3, or 1.2.3-rc.1)"
             exit 1
@@ -109,7 +98,7 @@ jobs:
             echo "version=$version"
             echo "ref=${ref:-v$version}"
             echo "registry=ghcr.io/${OWNER,,}"
-            echo "publish=${INPUT_PUBLISH:-true}"
+            echo "publish=$INPUT_PUBLISH"
           } >> "$GITHUB_OUTPUT"
 
       - name: Check out the repository

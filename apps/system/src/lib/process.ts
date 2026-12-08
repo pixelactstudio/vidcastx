@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { env as processEnvironment } from "node:process";
 
 export interface RunOptions {
   cwd?: string;
@@ -26,7 +27,7 @@ export class CommandError extends Error {
 export async function run(command: string, args: string[], options: RunOptions = {}): Promise<string> {
   const child = spawn(command, args, {
     cwd: options.cwd,
-    env: { ...process.env, ...options.env },
+    env: { ...processEnvironment, ...options.env },
     stdio: ["ignore", options.capture ? "pipe" : "inherit", "pipe"],
   });
   let stdout = "";
