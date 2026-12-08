@@ -38,6 +38,9 @@ export function createTranscodeProcessor({ heartbeatIntervalMs }: TranscodeProce
 
 export const processTranscodeJob = createTranscodeProcessor();
 
+/** Stands in for the heartbeat's `stop` until the heartbeat has started. */
+const noHeartbeat = (): Promise<void> => Promise.resolve();
+
 /**
  * Transcode one video: download the source, render the HLS ladder, poster,
  * hover preview and speech track, upload them and report each step to the API.
@@ -50,7 +53,7 @@ async function transcodeVideo(job: Job<TranscodeJobData>, heartbeatIntervalMs?: 
   const jobWorkspace = jobWorkspacePath(os.tmpdir(), job.id);
   const inputPath = path.join(jobWorkspace, "source-video.mp4");
   const outputDir = path.join(jobWorkspace, "output_hls");
-  let stopHeartbeat = (): Promise<void> => Promise.resolve();
+  let stopHeartbeat = noHeartbeat;
 
   try {
     await notifyApiStatus(videoId, "processing");
