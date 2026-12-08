@@ -32,7 +32,8 @@ describe("signed playback", () => {
   });
 
   it("refuses a token that was not signed by the instance", async () => {
-    const forged = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJwYl9mb3JnZWQifQ.c2lnbmF0dXJl";
+    const part = (value: string) => Buffer.from(value).toString("base64url");
+    const forged = [part('{"alg":"HS256"}'), part('{"sub":"pb_forged"}'), part("signature")].join(".");
     expect((await fetch(`${urls.api}/api/v1/playback/${playbackId}?token=${forged}`)).status).toBe(403);
   });
 
