@@ -214,8 +214,42 @@ jobs:
 
       # amd64 reads the cache CI writes (the same Dockerfiles and compose file); nothing is written back, since
       # a cache saved on a release ref is visible to no other ref.
+      # The first push of a new image creates its package, and the push of the other architecture can lose that race
+      # with "permission_denied: write_package". It succeeds once the package exists, so a failed build runs again.
       - name: Build ${{ matrix.image.target }} for ${{ matrix.arch }}
         id: bake
+        continue-on-error: true
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        env:
+          # The compose file refuses to load without its required settings. They are not used in the build.
+          APP_URL: http://localhost:4000
+          API_PUBLIC_URL: http://localhost:4001
+          S3_PUBLIC_ENDPOINT: http://localhost:9000
+          POSTGRES_PASSWORD: unused
+          REDIS_PASSWORD: unused
+          MINIO_ROOT_PASSWORD: unused
+          BETTER_AUTH_SECRET: unused
+          JWT_SECRET: unused
+          PLAYBACK_SIGNING_SECRET: unused
+          TRANSCODER_SECRET: unused
+        with:
+          builder: ${{ steps.buildx.outputs.name }}
+          source: .
+          files: |
+            docker-compose.prod.yml
+            cwd://${{ runner.temp }}/labels.json
+          targets: ${{ matrix.image.target }}
+          sbom: ${{ env.PUBLISH }}
+          provenance: ${{ env.PUBLISH == 'true' && 'mode=max' || 'false' }}
+          set: |
+            *.platform=linux/${{ matrix.arch }}
+            *.tags=${{ matrix.image.repository }}
+            *.output=${{ env.PUBLISH == 'true' && 'type=image,push-by-digest=true,name-canonical=true,push=true' || 'type=cacheonly' }}
+            ${{ matrix.arch == 'amd64' && format('*.cache-from=type=gha,scope={0}', matrix.image.target) || '' }}
+
+      - name: Build ${{ matrix.image.target }} for ${{ matrix.arch }} again
+        id: bake-retry
+        if: steps.bake.outcome == 'failure'
         uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
         env:
           # The compose file refuses to load without its required settings. They are not used in the build.
@@ -247,7 +281,7 @@ jobs:
       - name: Record the digest
         if: env.PUBLISH == 'true'
         env:
-          METADATA: ${{ steps.bake.outputs.metadata }}
+          METADATA: ${{ steps.bake-retry.outputs.metadata || steps.bake.outputs.metadata }}
           TARGET: ${{ matrix.image.target }}
         run: |
           set -euo pipefail
