@@ -11,10 +11,6 @@
   // System binaries the transcoder image installs with apt, not npm packages.
   "ignoreBinaries": ["ffmpeg", "ffprobe"],
   "workspaces": {
-    "apps/app": {
-      // Kept for the component tests the test-suite batch (T2) adds; nothing imports them yet.
-      "ignoreDependencies": ["@testing-library/dom", "@testing-library/react"],
-    },
     "packages/auth": {
       // Read by `pnpm --filter @vidcastx/auth generate` (`@better-auth/cli --config script/auth-cli.ts`).
       "entry": ["script/auth-cli.ts"],
