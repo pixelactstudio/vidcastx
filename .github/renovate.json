@@ -1,6 +1,12 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended", ":semanticCommits", ":maintainLockFilesWeekly", "group:allNonMajor"],
+  "extends": [
+    "config:recommended",
+    ":semanticCommits",
+    ":maintainLockFilesWeekly",
+    "group:allNonMajor",
+    "helpers:pinGitHubActionDigests"
+  ],
   "baseBranchPatterns": ["dev"],
   "timezone": "UTC",
   "schedule": ["before 9am on monday"],
@@ -9,7 +15,7 @@
   "minimumReleaseAge": "3 days",
   "internalChecksFilter": "strict",
   "prCreation": "not-pending",
-  "dependencyDashboardTitle": "📦 Dependency Dashboard",
+  "dependencyDashboardTitle": "\ud83d\udce6 Dependency Dashboard",
   "vulnerabilityAlerts": {
     "labels": ["dependencies", "security"]
   },
@@ -44,9 +50,32 @@
       "automerge": false
     },
     {
+      "description": "Node.js moves as one: .node-version and the Dockerfiles' node images (scripts/check-runtime-versions.sh fails when they drift)",
+      "matchDepNames": ["node"],
+      "matchManagers": ["nodenv", "dockerfile"],
+      "groupName": "node runtime",
+      "groupSlug": "node-runtime"
+    },
+    {
+      "description": "Bun moves as one: .bun-version and the API image's oven/bun",
+      "matchDepNames": ["bun", "oven/bun"],
+      "groupName": "bun runtime",
+      "groupSlug": "bun-runtime"
+    },
+    {
       "description": "Workspace packages are versioned in-repo",
       "matchPackageNames": ["/^@vidcastx\\//"],
       "enabled": false
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Tool images pinned in CI (ci.yml env, scripts/shellcheck.sh), each under a `# renovate:` comment",
+      "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/", "/^scripts/[^/]+\\.sh$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+[A-Za-z_]+[:=]\\s*\"?[^\\s\"]+?:(?<currentValue>[^\\s\"@]+)(?:@(?<currentDigest>sha256:[a-f0-9]+))?\"?"
+      ]
     }
   ]
 }

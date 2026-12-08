@@ -8,8 +8,9 @@
     "preview": "vite preview",
     "start": "node src/node-server.ts",
     "check-types": "tsc --noEmit",
-    "test": "vitest run --coverage",
+    "test": "vitest run",
     "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
     "clean": "git clean -xdf .cache .next .dist .turbo node_modules",
     "with-env": "dotenv -e ../../.env --"
   },

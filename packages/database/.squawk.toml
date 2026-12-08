@@ -1,0 +1,27 @@
+# Squawk lints the SQL of new migrations in CI (.github/workflows/ci.yml, "New migrations pass Squawk").
+# Committed migrations are never re-linted: they are immutable (scripts/check-migrations.sh).
+# A deliberate exception goes in the migration itself: `-- squawk-ignore <rule>` above the statement.
+
+# docker-compose.yml and docker-compose.prod.yml run pgvector/pgvector:pg16.
+pg_version = "16"
+
+# drizzle applies each migration file inside one transaction.
+assume_in_transaction = true
+
+excluded_rules = [
+  # drizzle-kit writes plain CREATE/ALTER statements; a migration runs once, inside its transaction.
+  "prefer-robust-stmts",
+  # CONCURRENTLY cannot run inside the transaction drizzle wraps each migration in.
+  "require-concurrent-index-creation",
+  "require-concurrent-index-deletion",
+  # drizzle-kit emits foreign keys as validated constraints, almost always on tables the same migration creates.
+  "adding-foreign-key-constraint",
+  "constraint-missing-not-valid",
+  # Migrations run in a one-shot container before the API starts, so nothing else holds locks or runs queries.
+  "require-lock-timeout",
+  "require-statement-timeout",
+  # Schema conventions: integer counts and durations, and UTC timestamps without a time zone.
+  "prefer-bigint-over-int",
+  "prefer-bigint-over-smallint",
+  "prefer-timestamp-tz",
+]

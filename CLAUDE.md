@@ -60,7 +60,7 @@ pnpm db:studio            # Open Drizzle Studio
 ### Tests
 
 ```bash
-pnpm test                 # unit + integration with coverage floors (Vitest in every workspace)
+pnpm test                 # unit + integration (Vitest in every workspace); coverage floors are checked in CI
 pnpm test:unit            # *.test.ts: pure logic, needs only Node
 pnpm test:integration     # *.integration.test.ts: real Postgres/Redis/MinIO via Testcontainers, needs only Docker
 pnpm test:system          # API, browser and self-host suites against the production images (apps/system), needs only Docker

@@ -12,7 +12,7 @@
     },
 
     "test": {
-      "description": "Unit and integration tests with V8 coverage held to the workspace's floor. Integration tests need Docker (Testcontainers).",
+      "description": "Unit and integration tests, without coverage (CI collects it and holds each workspace to its floor). Integration tests need Docker (Testcontainers).",
       "cache": false,
       "passThroughEnv": ["TESTCONTAINERS_*", "DOCKER_HOST", "CI"]
     },

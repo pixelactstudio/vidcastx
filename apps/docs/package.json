@@ -8,7 +8,7 @@
     "api-reference": "node scripts/generate-api-reference.ts && vp fmt content/docs/api-reference",
     "start": "vite preview --port 4002",
     "check-types": "tsc --noEmit",
-    "test": "vitest run --coverage",
+    "test": "vitest run",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "clean": "git clean -xdf .cache .source .tanstack .turbo dist node_modules"

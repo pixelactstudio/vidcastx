@@ -11,7 +11,7 @@ VidcastX has three layers of tests. Each answers a different question, and each 
 | Integration | Does this service work against real Postgres and Redis? | `pnpm test:integration` | Docker |
 | System      | Does a freshly built production stack work end to end?  | `pnpm test:system`      | Docker |
 
-`pnpm test` runs unit and integration tests together and checks each workspace's coverage floor. Neither level reads `.env` or needs `docker compose up`.
+`pnpm test` runs unit and integration tests together, without coverage; CI collects coverage and checks each workspace's floor. Neither level reads `.env` or needs `docker compose up`.
 
 ## Unit and integration tests
 
@@ -57,7 +57,7 @@ cd apps/api && pnpm vitest --project unit   # watch mode
 
 ### Coverage
 
-`pnpm test` collects V8 coverage in every workspace and fails when it drops below the floor in that workspace's Vitest config (`coverageFloor`). Floors only go up: raise one when the tests improve, never lower it.
+CI collects V8 coverage in every workspace it tests, merges it across shards and fails when it drops below the floor in that workspace's Vitest config (`coverageFloor`). To see it locally, run `pnpm exec vitest run --coverage` in a workspace. Floors only go up: raise one when the tests improve, never lower it.
 
 ### Writing tests
 

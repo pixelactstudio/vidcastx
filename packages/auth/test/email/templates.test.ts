@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { invitationEmail, resetPasswordEmail, verificationEmail } from "@vidcastx/auth/email";
+import { invitationEmail, resetPasswordEmail, verificationEmail } from "../../src/email";
 
 const URL = "https://api.example.com/api/auth/verify-email?token=abc.def&callbackURL=%2Flibrary";
 
