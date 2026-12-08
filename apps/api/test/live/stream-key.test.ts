@@ -1,10 +1,5 @@
 import { createHash } from "node:crypto";
-import {
-  generateStreamKey,
-  hashStreamSecret,
-  parseStreamKey,
-  verifyStreamSecret,
-} from "@server/live/stream-key";
+import { generateStreamKey, hashStreamSecret, parseStreamKey, verifyStreamSecret } from "@server/live/stream-key";
 import { describe, expect, it } from "vitest";
 
 const STREAM_ID = "ls_V1StGXR8Z5jdHi6BmyT2a";

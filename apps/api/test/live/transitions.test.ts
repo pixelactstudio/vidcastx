@@ -1,7 +1,6 @@
+import type { LiveStreamStatus } from "@vidcastx/database/schema/live-stream-schema";
 import { canTransition, isLive, sessionEffect } from "@server/live/transitions";
 import { describe, expect, it } from "vitest";
-
-import type { LiveStreamStatus } from "@vidcastx/database/schema/live-stream-schema";
 
 const ALLOWED: [LiveStreamStatus, LiveStreamStatus][] = [
   ["idle", "connected"],

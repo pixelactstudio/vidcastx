@@ -28,16 +28,14 @@ function expectNoInternalFields(value: object | null | undefined): void {
 }
 
 async function storedHash(id: string): Promise<string> {
-  const [row] = await db
-    .select({ hash: liveStreams.streamKeyHash })
-    .from(liveStreams)
-    .where(eq(liveStreams.id, id));
+  const [row] = await db.select({ hash: liveStreams.streamKeyHash }).from(liveStreams).where(eq(liveStreams.id, id));
   return row?.hash ?? "";
 }
 
 async function create(headers: { cookie: string }, body: Parameters<typeof liveApi.post>[0] = { name: "Keynote" }) {
   const { data, status, error } = await liveApi.post(body, { headers });
-  if (status !== 200 || !data) throw new Error(`could not create live stream (${String(status)}: ${JSON.stringify(error)})`);
+  if (status !== 200 || !data)
+    throw new Error(`could not create live stream (${String(status)}: ${JSON.stringify(error)})`);
   return data;
 }
 
@@ -200,7 +198,9 @@ describe("LIVE_MAX_STREAMS_PER_ORG", () => {
     liveSettings.maxStreamsPerOrg = 3;
     const session = await createSession();
     const results = await Promise.all(
-      Array.from({ length: 8 }, async (_, index) => liveApi.post({ name: `S${String(index)}` }, { headers: session.headers })),
+      Array.from({ length: 8 }, async (_, index) =>
+        liveApi.post({ name: `S${String(index)}` }, { headers: session.headers }),
+      ),
     );
     expect(results.filter((r) => r.status === 200)).toHaveLength(3);
     expect(results.filter((r) => r.status === 409)).toHaveLength(5);
@@ -276,9 +276,7 @@ describe("GET /api/v1/live-streams", () => {
       );
     }
     // Two rows created in the same instant: the id breaks the tie.
-    inserted.push(
-      await insertLiveStream(session.orgId, { id: idFor(6), createdAt: new Date("2026-01-05T00:00:00Z") }),
-    );
+    inserted.push(await insertLiveStream(session.orgId, { id: idFor(6), createdAt: new Date("2026-01-05T00:00:00Z") }));
     const expected = inserted
       .toSorted((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1))
       .map((s) => s.id);

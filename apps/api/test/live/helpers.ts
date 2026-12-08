@@ -1,4 +1,5 @@
 import { liveSettings } from "@server/live/settings";
+import { generateStreamKey } from "@server/live/stream-key";
 import { setWebhookEnqueuer } from "@server/webhooks/emit";
 import { afterEach, beforeEach } from "vitest";
 
@@ -6,8 +7,6 @@ import { asc, eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { liveStreams } from "@vidcastx/database/schema/live-stream-schema";
 import { webhookDeliveries, webhooks } from "@vidcastx/database/schema/webhook-schema";
-
-import { generateStreamKey } from "@server/live/stream-key";
 import { generateId } from "@vidcastx/database/utils/id";
 
 const DEFAULT_SETTINGS = { ...liveSettings };

@@ -1,7 +1,7 @@
+import type { liveSessions } from "@vidcastx/database/schema/live-stream-schema";
 import { tryCatch } from "@server/utils/try-catch";
 import { emitEvent } from "@server/webhooks/emit";
 
-import type { liveSessions } from "@vidcastx/database/schema/live-stream-schema";
 import { eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { liveStreams } from "@vidcastx/database/schema/live-stream-schema";
