@@ -1,0 +1,105 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { beforeAll, describe, it } from "vitest";
+
+import { pageUrl } from "./docs-links.ts";
+
+const run = promisify(execFile);
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const docsDirectory = path.join(root, "content/docs");
+const siteDirectory = path.join(root, "dist/client");
+const SITE = "https://docs.invalid";
+const BUILD_TIMEOUT_MS = 10 * 60 * 1000;
+
+/** The prerendered HTML of every page, keyed by URL path, after a real production build. */
+const built = new Map<string, string>();
+
+async function sourcePages(): Promise<{ file: string; title: string }[]> {
+  const files = await readdir(docsDirectory, { recursive: true });
+  return Promise.all(
+    files
+      .filter((file) => file.endsWith(".mdx"))
+      .toSorted()
+      .map(async (file) => {
+        const source = await readFile(path.join(docsDirectory, file), "utf8");
+        const title = /^title:\s*(.+)$/m.exec(source)?.[1]?.replaceAll(/^["']|["']$/g, "");
+        assert.ok(title, `${file} has no title in its front matter`);
+        return { file, title };
+      }),
+  );
+}
+
+async function readBuiltPages(): Promise<void> {
+  const files = await readdir(siteDirectory, { recursive: true });
+  for (const file of files.filter((candidate) => candidate.endsWith("index.html"))) {
+    const route = `/${path.dirname(file)}`.replace(/\/\.$/, "/");
+    built.set(route, await readFile(path.join(siteDirectory, file), "utf8"));
+  }
+}
+
+function idsOf(html: string): Set<string> {
+  return new Set([...html.matchAll(/\sid="([^"]*)"/g)].map((match) => match[1] ?? ""));
+}
+
+function linksOf(html: string): string[] {
+  return [...html.matchAll(/<a\s[^>]*?href="([^"]*)"/g)].map((match) => (match[1] ?? "").replaceAll("&amp;", "&"));
+}
+
+function normalise(route: string): string {
+  return route.length > 1 ? route.replace(/\/$/, "") : route;
+}
+
+describe("the built documentation site", () => {
+  beforeAll(async () => {
+    await run(path.join(root, "node_modules/.bin/vite"), ["build"], {
+      cwd: root,
+      timeout: BUILD_TIMEOUT_MS,
+      maxBuffer: 64 * 1024 * 1024,
+    });
+    await readBuiltPages();
+  }, BUILD_TIMEOUT_MS);
+
+  it("renders every page of the content, under its own title", async () => {
+    for (const { file, title } of await sourcePages()) {
+      const html = built.get(pageUrl(file));
+      assert.ok(html, `${file} was not rendered at ${pageUrl(file)}`);
+      assert.ok(html.includes(title), `${file} does not show its title "${title}"`);
+    }
+  });
+
+  it("renders the front page", () => {
+    assert.ok(built.has("/docs"));
+  });
+
+  it("links every page only to pages, headings and files that exist", () => {
+    const missing: string[] = [];
+    let checked = 0;
+    for (const [route, html] of built) {
+      const from = new URL(route, SITE);
+      for (const link of linksOf(html)) {
+        const url = new URL(link, from);
+        if (url.origin !== SITE) continue;
+        checked += 1;
+        const target = built.get(normalise(url.pathname));
+        const asset = path.join(siteDirectory, url.pathname);
+        if (target === undefined && !existsSync(asset)) {
+          missing.push(`${route}: ${link} (no such page)`);
+        } else if (
+          target !== undefined &&
+          url.hash.length > 1 &&
+          !idsOf(target).has(decodeURIComponent(url.hash.slice(1)))
+        ) {
+          missing.push(`${route}: ${link} (no such heading)`);
+        }
+      }
+    }
+    // Guard against checking nothing: every page links at least to the site's navigation.
+    assert.ok(checked > 100, `only ${String(checked)} links were found`);
+    assert.deepEqual(missing, []);
+  });
+});
