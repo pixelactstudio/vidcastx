@@ -414,6 +414,9 @@ importers:
       drizzle-kit:
         specifier: ^0.31.9
         version: 0.31.11
+      squawk-cli:
+        specifier: ^2.74.0
+        version: 2.75.0
 
   packages/m2m:
     devDependencies:
@@ -3405,6 +3408,45 @@ packages:
     resolution: {integrity: sha512-ISSB5QX1qP2ynrheIpYwc4oKR5Ny4siNuUyf1qZniy+Il+p/PtDB0QK1Dnle8noiHpwRD3gpPdubOC3qI/Zamg==}
     peerDependencies:
       solid-js: ^1.6.12
+
+  '@squawk-cli/darwin-arm64@2.75.0':
+    resolution: {integrity: sha512-Ffwk/7iQ8fI0cTDmn0t79vDmwzk8ZTMuWnmwlECZbrB78akNdGePdhdGxFhWMfXlzZBuoqKuTZU+XKGZCbstEA==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@squawk-cli/darwin-x64@2.75.0':
+    resolution: {integrity: sha512-f+yV3yUMhyFC2ADAGKtHD1OnSmnCbdvef1zZR8S2rTIffBASJZei0l0MW/sP0F/uJWixdFTXyRFzpyKnFKE/iA==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@squawk-cli/linux-arm64-musl@2.75.0':
+    resolution: {integrity: sha512-DtNMzH/drLYsmUEquyuhjcnzSNvuJAYOFzhwiGz89lAvE9EQxC/RB/IhRa/32zbIKwX/+bRfYg02zAHUtRRT7Q==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  '@squawk-cli/linux-arm64@2.75.0':
+    resolution: {integrity: sha512-v3G7D2Y4xuuKmgqHwTmZWI4upk6LM+UykVTThFBG+L6qOXlj+3iGVH8LSRcMb90G2JzW3Bx6fN7bG8H+Xa1Tfg==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@squawk-cli/linux-x64-musl@2.75.0':
+    resolution: {integrity: sha512-E3iZSAh3WklPeolw29ilbfXaLeYtqy7LLf7zYA4ABJNYvBx2Q37DoJWnoJOJ7g/XoEdm2dDd74xCQksTVCTNuQ==}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  '@squawk-cli/linux-x64@2.75.0':
+    resolution: {integrity: sha512-R8uvtwJdCYVeP2R+n0VntZAfHgMuVdjVEUZ+SeQErqUuq2hhZxPUQ9tW7JfQkRWgmSCd+5VODHbuqyocs9GGvQ==}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@squawk-cli/win32-x64@2.75.0':
+    resolution: {integrity: sha512-DHsD6J1acGQh6LLEoDpzh8FEgrEIMpUSxetXTTKgif21man7/BcIpOl8D2kao2EsSBZCeLEJkjpTXa8DpUqZ5A==}
+    cpu: [x64]
+    os: [win32]
 
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
@@ -7496,6 +7538,10 @@ packages:
     resolution: {integrity: sha512-UcjcJOWknrNkF6PLX83qcHM6KHgVKNkV62Y8a5uYDVv9ydGQVwAHMKqHdJje1VTWpljG0WYpCDhrCdAOYH4TWg==}
     engines: {node: '>= 10.x'}
 
+  squawk-cli@2.75.0:
+    resolution: {integrity: sha512-pv/FK5NK+QnppN2SOI6Zbr+RLlrLQfOxaQDBj4+sQwxTNiaWSTvtmc8iKSOMzr5KjyzEttlQZz7zAQzAg0xxnA==}
+    hasBin: true
+
   srvx@0.11.22:
     resolution: {integrity: sha512-LqZxxBDMKuMAZzFzJnDCkFOrs9MZQZr0LvHiO/SuSZVdQaXD7xQ5UWTUxheJrQPve1qk9MG2B/yttUvJxw8egQ==}
     engines: {node: '>=20.16.0'}
@@ -10546,6 +10592,27 @@ snapshots:
   '@solid-primitives/utils@6.4.1(solid-js@1.9.15)':
     dependencies:
       solid-js: 1.9.15
+
+  '@squawk-cli/darwin-arm64@2.75.0':
+    optional: true
+
+  '@squawk-cli/darwin-x64@2.75.0':
+    optional: true
+
+  '@squawk-cli/linux-arm64-musl@2.75.0':
+    optional: true
+
+  '@squawk-cli/linux-arm64@2.75.0':
+    optional: true
+
+  '@squawk-cli/linux-x64-musl@2.75.0':
+    optional: true
+
+  '@squawk-cli/linux-x64@2.75.0':
+    optional: true
+
+  '@squawk-cli/win32-x64@2.75.0':
+    optional: true
 
   '@standard-schema/spec@1.1.0': {}
 
@@ -15215,6 +15282,16 @@ snapshots:
   split-ca@1.0.1: {}
 
   split2@4.2.0: {}
+
+  squawk-cli@2.75.0:
+    optionalDependencies:
+      '@squawk-cli/darwin-arm64': 2.75.0
+      '@squawk-cli/darwin-x64': 2.75.0
+      '@squawk-cli/linux-arm64': 2.75.0
+      '@squawk-cli/linux-arm64-musl': 2.75.0
+      '@squawk-cli/linux-x64': 2.75.0
+      '@squawk-cli/linux-x64-musl': 2.75.0
+      '@squawk-cli/win32-x64': 2.75.0
 
   srvx@0.11.22: {}
 
