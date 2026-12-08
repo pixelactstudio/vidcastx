@@ -12,6 +12,7 @@
 #   images      builds the images whose inputs changed (Buildx, GitHub Actions cache) and smoke-tests them
 #   system      the system suites (apps/system) against the production images, in two shards
 #   CI          the one required check: fails when any job above failed or was cancelled
+#   report      dispatched runs only: posts CI's result as the `CI` commit status, which the pull request shows
 #
 # A workflow_dispatch run on a pull request's branch (the autofix job starts one after it pushes, because a push
 # made with GITHUB_TOKEN starts no pull_request run) tests that branch's head the same way, compared with the
@@ -600,3 +601,25 @@ jobs:
           case " $RESULTS " in
             *" failure "* | *" cancelled "*) exit 1 ;;
           esac
+
+  # A dispatched run's check runs belong to a workflow_dispatch check suite, which the pull request does not show, so
+  # its `CI` check alone never satisfies the required check. A commit status belongs to the commit, so it does: post
+  # the result as the `CI` status on the head the run tested (the one autofix pushed).
+  report:
+    name: Report CI to the pull request
+    if: ${{ always() && github.event_name == 'workflow_dispatch' && (needs.ci.result == 'success' || needs.ci.result == 'failure') }}
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - name: Post the CI status on ${{ github.sha }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATE: ${{ needs.ci.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: >-
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA"
+          -f state="$STATE" -f context=CI -f target_url="$RUN_URL"
+          -f description="CI on the head autofix pushed: $STATE"
