@@ -1,15 +1,29 @@
 import { objectStorage } from "@server/lib/object-storage";
 
-import { and, desc, eq, inArray, isNotNull, isNull, sql } from "@vidcastx/database";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { folders } from "@vidcastx/database/schema/folder-schema";
 import { assets, videos } from "@vidcastx/database/schema/video-schema";
 import { generateId } from "@vidcastx/database/utils/id";
 
+import type { ListCursor } from "./list-cursor";
 import { videoFileExtension } from "./file-extension";
+import { encodeListCursor } from "./list-cursor";
 import { presentVideo, UPLOAD_ABORTED_REASON } from "./presenter";
 
 type Video = typeof videos.$inferSelect;
+
+export interface ListVideosOptions {
+  page: number;
+  limit: number;
+  trashed: boolean;
+  cursor?: ListCursor;
+  status?: Video["status"];
+  folderId?: string;
+  externalId?: string;
+  createdAfter?: Date;
+  createdBefore?: Date;
+}
 
 /** States in which a transcoder is entitled to report on a video. */
 const WORKER_ACTIVE_STATUSES: Video["status"][] = ["dispatched", "processing"];
@@ -75,21 +89,34 @@ export const VideoService = {
   },
 
   /**
-   * List videos for an organization, excluding soft-deleted rows.
+   * List an organization's videos, newest first (the trash: most recently
+   * trashed first), with optional filters. Pages either by `page` (offset)
+   * or by `cursor` (keyset on the sort time and id); `nextCursor` is set
+   * whenever more rows follow, whichever was used.
    */
-  async listByOrg(orgId: string, page: number, limit: number, options: { trashed: boolean }) {
-    const offset = (page - 1) * limit;
-    const where = and(
+  async listByOrg(orgId: string, query: ListVideosOptions) {
+    const sortColumn = query.trashed ? videos.deletedAt : videos.createdAt;
+    const filters = and(
       eq(videos.orgId, orgId),
-      options.trashed ? isNotNull(videos.deletedAt) : isNull(videos.deletedAt),
+      query.trashed ? isNotNull(videos.deletedAt) : isNull(videos.deletedAt),
+      query.status ? eq(videos.status, query.status) : undefined,
+      query.folderId ? eq(videos.folderId, query.folderId) : undefined,
+      query.externalId ? eq(videos.externalId, query.externalId) : undefined,
+      query.createdAfter ? gt(videos.createdAt, query.createdAfter) : undefined,
+      query.createdBefore ? lt(videos.createdAt, query.createdBefore) : undefined,
     );
+    const afterCursor = query.cursor
+      ? sql`(${sortColumn}, ${videos.id}) < (${query.cursor.at}::timestamp, ${query.cursor.id})`
+      : undefined;
 
     const [rows, totalRow] = await Promise.all([
       db.query.videos.findMany({
-        where,
-        orderBy: options.trashed ? [desc(videos.deletedAt)] : [desc(videos.createdAt)],
-        limit,
-        offset,
+        where: and(filters, afterCursor),
+        orderBy: [desc(sortColumn), desc(videos.id)],
+        // One extra row tells whether another page follows.
+        limit: query.limit + 1,
+        offset: query.cursor ? 0 : (query.page - 1) * query.limit,
+        extras: { cursorAt: sql<string>`${sortColumn}::text`.as("cursor_at") },
         with: {
           assets: {
             columns: { type: true, storageKey: true },
@@ -99,12 +126,18 @@ export const VideoService = {
       db
         .select({ count: sql<number>`count(*)::int` })
         .from(videos)
-        .where(where),
+        .where(filters),
     ]);
 
-    const hydrated = await Promise.all(rows.map(async ({ assets: refs, ...video }) => presentVideo(video, refs)));
+    const pageRows = rows.slice(0, query.limit);
+    const last = pageRows.at(-1);
+    const nextCursor = rows.length > query.limit && last ? encodeListCursor({ at: last.cursorAt, id: last.id }) : null;
 
-    return { videos: hydrated, total: totalRow[0]?.count ?? 0 };
+    const hydrated = await Promise.all(
+      pageRows.map(async ({ assets: refs, cursorAt: _cursorAt, ...video }) => presentVideo(video, refs)),
+    );
+
+    return { videos: hydrated, total: totalRow[0]?.count ?? 0, nextCursor };
   },
 
   /**

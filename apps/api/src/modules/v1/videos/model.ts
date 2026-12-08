@@ -1,7 +1,7 @@
 import { createSelectSchema } from "drizzle-typebox";
 import { t } from "elysia";
 
-import { videos } from "@vidcastx/database/schema/video-schema";
+import { videos, videoStatusEnum } from "@vidcastx/database/schema/video-schema";
 
 /**
  * Schemas derived from Drizzle table using drizzle-typebox
@@ -75,11 +75,24 @@ export const UpdateVideoBody = t.Composite([
   }),
 ]);
 
-// List query: pagination, plus `trashed=true` to list the trash instead
+// List query: filters, page or cursor paging, plus `trashed=true` to list the trash instead
 export const ListVideosQuery = t.Object({
   page: t.Optional(t.Numeric({ minimum: 1, default: 1 })),
   limit: t.Optional(t.Numeric({ minimum: 1, maximum: 100, default: 10 })),
+  cursor: t.Optional(
+    t.String({ minLength: 1, description: "`nextCursor` from the previous page. Takes precedence over `page`." }),
+  ),
   trashed: t.Optional(t.BooleanString()),
+  // Not t.UnionEnum: it defaults to its first value, which would filter every list to drafts.
+  status: t.Optional(t.Union(videoStatusEnum.enumValues.map((value) => t.Literal(value)))),
+  folderId: t.Optional(t.String({ pattern: "^fld_" })),
+  externalId: t.Optional(t.String({ minLength: 1, maxLength: 128 })),
+  createdAfter: t.Optional(
+    t.String({ format: "date-time", description: "Only videos created strictly after this time (ISO 8601)." }),
+  ),
+  createdBefore: t.Optional(
+    t.String({ format: "date-time", description: "Only videos created strictly before this time (ISO 8601)." }),
+  ),
 });
 
 // Mint a playback token; TTL defaults to one hour, at most seven days
@@ -136,6 +149,7 @@ export const VideoListResponse = t.Object({
   page: t.Numeric(),
   limit: t.Numeric(),
   total: t.Numeric(),
+  nextCursor: t.Nullable(t.String({ description: "Pass as `cursor` for the next page; null on the last page." })),
   videos: t.Array(VideoResponse),
 });
 
