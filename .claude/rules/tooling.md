@@ -21,9 +21,11 @@ Base config: `tooling/typescript-config/base.json`. Inherited by `library.json`,
 
 ## Vite+ (`vite-plus`, the `vp` CLI)
 
-One root `vite.config.ts` carries the shared tooling: `lint` (Oxlint), `fmt` (Oxfmt) and `staged` (the pre-commit tasks). Workspaces keep their own `vite.config.ts` for dev and build only, and have **no** `lint` or `format` scripts: both run once over the whole repository from the root.
+One root `vite.config.ts` carries the shared tooling: `lint` (Oxlint) and `fmt` (Oxfmt). There is no `staged` block: nothing runs on commit. Workspaces keep their own `vite.config.ts` for dev and build only, and have **no** `lint` or `format` scripts: both run once over the whole repository from the root.
 
-| Command           | Runs                              |
+**None of these run locally.** They are the scripts CI calls; people and agents push and read the result.
+
+| Script (CI only)  | Runs                              |
 | ----------------- | --------------------------------- |
 | `pnpm lint`       | `vp lint . --deny-warnings`       |
 | `pnpm lint:fix`   | `vp lint . --fix --deny-warnings` |
@@ -32,7 +34,7 @@ One root `vite.config.ts` carries the shared tooling: `lint` (Oxlint), `fmt` (Ox
 | `pnpm knip`       | `knip` (config: `knip.jsonc`)     |
 | `pnpm lint:ws`    | sherif, pinned                    |
 
-Turbo caches the root tasks `//#lint`, `//#knip` and `//#lint:ws` (`pnpm exec turbo run //#lint //#knip //#lint:ws`); CI runs knip and sherif that way.
+Turbo caches the root tasks `//#lint`, `//#knip` and `//#lint:ws` (`pnpm exec turbo run //#lint //#knip //#lint:ws`); CI runs them that way. Formatting is not a check: CI's Autofix job runs `pnpm format:fix` and commits the result as `style: format`.
 
 ### Lint (`vp lint`, Oxlint)
 
@@ -66,10 +68,10 @@ Not formatted: `packages/ui/src/components/**` (vendored), `pnpm-lock.yaml`, gen
 
 Every workspace with tests has a `vitest.config` built by `defineWorkspaceTestConfig` from `@vidcastx/testing/vitest-config`, with two projects:
 
-- `unit`: `*.test.ts`, pure logic, Node only (`pnpm test:unit`).
-- `integration`: `*.integration.test.ts`, real Postgres (pgvector), Redis and MinIO started by Testcontainers in the project's global setup, with a fresh database, Redis database and bucket per file (`@vidcastx/testing/file-setup`). Needs Docker only (`pnpm test:integration`).
+- `unit`: `*.test.ts`, pure logic, Node only (`test:unit`).
+- `integration`: `*.integration.test.ts`, real Postgres (pgvector), Redis and MinIO started by Testcontainers in the project's global setup, with a fresh database, Redis database and bucket per file (`@vidcastx/testing/file-setup`) (`test:integration`).
 
-`pnpm test` runs both without coverage. CI passes `--coverage`, merges the shards' blob reports (`scripts/ci-test-report.sh`) and fails under the workspace's `coverageFloor`; floors only go up. No test reads `.env`: the API's defaults live in `apps/api/test/setup/env.ts`. The API tests run on Node; the API itself stays on Bun. `packages/testing/src/**` may touch `process.env` (lint override): it is the bootstrap that publishes where the containers listen.
+Tests run in CI only, never locally, not even one file: write the test, push, read the Tests jobs. CI passes `--coverage`, merges the shards' blob reports (`scripts/ci-test-report.sh`) and fails under the workspace's `coverageFloor`; floors only go up. No test reads `.env`: the API's defaults live in `apps/api/test/setup/env.ts`. The API tests run on Node; the API itself stays on Bun. `packages/testing/src/**` may touch `process.env` (lint override): it is the bootstrap that publishes where the containers listen.
 
 ## knip
 
@@ -83,15 +85,18 @@ Every workspace with tests has a `vitest.config` built by `defineWorkspaceTestCo
 
 `prepare` runs `vp config --no-agent`, which installs the dispatcher in `.vite-hooks/_` and points `core.hooksPath` at it. The hook scripts live in `.vite-hooks/` and run under `sh -e`, so they must be POSIX sh (no `<<<`, no arrays).
 
-The hooks are deliberately light: the owner keeps heavy tooling off the local machine, so type check, lint, knip, builds and the full test suite run **only in CI** on the pull request.
+The hooks run git commands and print messages, nothing else: no formatter, linter, type check, test or migration tool. The owner keeps all tooling off the local machine; CI does it on the pull request. There is no `pre-commit` hook.
 
-- `pre-commit` — refuses staged schema changes without a staged migration, then `vp staged`: `vp fmt --write` on the staged files (`staged` in `vite.config.ts`). No lint: type-aware Oxlint loads the whole TypeScript program.
 - `pre-push` — refuses pushes to `main`/`dev`/`master`/`develop` and force-pushes. Nothing else.
-- `post-merge` — prints a reminder to run `pnpm install` if lockfile/package.json changed (it does not install); warns if the DB schema changed (prompts `pnpm db:migrate`).
+- `post-merge` — prints a reminder to run `pnpm install` if lockfile/package.json changed (it does not install), and `pnpm db:migrate` if the DB schema changed, so the app the owner runs locally keeps working.
 - `post-checkout` — same as post-merge for branch switches.
 - `pre-rebase` — blocks rebase on `main`/`dev`/`master`/`develop`.
 
-`VP_GIT_HOOKS=0` skips the hooks for one command; don't use it to get past a failing check.
+## CI Autofix
+
+The Autofix job in `.github/workflows/ci.yml` (`scripts/ci-autofix.sh`) runs on every non-draft pull request, in parallel with the other jobs. It installs with the frozen lockfile and, one commit each, updates an out-of-date lockfile (`build: update lockfile`), generates a missing migration (`build(db): generate migration`, named after the branch) and formats (`style: format`). Then it pushes to the branch as `github-actions[bot]` and starts CI on the new head with a `workflow_dispatch` run, which cancels the stale run. After pushing, pull before you commit again.
+
+It fails instead of pushing, with the diff in the log and an `autofix-patch` artifact, on a fork, on a pull request from `dev` or `main`, when a fix touches `.github/` (GITHUB_TOKEN cannot push workflow files), and when the head is already its own commit. It also fails when drizzle-kit asks a question (a rename, or a drop and an add): split the change so there is nothing to ask.
 
 ## What NOT to do
 
@@ -100,4 +105,5 @@ The hooks are deliberately light: the owner keeps heavy tooling off the local ma
 - Don't add `enum` or `namespace` — `erasableSyntaxOnly` will reject.
 - Don't add per-workspace `lint` or `format` scripts or lint configs — the root `vite.config.ts` covers every workspace.
 - Don't bypass hooks with `--no-verify` — if a hook fails, fix the root cause.
+- Don't add a hook or a script that runs tooling locally (format, lint, type check, tests, migration generation, installs). It belongs in CI.
 - Don't install a package anywhere without explicit user approval — see `dependencies.md`.

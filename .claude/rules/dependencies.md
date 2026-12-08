@@ -26,16 +26,21 @@ Before proposing a new dependency:
    - `URLSearchParams` instead of `qs`
 4. **Check the framework** — TanStack Start, Elysia, Drizzle, and Better Auth each cover a lot of ground. Don't add a package for something the framework already does.
 
-## Workspace-correct installs
+## How to add an approved dependency
 
-- Install into the workspace that actually uses the package, not the root:
-  - ✓ `pnpm --filter @vidcastx/app add some-pkg`
-  - ✗ `pnpm add some-pkg` at the repo root (unless it's genuinely a root-level dev tool)
+Nothing installs locally: no `pnpm add`, no `pnpm install`.
+
+1. Get the owner's approval first (above). It is still required.
+2. Edit the `package.json` of the workspace that actually uses the package (not the root, unless it's genuinely a root-level dev tool), with an **exact version** (`"some-pkg": "1.4.2"`, no range), matching the version other workspaces already use.
+3. Commit and push. CI's Autofix job updates `pnpm-lock.yaml` and commits it as `build: update lockfile`; pull before your next commit.
+
+Removing a dependency works the same way: edit `package.json`, push, and let CI update the lockfile.
+
 - **`@vidcastx/app` (frontend) must not install backend packages.** See `frontend.md` for the list. No Drizzle, no BullMQ, no S3 SDK, no ioredis, no server-side better-auth instance in the frontend.
 
 ## Keeping things in sync
 
-- After installing, run `pnpm lint:ws` (sherif) to verify workspace version consistency.
+- CI runs `pnpm lint:ws` (sherif) to verify workspace version consistency; don't run it locally.
 - Keep versions aligned across packages — don't let `react` drift to different versions in different workspaces.
 - When removing the last consumer of a dependency, also remove it from `package.json`. Dead dependencies bloat installs and audits.
 
