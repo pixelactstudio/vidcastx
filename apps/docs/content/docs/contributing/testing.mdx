@@ -22,15 +22,17 @@ Every workspace with tests runs [Vitest](https://vitest.dev) with two projects, 
 | `unit`        | `*.test.ts`             | Pure logic: no network, database, disk or clock. Runs on Node alone.                   |
 | `integration` | `*.integration.test.ts` | One service or package through its public interface, with real services in containers. |
 
-| Workspace            | What it covers                                                                                                                          |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/api`           | Unit: playlists, tokens, signatures, the SSRF guard, AI stages, email. Integration: every route through `app.handle()`, crons, workers. |
-| `apps/app`           | Pure helpers, validators and stores of the web app.                                                                                     |
-| `workers/transcoder` | FFmpeg argument builders, the ladder, probe parsing, progress, failure reporting and shutdown; the health endpoint with BullMQ.         |
-| `apps/docs`          | The API-reference generator, and that every endpoint appears in the committed pages.                                                    |
-| `packages/testing`   | The test infrastructure itself.                                                                                                         |
+| Workspace            | What it covers                                                                                                                                                                                                  |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api`           | Unit: playlists, tokens, signatures, the SSRF guard, AI stages, email. Integration: every route through `app.handle()`, crons, workers.                                                                         |
+| `apps/app`           | Pure helpers, validators and stores of the web app.                                                                                                                                                             |
+| `workers/transcoder` | FFmpeg argument builders, the ladder, probe parsing, progress, failure reporting and shutdown. Integration: the health endpoint, and the job handler on generated clips with real FFmpeg, MinIO and a fake API. |
+| `apps/docs`          | The API-reference generator, and that every endpoint appears in the committed pages.                                                                                                                            |
+| `packages/testing`   | The test infrastructure itself.                                                                                                                                                                                 |
 
 The API tests run on Node under Vitest; the API itself still runs on Bun in development and production.
+
+The transcoder's integration tests run the real worker code, which starts `ffmpeg` and `ffprobe` from the `PATH`: install FFmpeg (with `libx264`, `libvpx-vp9` and `libmp3lame`) before running them.
 
 ### How integration tests get their services
 

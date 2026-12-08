@@ -37,11 +37,13 @@ Use Conventional Commits:
 
 ## Before every commit
 
-Run (or confirm CI runs) locally:
+CI is the gate. To keep the local machine light, the whole-repo checks run only in CI on the pull request:
 
 - `pnpm check-types` — no TypeScript errors
 - `pnpm lint` — no new lint errors
-- `pnpm format` — formatting is clean
+- `pnpm format` — formatting is clean (the pre-commit hook already formats staged files)
+
+Locally, run only the tests you are writing or changing (`pnpm --filter <workspace> exec vitest run <file>`). Do not run whole-repo lint, type check, build, knip or the full test suite locally; push and read the CI result instead.
 
 If you touched a DB schema:
 

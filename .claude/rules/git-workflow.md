@@ -28,7 +28,7 @@ While working on a feature that takes more than a day:
 
 - **Always ask the user** before making non-trivial resolution decisions. If the conflict involves two different pieces of real logic colliding, surface both sides and ask which intent to keep.
 - Trivial conflicts (import ordering, formatting, unrelated neighboring edits) can be resolved without asking, but note them in the commit message.
-- After resolving, re-run `pnpm check-types`, `pnpm lint`, and any relevant tests before continuing work on the branch.
+- After resolving, run the tests for the files you touched, push, and let CI re-run type check, lint and the full suite before continuing work on the branch.
 - **Never** use `git checkout --theirs` / `--ours` globally to "make it go away." That discards work.
 
 ## Migrations around git operations

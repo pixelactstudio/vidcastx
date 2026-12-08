@@ -7,7 +7,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { truncateAllTables } from "./database";
 import { FakeAiProviders } from "./fake-ai";
 import { createMediaFixture } from "./media";
-import { testS3Client } from "./object-storage";
+import { listTestObjectKeys, putTestObject, readTestObject, testS3Client } from "./object-storage";
 import { TEMPLATE_DATABASE_URL_VARIABLE } from "./postgres";
 
 function requiredEnv(name: string): string {
@@ -75,6 +75,23 @@ describe("the file's bucket", () => {
     } finally {
       client.destroy();
     }
+  });
+});
+
+describe("bucket helpers", () => {
+  it("lists, in order, what was stored under a prefix and reads it back", async () => {
+    const bucket = requiredEnv("S3_BUCKET_NAME");
+    await putTestObject(bucket, "helpers/b.txt", new TextEncoder().encode("second"));
+    await putTestObject(bucket, "helpers/a.txt", new TextEncoder().encode("first"));
+    await putTestObject(bucket, "elsewhere/c.txt", new TextEncoder().encode("third"));
+
+    expect(await listTestObjectKeys(bucket, "helpers/")).toEqual(["helpers/a.txt", "helpers/b.txt"]);
+    const stored = await readTestObject(bucket, "helpers/a.txt");
+    expect(new TextDecoder().decode(stored?.body)).toBe("first");
+  });
+
+  it("reads a missing key as null", async () => {
+    expect(await readTestObject(requiredEnv("S3_BUCKET_NAME"), "helpers/missing.txt")).toBeNull();
   });
 });
 

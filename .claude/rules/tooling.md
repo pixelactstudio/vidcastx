@@ -83,9 +83,11 @@ Every workspace with tests has a `vitest.config` built by `defineWorkspaceTestCo
 
 `prepare` runs `vp config --no-agent`, which installs the dispatcher in `.vite-hooks/_` and points `core.hooksPath` at it. The hook scripts live in `.vite-hooks/` and run under `sh -e`, so they must be POSIX sh (no `<<<`, no arrays).
 
-- `pre-commit` — refuses staged schema changes without a staged migration, then `vp staged`: `vp lint --fix` + `vp fmt --write` on staged code, `vp fmt --write` on staged JSON, CSS, Markdown and YAML (`staged` in `vite.config.ts`).
-- `pre-push` — refuses pushes to `main`/`dev`/`master`/`develop` and force-pushes, then runs `pnpm check-types` AND `pnpm lint` (continues on first failure so you see the full picture).
-- `post-merge` — `pnpm install` if lockfile/package.json changed; warns if the DB schema changed (prompts `pnpm db:migrate`).
+The hooks are deliberately light: the owner keeps heavy tooling off the local machine, so type check, lint, knip, builds and the full test suite run **only in CI** on the pull request.
+
+- `pre-commit` — refuses staged schema changes without a staged migration, then `vp staged`: `vp fmt --write` on the staged files (`staged` in `vite.config.ts`). No lint: type-aware Oxlint loads the whole TypeScript program.
+- `pre-push` — refuses pushes to `main`/`dev`/`master`/`develop` and force-pushes. Nothing else.
+- `post-merge` — prints a reminder to run `pnpm install` if lockfile/package.json changed (it does not install); warns if the DB schema changed (prompts `pnpm db:migrate`).
 - `post-checkout` — same as post-merge for branch switches.
 - `pre-rebase` — blocks rebase on `main`/`dev`/`master`/`develop`.
 

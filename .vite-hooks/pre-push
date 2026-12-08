@@ -1,6 +1,6 @@
-# ─── Pre-push: whole-repo type + lint gate + push-safety guard ──
-# Blocks force-push and direct push to main/dev. Runs type-check and lint
-# even if the first fails (full error picture).
+# ─── Pre-push: push-safety guard only ──
+# Blocks force-push and direct push to main/dev. Type check, lint and tests run in
+# CI on the pull request, not here, to keep the local machine light.
 # Runs under `sh -e` through the Vite+ hook dispatcher (.vite-hooks/_), so POSIX sh only.
 
 # Args: <remote_name> <remote_url>
@@ -44,28 +44,5 @@ done <<PUSH_LINES
 $push_lines
 PUSH_LINES
 
-echo "  • check-types + lint"
-echo ""
-
-failed=0
-
-if ! pnpm check-types; then
-  failed=1
-fi
-
-echo ""
-
-if ! pnpm lint; then
-  failed=1
-fi
-
-echo ""
-if [ "$failed" -eq 1 ]; then
-  echo "✖ Pre-push failed — fix issues above before pushing."
-  echo "  Bypass (not recommended): git push --no-verify"
-  echo ""
-  exit 1
-fi
-
-echo "✓ All checks passed"
+echo "✓ Push-safety checks passed (type check, lint and tests run in CI)"
 echo ""

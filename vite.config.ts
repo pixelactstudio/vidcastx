@@ -630,10 +630,9 @@ export default defineConfig({
     ],
   },
   staged: {
-    "*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}": [
-      "vp lint --fix --deny-warnings --no-error-on-unmatched-pattern",
+    // Format only. Type-aware lint loads the whole TypeScript program, so it runs in CI
+    // (and in the editor through the Oxc extension), not on every commit.
+    "*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,css,md,mdx,yml,yaml}":
       "vp fmt --write --no-error-on-unmatched-pattern",
-    ],
-    "*.{json,jsonc,css,md,mdx,yml,yaml}": "vp fmt --write --no-error-on-unmatched-pattern",
   },
 });
