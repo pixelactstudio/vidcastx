@@ -23,6 +23,9 @@ on:
   schedule:
     - cron: "17 2 * * *"
   workflow_dispatch:
+  # TEMPORARY, to be reverted: GitHub refuses to dispatch a workflow that is not on the default branch yet.
+  push:
+    branches: [ci/nightly]
 
 concurrency:
   group: nightly-${{ github.workflow }}-${{ github.ref }}
@@ -34,8 +37,8 @@ permissions:
 env:
   TURBO_TELEMETRY_DISABLED: 1
   DO_NOT_TRACK: 1
-  # The branch to test: dev on the schedule, the branch it was started from by hand.
-  TESTED_REF: ${{ github.event_name == 'workflow_dispatch' && github.ref_name || 'dev' }}
+  # The branch to test: dev on the schedule, the branch it was started from otherwise.
+  TESTED_REF: ${{ github.event_name != 'schedule' && github.ref_name || 'dev' }}
   # A fully static FFmpeg build (ffmpeg and ffprobe), copied out of the image and cached. As in ci.yml.
   # renovate: datasource=docker depName=mwader/static-ffmpeg
   FFMPEG_IMAGE: mwader/static-ffmpeg:7.1.1@sha256:11a44711684c0b9f754c047dcd64235b8b52deab251bd0e0a86f22faa160749c
@@ -73,7 +76,7 @@ jobs:
         run: |
           sha="$(git rev-parse HEAD)"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          if [ "$EVENT_NAME" != workflow_dispatch ] && passed_run="$(scripts/ci-find-passed-run.sh "nightly-tested-$sha" Nightly schedule workflow_dispatch)"; then
+          if [ "$EVENT_NAME" = schedule ] && passed_run="$(scripts/ci-find-passed-run.sh "nightly-tested-$sha" Nightly schedule workflow_dispatch)"; then
             echo "run=false" >> "$GITHUB_OUTPUT"
             echo "Nightly run [$passed_run](https://github.com/$GITHUB_REPOSITORY/actions/runs/$passed_run) already passed on $TESTED_REF at ${sha:0:8}, so this run tests nothing." >> "$GITHUB_STEP_SUMMARY"
             exit 0
