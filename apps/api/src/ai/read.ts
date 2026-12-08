@@ -15,21 +15,35 @@ function stringArray(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 }
 
+/** A translation job's target language; null for the other stages. */
+function targetLanguage(params: unknown): string | null {
+  if (typeof params !== "object" || params === null || !("language" in params)) return null;
+  return typeof params.language === "string" ? params.language : null;
+}
+
+/** Every stage of the run, in run order; translations by language. */
 async function stagesOf(videoId: string) {
   const rows = await db
-    .select({ type: aiJobs.type, status: aiJobs.status, tokensUsed: aiJobs.tokensUsed })
+    .select({ type: aiJobs.type, status: aiJobs.status, tokensUsed: aiJobs.tokensUsed, params: aiJobs.params })
     .from(aiJobs)
     .where(eq(aiJobs.videoId, videoId));
   return rows
-    .flatMap((row) => (isAiStage(row.type) ? [{ ...row, stage: row.type }] : []))
-    .toSorted((a, b) => AI_STAGES.indexOf(a.stage) - AI_STAGES.indexOf(b.stage))
-    .map(({ stage, status, tokensUsed }) => ({ stage, status, tokensUsed }));
+    .flatMap((row) =>
+      isAiStage(row.type)
+        ? [{ stage: row.type, status: row.status, tokensUsed: row.tokensUsed, language: targetLanguage(row.params) }]
+        : [],
+    )
+    .toSorted(
+      (a, b) =>
+        AI_STAGES.indexOf(a.stage) - AI_STAGES.indexOf(b.stage) || (a.language ?? "").localeCompare(b.language ?? ""),
+    );
 }
 
 /**
  * Everything the AI pipeline produced for a video, for the studio: run
  * status per stage, transcript language, summary, chapters and a presigned
- * URL per caption track. Error logs and storage keys stay internal.
+ * URL per caption track. Each caption translation is a stage of its own,
+ * with its target `language`. Error logs and storage keys stay internal.
  */
 export async function videoInsights(videoId: string) {
   const [stages, transcript, chapterRows, [summary], captionTracks] = await Promise.all([

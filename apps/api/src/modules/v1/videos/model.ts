@@ -219,6 +219,13 @@ const AiStageStatus = t.Union([
   t.Literal("failed"),
 ]);
 
+const AiStageName = t.Union([
+  t.Literal("transcribe"),
+  t.Literal("generate_metadata"),
+  t.Literal("embed"),
+  t.Literal("translate"),
+]);
+
 const TranscriptSegmentSchema = t.Object({
   start: t.Number({ description: "Seconds from the start" }),
   end: t.Number({ description: "Seconds from the start" }),
@@ -240,9 +247,11 @@ export const InsightsResponse = t.Object({
   ),
   stages: t.Array(
     t.Object({
-      stage: t.Union([t.Literal("transcribe"), t.Literal("generate_metadata"), t.Literal("embed")]),
+      stage: AiStageName,
       status: AiStageStatus,
       tokensUsed: t.Nullable(t.Number()),
+      // The target language of a `translate` stage; null for the others.
+      language: t.Nullable(t.String()),
     }),
   ),
   transcript: t.Nullable(t.Object({ language: t.String() })),
@@ -272,7 +281,7 @@ export const StoryboardBackfillResponse = t.Object({
 
 export const AiRerunResponse = t.Object({
   status: t.Literal("queued"),
-  stages: t.Array(t.Union([t.Literal("transcribe"), t.Literal("generate_metadata"), t.Literal("embed")])),
+  stages: t.Array(AiStageName),
 });
 
 const CaptionLanguage = t.String({
@@ -314,6 +323,22 @@ export const UploadCaptionsBody = t.Object({
     minLength: 1,
     maxLength: MAX_CAPTIONS_BYTES,
     description: "The WebVTT file's contents, at most 1 MB",
+  }),
+});
+
+export const TranslateCaptionsBody = t.Object({
+  languages: t.Array(CaptionLanguage, {
+    minItems: 1,
+    maxItems: 20,
+    description: "Languages to translate the captions into, at most 20",
+  }),
+});
+
+export const TranslateCaptionsResponse = t.Object({
+  status: t.Literal("queued"),
+  languages: t.Array(t.String(), {
+    description:
+      "The languages queued. Ones that need no translation (the source track's language, or one with uploaded captions) are left out.",
   }),
 });
 

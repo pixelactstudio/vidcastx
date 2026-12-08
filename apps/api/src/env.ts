@@ -61,6 +61,9 @@ export const env = createEnv({
     AI_EMBEDDINGS_BASE_URL: z.url().optional(),
     AI_EMBEDDINGS_API_KEY: z.string().min(1).optional(),
     AI_EMBEDDINGS_MODEL: z.string().min(1).optional(),
+    // Languages every transcript's captions are translated into, comma-separated BCP 47 tags (`es,fr,de`).
+    // Needs the LLM; config.ts checks each tag.
+    AI_CAPTION_LANGUAGES: z.string().optional(),
     // Run the AI worker in this API process (turn off on replicas that should only serve HTTP).
     AI_WORKER_ENABLED: z.stringbool().default(true),
     // Comma-separated browser origins allowed to call the API with
