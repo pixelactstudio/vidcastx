@@ -52,10 +52,12 @@ function cdnBaseUrl(value: string | undefined): string {
 
 function edgeAuth(settings: DeliverySettings): EdgeAuth {
   switch (settings.PLAYBACK_CDN_EDGE_AUTH) {
-    case "none":
+    case "none": {
       return { kind: "none" };
-    case "token":
+    }
+    case "token": {
       return { kind: "token" };
+    }
     case "bunny": {
       const tokenKey = settings.PLAYBACK_CDN_BUNNY_TOKEN_KEY;
       if (!tokenKey) throw new DeliveryConfigError("PLAYBACK_CDN_EDGE_AUTH=bunny needs PLAYBACK_CDN_BUNNY_TOKEN_KEY");
