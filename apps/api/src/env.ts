@@ -29,15 +29,33 @@ export const env = createEnv({
     MAX_TRANSCODES_PER_ORG: z.coerce.number().int().min(1).default(2),
     // SSRF guard off-switch: allow webhook URLs on loopback/private networks (local dev only).
     WEBHOOKS_ALLOW_PRIVATE_URLS: z.stringbool().default(false),
+    // Upload from a URL (`POST /v1/videos` with `input.url`): largest source file, counted while streaming (default 10 GiB).
+    INGEST_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .default(10 * 1024 ** 3),
+    // Seconds to connect and receive the response headers, per request (redirects included).
+    INGEST_CONNECT_TIMEOUT_SECONDS: z.coerce.number().int().min(1).default(30),
+    // Seconds for the whole fetch, body included.
+    INGEST_TIMEOUT_SECONDS: z.coerce.number().int().min(1).default(3600),
+    // SSRF guard off-switch: allow source URLs on loopback/private networks (local dev only).
+    INGEST_ALLOW_PRIVATE_URLS: z.stringbool().default(false),
     // AI (all optional: with none set, uploads, playback and webhooks work as before).
     // Speech-to-text, any OpenAI-compatible `/audio/transcriptions` (default OpenAI).
     AI_STT_BASE_URL: z.url().optional(),
     AI_STT_API_KEY: z.string().min(1).optional(),
     AI_STT_MODEL: z.string().min(1).optional(),
-    // Chapters and summary via Claude (Anthropic Messages API).
+    // Chapters and summary: Claude (Anthropic Messages API) or any OpenAI-compatible `/chat/completions`.
+    // Unset provider: a base URL means OpenAI-compatible, ANTHROPIC_API_KEY means Anthropic.
     ANTHROPIC_API_KEY: z.string().min(1).optional(),
     // Where Claude requests go (default https://api.anthropic.com): a gateway or proxy.
     ANTHROPIC_BASE_URL: z.url().optional(),
+    AI_LLM_PROVIDER: z.enum(["anthropic", "openai-compatible"]).optional(),
+    // An OpenAI-compatible server for chapters and summary; never used for Claude (ANTHROPIC_BASE_URL is).
+    AI_LLM_BASE_URL: z.url().optional(),
+    // Optional: local servers (Ollama, vLLM) usually need no key.
+    AI_LLM_API_KEY: z.string().min(1).optional(),
     AI_LLM_MODEL: z.string().min(1).optional(),
     // Embeddings for semantic search, any OpenAI-compatible `/embeddings` returning 1536 dimensions.
     AI_EMBEDDINGS_BASE_URL: z.url().optional(),

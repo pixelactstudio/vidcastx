@@ -1,4 +1,4 @@
-import { aiCapabilities, resolveAiConfig } from "@server/ai/config";
+import { AiConfigError, aiCapabilities, resolveAiConfig } from "@server/ai/config";
 import { describe, expect, it } from "vitest";
 
 describe("resolveAiConfig", () => {
@@ -35,6 +35,7 @@ describe("resolveAiConfig", () => {
 
   it("enables Claude with the default model when only the Anthropic key is set", () => {
     expect(resolveAiConfig({ ANTHROPIC_API_KEY: "sk-ant" }).llm).toEqual({
+      provider: "anthropic",
       baseUrl: "https://api.anthropic.com",
       apiKey: "sk-ant",
       model: "claude-sonnet-5-5",
@@ -45,6 +46,7 @@ describe("resolveAiConfig", () => {
     expect(
       resolveAiConfig({ ANTHROPIC_API_KEY: "sk-ant", ANTHROPIC_BASE_URL: "http://gateway.internal:8080/" }).llm,
     ).toEqual({
+      provider: "anthropic",
       baseUrl: "http://gateway.internal:8080",
       apiKey: "sk-ant",
       model: "claude-sonnet-5-5",
@@ -53,6 +55,89 @@ describe("resolveAiConfig", () => {
 
   it("defaults embeddings to text-embedding-3-small", () => {
     expect(resolveAiConfig({ AI_EMBEDDINGS_API_KEY: "sk-emb" }).embeddings?.model).toBe("text-embedding-3-small");
+  });
+});
+
+describe("resolveAiConfig: LLM provider selection", () => {
+  it("uses an OpenAI-compatible server for a base URL alone, with no key for a local server", () => {
+    expect(resolveAiConfig({ AI_LLM_BASE_URL: "http://localhost:11434/v1/", AI_LLM_MODEL: "qwen3:8b" }).llm).toEqual({
+      provider: "openai-compatible",
+      baseUrl: "http://localhost:11434/v1",
+      apiKey: null,
+      model: "qwen3:8b",
+    });
+  });
+
+  it("prefers the OpenAI-compatible base URL over an Anthropic key when no provider is named", () => {
+    const llm = resolveAiConfig({
+      ANTHROPIC_API_KEY: "sk-ant",
+      AI_LLM_BASE_URL: "http://vllm:8000/v1",
+      AI_LLM_API_KEY: "token",
+      AI_LLM_MODEL: "Qwen/Qwen3-8B",
+    }).llm;
+
+    expect(llm).toEqual({
+      provider: "openai-compatible",
+      baseUrl: "http://vllm:8000/v1",
+      apiKey: "token",
+      model: "Qwen/Qwen3-8B",
+    });
+  });
+
+  it("uses OpenAI's API for an LLM key alone", () => {
+    expect(resolveAiConfig({ AI_LLM_API_KEY: "sk-llm", AI_LLM_MODEL: "gpt-5-mini" }).llm).toEqual({
+      provider: "openai-compatible",
+      baseUrl: "https://api.openai.com/v1",
+      apiKey: "sk-llm",
+      model: "gpt-5-mini",
+    });
+  });
+
+  it("follows an explicit provider over the inferred one, with Claude's own base URL", () => {
+    const llm = resolveAiConfig({
+      AI_LLM_PROVIDER: "anthropic",
+      ANTHROPIC_API_KEY: "sk-ant",
+      ANTHROPIC_BASE_URL: "https://llm-proxy.example.com",
+      AI_LLM_BASE_URL: "http://ollama:11434/v1",
+    }).llm;
+
+    expect(llm).toEqual({
+      provider: "anthropic",
+      baseUrl: "https://llm-proxy.example.com",
+      apiKey: "sk-ant",
+      model: "claude-sonnet-5-5",
+    });
+  });
+
+  it("never treats ANTHROPIC_BASE_URL as an OpenAI-compatible server", () => {
+    expect(resolveAiConfig({ ANTHROPIC_BASE_URL: "http://gateway.internal:8080" }).llm).toBeNull();
+    expect(
+      resolveAiConfig({ ANTHROPIC_API_KEY: "sk-ant", ANTHROPIC_BASE_URL: "http://gateway.internal:8080" }).llm
+        ?.provider,
+    ).toBe("anthropic");
+  });
+
+  it("enables an explicit OpenAI-compatible provider from its settings even with an Anthropic key", () => {
+    const llm = resolveAiConfig({
+      AI_LLM_PROVIDER: "openai-compatible",
+      ANTHROPIC_API_KEY: "sk-ant",
+      AI_LLM_API_KEY: "sk-llm",
+      AI_LLM_MODEL: "gpt-5-mini",
+    }).llm;
+
+    expect(llm?.provider).toBe("openai-compatible");
+    expect(llm?.baseUrl).toBe("https://api.openai.com/v1");
+  });
+
+  it("fails at startup when a named provider is missing what it needs", () => {
+    expect(() => resolveAiConfig({ AI_LLM_PROVIDER: "anthropic" })).toThrow(AiConfigError);
+    expect(() => resolveAiConfig({ AI_LLM_PROVIDER: "openai-compatible", AI_LLM_MODEL: "m" })).toThrow(
+      /AI_LLM_BASE_URL or AI_LLM_API_KEY/,
+    );
+  });
+
+  it("requires a model name for an OpenAI-compatible server, since there is no sensible default", () => {
+    expect(() => resolveAiConfig({ AI_LLM_BASE_URL: "http://localhost:11434/v1" })).toThrow(/AI_LLM_MODEL/);
   });
 });
 
@@ -69,5 +154,15 @@ describe("aiCapabilities", () => {
 
     expect(aiCapabilities(sttOnly)).toEqual({ transcription: true, insights: false, embeddings: false });
     expect(aiCapabilities(all)).toEqual({ transcription: true, insights: true, embeddings: true });
+  });
+
+  it("runs chapters and summary with a local OpenAI-compatible model", () => {
+    const config = resolveAiConfig({
+      AI_STT_BASE_URL: "http://whisper:8000/v1",
+      AI_LLM_BASE_URL: "http://ollama:11434/v1",
+      AI_LLM_MODEL: "qwen3:8b",
+    });
+
+    expect(aiCapabilities(config).insights).toBe(true);
   });
 });

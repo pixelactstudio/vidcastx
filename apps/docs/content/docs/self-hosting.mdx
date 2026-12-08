@@ -135,11 +135,15 @@ Everything below is set in `prod.env`. Variables marked **required** have no def
 
 ### API behavior
 
-| Variable                      | Default | Notes                                                                                                                                                                                          |
-| ----------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TRUST_PROXY`                 | `false` | Set `true` only behind a reverse proxy you control. The rate limiter then trusts `X-Forwarded-For`; otherwise it uses the socket address.                                                      |
-| `WEBHOOKS_ALLOW_PRIVATE_URLS` | `false` | Allow [webhook](/docs/webhooks) URLs on loopback and private networks. Keep `false` on a public instance: it is the SSRF guard.                                                                |
-| `MAX_TRANSCODES_PER_ORG`      | `2`     | Videos one organization may have transcoding at once. Workers still cap the total with `CONCURRENT_JOBS`. See [Transcoding](/docs/architecture/transcoding#how-many-videos-transcode-at-once). |
+| Variable                         | Default       | Notes                                                                                                                                                                                          |
+| -------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TRUST_PROXY`                    | `false`       | Set `true` only behind a reverse proxy you control. The rate limiter then trusts `X-Forwarded-For`; otherwise it uses the socket address.                                                      |
+| `WEBHOOKS_ALLOW_PRIVATE_URLS`    | `false`       | Allow [webhook](/docs/webhooks) URLs on loopback and private networks. Keep `false` on a public instance: it is the SSRF guard.                                                                |
+| `INGEST_MAX_BYTES`               | `10737418240` | Largest file a [video created from a URL](/docs/concepts/videos#creating-a-video-from-a-url) may have (10 GiB), counted while it streams.                                                      |
+| `INGEST_CONNECT_TIMEOUT_SECONDS` | `30`          | Seconds to connect to a source URL and receive its response headers.                                                                                                                           |
+| `INGEST_TIMEOUT_SECONDS`         | `3600`        | Seconds for a whole download from a source URL.                                                                                                                                                |
+| `INGEST_ALLOW_PRIVATE_URLS`      | `false`       | Allow source URLs on loopback and private networks. Keep `false` on a public instance: it is the SSRF guard.                                                                                   |
+| `MAX_TRANSCODES_PER_ORG`         | `2`           | Videos one organization may have transcoding at once. Workers still cap the total with `CONCURRENT_JOBS`. See [Transcoding](/docs/architecture/transcoding#how-many-videos-transcode-at-once). |
 
 ### Email (optional)
 
@@ -167,11 +171,11 @@ Email and password always works. A provider is switched on only when both its ID
 
 Leave all of these empty and AI stays off. See [AI setup](/docs/configuration/ai).
 
-| Variable                                                                 | Notes                                                          |
-| ------------------------------------------------------------------------ | -------------------------------------------------------------- |
-| `AI_STT_BASE_URL`, `AI_STT_API_KEY`, `AI_STT_MODEL`                      | Speech-to-text, any OpenAI-compatible `/audio/transcriptions`. |
-| `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`, `AI_LLM_MODEL`                | Chapters and summary, with Claude.                             |
-| `AI_EMBEDDINGS_BASE_URL`, `AI_EMBEDDINGS_API_KEY`, `AI_EMBEDDINGS_MODEL` | Embeddings for semantic search, 1536 dimensions.               |
+| Variable                                                                                                          | Notes                                                             |
+| ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `AI_STT_BASE_URL`, `AI_STT_API_KEY`, `AI_STT_MODEL`                                                               | Speech-to-text, any OpenAI-compatible `/audio/transcriptions`.    |
+| `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`, `AI_LLM_PROVIDER`, `AI_LLM_BASE_URL`, `AI_LLM_API_KEY`, `AI_LLM_MODEL` | Chapters and summary, with Claude or an OpenAI-compatible server. |
+| `AI_EMBEDDINGS_BASE_URL`, `AI_EMBEDDINGS_API_KEY`, `AI_EMBEDDINGS_MODEL`                                          | Embeddings for semantic search, 1536 dimensions.                  |
 
 ### Image tag
 

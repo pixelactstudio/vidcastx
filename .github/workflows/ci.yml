@@ -7,6 +7,8 @@
 #   scans       actionlint, shellcheck, gitleaks, Semgrep (new findings only); Docker only, no install
 #   tests       integration tests in shards with Docker (Testcontainers) and FFmpeg; shard 1 adds the unit tests
 #   test-report merges the shards' reports: coverage floors, coverage and slowest files in the summary
+#   images      builds the images whose inputs changed (Buildx, GitHub Actions cache) and smoke-tests them
+#   system      the system suites (apps/system) against the production images, in two shards
 #   CI          the one required check: fails when any job above failed or was cancelled
 #
 # Scripts: scripts/ci-*.sh, scripts/check-*.sh, scripts/shellcheck.sh. Tool images are pinned in `env` below
@@ -20,6 +22,11 @@ on:
   push:
     branches: [main, dev]
   workflow_dispatch:
+    inputs:
+      previous_ref:
+        description: Release the upgrade suite starts from (tag, branch or commit). Empty means the newest tag, else origin/main.
+        required: false
+        default: ""
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -58,6 +65,7 @@ jobs:
       shard-count: ${{ steps.plan.outputs.shard-count }}
       shards: ${{ steps.plan.outputs.shards }}
       migrations: ${{ steps.plan.outputs.migrations }}
+      images: ${{ steps.plan.outputs.images }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -353,14 +361,183 @@ jobs:
       - name: Merge the reports, hold coverage to its floors and summarize
         run: scripts/ci-test-report.sh
 
+  # The images docker-compose.prod.yml runs, built with Buildx by bake from the compose file itself, with one GitHub
+  # Actions cache scope per image. Only the images whose inputs changed are built, smoke-tested and written back to
+  # the cache (the app and the worker also load the API image, from the cache: they need it to start). Pushes to dev
+  # and main build every image, so pull requests start from a warm cache.
+  images:
+    name: Images
+    needs: plan
+    if: needs.plan.outputs.images != '' && needs.plan.outputs.images != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      IMAGES: ${{ needs.plan.outputs.images }}
+      # The tag, and the public addresses the app image bakes in: the system suites' defaults
+      # (apps/system/src/config.ts), so this job and the system suites build the same images from one cache.
+      VIDCASTX_TAG: system
+      APP_URL: http://localhost:14000
+      API_PUBLIC_URL: http://localhost:14001
+      # Buildx would attach a provenance attestation, which a loaded image has no use for.
+      BUILDX_NO_DEFAULT_ATTESTATIONS: 1
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Make room for the image builds
+        run: scripts/ci-free-disk.sh
+
+      - name: Choose the targets and their caches
+        id: targets
+        run: |
+          targets="$(jq -c 'if any(.[]; . == "app" or . == "worker") and (any(.[]; . == "api") | not) then . + ["api"] else . end' <<<"$IMAGES")"
+          echo "targets=$(jq -r 'join(",")' <<<"$targets")" >> "$GITHUB_OUTPUT"
+          {
+            echo "set<<EOF"
+            jq -r --argjson changed "$IMAGES" '.[] |
+              "\(.).cache-from=type=gha,scope=\(.)",
+              (. as $target | select($changed | any(.[]; . == $target)) | "\(.).cache-to=type=gha,scope=\(.),mode=max")' <<<"$targets"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        id: buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Bake reads docker-compose.prod.yml, which refuses to load without its required settings. They are not used
+      # in the build: placeholders do.
+      - name: Build ${{ steps.targets.outputs.targets }}
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        env:
+          S3_PUBLIC_ENDPOINT: http://localhost:19000
+          POSTGRES_PASSWORD: unused
+          REDIS_PASSWORD: unused
+          MINIO_ROOT_PASSWORD: unused
+          BETTER_AUTH_SECRET: unused
+          JWT_SECRET: unused
+          PLAYBACK_SIGNING_SECRET: unused
+          TRANSCODER_SECRET: unused
+        with:
+          builder: ${{ steps.buildx.outputs.name }}
+          source: .
+          files: docker-compose.prod.yml
+          targets: ${{ steps.targets.outputs.targets }}
+          load: true
+          set: ${{ steps.targets.outputs.set }}
+
+      - name: Smoke-test the images on an empty stack
+        run: |
+          mapfile -t images < <(jq -r '.[]' <<<"$IMAGES")
+          scripts/ci-smoke-images.sh "${images[@]}"
+
+      - name: Free the runner's disk
+        if: always()
+        run: docker image prune --all --force > /dev/null
+
+  # Every system suite against the production images, on every pull request. The images come from the cache the
+  # images job writes (an image that changed is built here too, in parallel with it, rather than waited for).
+  # Two shards: the API and browser suites share one stack; the self-host suite starts its own.
+  system:
+    name: System (${{ matrix.name }})
+    needs: plan
+    if: needs.plan.outputs.gate-passed != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: api, browser
+            artifact: api-browser
+            suites: api browser
+          - name: selfhost
+            artifact: selfhost
+            suites: selfhost
+    env:
+      # As in the images job: the same tag and baked-in addresses, so the images come from its cache.
+      VIDCASTX_TAG: system
+      APP_URL: http://localhost:14000
+      API_PUBLIC_URL: http://localhost:14001
+      BUILDX_NO_DEFAULT_ATTESTATIONS: 1
+      SUITES: ${{ matrix.suites }}
+      SYSTEM_SKIP_BUILD: true
+      SYSTEM_PREVIOUS_REF: ${{ inputs.previous_ref }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The upgrade suite checks out the previous release: it needs the tags and origin/main.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Make room for the image builds
+        run: scripts/ci-free-disk.sh
+
+      # Not `use`d: the upgrade suite builds the previous release with plain `docker compose build`.
+      - name: Set up Docker Buildx
+        id: buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          use: false
+
+      - name: Build the images from the cache
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        env:
+          S3_PUBLIC_ENDPOINT: http://localhost:19000
+          POSTGRES_PASSWORD: unused
+          REDIS_PASSWORD: unused
+          MINIO_ROOT_PASSWORD: unused
+          BETTER_AUTH_SECRET: unused
+          JWT_SECRET: unused
+          PLAYBACK_SIGNING_SECRET: unused
+          TRANSCODER_SECRET: unused
+        with:
+          builder: ${{ steps.buildx.outputs.name }}
+          source: .
+          files: docker-compose.prod.yml
+          targets: api,app,worker
+          load: true
+          set: |
+            api.cache-from=type=gha,scope=api
+            app.cache-from=type=gha,scope=app
+            worker.cache-from=type=gha,scope=worker
+
+      - name: Set up the workspace
+        uses: ./.github/actions/setup
+
+      - name: Install Chromium for Playwright
+        if: contains(matrix.suites, 'browser')
+        run: pnpm --filter @vidcastx/system exec playwright install --with-deps chromium
+
+      - name: Run the ${{ matrix.name }} suites
+        run: |
+          read -ra suites <<<"$SUITES"
+          pnpm --filter @vidcastx/system exec node src/run.ts "${suites[@]}"
+
+      - name: Upload traces, screenshots and service logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: system-${{ matrix.artifact }}
+          path: apps/system/artifacts
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Free the runner's disk
+        if: always()
+        run: docker image prune --all --force > /dev/null
+
   ci:
     name: CI
     if: always()
-    needs: [plan, checks, scans, tests, test-report]
+    needs: [plan, checks, scans, tests, test-report, images, system]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # Skipped jobs pass: the plan skips them on drafts and on a push whose tree already passed.
+      # Skipped jobs pass: the plan skips them on drafts and on a push whose tree already passed, and the images
+      # job when no image's inputs changed.
       - name: Fail if any job failed or was cancelled
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}

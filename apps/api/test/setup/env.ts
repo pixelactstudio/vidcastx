@@ -33,10 +33,16 @@ applyTestEnv({
     DISCORD_CLIENT_SECRET: "test-discord-client-secret",
     // Tests exercise the SSRF guard; suites that need a local receiver opt in per test (`webhookSettings`).
     WEBHOOKS_ALLOW_PRIVATE_URLS: "false",
+    // Same for source URLs (`ingestSettings`).
+    INGEST_ALLOW_PRIVATE_URLS: "false",
     // AI is off unless a suite points it at fake providers (`setAiConfig`), so real keys are never called.
     AI_STT_BASE_URL: "",
     AI_STT_API_KEY: "",
     ANTHROPIC_API_KEY: "",
+    ANTHROPIC_BASE_URL: "",
+    AI_LLM_PROVIDER: "",
+    AI_LLM_BASE_URL: "",
+    AI_LLM_API_KEY: "",
     AI_EMBEDDINGS_BASE_URL: "",
     AI_EMBEDDINGS_API_KEY: "",
     // No real mail from tests; verification stays off (the default without SMTP).

@@ -8,6 +8,9 @@
 #   turbo-scope      "--affected" (Turbo compares TURBO_SCM_BASE with TURBO_SCM_HEAD), or empty for all
 #   shard-count      integration test shards; shards is the same as a JSON list for the matrix
 #   migrations       true when the migration replay job should run
+#   images           the images whose inputs changed, as a JSON list of compose services (api, app, worker):
+#                    the images job builds and smoke-tests these and refreshes their build cache. Every
+#                    image on pushes (they warm the cache pull requests read) and when everything runs
 #   tree             the git tree this run tests; tested-tree-artifact names the artifact that records it
 #
 # Inputs (environment): EVENT_NAME, TARGET_BRANCH, BASE_SHA, HEAD_SHA, GITHUB_REPOSITORY, GH_TOKEN.
@@ -26,6 +29,9 @@ wide_shards=2
 
 run_everything_paths='^(\.github/workflows/ci\.yml|\.github/actions/|scripts/ci-|scripts/check-|turbo\.json|[^/]+/[^/]+/turbo\.json|package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.node-version|\.bun-version|vite\.config\.ts|tsconfig\.json|tooling/|packages/testing/|[^/]+/[^/]+/vitest\.config\.[cm]?[jt]s)$|^(\.github/actions|tooling|packages/testing)/'
 migration_paths='^packages/database/'
+# Every image is built from these, besides its own workspace and the workspaces it depends on.
+image_paths='^(docker-compose\.prod\.yml|\.dockerignore)$'
+all_images='["api","app","worker"]'
 
 merge_base() {
   base="${BASE_SHA:-}"
@@ -57,6 +63,25 @@ reason_to_run_everything() {
   fi
 }
 
+# The compose service of each workspace that ships as an image.
+image_of_workspace() {
+  case "$1" in
+    api) echo api ;;
+    app) echo app ;;
+    transcoder) echo worker ;;
+  esac
+}
+
+# A JSON list of the images built from the given workspaces (one per line).
+image_list() {
+  images=""
+  for workspace in $1; do
+    image="$(image_of_workspace "$workspace")"
+    [ -n "$image" ] && images="${images:+$images,}\"$image\""
+  done
+  printf '[%s]' "$images"
+}
+
 shard_list() {
   printf '[%s]' "$(seq -s, 1 "$1")"
 }
@@ -75,6 +100,7 @@ main() {
       echo "gate-passed=true"
       echo "shard-count=1"
       echo "shards=$(shard_list 1)"
+      echo "images=$all_images"
     } >>"$output"
     {
       echo "### Plan"
@@ -88,6 +114,7 @@ main() {
   turbo_scope=""
   shard_count="$wide_shards"
   migrations=true
+  images="$all_images"
   affected="every workspace"
   if [ -z "$reason" ]; then
     turbo_scope="--affected"
@@ -99,10 +126,15 @@ main() {
       if ! printf '%s\n' "$workspaces" | grep -qxF "$wide_workspace"; then
         shard_count=1
       fi
+      images="$(image_list "$workspaces")"
     else
       affected="unknown (Turbo could not list them), so the API's shards stay on"
     fi
-    git diff --name-only --no-renames "$base" "$head_sha" | grep -Eq "$migration_paths" || migrations=false
+    changed_files="$(git diff --name-only --no-renames "$base" "$head_sha")"
+    printf '%s\n' "$changed_files" | grep -Eq "$migration_paths" || migrations=false
+    if [ "$event_name" = push ] || printf '%s\n' "$changed_files" | grep -Eq "$image_paths"; then
+      images="$all_images"
+    fi
   fi
 
   {
@@ -113,6 +145,7 @@ main() {
     echo "shard-count=$shard_count"
     echo "shards=$(shard_list "$shard_count")"
     echo "migrations=$migrations"
+    echo "images=$images"
   } >>"$output"
   {
     echo "### Plan"
@@ -127,6 +160,9 @@ main() {
     fi
     echo "- **Integration test shards:** $shard_count."
     echo "- **Migration replay:** $migrations."
+    # The backticks are Markdown code spans for the summary, not command substitution.
+    # shellcheck disable=SC2016
+    echo "- **Images to build and smoke-test:** $(printf '%s' "$images" | jq -r 'if length == 0 then "none (the system suites build every image from the cache)" else map("`" + . + "`") | join(", ") end')."
   } >>"$summary"
 }
 

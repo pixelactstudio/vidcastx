@@ -35,14 +35,17 @@ export interface TranscriptionProvider {
   transcribe: (audio: Uint8Array, filename: string) => Promise<TranscriptionResult>;
 }
 
+/** What an insights provider works from. */
+export interface InsightsInput {
+  title: string;
+  durationSeconds: number;
+  segments: TranscriptSegment[];
+}
+
 export interface InsightsProvider {
   readonly name: string;
   readonly model: string;
-  generate: (input: {
-    title: string;
-    durationSeconds: number;
-    segments: TranscriptSegment[];
-  }) => Promise<{ insights: VideoInsights; tokensUsed: number | null }>;
+  generate: (input: InsightsInput) => Promise<{ insights: VideoInsights; tokensUsed: number | null }>;
 }
 
 export interface EmbeddingsProvider {

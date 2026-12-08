@@ -3,7 +3,7 @@ title: AI setup
 description: Transcripts, captions, chapters, summaries and semantic search, and how to switch them on.
 ---
 
-AI is optional. VidcastX uses hosted providers for it: it does not ship models. With no provider configured, uploads, transcoding, playback, webhooks and search by title all work exactly the same, and the video page shows the AI status as disabled.
+AI is optional. VidcastX does not ship models: it calls hosted providers such as OpenAI and Anthropic, or servers you run yourself, such as Ollama or vLLM. The whole pipeline can run offline. With no provider configured, uploads, transcoding, playback, webhooks and search by title all work exactly the same, and the video page shows the AI status as disabled.
 
 ## What AI adds
 
@@ -12,34 +12,37 @@ When a video finishes transcoding, VidcastX runs up to three stages, depending o
 | Stage                | Needs                      | Produces                                                                                         |
 | -------------------- | -------------------------- | ------------------------------------------------------------------------------------------------ |
 | Transcribe           | Speech-to-text             | A timed transcript and WebVTT captions, which the HLS master playlist offers as a subtitle track |
-| Chapters and summary | Claude (and the above)     | A chapter list with start times, and a short summary                                             |
+| Chapters and summary | An LLM (and the above)     | A chapter list with start times, and a short summary                                             |
 | Embed                | Embeddings (and the first) | Vectors that power semantic search                                                               |
 
-Every stage starts from the transcript, so **speech-to-text is the switch**: without it nothing runs. Chapters and summary additionally need a Claude key, and semantic search additionally needs an embeddings provider.
+Every stage starts from the transcript, so **speech-to-text is the switch**: without it nothing runs. Chapters and summary additionally need an LLM, and semantic search additionally needs an embeddings provider.
 
 The `video.ai.ready` [webhook](/docs/webhooks) fires once every stage of a run has completed. A run only starts for a video that has a speech track, which the transcoder extracts from any source with audio.
 
 ## Providers
 
-| Job               | Provider                                      | Variables                                                                |
-| ----------------- | --------------------------------------------- | ------------------------------------------------------------------------ |
-| Speech-to-text    | Any OpenAI-compatible `/audio/transcriptions` | `AI_STT_BASE_URL`, `AI_STT_API_KEY`, `AI_STT_MODEL`                      |
-| Chapters, summary | Claude, through the Anthropic Messages API    | `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`, `AI_LLM_MODEL`                |
-| Embeddings        | Any OpenAI-compatible `/embeddings`           | `AI_EMBEDDINGS_BASE_URL`, `AI_EMBEDDINGS_API_KEY`, `AI_EMBEDDINGS_MODEL` |
+| Job               | Provider                                             | Variables                                                                                                         |
+| ----------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Speech-to-text    | Any OpenAI-compatible `/audio/transcriptions`        | `AI_STT_BASE_URL`, `AI_STT_API_KEY`, `AI_STT_MODEL`                                                               |
+| Chapters, summary | Claude, or any OpenAI-compatible `/chat/completions` | `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`, `AI_LLM_PROVIDER`, `AI_LLM_BASE_URL`, `AI_LLM_API_KEY`, `AI_LLM_MODEL` |
+| Embeddings        | Any OpenAI-compatible `/embeddings`                  | `AI_EMBEDDINGS_BASE_URL`, `AI_EMBEDDINGS_API_KEY`, `AI_EMBEDDINGS_MODEL`                                          |
 
 Set them on the API (`prod.env` when [self-hosting](/docs/self-hosting), `.env` in development).
 
-| Variable                 | Default                     | Notes                                                                                    |
-| ------------------------ | --------------------------- | ---------------------------------------------------------------------------------------- |
-| `AI_STT_BASE_URL`        | `https://api.openai.com/v1` | Where `/audio/transcriptions` lives.                                                     |
-| `AI_STT_API_KEY`         | none                        | Speech-to-text is on when a key **or** a base URL is set.                                |
-| `AI_STT_MODEL`           | `whisper-1`                 |                                                                                          |
-| `ANTHROPIC_API_KEY`      | none                        | Chapters and summary are on when this is set.                                            |
-| `ANTHROPIC_BASE_URL`     | `https://api.anthropic.com` | Where Claude requests go: set it to send them through a gateway or proxy.                |
-| `AI_LLM_MODEL`           | `claude-sonnet-5-5`         | Any Claude model ID your key can use.                                                    |
-| `AI_EMBEDDINGS_BASE_URL` | `https://api.openai.com/v1` | Where `/embeddings` lives.                                                               |
-| `AI_EMBEDDINGS_API_KEY`  | none                        | Embeddings are on when a key **or** a base URL is set.                                   |
-| `AI_EMBEDDINGS_MODEL`    | `text-embedding-3-small`    | The model must return **1536-dimension** vectors, which is what the search index stores. |
+| Variable                 | Default                     | Notes                                                                                                       |
+| ------------------------ | --------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `AI_STT_BASE_URL`        | `https://api.openai.com/v1` | Where `/audio/transcriptions` lives.                                                                        |
+| `AI_STT_API_KEY`         | none                        | Speech-to-text is on when a key **or** a base URL is set.                                                   |
+| `AI_STT_MODEL`           | `whisper-1`                 |                                                                                                             |
+| `ANTHROPIC_API_KEY`      | none                        | Chapters and summary with Claude.                                                                           |
+| `ANTHROPIC_BASE_URL`     | `https://api.anthropic.com` | Where Claude requests go: set it to send them through a gateway or proxy.                                   |
+| `AI_LLM_PROVIDER`        | inferred                    | `anthropic` or `openai-compatible`. See [Choosing the LLM](#choosing-the-llm).                              |
+| `AI_LLM_BASE_URL`        | `https://api.openai.com/v1` | An OpenAI-compatible server's `/chat/completions`, such as `http://ollama:11434/v1`. Never used for Claude. |
+| `AI_LLM_API_KEY`         | none                        | Bearer key for the OpenAI-compatible server. Local servers usually need none.                               |
+| `AI_LLM_MODEL`           | `claude-sonnet-5-5`         | The model name. Required for an OpenAI-compatible server, which has no default.                             |
+| `AI_EMBEDDINGS_BASE_URL` | `https://api.openai.com/v1` | Where `/embeddings` lives.                                                                                  |
+| `AI_EMBEDDINGS_API_KEY`  | none                        | Embeddings are on when a key **or** a base URL is set.                                                      |
+| `AI_EMBEDDINGS_MODEL`    | `text-embedding-3-small`    | The model must return **1536-dimension** vectors, which is what the search index stores.                    |
 
 The simplest setup is an OpenAI key for speech-to-text and embeddings plus an Anthropic key:
 
@@ -49,6 +52,19 @@ AI_EMBEDDINGS_API_KEY=sk-…
 ANTHROPIC_API_KEY=sk-ant-…
 ```
 
+### Choosing the LLM
+
+Chapters and summaries use one LLM. `AI_LLM_PROVIDER` names it; when it is empty, VidcastX picks:
+
+1. `AI_LLM_BASE_URL` set: an OpenAI-compatible server at that URL.
+2. Otherwise `ANTHROPIC_API_KEY` set: Claude, as before.
+3. Otherwise `AI_LLM_API_KEY` set: OpenAI's own API.
+4. Otherwise none: no chapters or summary.
+
+The two base URLs do different jobs. `AI_LLM_BASE_URL` points at an OpenAI-compatible server, and setting it is what selects that provider in step 1. `ANTHROPIC_BASE_URL` only moves where Claude requests go, for a gateway or proxy: it never selects a provider, and it is ignored unless Claude is the provider. The API refuses to start when the named provider is missing what it needs, or when an OpenAI-compatible server has no `AI_LLM_MODEL`. The AI job records the provider that ran it.
+
+Claude replies through structured outputs, so its JSON always fits the schema. An OpenAI-compatible server is asked for a JSON object (`response_format: json_object`), and the prompt carries the schema. VidcastX validates the reply with the same schema; if it is invalid, it sends the model the error and asks once for a corrected reply. A second invalid reply fails the stage with an error that names the model, and the normal [retries](#what-happens-when-something-is-missing) apply. Small models fail this more often: an 8B instruction model is a sensible minimum.
+
 Restart the API after changing them. The API process runs the AI worker. `AI_WORKER_ENABLED=false` turns the worker off for an API replica that should only serve HTTP; the worker only starts when speech-to-text is configured.
 
 ## What happens when something is missing
@@ -56,9 +72,9 @@ Restart the API after changing them. The API process runs the AI worker. `AI_WOR
 | Configured                     | Result                                       |
 | ------------------------------ | -------------------------------------------- |
 | Nothing                        | No AI. A video's AI status is `disabled`.    |
-| Only Claude or only embeddings | Still nothing: both start from a transcript. |
+| Only an LLM or only embeddings | Still nothing: both start from a transcript. |
 | Speech-to-text                 | Transcript and captions.                     |
-| Speech-to-text and Claude      | Plus chapters and summary.                   |
+| Speech-to-text and an LLM      | Plus chapters and summary.                   |
 | Speech-to-text and embeddings  | Plus semantic search.                        |
 | All three                      | Everything.                                  |
 
@@ -68,23 +84,128 @@ If a stage fails, the video still plays normally. A retry repeats only the stage
 
 ## Local and self-hosted models
 
-The speech-to-text and embeddings providers only need an OpenAI-compatible HTTP API, so you can point them at a server you run yourself, such as faster-whisper-server for transcription or a local embeddings server. Set only the base URL; no key is needed:
+Every provider speaks an OpenAI-compatible HTTP API, so each can be a server you run yourself. Set its base URL and model; a key is only needed if your server asks for one.
 
-```bash
-AI_STT_BASE_URL=http://host.docker.internal:8000/v1
-AI_STT_MODEL=<the model name your server expects>
+The API runs in a container, so `localhost` is the container itself. Run the model servers as services on the same Docker network and use their service names, as in the examples below, or reach the host with `host.docker.internal` (on Linux, add `extra_hosts: ["host.docker.internal:host-gateway"]` to the `api` service). Add the services in a `docker-compose.override.yml` next to `docker-compose.prod.yml`; Compose merges it automatically.
+
+### Ollama
+
+[Ollama](https://ollama.com) serves an OpenAI-compatible API under `/v1` and honors JSON mode.
+
+```yaml title="docker-compose.override.yml"
+services:
+  ollama:
+    image: ollama/ollama
+    volumes:
+      - ollama:/root/.ollama
+    restart: unless-stopped
+
+volumes:
+  ollama:
 ```
 
-Two constraints:
+Pull a model once, then point VidcastX at it:
 
-- The embeddings model must return 1536 dimensions. Many local models return a different size and will not work.
-- Chapters and summary always use Claude. There is no local option for them.
+```bash
+docker compose exec ollama ollama pull qwen3:8b
+```
 
-This is a supported configuration, but not one the project tests against a specific server.
+```bash title="prod.env"
+AI_LLM_BASE_URL=http://ollama:11434/v1
+AI_LLM_MODEL=qwen3:8b
+```
+
+Ollama's default context window is small and silently cuts long prompts. For videos longer than a few minutes, raise it, for example with `OLLAMA_CONTEXT_LENGTH=32768` in the `ollama` service's environment.
+
+### vLLM
+
+[vLLM](https://docs.vllm.ai) serves Hugging Face models behind an OpenAI-compatible API and needs a GPU. `--api-key` is optional; when you set it, give VidcastX the same value.
+
+```yaml title="docker-compose.override.yml"
+services:
+  vllm:
+    image: vllm/vllm-openai
+    command: ["--model", "Qwen/Qwen3-8B", "--max-model-len", "32768", "--api-key", "change-me"]
+    volumes:
+      - hf-cache:/root/.cache/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+
+volumes:
+  hf-cache:
+```
+
+```bash title="prod.env"
+AI_LLM_BASE_URL=http://vllm:8000/v1
+AI_LLM_API_KEY=change-me
+AI_LLM_MODEL=Qwen/Qwen3-8B
+```
+
+### Fully offline
+
+With three local servers, no audio or text leaves your network:
+
+| Job            | Server                                                                                      | Endpoint used              |
+| -------------- | ------------------------------------------------------------------------------------------- | -------------------------- |
+| Speech-to-text | [Speaches](https://speaches.ai) (faster-whisper behind an OpenAI-compatible API)            | `/v1/audio/transcriptions` |
+| Chapters       | Ollama or vLLM, as above                                                                    | `/v1/chat/completions`     |
+| Embeddings     | [Text Embeddings Inference](https://github.com/huggingface/text-embeddings-inference) (TEI) | `/v1/embeddings`           |
+
+```yaml title="docker-compose.override.yml"
+services:
+  speaches:
+    image: ghcr.io/speaches-ai/speaches:latest-cpu
+    volumes:
+      - hf-cache:/home/ubuntu/.cache/huggingface/hub
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama
+    volumes:
+      - ollama:/root/.ollama
+    restart: unless-stopped
+
+  embeddings:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-latest
+    command: ["--model-id", "Alibaba-NLP/gte-Qwen2-1.5B-instruct"]
+    volumes:
+      - tei-data:/data
+    restart: unless-stopped
+
+volumes:
+  hf-cache:
+  ollama:
+  tei-data:
+```
+
+```bash title="prod.env"
+AI_STT_BASE_URL=http://speaches:8000/v1
+AI_STT_MODEL=Systran/faster-whisper-small
+
+AI_LLM_BASE_URL=http://ollama:11434/v1
+AI_LLM_MODEL=qwen3:8b
+
+AI_EMBEDDINGS_BASE_URL=http://embeddings:80/v1
+AI_EMBEDDINGS_MODEL=Alibaba-NLP/gte-Qwen2-1.5B-instruct
+```
+
+Each server downloads its model the first time; after that, nothing needs the internet. Download the Whisper model into Speaches before the first video (see the Speaches docs; `faster-whisper-small` is fast on a CPU, `faster-whisper-large-v3` is more accurate on a GPU), and pull the Ollama model as above. GPU images exist for all three servers.
+
+Things to check when you choose models:
+
+- **Embeddings must have 1536 dimensions**, the size the search index stores. `gte-Qwen2-1.5B-instruct` returns 1536 natively. Most small embedding models (`nomic-embed-text` is 768, `bge-m3` is 1024) will not work, and the embed stage fails with a message saying so.
+- **Speech-to-text must return segments.** VidcastX asks for `verbose_json` with segment timestamps, which Speaches and the OpenAI API both return.
+- **The LLM must follow JSON instructions.** See [Choosing the LLM](#choosing-the-llm) for how invalid replies are handled.
 
 ## Costs
 
-AI calls go to paid APIs and are billed by the provider, not by VidcastX. Rough shape of the cost:
+Hosted AI calls go to paid APIs and are billed by the provider, not by VidcastX; local servers cost only their hardware. Rough shape of the cost with hosted providers:
 
 - **Speech-to-text** is billed per minute of audio. The worker sends a compressed mono speech track, not the video.
 - **Chapters and summary** are billed per token of transcript sent and text returned.

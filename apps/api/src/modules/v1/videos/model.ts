@@ -54,10 +54,29 @@ export const Passthrough = t.String({
   description: "Up to 1,000 characters of your own data, stored and returned untouched.",
 });
 
-// Create draft video — filename and contentType are API-only, not stored in DB
+// Create draft video — filename, contentType and input are API-only, not stored in DB.
+// Either `filename` (then upload with the multipart routes) or `input.url` (the API fetches it).
 export const CreateVideoBody = t.Object({
-  filename: t.String({ minLength: 1, maxLength: 255 }),
-  contentType: t.String({ pattern: "^video/" }),
+  filename: t.Optional(
+    t.String({
+      minLength: 1,
+      maxLength: 255,
+      description: "Name of the file you will upload; omit it when you send `input`",
+    }),
+  ),
+  contentType: t.Optional(t.String({ pattern: "^video/" })),
+  input: t.Optional(
+    t.Object(
+      {
+        url: t.String({
+          minLength: 1,
+          maxLength: 2048,
+          description: "Public http(s) URL of the video file",
+        }),
+      },
+      { description: "Fetch the file from a URL instead of uploading it; omit `filename` and `contentType`" },
+    ),
+  ),
   title: t.Optional(t.String({ minLength: 1, maxLength: 200 })),
   description: t.Optional(t.String({ maxLength: 5000 })),
   folderId: t.Optional(t.Nullable(t.String({ pattern: "^fld_" }))),

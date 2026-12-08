@@ -3,6 +3,7 @@ import { setAiConfig } from "@server/ai/config";
 import { processVideoAi } from "@server/ai/pipeline";
 import { setVideoAiEnqueuer } from "@server/ai/schedule";
 import { createAiWorker } from "@server/ai/worker";
+import { app } from "@server/app";
 import { env } from "@server/env";
 import { tokenRateLimiter } from "@server/modules/internal/rate-limiter";
 import { setWebhookEnqueuer } from "@server/webhooks/emit";
@@ -205,6 +206,51 @@ describe("with AI configured", () => {
     expect(meta.data?.captions?.[0]?.language).toBe("en");
 
     expect(await deliveredEvents(session.orgId)).toEqual(["video.ai.ready"]);
+  });
+
+  it("shows the new captions and chapters on the watch page right after the run", async () => {
+    const session = await createSession();
+    const video = await transcodedVideo(session);
+    const metadata = async () => {
+      const res = await app.handle(new Request(`http://localhost:4001/api/v1/playback/${video.playbackId}`));
+      const body: unknown = await res.json();
+      return body;
+    };
+    expect(await metadata()).toMatchObject({ chapters: [], captions: [] });
+
+    expect(await processVideoAi(video.id)).toEqual({ status: "completed" });
+
+    expect(await metadata()).toMatchObject({
+      chapters: [
+        { start: 0, title: "Welcome" },
+        { start: 30, title: "Cameras and lenses" },
+        { start: 60, title: "Lighting" },
+      ],
+      captions: [{ language: "en", label: "English" }],
+    });
+  });
+
+  it("writes chapters and summary with an OpenAI-compatible model and records that provider on the job", async () => {
+    setAiConfig(fake.config({ llm: "openai-compatible" }));
+    const session = await createSession();
+    const video = await transcodedVideo(session);
+
+    const providerOfMetadataJob = async () =>
+      (
+        await db
+          .select({ provider: aiJobs.provider })
+          .from(aiJobs)
+          .where(and(eq(aiJobs.videoId, video.id), eq(aiJobs.type, "generate_metadata")))
+      )[0];
+    expect((await providerOfMetadataJob())?.provider).toBe("openai-compatible");
+
+    expect(await processVideoAi(video.id)).toEqual({ status: "completed" });
+
+    expect(await providerOfMetadataJob()).toEqual({ provider: "openai-compatible" });
+    expect(fake.requestsTo("/v1/messages")).toHaveLength(0);
+    const { data } = await api.v1.videos({ id: video.id }).insights.get({ headers: session.headers });
+    expect(data?.summary?.short).toBe("A short studio tour.");
+    expect(data?.chapters.map((c) => c.title)).toEqual(["Welcome", "Cameras and lenses", "Lighting"]);
   });
 
   it("keeps each organization's search to its own library and leaves out the trash", async () => {

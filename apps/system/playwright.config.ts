@@ -20,6 +20,9 @@ export default defineConfig({
   reporter: [["list"], ["html", { outputFolder: "./artifacts/playwright-report", open: "never" }]],
   use: {
     baseURL: urls.app,
+    // A stuck click or navigation fails here instead of using up the whole test timeout, so a retry gets its turn.
+    actionTimeout: 30_000,
+    navigationTimeout: 30_000,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     video: "retain-on-failure",

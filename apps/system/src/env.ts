@@ -21,6 +21,8 @@ export const env = createEnv({
     // Leave the API/browser stack running after the suites (to poke at it, or to re-run one file).
     SYSTEM_KEEP_STACK: z.stringbool().default(false),
     CI: z.stringbool().default(false),
+    // Set by GitHub Actions: the load job (src/load.ts) adds its tables to the job summary.
+    GITHUB_STEP_SUMMARY: z.string().min(1).optional(),
   },
   runtimeEnv: process.env,
   emptyStringAsUndefined: true,
