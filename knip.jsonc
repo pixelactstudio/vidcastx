@@ -11,10 +11,6 @@
   // System binaries the transcoder image installs with apt, not npm packages.
   "ignoreBinaries": ["ffmpeg", "ffprobe"],
   "workspaces": {
-    "apps/app": {
-      // Kept for the component tests the test-suite batch (T2) adds; nothing imports them yet.
-      "ignoreDependencies": ["@testing-library/dom", "@testing-library/react"],
-    },
     "apps/system": {
       // The fakes: a container runs them with plain Node (compose/system.yml).
       "entry": ["src/fakes/fake-services.ts"],

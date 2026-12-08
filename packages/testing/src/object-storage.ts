@@ -1,5 +1,12 @@
 import { randomBytes } from "node:crypto";
-import { CreateBucketCommand, S3Client } from "@aws-sdk/client-s3";
+import {
+  CreateBucketCommand,
+  GetObjectCommand,
+  ListObjectsV2Command,
+  NoSuchKey,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
 import { GenericContainer, Wait } from "testcontainers";
 
 import { isContainerReuseEnabled } from "./container-reuse";
@@ -73,4 +80,66 @@ export async function createTestBucket(server: TestObjectStorageServer = testObj
     client.destroy();
   }
   return bucket;
+}
+
+export interface TestObject {
+  body: Uint8Array;
+  contentType: string | undefined;
+}
+
+/** Every key under `prefix` in `bucket`, sorted. For asserting what a service stored. */
+export async function listTestObjectKeys(
+  bucket: string,
+  prefix = "",
+  server: TestObjectStorageServer = testObjectStorageServer(),
+): Promise<string[]> {
+  const client = testS3Client(server);
+  try {
+    const keys: string[] = [];
+    let continuationToken: string | undefined;
+    do {
+      const page = await client.send(
+        new ListObjectsV2Command({ Bucket: bucket, Prefix: prefix, ContinuationToken: continuationToken }),
+      );
+      for (const object of page.Contents ?? []) if (object.Key !== undefined) keys.push(object.Key);
+      continuationToken = page.NextContinuationToken;
+    } while (continuationToken !== undefined);
+    return keys.toSorted();
+  } finally {
+    client.destroy();
+  }
+}
+
+/** One stored object with its content type, or `null` when the key does not exist. */
+export async function readTestObject(
+  bucket: string,
+  key: string,
+  server: TestObjectStorageServer = testObjectStorageServer(),
+): Promise<TestObject | null> {
+  const client = testS3Client(server);
+  try {
+    const { Body, ContentType } = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+    if (!Body) return null;
+    return { body: await Body.transformToByteArray(), contentType: ContentType };
+  } catch (error) {
+    if (error instanceof NoSuchKey) return null;
+    throw error;
+  } finally {
+    client.destroy();
+  }
+}
+
+/** Put an object in `bucket`, as a client upload would. */
+export async function putTestObject(
+  bucket: string,
+  key: string,
+  body: Uint8Array,
+  server: TestObjectStorageServer = testObjectStorageServer(),
+): Promise<void> {
+  const client = testS3Client(server);
+  try {
+    await client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: body }));
+  } finally {
+    client.destroy();
+  }
 }
