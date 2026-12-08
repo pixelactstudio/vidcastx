@@ -23,7 +23,7 @@ declare global {
  * process environment, which a container sets when it starts (`VITE_*` is the name in dev too). Either falls back
  * to `import.meta.env`, which Vite fills from `.env` files in dev.
  */
-function runtimeEnv(): Record<string, string | undefined> {
+function runtimeEnv(): Record<string, string | boolean | undefined> {
   if (typeof window !== "undefined") return { ...import.meta.env, ...window.__VIDCASTX_ENV__ };
   return { ...import.meta.env, ...process.env };
 }
@@ -57,5 +57,5 @@ export function publicEnvScript(): string {
     VITE_DOCS_URL: env.VITE_DOCS_URL,
   };
   // `<` is escaped so a value can never close the script element.
-  return `window.__VIDCASTX_ENV__=${JSON.stringify(publicEnv).replaceAll("<", "\\u003c")};`;
+  return `window.__VIDCASTX_ENV__=${JSON.stringify(publicEnv).replaceAll("<", String.raw`\u003c`)};`;
 }
