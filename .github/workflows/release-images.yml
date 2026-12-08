@@ -63,6 +63,12 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # A fully static, multi-architecture FFmpeg build (ffmpeg and ffprobe): the system suites render their test clips
+  # with the one on the PATH, and fall back to an image that has no arm64 build.
+  # renovate: datasource=docker depName=mwader/static-ffmpeg
+  FFMPEG_IMAGE: mwader/static-ffmpeg:7.1.1@sha256:11a44711684c0b9f754c047dcd64235b8b52deab251bd0e0a86f22faa160749c
+
 jobs:
   plan:
     name: Plan
@@ -388,6 +394,17 @@ jobs:
 
       - name: Smoke-test the stack as shipped, on empty volumes
         run: scripts/ci-smoke-images.sh api app worker
+
+      - name: Put FFmpeg on the PATH
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.local/ffmpeg"
+          container="$(docker create "$FFMPEG_IMAGE")"
+          docker cp "$container:/ffmpeg" "$HOME/.local/ffmpeg/ffmpeg"
+          docker cp "$container:/ffprobe" "$HOME/.local/ffmpeg/ffprobe"
+          docker rm "$container"
+          echo "$HOME/.local/ffmpeg" >> "$GITHUB_PATH"
+          "$HOME/.local/ffmpeg/ffmpeg" -hide_banner -version | head -n 1
 
       - name: Set up the workspace
         uses: ./.github/actions/setup
