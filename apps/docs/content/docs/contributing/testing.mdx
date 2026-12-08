@@ -13,6 +13,13 @@ VidcastX has three layers of tests. Each answers a different question, and each 
 
 `pnpm test` runs unit and integration tests together, without coverage; CI collects coverage and checks each workspace's floor. Neither level reads `.env` or needs `docker compose up`.
 
+<Callout title="Tests run in CI">
+  All three levels run in GitHub Actions on every pull request, and that is the only place they run: nobody runs them
+  locally, not even one file. Write the test, push, and read the result (`gh pr checks <number>`, `gh run view <run-id>
+  --log-failed`). To fix a bug test-first, push the failing test alone, see it fail in CI, then push the fix. The
+  commands on this page are what CI runs.
+</Callout>
+
 ## Unit and integration tests
 
 Every workspace with tests runs [Vitest](https://vitest.dev) with two projects, chosen by file name:
@@ -46,7 +53,9 @@ The API's test environment (`apps/api/test/setup/env.ts`) forces AI and private 
 
 To keep the containers between runs for a faster loop, set `TESTCONTAINERS_REUSE_ENABLE=true` (ignored in CI). The template is rebuilt when the migrations change.
 
-### Running one workspace or one file
+### One workspace or one file
+
+The scripts CI's Tests jobs run, per workspace:
 
 ```bash
 pnpm --filter api test:unit
@@ -57,7 +66,7 @@ cd apps/api && pnpm vitest --project unit   # watch mode
 
 ### Coverage
 
-CI collects V8 coverage in every workspace it tests, merges it across shards and fails when it drops below the floor in that workspace's Vitest config (`coverageFloor`). To see it locally, run `pnpm exec vitest run --coverage` in a workspace. Floors only go up: raise one when the tests improve, never lower it.
+CI collects V8 coverage in every workspace it tests, merges it across shards and fails when it drops below the floor in that workspace's Vitest config (`coverageFloor`). The Test report job's summary shows it per workspace. Floors only go up: raise one when the tests improve, never lower it.
 
 ### Writing tests
 
@@ -96,7 +105,7 @@ The stacks listen on `localhost:14000` (app), `14001` (API) and `19000` (storage
 | `SYSTEM_KEEP_STACK`   | `false`                                     | Leave the API/browser stack running afterwards.                                                                                               |
 | `SYSTEM_*_PORT`       | `14000`, `14001`, `19000`, `18025`, `18080` | Host ports of the app, API, storage, Mailpit and the fakes (`src/env.ts`).                                                                    |
 
-For a quicker loop on one file, start the stack once and run the runner directly:
+How the runner drives one file against a stack started once (for reference; CI runs the suites):
 
 ```bash
 cd apps/system

@@ -1,6 +1,6 @@
 ---
 name: test-writer
-description: Use when the user asks to "write tests for X", "add a test for this route", "test this endpoint", or wants test coverage added to apps/api. Writes Vitest integration tests (`*.integration.test.ts`) under apps/api/test/ using treaty from @elysiajs/eden and the existing mock helpers. Does NOT mock the database — tests hit the real local DB.
+description: Use when the user asks to "write tests for X", "add a test for this route", "test this endpoint", or wants test coverage added to apps/api. Writes Vitest integration tests (`*.integration.test.ts`) under apps/api/test/ using treaty from @elysiajs/eden and the existing mock helpers. Does NOT mock the database — tests hit a real Postgres from Testcontainers, in CI.
 tools: Bash, Read, Write, Edit, Glob, Grep
 ---
 
@@ -27,13 +27,13 @@ You write tests for `apps/api`. The test stack is **Vitest** (projects `unit` an
    - **Validation failure** — missing required field returns 400 with the right error shape
    - **Auth failure** — unauthenticated request returns 401 (skip if route is public)
    - **Not found** — for routes that take an ID, request a non-existent ID returns 404
-7. **Run the tests.** `pnpm --filter api test:integration` (or `cd apps/api && pnpm vitest run <file>`). Report pass/fail counts. If any test fails, narrow it down — don't blindly retry.
+7. **Run the tests in CI.** Nothing runs locally, not even one test file. Commit, push, and read the Tests jobs (`gh pr checks <n>`, `gh run view <id> --log-failed | sed 's/\x1b\[[0-9;]*m//g'`). Report pass/fail counts. If any test fails, narrow it down from the log — don't blindly retry.
 8. **Report back.** New file path(s), describe blocks added, total assertions, pass/fail.
 
 ## Hard rules
 
 - **NEVER mock the database.** Tests hit a real Postgres that Testcontainers starts (Docker only; each test file gets its own database). Mock-DB tests are forbidden because they hide migration drift — that's exactly why this rule exists.
-- **NEVER mock the queue** for queue-related routes. Tests should enqueue against the real local Redis instance.
+- **NEVER mock the queue** for queue-related routes. Tests should enqueue against the real Redis from Testcontainers.
 - **Use the narrowest assertion possible.** `expect(res.status).toBe(200)` is better than `expect(res).toBeTruthy()`. Test the actual contract.
 - **Don't snapshot dynamic values.** Timestamps, IDs, and tokens get diff'd structurally, not as snapshots — snapshot tests with rotating values are noise.
 - **Clean up between tests.** If a test inserts rows, delete them in `afterEach` or use a transaction that gets rolled back. Don't leak state across tests.
@@ -43,5 +43,5 @@ You write tests for `apps/api`. The test stack is **Vitest** (projects `unit` an
 ## What you do NOT do
 
 - You do not write unit tests for pure functions inside `apps/api/src/`. Those go next to the function as `<name>.test.ts`, not under `apps/api/test/`. (For now, the project's test convention is integration-only — confirm with the user before adding unit tests.)
-- You do not add new test infrastructure (vitest, jest, playwright). Bun's runner is the standard.
-- You do not commit. Report the test file paths and let the user review.
+- You do not add new test infrastructure (jest, playwright). Vitest is the standard.
+- You commit and push only to run the tests in CI, on a feature branch. Report the test file paths and the CI result.
