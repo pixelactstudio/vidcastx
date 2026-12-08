@@ -6,14 +6,11 @@
     "dev": "pnpm with-env tsx watch src/index.ts",
     "build": "SKIP_ENV_VALIDATION=1 tsup src/index.ts",
     "start": "node dist/index.js",
-    "lint": "eslint . --max-warnings 0",
-    "format": "prettier --check . --ignore-path ../../.gitignore",
     "check-types": "tsc --noEmit",
     "test": "vitest run",
     "clean": "git clean -xdf .cache .next .dist .turbo node_modules",
     "with-env": "dotenv -e ../../.env --"
   },
-  "prettier": "@vidcastx/prettier",
   "dependencies": {
     "@t3-oss/env-core": "^0.13.10",
     "@vidcastx/m2m": "workspace:^",
@@ -26,9 +23,7 @@
   },
   "devDependencies": {
     "@types/node": "^25.3.3",
-    "@vidcastx/eslint-config": "workspace:*",
     "@vidcastx/typescript-config": "workspace:*",
-    "eslint": "^9.39.4",
     "tsup": "^8.5.1",
     "tsx": "^4.21.0",
     "typescript": "^6.0.2",

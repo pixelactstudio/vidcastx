@@ -2,7 +2,7 @@
 # Keep it small and never ship local secrets into an image layer.
 .git
 .github
-.husky
+.vite-hooks
 .claude
 .cache
 .turbo

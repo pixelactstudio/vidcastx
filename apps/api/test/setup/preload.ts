@@ -1,4 +1,4 @@
-/* eslint-disable no-restricted-syntax -- test env bootstrap: must seed process.env before any env.ts is evaluated */
+/* oxlint-disable no-restricted-properties -- test env bootstrap: must seed process.env before any env.ts is evaluated */
 /**
  * Runs once before any test file (see bunfig.toml). Points the API at an
  * isolated `<db>_test` database, fills in local-infra defaults for anything

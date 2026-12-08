@@ -7,8 +7,6 @@
     "openapi:export": "SKIP_ENV_VALIDATION=1 bun run src/openapi/export.ts",
     "start": "dist/index",
     "check-types": "bun run with-env -- tsc --noEmit",
-    "lint": "eslint . --max-warnings 0",
-    "format": "prettier --check . --ignore-path ../../.gitignore",
     "test": "bun run with-env -- bun test",
     "test:system": "cd system && bun test",
     "test:watch": "bun run with-env -- bun test --watch",
@@ -38,11 +36,8 @@
   "devDependencies": {
     "@elysiajs/eden": "^1.4.8",
     "@types/node": "^25.3.3",
-    "@vidcastx/eslint-config": "workspace:*",
     "bun-types": "^1.4.2",
-    "dotenv-cli": "^11.0.0",
-    "eslint": "^9.39.4"
+    "dotenv-cli": "^11.0.0"
   },
-  "prettier": "@vidcastx/prettier",
   "module": "src/index.js"
 }

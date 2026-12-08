@@ -27,11 +27,6 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
         path: "packages/{{ name }}/tsconfig.json",
         templateFile: "templates/tsconfig.json.hbs",
       },
-      {
-        type: "add",
-        path: "packages/{{ name }}/eslint.config.mjs",
-        templateFile: "templates/eslint.config.mjs.hbs",
-      },
     ],
   });
 }

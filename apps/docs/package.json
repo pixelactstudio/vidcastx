@@ -5,11 +5,9 @@
   "scripts": {
     "dev": "vite dev --port 4002",
     "build": "vite build",
-    "api-reference": "node scripts/generate-api-reference.ts && prettier --write content/docs/api-reference",
+    "api-reference": "node scripts/generate-api-reference.ts && vp fmt content/docs/api-reference",
     "test": "node --test \"scripts/**/*.test.ts\"",
     "start": "vite preview --port 4002",
-    "lint": "eslint --max-warnings 0",
-    "format": "prettier --check . --ignore-path ../../.gitignore --ignore-path .prettierignore",
     "check-types": "tsc --noEmit",
     "clean": "git clean -xdf .cache .source .tanstack .turbo dist node_modules"
   },
@@ -28,15 +26,11 @@
     "@types/node": "^25.3.3",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
-    "@vidcastx/eslint-config": "workspace:*",
-    "@vidcastx/prettier": "workspace:*",
     "@vidcastx/typescript-config": "workspace:*",
     "@vitejs/plugin-react": "^5.2.0",
-    "eslint": "^9.39.4",
     "tailwindcss": "^4.2.2",
     "typescript": "^6.0.2",
     "vite": "^7.3.6",
     "vite-tsconfig-paths": "^5.1.4"
-  },
-  "prettier": "@vidcastx/prettier"
+  }
 }

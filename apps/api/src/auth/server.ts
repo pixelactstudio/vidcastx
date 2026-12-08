@@ -10,7 +10,7 @@ const emailSettings = resolveEmailSettings(env);
  * Env validation guarantees one; the fallback only applies when it is skipped
  * (SKIP_ENV_VALIDATION, as in the OpenAPI export), where env values are undefined.
  */
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- undefined when env validation is skipped
+// oxlint-disable-next-line typescript/no-unnecessary-condition -- undefined when env validation is skipped
 const appOrigin = env.TRUSTED_ORIGINS?.[0] ?? "http://localhost:4000";
 
 /**

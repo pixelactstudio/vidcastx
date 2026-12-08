@@ -11,8 +11,6 @@
     "preview": "vite preview",
     "start": "node src/node-server.ts",
     "test": "vitest run",
-    "lint": "eslint",
-    "format": "prettier --check . --ignore-path ../../.gitignore --ignore-path .prettierignore",
     "check-types": "tsc --noEmit",
     "clean": "git clean -xdf .cache .next .dist .turbo node_modules",
     "with-env": "dotenv -e ../../.env --"
@@ -47,23 +45,18 @@
   "devDependencies": {
     "@tailwindcss/typography": "^0.5.19",
     "@tanstack/devtools-vite": "^0.8.5",
-    "@tanstack/eslint-config": "^0.4.0",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/react": "^16.3.2",
     "@types/node": "^25.3.3",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
-    "@vidcastx/eslint-config": "workspace:*",
-    "@vidcastx/prettier": "workspace:*",
     "@vidcastx/typescript-config": "workspace:*",
     "@vitejs/plugin-react": "^5.2.0",
     "dotenv-cli": "^11.0.0",
-    "eslint": "^9.39.4",
     "jsdom": "^28.1.0",
     "typescript": "^6.0.2",
     "vite": "^7.3.6",
     "vite-tsconfig-paths": "^5.1.4",
     "vitest": "^5.1.2"
-  },
-  "prettier": "@vidcastx/prettier"
+  }
 }

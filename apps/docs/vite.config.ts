@@ -14,7 +14,7 @@ const config = defineConfig({
     // The search route stays dynamic and is served by the same local server.
     tanstackStart({
       prerender: { enabled: true },
-      // Match the repo's Prettier quote/semicolon style in the generated routeTree.gen.ts.
+      // Match the repo's formatter quote/semicolon style in the generated routeTree.gen.ts.
       router: { quoteStyle: "double", semicolons: true },
     }),
     viteReact(),
