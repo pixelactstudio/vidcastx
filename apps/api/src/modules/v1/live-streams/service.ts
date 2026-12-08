@@ -1,7 +1,7 @@
 import type { ListCursor } from "@server/modules/v1/videos/list-cursor";
 import type { LiveStreamMode, LiveStreamStatus } from "@vidcastx/database/schema/live-stream-schema";
 import { closeOpenSession } from "@server/live/lifecycle";
-import { presentLiveSession, presentLiveStream } from "@server/live/presenter";
+import { presentLiveSession, presentLiveStream, presentLiveStreamWithKey } from "@server/live/presenter";
 import { liveSettings } from "@server/live/settings";
 import { generateStreamKey } from "@server/live/stream-key";
 import { encodeListCursor } from "@server/modules/v1/videos/list-cursor";
@@ -101,7 +101,7 @@ export const LiveStreamService = {
         error: `This organization already has the maximum of ${String(liveSettings.maxStreamsPerOrg)} live streams`,
       };
     }
-    return { ok: true as const, stream: { ...presentLiveStream(stream), streamKey } };
+    return { ok: true as const, stream: presentLiveStreamWithKey(stream, streamKey) };
   },
 
   /** An org's stream, or null when it has no such stream. */
@@ -177,7 +177,7 @@ export const LiveStreamService = {
       .where(and(eq(liveStreams.id, stream.id), eq(liveStreams.orgId, stream.orgId)))
       .returning();
     if (!updated) throw new Error(`Stream key reset of ${stream.id} returned no row`);
-    return { ...presentLiveStream(updated), streamKey };
+    return presentLiveStreamWithKey(updated, streamKey);
   },
 
   /**

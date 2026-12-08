@@ -28,6 +28,14 @@ export const LiveStreamResponse = t.Composite([
   t.Object({
     // API playback proxy URL (master.m3u8); signed streams need `?token=`.
     playbackUrl: t.String(),
+    ingest: t.Object(
+      {
+        rtmpUrl: t.String({ description: "RTMP server: OBS's \"Server\" field." }),
+        rtmpsUrl: t.Nullable(t.String({ description: "RTMPS server; null when the install has no certificate." })),
+        srtUrl: t.String({ description: "SRT server." }),
+      },
+      { description: "Where encoders connect. The stream key is passed as the connection's password." },
+    ),
   }),
 ]);
 
@@ -38,6 +46,15 @@ export const LiveStreamWithKeyResponse = t.Composite([
     streamKey: t.String({
       description: "`<live stream id>_<secret>`. Shown only now; reset it to get a new one.",
     }),
+    publish: t.Object(
+      {
+        obsStreamKey: t.String({ description: "OBS's \"Stream Key\" field, with `ingest.rtmpUrl` as the server." }),
+        rtmpPublishUrl: t.String({ description: "Full RTMP URL for FFmpeg and other tools." }),
+        rtmpsPublishUrl: t.Nullable(t.String({ description: "Full RTMPS URL; null without a certificate." })),
+        srtPublishUrl: t.String({ description: "Full SRT URL (stream ID included)." }),
+      },
+      { description: "Ready-made publish settings with the stream key in them. Shown only now." },
+    ),
   }),
 ]);
 
