@@ -200,8 +200,9 @@ describe("playback cache", () => {
   });
 });
 
-describe("cachedPlayable", () => {
-  const playable = (title: string): Playable => ({
+/** A playable video for the direct cache tests. */
+function playable(title: string): Playable {
+  return {
     playbackId: "pb_race",
     policy: "public",
     storageKeys: new Map([["hls_playlist", "processed/org/vid/master.m3u8"]]),
@@ -214,8 +215,10 @@ describe("cachedPlayable", () => {
     createdAt: new Date("2026-12-01T00:00:00.000Z"),
     captions: null,
     chapters: [],
-  });
+  };
+}
 
+describe("cachedPlayable", () => {
   it("does not cache a lookup that read the database before an invalidation", async () => {
     const playbackId = `pb_race${String(Date.now())}`;
     // The video changes (and the cache is invalidated) while this lookup is still reading the old row.
