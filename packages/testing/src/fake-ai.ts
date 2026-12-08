@@ -28,9 +28,14 @@ export interface FakeProviderConfig {
   model: string;
 }
 
+/** The LLM entry, shaped like the API's `LlmConfig`. */
+export interface FakeLlmConfig extends FakeProviderConfig {
+  provider: "anthropic" | "openai-compatible";
+}
+
 export interface FakeAiConfig {
   stt: FakeProviderConfig | null;
-  llm: FakeProviderConfig | null;
+  llm: FakeLlmConfig | null;
   embeddings: FakeProviderConfig | null;
 }
 
@@ -50,22 +55,29 @@ export interface FakeSegment {
 /** A scripted answer for one provider route; `null` answers with the default. */
 type Override = ((request: RecordedRequest) => Response | null) | null;
 
+type OverrideRoute = "transcriptions" | "embeddings" | "messages" | "chatCompletions";
+
+function noOverrides(): Record<OverrideRoute, Override> {
+  return { transcriptions: null, embeddings: null, messages: null, chatCompletions: null };
+}
+
 /**
- * One local server that speaks the three provider APIs the pipeline uses:
- * OpenAI-compatible `/v1/audio/transcriptions` and `/v1/embeddings`, and
- * Anthropic `/v1/messages`. Tests script the transcript and insights reply
- * and inspect `requests`.
+ * One local server that speaks the provider APIs the pipeline uses:
+ * OpenAI-compatible `/v1/audio/transcriptions`, `/v1/embeddings` and
+ * `/v1/chat/completions`, and Anthropic `/v1/messages`. Tests script the
+ * transcript and insights reply and inspect `requests`.
  */
 export class FakeAiProviders {
   requests: RecordedRequest[] = [];
   segments: FakeSegment[] = [];
   language = "english";
   insightsReply: Record<string, unknown> = {};
-  overrides: Record<"transcriptions" | "embeddings" | "messages", Override> = {
-    transcriptions: null,
-    embeddings: null,
-    messages: null,
-  };
+  /**
+   * Raw message contents `/v1/chat/completions` answers with, one per call;
+   * once they run out it answers with `insightsReply` as JSON.
+   */
+  chatReplies: string[] = [];
+  overrides: Record<OverrideRoute, Override> = noOverrides();
   private server: FetchServer | null = null;
 
   async start(): Promise<void> {
@@ -82,7 +94,8 @@ export class FakeAiProviders {
     this.segments = [];
     this.language = "english";
     this.insightsReply = {};
-    this.overrides = { transcriptions: null, embeddings: null, messages: null };
+    this.chatReplies = [];
+    this.overrides = noOverrides();
   }
 
   get baseUrl(): string {
@@ -90,16 +103,24 @@ export class FakeAiProviders {
     return this.server.url;
   }
 
-  /** Config pointing every provider at this server. */
-  config(parts: { stt?: boolean; llm?: boolean; embeddings?: boolean } = {}): FakeAiConfig {
+  /** Config pointing every provider at this server. `llm` picks the LLM API (default Anthropic). */
+  config(parts: { stt?: boolean; llm?: boolean | FakeLlmConfig["provider"]; embeddings?: boolean } = {}): FakeAiConfig {
     const { stt = true, llm = true, embeddings = true } = parts;
     return {
       stt: stt ? { baseUrl: `${this.baseUrl}/v1`, apiKey: "sk-stt", model: "whisper-1" } : null,
-      llm: llm ? { baseUrl: this.baseUrl, apiKey: "sk-ant", model: "claude-sonnet-5-5" } : null,
+      llm: this.llmConfig(llm),
       embeddings: embeddings
         ? { baseUrl: `${this.baseUrl}/v1`, apiKey: "sk-emb", model: "text-embedding-3-small" }
         : null,
     };
+  }
+
+  private llmConfig(llm: boolean | FakeLlmConfig["provider"]): FakeLlmConfig | null {
+    if (llm === false) return null;
+    if (llm === "openai-compatible") {
+      return { provider: "openai-compatible", baseUrl: `${this.baseUrl}/v1`, apiKey: "sk-llm", model: "llama3.1" };
+    }
+    return { provider: "anthropic", baseUrl: this.baseUrl, apiKey: "sk-ant", model: "claude-sonnet-5-5" };
   }
 
   requestsTo(path: string): RecordedRequest[] {
@@ -134,6 +155,9 @@ export class FakeAiProviders {
       }
       case "/v1/messages": {
         return this.overrides.messages?.(recorded) ?? this.message();
+      }
+      case "/v1/chat/completions": {
+        return this.overrides.chatCompletions?.(recorded) ?? this.chatCompletion();
       }
       default: {
         return new Response("not found", { status: 404 });
@@ -175,6 +199,17 @@ export class FakeAiProviders {
       stop_reason: "end_turn",
       stop_details: null,
       usage: { input_tokens: 1200, output_tokens: 300 },
+    });
+  }
+
+  private chatCompletion(): Response {
+    const content = this.chatReplies.shift() ?? JSON.stringify(this.insightsReply);
+    return Response.json({
+      id: "chatcmpl-fake",
+      object: "chat.completion",
+      model: "llama3.1",
+      choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }],
+      usage: { prompt_tokens: 1000, completion_tokens: 200, total_tokens: 1200 },
     });
   }
 }

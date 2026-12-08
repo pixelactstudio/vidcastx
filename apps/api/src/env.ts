@@ -34,8 +34,13 @@ export const env = createEnv({
     AI_STT_BASE_URL: z.url().optional(),
     AI_STT_API_KEY: z.string().min(1).optional(),
     AI_STT_MODEL: z.string().min(1).optional(),
-    // Chapters and summary via Claude (Anthropic Messages API).
+    // Chapters and summary: Claude (Anthropic Messages API) or any OpenAI-compatible `/chat/completions`.
+    // Unset provider: a base URL means OpenAI-compatible, ANTHROPIC_API_KEY means Anthropic.
     ANTHROPIC_API_KEY: z.string().min(1).optional(),
+    AI_LLM_PROVIDER: z.enum(["anthropic", "openai-compatible"]).optional(),
+    AI_LLM_BASE_URL: z.url().optional(),
+    // Optional: local servers (Ollama, vLLM) usually need no key.
+    AI_LLM_API_KEY: z.string().min(1).optional(),
     AI_LLM_MODEL: z.string().min(1).optional(),
     // Embeddings for semantic search, any OpenAI-compatible `/embeddings` returning 1536 dimensions.
     AI_EMBEDDINGS_BASE_URL: z.url().optional(),

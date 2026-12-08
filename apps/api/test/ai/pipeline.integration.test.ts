@@ -207,6 +207,29 @@ describe("with AI configured", () => {
     expect(await deliveredEvents(session.orgId)).toEqual(["video.ai.ready"]);
   });
 
+  it("writes chapters and summary with an OpenAI-compatible model and records that provider on the job", async () => {
+    setAiConfig(fake.config({ llm: "openai-compatible" }));
+    const session = await createSession();
+    const video = await transcodedVideo(session);
+
+    const providerOfMetadataJob = async () =>
+      (
+        await db
+          .select({ provider: aiJobs.provider })
+          .from(aiJobs)
+          .where(and(eq(aiJobs.videoId, video.id), eq(aiJobs.type, "generate_metadata")))
+      )[0];
+    expect((await providerOfMetadataJob())?.provider).toBe("openai-compatible");
+
+    expect(await processVideoAi(video.id)).toEqual({ status: "completed" });
+
+    expect(await providerOfMetadataJob()).toEqual({ provider: "openai-compatible" });
+    expect(fake.requestsTo("/v1/messages")).toHaveLength(0);
+    const { data } = await api.v1.videos({ id: video.id }).insights.get({ headers: session.headers });
+    expect(data?.summary?.short).toBe("A short studio tour.");
+    expect(data?.chapters.map((c) => c.title)).toEqual(["Welcome", "Cameras and lenses", "Lighting"]);
+  });
+
   it("keeps each organization's search to its own library and leaves out the trash", async () => {
     const owner = await createSession();
     const other = await createSession();

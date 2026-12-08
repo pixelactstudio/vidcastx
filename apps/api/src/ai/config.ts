@@ -19,11 +19,33 @@ export interface AnthropicConfig {
   model: string;
 }
 
+export interface AnthropicLlmConfig extends AnthropicConfig {
+  provider: "anthropic";
+}
+
+export interface OpenAiCompatibleLlmConfig extends OpenAiCompatibleConfig {
+  provider: "openai-compatible";
+}
+
+/** The LLM behind chapters and summaries; `provider` is also the name recorded on its AI job. */
+export type LlmConfig = AnthropicLlmConfig | OpenAiCompatibleLlmConfig;
+
+/** The APIs chapters and summaries can be generated with (`AI_LLM_PROVIDER`). */
+export type LlmProvider = LlmConfig["provider"];
+
 /** Which providers are configured. `null` means that provider is off. */
 export interface AiConfig {
   stt: OpenAiCompatibleConfig | null;
-  llm: AnthropicConfig | null;
+  llm: LlmConfig | null;
   embeddings: OpenAiCompatibleConfig | null;
+}
+
+/** The AI settings contradict each other or miss a value; the API refuses to start. */
+export class AiConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AiConfigError";
+  }
 }
 
 export interface AiCapabilities {
@@ -38,6 +60,9 @@ export interface AiEnv {
   AI_STT_API_KEY?: string;
   AI_STT_MODEL?: string;
   ANTHROPIC_API_KEY?: string;
+  AI_LLM_PROVIDER?: LlmProvider;
+  AI_LLM_BASE_URL?: string;
+  AI_LLM_API_KEY?: string;
   AI_LLM_MODEL?: string;
   AI_EMBEDDINGS_BASE_URL?: string;
   AI_EMBEDDINGS_API_KEY?: string;
@@ -59,17 +84,63 @@ function openAiCompatible(
   return { baseUrl: trimSlash(baseUrl ?? OPENAI_BASE_URL), apiKey: apiKey ?? null, model: model ?? defaultModel };
 }
 
+/**
+ * The LLM provider: `AI_LLM_PROVIDER` when set. Otherwise a base URL means an
+ * OpenAI-compatible server, then an Anthropic key means Claude, then an LLM
+ * key alone means OpenAI's own API.
+ */
+function llmProvider(source: AiEnv): LlmProvider | null {
+  if (source.AI_LLM_PROVIDER) return source.AI_LLM_PROVIDER;
+  if (source.AI_LLM_BASE_URL) return "openai-compatible";
+  if (source.ANTHROPIC_API_KEY) return "anthropic";
+  if (source.AI_LLM_API_KEY) return "openai-compatible";
+  return null;
+}
+
+function anthropicLlm(source: AiEnv): AnthropicLlmConfig {
+  if (!source.ANTHROPIC_API_KEY) throw new AiConfigError("AI_LLM_PROVIDER=anthropic needs ANTHROPIC_API_KEY");
+  return {
+    provider: "anthropic",
+    baseUrl: trimSlash(source.AI_LLM_BASE_URL ?? ANTHROPIC_BASE_URL),
+    apiKey: source.ANTHROPIC_API_KEY,
+    model: source.AI_LLM_MODEL ?? DEFAULT_LLM_MODEL,
+  };
+}
+
+function openAiCompatibleLlm(source: AiEnv): OpenAiCompatibleLlmConfig {
+  if (!source.AI_LLM_BASE_URL && !source.AI_LLM_API_KEY) {
+    throw new AiConfigError("An OpenAI-compatible LLM needs AI_LLM_BASE_URL or AI_LLM_API_KEY");
+  }
+  if (!source.AI_LLM_MODEL) {
+    throw new AiConfigError("An OpenAI-compatible LLM needs AI_LLM_MODEL, the model name the server expects");
+  }
+  return {
+    provider: "openai-compatible",
+    baseUrl: trimSlash(source.AI_LLM_BASE_URL ?? OPENAI_BASE_URL),
+    apiKey: source.AI_LLM_API_KEY ?? null,
+    model: source.AI_LLM_MODEL,
+  };
+}
+
+function resolveLlm(source: AiEnv): LlmConfig | null {
+  switch (llmProvider(source)) {
+    case "anthropic": {
+      return anthropicLlm(source);
+    }
+    case "openai-compatible": {
+      return openAiCompatibleLlm(source);
+    }
+    case null: {
+      return null;
+    }
+  }
+}
+
 /** Turn the AI environment variables into provider configuration. */
 export function resolveAiConfig(source: AiEnv): AiConfig {
   return {
     stt: openAiCompatible(source.AI_STT_BASE_URL, source.AI_STT_API_KEY, source.AI_STT_MODEL, DEFAULT_STT_MODEL),
-    llm: source.ANTHROPIC_API_KEY
-      ? {
-          baseUrl: ANTHROPIC_BASE_URL,
-          apiKey: source.ANTHROPIC_API_KEY,
-          model: source.AI_LLM_MODEL ?? DEFAULT_LLM_MODEL,
-        }
-      : null,
+    llm: resolveLlm(source),
     embeddings: openAiCompatible(
       source.AI_EMBEDDINGS_BASE_URL,
       source.AI_EMBEDDINGS_API_KEY,
