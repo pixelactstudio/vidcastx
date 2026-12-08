@@ -1,7 +1,6 @@
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import type { MockInstance } from "vitest";
 import { pushSchema } from "drizzle-kit/api";
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -10,11 +9,12 @@ import { Client, Pool } from "pg";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import { quoteIdentifier, withDatabaseName } from "@vidcastx/testing/database";
+import * as schema from "@vidcastx/database/schema/index";
 
-import * as schema from "../src/schema";
+import { quoteIdentifier, withDatabaseName } from "./database";
+import { MIGRATIONS_FOLDER } from "./postgres";
 
-const MIGRATIONS = fileURLToPath(new URL("../drizzle", import.meta.url));
+const MIGRATIONS = MIGRATIONS_FOLDER;
 
 const JournalSchema = z.object({
   version: z.string(),
@@ -154,7 +154,7 @@ describe("the production migration script", () => {
     vi.stubEnv("DATABASE_URL", url);
     vi.stubEnv("MIGRATIONS_FOLDER", "");
 
-    await import("../src/migrate");
+    await import("../../database/src/migrate");
 
     expect(warn).toHaveBeenLastCalledWith("[migrate] database is up to date");
     expect(process.exitCode).toBeUndefined();
@@ -169,7 +169,7 @@ describe("the production migration script", () => {
     vi.stubEnv("DATABASE_URL", url);
     vi.stubEnv("MIGRATIONS_FOLDER", broken);
 
-    await import("../src/migrate");
+    await import("../../database/src/migrate");
 
     expect(process.exitCode).toBe(1);
     expect(error).toHaveBeenCalledWith("[migrate] failed", expect.any(Error));

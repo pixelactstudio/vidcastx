@@ -1,10 +1,11 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-const FOLDER = fileURLToPath(new URL("../drizzle", import.meta.url));
+import { MIGRATIONS_FOLDER } from "./postgres";
+
+const FOLDER = MIGRATIONS_FOLDER;
 
 const JournalSchema = z.object({
   entries: z.array(z.object({ idx: z.number(), tag: z.string(), when: z.number() })),

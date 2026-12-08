@@ -13,20 +13,14 @@
   "scripts": {
     "clean": "git clean -xdf .cache .turbo dist node_modules",
     "check-types": "tsc --noEmit --emitDeclarationOnly false",
-    "test": "vitest run --coverage",
-    "test:unit": "vitest run --project unit",
-    "test:integration": "vitest run --project integration",
     "with-env": "dotenv -e ../../.env --"
   },
   "devDependencies": {
     "@types/node": "^25.3.3",
     "@types/pg": "^8.18.0",
-    "@vidcastx/testing": "workspace:*",
     "@vidcastx/typescript-config": "workspace:*",
-    "@vitest/coverage-v8": "^5.1.2",
     "dotenv-cli": "^11.0.0",
-    "drizzle-kit": "^0.31.9",
-    "vitest": "^5.1.2"
+    "drizzle-kit": "^0.31.9"
   },
   "dependencies": {
     "@t3-oss/env-core": "^0.13.10",
