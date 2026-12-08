@@ -37,6 +37,10 @@ applyTestEnv({
     AI_STT_BASE_URL: "",
     AI_STT_API_KEY: "",
     ANTHROPIC_API_KEY: "",
+    ANTHROPIC_BASE_URL: "",
+    AI_LLM_PROVIDER: "",
+    AI_LLM_BASE_URL: "",
+    AI_LLM_API_KEY: "",
     AI_EMBEDDINGS_BASE_URL: "",
     AI_EMBEDDINGS_API_KEY: "",
     // No real mail from tests; verification stays off (the default without SMTP).

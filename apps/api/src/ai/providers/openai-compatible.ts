@@ -1,7 +1,21 @@
 import { z } from "zod";
 
 import type { OpenAiCompatibleConfig } from "../config";
-import type { EmbeddingsProvider, TranscriptionProvider, TranscriptSegment } from "../types";
+import type {
+  EmbeddingsProvider,
+  InsightsInput,
+  InsightsProvider,
+  TranscriptionProvider,
+  TranscriptSegment,
+  VideoInsights,
+} from "../types";
+import {
+  INSIGHTS_JSON_SCHEMA,
+  INSIGHTS_SYSTEM_PROMPT,
+  InsightsFormatError,
+  insightsUserPrompt,
+  parseInsights,
+} from "../insights";
 import { AiProviderError, describeErrorResponse } from "./errors";
 
 /** The width of `transcript_embedding.embedding`. */
@@ -9,6 +23,8 @@ export const EMBEDDING_DIMENSIONS = 1536;
 const EMBEDDING_BATCH_SIZE = 64;
 const TRANSCRIPTION_TIMEOUT_MS = 10 * 60 * 1000;
 const EMBEDDINGS_TIMEOUT_MS = 60 * 1000;
+// Local models on a CPU can take minutes for a long transcript.
+const CHAT_TIMEOUT_MS = 10 * 60 * 1000;
 const PROVIDER = "openai-compatible";
 
 /** Whisper reports some languages by name; map the common ones to ISO 639-1. */
@@ -54,6 +70,18 @@ const TranscriptionResponse = z.object({
 const EmbeddingsResponse = z.object({
   data: z.array(z.object({ index: z.number(), embedding: z.array(z.number()) })),
   usage: z.object({ total_tokens: z.number() }).optional(),
+});
+
+const ChatCompletionResponse = z.object({
+  choices: z
+    .array(
+      z.object({
+        message: z.object({ content: z.string().nullable() }),
+        finish_reason: z.string().nullable().optional(),
+      }),
+    )
+    .min(1),
+  usage: z.object({ total_tokens: z.number() }).nullable().optional(),
 });
 
 function authHeaders(config: OpenAiCompatibleConfig): Record<string, string> {
@@ -140,6 +168,89 @@ export function createOpenAiEmbeddings(config: OpenAiCompatibleConfig): Embeddin
         if (batch.tokens !== null) tokensUsed = (tokensUsed ?? 0) + batch.tokens;
       }
       return { vectors, tokensUsed };
+    },
+  };
+}
+
+/** Without native structured outputs, the schema travels in the prompt and the server is asked for a JSON object. */
+const INSIGHTS_JSON_INSTRUCTIONS = [
+  INSIGHTS_SYSTEM_PROMPT,
+  "",
+  "Reply with only a JSON object, no other text. It must follow this JSON Schema:",
+  JSON.stringify(INSIGHTS_JSON_SCHEMA),
+].join("\n");
+
+interface ChatMessage {
+  role: "system" | "user" | "assistant";
+  content: string;
+}
+
+function repairPrompt(error: InsightsFormatError): string {
+  return [
+    `That reply cannot be used: ${error.message}`,
+    "Reply again with only the corrected JSON object. It must follow the JSON Schema given above, with every property present.",
+  ].join("\n");
+}
+
+function addTokens(total: number | null, more: number | null): number | null {
+  return more === null ? total : (total ?? 0) + more;
+}
+
+type Attempt =
+  | { insights: VideoInsights; tokens: number | null }
+  | { error: InsightsFormatError; reply: string; tokens: number | null };
+
+/**
+ * Chapters and summary through `POST {base}/chat/completions` (Ollama, vLLM,
+ * OpenAI or any compatible server). The reply is validated with the same
+ * schema as Claude's; an invalid reply gets one repair attempt.
+ */
+export function createOpenAiInsights(config: OpenAiCompatibleConfig): InsightsProvider {
+  async function attempt(messages: ChatMessage[], input: InsightsInput): Promise<Attempt> {
+    const response = await fetch(`${config.baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: { ...authHeaders(config), "content-type": "application/json" },
+      body: JSON.stringify({ model: config.model, messages, response_format: { type: "json_object" } }),
+      signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
+    });
+    const body = await readJson(response, ChatCompletionResponse, "chat completion");
+    // A reply cut off at the token limit is incomplete JSON, which the validation reports.
+    const reply = body.choices[0]?.message.content ?? "";
+    const tokens = body.usage?.total_tokens ?? null;
+    try {
+      return { insights: parseInsights(reply, input.durationSeconds), tokens };
+    } catch (error) {
+      if (error instanceof InsightsFormatError) return { error, reply, tokens };
+      throw error;
+    }
+  }
+
+  return {
+    name: PROVIDER,
+    model: config.model,
+    async generate(input) {
+      const messages: ChatMessage[] = [
+        { role: "system", content: INSIGHTS_JSON_INSTRUCTIONS },
+        { role: "user", content: insightsUserPrompt(input) },
+      ];
+      const first = await attempt(messages, input);
+      if ("insights" in first) return { insights: first.insights, tokensUsed: first.tokens };
+
+      console.warn(`[ai] ${config.model} returned invalid insights, asking it to repair them: ${first.error.message}`);
+      const second = await attempt(
+        [
+          ...messages,
+          { role: "assistant", content: first.reply },
+          { role: "user", content: repairPrompt(first.error) },
+        ],
+        input,
+      );
+      const tokensUsed = addTokens(first.tokens, second.tokens);
+      if ("insights" in second) return { insights: second.insights, tokensUsed };
+      throw new InsightsFormatError(
+        `${PROVIDER}: model ${config.model} returned invalid insights twice: ${second.error.message}`,
+        { cause: second.error },
+      );
     },
   };
 }

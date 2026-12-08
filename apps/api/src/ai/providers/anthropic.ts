@@ -2,7 +2,13 @@ import { z } from "zod";
 
 import type { AnthropicConfig } from "../config";
 import type { InsightsProvider } from "../types";
-import { formatTranscriptForPrompt, INSIGHTS_JSON_SCHEMA, InsightsFormatError, parseInsights } from "../insights";
+import {
+  INSIGHTS_JSON_SCHEMA,
+  INSIGHTS_SYSTEM_PROMPT,
+  InsightsFormatError,
+  insightsUserPrompt,
+  parseInsights,
+} from "../insights";
 import { AiProviderError, describeErrorResponse } from "./errors";
 
 const PROVIDER = "anthropic";
@@ -23,14 +29,6 @@ const FALLBACK_MODELS = new Set([
 ]);
 const FALLBACK_BETA = "server-side-fallback-2026-07-01";
 
-const SYSTEM_PROMPT = [
-  "You write chapters and a summary for a video from its timestamped transcript.",
-  "Chapters mark where the topic changes: usually one every few minutes, fewer for short videos, never more than one per 30 seconds.",
-  "Each chapter's start_seconds is the time of the transcript line where it begins; the first chapter starts at 0.",
-  "Titles are short (2 to 6 words) and specific. Summaries describe what the video covers, in the language of the transcript.",
-  "Use only what the transcript says.",
-].join("\n");
-
 /** Claude declined to answer (`stop_reason: "refusal"`), fallbacks included. */
 export class InsightsRefusedError extends Error {
   readonly category: string | null;
@@ -49,10 +47,6 @@ const MessageResponse = z.object({
   usage: z.object({ input_tokens: z.number(), output_tokens: z.number() }),
 });
 
-function durationLabel(seconds: number): string {
-  return `${String(Math.floor(seconds / 60))} min ${String(Math.round(seconds % 60))} s`;
-}
-
 /** Chapters and summary in one Claude call with structured JSON output. */
 export function createClaudeInsights(config: AnthropicConfig): InsightsProvider {
   const fallbacks = FALLBACK_MODELS.has(config.model);
@@ -60,16 +54,7 @@ export function createClaudeInsights(config: AnthropicConfig): InsightsProvider 
   return {
     name: PROVIDER,
     model: config.model,
-    async generate({ title, durationSeconds, segments }) {
-      const prompt = [
-        `Title: ${title}`,
-        `Duration: ${durationLabel(durationSeconds)} (${String(Math.round(durationSeconds))} seconds)`,
-        "",
-        "<transcript>",
-        formatTranscriptForPrompt(segments),
-        "</transcript>",
-      ].join("\n");
-
+    async generate(input) {
       const response = await fetch(`${config.baseUrl}/v1/messages`, {
         method: "POST",
         headers: {
@@ -81,8 +66,8 @@ export function createClaudeInsights(config: AnthropicConfig): InsightsProvider 
         body: JSON.stringify({
           model: config.model,
           max_tokens: MAX_TOKENS,
-          system: SYSTEM_PROMPT,
-          messages: [{ role: "user", content: prompt }],
+          system: INSIGHTS_SYSTEM_PROMPT,
+          messages: [{ role: "user", content: insightsUserPrompt(input) }],
           output_config: { format: { type: "json_schema", schema: INSIGHTS_JSON_SCHEMA } },
           ...(fallbacks ? { fallbacks: "default" } : {}),
         }),
@@ -105,7 +90,7 @@ export function createClaudeInsights(config: AnthropicConfig): InsightsProvider 
         .map((block) => block.text ?? "")
         .join("");
       return {
-        insights: parseInsights(text, durationSeconds),
+        insights: parseInsights(text, input.durationSeconds),
         tokensUsed: message.usage.input_tokens + message.usage.output_tokens,
       };
     },
