@@ -8,11 +8,17 @@
   },
   "scripts": {
     "clean": "git clean -xdf .cache .turbo dist node_modules",
-    "check-types": "tsc --noEmit --emitDeclarationOnly false"
+    "check-types": "tsc --noEmit --emitDeclarationOnly false",
+    "test": "vitest run --coverage",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration"
   },
   "devDependencies": {
     "@types/node": "^25.3.3",
+    "@vidcastx/testing": "workspace:*",
     "@vidcastx/typescript-config": "workspace:*",
-    "typescript": "^6.0.2"
+    "@vitest/coverage-v8": "^5.1.2",
+    "typescript": "^6.0.2",
+    "vitest": "^5.1.2"
   }
 }
