@@ -20,16 +20,16 @@ curl -X POST https://api.example.com/api/v1/live-streams \
 
 The response is the stream plus its `streamKey`. **This is the only time the key is shown.** Store it where your encoder can read it; if you lose it, [reset it](#stream-keys).
 
-| Setting                  | Default    | Meaning                                                                                                     |
-| ------------------------ | ---------- | ----------------------------------------------------------------------------------------------------------- |
-| `name`                   | (required) | A name for people, up to 200 characters.                                                                    |
-| `folderId`               | none       | The folder its recordings are saved in.                                                                     |
-| `visibility`             | `private`  | `public` plays with the playback ID alone; `private` has the `signed` policy and needs a [playback token](/docs/concepts/signed-playback). |
+| Setting                  | Default    | Meaning                                                                                                                                        |
+| ------------------------ | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                   | (required) | A name for people, up to 200 characters.                                                                                                       |
+| `folderId`               | none       | The folder its recordings are saved in.                                                                                                        |
+| `visibility`             | `private`  | `public` plays with the playback ID alone; `private` has the `signed` policy and needs a [playback token](/docs/concepts/signed-playback).     |
 | `mode`                   | `standard` | `standard` transcodes to the same quality ladder as on-demand video. `passthrough` sends the encoder's stream as it is: cheapest, one quality. |
-| `reconnectWindowSeconds` | `60`       | How long an encoder may be gone (0 to 1800 seconds) before the session ends. A reconnect within it continues the same session and recording. |
-| `recordingEnabled`       | `true`     | Whether each session's recording becomes a video.                                                           |
-| `externalId`             | none       | Your own ID for the stream, up to 128 characters. Not unique; filter the list by it.                        |
-| `passthrough`            | none       | Up to 1,000 characters of your own data, returned untouched in responses and webhooks.                      |
+| `reconnectWindowSeconds` | `60`       | How long an encoder may be gone (0 to 1800 seconds) before the session ends. A reconnect within it continues the same session and recording.   |
+| `recordingEnabled`       | `true`     | Whether each session's recording becomes a video.                                                                                              |
+| `externalId`             | none       | Your own ID for the stream, up to 128 characters. Not unique; filter the list by it.                                                           |
+| `passthrough`            | none       | Up to 1,000 characters of your own data, returned untouched in responses and webhooks.                                                         |
 
 Change any of them with `PATCH /api/v1/live-streams/{id}`. Changes to `mode` and `recordingEnabled` apply from the next session.
 
@@ -50,13 +50,13 @@ VidcastX stores only a SHA-256 hash of the secret, never the key, and no respons
 
 ## Statuses
 
-| Status         | Meaning                                                                              |
-| -------------- | ------------------------------------------------------------------------------------ |
-| `idle`         | No encoder is connected. Ready to go live.                                           |
-| `connected`    | An encoder is publishing; there is no playable output yet.                           |
-| `active`       | Viewers can watch.                                                                   |
-| `disconnected` | The encoder dropped. The session stays open for the reconnect window.                |
-| `disabled`     | The stream refuses encoders until it is enabled again.                               |
+| Status         | Meaning                                                               |
+| -------------- | --------------------------------------------------------------------- |
+| `idle`         | No encoder is connected. Ready to go live.                            |
+| `connected`    | An encoder is publishing; there is no playable output yet.            |
+| `active`       | Viewers can watch.                                                    |
+| `disconnected` | The encoder dropped. The session stays open for the reconnect window. |
+| `disabled`     | The stream refuses encoders until it is enabled again.                |
 
 ```text
 idle ──encoder connects──▶ connected ──first segments──▶ active
@@ -80,12 +80,12 @@ Deleting a live stream ends its session first, with the reason `deleted`. Its se
 
 Every time a stream goes live from `idle`, a **session** starts. A drop and a reconnect within the reconnect window stay in the same session. `GET /api/v1/live-streams/{id}/sessions` lists them, newest first:
 
-| Field              | Meaning                                                                                                     |
-| ------------------ | ----------------------------------------------------------------------------------------------------------- |
-| `startedAt`        | When the encoder connected.                                                                                 |
-| `endedAt`          | When the session ended; `null` while it is live.                                                            |
-| `endReason`        | `disconnected` (the encoder left and the window ran out), `completed`, `disabled`, `deleted` or `error`.    |
-| `recordingVideoId` | The video the recording became, once it exists.                                                             |
+| Field              | Meaning                                                                                                  |
+| ------------------ | -------------------------------------------------------------------------------------------------------- |
+| `startedAt`        | When the encoder connected.                                                                              |
+| `endedAt`          | When the session ended; `null` while it is live.                                                         |
+| `endReason`        | `disconnected` (the encoder left and the window ran out), `completed`, `disabled`, `deleted` or `error`. |
+| `recordingVideoId` | The video the recording became, once it exists.                                                          |
 
 A stream has at most one open session at a time.
 

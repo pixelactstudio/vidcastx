@@ -1,4 +1,14 @@
 {
   "title": "API reference",
-  "pages": ["index", "videos", "folders", "search", "playback", "api-keys", "webhooks", "verifying-webhooks"]
+  "pages": [
+    "index",
+    "videos",
+    "folders",
+    "search",
+    "playback",
+    "live-streams",
+    "api-keys",
+    "webhooks",
+    "verifying-webhooks"
+  ]
 }
