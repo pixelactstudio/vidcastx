@@ -265,7 +265,7 @@ async function startUpload(url: string): Promise<string> {
   const response = await browser(url, "/multipart/init", { method: "POST", body: { contentType: "video/mp4" } });
   expect(response.status).toBe(200);
   const { uploadId } = await json(response);
-  if (typeof uploadId !== "string") throw new Error("init returned no uploadId");
+  if (typeof uploadId !== "string") throw new TypeError("init returned no uploadId");
   return uploadId;
 }
 
