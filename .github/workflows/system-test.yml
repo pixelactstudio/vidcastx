@@ -4,13 +4,15 @@
 #   browser   the web app in Chromium (Playwright)
 #   selfhost  a fresh install on empty volumes, and an upgrade from the previous release
 # `pnpm test:system` starts and stops the stacks itself. It is slow (image builds and real
-# transcodes), so it runs on PRs to main and on demand, and it is not part of the required "CI"
-# check yet.
+# transcodes), so it runs on PRs to main, on PRs to dev that touch the suites or the stack, and on
+# demand. It is not part of the required "CI" check yet.
 name: System test
 
 on:
+  # Every PR into main; into dev only when the suites or the stack definition change, until T6 runs
+  # them on every PR. A `paths` filter would apply to main too, so the "Decide" job filters instead.
   pull_request:
-    branches: [main]
+    branches: [main, dev]
   workflow_dispatch:
     inputs:
       previous_ref:
@@ -30,7 +32,32 @@ env:
   DO_NOT_TRACK: 1
 
 jobs:
+  changes:
+    name: Decide
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$EVENT" != "pull_request" ] || [ "$BASE_REF" = "main" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          elif git diff --name-only "$BASE_SHA" HEAD | grep -qE '^(apps/system/|docker-compose\.prod\.yml$|\.github/workflows/system-test\.yml$|apps/[a-z]+/Dockerfile$|workers/transcoder/Dockerfile$)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
   system:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     name: System suites
     runs-on: ubuntu-latest
     timeout-minutes: 75
