@@ -1,6 +1,6 @@
 # ─── Post-checkout: sync deps + flag migrations on branch switch ─
 # Args: $1 = prev HEAD, $2 = new HEAD, $3 = 1 for branch checkout, 0 for file.
-# Skip file-level checkouts.
+# Skip file-level checkouts. Runs under `sh -e` through the Vite+ hook dispatcher.
 
 prev_head=$1
 new_head=$2

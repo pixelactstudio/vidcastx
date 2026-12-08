@@ -55,6 +55,7 @@ export type WebhookTarget = { ok: true; addresses: string[] } | { ok: false; err
 export type ResolveHost = (hostname: string) => Promise<string[]>;
 
 const resolveWithDns: ResolveHost = async (hostname) =>
+  // oxlint-disable-next-line typescript/no-deprecated -- the API runs on Bun; keep the option its dns.lookup has always honoured
   (await lookup(hostname, { all: true, verbatim: true })).map((entry) => entry.address);
 
 interface GuardOptions {

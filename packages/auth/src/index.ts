@@ -567,7 +567,7 @@ export function initAuth(options: InitAuthOptions) {
     ...authOptions,
 
     plugins: [
-      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- plugins is always defined per BetterAuth types, but kept defensive
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- plugins is always defined per BetterAuth types, but kept defensive
       ...(authOptions.plugins ?? []),
 
       customSession(async ({ user, session }) => {

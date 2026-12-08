@@ -1,4 +1,4 @@
-/* eslint-disable no-restricted-syntax, turbo/no-undeclared-env-vars -- production entry: runs under plain Node, outside Vite, so it cannot use the Vite-bound env.ts */
+/* oxlint-disable no-restricted-properties -- production entry: runs under plain Node, outside Vite, so it cannot use the Vite-bound env.ts */
 /**
  * Production server for the TanStack Start build (`pnpm --filter app build`, then `pnpm --filter app start`).
  *
@@ -12,9 +12,9 @@ import { once } from "node:events";
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { createServer } from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
-import type { IncomingMessage, ServerResponse } from "node:http";
 
 interface StartServerEntry {
   fetch: (request: Request) => Promise<Response>;

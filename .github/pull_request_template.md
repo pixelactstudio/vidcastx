@@ -26,7 +26,7 @@ Closes #
 - [ ] `apps/app`
 - [ ] `workers/transcoder`
 - [ ] `packages/*`
-- [ ] `tooling/*` / `.github/` / `.husky/` / `.claude/`
+- [ ] `tooling/*` / `.github/` / `.vite-hooks/` / `.claude/`
 
 ## Checklist
 

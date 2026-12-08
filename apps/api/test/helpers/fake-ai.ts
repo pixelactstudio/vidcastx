@@ -95,7 +95,7 @@ export class FakeAiProviders {
     const path = new URL(request.url).pathname;
     let body: Record<string, unknown> = {};
     if (request.headers.get("content-type")?.includes("multipart/form-data")) {
-      // eslint-disable-next-line @typescript-eslint/no-deprecated -- test server; Bun parses multipart natively
+      // oxlint-disable-next-line typescript/no-deprecated -- test server; Bun parses multipart natively
       const form = await request.formData();
       for (const [key, value] of form.entries()) {
         body[key] = typeof value === "string" ? value : { name: value.name, size: value.size };

@@ -13,7 +13,7 @@
  * Steps share state and run in order: sign up, create an API key, upload, wait for transcoding,
  * play, receive webhooks, search, trash, delete.
  */
-/* eslint-disable no-restricted-syntax -- a standalone test entry: reads its own settings straight from the environment */
+/* oxlint-disable no-restricted-properties -- a standalone test entry: reads its own settings straight from the environment */
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";

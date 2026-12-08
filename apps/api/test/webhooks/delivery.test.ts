@@ -1,10 +1,10 @@
 import type { WebhookDeliveryJobData } from "@vidcastx/queue/types";
-import type { Server } from "bun";
 import { attemptDelivery } from "@server/webhooks/deliver";
 import { sendTestEvent, setWebhookEnqueuer } from "@server/webhooks/emit";
 import { webhookSettings } from "@server/webhooks/settings";
 import { verifyWebhookSignature } from "@server/webhooks/signature";
 import { createWebhookWorker } from "@server/webhooks/worker";
+import type { Server } from "bun";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 
 import { eq } from "@vidcastx/database";

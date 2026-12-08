@@ -24,13 +24,20 @@
       "dependsOn": ["^build"],
       "cache": false
     },
-    "format": {
-      "outputs": [".cache/.prettiercache"],
-      "outputLogs": "new-only"
+    "//#lint": {
+      "description": "Lint the whole repository with vp lint (Oxlint, type-aware). Cached on every tracked file except documents, styles and media.",
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.{md,mdx,css,sql,svg,png,jpg,jpeg,webp,gif,ico}"],
+      "outputs": []
     },
-    "lint": {
-      "dependsOn": ["^build"],
-      "outputs": [".cache/.eslintcache"]
+    "//#knip": {
+      "description": "Find unused files, exports and dependencies across every workspace. Cached on every tracked file except documents.",
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.{md,mdx}"],
+      "outputs": []
+    },
+    "//#lint:ws": {
+      "description": "Check workspace package.json consistency with sherif.",
+      "inputs": ["package.json", "pnpm-workspace.yaml", "pnpm-lock.yaml", "**/package.json"],
+      "outputs": []
     },
     "dev": {
       "cache": false,

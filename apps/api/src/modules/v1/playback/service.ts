@@ -83,7 +83,8 @@ export interface PlaybackMetadata {
 }
 
 export type PlaybackAccess =
-  { ok: true; playable: Playable; token: string | undefined } | { ok: false; code: 401 | 403 | 404; error: string };
+  | { ok: true; playable: Playable; token: string | undefined }
+  | { ok: false; code: 401 | 403 | 404; error: string };
 
 /** A ready, non-trashed video for this playback ID, with its asset keys. */
 async function findPlayable(playbackId: string): Promise<Playable | null> {

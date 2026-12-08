@@ -58,7 +58,7 @@ export function validateUploadFile(file: UploadFileInfo): string | null {
     return "Choose a video file (MP4, MOV, WebM, MKV and similar).";
   }
   if (file.name.length > MAX_FILENAME_LENGTH) return "The file name is too long.";
-  if (file.size <= 0) return "The file is empty.";
+  if (file.size === 0) return "The file is empty.";
   if (file.size > MAX_FILE_BYTES) return "The file is larger than 50 GB.";
   return null;
 }

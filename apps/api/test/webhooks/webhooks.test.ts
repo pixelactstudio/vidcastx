@@ -221,7 +221,8 @@ describe("event fan-out", () => {
       data: { id: video.id, status: "ready", duration: 12 },
     });
     // Same allowlist as the API response: no internal columns.
-    const data = (delivery?.payload as { data: Record<string, unknown> }).data;
+    const payload = delivery?.payload as { data: Record<string, unknown> } | undefined;
+    const data = payload?.data ?? {};
     for (const internal of ["orgId", "uploaderId", "errorReason", "masterAccessUrl", "metadata"]) {
       expect(Object.keys(data)).not.toContain(internal);
     }
@@ -278,7 +279,8 @@ describe("event fan-out", () => {
     const deliveries = await deliveriesOf(endpoint.id);
     expect(deliveries.map((d) => d.eventType)).toEqual(["video.trashed"]);
     expect(deliveries[0]?.payload).toMatchObject({ data: { id: video.id } });
-    expect((deliveries[0]?.payload as { data: { deletedAt: unknown } }).data.deletedAt).not.toBeNull();
+    const payload = deliveries[0]?.payload as { data: { deletedAt: unknown } } | undefined;
+    expect(payload?.data.deletedAt ?? null).not.toBeNull();
   });
 
   it("sends video.deleted on permanent delete", async () => {

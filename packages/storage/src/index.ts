@@ -39,9 +39,9 @@ const DEFAULT_PRESIGN_SECONDS = 3600;
 /**
  * Helper to generate a presigned URL for a given command.
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- AWS SDK v3 Command generic surface varies per command; any is the pragmatic boundary
+// oxlint-disable-next-line typescript/no-explicit-any -- AWS SDK v3 Command generic surface varies per command; any is the pragmatic boundary
 async function generatePresignedUrl(command: any, expiresIn = DEFAULT_PRESIGN_SECONDS) {
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-argument -- see above
+  // oxlint-disable-next-line typescript/no-unsafe-argument -- see above
   return getSignedUrl(presignClient, command, { expiresIn });
 }
 

@@ -19,19 +19,20 @@ The `...` suffix in `-F app...` means "this workspace and everything it depends 
 
 ## Build and verify
 
-| Command            | What it runs                  | Notes                                                                                                         |
-| ------------------ | ----------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `pnpm build`       | `turbo build`                 | Builds every workspace with a `build` script. Outputs go to `dist/`.                                          |
-| `pnpm check-types` | `turbo check-types`           | `tsc --noEmit` in every workspace.                                                                            |
-| `pnpm lint`        | `turbo run lint --continue`   | ESLint 9 with type-aware rules, cached in `.cache/`. Zero warnings allowed.                                   |
-| `pnpm lint:fix`    | the same, with `--fix`        | Applies autofixes, such as removing unused imports.                                                           |
-| `pnpm format`      | `turbo run format --continue` | `prettier --check` in every workspace.                                                                        |
-| `pnpm format:fix`  | the same, with `--write`      | Rewrites files in place.                                                                                      |
-| `pnpm lint:ws`     | `pnpm dlx sherif@latest`      | Checks consistency across workspaces, such as mismatched dependency versions. Also runs after `pnpm install`. |
-| `pnpm test`        | `turbo run test`              | Unit and integration tests in every workspace. See [Testing](/docs/contributing/testing).                     |
-| `pnpm test:system` | `turbo run test:system`       | The self-host system test against a running production stack. See [Testing](/docs/contributing/testing).      |
+| Command            | What it runs                | Notes                                                                                                         |
+| ------------------ | --------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `pnpm build`       | `turbo build`               | Builds every workspace with a `build` script. Outputs go to `dist/`.                                          |
+| `pnpm check-types` | `turbo check-types`         | `tsc --noEmit` in every workspace.                                                                            |
+| `pnpm lint`        | `vp lint . --deny-warnings` | Oxlint through Vite+, with type-aware rules, over the whole repository. Zero warnings allowed.                |
+| `pnpm lint:fix`    | the same, with `--fix`      | Applies autofixes, such as removing unused imports.                                                           |
+| `pnpm format`      | `vp fmt . --check`          | Oxfmt through Vite+: checks formatting, import order and Tailwind class order.                                |
+| `pnpm format:fix`  | `vp fmt . --write`          | Rewrites files in place.                                                                                      |
+| `pnpm knip`        | `knip`                      | Unused files, exports and dependencies across every workspace. CI runs it as the cached Turbo task `//#knip`. |
+| `pnpm lint:ws`     | `pnpm dlx sherif@1.13.0`    | Checks consistency across workspaces, such as mismatched dependency versions. Also runs after `pnpm install`. |
+| `pnpm test`        | `turbo run test`            | Unit and integration tests in every workspace. See [Testing](/docs/contributing/testing).                     |
+| `pnpm test:system` | `turbo run test:system`     | The self-host system test against a running production stack. See [Testing](/docs/contributing/testing).      |
 
-`--continue` keeps Turbo running after the first failing workspace, so you see every failure in one pass.
+Lint, format and knip run once at the repository root, configured by the root `vite.config.ts` and `knip.jsonc`; workspaces have no `lint` or `format` scripts. `pnpm exec turbo run //#lint //#knip //#lint:ws` runs the same checks with Turbo's cache.
 
 ## Database
 
@@ -76,4 +77,4 @@ The [API reference](/docs/api-reference) is generated from the API's routes. Run
 | `pnpm bump-deps`        | `npx npm-check-updates --deep -i`                        | Interactive dependency upgrades across all workspaces. |
 | `pnpm bump-ui`          | `npx shadcn@canary add --all --overwrite -c packages/ui` | Re-pulls every shadcn component into `packages/ui`.    |
 
-`postinstall` runs `pnpm lint:ws`, and `prepare` installs the Husky git hooks.
+`postinstall` runs `pnpm lint:ws`, and `prepare` installs the Vite+ git hooks (`vp config`), which run the scripts in `.vite-hooks/`.

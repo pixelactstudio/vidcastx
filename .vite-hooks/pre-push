@@ -1,11 +1,13 @@
 # ─── Pre-push: whole-repo type + lint gate + push-safety guard ──
 # Blocks force-push and direct push to main/dev. Runs type-check and lint
-# even if first fails (full error picture).
+# even if the first fails (full error picture).
+# Runs under `sh -e` through the Vite+ hook dispatcher (.vite-hooks/_), so POSIX sh only.
 
-# Args piped to pre-push: <remote_name> <remote_url>
-# Stdin: <local_ref> <local_sha> <remote_ref> <remote_sha>  (per line)
+# Args: <remote_name> <remote_url>
+# Stdin: <local_ref> <local_sha> <remote_ref> <remote_sha>  (one line per ref)
 remote_name="${1:-origin}"
 push_lines="$(cat)"
+zero="0000000000000000000000000000000000000000"
 
 echo ""
 echo "→ Push-safety checks"
@@ -28,8 +30,7 @@ while IFS=' ' read -r local_ref local_sha remote_ref remote_sha; do
   esac
 
   # Detect force-push: remote non-zero AND remote_sha is not an ancestor of local_sha.
-  # zero_sha = new branch / delete; skip.
-  zero="0000000000000000000000000000000000000000"
+  # zero sha = new branch / delete; skip.
   if [ "$remote_sha" != "$zero" ] && [ "$local_sha" != "$zero" ]; then
     if ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
       echo "✖ Force-push detected on '$branch'."
@@ -39,7 +40,9 @@ while IFS=' ' read -r local_ref local_sha remote_ref remote_sha; do
       exit 1
     fi
   fi
-done <<< "$push_lines"
+done <<PUSH_LINES
+$push_lines
+PUSH_LINES
 
 echo "  • check-types + lint"
 echo ""

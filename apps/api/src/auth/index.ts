@@ -3,8 +3,6 @@ import { Elysia } from "elysia";
 import type { PrincipalResult } from "./principal";
 import { canManage, resolvePrincipal } from "./principal";
 
-export type { OrgRole, Principal } from "./principal";
-
 /**
  * Access control for /v1.
  *
