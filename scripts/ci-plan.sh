@@ -14,6 +14,9 @@
 #   tree             the git tree this run tests; tested-tree-artifact names the artifact that records it
 #
 # Inputs (environment): EVENT_NAME, TARGET_BRANCH, BASE_SHA, HEAD_SHA, GITHUB_REPOSITORY, GH_TOKEN.
+# A workflow_dispatch run passes its own branch as TARGET_BRANCH and no BASE_SHA: on a branch other than dev or
+# main (the run CI's autofix job starts), the target becomes the branch its open pull request targets (dev when
+# there is none) and the base the merge-base with it, as on that pull request.
 set -eu
 
 event_name="${EVENT_NAME:-push}"
@@ -86,7 +89,23 @@ shard_list() {
   printf '[%s]' "$(seq -s, 1 "$1")"
 }
 
+# The branch the open pull request from branch $1 targets, or dev.
+pull_request_target() {
+  target="$(gh pr list --repo "${GITHUB_REPOSITORY:-}" --head "$1" --state open --json baseRefName \
+    --jq '.[0].baseRefName // empty' 2>/dev/null || true)"
+  printf '%s' "${target:-dev}"
+}
+
 main() {
+  if [ "$event_name" = workflow_dispatch ]; then
+    case "$target_branch" in
+      main | dev) ;;
+      *)
+        target_branch="$(pull_request_target "$target_branch")"
+        BASE_SHA="$(git rev-parse --verify --quiet "origin/$target_branch" || true)"
+        ;;
+    esac
+  fi
   base="$(merge_base)"
   tree="$(git rev-parse "${head_sha}^{tree}")"
   artifact="ci-tested-tree-${target_branch}-${tree}"

@@ -79,13 +79,7 @@ The example configuration is for local development only. Replace every secret be
 
 ## Tests
 
-```bash
-pnpm check-types && pnpm lint && pnpm format
-pnpm test          # unit + integration (needs `docker compose up -d`)
-pnpm test:system   # API, browser and self-host suites against the production images (Docker)
-```
-
-The API's tests run against the real local Postgres, Redis and MinIO. The system test signs up, uploads a clip to a freshly built production stack, waits for transcoding, plays it, receives webhooks, searches and deletes. CI runs the checks and a build on every pull request, and the system test on pull requests into `main`.
+Formatting, lint, type checks, tests and builds run in GitHub Actions on every pull request, not on your machine: commit, push and read the checks. The unit tests cover pure logic; the integration tests run against real Postgres, Redis and MinIO started by Testcontainers; the system suites drive a freshly built production stack (API, browser and self-host install and upgrade). CI's Autofix job formats, generates database migrations and updates the lockfile, and commits each fix on the pull request's branch. See [Contributing](apps/docs/content/docs/contributing/index.mdx#checks).
 
 ## Documentation
 
