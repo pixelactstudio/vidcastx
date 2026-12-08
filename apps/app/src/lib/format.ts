@@ -1,3 +1,5 @@
+const two = (value: number) => String(value).padStart(2, "0");
+
 /** `1:05`, `1:02:03`; an em dash when the duration is unknown. */
 export function formatDuration(seconds: number | null | undefined): string {
   if (seconds === null || seconds === undefined || !Number.isFinite(seconds) || seconds < 0) return "—";
@@ -5,7 +7,6 @@ export function formatDuration(seconds: number | null | undefined): string {
   const hours = Math.floor(total / 3600);
   const minutes = Math.floor((total % 3600) / 60);
   const secs = total % 60;
-  const two = (value: number) => String(value).padStart(2, "0");
   return hours > 0 ? `${String(hours)}:${two(minutes)}:${two(secs)}` : `${String(minutes)}:${two(secs)}`;
 }
 
