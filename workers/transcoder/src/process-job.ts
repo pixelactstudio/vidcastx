@@ -18,7 +18,7 @@ import {
   runFFmpegTranscode,
   thumbnailOffsetSeconds,
 } from "./ffmpeg";
-import { startHeartbeat } from "./heartbeat";
+import { startHeartbeat } from "@vidcastx/worker-kit/heartbeat";
 import { downloadProgress, transcodeProgress, uploadProgress } from "./progress";
 import { isSupersededReport } from "./superseded";
 import { jobWorkspacePath } from "./workspace";

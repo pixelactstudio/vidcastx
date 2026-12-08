@@ -1,0 +1,32 @@
+{
+  "name": "@vidcastx/worker-kit",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    "./ffmpeg/encode-args": "./src/ffmpeg/encode-args.ts",
+    "./ffmpeg/probe": "./src/ffmpeg/probe.ts",
+    "./ffmpeg/probe-output": "./src/ffmpeg/probe-output.ts",
+    "./ffmpeg/variants": "./src/ffmpeg/variants.ts",
+    "./health": "./src/health.ts",
+    "./heartbeat": "./src/heartbeat.ts"
+  },
+  "scripts": {
+    "clean": "git clean -xdf .cache .turbo coverage node_modules",
+    "check-types": "tsc --noEmit --emitDeclarationOnly false",
+    "test": "vitest run",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration"
+  },
+  "dependencies": {
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/node": "^25.3.3",
+    "@vidcastx/testing": "workspace:*",
+    "@vidcastx/typescript-config": "workspace:*",
+    "@vitest/coverage-v8": "^5.1.2",
+    "typescript": "^6.0.2",
+    "vitest": "^5.1.2"
+  }
+}

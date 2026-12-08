@@ -2,8 +2,8 @@ import { spawn } from "node:child_process";
 
 import { env } from "../env";
 import { buildTranscodeArgs } from "./args";
-import { probeVideo } from "./probe";
-import { buildStreamVariants } from "./variants";
+import { probeVideo } from "@vidcastx/worker-kit/ffmpeg/probe";
+import { buildStreamVariants } from "@vidcastx/worker-kit/ffmpeg/variants";
 
 interface TranscodeOptions {
   inputPath: string;

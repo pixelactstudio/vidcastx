@@ -6,7 +6,7 @@ import { QUEUES } from "@vidcastx/queue/types";
 import { redis } from "@vidcastx/redis";
 
 import { env } from "./env";
-import { startHealthServer } from "./health";
+import { startHealthServer } from "@vidcastx/worker-kit/health";
 import { processTranscodeJob } from "./process-job";
 
 console.log("Native HLS Transcoder Worker Started. Listening for jobs...");

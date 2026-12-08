@@ -19,6 +19,7 @@
     "@vidcastx/queue": "workspace:^",
     "@vidcastx/redis": "workspace:^",
     "@vidcastx/storage": "workspace:^",
+    "@vidcastx/worker-kit": "workspace:^",
     "bullmq": "^5.70.1",
     "dotenv-cli": "^11.0.0",
     "zod": "^4.3.6"
