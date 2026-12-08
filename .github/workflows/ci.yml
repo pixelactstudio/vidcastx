@@ -1,15 +1,22 @@
 # ─── VidcastX CI ──────────────────────────────────────
 # Every pull request to dev or main, and every push to them, goes through:
 #
+#   autofix     pull requests only: updates the lockfile, generates the migration and formats, one commit each,
+#               pushes them and starts CI on the new head (nothing runs on a developer's machine)
 #   plan        what to run: the affected workspaces (Turbo) or everything, and how many test shards
-#   checks      one install: runtime versions, format, lint, knip, sherif, type check, migrations (unchanged
-#               and in order, Squawk, schema drift, replay on a fresh pgvector Postgres), the builds and docs site
+#   checks      one install: runtime versions, lint, knip, sherif, type check, migrations (unchanged and in
+#               order, Squawk, replay on a fresh pgvector Postgres), the builds and docs site
 #   scans       actionlint, shellcheck, gitleaks, Semgrep (new findings only); Docker only, no install
 #   tests       integration tests in shards with Docker (Testcontainers) and FFmpeg; shard 1 adds the unit tests
 #   test-report merges the shards' reports: coverage floors, coverage and slowest files in the summary
 #   images      builds the images whose inputs changed (Buildx, GitHub Actions cache) and smoke-tests them
 #   system      the system suites (apps/system) against the production images, in two shards
 #   CI          the one required check: fails when any job above failed or was cancelled
+#   report      dispatched runs only: posts CI's result as the `CI` commit status, which the pull request shows
+#
+# A workflow_dispatch run on a pull request's branch (the autofix job starts one after it pushes, because a push
+# made with GITHUB_TOKEN starts no pull_request run) tests that branch's head the same way, compared with the
+# branch its pull request targets.
 #
 # Scripts: scripts/ci-*.sh, scripts/check-*.sh, scripts/shellcheck.sh. Tool images are pinned in `env` below
 # and kept current by Renovate (.github/renovate.json).
@@ -28,9 +35,11 @@ on:
         required: false
         default: ""
 
+# One group per branch: a pull request run and a dispatched run on the same branch share it, so the run autofix
+# starts cancels the stale one. Pushes to dev and main get their own group and are never cancelled.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'push' && 'push-' || '' }}${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref_name != 'dev' && github.ref_name != 'main') }}
 
 permissions:
   contents: read
@@ -57,6 +66,8 @@ jobs:
     permissions:
       actions: read
       contents: read
+      # A dispatched run looks up the branch its pull request targets.
+      pull-requests: read
     outputs:
       gate-passed: ${{ steps.plan.outputs.gate-passed }}
       base: ${{ steps.plan.outputs.base }}
@@ -99,6 +110,66 @@ jobs:
           path: tested-tree.txt
           retention-days: 14
           overwrite: true
+
+  # Fixes what CI can fix instead of failing on it: an out-of-date lockfile, a schema change without its migration
+  # (so this is also the schema drift check) and formatting (so this is also the format check). One commit per fix,
+  # pushed to the pull request's branch, then CI starts again on the new head (scripts/ci-autofix.sh). It runs in
+  # parallel with everything else, so it costs nothing when there is nothing to fix. It fails, with the fixes as a
+  # diff and a patch artifact, when it cannot push them: a fork, dev or main, a change under .github/, or a head
+  # that is already its own commit.
+  autofix:
+    name: Autofix
+    if: >-
+      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      (github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' && github.ref_name != 'dev' && github.ref_name != 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: write
+    env:
+      BRANCH: ${{ github.head_ref || github.ref_name }}
+    steps:
+      # The pull request's head commit itself, not the merge commit: the fixes are pushed onto it.
+      - name: Check out the head of the branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Set up the workspace without installing
+        uses: ./.github/actions/setup
+        with:
+          install: "false"
+
+      - name: Update the lockfile, generate the migration and format
+        id: fix
+        env:
+          CAN_PUSH: ${{ github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'dev' && github.head_ref != 'main') }}
+          PATCH_FILE: ${{ runner.temp }}/autofix.patch
+          # drizzle-kit generate reads no database, but the database package's env.ts wants a URL.
+          DATABASE_URL: postgres://unused:unused@127.0.0.1:5432/unused
+        run: scripts/ci-autofix.sh
+
+      - name: Upload the fixes as a patch
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: autofix-patch
+          path: ${{ runner.temp }}/autofix.patch
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # The push starts no pull_request run (GITHUB_TOKEN), so start CI on the new head; that run cancels this one.
+      - name: Push the fixes and start CI on the new head
+        if: steps.fix.outputs.pushable == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${BRANCH}"
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
+          echo "Pushed $(git rev-parse --short HEAD) to $BRANCH and started CI on it."
 
   # One install for every check that needs the workspace: CI is the only place lint, types, knip and the
   # builds run, so each step runs even when an earlier one failed, and the job fails if any did.
@@ -146,10 +217,6 @@ jobs:
         if: ${{ !cancelled() }}
         uses: ./.github/actions/setup
 
-      - name: Format
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: pnpm format
-
       - name: Lint, knip and sherif, cached by Turbo
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         env:
@@ -170,18 +237,6 @@ jobs:
         run: |
           git diff --relative --name-only -z --no-renames --diff-filter=AM "$TURBO_SCM_BASE" "$TURBO_SCM_HEAD" -- 'drizzle/*.sql' |
             xargs -0 -r pnpm exec squawk
-
-      # drizzle-kit generate reads no database; it compares the schema with the last snapshot.
-      - name: Migrations match the schema
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        working-directory: packages/database
-        run: |
-          pnpm exec drizzle-kit generate --name=schema_drift_check
-          if [ -n "$(git status --porcelain -- drizzle)" ]; then
-            echo "::error::The schema changed without a migration. Run pnpm db:generate --name=<snake_case_name> and commit the result."
-            git status --porcelain -- drizzle
-            exit 1
-          fi
 
       # The entry point the API image compiles into its `migrate` binary, on an empty pgvector Postgres.
       - name: Replay every migration on an empty database
@@ -532,12 +587,12 @@ jobs:
   ci:
     name: CI
     if: always()
-    needs: [plan, checks, scans, tests, test-report, images, system]
+    needs: [autofix, plan, checks, scans, tests, test-report, images, system]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # Skipped jobs pass: the plan skips them on drafts and on a push whose tree already passed, and the images
-      # job when no image's inputs changed.
+      # Skipped jobs pass: the plan skips them on drafts and on a push whose tree already passed, the images job
+      # when no image's inputs changed, and autofix runs on pull requests and dispatched runs only.
       - name: Fail if any job failed or was cancelled
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
@@ -546,3 +601,25 @@ jobs:
           case " $RESULTS " in
             *" failure "* | *" cancelled "*) exit 1 ;;
           esac
+
+  # A dispatched run's check runs belong to a workflow_dispatch check suite, which the pull request does not show, so
+  # its `CI` check alone never satisfies the required check. A commit status belongs to the commit, so it does: post
+  # the result as the `CI` status on the head the run tested (the one autofix pushed).
+  report:
+    name: Report CI to the pull request
+    if: ${{ always() && github.event_name == 'workflow_dispatch' && (needs.ci.result == 'success' || needs.ci.result == 'failure') }}
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - name: Post the CI status on ${{ github.sha }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATE: ${{ needs.ci.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: >-
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA"
+          -f state="$STATE" -f context=CI -f target_url="$RUN_URL"
+          -f description="CI on the head autofix pushed: $STATE"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # PostToolUse hook for Edit / Write / NotebookEdit.
 # When a file under packages/database/src/schema/ is modified, prints a reminder
-# to run the migration workflow before committing.
+# that CI generates the migration, so nobody writes or generates one locally.
 #
 # Rule reference: .claude/rules/database.md, .claude/rules/git-workflow.md
 # Exit 0 always — this is a non-blocking nudge, not an enforcement gate.
@@ -22,11 +22,12 @@ if [[ "$file_path" == *"packages/database/src/schema/"* ]]; then
 You just modified a Drizzle schema file:
   $file_path
 
-Before you commit, run the migration workflow:
-  pnpm run db:migrate -- --name="<descriptive_snake_case_name>"
+Do not write or generate a migration, and run nothing locally. Commit the
+schema change and push: CI's Autofix job runs drizzle-kit generate, commits
+"build(db): generate migration" on the branch and starts CI again.
 
-Or invoke the migration-runner agent / \`/migrate <name>\` slash command.
-The schema change and the generated SQL must be staged together.
+If drizzle-kit has a question (a rename or a drop and an add), Autofix fails
+and says so: split the change so there is nothing to ask.
 EOF
 fi
 
