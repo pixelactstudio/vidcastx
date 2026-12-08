@@ -412,6 +412,42 @@ curl -X POST "$VIDCASTX_URL/api/v1/videos/vid_abc123/ai/rerun" \
   -H "Authorization: Bearer $VIDCASTX_API_KEY"
 ```
 
+## Generate a storyboard
+
+`POST` `/api/v1/videos/{id}/storyboard`
+
+Queues a storyboard-only job that renders the scrub-preview storyboard from the kept source file, for videos transcoded before storyboards existed. The video stays ready and playable meanwhile; once done, playback metadata carries `storyboardUrl`. Needs an owner or admin role (API keys qualify).
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Path parameters
+
+| Name | Type     | Required | Description     |
+| ---- | -------- | -------- | --------------- |
+| `id` | `string` | yes      | pattern `^vid_` |
+
+### Response 200
+
+| Field    | Type       |
+| -------- | ---------- |
+| `status` | `"queued"` |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `403` Forbidden
+- `404` Not found
+- `409` Conflict
+- `503` Error
+
+### Example
+
+```bash
+curl -X POST "$VIDCASTX_URL/api/v1/videos/vid_abc123/storyboard" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
 ## Create a playback token
 
 `POST` `/api/v1/videos/{id}/playback-token`
