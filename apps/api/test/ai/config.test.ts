@@ -41,6 +41,16 @@ describe("resolveAiConfig", () => {
     });
   });
 
+  it("sends Claude requests to ANTHROPIC_BASE_URL when it is set (a gateway or proxy)", () => {
+    expect(
+      resolveAiConfig({ ANTHROPIC_API_KEY: "sk-ant", ANTHROPIC_BASE_URL: "http://gateway.internal:8080/" }).llm,
+    ).toEqual({
+      baseUrl: "http://gateway.internal:8080",
+      apiKey: "sk-ant",
+      model: "claude-sonnet-5-5",
+    });
+  });
+
   it("defaults embeddings to text-embedding-3-small", () => {
     expect(resolveAiConfig({ AI_EMBEDDINGS_API_KEY: "sk-emb" }).embeddings?.model).toBe("text-embedding-3-small");
   });

@@ -1,0 +1,173 @@
+import { randomBytes } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { z } from "zod";
+
+import { ARTIFACTS_DIRECTORY, CURRENT_TAG, REPO_ROOT, STACK_DIRECTORY, SYSTEM_ROOT, urls } from "./config.ts";
+import { env } from "./env.ts";
+import { run } from "./lib/process.ts";
+
+const PROD_COMPOSE = "docker-compose.prod.yml";
+const SYSTEM_OVERLAY = path.join(SYSTEM_ROOT, "compose", "system.yml");
+const UP_TIMEOUT_SECONDS = 300;
+
+export interface StackOptions {
+  /** Compose project name: containers, networks and volumes are prefixed with it. */
+  project: string;
+  /** Checkout whose `docker-compose.prod.yml` (and Dockerfiles) the stack runs from. */
+  checkout?: string;
+  /** Layer the test-only overlay (fakes, Mailpit, private webhook URLs) on top. */
+  withOverlay?: boolean;
+  /** Image tag (`VIDCASTX_TAG`). */
+  tag?: string;
+}
+
+function secret(): string {
+  return randomBytes(24).toString("hex");
+}
+
+/**
+ * The settings file (`--env-file`) of a stack: the public addresses every stack shares (they are
+ * baked into the app image) and fresh secrets. Mirrors `prod.env.example`; secrets stay in the
+ * git-ignored `.stack/` folder.
+ */
+function envFileContents(tag: string): string {
+  const values: Record<string, string> = {
+    APP_URL: urls.app,
+    API_PUBLIC_URL: urls.api,
+    S3_PUBLIC_ENDPOINT: urls.storage,
+    APP_PORT: String(env.SYSTEM_APP_PORT),
+    API_PORT: String(env.SYSTEM_API_PORT),
+    MINIO_PORT: String(env.SYSTEM_MINIO_PORT),
+    MINIO_CONSOLE_PORT: String(env.SYSTEM_MINIO_CONSOLE_PORT),
+    SYSTEM_MAILPIT_PORT: String(env.SYSTEM_MAILPIT_PORT),
+    SYSTEM_FAKES_PORT: String(env.SYSTEM_FAKES_PORT),
+    POSTGRES_PASSWORD: secret(),
+    REDIS_PASSWORD: secret(),
+    MINIO_ROOT_PASSWORD: secret(),
+    BETTER_AUTH_SECRET: secret(),
+    JWT_SECRET: secret(),
+    PLAYBACK_SIGNING_SECRET: secret(),
+    TRANSCODER_SECRET: secret(),
+    VIDCASTX_TAG: tag,
+  };
+  return `${Object.entries(values)
+    .map(([key, value]) => `${key}=${value}`)
+    .join("\n")}\n`;
+}
+
+const ContainerStateSchema = z.object({ Service: z.string(), State: z.string(), ExitCode: z.number() });
+
+/** One `docker compose` project built from `docker-compose.prod.yml`. */
+export class Stack {
+  readonly project: string;
+  readonly checkout: string;
+  readonly tag: string;
+  private readonly withOverlay: boolean;
+  private readonly envFile: string;
+
+  constructor(options: StackOptions) {
+    this.project = options.project;
+    this.checkout = options.checkout ?? REPO_ROOT;
+    this.tag = options.tag ?? CURRENT_TAG;
+    this.withOverlay = options.withOverlay ?? false;
+    this.envFile = path.join(STACK_DIRECTORY, `${options.project}.env`);
+  }
+
+  /** The API/browser suites' stack: the current build plus the test overlay. */
+  static system(): Stack {
+    return new Stack({ project: "vidcastx-system", withOverlay: true });
+  }
+
+  private composeArgs(): string[] {
+    const files = [path.join(this.checkout, PROD_COMPOSE), ...(this.withOverlay ? [SYSTEM_OVERLAY] : [])];
+    return [
+      "compose",
+      "--project-name",
+      this.project,
+      "--project-directory",
+      this.checkout,
+      "--env-file",
+      this.envFile,
+      ...files.flatMap((file) => ["-f", file]),
+    ];
+  }
+
+  /** Runs `docker compose <args>` against this project. */
+  async compose(args: string[], options: { capture?: boolean } = {}): Promise<string> {
+    return run("docker", [...this.composeArgs(), ...args], { cwd: this.checkout, capture: options.capture });
+  }
+
+  /** Writes fresh settings. Keep them across a stop and start: the volumes were made with these secrets. */
+  async writeSettings(): Promise<void> {
+    await mkdir(STACK_DIRECTORY, { recursive: true });
+    await writeFile(this.envFile, envFileContents(this.tag), { mode: 0o600 });
+  }
+
+  /** Builds this checkout's images under `tag`. */
+  async build(): Promise<void> {
+    await this.compose(["build", "api", "app", "worker"]);
+  }
+
+  /** Starts every service (without building) and waits until they are healthy. */
+  async up(): Promise<void> {
+    await this.compose(["up", "--detach", "--no-build", "--wait", "--wait-timeout", String(UP_TIMEOUT_SECONDS)]);
+  }
+
+  /** Stops and removes the containers, keeping the volumes (an upgrade starts the next version on them). */
+  async stop(): Promise<void> {
+    await this.compose(["down", "--remove-orphans"]);
+  }
+
+  /** Removes the containers and the volumes: the next start is a fresh install. */
+  async destroy(): Promise<void> {
+    await this.compose(["down", "--volumes", "--remove-orphans"]);
+  }
+
+  /** Saves every service's log to `artifacts/logs/<name>.log` and returns the path. */
+  async saveLogs(name: string = this.project): Promise<string> {
+    const directory = path.join(ARTIFACTS_DIRECTORY, "logs");
+    await mkdir(directory, { recursive: true });
+    const file = path.join(directory, `${name}.log`);
+    const logs = await this.compose(["logs", "--no-color", "--timestamps"], { capture: true });
+    await writeFile(file, logs);
+    return file;
+  }
+
+  /** Exit code of a one-shot service's last run (`migrate`, `minio-init`). */
+  async exitCode(service: string): Promise<number> {
+    const output = await this.compose(["ps", "--all", "--format", "json", service], { capture: true });
+    const states = output
+      .split("\n")
+      .filter((line) => line.trim() !== "")
+      .map((line) => ContainerStateSchema.parse(JSON.parse(line)));
+    const state = states.find((candidate) => candidate.Service === service);
+    if (!state) throw new Error(`${this.project}: no container for ${service}`);
+    if (state.State !== "exited") throw new Error(`${this.project}: ${service} is ${state.State}, not finished`);
+    return state.ExitCode;
+  }
+
+  /** How many migrations the database has recorded as applied. */
+  async appliedMigrations(): Promise<number> {
+    const output = await this.compose(
+      [
+        "exec",
+        "-T",
+        "postgres",
+        "sh",
+        "-c",
+        'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "select count(*) from drizzle.__drizzle_migrations"',
+      ],
+      { capture: true },
+    );
+    return Number.parseInt(output.trim(), 10);
+  }
+}
+
+const JournalSchema = z.object({ entries: z.array(z.object({ tag: z.string() })) });
+
+/** Migrations in a checkout's journal: what its `migrate` step applies. */
+export async function journalMigrations(checkout: string = REPO_ROOT): Promise<number> {
+  const journal = await readFile(path.join(checkout, "packages/database/drizzle/meta/_journal.json"), "utf8");
+  return JournalSchema.parse(JSON.parse(journal)).entries.length;
+}

@@ -3,3 +3,5 @@
 c20611a91d158bd1baa54a602f690c9830d63c44:scripts/ci-plan.sh:generic-api-key:96
 # The previous comment of this file, which quoted that line.
 42f33f64013d47f76ac3cc08117acf996960bc49:.gitleaksignore:generic-api-key:2
+# A deliberately forged playback token in the system suite (not signed by any key); built at runtime since.
+267a275534f6e50af742a78a939b42e420602a20:apps/system/api/signed-playback.system.test.ts:jwt:35

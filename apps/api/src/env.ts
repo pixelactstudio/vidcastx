@@ -36,6 +36,8 @@ export const env = createEnv({
     AI_STT_MODEL: z.string().min(1).optional(),
     // Chapters and summary via Claude (Anthropic Messages API).
     ANTHROPIC_API_KEY: z.string().min(1).optional(),
+    // Where Claude requests go (default https://api.anthropic.com): a gateway or proxy.
+    ANTHROPIC_BASE_URL: z.url().optional(),
     AI_LLM_MODEL: z.string().min(1).optional(),
     // Embeddings for semantic search, any OpenAI-compatible `/embeddings` returning 1536 dimensions.
     AI_EMBEDDINGS_BASE_URL: z.url().optional(),
