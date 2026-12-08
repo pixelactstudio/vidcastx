@@ -101,7 +101,7 @@ describe("POST /api/v1/live-streams", () => {
     expect(created.id).toMatch(/^ls_[0-9A-Za-z]{21}$/);
     expect(created.playbackId).toMatch(/^pb_/);
     expect(created.playbackUrl).toBe(`http://localhost:4001/api/v1/playback/${created.playbackId}/master.m3u8`);
-    expect(created.streamKey).toMatch(new RegExp(`^${created.id}_[0-9A-Za-z]{32}$`));
+    expect(parseStreamKey(created.streamKey)?.liveStreamId).toBe(created.id);
     expectNoInternalFields(created);
 
     // Only the secret's hash is stored, and it verifies.
@@ -387,7 +387,7 @@ describe("POST /api/v1/live-streams/:id/reset-stream-key", () => {
     });
     expect(status).toBe(200);
     expect(data?.id).toBe(created.id);
-    expect(data?.streamKey).toMatch(new RegExp(`^${created.id}_[0-9A-Za-z]{32}$`));
+    expect(parseStreamKey(data?.streamKey ?? "")?.liveStreamId).toBe(created.id);
     expect(data?.streamKey).not.toBe(created.streamKey);
     expectNoInternalFields(data);
 

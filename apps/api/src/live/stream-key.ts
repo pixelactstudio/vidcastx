@@ -18,8 +18,8 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 const ALPHANUMERIC = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 const SECRET_LENGTH = 32;
 const STREAM_ID = /^ls_[0-9A-Za-z]{21}$/;
-const SECRET = new RegExp(`^[0-9A-Za-z]{${String(SECRET_LENGTH)}}$`);
-const STREAM_KEY = new RegExp(`^(ls_[0-9A-Za-z]{21})_([0-9A-Za-z]{${String(SECRET_LENGTH)}})$`);
+const SECRET = /^[0-9A-Za-z]{32}$/;
+const STREAM_KEY = /^(ls_[0-9A-Za-z]{21})_([0-9A-Za-z]{32})$/;
 
 /** A uniformly random alphanumeric secret (rejection sampling, so no character is favoured). */
 function randomSecret(): string {
@@ -27,7 +27,7 @@ function randomSecret(): string {
   while (secret.length < SECRET_LENGTH) {
     for (const byte of randomBytes(SECRET_LENGTH)) {
       // 248 = 4 × 62: bytes at or above it would bias the first characters.
-      if (byte < 248 && secret.length < SECRET_LENGTH) secret += ALPHANUMERIC[byte % ALPHANUMERIC.length];
+      if (byte < 248 && secret.length < SECRET_LENGTH) secret += ALPHANUMERIC.charAt(byte % ALPHANUMERIC.length);
     }
   }
   return secret;
