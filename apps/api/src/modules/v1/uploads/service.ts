@@ -68,7 +68,7 @@ async function discardDraft(upload: Upload): Promise<void> {
 }
 
 /** Close a waiting upload as cancelled or timed out, clean up after it and tell the endpoints. */
-async function close(upload: Upload, status: ClosedStatus): Promise<Upload | null> {
+async function closeUpload(upload: Upload, status: ClosedStatus): Promise<Upload | null> {
   const closed = await transition(upload.id, { status });
   if (!closed) return null;
   const [, error] = await tryCatch(discardDraft(closed));
@@ -167,7 +167,7 @@ export const UploadService = {
 
   /** Cancel a waiting upload: abort what the browser sent and delete the draft. */
   async cancel(upload: Upload) {
-    const closed = await close(upload, "cancelled");
+    const closed = await closeUpload(upload, "cancelled");
     if (!closed) return { ok: false as const, code: 409 as const, error: "Only a waiting upload can be cancelled" };
     return { ok: true as const, upload: closed };
   },
@@ -254,7 +254,7 @@ export const UploadService = {
     });
     let timedOut = 0;
     for (const upload of expired) {
-      const [closed, error] = await tryCatch(close(upload, "timed_out"));
+      const [closed, error] = await tryCatch(closeUpload(upload, "timed_out"));
       if (error) console.error(`[Uploads] Could not time out upload ${upload.id}`, error);
       if (closed) timedOut += 1;
     }
