@@ -46,8 +46,8 @@ cp prod.env.example prod.env
 # 2. Fill in the secrets (see the comments in prod.env.example; `openssl rand -hex 32` makes a good one)
 $EDITOR prod.env
 
-# 3. Build and start everything
-docker compose -f docker-compose.prod.yml --env-file prod.env up -d --build
+# 3. Pull the release images and start everything (ghcr.io, amd64 and arm64)
+docker compose -f docker-compose.prod.yml --env-file prod.env up -d
 ```
 
 The web app is at <http://localhost:4000> and the API at <http://localhost:4001>. For a real deployment, set the public addresses in `prod.env` and put a reverse proxy with TLS in front. The self-hosting guide explains every variable, `S3_PUBLIC_ENDPOINT`, upgrades and backups.
