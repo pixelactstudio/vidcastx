@@ -10,6 +10,7 @@
     "test:system:selfhost": "node src/run.ts selfhost",
     "stack:up": "node src/run.ts stack-up",
     "stack:down": "node src/run.ts stack-down",
+    "load:playback": "node src/load.ts",
     "check-types": "tsc --noEmit",
     "clean": "git clean -xdf .cache .turbo .stack artifacts node_modules"
   },

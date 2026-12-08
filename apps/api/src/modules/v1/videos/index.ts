@@ -2,6 +2,7 @@ import { videoInsights, videoTranscript } from "@server/ai/read";
 import { scheduleVideoAi } from "@server/ai/schedule";
 import { accessControl } from "@server/auth";
 import { canManage } from "@server/auth/principal";
+import { startIngest } from "@server/ingest/enqueue";
 import { operation } from "@server/openapi/operation";
 import { Elysia } from "elysia";
 
@@ -391,12 +392,13 @@ export const videoController = new Elysia({
       const result = await VideoService.createDraft(principal.userId, principal.orgId, body);
       if (!result.ok) return status(400, { error: result.error });
       await emitVideoEvent("video.created", result.video.id);
+      if (body.input) await startIngest({ videoId: result.video.id, orgId: principal.orgId, url: body.input.url });
       return { status: "created", data: result.video };
     },
     {
       detail: operation("Videos", "Create a video", {
         description:
-          "Creates a draft video and sends `video.created`. Upload the file with the multipart routes to start processing.",
+          'Creates a draft video and sends `video.created`. With `filename`, upload the file with the multipart routes to start processing. With `input.url` instead, the API fetches the file: the video stays `draft` while fetching, then is queued like an upload, or becomes `failed` with `failureReason` "Could not fetch the source URL" and sends `video.failed`.',
       }),
       body: CreateVideoBody,
       response: { 200: CreateVideoResponse, 400: ErrorResponse },
