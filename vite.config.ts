@@ -470,6 +470,14 @@ export default defineConfig({
         },
       },
       {
+        // The test-environment bootstrap: it publishes where the test containers listen by writing the
+        // variables each workspace's env.ts then validates, so it has to touch process.env itself.
+        files: ["packages/testing/src/**/*.ts"],
+        rules: {
+          "no-restricted-properties": "off",
+        },
+      },
+      {
         // Elysia handlers often define async functions that don't await but match a route
         // signature that demands Promise<T>. Utilities outside modules still get the rule.
         files: ["apps/api/src/modules/**/*.ts"],

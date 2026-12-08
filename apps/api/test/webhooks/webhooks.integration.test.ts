@@ -1,0 +1,297 @@
+import type { SubscribableEventType } from "@server/webhooks/events";
+import { signM2MToken } from "@server/modules/internal/token";
+import { setWebhookEnqueuer } from "@server/webhooks/emit";
+import { webhookSettings } from "@server/webhooks/settings";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+import { eq } from "@vidcastx/database";
+import { db } from "@vidcastx/database/client";
+import { organization } from "@vidcastx/database/schema/auth-schema";
+import { webhookDeliveries } from "@vidcastx/database/schema/webhook-schema";
+import { insertAsset, insertVideo } from "@vidcastx/testing/fixtures";
+
+import { api, useTestApp } from "../helpers/app";
+import { createSession } from "../helpers/auth";
+
+useTestApp();
+
+/** Delivery ids handed to the queue, instead of BullMQ. */
+let enqueued: string[] = [];
+beforeEach(() => {
+  enqueued = [];
+  setWebhookEnqueuer((deliveryId) => {
+    enqueued.push(deliveryId);
+    return Promise.resolve();
+  });
+  // Route tests use public-looking literal IPs so no DNS is involved.
+  webhookSettings.allowPrivateUrls = false;
+});
+afterEach(() => {
+  webhookSettings.allowPrivateUrls = false;
+});
+
+const PUBLIC_URL = "https://93.184.216.34/hooks/vidcastx";
+
+async function createEndpoint(
+  headers: { cookie: string },
+  body: { url?: string; events?: SubscribableEventType[] } = {},
+) {
+  const { data, status } = await api.v1.webhooks.post(
+    { url: body.url ?? PUBLIC_URL, events: body.events, description: "Primary" },
+    { headers },
+  );
+  if (status !== 200 || !data) throw new Error(`could not create webhook (status ${String(status)})`);
+  return data;
+}
+
+async function deliveriesOf(endpointId: string) {
+  return db.select().from(webhookDeliveries).where(eq(webhookDeliveries.endpointId, endpointId));
+}
+
+describe("webhook endpoint CRUD", () => {
+  it("creates an endpoint and shows its secret only on create", async () => {
+    const owner = await createSession();
+    const created = await createEndpoint(owner.headers, { events: ["video.ready"] });
+
+    expect(created.id).toMatch(/^wh_/);
+    expect(created.secret).toMatch(/^whsec_/);
+    expect(created.events).toEqual(["video.ready"]);
+    expect(created.enabled).toBe(true);
+    expect(created.description).toBe("Primary");
+
+    const { data: listed } = await api.v1.webhooks.get({ headers: owner.headers });
+    expect(listed?.webhooks.map((w) => w.id)).toEqual([created.id]);
+    expect(JSON.stringify(listed)).not.toContain(created.secret);
+
+    const { data: one } = await api.v1.webhooks({ id: created.id }).get({ headers: owner.headers });
+    expect(one?.url).toBe(PUBLIC_URL);
+    expect(JSON.stringify(one)).not.toContain(created.secret);
+  });
+
+  it("updates and deletes an endpoint", async () => {
+    const owner = await createSession();
+    const created = await createEndpoint(owner.headers);
+
+    const { data: updated, status } = await api.v1
+      .webhooks({ id: created.id })
+      .patch({ enabled: false, events: ["video.failed"], description: null }, { headers: owner.headers });
+    expect(status).toBe(200);
+    expect(updated?.enabled).toBe(false);
+    expect(updated?.events).toEqual(["video.failed"]);
+    expect(updated?.description).toBeNull();
+
+    expect((await api.v1.webhooks({ id: created.id }).delete(undefined, { headers: owner.headers })).status).toBe(200);
+    expect((await api.v1.webhooks({ id: created.id }).get({ headers: owner.headers })).status).toBe(404);
+  });
+
+  it("rotates the signing secret", async () => {
+    const owner = await createSession();
+    const created = await createEndpoint(owner.headers);
+
+    const { data } = await api.v1.webhooks({ id: created.id })["rotate-secret"].post(undefined, {
+      headers: owner.headers,
+    });
+    expect(data?.secret).toMatch(/^whsec_/);
+    expect(data?.secret).not.toBe(created.secret);
+  });
+
+  it("rejects unknown event types", async () => {
+    const owner = await createSession();
+    const { status } = await api.v1.webhooks.post(
+      // @ts-expect-error -- an unknown event type, sent on purpose to hit validation
+      { url: PUBLIC_URL, events: ["video.exploded"] },
+      { headers: owner.headers },
+    );
+    expect(status).toBe(400);
+  });
+
+  it("rejects URLs that point at private networks (SSRF)", async () => {
+    const owner = await createSession();
+    for (const url of ["http://127.0.0.1:4001/api", "http://169.254.169.254/latest/meta-data", "http://[::1]/x"]) {
+      const { status, error } = await api.v1.webhooks.post({ url }, { headers: owner.headers });
+      expect(status).toBe(400);
+      expect(JSON.stringify(error?.value)).toContain("private");
+    }
+
+    const created = await createEndpoint(owner.headers);
+    const { status } = await api.v1
+      .webhooks({ id: created.id })
+      .patch({ url: "http://10.0.0.8/hook" }, { headers: owner.headers });
+    expect(status).toBe(400);
+  });
+
+  it("allows private URLs when the operator opts in", async () => {
+    webhookSettings.allowPrivateUrls = true;
+    const owner = await createSession();
+    const created = await createEndpoint(owner.headers, { url: "http://127.0.0.1:9999/hook" });
+    expect(created.url).toBe("http://127.0.0.1:9999/hook");
+  });
+
+  it("is limited to owners, admins and API keys", async () => {
+    const owner = await createSession();
+    const member = await createSession({ role: "member", orgId: owner.orgId });
+    const admin = await createSession({ role: "admin", orgId: owner.orgId });
+
+    expect((await api.v1.webhooks.get({ headers: member.headers })).status).toBe(403);
+    expect((await api.v1.webhooks.post({ url: PUBLIC_URL }, { headers: member.headers })).status).toBe(403);
+    expect((await api.v1.webhooks.get({ headers: admin.headers })).status).toBe(200);
+
+    const { data: key } = await api.v1["api-keys"].post({ name: "ci" }, { headers: owner.headers });
+    const viaKey = await api.v1.webhooks.post(
+      { url: PUBLIC_URL },
+      { headers: { authorization: `Bearer ${key?.secret ?? ""}` } },
+    );
+    expect(viaKey.status).toBe(200);
+  });
+
+  it("hides other organizations' endpoints", async () => {
+    const owner = await createSession();
+    const other = await createSession();
+    const created = await createEndpoint(owner.headers);
+
+    expect((await api.v1.webhooks({ id: created.id }).get({ headers: other.headers })).status).toBe(404);
+    expect((await api.v1.webhooks({ id: created.id }).delete(undefined, { headers: other.headers })).status).toBe(404);
+    expect((await api.v1.webhooks.get({ headers: other.headers })).data?.webhooks).toEqual([]);
+  });
+});
+
+describe("test events and the delivery log", () => {
+  it("queues a webhook.test delivery and lists it", async () => {
+    const owner = await createSession();
+    const created = await createEndpoint(owner.headers, { events: ["video.ready"] });
+
+    const { data, status } = await api.v1.webhooks({ id: created.id }).test.post(undefined, {
+      headers: owner.headers,
+    });
+    expect(status).toBe(200);
+    expect(enqueued).toEqual([data?.deliveryId ?? ""]);
+
+    const { data: log } = await api.v1.webhooks({ id: created.id }).deliveries.get({
+      query: {},
+      headers: owner.headers,
+    });
+    expect(log?.deliveries).toHaveLength(1);
+    const [delivery] = log?.deliveries ?? [];
+    expect(delivery?.eventType).toBe("webhook.test");
+    expect(delivery?.status).toBe("pending");
+    expect(delivery?.attemptCount).toBe(0);
+  });
+});
+
+describe("event fan-out", () => {
+  let workerToken = "";
+  beforeAll(async () => {
+    // Signed directly: the token endpoint's rate limit is shared by every suite in the run.
+    workerToken = await signM2MToken("worker-transcoder");
+  });
+  const worker = () => ({ headers: { authorization: `Bearer ${workerToken}` } });
+
+  it("sends video.ready to every matching enabled endpoint of the org", async () => {
+    const owner = await createSession();
+    const other = await createSession();
+    const all = await createEndpoint(owner.headers);
+    const readyOnly = await createEndpoint(owner.headers, { events: ["video.ready"] });
+    const failedOnly = await createEndpoint(owner.headers, { events: ["video.failed"] });
+    const disabled = await createEndpoint(owner.headers);
+    await api.v1.webhooks({ id: disabled.id }).patch({ enabled: false }, { headers: owner.headers });
+    const foreign = await createEndpoint(other.headers);
+
+    const video = await insertVideo(owner.orgId, { status: "processing" });
+    await insertAsset(video.id, "thumbnail", `processed/${owner.orgId}/${video.id}/thumb.jpg`);
+    const { status } = await api.internal
+      .videos({ id: video.id })
+      .status.patch({ status: "ready", duration: 12, playbackKey: "processed/x/master.m3u8" }, worker());
+    expect(status).toBe(200);
+
+    expect(await deliveriesOf(all.id)).toHaveLength(1);
+    expect(await deliveriesOf(readyOnly.id)).toHaveLength(1);
+    expect(await deliveriesOf(failedOnly.id)).toHaveLength(0);
+    expect(await deliveriesOf(disabled.id)).toHaveLength(0);
+    expect(await deliveriesOf(foreign.id)).toHaveLength(0);
+    expect(enqueued).toHaveLength(2);
+
+    const [delivery] = await deliveriesOf(all.id);
+    const [sameEvent] = await deliveriesOf(readyOnly.id);
+    expect(delivery?.eventId).toMatch(/^evt_/);
+    expect(sameEvent?.eventId).toBe(delivery?.eventId ?? "");
+    expect(delivery?.eventType).toBe("video.ready");
+    expect(delivery?.payload).toMatchObject({
+      id: delivery?.eventId,
+      type: "video.ready",
+      data: { id: video.id, status: "ready", duration: 12 },
+    });
+    // Same allowlist as the API response: no internal columns.
+    const payload = delivery?.payload as { data: Record<string, unknown> } | undefined;
+    const data = payload?.data ?? {};
+    for (const internal of ["orgId", "uploaderId", "errorReason", "masterAccessUrl", "metadata"]) {
+      expect(Object.keys(data)).not.toContain(internal);
+    }
+    expect(data.thumbnailUrl).toBeTypeOf("string");
+  });
+
+  it("sends nothing for an organization that has been soft-deleted", async () => {
+    const owner = await createSession();
+    const endpoint = await createEndpoint(owner.headers);
+    await db.update(organization).set({ deletedAt: new Date() }).where(eq(organization.id, owner.orgId));
+
+    const video = await insertVideo(owner.orgId, { status: "processing" });
+    const { status } = await api.internal
+      .videos({ id: video.id })
+      .status.patch({ status: "ready", playbackKey: "processed/x/master.m3u8" }, worker());
+    expect(status).toBe(200);
+
+    expect(await deliveriesOf(endpoint.id)).toHaveLength(0);
+    expect(enqueued).toHaveLength(0);
+  });
+
+  it("sends video.failed with the coarse failure reason only", async () => {
+    const owner = await createSession();
+    const endpoint = await createEndpoint(owner.headers);
+    const video = await insertVideo(owner.orgId, { status: "processing" });
+
+    await api.internal
+      .videos({ id: video.id })
+      .status.patch({ status: "failed", errorReason: "ffmpeg exited 1 at /tmp/secret/path" }, worker());
+
+    const [delivery] = await deliveriesOf(endpoint.id);
+    expect(delivery?.eventType).toBe("video.failed");
+    expect(JSON.stringify(delivery?.payload)).not.toContain("/tmp/secret/path");
+    expect(delivery?.payload).toMatchObject({ data: { failureReason: "Processing failed" } });
+  });
+
+  it("does not send an event for the processing status", async () => {
+    const owner = await createSession();
+    const endpoint = await createEndpoint(owner.headers);
+    const video = await insertVideo(owner.orgId, { status: "dispatched" });
+
+    await api.internal.videos({ id: video.id }).status.patch({ status: "processing" }, worker());
+    expect(await deliveriesOf(endpoint.id)).toHaveLength(0);
+  });
+
+  it("sends video.trashed once when a video moves to the trash", async () => {
+    const owner = await createSession();
+    const endpoint = await createEndpoint(owner.headers);
+    const video = await insertVideo(owner.orgId);
+
+    await api.v1.videos({ id: video.id }).delete(undefined, { headers: owner.headers });
+    await api.v1.videos({ id: video.id }).delete(undefined, { headers: owner.headers });
+
+    const deliveries = await deliveriesOf(endpoint.id);
+    expect(deliveries.map((d) => d.eventType)).toEqual(["video.trashed"]);
+    expect(deliveries[0]?.payload).toMatchObject({ data: { id: video.id } });
+    const payload = deliveries[0]?.payload as { data: { deletedAt: unknown } } | undefined;
+    expect(payload?.data.deletedAt ?? null).not.toBeNull();
+  });
+
+  it("sends video.deleted on permanent delete", async () => {
+    const owner = await createSession();
+    const endpoint = await createEndpoint(owner.headers);
+    const video = await insertVideo(owner.orgId);
+
+    await api.v1.videos({ id: video.id }).permanent.delete(undefined, { headers: owner.headers });
+
+    const deliveries = await deliveriesOf(endpoint.id);
+    expect(deliveries.map((d) => d.eventType)).toEqual(["video.deleted"]);
+    expect(deliveries[0]?.payload).toMatchObject({ data: { id: video.id } });
+  });
+});

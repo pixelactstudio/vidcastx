@@ -60,7 +60,9 @@ pnpm db:studio            # Open Drizzle Studio
 ### Tests
 
 ```bash
-pnpm test                 # unit + integration: API (bun test, real Postgres/Redis/MinIO), app/worker (vitest), docs (node --test)
+pnpm test                 # unit + integration with coverage floors (Vitest in every workspace)
+pnpm test:unit            # *.test.ts: pure logic, needs only Node
+pnpm test:integration     # *.integration.test.ts: real Postgres/Redis/MinIO via Testcontainers, needs only Docker
 pnpm test:system          # end-to-end against a running docker-compose.prod.yml stack (see apps/api/system/)
 ```
 
@@ -87,6 +89,7 @@ Self-hosting runs from `docker-compose.prod.yml` configured by `prod.env` (copy 
 - **`packages/m2m`** — client-credentials client the transcoder uses to call the API's internal endpoints.
 - **`packages/storage`** — S3 abstraction layer (presigned URLs, multipart, upload/download, delete).
 - **`packages/redis`** — Shared ioredis client.
+- **`packages/testing`** — shared test setup: Testcontainers (Postgres with pgvector, Redis, MinIO), a template database cloned per test file, fixtures, fakes, FFmpeg `lavfi` media and the Vitest config helper.
 - **`packages/ui`** — Shadcn/Radix component library and the single source of truth for theme tokens.
 - **`tooling/`** — Shared TypeScript configs. Lint and format live in the root `vite.config.ts`; see `.claude/rules/tooling.md` for the full posture (TS strict flags, lint rules, format options, Vite+ git hooks, knip).
 

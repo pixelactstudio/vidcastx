@@ -1,4 +1,0 @@
-[test]
-# `bun test` only scans ./test; ./system holds the self-host system test (`pnpm test:system`).
-root = "./test"
-preload = ["./test/setup/preload.ts"]

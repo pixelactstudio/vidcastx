@@ -12,7 +12,18 @@
     },
 
     "test": {
+      "description": "Unit and integration tests with V8 coverage held to the workspace's floor. Integration tests need Docker (Testcontainers).",
+      "cache": false,
+      "passThroughEnv": ["TESTCONTAINERS_*", "DOCKER_HOST", "CI"]
+    },
+    "test:unit": {
+      "description": "Unit tests only: pure logic, needs nothing but Node.",
       "cache": false
+    },
+    "test:integration": {
+      "description": "Integration tests only: real Postgres, Redis and MinIO in Testcontainers, so Docker and nothing else.",
+      "cache": false,
+      "passThroughEnv": ["TESTCONTAINERS_*", "DOCKER_HOST", "CI"]
     },
 
     "test:system": {

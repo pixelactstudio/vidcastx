@@ -1,5 +1,5 @@
 import { buildWebVtt, formatVttTimestamp } from "@server/ai/vtt";
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "vitest";
 
 describe("formatVttTimestamp", () => {
   it("formats hours, minutes, seconds and milliseconds", () => {

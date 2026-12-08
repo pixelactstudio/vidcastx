@@ -1,5 +1,5 @@
 import { signPlaybackToken, verifyPlaybackToken } from "@server/modules/v1/playback/token";
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "vitest";
 
 describe("playback tokens", () => {
   it("verifies a fresh token for its own playback ID", async () => {

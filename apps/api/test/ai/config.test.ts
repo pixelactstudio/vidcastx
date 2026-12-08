@@ -1,5 +1,5 @@
 import { aiCapabilities, resolveAiConfig } from "@server/ai/config";
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "vitest";
 
 describe("resolveAiConfig", () => {
   it("turns everything off when no keys or base URLs are set", () => {

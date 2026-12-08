@@ -1,9 +1,10 @@
 import { treaty } from "@elysiajs/eden";
 import { app } from "@server/app";
 import { setObjectStorage } from "@server/lib/object-storage";
-import { beforeEach } from "bun:test";
+import { beforeEach } from "vitest";
 
-import { resetDatabase } from "./db";
+import { resetDatabase } from "@vidcastx/testing/fixtures";
+
 import { FakeObjectStorage } from "./fake-storage";
 
 /** Eden treaty client bound to the in-process app (no network). */

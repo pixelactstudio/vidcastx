@@ -5,41 +5,57 @@ description: Unit, integration and system tests, and how to run each.
 
 VidcastX has three layers of tests. Each answers a different question, and each runs differently.
 
-| Layer       | Question                                               | Command            | Needs                                     |
-| ----------- | ------------------------------------------------------ | ------------------ | ----------------------------------------- |
-| Unit        | Does this pure logic behave?                           | `pnpm test`        | Nothing                                   |
-| Integration | Does this API route work against real services?        | `pnpm test`        | `docker compose up -d`                    |
-| System      | Does a freshly built production stack work end to end? | `pnpm test:system` | A running `docker-compose.prod.yml` stack |
+| Layer       | Question                                                | Command                 | Needs                                     |
+| ----------- | ------------------------------------------------------- | ----------------------- | ----------------------------------------- |
+| Unit        | Does this pure logic behave?                            | `pnpm test:unit`        | Node                                      |
+| Integration | Does this service work against real Postgres and Redis? | `pnpm test:integration` | Docker                                    |
+| System      | Does a freshly built production stack work end to end?  | `pnpm test:system`      | A running `docker-compose.prod.yml` stack |
 
-## Unit and integration tests (`pnpm test`)
+`pnpm test` runs unit and integration tests together and checks each workspace's coverage floor. Neither level reads `.env` or needs `docker compose up`.
 
-`pnpm test` runs the tests of every workspace through Turbo:
+## Unit and integration tests
 
-| Workspace            | Runner        | What it covers                                                                                         |
-| -------------------- | ------------- | ------------------------------------------------------------------------------------------------------ |
-| `apps/api`           | `bun test`    | Routes, playback, tokens, webhooks, the scheduler and reaper, AI stages, search, email, OpenAPI.       |
-| `apps/app`           | `vitest`      | Pure helpers and validators of the web app.                                                            |
-| `workers/transcoder` | `vitest`      | FFmpeg argument builders, the ladder, probe parsing, progress, failure reporting, health and shutdown. |
-| `apps/docs`          | `node --test` | The API-reference generator, and that every endpoint appears in the generated pages.                   |
+Every workspace with tests runs [Vitest](https://vitest.dev) with two projects, chosen by file name:
 
-The API tests are **integration tests**: they drive the real app with `app.handle()` against the real local PostgreSQL, Redis and MinIO, not mocks. Start the infrastructure first:
+| Project       | Files                   | Rules                                                                                  |
+| ------------- | ----------------------- | -------------------------------------------------------------------------------------- |
+| `unit`        | `*.test.ts`             | Pure logic: no network, database, disk or clock. Runs on Node alone.                   |
+| `integration` | `*.integration.test.ts` | One service or package through its public interface, with real services in containers. |
+
+| Workspace            | What it covers                                                                                                                          |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api`           | Unit: playlists, tokens, signatures, the SSRF guard, AI stages, email. Integration: every route through `app.handle()`, crons, workers. |
+| `apps/app`           | Pure helpers, validators and stores of the web app.                                                                                     |
+| `workers/transcoder` | FFmpeg argument builders, the ladder, probe parsing, progress, failure reporting and shutdown; the health endpoint with BullMQ.         |
+| `apps/docs`          | The API-reference generator, and that every endpoint appears in the committed pages.                                                    |
+| `packages/testing`   | The test infrastructure itself.                                                                                                         |
+
+The API tests run on Node under Vitest; the API itself still runs on Bun in development and production.
+
+### How integration tests get their services
+
+`packages/testing` (`@vidcastx/testing`) holds the shared setup:
+
+- **Containers, once per run.** The integration project's global setup starts Postgres with pgvector (`pgvector/pgvector:pg16`), Redis 7 and, where a workspace asks for it, MinIO, with [Testcontainers](https://testcontainers.com). They stop when the run ends.
+- **A database per test file.** The migrations are applied once to a template database. Before each test file, the template is cloned into a fresh `…_test` database. Each file also gets its own Redis database and, with MinIO, its own bucket. Files run in parallel without seeing each other, and so do two runs at the same time.
+- **Helpers.** Row fixtures and `resetDatabase` (`@vidcastx/testing/fixtures`), a fake AI provider server (`fake-ai`), a local HTTP server for fake upstreams (`http-server`), and media fixtures rendered by FFmpeg from `lavfi` test sources (`media`). No media files are committed. The media helper uses a local `ffmpeg` when there is one, and FFmpeg in Docker otherwise.
+
+The API's test environment (`apps/api/test/setup/env.ts`) forces AI and private webhook URLs off, so real keys are never called. Suites that need an AI provider or a webhook receiver start a fake one.
+
+To keep the containers between runs for a faster loop, set `TESTCONTAINERS_REUSE_ENABLE=true` (ignored in CI). The template is rebuilt when the migrations change.
+
+### Running one workspace or one file
 
 ```bash
-docker compose up -d
-pnpm test
+pnpm --filter api test:unit
+pnpm --filter api test:integration
+cd apps/api && pnpm vitest run test/playback.integration.test.ts
+cd apps/api && pnpm vitest --project unit   # watch mode
 ```
 
-The test setup (`apps/api/test/setup/preload.ts`) creates and migrates an isolated `<database>_test` database on the same server, fills in local defaults for any variable your `.env` leaves out, and forces AI and private webhook URLs off, so your real keys are never called. Suites that need an AI provider or a webhook receiver start a fake one.
+### Coverage
 
-To run one workspace, or one file:
-
-```bash
-pnpm --filter api test
-cd apps/api && bun run with-env -- bun test test/playback.test.ts
-pnpm --filter app test
-```
-
-FFmpeg itself is not needed for `pnpm test`: the worker tests exercise the functions that build FFmpeg arguments.
+`pnpm test` collects V8 coverage in every workspace and fails when it drops below the floor in that workspace's Vitest config (`coverageFloor`). Floors only go up: raise one when the tests improve, never lower it.
 
 ### Writing tests
 
