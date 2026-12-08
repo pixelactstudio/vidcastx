@@ -7,7 +7,7 @@ This page sets up a development environment: the infrastructure runs in Docker, 
 
 ## Prerequisites
 
-- **Node.js 22.13+** (`.nvmrc` pins 22.21.1)
+- **Node.js 24** (`.node-version` pins the version CI and the images use)
 - **pnpm 11**: the root `package.json` pins `pnpm@11.15.0`; `corepack enable` picks it up
 - **Bun**: the API runs on Bun
 - **Docker** with Docker Compose, for PostgreSQL, Redis, MinIO and Mailpit

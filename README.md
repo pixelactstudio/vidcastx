@@ -54,7 +54,7 @@ The web app is at <http://localhost:4000> and the API at <http://localhost:4001>
 
 ## Development
 
-Needs Node.js 22.13+, pnpm 11 (`corepack enable`), Bun, Docker and FFmpeg.
+Needs Node.js 24 (`.node-version`), pnpm 11 (`corepack enable`), Bun, Docker and FFmpeg.
 
 ```bash
 git clone https://github.com/pixelactstudio/vidcastx.git
