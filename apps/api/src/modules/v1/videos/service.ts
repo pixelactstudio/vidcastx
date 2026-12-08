@@ -238,20 +238,35 @@ export const VideoService = {
   },
 
   /**
-   * Start the Multipart Upload on S3
+   * Start the Multipart Upload on S3. The content type is kept on the video:
+   * every part URL is signed for it, so storage refuses any other.
    */
   async initMultipart(video: Video, contentType: string) {
     if (!video.masterAccessUrl) throw new Error("Video has no access URL");
     const uploadId = await objectStorage().initMultipartUpload(video.masterAccessUrl, contentType);
+    await db.update(videos).set({ sourceContentType: contentType }).where(eq(videos.id, video.id));
 
     return { uploadId, key: video.masterAccessUrl };
   },
 
   /**
-   * Generate a Presigned URL for a specific chunk (Part)
+   * Presign the upload of one part (a chunk) of a draft's multipart upload.
+   * The client must send the returned headers with the PUT.
    */
-  async signPart(key: string, uploadId: string, partNumber: number) {
-    return await objectStorage().signMultipartPart(key, uploadId, partNumber);
+  async signPart(video: Video, uploadId: string, partNumber: number) {
+    const refusal = VideoService.requireDraft(video);
+    if (refusal) return refusal;
+    if (!video.masterAccessUrl) throw new Error(`Video ${video.id} has no raw storage key`);
+    if (!video.sourceContentType) {
+      return { ok: false as const, code: 409 as const, error: "Start the upload before signing parts" };
+    }
+    const url = await objectStorage().signMultipartPart(
+      video.masterAccessUrl,
+      uploadId,
+      partNumber,
+      video.sourceContentType,
+    );
+    return { ok: true as const, url, headers: { "Content-Type": video.sourceContentType } };
   },
 
   /**

@@ -245,14 +245,15 @@ const videoItemController = new Elysia({
       .get(
         "/sign-part",
         async function signUploadPart({ video, query, status }) {
-          const refusal = VideoService.requireDraft(video);
-          if (refusal) return status(refusal.code, { error: refusal.error });
-          if (!video.masterAccessUrl) throw new Error("Video has no access URL");
-          const url = await VideoService.signPart(video.masterAccessUrl, query.uploadId, query.partNumber);
-          return { url };
+          const signed = await VideoService.signPart(video, query.uploadId, query.partNumber);
+          if (!signed.ok) return status(signed.code, { error: signed.error });
+          return { url: signed.url, headers: signed.headers };
         },
         {
-          detail: operation("Videos", "Get a presigned URL for an upload part"),
+          detail: operation("Videos", "Get a presigned URL for an upload part", {
+            description:
+              "PUT the part's bytes to `url` with `headers`: storage refuses a part sent with another content type than the one `init` started the upload with.",
+          }),
           query: MultipartSignQuery,
           response: { 200: MultipartSignResponse, 400: ErrorResponse, 409: ErrorResponse },
         },

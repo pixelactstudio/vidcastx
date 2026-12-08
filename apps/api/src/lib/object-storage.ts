@@ -34,7 +34,8 @@ export interface ObjectStorage {
   /** Store a small object (captions). */
   writeObject: (key: string, body: string | Uint8Array, contentType: string) => Promise<void>;
   initMultipartUpload: (key: string, contentType: string) => Promise<string>;
-  signMultipartPart: (key: string, uploadId: string, partNumber: number) => Promise<string>;
+  /** Presigned PUT URL for one part; the client must send `Content-Type: <contentType>`. */
+  signMultipartPart: (key: string, uploadId: string, partNumber: number, contentType: string) => Promise<string>;
   completeMultipartUpload: (
     key: string,
     uploadId: string,

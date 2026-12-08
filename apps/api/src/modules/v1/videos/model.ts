@@ -179,6 +179,10 @@ export const MultipartInitResponse = t.Object({
 // Multipart sign-part response
 export const MultipartSignResponse = t.Object({
   url: t.String(),
+  headers: t.Object(
+    { "Content-Type": t.String() },
+    { description: "Send these headers with the PUT; the URL is only valid with them." },
+  ),
 });
 
 // Multipart list-parts response
