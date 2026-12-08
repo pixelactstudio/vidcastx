@@ -1,6 +1,6 @@
 import { objectStorage } from "@server/lib/object-storage";
 
-import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, sql } from "@vidcastx/database";
+import { and, desc, eq, gt, isNotNull, isNull, lt, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { folders } from "@vidcastx/database/schema/folder-schema";
 import { assets, videos } from "@vidcastx/database/schema/video-schema";
@@ -26,7 +26,7 @@ export interface ListVideosOptions {
 }
 
 /** States in which a transcoder is entitled to report on a video. */
-const WORKER_ACTIVE_STATUSES: Video["status"][] = ["dispatched", "processing"];
+const WORKER_ACTIVE_STATUSES = new Set<Video["status"]>(["dispatched", "processing"]);
 
 function notDraft() {
   return { ok: false as const, code: 409 as const, error: "Upload already completed or video not in draft" };
@@ -342,7 +342,7 @@ export const VideoService = {
         .where(eq(videos.id, videoId))
         .for("update");
       if (!existing) return null;
-      if (!WORKER_ACTIVE_STATUSES.includes(existing.status)) {
+      if (!WORKER_ACTIVE_STATUSES.has(existing.status)) {
         return { ok: false as const, current: existing.status };
       }
       await tx

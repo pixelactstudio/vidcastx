@@ -6,6 +6,8 @@ export function videoDetail(overrides: Partial<VideoDetail> = {}): VideoDetail {
     id: "vid_weekly",
     title: "Weekly sync",
     description: "Notes from the weekly sync",
+    externalId: null,
+    passthrough: null,
     folderId: null,
     visibility: "private",
     pinned: false,

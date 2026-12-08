@@ -268,9 +268,9 @@ describe("externalId and passthrough", () => {
   });
 });
 
-describe("GET /api/v1/videos filters", () => {
-  const at = (iso: string) => new Date(iso);
+const at = (iso: string) => new Date(iso);
 
+describe("GET /api/v1/videos filters", () => {
   it("filters by status", async () => {
     const session = await createSession();
     const ready = await insertVideo(session.orgId, { status: "ready" });
@@ -286,7 +286,6 @@ describe("GET /api/v1/videos filters", () => {
   it("rejects an unknown status", async () => {
     const session = await createSession();
     const { status } = await api.v1.videos.get({
-      // @ts-expect-error -- an unknown status, sent on purpose to hit validation
       query: { status: "exploded" },
       headers: session.headers,
     });
@@ -358,19 +357,20 @@ describe("GET /api/v1/videos filters", () => {
   });
 });
 
+/** Seven videos, newest first: v7 … v1. v4a and v4b share a creation time. */
+async function seedLibrary(orgId: string) {
+  const make = async (id: string, iso: string) =>
+    insertVideo(orgId, { id, createdAt: new Date(iso), externalId: "seed" });
+  await make("vid_seed1", "2026-05-01T00:00:00.000Z");
+  await make("vid_seed2", "2026-05-02T00:00:00.000Z");
+  await make("vid_seed3", "2026-05-03T00:00:00.000Z");
+  await make("vid_seed4a", "2026-05-04T00:00:00.000Z");
+  await make("vid_seed4b", "2026-05-04T00:00:00.000Z");
+  await make("vid_seed5", "2026-05-05T00:00:00.000Z");
+  await make("vid_seed6", "2026-05-06T00:00:00.000Z");
+}
+
 describe("GET /api/v1/videos cursor pagination", () => {
-  /** Seven videos, newest first: v7 … v1. v4a and v4b share a creation time. */
-  async function seedLibrary(orgId: string) {
-    const make = async (id: string, iso: string) =>
-      insertVideo(orgId, { id, createdAt: new Date(iso), externalId: "seed" });
-    await make("vid_seed1", "2026-05-01T00:00:00.000Z");
-    await make("vid_seed2", "2026-05-02T00:00:00.000Z");
-    await make("vid_seed3", "2026-05-03T00:00:00.000Z");
-    await make("vid_seed4a", "2026-05-04T00:00:00.000Z");
-    await make("vid_seed4b", "2026-05-04T00:00:00.000Z");
-    await make("vid_seed5", "2026-05-05T00:00:00.000Z");
-    await make("vid_seed6", "2026-05-06T00:00:00.000Z");
-  }
   const NEWEST_FIRST = ["vid_seed6", "vid_seed5", "vid_seed4b", "vid_seed4a", "vid_seed3", "vid_seed2", "vid_seed1"];
 
   it("walks every video exactly once over several pages", async () => {

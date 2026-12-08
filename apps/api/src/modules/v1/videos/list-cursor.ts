@@ -15,6 +15,11 @@ export function encodeListCursor(cursor: ListCursor): string {
   return Buffer.from(JSON.stringify([cursor.at, cursor.id])).toString("base64url");
 }
 
+/** A decoded cursor payload: `[at, id]`, both strings. */
+function isCursorTuple(value: unknown): value is [string, string] {
+  return Array.isArray(value) && value.length === 2 && value.every((part: unknown) => typeof part === "string");
+}
+
 /** The cursor a client sent back, or null when it is not one this API issued. */
 export function decodeListCursor(raw: string): ListCursor | null {
   let parsed: unknown;
@@ -25,9 +30,8 @@ export function decodeListCursor(raw: string): ListCursor | null {
     if (error instanceof SyntaxError) return null;
     throw error;
   }
-  if (!Array.isArray(parsed) || parsed.length !== 2) return null;
-  const [at, id]: unknown[] = parsed;
-  if (typeof at !== "string" || typeof id !== "string") return null;
+  if (!isCursorTuple(parsed)) return null;
+  const [at, id] = parsed;
   if (!TIMESTAMP_TEXT.test(at) || !VIDEO_ID.test(id)) return null;
   return { at, id };
 }
