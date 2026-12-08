@@ -6,7 +6,9 @@ import type { VideoPlayerElement } from "@videojs/html/video";
 
 import type { PlaybackFailure, PlaybackMetadata } from "../core/metadata";
 import type { ChapterCue } from "../core/tracks";
+import type { VidcastxChaptersElement } from "./chapters-menu";
 import type { PlayerChapter, PlayerErrorCode } from "./events";
+import type { PlayerStore, TextTrackHandle } from "./player-store";
 import { fatalErrorAction, hlsErrorType } from "../core/hls-errors";
 import {
   cssAspectRatio,
@@ -20,8 +22,6 @@ import { parseStartTime } from "../core/start-time";
 import { chapterIndexAt, playerTracks } from "../core/tracks";
 import { createViewBeacon } from "../core/view-beacon";
 import { browserViewerId } from "../core/viewer-id";
-import type { VidcastxChaptersElement } from "./chapters-menu";
-import type { PlayerStore, TextTrackHandle } from "./player-store";
 import { VidcastxChapterChangeEvent, VidcastxErrorEvent, VidcastxTimeUpdateEvent } from "./events";
 import { playerStore } from "./player-store";
 import { adoptStyles, PLAYER_CSS } from "./styles";
@@ -411,9 +411,7 @@ export class VidcastxPlayerElement extends HTMLElement {
       this.#tracks.push(store.addTextTrack({ kind: "chapters", cues: tracks.chapters }));
     }
     if (store && tracks.thumbnailsSrc) {
-      this.#tracks.push(
-        store.addTextTrack({ kind: "metadata", label: "thumbnails", src: tracks.thumbnailsSrc }),
-      );
+      this.#tracks.push(store.addTextTrack({ kind: "metadata", label: "thumbnails", src: tracks.thumbnailsSrc }));
     }
     this.#chapters = tracks.chapters;
     menu.setChapters(tracks.chapters);
