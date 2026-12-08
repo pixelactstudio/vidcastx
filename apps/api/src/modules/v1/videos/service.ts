@@ -449,11 +449,12 @@ export const VideoService = {
    * Record the storyboard a storyboard-only job made for a ready video. The
    * status is left alone, and only a key inside the video's own storyboard
    * folder is accepted. A video that is gone (404) or no longer ready (409)
-   * tells the worker its result is no longer wanted.
+   * tells the worker its result is no longer wanted. The cached playback
+   * lookup is dropped, so `storyboardUrl` shows on the next request.
    */
   async recordStoryboard(videoId: string, storyboardKey: string) {
     const video = await db.query.videos.findFirst({
-      columns: { id: true, orgId: true, status: true },
+      columns: { id: true, orgId: true, status: true, playbackId: true },
       where: eq(videos.id, videoId),
     });
     if (!video) return { ok: false as const, code: 404 as const, error: "Video not found" };
@@ -469,6 +470,8 @@ export const VideoService = {
       return { ok: false as const, code: 409 as const, error: `Video is ${video.status}, not ready` };
     }
     await VideoService.addProcessingAssets(videoId, { storyboardKey });
+    // A cached lookup would hide the new storyboard from players until it expired.
+    await invalidatePlayable(video.playbackId);
     return { ok: true as const };
   },
 };
