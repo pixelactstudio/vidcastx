@@ -656,4 +656,4 @@ CREATE INDEX "view_session_videoId_idx" ON "view_session" USING btree ("video_id
 CREATE INDEX "view_session_startedAt_idx" ON "view_session" USING btree ("started_at");--> statement-breakpoint
 CREATE INDEX "view_session_fingerprint_idx" ON "view_session" USING btree ("viewer_fingerprint");--> statement-breakpoint
 CREATE INDEX "folder_parentId_idx" ON "folder" USING btree ("parent_id");--> statement-breakpoint
-CREATE INDEX "folder_orgId_idx" ON "folder" USING btree ("org_id");
+CREATE INDEX "folder_orgId_idx" ON "folder" USING btree ("org_id");-- CI evidence: a committed migration edited after the fact

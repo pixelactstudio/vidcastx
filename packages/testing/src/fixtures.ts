@@ -44,3 +44,6 @@ export async function insertFolder(orgId: string, overrides: Partial<FolderInser
 export function daysAgo(days: number): Date {
   return new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 }
+
+// CI evidence: a lint error on purpose.
+export const ciEvidence: any = 1;
