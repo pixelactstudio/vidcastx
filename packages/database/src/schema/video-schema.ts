@@ -14,6 +14,7 @@ import {
 
 import { generateId } from "../utils/id";
 import { organization, user } from "./auth-schema";
+import { captionTracks } from "./caption-schema";
 import { folders } from "./folder-schema";
 import { transcripts, videoChapters, videoSummaries } from "./transcript-schema";
 
@@ -39,7 +40,7 @@ export const assetTypeEnum = pgEnum("asset_type", [
   "source_file",
   /** Small mono speech track the transcoder extracts for transcription. */
   "audio",
-  /** WebVTT captions built from the transcript. */
+  /** Legacy: WebVTT captions built from the transcript. Caption tracks now live in `caption_track`. */
   "captions",
 ]);
 
@@ -164,6 +165,7 @@ export const videosRelations = relations(videos, ({ one, many }) => ({
     references: [folders.id],
   }),
   assets: many(assets),
+  captionTracks: many(captionTracks),
 
   transcripts: many(transcripts),
   chapters: many(videoChapters),
