@@ -9,7 +9,7 @@ import { z } from "zod";
 import type { Tenant, Video } from "../src/lib/api-client.ts";
 import type { Checkout } from "../src/previous-release.ts";
 import { urls } from "../src/config.ts";
-import { newTenant, signUp } from "../src/lib/api-client.ts";
+import { newTenant, signIn, signUp } from "../src/lib/api-client.ts";
 import { firstUri, parseJson } from "../src/lib/http.ts";
 import { checkOut, isSelfHostable, previousRef } from "../src/previous-release.ts";
 import { journalMigrations, Stack } from "../src/stack.ts";
@@ -73,12 +73,8 @@ describe.skipIf(!selfHostable)(`upgrade from ${ref}`, () => {
   });
 
   it("keeps accounts: the user signs in again and new sign-ups work", async () => {
-    const signIn = await fetch(`${urls.api}/api/auth/sign-in/email`, {
-      method: "POST",
-      headers: { origin: urls.app, "content-type": "application/json" },
-      body: JSON.stringify({ email: tenant.email, password: tenant.password }),
-    });
-    expect(signIn.status).toBe(200);
+    const session = await signIn(tenant.email, tenant.password);
+    expect(session.cookie).not.toBe("");
     await signUp("After Upgrade", `after-${tenant.email}`);
   });
 });

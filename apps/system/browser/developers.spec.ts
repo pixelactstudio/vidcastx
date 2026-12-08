@@ -3,11 +3,11 @@ import { expect, test } from "@playwright/test";
 
 import { WEBHOOK_TARGET } from "../src/config.ts";
 import { ApiClient, newTenant } from "../src/lib/api-client.ts";
-import { signIn } from "./helpers.ts";
+import { signInAs } from "./helpers.ts";
 
 test("an owner creates an API key that works against the API", async ({ page }) => {
   const tenant = await newTenant("keys-ui");
-  await signIn(page, tenant);
+  await signInAs(page, tenant);
   await page.goto("/developers/api-keys");
 
   await page
@@ -28,10 +28,10 @@ test("an owner creates an API key that works against the API", async ({ page }) 
 
 test("an owner adds a webhook endpoint and sends it a test event", async ({ page }) => {
   const tenant = await newTenant("hooks-ui");
-  await signIn(page, tenant);
+  await signInAs(page, tenant);
   await page.goto("/developers/webhooks");
 
-  await page.getByRole("button", { name: /Add/ }).first().click();
+  await page.getByRole("button", { name: "Add webhook" }).click();
   const dialog = page.getByRole("dialog", { name: "Add a webhook" });
   await dialog.getByLabel("Endpoint URL").fill(WEBHOOK_TARGET);
   await dialog.getByLabel("Description (optional)").fill("Receiver");
@@ -40,9 +40,11 @@ test("an owner adds a webhook endpoint and sends it a test event", async ({ page
   await page.getByRole("button", { name: "I have saved it" }).click();
   await expect(page.getByText(WEBHOOK_TARGET)).toBeVisible();
 
-  await page.getByRole("button", { name: `Actions for ${WEBHOOK_TARGET}` }).click();
-  await page.getByRole("menuitem", { name: /test/i }).click();
   await page.getByRole("button", { name: /Deliveries/ }).click();
   const deliveries = page.getByRole("dialog", { name: "Deliveries" });
-  await expect(deliveries.getByText("delivered").first()).toBeVisible({ timeout: 60_000 });
+  await deliveries.getByRole("button", { name: "Send test event" }).click();
+  await expect(async () => {
+    await deliveries.getByRole("button", { name: "Refresh" }).click();
+    await expect(deliveries.getByText("Delivered").first()).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 60_000 });
 });

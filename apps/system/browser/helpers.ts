@@ -3,14 +3,19 @@ import { expect } from "@playwright/test";
 import { z } from "zod";
 
 import type { Tenant } from "../src/lib/api-client.ts";
+import { urls } from "../src/config.ts";
+import { cookiePairs, signIn } from "../src/lib/api-client.ts";
 import { parseJson, waitFor } from "../src/lib/http.ts";
 
-/** Signs a user in through the sign-in form and waits for the library. */
-export async function signIn(page: Page, credentials: { email: string; password: string }): Promise<void> {
-  await page.goto("/sign-in");
-  await page.getByLabel("Email").fill(credentials.email);
-  await page.getByLabel("Password").fill(credentials.password);
-  await page.getByRole("button", { name: "Sign in" }).click();
+/**
+ * Signs a user in for a test about something else: through the API, handing the session cookies to
+ * the browser. (account.spec.ts covers the sign-in form itself; going through it in every test would
+ * trip the per-IP sign-in rate limit.)
+ */
+export async function signInAs(page: Page, credentials: { email: string; password: string }): Promise<void> {
+  const session = await signIn(credentials.email, credentials.password);
+  await page.context().addCookies(cookiePairs(session).map((cookie) => ({ ...cookie, url: urls.app })));
+  await page.goto("/library");
   await expect(page).toHaveURL(/\/library/);
 }
 

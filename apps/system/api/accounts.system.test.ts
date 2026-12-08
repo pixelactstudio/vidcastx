@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { urls } from "../src/config.ts";
 import { PASSWORD, signUp, uniqueToken } from "../src/lib/api-client.ts";
-import { parseJson } from "../src/lib/http.ts";
+import { fetchPolitely, parseJson } from "../src/lib/http.ts";
 
 describe("a self-hosted instance", () => {
   it("serves the API and the web app", async () => {
@@ -43,7 +43,7 @@ describe("accounts and organizations", () => {
     await signUp("Ada Signin", email);
 
     const signIn = async (password: string) =>
-      fetch(`${urls.api}/api/auth/sign-in/email`, {
+      fetchPolitely(`${urls.api}/api/auth/sign-in/email`, {
         method: "POST",
         headers: { origin: urls.app, "content-type": "application/json" },
         body: JSON.stringify({ email, password }),

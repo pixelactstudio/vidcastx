@@ -4,13 +4,13 @@ import { expect, test } from "@playwright/test";
 import { urls } from "../src/config.ts";
 import { newTenant, PASSWORD, uniqueToken } from "../src/lib/api-client.ts";
 import { linkIn, waitForEmail } from "../src/lib/mailpit.ts";
-import { signIn } from "./helpers.ts";
+import { signInAs } from "./helpers.ts";
 
 test("an invited person signs up from the email and joins the organization", async ({ page, browser }) => {
   const owner = await newTenant("owner");
   const invitee = `${uniqueToken("invitee")}@example.com`;
 
-  await signIn(page, owner);
+  await signInAs(page, owner);
   await page.goto("/members");
   await page.getByRole("button", { name: "Invite" }).click();
   const dialog = page.getByRole("dialog", { name: "Invite a member" });

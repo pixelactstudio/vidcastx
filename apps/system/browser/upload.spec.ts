@@ -3,12 +3,12 @@ import { expect, test } from "@playwright/test";
 
 import { urls } from "../src/config.ts";
 import { newTenant, testClipFile } from "../src/lib/api-client.ts";
-import { signIn } from "./helpers.ts";
+import { signInAs } from "./helpers.ts";
 
 test("a member uploads a video with progress and it becomes ready", async ({ page }) => {
   const tenant = await newTenant("upload-ui");
   const clip = await testClipFile();
-  await signIn(page, tenant);
+  await signInAs(page, tenant);
 
   // Hold each part on its way to storage for a moment, so the progress bar is on screen long enough to see.
   await page.route(`${urls.storage}/**`, async (route) => {

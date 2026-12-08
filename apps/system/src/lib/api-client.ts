@@ -6,7 +6,7 @@ import { createMediaFixture } from "@vidcastx/testing/media";
 
 import { urls } from "../config.ts";
 import { CLIP_SECONDS } from "../fakes/ai-script.ts";
-import { parseJson, waitFor } from "./http.ts";
+import { fetchPolitely, parseJson, waitFor } from "./http.ts";
 
 /** How long a short clip may take from upload to `ready` (queue, transcode, AI). */
 export const READY_TIMEOUT_MS = 4 * 60_000;
@@ -85,13 +85,32 @@ export class Session {
 
 /** Signs a new user up with email and password (the stack needs no email verification). */
 export async function signUp(name: string, email: string, password: string = PASSWORD): Promise<Session> {
-  const response = await fetch(`${urls.api}/api/auth/sign-up/email`, {
+  const response = await fetchPolitely(`${urls.api}/api/auth/sign-up/email`, {
     method: "POST",
     headers: { origin: urls.app, "content-type": "application/json" },
     body: JSON.stringify({ name, email, password }),
   });
   const body = await parseJson(response, z.object({ user: z.object({ id: z.string() }) }), "sign up");
   return new Session(cookiesFrom(response), body.user.id, email);
+}
+
+/** Signs an existing user in with email and password. */
+export async function signIn(email: string, password: string = PASSWORD): Promise<Session> {
+  const response = await fetchPolitely(`${urls.api}/api/auth/sign-in/email`, {
+    method: "POST",
+    headers: { origin: urls.app, "content-type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+  const body = await parseJson(response, z.object({ user: z.object({ id: z.string() }) }), "sign in");
+  return new Session(cookiesFrom(response), body.user.id, email);
+}
+
+/** The session's cookies as name/value pairs, to hand to a browser. */
+export function cookiePairs(session: Session): { name: string; value: string }[] {
+  return session.cookie.split("; ").flatMap((pair) => {
+    const separator = pair.indexOf("=");
+    return separator > 0 ? [{ name: pair.slice(0, separator), value: pair.slice(separator + 1) }] : [];
+  });
 }
 
 export const VideoSchema = z.object({

@@ -24,6 +24,23 @@ async function sleep(ms: number): Promise<void> {
   });
 }
 
+const RATE_LIMIT_PATIENCE_MS = 120_000;
+
+/**
+ * `fetch`, waiting out HTTP 429 the way a well-behaved client does. Better-Auth limits sign-up and
+ * sign-in to a few requests per IP every 10 seconds, and every test reaches the stack from one IP.
+ */
+export async function fetchPolitely(url: string, init: RequestInit): Promise<Response> {
+  const deadline = Date.now() + RATE_LIMIT_PATIENCE_MS;
+  for (;;) {
+    const response = await fetch(url, init);
+    if (response.status !== 429 || Date.now() > deadline) return response;
+    const retryAfter = Number(response.headers.get("x-retry-after") ?? response.headers.get("retry-after"));
+    const waitMs = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 2000;
+    await sleep(waitMs + Math.random() * 1000);
+  }
+}
+
 /** Polls `read` until it returns a value other than null, or fails once `timeoutMs` has passed. */
 export async function waitFor<T>(
   what: string,

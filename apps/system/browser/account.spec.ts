@@ -2,7 +2,6 @@
 import { expect, test } from "@playwright/test";
 
 import { PASSWORD, uniqueToken } from "../src/lib/api-client.ts";
-import { signIn } from "./helpers.ts";
 
 test("a visitor signs up, creates an organization, then signs out and back in", async ({ page }) => {
   const email = `${uniqueToken("browser")}@example.com`;
@@ -25,7 +24,10 @@ test("a visitor signs up, creates an organization, then signs out and back in", 
   await page.goto("/library");
   await expect(page).toHaveURL(/\/sign-in/);
 
-  await signIn(page, { email, password: PASSWORD });
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/library/);
   await expect(page.getByText(organization).first()).toBeVisible();
 });
 

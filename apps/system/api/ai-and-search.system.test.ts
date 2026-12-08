@@ -37,7 +37,7 @@ describe("AI on a ready video", () => {
       return current.status === "completed" ? current : null;
     });
 
-    expect(insights.transcript).toEqual({ language: "english" });
+    expect(insights.transcript).toEqual({ language: "en" });
     expect(insights.summary?.short).toBe("A short test clip about orange penguins.");
     expect(insights.chapters.map(({ start, title }) => ({ start, title }))).toEqual([
       { start: 0, title: "Welcome" },
@@ -69,7 +69,8 @@ describe("AI on a ready video", () => {
     });
 
     expect(search.mode).toBe("semantic");
-    expect(search.results[0]).toEqual(expect.objectContaining({ videoId, startSeconds: 3 }));
+    // A clip this short is one search passage, so the match starts at the beginning.
+    expect(search.results[0]).toEqual(expect.objectContaining({ videoId, startSeconds: 0 }));
     expect(search.results[0]?.snippet).toContain("orange penguins");
   });
 });

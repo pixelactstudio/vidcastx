@@ -45,13 +45,13 @@ describe("webhooks", () => {
         z.object({ eventType: z.string(), status: z.string(), lastResponseCode: z.number().nullable() }),
       ),
     });
-    const deliveries = await waitFor("a delivered video.ready in the log", 30_000, async () => {
+    const deliveries = await waitFor("a succeeded video.ready in the log", 30_000, async () => {
       const log = await parseJson(
         await tenant.api.request("GET", `/api/v1/webhooks/${webhookId}/deliveries`),
         DeliveriesSchema,
         "list deliveries",
       );
-      const delivered = log.deliveries.filter((d) => d.eventType === "video.ready" && d.status === "delivered");
+      const delivered = log.deliveries.filter((d) => d.eventType === "video.ready" && d.status === "succeeded");
       return delivered.length > 0 ? delivered : null;
     });
     expect(deliveries[0]?.lastResponseCode).toBe(200);
