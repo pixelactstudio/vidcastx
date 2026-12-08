@@ -3,7 +3,8 @@ import { generateStreamKey, hashStreamSecret, parseStreamKey, verifyStreamSecret
 import { describe, expect, it } from "vitest";
 
 const STREAM_ID = "ls_V1StGXR8Z5jdHi6BmyT2a";
-const SECRET = "Q7xWm2Lp9RtYc4Vn8Bk3Hs6Jd1Fg5Za0";
+// A made-up secret of the right shape (32 letters and digits).
+const SECRET = `${"Ab3".repeat(10)}Zz`;
 
 describe("generateStreamKey", () => {
   it("is the stream ID, an underscore and a 32-character alphanumeric secret", () => {

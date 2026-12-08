@@ -32,7 +32,9 @@ async function storedHash(id: string): Promise<string> {
   return row?.hash ?? "";
 }
 
-async function create(headers: { cookie: string }, body: Parameters<typeof liveApi.post>[0] = { name: "Keynote" }) {
+const DEFAULT_BODY: Parameters<typeof liveApi.post>[0] = { name: "Keynote" };
+
+async function create(headers: { cookie: string }, body = DEFAULT_BODY) {
   const { data, status, error } = await liveApi.post(body, { headers });
   if (status !== 200 || !data)
     throw new Error(`could not create live stream (${String(status)}: ${JSON.stringify(error)})`);
@@ -217,6 +219,11 @@ describe("LIVE_MAX_STREAMS_PER_ORG", () => {
   });
 });
 
+/** Digit-only ids sort the same under every collation, so an expected order is unambiguous. */
+function digitId(n: number): string {
+  return `ls_${String(n).padStart(21, "0")}`;
+}
+
 describe("GET /api/v1/live-streams", () => {
   it("lists the org's streams newest first, without keys or internal fields", async () => {
     const session = await createSession({ role: "member" });
@@ -265,18 +272,16 @@ describe("GET /api/v1/live-streams", () => {
   it("pages with a cursor over several pages, and with page numbers", async () => {
     const session = await createSession();
     const inserted = [];
-    // Digit-only ids sort the same under every collation, so the expected order is unambiguous.
-    const idFor = (n: number) => `ls_${String(n).padStart(21, "0")}`;
     for (let day = 1; day <= 5; day++) {
       inserted.push(
         await insertLiveStream(session.orgId, {
-          id: idFor(day),
+          id: digitId(day),
           createdAt: new Date(`2026-01-0${String(day)}T00:00:00Z`),
         }),
       );
     }
     // Two rows created in the same instant: the id breaks the tie.
-    inserted.push(await insertLiveStream(session.orgId, { id: idFor(6), createdAt: new Date("2026-01-05T00:00:00Z") }));
+    inserted.push(await insertLiveStream(session.orgId, { id: digitId(6), createdAt: new Date("2026-01-05T00:00:00Z") }));
     const expected = inserted
       .toSorted((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1))
       .map((s) => s.id);

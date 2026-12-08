@@ -1,20 +1,10 @@
 import { createSelectSchema } from "drizzle-typebox";
 import { t } from "elysia";
 
-import {
-  LIVE_STREAM_MODES,
-  LIVE_STREAM_STATUSES,
-  liveSessions,
-  liveStreams,
-} from "@vidcastx/database/schema/live-stream-schema";
+import { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream-schema";
 
 const _liveStreamSelect = createSelectSchema(liveStreams);
 const _liveSessionSelect = createSelectSchema(liveSessions);
-
-/** Literal union of string values; not t.UnionEnum, which defaults an optional query to its first value. */
-function literals<const T extends readonly string[]>(values: T) {
-  return t.Union(values.map((value) => t.Literal(value)));
-}
 
 // Public live stream shape: an explicit allowlist (fail closed). `orgId`,
 // `createdBy` and `streamKeyHash` never leave the API.
@@ -65,7 +55,7 @@ const FolderId = t.Nullable(t.String({ pattern: "^fld_", description: "Folder th
 const Visibility = t.Union([t.Literal("private"), t.Literal("public")], {
   description: "`public` plays with the playback ID alone; `private` needs a signed playback token.",
 });
-const Mode = literals(LIVE_STREAM_MODES);
+const Mode = t.Union([t.Literal("standard"), t.Literal("passthrough")]);
 const ReconnectWindowSeconds = t.Integer({
   minimum: 0,
   maximum: 1800,
@@ -100,7 +90,16 @@ export const ListLiveStreamsQuery = t.Object({
   cursor: t.Optional(
     t.String({ minLength: 1, description: "`nextCursor` from the previous page. Takes precedence over `page`." }),
   ),
-  status: t.Optional(literals(LIVE_STREAM_STATUSES)),
+  // Not t.UnionEnum: it defaults to its first value, which would filter every list to idle streams.
+  status: t.Optional(
+    t.Union([
+      t.Literal("idle"),
+      t.Literal("connected"),
+      t.Literal("active"),
+      t.Literal("disconnected"),
+      t.Literal("disabled"),
+    ]),
+  ),
   folderId: t.Optional(t.String({ pattern: "^fld_" })),
   externalId: t.Optional(t.String({ minLength: 1, maxLength: 128 })),
   createdAfter: t.Optional(
