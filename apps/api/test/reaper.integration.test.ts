@@ -80,7 +80,7 @@ describe("reapStaleVideos", () => {
     expect((await load(queued.id)).status).toBe("queued");
   });
 
-  it("unblocks an organization whose worker died mid-transcode", async () => {
+  it("unblocks an organization at its limit whose worker died mid-transcode", async () => {
     const org = await createOrganization();
     const stuck = await insertVideo(org, {
       status: "processing",
@@ -94,11 +94,11 @@ describe("reapStaleVideos", () => {
       return Promise.resolve();
     };
 
-    await dispatchQueuedVideos(enqueue);
+    await dispatchQueuedVideos(enqueue, 1);
     expect(dispatched).toEqual([]);
 
     await reapStaleVideos(config, now);
-    await dispatchQueuedVideos(enqueue);
+    await dispatchQueuedVideos(enqueue, 1);
 
     // The stale video is the oldest in the line, so it goes first and the other waits its turn.
     expect(dispatched).toEqual([stuck.id]);
