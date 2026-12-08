@@ -60,6 +60,7 @@ export interface AiEnv {
   AI_STT_API_KEY?: string;
   AI_STT_MODEL?: string;
   ANTHROPIC_API_KEY?: string;
+  ANTHROPIC_BASE_URL?: string;
   AI_LLM_PROVIDER?: LlmProvider;
   AI_LLM_BASE_URL?: string;
   AI_LLM_API_KEY?: string;
@@ -85,9 +86,10 @@ function openAiCompatible(
 }
 
 /**
- * The LLM provider: `AI_LLM_PROVIDER` when set. Otherwise a base URL means an
- * OpenAI-compatible server, then an Anthropic key means Claude, then an LLM
- * key alone means OpenAI's own API.
+ * The LLM provider: `AI_LLM_PROVIDER` when set. Otherwise `AI_LLM_BASE_URL`
+ * means an OpenAI-compatible server, then an Anthropic key means Claude, then
+ * an LLM key alone means OpenAI's own API. `ANTHROPIC_BASE_URL` only moves
+ * Claude's address and never selects a provider.
  */
 function llmProvider(source: AiEnv): LlmProvider | null {
   if (source.AI_LLM_PROVIDER) return source.AI_LLM_PROVIDER;
@@ -101,7 +103,7 @@ function anthropicLlm(source: AiEnv): AnthropicLlmConfig {
   if (!source.ANTHROPIC_API_KEY) throw new AiConfigError("AI_LLM_PROVIDER=anthropic needs ANTHROPIC_API_KEY");
   return {
     provider: "anthropic",
-    baseUrl: trimSlash(source.AI_LLM_BASE_URL ?? ANTHROPIC_BASE_URL),
+    baseUrl: trimSlash(source.ANTHROPIC_BASE_URL ?? ANTHROPIC_BASE_URL),
     apiKey: source.ANTHROPIC_API_KEY,
     model: source.AI_LLM_MODEL ?? DEFAULT_LLM_MODEL,
   };

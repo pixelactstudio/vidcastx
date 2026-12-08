@@ -1,15 +1,17 @@
 export type PlayerEngine = "native" | "hlsjs" | "unsupported";
 
-/** The MIME type browsers report when they can play HLS themselves (Safari, iOS). */
+/** The MIME type browsers report when they claim to play HLS themselves (Safari, iOS, recent Chrome). */
 export const HLS_MIME_TYPE = "application/vnd.apple.mpegurl";
 
 /**
- * Picks how to play an HLS stream: the browser's own player when it has one
- * (Safari, iOS), hls.js (Media Source Extensions) elsewhere.
+ * Picks how to play an HLS stream: hls.js (Media Source Extensions) wherever
+ * it works, the browser's own player only where it does not (iOS). A native
+ * claim alone is not enough: recent Chrome answers `canPlayType` for HLS yet
+ * fails on the MPEG-TS renditions, and hls.js also carries the captions.
  */
 export function selectPlayerEngine(support: { nativeHls: boolean; hlsJsSupported: boolean }): PlayerEngine {
-  if (support.nativeHls) return "native";
-  return support.hlsJsSupported ? "hlsjs" : "unsupported";
+  if (support.hlsJsSupported) return "hlsjs";
+  return support.nativeHls ? "native" : "unsupported";
 }
 
 /**

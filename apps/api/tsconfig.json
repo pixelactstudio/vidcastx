@@ -10,6 +10,6 @@
       "@vidcastx/redis/*": ["../../packages/redis/src/*"]
     }
   },
-  "include": ["src/**/*.ts", "test/**/*.ts", "system/**/*.ts"],
+  "include": ["src/**/*.ts", "test/**/*.ts"],
   "exclude": ["node_modules", "dist"]
 }

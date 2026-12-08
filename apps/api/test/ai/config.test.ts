@@ -42,6 +42,17 @@ describe("resolveAiConfig", () => {
     });
   });
 
+  it("sends Claude requests to ANTHROPIC_BASE_URL when it is set (a gateway or proxy)", () => {
+    expect(
+      resolveAiConfig({ ANTHROPIC_API_KEY: "sk-ant", ANTHROPIC_BASE_URL: "http://gateway.internal:8080/" }).llm,
+    ).toEqual({
+      provider: "anthropic",
+      baseUrl: "http://gateway.internal:8080",
+      apiKey: "sk-ant",
+      model: "claude-sonnet-5-5",
+    });
+  });
+
   it("defaults embeddings to text-embedding-3-small", () => {
     expect(resolveAiConfig({ AI_EMBEDDINGS_API_KEY: "sk-emb" }).embeddings?.model).toBe("text-embedding-3-small");
   });
@@ -82,11 +93,12 @@ describe("resolveAiConfig: LLM provider selection", () => {
     });
   });
 
-  it("follows an explicit provider over the inferred one", () => {
+  it("follows an explicit provider over the inferred one, with Claude's own base URL", () => {
     const llm = resolveAiConfig({
       AI_LLM_PROVIDER: "anthropic",
       ANTHROPIC_API_KEY: "sk-ant",
-      AI_LLM_BASE_URL: "https://llm-proxy.example.com",
+      ANTHROPIC_BASE_URL: "https://llm-proxy.example.com",
+      AI_LLM_BASE_URL: "http://ollama:11434/v1",
     }).llm;
 
     expect(llm).toEqual({
@@ -95,6 +107,14 @@ describe("resolveAiConfig: LLM provider selection", () => {
       apiKey: "sk-ant",
       model: "claude-sonnet-5-5",
     });
+  });
+
+  it("never treats ANTHROPIC_BASE_URL as an OpenAI-compatible server", () => {
+    expect(resolveAiConfig({ ANTHROPIC_BASE_URL: "http://gateway.internal:8080" }).llm).toBeNull();
+    expect(
+      resolveAiConfig({ ANTHROPIC_API_KEY: "sk-ant", ANTHROPIC_BASE_URL: "http://gateway.internal:8080" }).llm
+        ?.provider,
+    ).toBe("anthropic");
   });
 
   it("enables an explicit OpenAI-compatible provider from its settings even with an Anthropic key", () => {

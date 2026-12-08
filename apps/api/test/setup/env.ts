@@ -37,6 +37,7 @@ applyTestEnv({
     AI_STT_BASE_URL: "",
     AI_STT_API_KEY: "",
     ANTHROPIC_API_KEY: "",
+    ANTHROPIC_BASE_URL: "",
     AI_LLM_PROVIDER: "",
     AI_LLM_BASE_URL: "",
     AI_LLM_API_KEY: "",

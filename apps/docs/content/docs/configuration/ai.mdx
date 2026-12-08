@@ -21,27 +21,28 @@ The `video.ai.ready` [webhook](/docs/webhooks) fires once every stage of a run h
 
 ## Providers
 
-| Job               | Provider                                             | Variables                                                                                   |
-| ----------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Speech-to-text    | Any OpenAI-compatible `/audio/transcriptions`        | `AI_STT_BASE_URL`, `AI_STT_API_KEY`, `AI_STT_MODEL`                                         |
-| Chapters, summary | Claude, or any OpenAI-compatible `/chat/completions` | `ANTHROPIC_API_KEY`, `AI_LLM_PROVIDER`, `AI_LLM_BASE_URL`, `AI_LLM_API_KEY`, `AI_LLM_MODEL` |
-| Embeddings        | Any OpenAI-compatible `/embeddings`                  | `AI_EMBEDDINGS_BASE_URL`, `AI_EMBEDDINGS_API_KEY`, `AI_EMBEDDINGS_MODEL`                    |
+| Job               | Provider                                             | Variables                                                                                                         |
+| ----------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Speech-to-text    | Any OpenAI-compatible `/audio/transcriptions`        | `AI_STT_BASE_URL`, `AI_STT_API_KEY`, `AI_STT_MODEL`                                                               |
+| Chapters, summary | Claude, or any OpenAI-compatible `/chat/completions` | `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`, `AI_LLM_PROVIDER`, `AI_LLM_BASE_URL`, `AI_LLM_API_KEY`, `AI_LLM_MODEL` |
+| Embeddings        | Any OpenAI-compatible `/embeddings`                  | `AI_EMBEDDINGS_BASE_URL`, `AI_EMBEDDINGS_API_KEY`, `AI_EMBEDDINGS_MODEL`                                          |
 
 Set them on the API (`prod.env` when [self-hosting](/docs/self-hosting), `.env` in development).
 
-| Variable                 | Default                     | Notes                                                                                    |
-| ------------------------ | --------------------------- | ---------------------------------------------------------------------------------------- |
-| `AI_STT_BASE_URL`        | `https://api.openai.com/v1` | Where `/audio/transcriptions` lives.                                                     |
-| `AI_STT_API_KEY`         | none                        | Speech-to-text is on when a key **or** a base URL is set.                                |
-| `AI_STT_MODEL`           | `whisper-1`                 |                                                                                          |
-| `ANTHROPIC_API_KEY`      | none                        | Chapters and summary with Claude.                                                        |
-| `AI_LLM_PROVIDER`        | inferred                    | `anthropic` or `openai-compatible`. See [Choosing the LLM](#choosing-the-llm).           |
-| `AI_LLM_BASE_URL`        | `https://api.openai.com/v1` | Where `/chat/completions` lives, such as `http://ollama:11434/v1`.                       |
-| `AI_LLM_API_KEY`         | none                        | Bearer key for the OpenAI-compatible server. Local servers usually need none.            |
-| `AI_LLM_MODEL`           | `claude-sonnet-5-5`         | The model name. Required for an OpenAI-compatible server, which has no default.          |
-| `AI_EMBEDDINGS_BASE_URL` | `https://api.openai.com/v1` | Where `/embeddings` lives.                                                               |
-| `AI_EMBEDDINGS_API_KEY`  | none                        | Embeddings are on when a key **or** a base URL is set.                                   |
-| `AI_EMBEDDINGS_MODEL`    | `text-embedding-3-small`    | The model must return **1536-dimension** vectors, which is what the search index stores. |
+| Variable                 | Default                     | Notes                                                                                                       |
+| ------------------------ | --------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `AI_STT_BASE_URL`        | `https://api.openai.com/v1` | Where `/audio/transcriptions` lives.                                                                        |
+| `AI_STT_API_KEY`         | none                        | Speech-to-text is on when a key **or** a base URL is set.                                                   |
+| `AI_STT_MODEL`           | `whisper-1`                 |                                                                                                             |
+| `ANTHROPIC_API_KEY`      | none                        | Chapters and summary with Claude.                                                                           |
+| `ANTHROPIC_BASE_URL`     | `https://api.anthropic.com` | Where Claude requests go: set it to send them through a gateway or proxy.                                   |
+| `AI_LLM_PROVIDER`        | inferred                    | `anthropic` or `openai-compatible`. See [Choosing the LLM](#choosing-the-llm).                              |
+| `AI_LLM_BASE_URL`        | `https://api.openai.com/v1` | An OpenAI-compatible server's `/chat/completions`, such as `http://ollama:11434/v1`. Never used for Claude. |
+| `AI_LLM_API_KEY`         | none                        | Bearer key for the OpenAI-compatible server. Local servers usually need none.                               |
+| `AI_LLM_MODEL`           | `claude-sonnet-5-5`         | The model name. Required for an OpenAI-compatible server, which has no default.                             |
+| `AI_EMBEDDINGS_BASE_URL` | `https://api.openai.com/v1` | Where `/embeddings` lives.                                                                                  |
+| `AI_EMBEDDINGS_API_KEY`  | none                        | Embeddings are on when a key **or** a base URL is set.                                                      |
+| `AI_EMBEDDINGS_MODEL`    | `text-embedding-3-small`    | The model must return **1536-dimension** vectors, which is what the search index stores.                    |
 
 The simplest setup is an OpenAI key for speech-to-text and embeddings plus an Anthropic key:
 
@@ -60,7 +61,7 @@ Chapters and summaries use one LLM. `AI_LLM_PROVIDER` names it; when it is empty
 3. Otherwise `AI_LLM_API_KEY` set: OpenAI's own API.
 4. Otherwise none: no chapters or summary.
 
-With `AI_LLM_PROVIDER=anthropic`, `AI_LLM_BASE_URL` instead overrides the Anthropic API address, for example for a proxy. The API refuses to start when the named provider is missing what it needs, or when an OpenAI-compatible server has no `AI_LLM_MODEL`. The AI job records the provider that ran it.
+The two base URLs do different jobs. `AI_LLM_BASE_URL` points at an OpenAI-compatible server, and setting it is what selects that provider in step 1. `ANTHROPIC_BASE_URL` only moves where Claude requests go, for a gateway or proxy: it never selects a provider, and it is ignored unless Claude is the provider. The API refuses to start when the named provider is missing what it needs, or when an OpenAI-compatible server has no `AI_LLM_MODEL`. The AI job records the provider that ran it.
 
 Claude replies through structured outputs, so its JSON always fits the schema. An OpenAI-compatible server is asked for a JSON object (`response_format: json_object`), and the prompt carries the schema. VidcastX validates the reply with the same schema; if it is invalid, it sends the model the error and asks once for a corrected reply. A second invalid reply fails the stage with an error that names the model, and the normal [retries](#what-happens-when-something-is-missing) apply. Small models fail this more often: an 8B instruction model is a sensible minimum.
 
