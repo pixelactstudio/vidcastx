@@ -399,7 +399,11 @@ export const VideoService = {
     if (!video) return { ok: false as const, code: 404 as const, error: "Video not found" };
     const prefix = storyboardPrefix(video.orgId, video.id);
     if (!storyboardKey.startsWith(prefix) || storyboardKey.slice(prefix.length).includes("/")) {
-      return { ok: false as const, code: 400 as const, error: "Storyboard key is outside the video's storyboard folder" };
+      return {
+        ok: false as const,
+        code: 400 as const,
+        error: "Storyboard key is outside the video's storyboard folder",
+      };
     }
     if (video.status !== "ready") {
       return { ok: false as const, code: 409 as const, error: `Video is ${video.status}, not ready` };

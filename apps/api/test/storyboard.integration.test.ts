@@ -100,9 +100,8 @@ describe("GET /api/v1/playback/:playbackId/storyboard.vtt", () => {
     const res = await get(`${API}/${playbackId}/storyboard.vtt?token=${token}`);
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("private, no-store");
-    expect(cueTargets(await res.text())[0]).toBe(
-      `https://storage.test/${dir}/sheet-0.jpg?signed=1&expires=7200#xywh=0,0,160,90`,
-    );
+    const sheet = `https://storage.test/${dir}/sheet-0.jpg?signed=1&expires=7200`;
+    expect(cueTargets(await res.text())[0]).toBe(`${sheet}#xywh=0,0,160,90`);
   });
 
   it("refuses a token minted for another video", async () => {
@@ -202,10 +201,10 @@ describe("POST /api/v1/videos/:id/storyboard", () => {
     expect(asMember.status).toBe(403);
     expect(queued).toEqual([]);
 
-    expect((await api.v1.videos({ id: video.id }).storyboard.post({}, { headers: admin.headers })).status).toBe(200);
-    const asKey = await api.v1
-      .videos({ id: video.id })
-      .storyboard.post({}, { headers: { authorization: `Bearer ${key?.secret ?? ""}` } });
+    const asAdmin = await api.v1.videos({ id: video.id }).storyboard.post({}, { headers: admin.headers });
+    expect(asAdmin.status).toBe(200);
+    const keyAuth = { headers: { authorization: `Bearer ${key?.secret ?? ""}` } };
+    const asKey = await api.v1.videos({ id: video.id }).storyboard.post({}, keyAuth);
     expect(asKey.status).toBe(200);
     expect(queued).toHaveLength(2);
   });
@@ -216,9 +215,8 @@ describe("POST /api/v1/videos/:id/storyboard", () => {
     const video = await readyVideo(owner.orgId);
 
     expect((await api.v1.videos({ id: video.id }).storyboard.post({})).status).toBe(401);
-    expect((await api.v1.videos({ id: video.id }).storyboard.post({}, { headers: stranger.headers })).status).toBe(
-      404,
-    );
+    const asStranger = await api.v1.videos({ id: video.id }).storyboard.post({}, { headers: stranger.headers });
+    expect(asStranger.status).toBe(404);
     expect(queued).toEqual([]);
   });
 
@@ -256,7 +254,10 @@ describe("POST /api/v1/videos/:id/storyboard", () => {
 
 let workerToken = "";
 beforeAll(async () => {
-  const { data } = await api.internal.token.post({ clientId: "worker-transcoder", clientSecret: env.TRANSCODER_SECRET });
+  const { data } = await api.internal.token.post({
+    clientId: "worker-transcoder",
+    clientSecret: env.TRANSCODER_SECRET,
+  });
   if (!data?.access_token) throw new Error("failed to obtain test token");
   workerToken = data.access_token;
 });
@@ -334,15 +335,13 @@ describe("PUT /api/internal/videos/:id/storyboard", () => {
     const session = await createSession();
     const processing = await insertVideo(session.orgId, { status: "processing" });
 
-    const busy = await api.internal
-      .videos({ id: processing.id })
-      .storyboard.put({ storyboardKey: `storyboards/${session.orgId}/${processing.id}/storyboard.vtt` }, worker());
+    const busyKey = `storyboards/${session.orgId}/${processing.id}/storyboard.vtt`;
+    const busy = await api.internal.videos({ id: processing.id }).storyboard.put({ storyboardKey: busyKey }, worker());
     expect(busy.status).toBe(409);
     expect(await storyboardAssetOf(processing.id)).toBeUndefined();
 
-    const gone = await api.internal
-      .videos({ id: "vid_gone" })
-      .storyboard.put({ storyboardKey: `storyboards/${session.orgId}/vid_gone/storyboard.vtt` }, worker());
+    const goneKey = `storyboards/${session.orgId}/vid_gone/storyboard.vtt`;
+    const gone = await api.internal.videos({ id: "vid_gone" }).storyboard.put({ storyboardKey: goneKey }, worker());
     expect(gone.status).toBe(404);
   });
 

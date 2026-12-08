@@ -28,7 +28,11 @@ export async function createStoryboard(target: StoryboardTarget): Promise<string
   );
   const prefix = storyboardStoragePrefix(orgId, videoId);
   for (const file of rendered.files) {
-    await uploadFile(`${prefix}${file.name}`, fs.createReadStream(path.join(rendered.directory, file.name)), file.contentType);
+    await uploadFile(
+      `${prefix}${file.name}`,
+      fs.createReadStream(path.join(rendered.directory, file.name)),
+      file.contentType,
+    );
   }
   return storyboardVttKey(orgId, videoId);
 }
