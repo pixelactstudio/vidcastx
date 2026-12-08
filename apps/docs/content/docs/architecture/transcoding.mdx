@@ -53,10 +53,12 @@ source.mp4
    │
    ├─ 4. upload everything to processed/{orgId}/{videoId}/
    │
-   └─ 5. in parallel:  poster.jpg  +  preview.webm
+   ├─ 5. in parallel:  poster.jpg  +  preview.webm
+   │
+   └─ 6. speech track, then storyboard: sheet-N.jpg + storyboard.vtt
 ```
 
-[Video pipeline](/docs/architecture/video-pipeline) covers how the job arrives and how results reach the API. The rest of this page covers steps 1 to 3 and 5.
+[Video pipeline](/docs/architecture/video-pipeline) covers how the job arrives and how results reach the API. The rest of this page covers steps 1 to 3, 5 and 6.
 
 ## Step 1: probe the source
 
@@ -262,7 +264,7 @@ Every URI in these playlists is relative, so the directory works wherever it is 
 
 FFmpeg prints lines like `frame= 1234 … time=00:00:41.20 …` to stderr. The worker parses the `time=` value, divides it by the probed duration, and maps the result onto 10–90% of the BullMQ job progress. It caps the value at 99% until FFmpeg exits cleanly.
 
-## Step 5: poster, hover preview and speech track
+## Steps 5 and 6: poster, hover preview, speech track and storyboard
 
 After the HLS upload, the worker makes small derived assets. If one fails, the error is logged and the video still becomes `ready`, without that asset. The poster and the preview are made in parallel.
 
@@ -304,6 +306,23 @@ The file is uploaded to `previews/{orgId}/{videoId}.webm` and recorded as an ass
 ### Speech track
 
 If the source has audio, `src/ffmpeg/audio.ts` extracts its first audio stream as a 16 kHz mono MP3 at 24 kb/s (`audio/{orgId}/{videoId}.mp3`, asset type `audio`). It is small on purpose: a two-hour video comes out around 21 MB, under the 25 MB upload limit of hosted speech-to-text APIs. Nothing reads it unless [AI is configured](/docs/configuration/ai).
+
+### Storyboard
+
+`src/ffmpeg/storyboard.ts` makes the scrub-preview [storyboard](/docs/concepts/playback#storyboards) in two FFmpeg passes:
+
+```bash
+ffmpeg -i source-video.mp4 -an -vf fps=1/2,scale=160:-2 -q:v 5 -start_number 0 frames/frame-%05d.jpg
+ffmpeg -framerate 1 -start_number 0 -i frames/frame-%05d.jpg -vf tile=4x1 -q:v 5 -start_number 0 sheets/sheet-%d.jpg
+```
+
+- `fps=1/N`: one frame every `N` seconds. `N` is 2, or `⌈duration / 200⌉` for videos longer than 400 seconds, so a video never needs more than 200 frames.
+- `scale=160:-2`: 160 pixels wide, the height following the picture (upright for rotated phone videos).
+- `tile=CxR`: up to 10 by 10 frames per sheet, shrunk to the frame count so a short clip gets one small sheet.
+
+The frames come out first so the worker can count them: the WebVTT file it then writes has exactly one cue per frame, `[k × N, (k + 1) × N)` clipped to the duration, pointing at that frame's tile with a `#xywh=x,y,w,h` media fragment. The sheets and then `storyboard.vtt` are uploaded to `storyboards/{orgId}/{videoId}/`, and the VTT is recorded as the `storyboard` asset. The VTT names its sheets relative to itself; the playback API presigns them when it serves the file.
+
+A failure is logged and the video becomes `ready` without a storyboard. For a video that has none, `POST /api/v1/videos/{id}/storyboard` queues a storyboard-only job on the same queue: the worker downloads the kept source, renders the storyboard and reports it through `PUT /internal/videos/{id}/storyboard`, which leaves the video's status alone.
 
 ## Hardware encoders
 

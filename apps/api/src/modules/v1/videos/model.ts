@@ -263,6 +263,10 @@ export const TranscriptResponse = t.Object({
   segments: t.Array(TranscriptSegmentSchema),
 });
 
+export const StoryboardBackfillResponse = t.Object({
+  status: t.Literal("queued"),
+});
+
 export const AiRerunResponse = t.Object({
   status: t.Literal("queued"),
   stages: t.Array(t.Union([t.Literal("transcribe"), t.Literal("generate_metadata"), t.Literal("embed")])),

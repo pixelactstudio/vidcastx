@@ -36,6 +36,7 @@ const ReportBodySchema = z.strictObject({
   previewKey: z.string().optional(),
   playbackKey: z.string().optional(),
   audioKey: z.string().optional(),
+  storyboardKey: z.string().optional(),
   duration: z.number().optional(),
   resolution: z.string().optional(),
 });
@@ -47,11 +48,22 @@ interface StatusReport {
   body: ReportBody;
 }
 
+const StoryboardBodySchema = z.strictObject({ storyboardKey: z.string() });
+
+interface StoryboardReport {
+  videoId: string;
+  storyboardKey: string;
+}
+
 const CredentialsSchema = z.object({ clientId: z.string(), clientSecret: z.string() });
 
 /** The internal endpoints the worker calls: the token exchange and `PATCH /videos/:id/status`. */
 class FakeApi {
   readonly reports: StatusReport[] = [];
+  /** `PUT /videos/:id/storyboard` calls from storyboard-only jobs. */
+  readonly storyboards: StoryboardReport[] = [];
+  /** Answer a storyboard report with something other than 200; `undefined` lets it through. */
+  answerStoryboard: (report: StoryboardReport) => Response | undefined = () => undefined;
   tokenRequests = 0;
   /** Answer a report with something other than 200; `undefined` lets it through. */
   answer: (report: StatusReport, nth: number) => Response | undefined = () => undefined;
@@ -82,15 +94,25 @@ class FakeApi {
     const { pathname } = new URL(request.url);
     if (pathname === "/api/internal/token") return this.exchangeToken(request);
 
-    const videoId = /^\/api\/internal\/videos\/([^/]+)\/status$/.exec(pathname)?.[1];
-    if (request.method !== "PATCH" || videoId === undefined) return new Response("not found", { status: 404 });
     if (request.headers.get("authorization") !== `Bearer ${ACCESS_TOKEN}`) {
       return Response.json({ error: "unauthorized" }, { status: 401 });
     }
+    const storyboardOf = /^\/api\/internal\/videos\/([^/]+)\/storyboard$/.exec(pathname)?.[1];
+    if (request.method === "PUT" && storyboardOf !== undefined) return this.recordStoryboard(storyboardOf, request);
+
+    const videoId = /^\/api\/internal\/videos\/([^/]+)\/status$/.exec(pathname)?.[1];
+    if (request.method !== "PATCH" || videoId === undefined) return new Response("not found", { status: 404 });
 
     const report = { videoId, body: ReportBodySchema.parse(await request.json()) };
     this.reports.push(report);
     return this.answer(report, this.reportsFor(videoId).length) ?? Response.json({ ok: true });
+  }
+
+  private async recordStoryboard(videoId: string, request: Request): Promise<Response> {
+    const { storyboardKey } = StoryboardBodySchema.parse(await request.json());
+    const report = { videoId, storyboardKey };
+    this.storyboards.push(report);
+    return this.answerStoryboard(report) ?? Response.json({ ok: true });
   }
 
   private async exchangeToken(request: Request): Promise<Response> {
@@ -133,6 +155,7 @@ afterAll(async () => {
 
 afterEach(() => {
   api.answer = () => undefined;
+  api.answerStoryboard = () => undefined;
 });
 
 /** Render a clip and remember where, so the file goes away after the run. */
@@ -161,6 +184,8 @@ interface JobOptions {
   /** BullMQ attempts; the production queue allows 3. */
   attempts?: number;
   heartbeatIntervalMs?: number;
+  /** `storyboard` runs a storyboard-only job; absent is a full transcode. */
+  kind?: TranscodeJobData["kind"];
 }
 
 interface Outcome {
@@ -184,7 +209,7 @@ const QUIET_HEARTBEAT_MS = 3_600_000;
 
 async function runJob(
   upload: Upload,
-  { attempts = 1, heartbeatIntervalMs = QUIET_HEARTBEAT_MS }: JobOptions = {},
+  { attempts = 1, heartbeatIntervalMs = QUIET_HEARTBEAT_MS, kind }: JobOptions = {},
 ): Promise<Outcome> {
   const queueName = `transcode-test-${randomUUID()}`;
   const connection = fileRedisConnection();
@@ -210,7 +235,7 @@ async function runJob(
     await Promise.all([worker.waitUntilReady(), events.waitUntilReady()]);
     const job = await queue.add(
       "process-video",
-      { videoId: upload.videoId, orgId: upload.orgId, s3InputKey: upload.sourceKey, userId: null },
+      { videoId: upload.videoId, orgId: upload.orgId, s3InputKey: upload.sourceKey, userId: null, kind },
       { jobId: upload.jobId, attempts, backoff: { type: "fixed", delay: 10 } },
     );
     try {
@@ -333,6 +358,19 @@ function parseMediaPlaylist(text: string): MediaPlaylist {
   };
 }
 
+function storyboardKey(upload: Upload, name = "storyboard.vtt"): string {
+  return `storyboards/${upload.orgId}/${upload.videoId}/${name}`;
+}
+
+/** The cues of a storyboard VTT: time range and the tile it points at. */
+function parseStoryboard(text: string): { start: string; end: string; target: string }[] {
+  const lines = text.split("\n");
+  return lines.flatMap((line, index) => {
+    const timing = /^(\S+) --> (\S+)$/.exec(line);
+    return timing ? [{ start: timing[1] ?? "", end: timing[2] ?? "", target: lines[index + 1] ?? "" }] : [];
+  });
+}
+
 function processedKey(upload: Upload, name: string): string {
   return `processed/${upload.orgId}/${upload.videoId}/${name}`;
 }
@@ -360,6 +398,7 @@ describe("a 720p clip with sound, seven seconds long", () => {
         thumbnailKey: `thumbnails/${ORG_ID}/${upload.videoId}.jpg`,
         previewKey: `previews/${ORG_ID}/${upload.videoId}.webm`,
         audioKey: `audio/${ORG_ID}/${upload.videoId}.mp3`,
+        storyboardKey: storyboardKey(upload),
         duration: 7,
         resolution: "720p",
       },
@@ -422,6 +461,25 @@ describe("a 720p clip with sound, seven seconds long", () => {
     expect(speechMedia.audio).toEqual({ codec: "mp3", sampleRate: 16_000, channels: 1 });
     expect(speechMedia.duration).toBeCloseTo(7, 0);
 
+    // The storyboard: a frame every 2 seconds, 160 pixels wide, tiled into one sheet the VTT points into.
+    const storyboard = await storedBytes(storyboardKey(upload));
+    expect(storyboard.contentType).toBe("text/vtt");
+    const storyboardText = new TextDecoder().decode(storyboard.body);
+    expect(storyboardText.startsWith("WEBVTT\n\n")).toBe(true);
+    expect(parseStoryboard(storyboardText)).toEqual([
+      { start: "00:00:00.000", end: "00:00:02.000", target: "sheet-0.jpg#xywh=0,0,160,90" },
+      { start: "00:00:02.000", end: "00:00:04.000", target: "sheet-0.jpg#xywh=160,0,160,90" },
+      { start: "00:00:04.000", end: "00:00:06.000", target: "sheet-0.jpg#xywh=320,0,160,90" },
+      { start: "00:00:06.000", end: "00:00:07.000", target: "sheet-0.jpg#xywh=480,0,160,90" },
+    ]);
+    const sheet = await storedBytes(storyboardKey(upload, "sheet-0.jpg"));
+    expect(sheet.contentType).toBe("image/jpeg");
+    expect((await inspectMedia(sheet.body, "jpg")).video).toMatchObject({ width: 640, height: 90 });
+    expect(await listTestObjectKeys(BUCKET_NAME, storyboardKey(upload, ""))).toEqual([
+      storyboardKey(upload, "sheet-0.jpg"),
+      storyboardKey(upload),
+    ]);
+
     // One token exchange served every report; the fake API answers 401 to any other token.
     expect(api.tokenRequests).toBe(1);
   });
@@ -461,6 +519,7 @@ describe("a 360p clip without an audio track", () => {
         playbackKey: processedKey(upload, "master.m3u8"),
         thumbnailKey: `thumbnails/${ORG_ID}/${upload.videoId}.jpg`,
         previewKey: `previews/${ORG_ID}/${upload.videoId}.webm`,
+        storyboardKey: storyboardKey(upload),
         duration: 4,
         resolution: "360p",
       },
@@ -498,6 +557,10 @@ describe("a landscape clip recorded with a quarter-turn display rotation", () =>
     expect(poster.video?.height).toBeGreaterThan(poster.video?.width ?? Infinity);
     const preview = await inspectMedia((await storedBytes(`previews/${ORG_ID}/${upload.videoId}.webm`)).body, "webm");
     expect(preview.video?.height).toBeGreaterThan(preview.video?.width ?? Infinity);
+    // Storyboard tiles are upright too: 160 wide and taller than that.
+    const [firstCue] = parseStoryboard(await storedText(storyboardKey(upload)));
+    expect(firstCue?.target).toMatch(/^sheet-0\.jpg#xywh=0,0,160,(\d+)$/);
+    expect(Number(/,(\d+)$/.exec(firstCue?.target ?? "")?.[1])).toBeGreaterThan(160);
   });
 });
 
@@ -515,7 +578,12 @@ describe("a clip shorter than one segment", () => {
       thumbnailKey: `thumbnails/${ORG_ID}/${upload.videoId}.jpg`,
       previewKey: `previews/${ORG_ID}/${upload.videoId}.webm`,
       audioKey: `audio/${ORG_ID}/${upload.videoId}.mp3`,
+      storyboardKey: storyboardKey(upload),
     });
+    // One frame, one cue covering the whole second.
+    expect(parseStoryboard(await storedText(storyboardKey(upload)))).toEqual([
+      { start: "00:00:00.000", end: "00:00:01.000", target: "sheet-0.jpg#xywh=0,0,160,120" },
+    ]);
     expect(await storedFiles(upload)).toEqual(["240p_playlist.m3u8", "240p_segment000.ts", "master.m3u8"]);
     const playlist = parseMediaPlaylist(await storedText(processedKey(upload, "240p_playlist.m3u8")));
     expect(playlist).toMatchObject({ hasEnd: true, targetDuration: 1, segmentUris: ["240p_segment000.ts"] });
@@ -705,5 +773,52 @@ describe("a source FFmpeg cannot read", () => {
 
     expect(outcome.result).toBeNull();
     expect(api.statusesFor(upload.videoId)).toEqual(["processing", "processing", "failed"]);
+  });
+});
+
+// --- storyboard-only jobs (backfill of an existing video) -----------------------------------------------------
+
+describe("a storyboard-only job", () => {
+  it("renders the storyboard from the source and records it without touching the video's status", async () => {
+    const clip = await renderClip({ durationSeconds: 5, width: 640, height: 360, audio: false });
+    const upload = await uploadSource(await readFile(clip));
+
+    const outcome = await runJob(upload, { kind: "storyboard" });
+
+    expect(outcome.result).toEqual({ status: "storyboard", storyboardKey: storyboardKey(upload) });
+    expect(api.statusesFor(upload.videoId)).toEqual([]);
+    expect(api.storyboards.filter((report) => report.videoId === upload.videoId)).toEqual([
+      { videoId: upload.videoId, storyboardKey: storyboardKey(upload) },
+    ]);
+    expect(parseStoryboard(await storedText(storyboardKey(upload)))).toEqual([
+      { start: "00:00:00.000", end: "00:00:02.000", target: "sheet-0.jpg#xywh=0,0,160,90" },
+      { start: "00:00:02.000", end: "00:00:04.000", target: "sheet-0.jpg#xywh=160,0,160,90" },
+      { start: "00:00:04.000", end: "00:00:05.000", target: "sheet-0.jpg#xywh=320,0,160,90" },
+    ]);
+    // Nothing but the storyboard is written: no HLS, poster, preview or speech track.
+    expect(await storedOutputKeys(upload)).toEqual([storyboardKey(upload, "sheet-0.jpg"), storyboardKey(upload)]);
+    expect(workspaceExists(upload)).toBe(false);
+  });
+
+  it("ends quietly when the API says the video is no longer ready", async () => {
+    const clip = await renderClip({ durationSeconds: 1, width: 320, height: 240, audio: false });
+    const upload = await uploadSource(await readFile(clip));
+    api.answerStoryboard = () => Response.json({ error: "video is not ready" }, { status: 409 });
+
+    const outcome = await runJob(upload, { kind: "storyboard", attempts: 3 });
+
+    expect(outcome.result).toEqual({ status: "superseded" });
+    expect(api.storyboards.filter((report) => report.videoId === upload.videoId)).toHaveLength(1);
+  });
+
+  it("fails only the job, never the video, when the source cannot be read", async () => {
+    const upload = await uploadSource(crypto.getRandomValues(new Uint8Array(4096)));
+
+    const outcome = await runJob(upload, { kind: "storyboard" });
+
+    expect(outcome.result).toBeNull();
+    expect(outcome.failedReason).toBeTruthy();
+    expect(api.reportsFor(upload.videoId)).toEqual([]);
+    expect(workspaceExists(upload)).toBe(false);
   });
 });

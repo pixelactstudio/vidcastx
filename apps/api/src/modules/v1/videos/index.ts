@@ -26,6 +26,7 @@ import {
   MultipartSignResponse,
   PlaybackTokenBody,
   PlaybackTokenResponse,
+  StoryboardBackfillResponse,
   SuccessResponse,
   TranscriptResponse,
   UpdateVideoBody,
@@ -35,6 +36,7 @@ import {
 } from "./model";
 import { presentVideo } from "./presenter";
 import { VideoService } from "./service";
+import { scheduleStoryboard } from "./storyboard";
 import { deleteVideoPermanently } from "./trash";
 
 /** Why an AI re-run was refused, as the client sees it. */
@@ -43,6 +45,13 @@ const RERUN_REFUSALS = {
   not_ready: "The video is not ready",
   no_audio: "The video has no audio track",
   running: "An AI run is already in progress",
+} as const;
+
+/** Why a storyboard backfill was refused, as the client sees it. */
+const STORYBOARD_REFUSALS = {
+  not_ready: "The video is not ready",
+  trashed: "The video is in the trash",
+  no_source: "The video's source file is no longer stored",
 } as const;
 
 /** An upload its uploader started and never finished (they may discard it without a manager role). */
@@ -125,6 +134,31 @@ const videoItemController = new Elysia({
       }),
       requireManager: true,
       response: { 200: AiRerunResponse, 403: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse },
+    },
+  )
+
+  // Backfill the scrub-preview storyboard of a video transcoded before storyboards existed
+  .post(
+    "/storyboard",
+    async function backfillStoryboard({ video, status }) {
+      const result = await scheduleStoryboard(video);
+      if (result.ok) return { status: "queued" as const };
+      if (result.reason === "unavailable") return status(503, { error: "Could not queue the storyboard" });
+      return status(409, { error: STORYBOARD_REFUSALS[result.reason] });
+    },
+    {
+      detail: operation("Videos", "Generate a storyboard", {
+        description:
+          "Queues a storyboard-only job that renders the scrub-preview storyboard from the kept source file, for videos transcoded before storyboards existed. The video stays ready and playable meanwhile; once done, playback metadata carries `storyboardUrl`. Needs an owner or admin role (API keys qualify).",
+      }),
+      requireManager: true,
+      response: {
+        200: StoryboardBackfillResponse,
+        403: ErrorResponse,
+        404: ErrorResponse,
+        409: ErrorResponse,
+        503: ErrorResponse,
+      },
     },
   )
 
