@@ -1,0 +1,172 @@
+---
+title: Direct uploads
+description: Let a browser on your site upload a video straight to VidcastX, without ever seeing an API key.
+---
+
+A **direct upload** lets your users upload videos from your own site. Your server creates the upload with its API key and gets back a URL. It hands that URL to the browser, which uploads the file in parts straight to storage. The browser never sees your API key, and the file never passes through your server.
+
+1. Your server calls `POST /api/v1/uploads`. VidcastX creates the draft video at once and returns a `url`.
+2. Your page uploads the file with the multipart steps under that `url` (Uppy does this for you).
+3. When the last part is in, the video is queued and processed like any other. You hear about it from the [webhooks](/docs/webhooks).
+
+## Create the upload (your server)
+
+```bash
+curl -X POST "$VIDCASTX_URL/api/v1/uploads" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "corsOrigin": "https://app.example.com",
+    "timeoutSeconds": 3600,
+    "video": { "title": "Interview", "visibility": "private", "externalId": "user-42" }
+  }'
+```
+
+```json
+{
+  "id": "upl_abc123",
+  "videoId": "vid_abc123",
+  "url": "https://api.example.com/api/v1/direct-uploads/vcxup_…",
+  "status": "waiting",
+  "expiresAt": "2026-01-01T13:00:00.000Z"
+}
+```
+
+| Field            | Required | Meaning                                                                                                                                                     |
+| ---------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `corsOrigin`     | yes      | The origin of the page that uploads, such as `https://app.example.com`: scheme, host and port, no path. The `url` works from that origin only.              |
+| `timeoutSeconds` | no       | How long the `url` stays valid. One hour by default, from 60 seconds to a week.                                                                             |
+| `video`          | no       | The new video's `title`, `description`, `folderId`, `visibility`, `externalId` and `passthrough`, as for [`POST /api/v1/videos`](/docs/concepts/videos). |
+
+The `url` carries a secret token. It is returned only in this response, and VidcastX keeps only a hash of it. Treat it like a password: give it to the one browser that uploads, and do not log it. Keep `videoId` (or set your own `externalId`) to match the video to your record later.
+
+## Upload from the browser
+
+Copy this page, put the `url` your server created in `UPLOAD_URL`, and serve it from `corsOrigin`. It loads [Uppy](https://uppy.io) from a CDN; nothing else is needed.
+
+```html
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Upload a video</title>
+  </head>
+  <body>
+    <input id="file" type="file" accept="video/*" />
+    <progress id="progress" max="100" value="0"></progress>
+    <p id="message"></p>
+
+    <script type="module">
+      import Uppy from "https://esm.sh/@uppy/core@5";
+      import AwsS3 from "https://esm.sh/@uppy/aws-s3@5";
+
+      // Created by your server with POST /api/v1/uploads.
+      const UPLOAD_URL = "https://api.example.com/api/v1/direct-uploads/vcxup_…";
+
+      async function call(method, path, body) {
+        const response = await fetch(`${UPLOAD_URL}${path}`, {
+          method,
+          headers: body ? { "Content-Type": "application/json" } : {},
+          body: body ? JSON.stringify(body) : undefined,
+        });
+        if (!response.ok) throw new Error((await response.json()).error);
+        return response.json();
+      }
+
+      const uppy = new Uppy({ restrictions: { maxNumberOfFiles: 1 } }).use(AwsS3, {
+        shouldUseMultipart: true,
+        createMultipartUpload: (file) =>
+          call("POST", "/multipart/init", { contentType: file.type || "video/mp4" }),
+        // Send the headers back with each part: storage only accepts the part with them.
+        signPart: (file, { uploadId, partNumber }) =>
+          call("GET", `/multipart/sign-part?uploadId=${encodeURIComponent(uploadId)}&partNumber=${partNumber}`),
+        listParts: (file, { uploadId }) =>
+          call("GET", `/multipart/list-parts?uploadId=${encodeURIComponent(uploadId)}`),
+        completeMultipartUpload: async (file, { uploadId, parts }) => {
+          await call("POST", "/multipart/complete", {
+            uploadId,
+            parts: parts.map((part) => ({ ETag: part.ETag, PartNumber: part.PartNumber })),
+          });
+          return {};
+        },
+        abortMultipartUpload: (file, { uploadId }) => call("DELETE", "/multipart/abort", { uploadId }),
+      });
+
+      const message = document.getElementById("message");
+      uppy.on("progress", (percent) => (document.getElementById("progress").value = percent));
+      uppy.on("complete", (result) => {
+        message.textContent = result.failed.length ? "The upload failed." : "Uploaded. Processing has started.";
+      });
+
+      document.getElementById("file").addEventListener("change", (event) => {
+        const [file] = event.target.files;
+        uppy.cancelAll();
+        uppy.addFile({ name: file.name, type: file.type, data: file });
+        uppy.upload();
+      });
+    </script>
+  </body>
+</html>
+```
+
+Without Uppy, run the same steps yourself, all under the `url` and without any key:
+
+1. `POST {url}/multipart/init` with `{ "contentType": "video/mp4" }` returns an `uploadId`. The content type must start with `video/`.
+2. For each part, `GET {url}/multipart/sign-part?uploadId=…&partNumber=…` returns a `url` and `headers`. `PUT` the part's bytes to that `url` with those `headers` (the `Content-Type` is part of the signature), and keep the `ETag` storage answers with. Parts are at least 5 MiB, except the last.
+3. `POST {url}/multipart/complete` with the `uploadId` and every part's `ETag` and `PartNumber`.
+
+`GET {url}/multipart/list-parts?uploadId=…` lists the parts storage already has, so an interrupted upload can resume. Starting `init` again aborts the previous attempt. Part signing is limited to 100 parts per 5 seconds for each upload.
+
+### Storage CORS
+
+The parts go from the browser straight to the bucket, so the bucket's CORS rules must allow `PUT` from your `corsOrigin`, accept the `Content-Type` header and expose the `ETag` header. MinIO allows every origin by default. On Amazon S3, add a rule like this to the bucket:
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://app.example.com"],
+    "AllowedMethods": ["PUT"],
+    "AllowedHeaders": ["Content-Type"],
+    "ExposeHeaders": ["ETag"]
+  }
+]
+```
+
+## Statuses
+
+| Status      | Meaning                                                                                            |
+| ----------- | -------------------------------------------------------------------------------------------------- |
+| `waiting`   | The `url` is live. The draft video exists and waits for its file.                                  |
+| `completed` | The browser finished the upload. The video is `queued` for processing.                             |
+| `cancelled` | Your server cancelled the upload. The `url` stopped working and the draft was deleted.             |
+| `timed_out` | Nothing was completed before `expiresAt`. What the browser sent was discarded and the draft deleted. |
+| `errored`   | The browser aborted the upload (`DELETE {url}/multipart/abort`). The video is `failed`.            |
+
+Only `waiting` changes. Every other status is final, and the `url` then answers `409` (completed or aborted) or `410` (cancelled or expired). It also answers `410` as soon as `expiresAt` passes, before the timeout job has run.
+
+## Manage uploads (your server)
+
+- `GET /api/v1/uploads/{id}` returns the upload: its `status`, `videoId`, `corsOrigin`, `timeoutSeconds` and `expiresAt`. Never its `url`.
+- `GET /api/v1/uploads` lists the organization's uploads, newest first. Filter with `status`, page with `page` and `limit`.
+- `POST /api/v1/uploads/{id}/cancel` stops a `waiting` upload: the `url` stops working, what the browser sent is discarded and the draft video is deleted.
+
+A job runs every minute and times out the uploads past `expiresAt` the same way.
+
+## Security
+
+- The `url` is the only credential the browser has. It works for one upload, only until `expiresAt`, and only for the multipart steps of that upload's video.
+- Browser requests must come from `corsOrigin`: any other origin gets a `403`, and the browser's CORS preflight is refused. Requests without an `Origin` header (from a server or a tool) are allowed, so keep the `url` secret rather than relying on CORS alone.
+- Storage refuses a part sent with another `Content-Type` than the one the upload was started with.
+
+## Webhooks
+
+Subscribe an endpoint to these events to follow uploads without polling. `data` is the upload, as `GET /api/v1/uploads/{id}` returns it.
+
+| Event              | Sent when                                                         |
+| ------------------ | ----------------------------------------------------------------- |
+| `upload.created`   | The upload was created. Its draft video exists.                   |
+| `upload.completed` | The browser completed the upload. Its video is queued.            |
+| `upload.cancelled` | Your server cancelled the upload. Its draft was deleted.          |
+| `upload.timed_out` | The upload expired before it was completed. Its draft was deleted. |
+
+The video itself still sends its own events, such as `video.ready` once it can play, and `video.deleted` when a cancelled or expired upload's draft is deleted.

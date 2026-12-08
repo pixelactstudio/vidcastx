@@ -1,0 +1,410 @@
+---
+title: "Uploads"
+description: "Direct uploads: a URL your server creates so a browser uploads a video without any key."
+---
+
+{/* Generated from openapi.json by `pnpm --filter docs api-reference`. Do not edit. */}
+
+Direct uploads: a URL your server creates so a browser uploads a video without any key.
+
+## List direct uploads
+
+`GET` `/api/v1/uploads`
+
+Newest first. Filter by `status`.
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Query parameters
+
+| Name     | Type                                                                | Required | Description            |
+| -------- | ------------------------------------------------------------------- | -------- | ---------------------- |
+| `page`   | `number`                                                            | no       | min 1. default `1`     |
+| `limit`  | `number`                                                            | no       | 1 to 100. default `10` |
+| `status` | `"waiting" \| "completed" \| "cancelled" \| "timed_out" \| "errored"` | no       |                        |
+
+### Response 200
+
+| Field                      | Type                                                                |
+| -------------------------- | ------------------------------------------------------------------- |
+| `page`                     | `number`                                                            |
+| `limit`                    | `number`                                                            |
+| `total`                    | `number`                                                            |
+| `uploads`                  | `array<object>`                                                     |
+| `uploads[].id`             | `string`                                                            |
+| `uploads[].videoId`        | `string \| null`                                                    |
+| `uploads[].status`         | `"waiting" \| "completed" \| "cancelled" \| "timed_out" \| "errored"` |
+| `uploads[].corsOrigin`     | `string`                                                            |
+| `uploads[].timeoutSeconds` | `number`                                                            |
+| `uploads[].expiresAt`      | `string (date-time)`                                                |
+| `uploads[].createdAt`      | `string (date-time)`                                                |
+| `uploads[].updatedAt`      | `string (date-time)`                                                |
+
+### Example
+
+```bash
+curl "$VIDCASTX_URL/api/v1/uploads" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+## Create a direct upload
+
+`POST` `/api/v1/uploads`
+
+Creates the draft video at once and returns a `url` the browser uploads to without any key, from `corsOrigin` only, until `expiresAt`. `timeoutSeconds` sets how long the URL stays valid: one hour by default, from 60 seconds to a week. The `url` carries a secret token and is returned only here. Sends `upload.created`.
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Request body
+
+JSON.
+
+| Field               | Type                    | Required | Description                                                                                                                         |
+| ------------------- | ----------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `corsOrigin`        | `string`                | yes      | The browser origin allowed to use the upload URL, such as `https://app.example.com` (scheme, host and port; no path).. max 2048 characters |
+| `timeoutSeconds`    | `integer`               | no       | 60 to 604800                                                                                                                        |
+| `video`             | `object`                | no       | Settings of the video the upload creates.                                                                                           |
+| `video.title`       | `string`                | no       | max 200 characters                                                                                                                  |
+| `video.description` | `string`                | no       | max 5000 characters                                                                                                                 |
+| `video.folderId`    | `string \| null`        | no       | pattern `^fld_`                                                                                                                     |
+| `video.visibility`  | `"private" \| "public"` | no       |                                                                                                                                     |
+| `video.externalId`  | `string \| null`        | no       | Your own ID for this video, such as a record ID in your app. Not unique.. max 128 characters                                        |
+| `video.passthrough` | `string \| null`        | no       | Up to 1,000 characters of your own data, stored and returned untouched.. max 1000 characters                                        |
+
+### Response 200
+
+| Field       | Type                 | Description                                                                                                              |
+| ----------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `id`        | `string`             |                                                                                                                          |
+| `videoId`   | `string \| null`     |                                                                                                                          |
+| `expiresAt` | `string (date-time)` |                                                                                                                          |
+| `url`       | `string`             | Where the browser uploads, with the multipart routes under it. It carries the secret upload token and is shown only here. |
+| `status`    | `"waiting"`          |                                                                                                                          |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `400` Bad request
+
+### Example
+
+```bash
+curl -X POST "$VIDCASTX_URL/api/v1/uploads" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"corsOrigin":"<corsOrigin>"}'
+```
+
+## Get a direct upload
+
+`GET` `/api/v1/uploads/{id}`
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Path parameters
+
+| Name | Type     | Required | Description     |
+| ---- | -------- | -------- | --------------- |
+| `id` | `string` | yes      | pattern `^upl_` |
+
+### Response 200
+
+| Field            | Type                                                                |
+| ---------------- | ------------------------------------------------------------------- |
+| `id`             | `string`                                                            |
+| `videoId`        | `string \| null`                                                    |
+| `status`         | `"waiting" \| "completed" \| "cancelled" \| "timed_out" \| "errored"` |
+| `corsOrigin`     | `string`                                                            |
+| `timeoutSeconds` | `number`                                                            |
+| `expiresAt`      | `string (date-time)`                                                |
+| `createdAt`      | `string (date-time)`                                                |
+| `updatedAt`      | `string (date-time)`                                                |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `404` Not found
+
+### Example
+
+```bash
+curl "$VIDCASTX_URL/api/v1/uploads/upl_abc123" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+## Cancel a direct upload
+
+`POST` `/api/v1/uploads/{id}/cancel`
+
+Stops a `waiting` upload: the URL stops working, what the browser sent is discarded and the draft video is deleted. Sends `upload.cancelled`.
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Path parameters
+
+| Name | Type     | Required | Description     |
+| ---- | -------- | -------- | --------------- |
+| `id` | `string` | yes      | pattern `^upl_` |
+
+### Response 200
+
+| Field            | Type                                                                |
+| ---------------- | ------------------------------------------------------------------- |
+| `id`             | `string`                                                            |
+| `videoId`        | `string \| null`                                                    |
+| `status`         | `"waiting" \| "completed" \| "cancelled" \| "timed_out" \| "errored"` |
+| `corsOrigin`     | `string`                                                            |
+| `timeoutSeconds` | `number`                                                            |
+| `expiresAt`      | `string (date-time)`                                                |
+| `createdAt`      | `string (date-time)`                                                |
+| `updatedAt`      | `string (date-time)`                                                |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `404` Not found
+- `409` Conflict
+
+### Example
+
+```bash
+curl -X POST "$VIDCASTX_URL/api/v1/uploads/upl_abc123/cancel" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+## Start a direct upload's multipart upload
+
+`POST` `/api/v1/direct-uploads/{token}/multipart/init`
+
+Under the upload `url`, authorized by its token. Starting again aborts the previous session. Then sign each part, upload it, and `complete`.
+
+**Authentication.** None: the upload token in the path authorizes the request (see [Create a direct upload](/docs/api-reference/uploads#create-a-direct-upload)). Browsers must call from the upload's `corsOrigin`.
+
+### Path parameters
+
+| Name    | Type     | Required | Description        |
+| ------- | -------- | -------- | ------------------ |
+| `token` | `string` | yes      | max 200 characters |
+
+### Request body
+
+JSON.
+
+| Field         | Type     | Required | Description       |
+| ------------- | -------- | -------- | ----------------- |
+| `contentType` | `string` | yes      | pattern `^video/` |
+
+### Response 200
+
+| Field      | Type     |
+| ---------- | -------- |
+| `uploadId` | `string` |
+| `key`      | `string` |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `400` Bad request
+- `403` Forbidden
+- `404` Not found
+- `409` Conflict
+- `410` Gone
+
+### Example
+
+```bash
+curl -X POST "$VIDCASTX_URL/api/v1/direct-uploads/<token>/multipart/init" \
+  -H "Content-Type: application/json" \
+  -d '{"contentType":"video/mp4"}'
+```
+
+## Get a presigned URL for a direct upload part
+
+`GET` `/api/v1/direct-uploads/{token}/multipart/sign-part`
+
+PUT the part's bytes to `url` with `headers`. Limited to 100 signatures per 5 seconds per upload.
+
+**Authentication.** None: the upload token in the path authorizes the request (see [Create a direct upload](/docs/api-reference/uploads#create-a-direct-upload)). Browsers must call from the upload's `corsOrigin`.
+
+### Path parameters
+
+| Name    | Type     | Required | Description        |
+| ------- | -------- | -------- | ------------------ |
+| `token` | `string` | yes      | max 200 characters |
+
+### Query parameters
+
+| Name         | Type     | Required | Description |
+| ------------ | -------- | -------- | ----------- |
+| `uploadId`   | `string` | yes      |             |
+| `partNumber` | `number` | yes      | min 1       |
+
+### Response 200
+
+| Field                  | Type     | Description                                                       |
+| ---------------------- | -------- | ----------------------------------------------------------------- |
+| `url`                  | `string` |                                                                   |
+| `headers`              | `object` | Send these headers with the PUT; the URL is only valid with them. |
+| `headers.Content-Type` | `string` |                                                                   |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `400` Bad request
+- `403` Forbidden
+- `404` Not found
+- `409` Conflict
+- `410` Gone
+- `429` Too many requests
+
+### Example
+
+```bash
+curl "$VIDCASTX_URL/api/v1/direct-uploads/<token>/multipart/sign-part?uploadId=<uploadId>&partNumber=1"
+```
+
+## List a direct upload's uploaded parts
+
+`GET` `/api/v1/direct-uploads/{token}/multipart/list-parts`
+
+Lists the parts already uploaded, so an interrupted upload can resume.
+
+**Authentication.** None: the upload token in the path authorizes the request (see [Create a direct upload](/docs/api-reference/uploads#create-a-direct-upload)). Browsers must call from the upload's `corsOrigin`.
+
+### Path parameters
+
+| Name    | Type     | Required | Description        |
+| ------- | -------- | -------- | ------------------ |
+| `token` | `string` | yes      | max 200 characters |
+
+### Query parameters
+
+| Name       | Type     | Required |
+| ---------- | -------- | -------- |
+| `uploadId` | `string` | yes      |
+
+### Response 200
+
+| Field           | Type     |
+| --------------- | -------- |
+| `[].PartNumber` | `number` |
+| `[].ETag`       | `string` |
+| `[].Size`       | `number` |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `400` Bad request
+- `403` Forbidden
+- `404` Not found
+- `409` Conflict
+- `410` Gone
+
+### Example
+
+```bash
+curl "$VIDCASTX_URL/api/v1/direct-uploads/<token>/multipart/list-parts?uploadId=<uploadId>"
+```
+
+## Complete a direct upload
+
+`POST` `/api/v1/direct-uploads/{token}/multipart/complete`
+
+Stitches the parts together and queues the video for processing. Sends `upload.completed`.
+
+**Authentication.** None: the upload token in the path authorizes the request (see [Create a direct upload](/docs/api-reference/uploads#create-a-direct-upload)). Browsers must call from the upload's `corsOrigin`.
+
+### Path parameters
+
+| Name    | Type     | Required | Description        |
+| ------- | -------- | -------- | ------------------ |
+| `token` | `string` | yes      | max 200 characters |
+
+### Request body
+
+JSON.
+
+| Field                | Type            | Required |
+| -------------------- | --------------- | -------- |
+| `uploadId`           | `string`        | yes      |
+| `parts`              | `array<object>` | yes      |
+| `parts[].ETag`       | `string`        | yes      |
+| `parts[].PartNumber` | `number`        | yes      |
+
+### Response 200
+
+| Field     | Type     |
+| --------- | -------- |
+| `status`  | `string` |
+| `videoId` | `string` |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `400` Bad request
+- `403` Forbidden
+- `404` Not found
+- `409` Conflict
+- `410` Gone
+
+### Example
+
+```bash
+curl -X POST "$VIDCASTX_URL/api/v1/direct-uploads/<token>/multipart/complete" \
+  -H "Content-Type: application/json" \
+  -d '{"uploadId":"<uploadId>","parts":[{"ETag":"<ETag>","PartNumber":1}]}'
+```
+
+## Abort a direct upload
+
+`DELETE` `/api/v1/direct-uploads/{token}/multipart/abort`
+
+The browser gives up: the parts are discarded, the video is marked failed and the upload `errored`.
+
+**Authentication.** None: the upload token in the path authorizes the request (see [Create a direct upload](/docs/api-reference/uploads#create-a-direct-upload)). Browsers must call from the upload's `corsOrigin`.
+
+### Path parameters
+
+| Name    | Type     | Required | Description        |
+| ------- | -------- | -------- | ------------------ |
+| `token` | `string` | yes      | max 200 characters |
+
+### Request body
+
+JSON.
+
+| Field      | Type     | Required |
+| ---------- | -------- | -------- |
+| `uploadId` | `string` | yes      |
+
+### Response 200
+
+| Field     | Type     |
+| --------- | -------- |
+| `status`  | `string` |
+| `videoId` | `string` |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `400` Bad request
+- `403` Forbidden
+- `404` Not found
+- `409` Conflict
+- `410` Gone
+
+### Example
+
+```bash
+curl -X DELETE "$VIDCASTX_URL/api/v1/direct-uploads/<token>/multipart/abort" \
+  -H "Content-Type: application/json" \
+  -d '{"uploadId":"<uploadId>"}'
+```

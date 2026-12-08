@@ -5,17 +5,19 @@ description: What a video is in VidcastX and the states it moves through.
 
 A **video** is the central resource. It belongs to one organization and holds a title, a description, a folder, a visibility, a status and, once processed, a duration, a resolution and a set of files (HLS renditions, a poster, a hover preview, a speech track and, with AI, captions). Those files are internal: the API exposes them through playback URLs, never as storage keys.
 
-IDs carry a type prefix: `vid_…` for videos, `fld_…` for folders, `pb_…` for playback IDs, `key_…` for API keys and `evt_…` for webhook events.
+IDs carry a type prefix: `vid_…` for videos, `fld_…` for folders, `pb_…` for playback IDs, `key_…` for API keys, `upl_…` for direct uploads and `evt_…` for webhook events.
 
 ## Creating a video
 
 `POST /api/v1/videos` creates a **draft** and returns its ID. A draft has no file yet. You then upload the file in parts straight to storage, and complete the upload:
 
 1. `POST /api/v1/videos/{id}/multipart/init` starts the multipart upload.
-2. For each part, `GET …/multipart/sign-part` returns a presigned URL. You `PUT` the bytes to it. The bytes never pass through the API.
+2. For each part, `GET …/multipart/sign-part` returns a presigned URL and the headers to send with it. You `PUT` the bytes to it with those headers: storage refuses a part with another `Content-Type` than the one the upload was started with. The bytes never pass through the API.
 3. `POST …/multipart/complete` stitches the parts together and queues the video for transcoding.
 
 `GET …/multipart/list-parts` lists the parts storage already has, so an interrupted upload can resume, and `DELETE …/multipart/abort` cancels it. The `contentType` must start with `video/`. The web app uploads with Uppy, up to 4 parts in parallel.
+
+To let a browser on your own site upload without an API key, use a [direct upload](/docs/direct-uploads) instead.
 
 The video starts `private` unless you pass `visibility: "public"` (see [Playback IDs and policies](/docs/concepts/playback)).
 

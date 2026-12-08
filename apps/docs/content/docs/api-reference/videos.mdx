@@ -573,6 +573,8 @@ curl -X POST "$VIDCASTX_URL/api/v1/videos/vid_abc123/multipart/init" \
 
 `GET` `/api/v1/videos/{id}/multipart/sign-part`
 
+PUT the part's bytes to `url` with `headers`: storage refuses a part sent with another content type than the one `init` started the upload with.
+
 **Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
 
 ### Path parameters
@@ -590,9 +592,11 @@ curl -X POST "$VIDCASTX_URL/api/v1/videos/vid_abc123/multipart/init" \
 
 ### Response 200
 
-| Field | Type     |
-| ----- | -------- |
-| `url` | `string` |
+| Field                  | Type     | Description                                                       |
+| ---------------------- | -------- | ----------------------------------------------------------------- |
+| `url`                  | `string` |                                                                   |
+| `headers`              | `object` | Send these headers with the PUT; the URL is only valid with them. |
+| `headers.Content-Type` | `string` |                                                                   |
 
 ### Errors
 
