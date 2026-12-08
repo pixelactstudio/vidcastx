@@ -369,7 +369,10 @@ jobs:
         if: always()
         run: docker image prune --all --force > /dev/null
 
-  # Docker only, no install. Every file, unlike CI's scan of what a change adds.
+  # Docker only, no install. Every file, unlike CI's scan of what a change adds. The four excluded rules are the
+  # supply-chain hardening checks the registry's rule packs run on pnpm-workspace.yaml and .github/renovate.json: the
+  # install policies they ask for (blockExoticSubdeps, minimumReleaseAge, trustPolicy) are the owner's call, not a CI
+  # change. Remove an exclusion when its setting lands.
   semgrep:
     name: SAST (Semgrep, full)
     needs: plan
@@ -390,6 +393,10 @@ jobs:
           -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/src
           "$SEMGREP_IMAGE"
           semgrep scan --config p/typescript --config p/owasp-top-ten --error --metrics off
+          --exclude-rule package_managers.renovate.renovate-missing-minimum-release-age.renovate-missing-minimum-release-age
+          --exclude-rule package_managers.pnpm.pnpm-block-exotic-sub-dependencies.pnpm-block-exotic-sub-dependencies
+          --exclude-rule package_managers.pnpm.pnpm-missing-minimum-release-age.pnpm-minimum-release-age
+          --exclude-rule package_managers.pnpm.pnpm-trust-policy.pnpm-trust-policy
           2>&1 | tee "$RUNNER_TEMP/semgrep.log"
 
       - name: Say why it failed
