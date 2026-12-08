@@ -92,6 +92,31 @@ describe("renderApiReference", () => {
     assert.match(page, /-b "better-auth\.session_token=\$VIDCASTX_SESSION"/);
   });
 
+  it("says what authorizes a public operation: a playback token, or a direct upload's token", () => {
+    const pages = renderApiReference({
+      info: { title: "Test API" },
+      tags: [{ name: "Playback" }, { name: "Uploads" }],
+      paths: {
+        "/api/v1/playback/{playbackId}": {
+          get: { tags: ["Playback"], summary: "Get playback metadata", security: [], responses: {} },
+        },
+        "/api/v1/direct-uploads/{token}/multipart/init": {
+          post: {
+            tags: ["Uploads"],
+            summary: "Start a direct upload",
+            security: [],
+            responses: { "410": { description: "Response for status 410" } },
+          },
+        },
+      },
+    });
+
+    assert.match(pageContent(pages, "playback.mdx"), /\*\*Authentication\.\*\* None\. Videos with a `signed` playback policy/);
+    const uploads = pageContent(pages, "uploads.mdx");
+    assert.match(uploads, /\*\*Authentication\.\*\* None: the upload token in the path authorizes the request/);
+    assert.match(uploads, /- `410` Gone/);
+  });
+
   it("escapes MDX syntax in prose but not inside code", () => {
     const page = pageContent(files, "videos.mdx");
     assert.match(page, /Manage \\\{videos\}\./);
