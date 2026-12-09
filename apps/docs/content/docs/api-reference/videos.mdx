@@ -799,15 +799,15 @@ Every caption track of the video, oldest first: generated from the transcript, t
 
 ### Response 200
 
-| Field                  | Type                                        | Description                                                                         |
-| ---------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `captions`             | `array<object>`                             |                                                                                     |
-| `captions[].language`  | `string`                                    | BCP 47 language tag, e.g. `en`                                                      |
-| `captions[].label`     | `string`                                    | What players show in their captions menu                                            |
-| `captions[].source`    | `"generated" \| "translated" \| "uploaded"` | `generated` from the transcript, `translated` from another track, or `uploaded`     |
-| `captions[].url`       | `string`                                    | Presigned WebVTT URL                                                                |
-| `captions[].createdAt` | `string (date-time)`                        |                                                                                     |
-| `captions[].updatedAt` | `string (date-time)`                        |                                                                                     |
+| Field                  | Type                                        | Description                                                                                            |
+| ---------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `captions`             | `array<object>`                             |                                                                                                        |
+| `captions[].language`  | `string`                                    | BCP 47 language tag, e.g. `en`                                                                         |
+| `captions[].label`     | `string`                                    | What players show in their captions menu                                                               |
+| `captions[].source`    | `"generated" \| "translated" \| "uploaded"` | `generated` from the transcript, `translated` from another track, or `uploaded`. default `"generated"` |
+| `captions[].url`       | `string`                                    | Presigned WebVTT URL                                                                                   |
+| `captions[].createdAt` | `string (date-time)`                        |                                                                                                        |
+| `captions[].updatedAt` | `string (date-time)`                        |                                                                                                        |
 
 ### Errors
 
@@ -840,22 +840,22 @@ Adds your own WebVTT captions (at most 1 MB) in a language, replacing the video'
 
 JSON.
 
-| Field      | Type     | Required | Description                                                                                                      |
-| ---------- | -------- | -------- | ---------------------------------------------------------------------------------------------------------------- |
-| `language` | `string` | yes      | BCP 47 language tag of the track, e.g. `en` or `pt-BR`. pattern `^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$`               |
-| `label`    | `string` | no       | What players show in their captions menu. Defaults to the language's name, e.g. `English`. 1 to 100 characters |
-| `vtt`      | `string` | yes      | The WebVTT file's contents, at most 1 MB. 1 to 1000000 characters                                               |
+| Field      | Type     | Required | Description                                                                                                    |
+| ---------- | -------- | -------- | -------------------------------------------------------------------------------------------------------------- |
+| `language` | `string` | yes      | BCP 47 language tag of the track, e.g. `en` or `pt-BR`. pattern `^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$`             |
+| `label`    | `string` | no       | What players show in their captions menu. Defaults to the language's name, e.g. `English`.. max 100 characters |
+| `vtt`      | `string` | yes      | The WebVTT file's contents, at most 1 MB. max 1000000 characters                                               |
 
 ### Response 200
 
-| Field       | Type                                        | Description                                                                     |
-| ----------- | ------------------------------------------- | ------------------------------------------------------------------------------- |
-| `language`  | `string`                                    | BCP 47 language tag, e.g. `en`                                                  |
-| `label`     | `string`                                    | What players show in their captions menu                                        |
-| `source`    | `"generated" \| "translated" \| "uploaded"` | `generated` from the transcript, `translated` from another track, or `uploaded` |
-| `url`       | `string`                                    | Presigned WebVTT URL                                                            |
-| `createdAt` | `string (date-time)`                        |                                                                                 |
-| `updatedAt` | `string (date-time)`                        |                                                                                 |
+| Field       | Type                                        | Description                                                                                            |
+| ----------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `language`  | `string`                                    | BCP 47 language tag, e.g. `en`                                                                         |
+| `label`     | `string`                                    | What players show in their captions menu                                                               |
+| `source`    | `"generated" \| "translated" \| "uploaded"` | `generated` from the transcript, `translated` from another track, or `uploaded`. default `"generated"` |
+| `url`       | `string`                                    | Presigned WebVTT URL                                                                                   |
+| `createdAt` | `string (date-time)`                        |                                                                                                        |
+| `updatedAt` | `string (date-time)`                        |                                                                                                        |
 
 ### Errors
 
@@ -872,7 +872,7 @@ Errors are JSON, `{ "error": "message" }`.
 curl -X POST "$VIDCASTX_URL/api/v1/videos/vid_abc123/captions" \
   -H "Authorization: Bearer $VIDCASTX_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"language":"en","vtt":"<vtt>"}'
+  -d '{"language":"<language>","vtt":"<vtt>"}'
 ```
 
 ## Delete a caption track
@@ -885,10 +885,10 @@ Removes the video's caption track in that language and its file. Needs an owner 
 
 ### Path parameters
 
-| Name       | Type     | Required | Description                                                                                        |
-| ---------- | -------- | -------- | -------------------------------------------------------------------------------------------------- |
-| `id`       | `string` | yes      | pattern `^vid_`                                                                                    |
-| `language` | `string` | yes      | BCP 47 language tag of the track, e.g. `en` or `pt-BR`. pattern `^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$` |
+| Name       | Type     | Required | Description                                |
+| ---------- | -------- | -------- | ------------------------------------------ |
+| `id`       | `string` | yes      | pattern `^vid_`                            |
+| `language` | `string` | yes      | pattern `^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$` |
 
 ### Response 200
 
@@ -907,6 +907,6 @@ Errors are JSON, `{ "error": "message" }`.
 ### Example
 
 ```bash
-curl -X DELETE "$VIDCASTX_URL/api/v1/videos/vid_abc123/captions/en" \
+curl -X DELETE "$VIDCASTX_URL/api/v1/videos/vid_abc123/captions/<language>" \
   -H "Authorization: Bearer $VIDCASTX_API_KEY"
 ```
