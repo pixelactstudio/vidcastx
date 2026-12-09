@@ -402,12 +402,13 @@ describe("reconciliation on several servers", () => {
   });
 });
 
-describe("recordings on several servers", () => {
-  async function sessionOf(liveStreamId: string) {
-    const [session] = await db.select().from(liveSessions).where(eq(liveSessions.liveStreamId, liveStreamId));
-    return session;
-  }
+/** The stream's (one) session. */
+async function sessionOf(liveStreamId: string) {
+  const [session] = await db.select().from(liveSessions).where(eq(liveSessions.liveStreamId, liveStreamId));
+  return session;
+}
 
+describe("recordings on several servers", () => {
   it("turns recording on in the MediaMTX the stream publishes to, and nowhere else", async () => {
     const { stream } = await placedStream("b");
     fake("b").publish(stream.id);
