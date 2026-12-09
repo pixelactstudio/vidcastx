@@ -11,7 +11,7 @@ Public playback: metadata, HLS playlists, poster, preview and view counting.
 
 `GET` `/api/v1/playback/{playbackId}`
 
-What a watch or embed page needs. Signed videos need `?token=`; every URL in the response carries it.
+What a watch or embed page needs, for a video or a live stream (`live: true`). Signed videos and streams need `?token=`; every URL in the response carries it. A live stream's `playbackUrl` is set while it is `active` or reconnecting (`disconnected`); poll this to follow its status.
 
 **Authentication.** None. Videos with a `signed` playback policy need a `token` query parameter (see [Create a playback token](/docs/api-reference/videos#create-a-playback-token)).
 
@@ -29,27 +29,31 @@ What a watch or embed page needs. Signed videos need `?token=`; every URL in the
 
 ### Response 200
 
-| Field                 | Type                 | Description                                                                    |
-| --------------------- | -------------------- | ------------------------------------------------------------------------------ |
-| `playbackId`          | `string`             |                                                                                |
-| `title`               | `string`             |                                                                                |
-| `description`         | `string \| null`     |                                                                                |
-| `status`              | `"ready"`            |                                                                                |
-| `duration`            | `number \| null`     | Duration in seconds                                                            |
-| `resolution`          | `string \| null`     |                                                                                |
-| `aspectRatio`         | `string \| null`     |                                                                                |
-| `posterUrl`           | `string \| null`     | Poster image URL (carries the token for signed videos)                         |
-| `previewUrl`          | `string \| null`     | Hover preview URL (carries the token for signed videos)                        |
-| `playbackUrl`         | `string \| null`     | HLS master playlist URL (carries the token for signed videos)                  |
-| `storyboardUrl`       | `string \| null`     | Storyboard WebVTT URL for scrub previews (carries the token for signed videos) |
-| `createdAt`           | `string (date-time)` |                                                                                |
-| `chapters`            | `array<object>`      |                                                                                |
-| `chapters[].start`    | `number`             |                                                                                |
-| `chapters[].title`    | `string`             |                                                                                |
-| `captions`            | `array<object>`      |                                                                                |
-| `captions[].language` | `string`             |                                                                                |
-| `captions[].label`    | `string`             |                                                                                |
-| `captions[].url`      | `string`             |                                                                                |
+| Field                 | Type                                                                | Description                                                                                         |
+| --------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `playbackId`          | `string`                                                            |                                                                                                     |
+| `title`               | `string`                                                            |                                                                                                     |
+| `description`         | `string \| null`                                                    |                                                                                                     |
+| `status`              | `"ready"`                                                           |                                                                                                     |
+| `duration`            | `number \| null`                                                    | Duration in seconds                                                                                 |
+| `resolution`          | `string \| null`                                                    |                                                                                                     |
+| `aspectRatio`         | `string \| null`                                                    |                                                                                                     |
+| `posterUrl`           | `string \| null`                                                    | Poster image URL (carries the token for signed videos)                                              |
+| `previewUrl`          | `string \| null`                                                    | Hover preview URL (carries the token for signed videos)                                             |
+| `playbackUrl`         | `string \| null`                                                    | HLS master playlist URL (carries the token for signed videos)                                       |
+| `storyboardUrl`       | `string \| null`                                                    | Storyboard WebVTT URL for scrub previews (carries the token for signed videos)                      |
+| `createdAt`           | `string (date-time)`                                                |                                                                                                     |
+| `chapters`            | `array<object>`                                                     |                                                                                                     |
+| `chapters[].start`    | `number`                                                            |                                                                                                     |
+| `chapters[].title`    | `string`                                                            |                                                                                                     |
+| `captions`            | `array<object>`                                                     |                                                                                                     |
+| `captions[].language` | `string`                                                            |                                                                                                     |
+| `captions[].label`    | `string`                                                            |                                                                                                     |
+| `captions[].url`      | `string`                                                            |                                                                                                     |
+| `live`                | `boolean`                                                           | True for a live stream                                                                              |
+| `liveStatus`          | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |                                                                                                     |
+| `lastSessionEndedAt`  | `string (date-time) \| null`                                        | When the stream's most recent session ended; null if never, while a session is open, or for a video |
+| `recordingPlaybackId` | `string \| null`                                                    | Playback ID of the most recent ended session's recording, once it is ready                          |
 
 ### Errors
 
@@ -120,7 +124,7 @@ curl -X POST "$VIDCASTX_URL/api/v1/playback/pb_abc123/views" \
 
 `GET` `/api/v1/playback/{playbackId}/master.m3u8`
 
-Variant playlists point back at this API; signed videos need `?token=`.
+Variant playlists point back at this API; signed videos and streams need `?token=`. For a live stream it is proxied from the live worker and cached for a second; 404 while the stream is not live, 503 (with `Retry-After`) while its worker is briefly unavailable.
 
 **Authentication.** None. Videos with a `signed` playback policy need a `token` query parameter (see [Create a playback token](/docs/api-reference/videos#create-a-playback-token)).
 
@@ -147,6 +151,7 @@ Errors are JSON, `{ "error": "message" }`.
 - `401` Unauthorized
 - `403` Forbidden
 - `404` Not found
+- `503` Error
 
 ### Example
 
@@ -349,11 +354,51 @@ curl "$VIDCASTX_URL/api/v1/playback/pb_abc123/captions/<file>" \
   -L
 ```
 
+## Get a live segment
+
+`GET` `/api/v1/playback/{playbackId}/segments/{access}/{version}/{file}`
+
+A live stream's rendition playlists point here: the segment is streamed from the live worker that runs the stream. Segment names carry the session, so public segments are cached for a year (`immutable`). Signed streams need `?token=`.
+
+**Authentication.** None. Videos with a `signed` playback policy need a `token` query parameter (see [Create a playback token](/docs/api-reference/videos#create-a-playback-token)).
+
+### Path parameters
+
+| Name         | Type     | Required | Description                 |
+| ------------ | -------- | -------- | --------------------------- |
+| `playbackId` | `string` | yes      | pattern `^pb_[A-Za-z0-9]+$` |
+| `access`     | `string` | yes      |                             |
+| `version`    | `string` | yes      |                             |
+| `file`       | `string` | yes      |                             |
+
+### Query parameters
+
+| Name    | Type     | Required |
+| ------- | -------- | -------- |
+| `token` | `string` | no       |
+
+### Response 200
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `401` Unauthorized: Signed stream and no token
+- `403` Forbidden: Invalid or expired token
+- `404` Not found: Unknown stream, not live, another session's segment or not a segment file
+- `503` Error: The live worker is unavailable for a moment; retry
+
+### Example
+
+```bash
+curl "$VIDCASTX_URL/api/v1/playback/pb_abc123/segments/<access>/<version>/<file>"
+```
+
 ## Get a rendition playlist
 
 `GET` `/api/v1/playback/{playbackId}/{rendition}`
 
-A variant playlist whose segment URLs are presigned for two hours.
+A variant playlist whose segment URLs are presigned for two hours. For a live stream: the worker's sliding window, cached for a second, with segments served through this API.
 
 **Authentication.** None. Videos with a `signed` playback policy need a `token` query parameter (see [Create a playback token](/docs/api-reference/videos#create-a-playback-token)).
 
@@ -381,6 +426,7 @@ Errors are JSON, `{ "error": "message" }`.
 - `401` Unauthorized
 - `403` Forbidden
 - `404` Not found
+- `503` Error
 
 ### Example
 
