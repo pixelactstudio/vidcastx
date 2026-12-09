@@ -47,11 +47,12 @@ export interface VideoIngestJobData {
 }
 
 /**
- * Turn one live session into HLS: the live worker pulls the stream from
- * MediaMTX and runs FFmpeg until the session ends. The API enqueues it when the
- * stream goes online, once per connection of the session: the job ID is
- * `liveJobId(sessionId, connection)`, so a reconnect within the window starts a
- * new job even while the previous connection's job is still finishing.
+ * Turn one live session's input into HLS (the live worker): the worker pulls
+ * the stream from MediaMTX and runs FFmpeg until the session ends. The API
+ * enqueues it when MediaMTX reports the stream online, once per connection of
+ * the session: the job ID is `liveJobId(sessionId, connection)`, so a
+ * reconnect within the window starts a new job even while the previous
+ * connection's job is still finishing.
  */
 export interface LiveJobData {
   streamId: string;
