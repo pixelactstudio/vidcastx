@@ -30,7 +30,7 @@ export const LiveStreamResponse = t.Composite([
     playbackUrl: t.String(),
     ingest: t.Object(
       {
-        rtmpUrl: t.String({ description: "RTMP server: OBS's \"Server\" field." }),
+        rtmpUrl: t.String({ description: 'RTMP server: OBS\'s "Server" field.' }),
         rtmpsUrl: t.Nullable(t.String({ description: "RTMPS server; null when the install has no certificate." })),
         srtUrl: t.String({ description: "SRT server." }),
       },
@@ -48,7 +48,7 @@ export const LiveStreamWithKeyResponse = t.Composite([
     }),
     publish: t.Object(
       {
-        obsStreamKey: t.String({ description: "OBS's \"Stream Key\" field, with `ingest.rtmpUrl` as the server." }),
+        obsStreamKey: t.String({ description: 'OBS\'s "Stream Key" field, with `ingest.rtmpUrl` as the server.' }),
         rtmpPublishUrl: t.String({ description: "Full RTMP URL for FFmpeg and other tools." }),
         rtmpsPublishUrl: t.Nullable(t.String({ description: "Full RTMPS URL; null without a certificate." })),
         srtPublishUrl: t.String({ description: "Full SRT URL (stream ID included)." }),

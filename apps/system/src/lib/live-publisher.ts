@@ -85,7 +85,16 @@ export class LivePublisher {
   /** Starts publishing to `url` (for up to `seconds`) and returns at once. */
   static async start(url: string, protocol: IngestProtocol, seconds = 300): Promise<LivePublisher> {
     const name = `vidcastx-live-publisher-${randomUUID().slice(0, 8)}`;
-    await docker(["run", "--detach", "--name", name, "--network", "host", FFMPEG_IMAGE, ...ffmpegArgs(url, protocol, seconds)]);
+    await docker([
+      "run",
+      "--detach",
+      "--name",
+      name,
+      "--network",
+      "host",
+      FFMPEG_IMAGE,
+      ...ffmpegArgs(url, protocol, seconds),
+    ]);
     return new LivePublisher(name);
   }
 

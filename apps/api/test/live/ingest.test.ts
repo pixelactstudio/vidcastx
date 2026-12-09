@@ -46,7 +46,9 @@ describe("publish settings", () => {
 
   it("join OBS's server and stream key into the RTMP URL FFmpeg uses", () => {
     const obsUrl = `${ingestEndpoints(SERVERS).rtmpUrl}/${settings.obsStreamKey}`;
-    expect(settings.rtmpPublishUrl).toBe(`rtmp://live.example.com:1935/live/ls_V1StGXR8Z5jdHi6BmyT2a?pass=${STREAM_KEY}`);
+    expect(settings.rtmpPublishUrl).toBe(
+      `rtmp://live.example.com:1935/live/ls_V1StGXR8Z5jdHi6BmyT2a?pass=${STREAM_KEY}`,
+    );
     expect(obsUrl).toBe(settings.rtmpPublishUrl);
     expect(new URL(settings.rtmpPublishUrl).pathname).toBe("/live/ls_V1StGXR8Z5jdHi6BmyT2a");
   });

@@ -16,7 +16,13 @@ import { createOrganization, createSession } from "./helpers/auth";
 
 const { storage } = useTestApp();
 
-const LOCKS = ["dispatcher:lock", "trash-purge:lock", "stale-reaper:lock", "live-reconciler:lock", "upload-timeout:lock"];
+const LOCKS = [
+  "dispatcher:lock",
+  "trash-purge:lock",
+  "stale-reaper:lock",
+  "live-reconciler:lock",
+  "upload-timeout:lock",
+];
 const HOUR = 60 * 60 * 1000;
 
 const jobs = dispatcherCronPlugin.store.cron;

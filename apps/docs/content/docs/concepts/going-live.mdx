@@ -8,17 +8,17 @@ Create a [live stream](/docs/concepts/live-streams) first. The create response (
 ```json
 {
   "id": "ls_V1StGXR8Z5jdHi6BmyT2a",
-  "streamKey": "ls_V1StGXR8Z5jdHi6BmyT2a_Q7xWm2Lp9RtYc4Vn8Bk3Hs6Jd1Fg5Za0",
+  "streamKey": "ls_V1StGXR8Z5jdHi6BmyT2a_<secret>",
   "ingest": {
     "rtmpUrl": "rtmp://live.example.com:1935/live",
     "rtmpsUrl": null,
     "srtUrl": "srt://live.example.com:8890"
   },
   "publish": {
-    "obsStreamKey": "ls_V1StGXR8Z5jdHi6BmyT2a?pass=ls_V1StGXR8Z5jdHi6BmyT2a_Q7xWm2Lp9RtYc4Vn8Bk3Hs6Jd1Fg5Za0",
-    "rtmpPublishUrl": "rtmp://live.example.com:1935/live/ls_V1StGXR8Z5jdHi6BmyT2a?pass=ls_V1StGXR8Z5jdHi6BmyT2a_Q7xWm2Lp9RtYc4Vn8Bk3Hs6Jd1Fg5Za0",
+    "obsStreamKey": "ls_V1StGXR8Z5jdHi6BmyT2a?pass=ls_V1StGXR8Z5jdHi6BmyT2a_<secret>",
+    "rtmpPublishUrl": "rtmp://live.example.com:1935/live/ls_V1StGXR8Z5jdHi6BmyT2a?pass=ls_V1StGXR8Z5jdHi6BmyT2a_<secret>",
     "rtmpsPublishUrl": null,
-    "srtPublishUrl": "srt://live.example.com:8890?streamid=publish:live/ls_V1StGXR8Z5jdHi6BmyT2a::ls_V1StGXR8Z5jdHi6BmyT2a_Q7xWm2Lp9RtYc4Vn8Bk3Hs6Jd1Fg5Za0"
+    "srtPublishUrl": "srt://live.example.com:8890?streamid=publish:live/ls_V1StGXR8Z5jdHi6BmyT2a::ls_V1StGXR8Z5jdHi6BmyT2a_<secret>"
   }
 }
 ```
@@ -32,14 +32,14 @@ The stream publishes to `live/<stream id>`, and the whole stream key is the conn
 3. **Stream Key:** `publish.obsStreamKey`, that is `<stream id>?pass=<stream key>`.
 4. **Settings → Output**, Output Mode **Advanced**, Streaming tab:
 
-   | Setting           | Value                                                                  |
-   | ----------------- | ---------------------------------------------------------------------- |
-   | Video encoder     | x264, or your GPU's H.264 encoder (NVENC H.264, QuickSync H.264, ...)  |
-   | Rate control      | CBR                                                                    |
-   | Bitrate           | 6000 kbps for 1080p30, 4500 kbps for 720p60, 3000 kbps for 720p30      |
-   | Keyframe interval | 2 s                                                                    |
-   | Profile           | high (main for older players)                                          |
-   | Audio             | AAC, 160 kbps, 48 kHz                                                  |
+   | Setting           | Value                                                                 |
+   | ----------------- | --------------------------------------------------------------------- |
+   | Video encoder     | x264, or your GPU's H.264 encoder (NVENC H.264, QuickSync H.264, ...) |
+   | Rate control      | CBR                                                                   |
+   | Bitrate           | 6000 kbps for 1080p30, 4500 kbps for 720p60, 3000 kbps for 720p30     |
+   | Keyframe interval | 2 s                                                                   |
+   | Profile           | high (main for older players)                                         |
+   | Audio             | AAC, 160 kbps, 48 kHz                                                 |
 
 5. **Start Streaming.** The stream turns `connected` (webhook `live_stream.connected`), then `active` once viewers can watch.
 
@@ -71,13 +71,13 @@ ffmpeg -re -i input.mp4 \
 
 ## When the encoder is refused
 
-| Cause                                    | What to do                                                                                      |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Wrong or old stream key                  | Copy the key again, or [reset it](/docs/concepts/live-streams#stream-keys) and use the new one. |
-| The stream is `disabled`                 | `POST /api/v1/live-streams/{id}/enable`.                                                        |
-| Another encoder is already live on it    | Stop the other encoder. One stream takes one encoder at a time.                                 |
-| Too many refused attempts                | Wait a minute: ten refusals a minute from one address are blocked.                              |
-| Live streaming is off on the server      | The server's owner turns it on: see [Live streaming](/docs/configuration/live).                 |
+| Cause                                 | What to do                                                                                      |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Wrong or old stream key               | Copy the key again, or [reset it](/docs/concepts/live-streams#stream-keys) and use the new one. |
+| The stream is `disabled`              | `POST /api/v1/live-streams/{id}/enable`.                                                        |
+| Another encoder is already live on it | Stop the other encoder. One stream takes one encoder at a time.                                 |
+| Too many refused attempts             | Wait a minute: ten refusals a minute from one address are blocked.                              |
+| Live streaming is off on the server   | The server's owner turns it on: see [Live streaming](/docs/configuration/live).                 |
 
 ## Drops and reconnects
 
