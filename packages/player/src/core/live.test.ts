@@ -21,6 +21,7 @@ const neverLive: LiveMetadata = {
   playbackUrl: null,
   lastSessionEndedAt: null,
   recordingPlaybackId: null,
+  recordingToken: null,
 };
 
 describe("liveView", () => {
@@ -53,11 +54,26 @@ describe("liveView", () => {
 
   it("shows the ended screen once a session ended and the stream is idle again", () => {
     const ended = { ...neverLive, lastSessionEndedAt: "2026-12-09T10:00:00.000Z" };
-    expect(liveView(ended)).toEqual({ kind: "ended", recordingPlaybackId: null });
+    expect(liveView(ended)).toEqual({ kind: "ended", recording: null });
     expect(liveView({ ...ended, recordingPlaybackId: "pb_rec1" })).toEqual({
       kind: "ended",
-      recordingPlaybackId: "pb_rec1",
+      recording: { playbackId: "pb_rec1", token: null },
     });
+  });
+
+  it("hands over the signed recording's own token, not the stream's", () => {
+    const ended = {
+      ...neverLive,
+      lastSessionEndedAt: "2026-12-09T10:00:00.000Z",
+      recordingPlaybackId: "pb_rec1",
+      recordingToken: "rec.jwt",
+    };
+    expect(liveView(ended)).toEqual({ kind: "ended", recording: { playbackId: "pb_rec1", token: "rec.jwt" } });
+  });
+
+  it("ignores a recording token without a recording", () => {
+    const ended = { ...neverLive, lastSessionEndedAt: "2026-12-09T10:00:00.000Z", recordingToken: "rec.jwt" };
+    expect(liveView(ended)).toEqual({ kind: "ended", recording: null });
   });
 
   it("waits again, not ended, when the next session's encoder connects", () => {
@@ -103,7 +119,7 @@ describe("livePollDelay", () => {
     [{ kind: "waiting" }, 5000],
     [{ kind: "reconnecting", playbackUrl: MASTER }, 3000],
     [{ kind: "live", playbackUrl: MASTER }, 10_000],
-    [{ kind: "ended", recordingPlaybackId: null }, 10_000],
+    [{ kind: "ended", recording: null }, 10_000],
     [{ kind: "disabled" }, 30_000],
   ];
 
@@ -112,7 +128,7 @@ describe("livePollDelay", () => {
   });
 
   it("stops polling once the recording is there to switch to", () => {
-    expect(livePollDelay({ kind: "ended", recordingPlaybackId: "pb_rec1" })).toBeNull();
+    expect(livePollDelay({ kind: "ended", recording: { playbackId: "pb_rec1", token: null } })).toBeNull();
   });
 });
 

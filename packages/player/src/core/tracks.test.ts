@@ -23,6 +23,7 @@ const metadata: PlaybackMetadata = {
   dvrWindowSeconds: 0,
   lastSessionEndedAt: null,
   recordingPlaybackId: null,
+  recordingToken: null,
 };
 
 describe("chapterCues", () => {

@@ -50,6 +50,7 @@ describe("parsePlaybackMetadata", () => {
       dvrWindowSeconds: 0,
       lastSessionEndedAt: null,
       recordingPlaybackId: null,
+      recordingToken: null,
     });
   });
 
@@ -79,6 +80,7 @@ describe("parsePlaybackMetadata", () => {
       dvrWindowSeconds: 0,
       lastSessionEndedAt: null,
       recordingPlaybackId: null,
+      recordingToken: null,
     });
   });
 
@@ -126,6 +128,7 @@ const liveResponse = {
   dvrWindowSeconds: 0,
   lastSessionEndedAt: null,
   recordingPlaybackId: null,
+  recordingToken: null,
 };
 
 describe("parsePlaybackMetadata for live streams", () => {
@@ -136,6 +139,7 @@ describe("parsePlaybackMetadata for live streams", () => {
       liveStatus: "active",
       lastSessionEndedAt: null,
       recordingPlaybackId: null,
+      recordingToken: null,
       duration: null,
       playbackUrl: liveResponse.playbackUrl,
     });
@@ -166,6 +170,36 @@ describe("parsePlaybackMetadata for live streams", () => {
     expect(parsePlaybackMetadata({ ...liveResponse, dvrWindowSeconds: -5 }).dvrWindowSeconds).toBe(0);
   });
 
+  it("reads the signed recording's token", () => {
+    const metadata = parsePlaybackMetadata({
+      ...liveResponse,
+      liveStatus: "idle",
+      playbackUrl: null,
+      lastSessionEndedAt: "2026-12-09T10:00:00.000Z",
+      recordingPlaybackId: "pb_rec1",
+      recordingToken: "rec.jwt",
+    });
+    expect(metadata).toMatchObject({ recordingPlaybackId: "pb_rec1", recordingToken: "rec.jwt" });
+  });
+
+  it("reads a public recording (no token) and drops a token without a usable recording", () => {
+    const ended = {
+      ...liveResponse,
+      liveStatus: "idle",
+      playbackUrl: null,
+      lastSessionEndedAt: "2026-12-09T10:00:00.000Z",
+    };
+    expect(
+      parsePlaybackMetadata({ ...ended, recordingPlaybackId: "pb_rec1", recordingToken: null }).recordingToken,
+    ).toBeNull();
+    expect(
+      parsePlaybackMetadata({ ...ended, recordingPlaybackId: null, recordingToken: "rec.jwt" }).recordingToken,
+    ).toBeNull();
+    expect(
+      parsePlaybackMetadata({ ...ended, recordingPlaybackId: "vid_x", recordingToken: "rec.jwt" }).recordingToken,
+    ).toBeNull();
+  });
+
   it("drops an unknown status and a recording ID that is not a playback ID", () => {
     const metadata = parsePlaybackMetadata({ ...liveResponse, liveStatus: "paused", recordingPlaybackId: "vid_x" });
     expect(metadata.liveStatus).toBeNull();
@@ -180,6 +214,7 @@ describe("parsePlaybackMetadata for live streams", () => {
         dvrWindowSeconds: 0,
         lastSessionEndedAt: null,
         recordingPlaybackId: null,
+        recordingToken: null,
       });
     }
   });

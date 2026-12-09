@@ -7,7 +7,7 @@ import type { LiveVideoPlayerElement } from "@videojs/html/live-video";
 import type { HlsJsVideoElement } from "@videojs/html/media/hlsjs-video";
 import type { VideoPlayerElement } from "@videojs/html/video";
 
-import type { LiveView } from "../core/live";
+import type { LiveRecording, LiveView } from "../core/live";
 import type { PlaybackFailure, PlaybackMetadata } from "../core/metadata";
 import type { PlaybackEndpoints } from "../core/playback-api";
 import type { ChapterCue } from "../core/tracks";
@@ -581,8 +581,8 @@ export class VidcastxPlayerElement extends HTMLElement {
       }
       case "ended": {
         this.#stopLiveMedia();
-        if (view.recordingPlaybackId) {
-          this.#switchToRecording(view.recordingPlaybackId).catch((error: unknown) => {
+        if (view.recording) {
+          this.#switchToRecording(view.recording).catch((error: unknown) => {
             console.error("vidcastx-player: could not switch to the recording", error);
           });
         }
@@ -701,16 +701,16 @@ export class VidcastxPlayerElement extends HTMLElement {
   }
 
   /** The ended stream's recording is ready: play it as a video. The stream's screen stays if it cannot load. */
-  async #switchToRecording(recordingPlaybackId: string): Promise<void> {
+  async #switchToRecording(recording: LiveRecording): Promise<void> {
     const loading = this.#loading;
     const { apiUrl } = this;
     if (!loading || !apiUrl) return;
-    const endpoints = playbackEndpoints(apiUrl, recordingPlaybackId, this.token);
+    // A signed recording has its own token (the API hands it to holders of a valid stream token).
+    const endpoints = playbackEndpoints(apiUrl, recording.playbackId, recording.token);
     const result = await this.#requestMetadata(endpoints.metadata, loading.signal);
     if (result.kind === "aborted" || loading.signal.aborted || this.#loading !== loading) return;
     if (result.kind === "failed" || result.metadata.live || !result.metadata.playbackUrl) {
-      // A signed stream's token may not open its recording; the viewer keeps the ended screen.
-      console.warn(`vidcastx-player: the recording ${recordingPlaybackId} could not be loaded`, result);
+      console.warn(`vidcastx-player: the recording ${recording.playbackId} could not be loaded`, result);
       return;
     }
     this.#clearLiveTimer();
