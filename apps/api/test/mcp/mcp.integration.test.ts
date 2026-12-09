@@ -1,0 +1,517 @@
+/**
+ * The MCP server at /mcp, driven the way an agent drives it: the official MCP
+ * client over Streamable HTTP, against the in-process app.
+ */
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import type { VideoIngestJobData } from "@vidcastx/queue/types";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
+import { app } from "@server/app";
+import { setIngestEnqueuer } from "@server/ingest/enqueue";
+import { mcpRateLimiter } from "@server/modules/mcp/rate-limit";
+import { MCP_TOOLS } from "@server/modules/mcp/tools";
+import { verifyPlaybackToken } from "@server/modules/v1/playback/token";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { z } from "zod";
+
+import { eq } from "@vidcastx/database";
+import { db } from "@vidcastx/database/client";
+import { transcripts, videoChapters, videoSummaries } from "@vidcastx/database/schema/transcript-schema";
+import { videos } from "@vidcastx/database/schema/video-schema";
+import { insertAsset, insertVideo } from "@vidcastx/testing/fixtures";
+
+import { api, useTestApp } from "../helpers/app";
+import { createSession } from "../helpers/auth";
+
+useTestApp();
+
+const MCP_URL = "http://localhost:4001/mcp";
+
+/** Fields of the video row that must never reach a client. */
+const INTERNAL_FIELDS = ["orgId", "uploaderId", "errorReason", "masterAccessUrl", "metadata"];
+
+const VideoShape = z.object({
+  id: z.string(),
+  title: z.string(),
+  description: z.string().nullable(),
+  status: z.string(),
+  visibility: z.string(),
+  playbackId: z.string(),
+});
+
+const ingestJobs: VideoIngestJobData[] = [];
+const openClients: Client[] = [];
+
+beforeEach(() => {
+  mcpRateLimiter.clear();
+  ingestJobs.length = 0;
+  setIngestEnqueuer((job) => {
+    ingestJobs.push(job);
+    return Promise.resolve();
+  });
+});
+
+afterEach(async () => {
+  await Promise.all(openClients.splice(0).map((client) => client.close()));
+});
+
+function routeToApp(url: string | URL, init?: RequestInit): Promise<Response> {
+  return app.handle(new Request(url.toString(), init));
+}
+
+/** An MCP client connected to /mcp with these request headers. */
+async function connect(headers: Record<string, string>): Promise<Client> {
+  const client = new Client({ name: "vidcastx-tests", version: "1.0.0" });
+  const transport = new StreamableHTTPClientTransport(new URL(MCP_URL), {
+    fetch: routeToApp,
+    requestInit: { headers },
+  });
+  await client.connect(transport);
+  openClients.push(client);
+  return client;
+}
+
+async function createApiKey(cookieHeaders: { cookie: string }): Promise<string> {
+  const { data, status } = await api.v1["api-keys"].post({ name: "MCP" }, { headers: cookieHeaders });
+  if (status !== 200 || !data) throw new Error(`could not create API key (status ${String(status)})`);
+  return data.secret;
+}
+
+/** An organization owner, their API key, and an MCP client authenticated with it. */
+async function tenant() {
+  const owner = await createSession();
+  const key = await createApiKey(owner.headers);
+  const client = await connect({ authorization: `Bearer ${key}` });
+  return { owner, orgId: owner.orgId, key, client };
+}
+
+async function call(client: Client, name: string, args: Record<string, unknown>): Promise<CallToolResult> {
+  return CallToolResultSchema.parse(await client.callTool({ name, arguments: args }));
+}
+
+/** The structured result of a call that must succeed. */
+async function callOk(client: Client, name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const result = await call(client, name, args);
+  expect(result.isError ?? false, JSON.stringify(result.content)).toBe(false);
+  if (!result.structuredContent) throw new Error(`${name} returned no structured content`);
+  return result.structuredContent;
+}
+
+/** The text of a call that must fail as a tool error. */
+async function callError(client: Client, name: string, args: Record<string, unknown>): Promise<string> {
+  const result = await call(client, name, args);
+  expect(result.isError).toBe(true);
+  return result.content.map((part) => (part.type === "text" ? part.text : "")).join("\n");
+}
+
+async function insertReadyVideo(orgId: string, overrides?: Partial<typeof videos.$inferInsert>) {
+  const video = await insertVideo(orgId, { status: "ready", duration: 120, ...overrides });
+  await insertAsset(video.id, "hls_playlist", `processed/${orgId}/${video.id}/master.m3u8`);
+  await insertAsset(video.id, "thumbnail", `thumbnails/${orgId}/${video.id}.jpg`);
+  return video;
+}
+
+const SEGMENTS = [
+  { start: 0, end: 4, text: "Welcome to the tour." },
+  { start: 4, end: 9, text: "Here are the orange penguins." },
+  { start: 9, end: 12, text: "Goodbye for now." },
+];
+
+async function insertTranscript(videoId: string) {
+  await db.insert(transcripts).values({
+    videoId,
+    language: "en",
+    status: "completed",
+    content: SEGMENTS.map((segment) => segment.text).join(" "),
+    segments: SEGMENTS,
+  });
+}
+
+function expectNoInternalFields(value: unknown, orgId: string) {
+  const json = JSON.stringify(value);
+  for (const field of INTERNAL_FIELDS) expect(json).not.toContain(`"${field}"`);
+  expect(json).not.toContain(`raw/${orgId}`);
+}
+
+function rawPost(headers: Record<string, string>, body: unknown): Promise<Response> {
+  return app.handle(
+    new Request(MCP_URL, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...headers },
+      body: JSON.stringify(body),
+    }),
+  );
+}
+
+const INITIALIZE = {
+  jsonrpc: "2.0",
+  id: 1,
+  method: "initialize",
+  params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "raw", version: "1.0.0" } },
+};
+
+describe("MCP server: connecting", () => {
+  it("introduces itself and lists every tool, none destructive", async () => {
+    const { client } = await tenant();
+
+    expect(client.getServerVersion()?.name).toBe("vidcastx");
+    const { tools } = await client.listTools();
+    expect(tools.map((tool) => tool.name).toSorted()).toEqual(
+      [
+        "create_video_from_url",
+        "get_insights",
+        "get_transcript",
+        "get_video",
+        "get_watch_link",
+        "list_videos",
+        "search_videos",
+        "update_video",
+      ].toSorted(),
+    );
+    for (const tool of tools) {
+      expect(tool.annotations?.destructiveHint).toBe(false);
+      expect(tool.inputSchema.type).toBe("object");
+      expect(tool.name).not.toMatch(/delete|trash/);
+    }
+    expect(MCP_TOOLS).toHaveLength(tools.length);
+  });
+
+  it("refuses a request without credentials, with a Bearer challenge", async () => {
+    const response = await rawPost({}, INITIALIZE);
+    expect(response.status).toBe(401);
+    expect(response.headers.get("www-authenticate")).toContain("Bearer");
+    const body = z
+      .object({ jsonrpc: z.literal("2.0"), error: z.object({ code: z.number(), message: z.string() }) })
+      .parse(await response.json());
+    expect(body.error.code).toBe(-32_000);
+  });
+
+  it("refuses an unknown or revoked API key", async () => {
+    expect((await rawPost({ authorization: "Bearer vcx_live_not-a-real-key" }, INITIALIZE)).status).toBe(401);
+
+    const owner = await createSession();
+    const key = await createApiKey(owner.headers);
+    const { data } = await api.v1["api-keys"].get({ headers: owner.headers });
+    const id = data?.keys[0]?.id ?? "";
+    await api.v1["api-keys"]({ id }).delete(undefined, { headers: owner.headers });
+    expect((await rawPost({ authorization: `Bearer ${key}` }, INITIALIZE)).status).toBe(401);
+  });
+
+  it("does not connect an MCP client without credentials", async () => {
+    await expect(connect({})).rejects.toThrow();
+  });
+
+  it("refuses a browser page from an untrusted origin", async () => {
+    const owner = await createSession();
+    const response = await rawPost({ ...owner.headers, origin: "https://evil.example" }, INITIALIZE);
+    expect(response.status).toBe(403);
+  });
+
+  it("answers initialize for a trusted origin's session", async () => {
+    const owner = await createSession();
+    const response = await rawPost({ ...owner.headers, origin: "http://localhost:4000" }, INITIALIZE);
+    expect(response.status).toBe(200);
+    const body = z
+      .object({ result: z.object({ serverInfo: z.object({ name: z.string() }) }) })
+      .parse(await response.json());
+    expect(body.result.serverInfo.name).toBe("vidcastx");
+  });
+
+  it("offers no SSE stream and keeps no session", async () => {
+    const get = await app.handle(new Request(MCP_URL, { headers: { accept: "text/event-stream" } }));
+    expect(get.status).toBe(405);
+    expect(get.headers.get("allow")).toBe("POST");
+    expect((await app.handle(new Request(MCP_URL, { method: "DELETE" }))).status).toBe(405);
+  });
+
+  it("rate-limits a client that sends too many requests", async () => {
+    const statuses: number[] = [];
+    for (let attempt = 0; attempt < 121; attempt++) statuses.push((await rawPost({}, INITIALIZE)).status);
+
+    expect(statuses.slice(0, 120).every((status) => status === 401)).toBe(true);
+    expect(statuses[120]).toBe(429);
+  });
+
+  it("acts for a signed-in session's organization, whatever its role", async () => {
+    const owner = await createSession();
+    const member = await createSession({ role: "member", orgId: owner.orgId });
+    const video = await insertReadyVideo(owner.orgId, { title: "Team video" });
+    const client = await connect(member.headers);
+
+    const listed = await callOk(client, "list_videos", {});
+    expect(
+      z
+        .array(VideoShape)
+        .parse(listed.videos)
+        .map((v) => v.id),
+    ).toEqual([video.id]);
+  });
+});
+
+describe("MCP tools", () => {
+  it("search_videos finds the moment a phrase is spoken, only in the caller's organization", async () => {
+    const { client, orgId } = await tenant();
+    const video = await insertReadyVideo(orgId, { title: "Zoo tour" });
+    await insertTranscript(video.id);
+    const other = await createSession();
+    const foreign = await insertReadyVideo(other.orgId, { title: "Other zoo" });
+    await insertTranscript(foreign.id);
+
+    const found = await callOk(client, "search_videos", { query: "orange penguins" });
+
+    expect(found.mode).toBe("text");
+    expect(found.results).toEqual([
+      expect.objectContaining({
+        videoId: video.id,
+        title: "Zoo tour",
+        startSeconds: 4,
+        endSeconds: 9,
+        snippet: "Here are the orange penguins.",
+      }),
+    ]);
+  });
+
+  it("list_videos filters, pages with a cursor and leaves out the trash and internal fields", async () => {
+    const { client, orgId } = await tenant();
+    const oldest = await insertReadyVideo(orgId, { title: "First", createdAt: new Date("2026-01-01T00:00:00Z") });
+    const middle = await insertReadyVideo(orgId, { title: "Second", createdAt: new Date("2026-01-02T00:00:00Z") });
+    const draft = await insertVideo(orgId, { title: "Draft", createdAt: new Date("2026-01-03T00:00:00Z") });
+    await insertVideo(orgId, { title: "Trashed", deletedAt: new Date() });
+    const other = await createSession();
+    await insertReadyVideo(other.orgId, { title: "Not mine" });
+
+    const all = await callOk(client, "list_videos", {});
+    expect(all.total).toBe(3);
+    expect(
+      z
+        .array(VideoShape)
+        .parse(all.videos)
+        .map((v) => v.id),
+    ).toEqual([draft.id, middle.id, oldest.id]);
+    expectNoInternalFields(all, orgId);
+
+    const ready = await callOk(client, "list_videos", { status: "ready" });
+    expect(
+      z
+        .array(VideoShape)
+        .parse(ready.videos)
+        .map((v) => v.id),
+    ).toEqual([middle.id, oldest.id]);
+
+    const firstPage = await callOk(client, "list_videos", { limit: 2 });
+    expect(
+      z
+        .array(VideoShape)
+        .parse(firstPage.videos)
+        .map((v) => v.id),
+    ).toEqual([draft.id, middle.id]);
+    const cursor = z.string().parse(firstPage.nextCursor);
+    const secondPage = await callOk(client, "list_videos", { limit: 2, cursor });
+    expect(
+      z
+        .array(VideoShape)
+        .parse(secondPage.videos)
+        .map((v) => v.id),
+    ).toEqual([oldest.id]);
+    expect(secondPage.nextCursor).toBeNull();
+
+    const before = await callOk(client, "list_videos", { createdBefore: "2026-01-02T00:00:00Z" });
+    expect(
+      z
+        .array(VideoShape)
+        .parse(before.videos)
+        .map((v) => v.id),
+    ).toEqual([oldest.id]);
+
+    expect(await callError(client, "list_videos", { cursor: "not-a-cursor" })).toContain("Invalid cursor");
+  });
+
+  it("get_video returns the public shape and refuses another organization's video", async () => {
+    const { client, orgId } = await tenant();
+    const video = await insertReadyVideo(orgId, { title: "Mine", errorReason: "ffmpeg exited with /tmp/x" });
+    const other = await createSession();
+    const foreign = await insertReadyVideo(other.orgId, { title: "Theirs" });
+
+    const got = await callOk(client, "get_video", { videoId: video.id });
+    expect(VideoShape.parse(got)).toEqual(
+      expect.objectContaining({ id: video.id, title: "Mine", status: "ready", playbackId: video.playbackId }),
+    );
+    expect(got.playbackUrl).toBe(`http://localhost:4001/api/v1/playback/${video.playbackId}/master.m3u8`);
+    expectNoInternalFields(got, orgId);
+    expect(JSON.stringify(got)).not.toContain("ffmpeg");
+
+    expect(await callError(client, "get_video", { videoId: foreign.id })).toBe("Video not found");
+    expect(await callError(client, "get_video", { videoId: "not-an-id" })).toContain("Invalid arguments");
+  });
+
+  it("get_transcript returns the whole transcript or the segments of a stretch", async () => {
+    const { client, orgId } = await tenant();
+    const video = await insertReadyVideo(orgId);
+    await insertTranscript(video.id);
+    const silent = await insertReadyVideo(orgId);
+    const other = await createSession();
+    const foreign = await insertReadyVideo(other.orgId);
+    await insertTranscript(foreign.id);
+
+    const whole = await callOk(client, "get_transcript", { videoId: video.id });
+    expect(whole).toEqual({
+      videoId: video.id,
+      language: "en",
+      text: "Welcome to the tour. Here are the orange penguins. Goodbye for now.",
+      segments: SEGMENTS,
+    });
+
+    const stretch = await callOk(client, "get_transcript", { videoId: video.id, from: 5, to: 10 });
+    expect(stretch.text).toBe("Here are the orange penguins. Goodbye for now.");
+    expect(stretch.segments).toEqual(SEGMENTS.slice(1));
+
+    expect(await callError(client, "get_transcript", { videoId: video.id, from: 10, to: 5 })).toContain("after");
+    expect(await callError(client, "get_transcript", { videoId: silent.id })).toContain("no transcript");
+    expect(await callError(client, "get_transcript", { videoId: foreign.id })).toBe("Video not found");
+  });
+
+  it("get_insights returns the summary, topics and chapters", async () => {
+    const { client, orgId } = await tenant();
+    const video = await insertReadyVideo(orgId);
+    await insertTranscript(video.id);
+    await db.insert(videoSummaries).values({
+      videoId: video.id,
+      shortSummary: "A zoo tour.",
+      mediumSummary: "A short tour of the zoo, ending with the orange penguins.",
+      keyPoints: ["Penguins can be orange"],
+      topics: ["zoo", "penguins"],
+    });
+    await db.insert(videoChapters).values([
+      { videoId: video.id, timestamp: 0, endTimestamp: 4, title: "Welcome" },
+      { videoId: video.id, timestamp: 4, endTimestamp: null, title: "Orange penguins" },
+    ]);
+    const other = await createSession();
+    const foreign = await insertReadyVideo(other.orgId);
+
+    const insights = await callOk(client, "get_insights", { videoId: video.id });
+    expect(insights).toEqual({
+      videoId: video.id,
+      status: "disabled",
+      language: "en",
+      summary: {
+        short: "A zoo tour.",
+        text: "A short tour of the zoo, ending with the orange penguins.",
+        keyPoints: ["Penguins can be orange"],
+      },
+      topics: ["zoo", "penguins"],
+      chapters: [
+        { start: 0, end: 4, title: "Welcome" },
+        { start: 4, end: null, title: "Orange penguins" },
+      ],
+    });
+    expectNoInternalFields(insights, orgId);
+
+    expect(await callError(client, "get_insights", { videoId: foreign.id })).toBe("Video not found");
+  });
+
+  it("get_watch_link starts at the moment and unlocks a private video with a token", async () => {
+    const { client, orgId } = await tenant();
+    const open = await insertReadyVideo(orgId, { visibility: "public" });
+    const secret = await insertReadyVideo(orgId, { visibility: "private" });
+
+    const publicLink = await callOk(client, "get_watch_link", { videoId: open.id, atSeconds: 42.7 });
+    expect(publicLink).toEqual({
+      videoId: open.id,
+      url: `http://localhost:4000/v/${open.playbackId}?t=42`,
+      atSeconds: 42,
+      expiresAt: null,
+    });
+
+    const privateLink = await callOk(client, "get_watch_link", { videoId: secret.id, atSeconds: 90 });
+    const url = new URL(z.string().parse(privateLink.url));
+    expect(`${url.origin}${url.pathname}`).toBe(`http://localhost:4000/v/${secret.playbackId}`);
+    expect(url.searchParams.get("t")).toBe("90");
+    expect(await verifyPlaybackToken(url.searchParams.get("token") ?? "", secret.playbackId)).toBe(true);
+    const expiresAt = new Date(z.string().parse(privateLink.expiresAt)).getTime();
+    expect(expiresAt - Date.now()).toBeGreaterThan(23 * 60 * 60 * 1000);
+    expect(expiresAt - Date.now()).toBeLessThanOrEqual(24 * 60 * 60 * 1000);
+
+    const fromStart = await callOk(client, "get_watch_link", { videoId: open.id });
+    expect(fromStart.url).toBe(`http://localhost:4000/v/${open.playbackId}`);
+  });
+
+  it("get_watch_link refuses a video that cannot play, a moment past its end and another organization's video", async () => {
+    const { client, orgId } = await tenant();
+    const processing = await insertVideo(orgId, { status: "processing" });
+    const trashed = await insertReadyVideo(orgId, { deletedAt: new Date() });
+    const short = await insertReadyVideo(orgId, { duration: 30 });
+    const other = await createSession();
+    const foreign = await insertReadyVideo(other.orgId, { visibility: "private" });
+
+    expect(await callError(client, "get_watch_link", { videoId: processing.id })).toContain("not ready");
+    expect(await callError(client, "get_watch_link", { videoId: trashed.id })).toContain("trash");
+    expect(await callError(client, "get_watch_link", { videoId: short.id, atSeconds: 31 })).toContain("past the end");
+    expect(await callError(client, "get_watch_link", { videoId: foreign.id })).toBe("Video not found");
+  });
+
+  it("create_video_from_url creates a draft in the caller's organization and queues the fetch", async () => {
+    const { client, orgId } = await tenant();
+
+    const created = await callOk(client, "create_video_from_url", {
+      url: "https://media.example.com/talks/keynote.mp4",
+      title: "Keynote",
+    });
+    const video = VideoShape.parse(created);
+    expect(video).toEqual(expect.objectContaining({ title: "Keynote", status: "draft", visibility: "private" }));
+    expectNoInternalFields(created, orgId);
+
+    const [row] = await db.select({ orgId: videos.orgId }).from(videos).where(eq(videos.id, video.id));
+    expect(row?.orgId).toBe(orgId);
+    expect(ingestJobs).toEqual([{ videoId: video.id, orgId, url: "https://media.example.com/talks/keynote.mp4" }]);
+
+    const untitled = VideoShape.parse(
+      await callOk(client, "create_video_from_url", { url: "https://media.example.com/clips/intro.mov" }),
+    );
+    expect(untitled.title).toBe("intro.mov");
+  });
+
+  it("create_video_from_url refuses a URL that is not http(s)", async () => {
+    const { client } = await tenant();
+
+    expect(await callError(client, "create_video_from_url", { url: "ftp://media.example.com/a.mp4" })).toBe(
+      "url must use http or https",
+    );
+    expect(await callError(client, "create_video_from_url", { url: "not a url" })).toBe("url is not a valid URL");
+    expect(ingestJobs).toEqual([]);
+  });
+
+  it("update_video changes the title, description and visibility, only in the caller's organization", async () => {
+    const { client, orgId } = await tenant();
+    const video = await insertReadyVideo(orgId, { title: "Old", description: "Old text", visibility: "private" });
+    const other = await createSession();
+    const foreign = await insertReadyVideo(other.orgId, { title: "Theirs" });
+
+    const updated = await callOk(client, "update_video", {
+      videoId: video.id,
+      title: "New",
+      description: null,
+      visibility: "public",
+    });
+    expect(VideoShape.parse(updated)).toEqual(
+      expect.objectContaining({ id: video.id, title: "New", description: null, visibility: "public" }),
+    );
+    expect(updated.playbackPolicy).toBe("public");
+    expectNoInternalFields(updated, orgId);
+
+    const titleOnly = await callOk(client, "update_video", { videoId: video.id, title: "Newer" });
+    expect(VideoShape.parse(titleOnly)).toEqual(expect.objectContaining({ title: "Newer", visibility: "public" }));
+
+    expect(await callError(client, "update_video", { videoId: video.id })).toContain("at least one");
+    expect(await callError(client, "update_video", { videoId: foreign.id, title: "Hijacked" })).toBe("Video not found");
+    const [theirs] = await db.select({ title: videos.title }).from(videos).where(eq(videos.id, foreign.id));
+    expect(theirs?.title).toBe("Theirs");
+  });
+
+  it("reports an unknown tool as a protocol error", async () => {
+    const { client } = await tenant();
+    await expect(client.callTool({ name: "delete_video", arguments: { videoId: "vid_x" } })).rejects.toThrow(
+      /Unknown tool/,
+    );
+  });
+});
