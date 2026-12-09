@@ -75,6 +75,8 @@ const CachedLivePlayable = z.object({
   recordingPolicy: z.enum(PLAYBACK_POLICIES).nullable(),
   // Cached before live captions existed: read as off until the second-long entry expires.
   captionsLanguage: z.string().nullable().default(null),
+  webrtc: z.boolean(),
+  ingestServerId: z.string().nullable(),
 });
 
 function serialize(playable: VideoPlayable): string {

@@ -18,6 +18,8 @@ export interface LiveMetadata {
   recordingPlaybackId: string | null;
   /** The playback token of a signed recording (given to viewers holding a valid stream token); null for a public one. */
   recordingToken: string | null;
+  /** The WHEP endpoint, while the stream plays and offers WebRTC playback; null otherwise. */
+  webrtcUrl: string | null;
 }
 
 /** The recording an ended stream switches to: its playback ID and, when it is signed, its own token. */
@@ -29,7 +31,7 @@ export interface LiveRecording {
 /**
  * What the player shows for a live stream:
  *
- * - `live`: the stream plays.
+ * - `live`: the stream plays: over WebRTC when `webrtcUrl` is offered (HLS if that fails), else HLS.
  * - `reconnecting`: the encoder dropped (the stream is inside its reconnect window), or playback
  *   failed while the stream is on air; the player keeps trying.
  * - `waiting`: nothing is on air yet (idle, or the encoder connected and the first segments are not
@@ -38,7 +40,7 @@ export interface LiveRecording {
  * - `disabled`: the stream's owner turned it off.
  */
 export type LiveView =
-  | { kind: "live"; playbackUrl: string }
+  | { kind: "live"; playbackUrl: string; webrtcUrl: string | null }
   | { kind: "reconnecting"; playbackUrl: string | null }
   | { kind: "waiting" }
   | { kind: "ended"; recording: LiveRecording | null }
@@ -51,7 +53,7 @@ export function liveView(metadata: LiveMetadata): LiveView {
   const { liveStatus, playbackUrl } = metadata;
   if (liveStatus === "disabled") return { kind: "disabled" };
   if (liveStatus === "disconnected") return { kind: "reconnecting", playbackUrl };
-  if (liveStatus === "active" && playbackUrl) return { kind: "live", playbackUrl };
+  if (liveStatus === "active" && playbackUrl) return { kind: "live", playbackUrl, webrtcUrl: metadata.webrtcUrl };
   if (liveStatus === "idle" && metadata.lastSessionEndedAt) {
     const { recordingPlaybackId, recordingToken } = metadata;
     return {

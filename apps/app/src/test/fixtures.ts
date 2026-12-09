@@ -55,6 +55,7 @@ export function liveStream(overrides: Partial<LiveStream> = {}): LiveStream {
     recordingEnabled: true,
     liveCaptions: false,
     liveCaptionsLanguage: "en",
+    webrtcPlayback: false,
     externalId: null,
     passthrough: null,
     createdAt: new Date("2026-12-08T10:00:00Z"),

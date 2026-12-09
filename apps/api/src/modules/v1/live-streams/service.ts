@@ -29,6 +29,7 @@ export interface LiveStreamSettings {
   recordingEnabled: boolean;
   liveCaptions: boolean;
   liveCaptionsLanguage: string;
+  webrtcPlayback: boolean;
   externalId: string | null;
   passthrough: string | null;
 }
@@ -117,6 +118,7 @@ export const LiveStreamService = {
           recordingEnabled: data.recordingEnabled ?? true,
           liveCaptions: data.liveCaptions ?? false,
           liveCaptionsLanguage: data.liveCaptionsLanguage ?? "en",
+          webrtcPlayback: data.webrtcPlayback ?? false,
           externalId: data.externalId ?? null,
           passthrough: data.passthrough ?? null,
           streamKeyHash: hash,

@@ -64,11 +64,15 @@ function envFileContents(tag: string): string {
     LIVE_RTMP_PORT: String(env.SYSTEM_RTMP_PORT),
     LIVE_RTMPS_PORT: String(env.SYSTEM_RTMPS_PORT),
     LIVE_SRT_PORT: String(env.SYSTEM_SRT_PORT),
+    // WebRTC media on a port clear of a development MediaMTX; browsers on the runner reach the
+    // container's own address, which MediaMTX offers as a candidate.
+    LIVE_WEBRTC_UDP_PORT: String(env.SYSTEM_WEBRTC_PORT),
     LIVE_RTMP_URL: urls.rtmp,
     LIVE_SRT_URL: urls.srt,
     // The system overlay's second ingest server.
     SYSTEM_RTMP_B_PORT: String(env.SYSTEM_RTMP_B_PORT),
     SYSTEM_SRT_B_PORT: String(env.SYSTEM_SRT_B_PORT),
+    SYSTEM_WEBRTC_B_PORT: String(env.SYSTEM_WEBRTC_B_PORT),
     VIDCASTX_TAG: tag,
   };
   return `${Object.entries(values)

@@ -15,6 +15,7 @@ function server(id: string, down = false): IngestServer {
     srt: `srt://${id}.example.com:8890`,
     apiUrl: `http://${id}:9997`,
     rtsp: { host: id, port: 8554 },
+    webrtcUrl: null,
     down,
   };
 }
@@ -41,6 +42,7 @@ describe("LIVE_INGEST_SERVERS", () => {
           srtUrl: "srt://eu-2.example.com:8890",
           rtspPort: 18_554,
           apiPort: 19_997,
+          webrtcPort: 18_889,
           down: true,
         },
       ]),
@@ -54,6 +56,7 @@ describe("LIVE_INGEST_SERVERS", () => {
         srt: "srt://eu-1.example.com:8890",
         apiUrl: "http://10.0.0.11:9997",
         rtsp: { host: "10.0.0.11", port: 8554 },
+        webrtcUrl: null,
         down: false,
       },
       {
@@ -63,6 +66,7 @@ describe("LIVE_INGEST_SERVERS", () => {
         srt: "srt://eu-2.example.com:8890",
         apiUrl: "http://mediamtx-b:19997",
         rtsp: { host: "mediamtx-b", port: 18_554 },
+        webrtcUrl: "http://mediamtx-b:18889",
         down: true,
       },
     ]);
@@ -89,6 +93,7 @@ describe("LIVE_INGEST_SERVERS", () => {
         rtmp: "rtmp://live.example.com:1935",
         rtmps: null,
         srt: "srt://live.example.com:8890",
+        webrtcUrl: "http://mediamtx:8889/",
       }),
     ).toEqual({
       id: "default",
@@ -97,6 +102,7 @@ describe("LIVE_INGEST_SERVERS", () => {
       srt: "srt://live.example.com:8890",
       apiUrl: "http://mediamtx:9997",
       rtsp: null,
+      webrtcUrl: "http://mediamtx:8889",
       down: false,
     });
   });

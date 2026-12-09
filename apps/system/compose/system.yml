@@ -8,8 +8,8 @@
 #   known transcript and chapters and webhooks land somewhere the tests can read. A container on the
 #   stack's network: containers cannot reliably call back to the host (firewalls drop it).
 # - mailpit: catches every email the API sends (invitations), readable through its HTTP API.
-# - api: points SMTP and AI at them, allows webhook URLs on the private network and turns live on
-#   (`src/stack.ts` starts the `live` profile, MediaMTX, with this overlay).
+# - api: points SMTP and AI at them, allows webhook URLs on the private network and turns live and
+#   WebRTC playback on (`src/stack.ts` starts the `live` profile, MediaMTX, with this overlay).
 services:
   fakes:
     image: node:24.21.0-bookworm-slim
@@ -45,6 +45,8 @@ services:
       EMAIL_VERIFICATION_REQUIRED: "false"
       WEBHOOKS_ALLOW_PRIVATE_URLS: "true"
       LIVE_ENABLED: "true"
+      # WebRTC playback for streams that opt in (the browser suite plays over it).
+      MEDIAMTX_WEBRTC_URL: http://mediamtx:8889
       AI_STT_BASE_URL: http://fakes:8080/v1
       AI_STT_API_KEY: fake
       ANTHROPIC_API_KEY: fake

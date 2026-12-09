@@ -23,6 +23,7 @@ export const LiveStreamResponse = t.Composite([
     "recordingEnabled",
     "liveCaptions",
     "liveCaptionsLanguage",
+    "webrtcPlayback",
     "externalId",
     "passthrough",
     "createdAt",
@@ -119,6 +120,12 @@ export const CreateLiveStreamBody = t.Object({
   recordingEnabled: t.Optional(t.Boolean()),
   liveCaptions: t.Optional(LiveCaptions),
   liveCaptionsLanguage: t.Optional(LiveCaptionsLanguage),
+  webrtcPlayback: t.Optional(
+    t.Boolean({
+      description:
+        "Also offer sub-second playback over WebRTC (WHEP) while live, next to HLS. Not cached by a CDN and in the encoder's one quality, so it suits small audiences; needs WebRTC set up on the install. Default false.",
+    }),
+  ),
   externalId: t.Optional(t.Nullable(ExternalId)),
   passthrough: t.Optional(t.Nullable(Passthrough)),
 });

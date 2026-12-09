@@ -77,3 +77,26 @@ export function dvrBar(
 export function formatBehindLive(bar: Pick<DvrBar, "behind" | "atLive">): string {
   return bar.atLive ? "LIVE" : `-${formatTimestamp(bar.behind)}`;
 }
+
+/**
+ * The DVR bar while the stream plays over WebRTC, which has no past to seek in:
+ * the stream's whole DVR window, with the viewer at its live end. Picking a
+ * time on it moves playback to HLS (see `webrtcSeekBehind`). Null without DVR.
+ */
+export function webrtcDvrBar(dvrWindowSeconds: number): DvrBar | null {
+  return dvrBar(dvrWindowSeconds, { start: 0, end: dvrWindowSeconds }, dvrWindowSeconds);
+}
+
+/**
+ * How far behind live a time picked on the WebRTC bar (`webrtcDvrBar`) is, or
+ * 0 when it is still live (within `LIVE_TAIL_SECONDS`): the viewer stays on WebRTC.
+ */
+export function webrtcSeekBehind(dvrWindowSeconds: number, time: number): number {
+  const behind = Math.max(0, dvrWindowSeconds - time);
+  return behind <= LIVE_TAIL_SECONDS ? 0 : behind;
+}
+
+/** Where HLS resumes `behind` seconds behind live: that far before the window's end, held inside it. */
+export function hlsResumePosition(window: SeekWindow, behind: number): number {
+  return Math.min(window.end, Math.max(window.start, window.end - behind));
+}

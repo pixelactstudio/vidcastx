@@ -46,6 +46,8 @@ The master playlist gains a subtitles rendition, offered as soon as the session'
 
 The playback metadata's `captions` list stays empty for a live stream: the track is in the HLS stream itself.
 
+Live captions exist only in the HLS output. A viewer watching over [WebRTC](/docs/configuration/live#webrtc-playback) gets the picture and sound under a second behind, but no captions: WebRTC carries no subtitles, and the player's captions menu has no live track while it plays over it. On a stream with a [DVR window](/docs/concepts/live-streams#dvr), seeking back moves the player to HLS, captions included. Leave `webrtcPlayback` off on streams whose viewers rely on captions.
+
 Each WebVTT segment carries `X-TIMESTAMP-MAP`, tying its cues to the video's own timestamps, and each playlist entry carries the `EXT-X-PROGRAM-DATE-TIME` of the video it covers, so cues line up with the picture in every HLS player.
 
 ## Delay

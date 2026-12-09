@@ -1,5 +1,5 @@
 {
-  "id": "5902e483-8e58-4edd-bf5a-5ef360b431c8",
+  "id": "5cd798a5-a7d5-4a4a-86f4-d7e5d2463742",
   "prevId": "8a22ce3f-97c6-4fd2-88e8-69bd9d8d61fe",
   "version": "7",
   "dialect": "postgresql",
@@ -2918,19 +2918,12 @@
           "notNull": true,
           "default": true
         },
-        "live_captions": {
-          "name": "live_captions",
+        "webrtc_playback": {
+          "name": "webrtc_playback",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
           "default": false
-        },
-        "live_captions_language": {
-          "name": "live_captions_language",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'en'"
         },
         "external_id": {
           "name": "external_id",

@@ -25,7 +25,7 @@ export const liveSettings = {
   /**
    * The ingest servers streams are placed on (`placement.ts`), in order of
    * preference: `LIVE_INGEST_SERVERS`, or the one `default` server built from
-   * `MEDIAMTX_API_URL` and the `LIVE_*_URL` addresses.
+   * `MEDIAMTX_API_URL`, `MEDIAMTX_WEBRTC_URL` and the `LIVE_*_URL` addresses.
    */
   ingestServers: env.LIVE_INGEST_SERVERS ?? [
     defaultIngestServer({
@@ -33,6 +33,7 @@ export const liveSettings = {
       rtmp: env.LIVE_RTMP_URL ?? `rtmp://${apiHost}:1935`,
       rtmps: env.LIVE_RTMPS_URL ?? null,
       srt: env.LIVE_SRT_URL ?? `srt://${apiHost}:8890`,
+      webrtcUrl: env.MEDIAMTX_WEBRTC_URL ?? null,
     }),
   ],
   /** Encrypts simulcast targets' stream keys at rest (`SIMULCAST_ENCRYPTION_KEY`); null: simulcast is unavailable. */

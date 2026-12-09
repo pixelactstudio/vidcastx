@@ -4,15 +4,16 @@
 #
 # - the `mediamtx` and `live-worker` of the live profile become ingest server `a` and a first worker;
 # - `mediamtx-b` and `live-worker-b` add server `b` and a second worker;
-# - the API places streams on both (LIVE_INGEST_SERVERS);
+# - the API places streams on both (LIVE_INGEST_SERVERS), and sends each stream's WebRTC viewers to its
+#   own server's WHEP listener (`webrtcPort`), so either server must offer WebRTC;
 # - each MediaMTX records to a volume it shares with its own worker, which saves that server's
 #   recordings only (LIVE_INGEST_SERVER_ID), as on two machines.
 services:
   api:
     environment:
       LIVE_INGEST_SERVERS: >-
-        [{"id":"a","internalHost":"mediamtx","rtmpUrl":"rtmp://localhost:${LIVE_RTMP_PORT}","srtUrl":"srt://localhost:${LIVE_SRT_PORT}"},
-        {"id":"b","internalHost":"mediamtx-b","rtmpUrl":"rtmp://localhost:${SYSTEM_RTMP_B_PORT}","srtUrl":"srt://localhost:${SYSTEM_SRT_B_PORT}"}]
+        [{"id":"a","internalHost":"mediamtx","webrtcPort":8889,"rtmpUrl":"rtmp://localhost:${LIVE_RTMP_PORT}","srtUrl":"srt://localhost:${LIVE_SRT_PORT}"},
+        {"id":"b","internalHost":"mediamtx-b","webrtcPort":8889,"rtmpUrl":"rtmp://localhost:${SYSTEM_RTMP_B_PORT}","srtUrl":"srt://localhost:${SYSTEM_SRT_B_PORT}"}]
 
   mediamtx:
     environment:
@@ -32,12 +33,16 @@ services:
       VIDCASTX_API_URL: http://api:4001
       VIDCASTX_INGEST_SERVER: b
       MTX_AUTHHTTPADDRESS: http://api:4001/api/internal/live/auth?server=b
+      # WebRTC playback, as on server `a`: the relay's secret and this server's own media port.
+      LIVE_READ_SECRET: ${LIVE_READ_SECRET}
+      MTX_WEBRTCLOCALUDPADDRESS: :${SYSTEM_WEBRTC_B_PORT}
     volumes:
       - ./mediamtx.yml:/mediamtx.yml:ro
       - live_recordings_b:/recordings
     ports:
       - "${SYSTEM_RTMP_B_PORT}:1935"
       - "${SYSTEM_SRT_B_PORT}:8890/udp"
+      - "${SYSTEM_WEBRTC_B_PORT}:${SYSTEM_WEBRTC_B_PORT}/udp"
     depends_on:
       api:
         condition: service_healthy

@@ -31,6 +31,7 @@ export function presentLiveStream(stream: LiveStream) {
     recordingEnabled: stream.recordingEnabled,
     liveCaptions: stream.liveCaptions,
     liveCaptionsLanguage: stream.liveCaptionsLanguage,
+    webrtcPlayback: stream.webrtcPlayback,
     externalId: stream.externalId,
     passthrough: stream.passthrough,
     createdAt: stream.createdAt,

@@ -37,6 +37,11 @@ export interface IngestServer {
    * for the implicit `default` server: the worker uses its own `MEDIAMTX_HOST`.
    */
   rtsp: { host: string; port: number } | null;
+  /**
+   * MediaMTX's WHEP address (internal network, no trailing slash), which the API's WHEP route
+   * proxies to. Null: this server does not offer WebRTC playback.
+   */
+  webrtcUrl: string | null;
   /** Taken out of placement by the operator: no new streams, and idle streams move off it. */
   down: boolean;
 }
@@ -50,6 +55,8 @@ const ServerSchema = z
     internalHost: z.string().regex(/^[A-Za-z0-9.-]+$|^\[[0-9A-Fa-f:]+\]$/, "a host name or IP address"),
     rtspPort: z.number().int().min(1).max(65_535).default(8554),
     apiPort: z.number().int().min(1).max(65_535).default(9997),
+    /** MediaMTX's WebRTC (WHEP) HTTP port; unset, the server offers no WebRTC playback. */
+    webrtcPort: z.number().int().min(1).max(65_535).optional(),
     rtmpUrl: z.url({ protocol: /^rtmp$/ }),
     rtmpsUrl: z.url({ protocol: /^rtmps$/ }).optional(),
     srtUrl: z.url({ protocol: /^srt$/ }),
@@ -62,6 +69,7 @@ const ServerSchema = z
     srt: trimSlash(server.srtUrl),
     apiUrl: `http://${server.internalHost}:${String(server.apiPort)}`,
     rtsp: { host: server.internalHost, port: server.rtspPort },
+    webrtcUrl: server.webrtcPort === undefined ? null : `http://${server.internalHost}:${String(server.webrtcPort)}`,
     down: server.down,
   }));
 
@@ -92,6 +100,7 @@ export function defaultIngestServer(addresses: {
   rtmp: string;
   rtmps: string | null;
   srt: string;
+  webrtcUrl: string | null;
 }): IngestServer {
   return {
     id: DEFAULT_INGEST_SERVER_ID,
@@ -100,6 +109,7 @@ export function defaultIngestServer(addresses: {
     srt: trimSlash(addresses.srt),
     apiUrl: trimSlash(addresses.apiUrl),
     rtsp: null,
+    webrtcUrl: addresses.webrtcUrl === null ? null : trimSlash(addresses.webrtcUrl),
     down: false,
   };
 }

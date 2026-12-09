@@ -90,6 +90,11 @@ export const liveStreams = pgTable(
     liveCaptions: boolean("live_captions").notNull().default(false),
     /** ISO 639-1 code of the spoken language live captions transcribe. */
     liveCaptionsLanguage: text("live_captions_language").notNull().default("en"),
+    /**
+     * Whether viewers may also watch over WebRTC (WHEP, through MediaMTX): sub-second, but never
+     * cached by a CDN and in one quality, so it suits small audiences. Off by default.
+     */
+    webrtcPlayback: boolean("webrtc_playback").notNull().default(false),
     /** The caller's own ID (≤128 chars, validated by the API); not unique. */
     externalId: text("external_id"),
     /** Opaque caller data (≤1,000 chars, validated by the API), stored and returned untouched. */
