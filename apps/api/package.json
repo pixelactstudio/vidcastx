@@ -22,6 +22,7 @@
     "@elysiajs/openapi": "^1.4.14",
     "@elysiajs/opentelemetry": "^1.4.10",
     "@elysiajs/server-timing": "^1.4.0",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@t3-oss/env-core": "^0.13.10",
     "@vidcastx/auth": "workspace:^",
     "@vidcastx/database": "workspace:*",

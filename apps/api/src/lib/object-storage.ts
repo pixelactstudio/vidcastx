@@ -39,7 +39,8 @@ export interface ObjectStorage {
   /** Stream a body of unknown length into an object (a fetched source file); rejects if the stream errors. */
   writeStream: (key: string, body: Readable, contentType: string) => Promise<void>;
   initMultipartUpload: (key: string, contentType: string) => Promise<string>;
-  signMultipartPart: (key: string, uploadId: string, partNumber: number) => Promise<string>;
+  /** Presigned PUT URL for one part; the client must send `Content-Type: <contentType>`. */
+  signMultipartPart: (key: string, uploadId: string, partNumber: number, contentType: string) => Promise<string>;
   completeMultipartUpload: (
     key: string,
     uploadId: string,

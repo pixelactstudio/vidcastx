@@ -97,6 +97,29 @@ describe("presigned URLs", () => {
     expect((await getFileMetadata("uploads/clip.txt")).contentType).toBe("text/plain");
   });
 
+  it("refuses an upload whose content type differs from the signed one", async () => {
+    const url = await getUploadUrl("uploads/page.html", "video/mp4");
+
+    const response = await fetch(url, {
+      method: "PUT",
+      headers: { "Content-Type": "text/html" },
+      body: "<script>alert(1)</script>",
+    });
+
+    expect(response.status).toBe(403);
+    expect(await objectExists("uploads/page.html")).toBe(false);
+  });
+
+  it("refuses an upload that sends no content type", async () => {
+    const url = await getUploadUrl("uploads/untyped.mp4", "video/mp4");
+
+    const response = await fetch(url, { method: "PUT", body: new Uint8Array([1, 2, 3]) });
+
+    // A missing signed header is a 400 on MinIO and a 403 on S3: either way, refused.
+    expect(response.ok).toBe(false);
+    expect(await objectExists("uploads/untyped.mp4")).toBe(false);
+  });
+
   it("lets a client download with the signed URL", async () => {
     await putObject("downloads/hello.txt", "hello", "text/plain");
 
