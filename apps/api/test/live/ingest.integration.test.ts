@@ -98,6 +98,19 @@ async function ageStatus(liveStreamId: string, seconds: number): Promise<void> {
   );
 }
 
+/** A promise and the function that resolves it. */
+function deferred(): { promise: Promise<void>; resolve: () => void } {
+  let resolve: () => void = noop;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+function noop(): void {
+  // Replaced by the promise's resolver before anyone calls it.
+}
+
 const auth = (body: { action: string; path: string; user?: string; password?: string; ip?: string }) =>
   api.internal.live.auth.post({ protocol: "rtmp", ip: "203.0.113.10", ...body });
 
@@ -330,16 +343,15 @@ describe("POST /internal/live/events", () => {
     const second = liveJobId(sessionId, 2);
 
     // A live worker whose first job is still finishing (FFmpeg stopping, output lingering) when the encoder is back.
-    let finish: () => void = () => undefined;
-    const finishing = new Promise<void>((resolve) => {
-      finish = resolve;
-    });
+    const finishing = deferred();
     const started: string[] = [];
+    const startedData: LiveJobData[] = [];
     const worker = new Worker<LiveJobData>(
       QUEUES.LIVE,
       async (job) => {
         started.push(job.id ?? "");
-        if (job.data.connection === 1) await finishing;
+        startedData.push(job.data);
+        if (job.data.connection === 1) await finishing.promise;
       },
       { connection: redis, concurrency: 2 },
     );
@@ -354,10 +366,11 @@ describe("POST /internal/live/events", () => {
       expect(data).toEqual({ outcome: "connected" });
       expect(await (await liveQueue.getJob(first))?.getState()).toBe("active");
       await expect.poll(() => started).toEqual([first, second]);
-      expect((await liveQueue.getJob(second))?.data).toMatchObject({ sessionId, connection: 2 });
+      // The second job may already be done and removed, so check what the worker was handed.
+      expect(startedData[1]).toMatchObject({ sessionId, connection: 2 });
       expect(await sessionsOf(stream.id)).toHaveLength(1);
     } finally {
-      finish();
+      finishing.resolve();
       await worker.close();
     }
   });
