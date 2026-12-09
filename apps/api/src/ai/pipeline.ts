@@ -86,6 +86,24 @@ interface StageOutcome {
   outputAssetId?: string | null;
 }
 
+/** Tokens a stage has spent so far, so a stage that fails part way still records them. */
+interface TokenMeter {
+  tokensUsed: number | null;
+}
+
+/** `provider`, counting the tokens of every reply on `meter`, usable or not. */
+function meteredTranslation(provider: TranslationProvider, meter: TokenMeter): TranslationProvider {
+  return {
+    name: provider.name,
+    model: provider.model,
+    translate: async (batch) => {
+      const result = await provider.translate(batch);
+      if (result.tokensUsed !== null) meter.tokensUsed = (meter.tokensUsed ?? 0) + result.tokensUsed;
+      return result;
+    },
+  };
+}
+
 export type AiRunOutcome =
   | { status: "skipped" }
   | { status: "completed" }
@@ -200,13 +218,19 @@ async function markStage(jobId: string, patch: Partial<typeof aiJobs.$inferInser
 
 /**
  * Run one stage and record its outcome on its `ai_job` row. Returns
- * whether it completed; a failure is logged, never thrown.
+ * whether it completed; a failure is logged, never thrown, and keeps the
+ * tokens the stage counted on its meter before it failed.
  */
-async function runStage(jobId: string, stage: AiStage, task: () => Promise<StageOutcome>): Promise<boolean> {
+async function runStage(
+  jobId: string,
+  stage: AiStage,
+  task: (meter: TokenMeter) => Promise<StageOutcome>,
+): Promise<boolean> {
   const started = Date.now();
+  const meter: TokenMeter = { tokensUsed: null };
   await markStage(jobId, { status: "processing", errorLog: null });
   try {
-    const outcome = await task();
+    const outcome = await task(meter);
     await markStage(jobId, {
       status: "completed",
       executionTimeMs: Date.now() - started,
@@ -217,7 +241,12 @@ async function runStage(jobId: string, stage: AiStage, task: () => Promise<Stage
   } catch (error) {
     console.error(`[ai] Stage ${stage} (${jobId}) failed`, error);
     const message = error instanceof Error ? error.message : String(error);
-    await markStage(jobId, { status: "failed", errorLog: message, executionTimeMs: Date.now() - started });
+    await markStage(jobId, {
+      status: "failed",
+      errorLog: message,
+      executionTimeMs: Date.now() - started,
+      ...(meter.tokensUsed === null ? {} : { tokensUsed: meter.tokensUsed }),
+    });
     return false;
   }
 }
@@ -242,14 +271,15 @@ function translationTarget(params: unknown): string | null {
   return parsed.success ? parsed.data.language : null;
 }
 
-async function runJob(video: Video, job: PlannedJob, providers: AiProviders): Promise<StageOutcome> {
+async function runJob(video: Video, job: PlannedJob, providers: AiProviders, meter: TokenMeter): Promise<StageOutcome> {
   switch (job.stage) {
     case "transcribe": {
       return runTranscribe(video, requireProvider(providers.transcription, job.stage));
     }
     case "translate": {
       if (!job.language) throw new Error("The translation job names no target language");
-      return translateCaptionTrack(video, job.language, requireProvider(providers.translation, job.stage));
+      const provider = requireProvider(providers.translation, job.stage);
+      return translateCaptionTrack(video, job.language, meteredTranslation(provider, meter));
     }
     case "generate_metadata":
     case "embed": {
@@ -314,7 +344,7 @@ export async function processVideoAi(
       failed.add(job.stage);
       continue;
     }
-    if (!(await runStage(job.id, job.stage, async () => runJob(video, job, providers)))) failed.add(job.stage);
+    if (!(await runStage(job.id, job.stage, async (meter) => runJob(video, job, providers, meter)))) failed.add(job.stage);
   }
   if (failed.size > 0) return { status: "failed", failedStages: [...failed] };
 

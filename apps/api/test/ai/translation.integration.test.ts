@@ -276,12 +276,17 @@ describe("POST /v1/videos/:id/captions/translate", () => {
     expect(fake.translationRequests()).toHaveLength(2);
     expect(await tracksOf(video.id)).toEqual([{ language: "en", label: "English", source: "uploaded" }]);
     expect(storage().objects.has(`captions/${session.orgId}/${video.id}/es.translated.vtt`)).toBe(false);
-    const [job] = await db.select({ errorLog: aiJobs.errorLog }).from(aiJobs).where(eq(aiJobs.videoId, video.id));
+    const [job] = await db
+      .select({ errorLog: aiJobs.errorLog, tokensUsed: aiJobs.tokensUsed })
+      .from(aiJobs)
+      .where(eq(aiJobs.videoId, video.id));
     expect(job?.errorLog).toContain("Expected 2 cues, got 1");
+    // Both unusable replies were paid for: 1,500 tokens each.
+    expect(job?.tokensUsed).toBe(3000);
 
     const { data } = await api.v1.videos({ id: video.id }).insights.get({ headers: session.headers });
     expect(data?.status).toBe("failed");
-    expect(data?.stages).toEqual([{ stage: "translate", language: "es", status: "failed", tokensUsed: 0 }]);
+    expect(data?.stages).toEqual([{ stage: "translate", language: "es", status: "failed", tokensUsed: 3000 }]);
     expect(JSON.stringify(data)).not.toContain("Expected 2 cues");
 
     // Asking again replaces the failed job and can succeed.

@@ -231,4 +231,4 @@ Hosted AI calls go to paid APIs and are billed by the provider, not by VidcastX;
 - **Caption translation** is billed the same way, once per language: every cue's text goes out and comes back translated.
 - **Embeddings** are billed per token of transcript.
 
-VidcastX records the tokens a chapters, translation or embeddings stage used on its job record, but it does not compute a price, so check your provider's dashboard for spend. To limit it, leave out the providers you do not need, or leave all of them empty. Runs retry up to three times with long pauses, and a retry repeats only unfinished stages, so a failed stage does not re-bill the ones that succeeded.
+VidcastX records the tokens a chapters, translation or embeddings stage used on its job record (a translation that fails keeps the tokens its replies cost), but it does not compute a price, so check your provider's dashboard for spend. To limit it, leave out the providers you do not need, or leave all of them empty. Runs retry up to three times with long pauses, and a retry repeats only unfinished stages, so a failed stage does not re-bill the ones that succeeded.
