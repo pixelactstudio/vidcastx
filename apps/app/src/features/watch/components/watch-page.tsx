@@ -1,14 +1,12 @@
 import { useRef, useState } from "react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
-import { Label } from "@vidcastx/ui/components/label";
-import { Textarea } from "@vidcastx/ui/components/textarea";
 
 import type { VideoPlayerHandle } from "#app/features/player";
 import type { PlaybackLoad } from "#app/features/watch/api/playback.functions";
 import { ChaptersList } from "#app/components/chapters-list";
-import { CopyButton } from "#app/components/copy-button";
 import { CopyField } from "#app/components/copy-field";
+import { EmbedSnippets } from "#app/components/embed-snippets";
 import { env } from "#app/env";
 import { PlaybackUnavailable } from "#app/features/watch/components/playback-unavailable";
 import { PublicPlayer } from "#app/features/watch/components/public-player";
@@ -22,7 +20,7 @@ interface WatchPageProps {
 }
 
 function ShareSection({ playbackId }: { playbackId: string }) {
-  const links = buildShareLinks(env.VITE_APP_URL, playbackId);
+  const { watchUrl } = buildShareLinks(env.VITE_APP_URL, playbackId);
   return (
     <Card>
       <CardHeader>
@@ -30,14 +28,8 @@ function ShareSection({ playbackId }: { playbackId: string }) {
         <CardDescription>Send the link, or embed the video on your own site.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        <CopyField id="watch-link" label="Link" value={links.watchUrl} />
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="embed-code">Embed code</Label>
-          <Textarea id="embed-code" readOnly rows={3} className="font-mono" value={links.iframe} />
-          <div>
-            <CopyButton value={links.iframe} label="Copy embed code" />
-          </div>
-        </div>
+        <CopyField id="watch-link" label="Link" value={watchUrl} />
+        <EmbedSnippets playbackId={playbackId} />
       </CardContent>
     </Card>
   );

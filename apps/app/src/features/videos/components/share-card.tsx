@@ -1,15 +1,13 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
-import { Label } from "@vidcastx/ui/components/label";
-import { Textarea } from "@vidcastx/ui/components/textarea";
 
 import type { VideoDetail } from "#app/features/videos/types";
-import { CopyButton } from "#app/components/copy-button";
 import { CopyField } from "#app/components/copy-field";
+import { EmbedSnippets } from "#app/components/embed-snippets";
 import { env } from "#app/env";
 import { buildShareLinks } from "#app/lib/share-links";
 
 export function ShareCard({ video }: { video: VideoDetail }) {
-  const links = buildShareLinks(env.VITE_APP_URL, video.playbackId);
+  const { watchUrl } = buildShareLinks(env.VITE_APP_URL, video.playbackId);
   const isPublic = video.visibility === "public";
 
   return (
@@ -26,14 +24,8 @@ export function ShareCard({ video }: { video: VideoDetail }) {
         <CopyField id="playback-id" label="Playback ID" value={video.playbackId} />
         {isPublic ? (
           <>
-            <CopyField id="watch-link" label="Public link" value={links.watchUrl} />
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="embed-code">Embed code</Label>
-              <Textarea id="embed-code" readOnly rows={3} className="font-mono" value={links.iframe} />
-              <div>
-                <CopyButton value={links.iframe} label="Copy embed code" />
-              </div>
-            </div>
+            <CopyField id="watch-link" label="Public link" value={watchUrl} />
+            <EmbedSnippets playbackId={video.playbackId} />
           </>
         ) : null}
       </CardContent>
