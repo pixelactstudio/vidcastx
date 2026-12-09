@@ -17,6 +17,18 @@ const PlaybackParams = t.Object({ playbackId: t.String({ pattern: "^pb_[A-Za-z0-
 const RenditionParams = t.Object({ playbackId: t.String({ pattern: "^pb_[A-Za-z0-9]+$" }), rendition: t.String() });
 const CaptionFileParams = t.Object({ playbackId: t.String({ pattern: "^pb_[A-Za-z0-9]+$" }), file: t.String() });
 const PlaybackQuery = t.Object({ token: t.Optional(t.String()) });
+const LowLatencyParams = t.Object({
+  playbackId: t.String({ pattern: "^pb_[A-Za-z0-9]+$" }),
+  rendition: t.String({ description: "A rendition of the session, e.g. `720p`, or `source` in passthrough mode" }),
+  file: t.String({ description: "A media playlist of the rendition, e.g. `video1_stream.m3u8`" }),
+});
+// LL-HLS blocking reloads and delta updates (RFC 8216bis 6.2.5), passed through to MediaMTX.
+const LowLatencyQuery = t.Object({
+  token: t.Optional(t.String()),
+  _HLS_msn: t.Optional(t.String({ description: "Answer once this media sequence number exists" })),
+  _HLS_part: t.Optional(t.String({ description: "…and this part of it (with `_HLS_msn`)" })),
+  _HLS_skip: t.Optional(t.String({ description: "`YES` or `v2`: a delta update that skips old segments" })),
+});
 // access: `public` or `signed`; version: the playlist version (`sb-…` for storyboard sheets) or a live
 // stream's session ID; file: e.g. `0_segment000.ts`, or `lss_…_720p_00001.ts` for a live segment.
 const SegmentParams = t.Object({
@@ -75,6 +87,12 @@ const PlaybackMetadataResponse = t.Object({
           "The live stream's status; null for a video. `playbackUrl` is set while `active` or `disconnected`.",
       },
     ),
+  ),
+  liveLatency: t.Nullable(
+    t.Union([t.Literal("standard"), t.Literal("low")], {
+      description:
+        "The live session's latency while it plays: `low` is Low-Latency HLS (partial segments and blocking playlist reloads), and players should tune for it. Null for a video, or while the stream is not live.",
+    }),
   ),
   lastSessionEndedAt: t.Nullable(
     t.String({
@@ -194,6 +212,16 @@ const SEGMENT_RESPONSES = {
  */
 function liveCacheControl(live: LivePlayable): string {
   return live.policy === "signed" ? "private, no-store" : "public, max-age=1";
+}
+
+/**
+ * A low-latency media playlist: a blocking reload's answer depends only on its URL (the part it
+ * waited for, which never stops existing in a later playlist), so a shared cache may keep it a
+ * few seconds; a plain reload must reach the origin every time. Signed streams are never stored.
+ */
+function lowLatencyCacheControl(live: LivePlayable, blocking: boolean): string {
+  if (live.policy === "signed") return "private, no-store";
+  return blocking ? "public, max-age=6" : "no-cache";
 }
 
 /** While a live stream's worker is away (a restart, a move), players should retry shortly. */
@@ -550,6 +578,50 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
       }),
       params: SegmentParams,
       query: SegmentQuery,
+    },
+  )
+  .get(
+    "/:playbackId/ll/:rendition/:file",
+    async function getLowLatencyPlaylist({ params, query, set, status }) {
+      const access = await PlaybackService.authorize(params.playbackId, query.token);
+      if (!access.ok) return status(access.code, { error: access.error });
+      if (access.playable.kind !== "live") return status(404, { error: "Rendition not found" });
+
+      const live = await LivePlayback.lowLatencyPlaylist(
+        access.playable,
+        {
+          rendition: params.rendition,
+          file: params.file,
+          reload: { msn: query._HLS_msn, part: query._HLS_part, skip: query._HLS_skip },
+        },
+        access.grant,
+      );
+      if (!live.ok && live.code === 503) {
+        set.headers["retry-after"] = RETRY_AFTER_SECONDS;
+        return status(503, { error: live.error });
+      }
+      if (!live.ok && live.code === 400) return status(400, { error: live.error });
+      if (!live.ok) return status(404, { error: live.error });
+      set.headers["content-type"] = HLS_CONTENT_TYPE;
+      set.headers["cache-control"] = lowLatencyCacheControl(access.playable, live.value.blocking);
+      return live.value.body;
+    },
+    {
+      detail: operation("Playback", "Get a low-latency media playlist", {
+        auth: "public",
+        description:
+          "A media playlist of a live stream with `latency: low` (Low-Latency HLS, packaged by MediaMTX). Supports blocking reloads (`_HLS_msn`, `_HLS_part`: the answer waits until that part exists) and delta updates (`_HLS_skip`). Init sections, segments, parts and preload hints point at the segment route (or the CDN). 400 when a blocking reload asks for a part too far ahead; 503 (with `Retry-After`) while the stream's packager is briefly unavailable.",
+      }),
+      params: LowLatencyParams,
+      query: LowLatencyQuery,
+      response: {
+        200: t.String(),
+        400: ErrorResponse,
+        401: ErrorResponse,
+        403: ErrorResponse,
+        404: ErrorResponse,
+        503: ErrorResponse,
+      },
     },
   )
   .get(

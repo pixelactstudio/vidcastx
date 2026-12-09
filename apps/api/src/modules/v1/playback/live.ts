@@ -1,6 +1,14 @@
+import type { LowLatencyResult } from "@server/live/low-latency-origin";
 import type { OriginResult } from "@server/live/origin";
-import type { LiveStreamStatus } from "@vidcastx/database/schema/live-stream-schema";
+import type { LiveStreamLatency, LiveStreamStatus } from "@vidcastx/database/schema/live-stream-schema";
 import type { PlaybackPolicy } from "@vidcastx/database/schema/video-schema";
+import {
+  cachedLowLatencyMaster,
+  MEDIAMTX_MULTIVARIANT,
+  mediaMtxRenditionPath,
+  openLowLatencyFile,
+  readLowLatencyPlaylist,
+} from "@server/live/low-latency-origin";
 import { LIVE_MASTER_PLAYLIST, openLiveSegment, readLivePlaylist } from "@server/live/origin";
 
 import { desc, eq } from "@vidcastx/database";
@@ -10,6 +18,17 @@ import { liveStreams } from "@vidcastx/database/schema/live-stream-schema";
 import type { CredentialCheck, PlaybackGrant, SegmentCredentials } from "./delivery";
 import type { SegmentAccess } from "./urls";
 import { cdnFileUrl, checkFileCredentials, deliversThroughCdn, IMMUTABLE, signedCacheControl } from "./delivery";
+import type { LowLatencyRendition } from "./low-latency-playlist";
+import {
+  composeLowLatencyMaster,
+  isMediaMtxPlaylist,
+  isRenditionName,
+  parseLowLatencyFileName,
+  parseMediaMtxMultivariant,
+  rewriteLowLatencyMaster,
+  rewriteLowLatencyMedia,
+  workerRenditions,
+} from "./low-latency-playlist";
 import { isRenditionPlaylistName, rewritePlaylistUris } from "./playlist";
 import { playbackTokenExpiry } from "./token";
 import { liveSegmentUrl, playbackBaseUrl, tokenQuery } from "./urls";
@@ -29,6 +48,8 @@ export interface LivePlayable {
   status: LiveStreamStatus;
   /** The open session, while the stream is live (its ID prefixes every segment name). */
   sessionId: string | null;
+  /** The open session's latency (`standard` when none is open): `low` plays Low-Latency HLS from MediaMTX. */
+  latency: LiveStreamLatency;
   /** When the most recent session ended; null if none ever did, or while a session is open. */
   lastSessionEndedAt: Date | null;
   /** The playback ID of the most recent ended session's recording, once that video is ready (L7). */
@@ -38,7 +59,22 @@ export interface LivePlayable {
 }
 
 /** What the playback routes answer for a live stream when there is nothing to serve. */
-export type LiveOutcome<T> = { ok: true; value: T } | { ok: false; code: 401 | 403 | 404 | 503; error: string };
+export type LiveOutcome<T> =
+  | { ok: true; value: T }
+  | { ok: false; code: 400 | 401 | 403 | 404 | 503; error: string };
+
+/** A low-latency media playlist and whether it answered a blocking reload (`_HLS_msn`), which a cache may keep. */
+export interface LowLatencyPlaylist {
+  body: string;
+  blocking: boolean;
+}
+
+/** The blocking reload parameters of LL-HLS (RFC 8216bis §6.2.5), as a player sends them. */
+export interface BlockingReload {
+  msn?: string | undefined;
+  part?: string | undefined;
+  skip?: string | undefined;
+}
 
 /** A live segment, streamed from the worker, with the cache rules for it. */
 export interface LiveSegment {
@@ -70,7 +106,7 @@ export async function loadLivePlayable(playbackId: string): Promise<LivePlayable
     with: {
       // At most one session is open, and it is the newest: two rows hold the open one and the last ended one.
       sessions: {
-        columns: { id: true, endedAt: true },
+        columns: { id: true, endedAt: true, latency: true },
         orderBy: (session) => [desc(session.startedAt), desc(session.id)],
         limit: 2,
         with: {
@@ -95,6 +131,7 @@ export async function loadLivePlayable(playbackId: string): Promise<LivePlayable
     createdAt: stream.createdAt,
     status: stream.status,
     sessionId: open?.id ?? null,
+    latency: open?.latency ?? "standard",
     lastSessionEndedAt: open ? null : (lastEnded?.endedAt ?? null),
     recordingPlaybackId: recording?.playbackId ?? null,
     recordingPolicy: recording?.playbackPolicy ?? null,
@@ -129,10 +166,71 @@ function notPlaying(live: LivePlayable): { ok: false; code: 404; error: string }
 
 const UNAVAILABLE = { ok: false as const, code: 503 as const, error: "The live stream is temporarily unavailable" };
 
-function fromOrigin<T>(result: OriginResult<T>, missing: string): LiveOutcome<T> {
+function fromOrigin<T>(result: OriginResult<T> | LowLatencyResult<T>, missing: string): LiveOutcome<T> {
   if (result.kind === "ok") return { ok: true, value: result.value };
   if (result.kind === "missing") return { ok: false, code: 404, error: missing };
+  if (result.kind === "bad-request") {
+    return { ok: false, code: 400, error: "The blocking reload asks for a part too far ahead of the stream" };
+  }
   return UNAVAILABLE;
+}
+
+const DIGITS = /^\d{1,12}$/;
+
+/**
+ * The blocking reload query MediaMTX gets: `_HLS_msn` (with `_HLS_part`) and `_HLS_skip`, exactly
+ * as the player sent them when well formed. Null when malformed (the player gets a 400).
+ */
+function blockingReloadQuery(reload: BlockingReload): URLSearchParams | null {
+  const query = new URLSearchParams();
+  if (reload.msn !== undefined) {
+    if (!DIGITS.test(reload.msn)) return null;
+    query.set("_HLS_msn", reload.msn);
+  }
+  if (reload.part !== undefined) {
+    if (!DIGITS.test(reload.part) || reload.msn === undefined) return null;
+    query.set("_HLS_part", reload.part);
+  }
+  if (reload.skip !== undefined) {
+    if (reload.skip !== "YES" && reload.skip !== "v2") return null;
+    query.set("_HLS_skip", reload.skip);
+  }
+  return query;
+}
+
+/** One rendition's variant on MediaMTX, read from its multivariant playlist. */
+async function readRendition(
+  streamId: string,
+  rendition: { name: string; bandwidth: number | null },
+): Promise<LowLatencyResult<LowLatencyRendition>> {
+  const path = mediaMtxRenditionPath(streamId, rendition.name);
+  const result = await readLowLatencyPlaylist(path, MEDIAMTX_MULTIVARIANT);
+  if (result.kind !== "ok") return result;
+  const variant = parseMediaMtxMultivariant(result.value);
+  if (variant === null) {
+    console.error(`[live] MediaMTX's playlist of ${path} has no variant`);
+    return { kind: "unavailable" };
+  }
+  return { kind: "ok", value: { ...rendition, variant } };
+}
+
+/**
+ * The master playlist of a low-latency session: the worker's master names the renditions it
+ * runs, and MediaMTX's playlist of each one gives its variant (cached for a second).
+ */
+async function buildLowLatencyMaster(live: LivePlayable & { sessionId: string }): Promise<LowLatencyResult<string>> {
+  return cachedLowLatencyMaster(live.streamId, live.sessionId, async () => {
+    const worker = await readLivePlaylist(live.streamId, LIVE_MASTER_PLAYLIST);
+    if (worker.kind !== "ok") return worker;
+    const names = workerRenditions(worker.value);
+    if (names.length === 0) return { kind: "missing" };
+    const renditions: LowLatencyRendition[] = [];
+    for (const result of await Promise.all(names.map((name) => readRendition(live.streamId, name)))) {
+      if (result.kind !== "ok") return result;
+      renditions.push(result.value);
+    }
+    return { kind: "ok", value: composeLowLatencyMaster(renditions) };
+  });
 }
 
 /** Point each variant of the worker's master playlist at this API's rendition route. */
@@ -192,10 +290,30 @@ function isSessionSegment(file: string, sessionId: string): boolean {
   return LIVE_SEGMENT_NAME.test(file) && file.startsWith(`${sessionId}_`);
 }
 
+/** The URL of a file of a session on the CDN, or on this API, which proxies it (token carried for signed streams). */
+function sessionFileUrl(
+  live: LivePlayable & { sessionId: string },
+  file: string,
+  grant: PlaybackGrant | undefined,
+): string {
+  return (
+    cdnFileUrl(live, live.sessionId, file, grant) ??
+    liveSegmentUrl(live.playbackId, live.policy, live.sessionId, file, grant?.token)
+  );
+}
+
 export const LivePlayback = {
   /** The master playlist, its variants pointing back at this API (token carried along). */
   async masterPlaylist(live: LivePlayable, token: string | undefined): Promise<LiveOutcome<string>> {
     if (!isPlaying(live)) return notPlaying(live);
+    if (live.latency === "low") {
+      const result = await buildLowLatencyMaster(live);
+      // Until the worker and MediaMTX have output, the stream is not watchable.
+      if (result.kind === "missing") return UNAVAILABLE;
+      const master = fromOrigin(result, "Playback not found");
+      if (!master.ok) return master;
+      return { ok: true, value: rewriteLowLatencyMaster(master.value, playbackBaseUrl(live.playbackId), tokenQuery(token)) };
+    }
     const result = await readLivePlaylist(live.streamId, LIVE_MASTER_PLAYLIST);
     // The worker writes the master with the first segments: until then the stream is not watchable.
     if (result.kind === "missing") return UNAVAILABLE;
@@ -218,6 +336,31 @@ export const LivePlayback = {
   },
 
   /**
+   * A low-latency media playlist (`ll/<rendition>/video1_stream.m3u8`) from MediaMTX: blocking
+   * reloads (`_HLS_msn`, `_HLS_part`) wait there for the part asked for, delta updates
+   * (`_HLS_skip`) pass through, and every init section, segment, part and preload hint points at
+   * the session's segment URLs, like the worker's segments.
+   */
+  async lowLatencyPlaylist(
+    live: LivePlayable,
+    request: { rendition: string; file: string; reload: BlockingReload },
+    grant: PlaybackGrant | undefined,
+  ): Promise<LiveOutcome<LowLatencyPlaylist>> {
+    if (!isPlaying(live)) return notPlaying(live);
+    if (live.latency !== "low" || !isRenditionName(request.rendition) || !isMediaMtxPlaylist(request.file)) {
+      return { ok: false, code: 404, error: "Rendition not found" };
+    }
+    const query = blockingReloadQuery(request.reload);
+    if (query === null) return { ok: false, code: 400, error: "Invalid _HLS_msn, _HLS_part or _HLS_skip" };
+
+    const path = mediaMtxRenditionPath(live.streamId, request.rendition);
+    const result = fromOrigin(await readLowLatencyPlaylist(path, request.file, query), "Rendition not found");
+    if (!result.ok) return result;
+    const body = rewriteLowLatencyMedia(result.value, request.rendition, (name) => sessionFileUrl(live, name, grant));
+    return { ok: true, value: { body, blocking: query.has("_HLS_msn") } };
+  },
+
+  /**
    * One segment of the current session, from the worker. `access` and
    * `version` must be the ones the rendition playlist wrote: the stream's
    * policy and its open session. Also the CDN's origin for live segments.
@@ -230,16 +373,26 @@ export const LivePlayback = {
     // A stream made private stops being served under its public URLs at once.
     if (request.access !== live.policy) return notFound;
     if (!isPlaying(live)) return notPlaying(live);
-    if (request.version !== live.sessionId || !isSessionSegment(request.file, live.sessionId)) return notFound;
+    if (request.version !== live.sessionId) return notFound;
 
-    const result = fromOrigin(await openLiveSegment(live.streamId, request.file, request.method), "Segment not found");
+    const lowLatency = live.latency === "low" ? parseLowLatencyFileName(request.file) : null;
+    if (lowLatency === null && !isSessionSegment(request.file, live.sessionId)) return notFound;
+    const opened = lowLatency
+      ? await openLowLatencyFile(
+          mediaMtxRenditionPath(live.streamId, lowLatency.rendition),
+          lowLatency.file,
+          request.method,
+        )
+      : await openLiveSegment(live.streamId, request.file, request.method);
+
+    const result = fromOrigin(opened, "Segment not found");
     if (!result.ok) return result;
     const response = result.value;
     return {
       ok: true,
       value: {
         body: request.method === "HEAD" ? null : response.body,
-        contentType: response.headers.get("content-type") ?? "video/mp2t",
+        contentType: response.headers.get("content-type") ?? (lowLatency ? "video/mp4" : "video/mp2t"),
         contentLength: response.headers.get("content-length"),
         ...liveSegmentCache(live, check.expiresAt),
       },

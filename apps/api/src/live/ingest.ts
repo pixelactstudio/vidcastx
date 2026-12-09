@@ -21,6 +21,12 @@
 const LIVE_APP = "live";
 const LIVE_PATH = /^live\/(ls_[0-9A-Za-z]{21})$/;
 
+/**
+ * A rendition the live worker publishes back into MediaMTX for Low-Latency HLS (Q6 option A):
+ * `live/<live stream id>/<rendition>`, e.g. `live/ls_…/720p`. MediaMTX packages each one as LL-HLS.
+ */
+const RENDITION_PATH = /^live\/(ls_[0-9A-Za-z]{21})\/([0-9a-z]{1,16})$/;
+
 /** The MediaMTX path a live stream publishes to. */
 export function livePath(liveStreamId: string): string {
   return `${LIVE_APP}/${liveStreamId}`;
@@ -29,6 +35,11 @@ export function livePath(liveStreamId: string): string {
 /** The live stream ID of a MediaMTX path, or null when the path is not a live stream's. */
 export function liveStreamIdFromPath(path: string): string | null {
   return LIVE_PATH.exec(path)?.[1] ?? null;
+}
+
+/** The live stream ID of a rendition path (`live/<id>/<rendition>`), or null for any other path. */
+export function liveStreamIdFromRenditionPath(path: string): string | null {
+  return RENDITION_PATH.exec(path)?.[1] ?? null;
 }
 
 /** The ingest servers of this install, without a trailing slash. */

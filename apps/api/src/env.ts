@@ -53,6 +53,12 @@ export const env = createEnv({
       .url()
       .default("http://mediamtx:9997")
       .transform((url) => url.replace(/\/+$/, "")),
+    // MediaMTX's HLS server (internal network only): low-latency streams play from it, through the API.
+    // Read with LIVE_READ_SECRET, which MediaMTX takes as its CDN secret (MTX_HLSCDNSECRET).
+    MEDIAMTX_HLS_URL: z
+      .url()
+      .default("http://mediamtx:8888")
+      .transform((url) => url.replace(/\/+$/, "")),
     // Password of the `live-worker` user, the only one allowed to read streams from MediaMTX (RTSP).
     // Unset: nobody may read.
     LIVE_READ_SECRET: z.string().min(32).optional(),

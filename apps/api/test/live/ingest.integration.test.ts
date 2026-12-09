@@ -97,7 +97,14 @@ async function ageStatus(liveStreamId: string, seconds: number): Promise<void> {
   );
 }
 
-const auth = (body: { action: string; path: string; user?: string; password?: string; ip?: string }) =>
+const auth = (body: {
+  action: string;
+  path: string;
+  user?: string | undefined;
+  password?: string | undefined;
+  ip?: string;
+  protocol?: string;
+}) =>
   api.internal.live.auth.post({ protocol: "rtmp", ip: "203.0.113.10", ...body });
 
 const event = (path: string, kind: "online" | "offline") => api.internal.live.events.post({ path, event: kind });
@@ -177,6 +184,25 @@ describe("POST /internal/live/auth: read and other actions", () => {
     );
   });
 
+  it("lets only the live worker publish a stream's renditions (low latency)", async () => {
+    const { stream, streamKey } = await streamWithKey(await createOrganization());
+    const path = `live/${stream.id}/720p`;
+    const publish = (user: string | undefined, password: string | undefined, target = path) =>
+      // An address of its own: these refusals must not count against the other tests' rate limit.
+      auth({ action: "publish", path: target, protocol: "rtsp", user, password, ip: "203.0.113.77" });
+
+    expect((await publish("live-worker", READ_SECRET)).status).toBe(200);
+    expect((await publish("live-worker", "wrong")).status).toBe(401);
+    expect((await publish("encoder", READ_SECRET)).status).toBe(401);
+    // The stream key is for the encoder's own path only.
+    expect((await publish(undefined, streamKey)).status).toBe(401);
+    expect((await publish(undefined, undefined)).status).toBe(401);
+    expect((await publish("live-worker", READ_SECRET, `live/${stream.id}/720p/extra`)).status).toBe(401);
+    expect((await publish("live-worker", READ_SECRET, `live/${stream.id}/720P`)).status).toBe(401);
+    // The encoder's path stays the encoder's: the worker cannot publish there.
+    expect((await publish("live-worker", READ_SECRET, `live/${stream.id}`)).status).toBe(401);
+  });
+
   it("refuses reads when no read secret is configured", async () => {
     liveSettings.readSecret = undefined;
     const { stream } = await streamWithKey(await createOrganization());
@@ -240,8 +266,28 @@ describe("POST /internal/live/events", () => {
     const session = await openSession(stream.id);
     expect(session).toBeDefined();
     const job = await liveQueue.getJob(session?.id ?? "");
-    expect(job?.data).toEqual({ streamId: stream.id, sessionId: session?.id, orgId, mode: "passthrough" });
+    expect(job?.data).toEqual({
+      streamId: stream.id,
+      sessionId: session?.id,
+      orgId,
+      mode: "passthrough",
+      latency: "standard",
+    });
     expect((await eventsSentTo(endpoint)).map((e) => e.type)).toEqual(["live_stream.connected"]);
+  });
+
+  it("gives the session and its job the stream's latency, which a later change does not touch", async () => {
+    const { stream } = await streamWithKey(await createOrganization(), { latency: "low" });
+    mediaMtx.publish(stream.id);
+
+    await event(`live/${stream.id}`, "online");
+    await db.update(liveStreams).set({ latency: "standard" }).where(eq(liveStreams.id, stream.id));
+    await liveQueue.obliterate({ force: true });
+    await event(`live/${stream.id}`, "online");
+
+    const session = await openSession(stream.id);
+    expect(session?.latency).toBe("low");
+    expect((await liveQueue.getJob(session?.id ?? ""))?.data).toMatchObject({ mode: "standard", latency: "low" });
   });
 
   it("ignores a repeated online event but keeps the job queued", async () => {

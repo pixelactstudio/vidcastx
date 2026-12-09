@@ -127,6 +127,8 @@ export interface PlaybackMetadata {
   live: boolean;
   /** The live stream's status; null for a video. */
   liveStatus: LivePlayable["status"] | null;
+  /** The open session's latency (`low`: Low-Latency HLS, so players tune for it); null for a video or while not live. */
+  liveLatency: LivePlayable["latency"] | null;
   /** ISO time the stream's most recent session ended; null if never, while a session is open, or for a video. */
   lastSessionEndedAt: string | null;
   /** The playback ID of the most recent ended session's recording once it is ready; else null. */
@@ -317,6 +319,7 @@ async function liveMetadata(live: LivePlayable, grant: PlaybackGrant | undefined
     captions: [],
     live: true,
     liveStatus: live.status,
+    liveLatency: isPlaying(live) ? live.latency : null,
     lastSessionEndedAt: live.lastSessionEndedAt?.toISOString() ?? null,
     recordingPlaybackId: live.recordingPlaybackId,
     recordingToken: await recordingToken(live, grant),
@@ -366,6 +369,7 @@ export const PlaybackService = {
         : [],
       live: false,
       liveStatus: null,
+      liveLatency: null,
       lastSessionEndedAt: null,
       recordingPlaybackId: null,
       recordingToken: null,

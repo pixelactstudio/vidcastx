@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { LIVE_STREAM_STATUSES } from "@vidcastx/database/schema/live-stream-schema";
+import { LIVE_STREAM_LATENCIES, LIVE_STREAM_STATUSES } from "@vidcastx/database/schema/live-stream-schema";
 import { assetTypeEnum, PLAYBACK_POLICIES } from "@vidcastx/database/schema/video-schema";
 import { redis } from "@vidcastx/redis";
 
@@ -69,6 +69,7 @@ const CachedLivePlayable = z.object({
   createdAt: z.iso.datetime(),
   status: z.enum(LIVE_STREAM_STATUSES),
   sessionId: z.string().nullable(),
+  latency: z.enum(LIVE_STREAM_LATENCIES),
   lastSessionEndedAt: z.iso.datetime().nullable(),
   recordingPlaybackId: z.string().nullable(),
   recordingPolicy: z.enum(PLAYBACK_POLICIES).nullable(),

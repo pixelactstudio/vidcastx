@@ -3,7 +3,7 @@ import { db } from "@vidcastx/database/client";
 import { liveStreams } from "@vidcastx/database/schema/live-stream-schema";
 
 import { safeEqual } from "../modules/internal/credentials";
-import { liveStreamIdFromPath } from "./ingest";
+import { liveStreamIdFromPath, liveStreamIdFromRenditionPath } from "./ingest";
 import { liveSettings } from "./settings";
 import { parseStreamKey, verifyStreamSecret } from "./stream-key";
 import { isLive } from "./transitions";
@@ -51,21 +51,39 @@ async function authorizePublish(path: string, password: string): Promise<IngestA
   return { allowed: true, liveStreamId };
 }
 
-/** Only the live worker reads, and only live stream paths. */
-function authorizeRead(path: string, user: string, password: string): IngestAuthDecision {
-  const liveStreamId = liveStreamIdFromPath(path);
+/** Whether `user`/`password` are the live worker's credentials (compared in constant time). */
+function isLiveWorker(user: string, password: string): boolean {
   const secret = liveSettings.readSecret;
   // Compare even when the user is wrong, so timing does not tell which part failed.
   const passwordMatches = safeEqual(password, secret ?? "");
-  if (liveStreamId === null || secret === undefined || user !== LIVE_READER_USER || !passwordMatches) {
-    return NOT_ALLOWED;
-  }
+  return secret !== undefined && user === LIVE_READER_USER && passwordMatches;
+}
+
+/**
+ * Only the live worker publishes renditions (`live/<id>/<rendition>`, low-latency sessions): its
+ * FFmpeg sends each rendition of the ladder back to MediaMTX, which packages Low-Latency HLS.
+ */
+function authorizeRenditionPublish(path: string, user: string, password: string): IngestAuthDecision {
+  const liveStreamId = liveStreamIdFromRenditionPath(path);
+  if (liveStreamId === null || !isLiveWorker(user, password)) return NOT_ALLOWED;
+  return { allowed: true, liveStreamId };
+}
+
+/** Only the live worker reads, and only live stream paths. */
+function authorizeRead(path: string, user: string, password: string): IngestAuthDecision {
+  const liveStreamId = liveStreamIdFromPath(path);
+  if (liveStreamId === null || !isLiveWorker(user, password)) return NOT_ALLOWED;
   return { allowed: true, liveStreamId };
 }
 
 /** Decide one MediaMTX authentication request. Everything but publish and read is refused. */
 export async function authorizeIngest(request: IngestAuthRequest): Promise<IngestAuthDecision> {
-  if (request.action === "publish") return authorizePublish(request.path, request.password);
+  if (request.action === "publish") {
+    if (liveStreamIdFromRenditionPath(request.path) !== null) {
+      return authorizeRenditionPublish(request.path, request.user, request.password);
+    }
+    return authorizePublish(request.path, request.password);
+  }
   if (request.action === "read") return authorizeRead(request.path, request.user, request.password);
   return NOT_ALLOWED;
 }
