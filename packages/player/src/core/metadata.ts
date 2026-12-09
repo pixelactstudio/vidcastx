@@ -47,6 +47,8 @@ export interface PlaybackMetadata {
   lastSessionEndedAt: string | null;
   /** The playback ID of the ended session's recording, once it is ready; else null. */
   recordingPlaybackId: string | null;
+  /** The signed recording's playback token, when the request carried a valid stream token; null for a public recording. */
+  recordingToken: string | null;
 }
 
 /** Why the player has nothing to play. */
@@ -135,17 +137,18 @@ function readCaptions(value: unknown): PlaybackCaption[] {
  */
 function readLive(
   body: JsonObject,
-): Pick<PlaybackMetadata, "live" | "liveStatus" | "lastSessionEndedAt" | "recordingPlaybackId"> {
+): Pick<PlaybackMetadata, "live" | "liveStatus" | "lastSessionEndedAt" | "recordingPlaybackId" | "recordingToken"> {
   if (body.live !== true) {
-    return { live: false, liveStatus: null, lastSessionEndedAt: null, recordingPlaybackId: null };
+    return { live: false, liveStatus: null, lastSessionEndedAt: null, recordingPlaybackId: null, recordingToken: null };
   }
   const recordingPlaybackId = optionalString(body, "recordingPlaybackId");
+  const recording = recordingPlaybackId && PLAYBACK_ID_PATTERN.test(recordingPlaybackId) ? recordingPlaybackId : null;
   return {
     live: true,
     liveStatus: isLiveStatus(body.liveStatus) ? body.liveStatus : null,
     lastSessionEndedAt: optionalString(body, "lastSessionEndedAt"),
-    recordingPlaybackId:
-      recordingPlaybackId && PLAYBACK_ID_PATTERN.test(recordingPlaybackId) ? recordingPlaybackId : null,
+    recordingPlaybackId: recording,
+    recordingToken: recording ? optionalString(body, "recordingToken") : null,
   };
 }
 

@@ -193,7 +193,7 @@ player.addEventListener("livestatechange", (event) => {
 });
 ```
 
-A signed live stream needs a token like a signed video. Its recording is a separate video with its own playback ID: when the stream's token does not open it, the ended screen stays.
+A signed live stream needs a token like a signed video. Its recording is a separate video with its own playback ID; for a signed recording, the API gives a player holding a valid stream token the recording's own token (`recordingToken`), and the player uses it.
 
 ## Content Security Policy
 

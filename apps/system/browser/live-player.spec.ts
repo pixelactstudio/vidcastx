@@ -3,7 +3,8 @@
  * bundle, on a page served from the app's origin (the API trusts it). FFmpeg pushes a generated
  * (`lavfi`) stream to MediaMTX; the live worker and the API (L2–L4) turn it into HLS. The player
  * waits for the stream and starts by itself, plays it live, shows the ended screen when the
- * encoder stops, reconnects after a drop, and shows the disabled screen.
+ * encoder stops, reconnects after a drop, and shows the disabled screen. The watch page and the embed
+ * render the same player, so the last test drives them for a live stream.
  */
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -18,6 +19,7 @@ import { newTenant } from "../src/lib/api-client.ts";
 import { parseJson } from "../src/lib/http.ts";
 import { LivePublisher } from "../src/lib/live-publisher.ts";
 import { run } from "../src/lib/process.ts";
+import { expectPlaying, play, playerVideo } from "./helpers.ts";
 
 /** From the encoder connecting to the stream playing: MediaMTX, the live worker's first segments, the API. */
 const GO_LIVE_TIMEOUT_MS = 90_000;
@@ -162,4 +164,46 @@ test("shows the disabled screen for a disabled stream", async ({ page }) => {
   const player = await openPlayer(page, stream.playbackId);
   await expect(player).toHaveAttribute("data-live-state", "disabled");
   await expect(screenOf(player)).toHaveText("This stream is not available.");
+});
+
+test("the watch page and the embed show a live stream's screens and play it", async ({ context, page }) => {
+  const stream = await createStream("Player: watch page and embed", 0);
+  await page.goto(`/v/${stream.playbackId}`);
+  const watchPlayer = page.locator("vidcastx-player");
+  await expect(watchPlayer).toHaveAttribute("playback-id", stream.playbackId);
+  await expect(watchPlayer).toHaveAttribute("data-live-state", "waiting");
+  await expect(screenOf(watchPlayer)).toHaveText(/has not started yet/);
+  await expect(page.getByText("This video is not ready to play yet.")).toHaveCount(0);
+
+  const embed = await context.newPage();
+  try {
+    await embed.goto(`/embed/${stream.playbackId}`);
+    const embedPlayer = embed.locator("vidcastx-player");
+    await expect(embedPlayer).toHaveAttribute("data-live-state", "waiting");
+
+    const publisher = await LivePublisher.start(stream.publish.rtmpPublishUrl, "rtmp");
+    try {
+      // Unmuted, the browser blocks the player's own start, so the viewer starts it (muted here).
+      for (const [scope, player] of [
+        [page, watchPlayer],
+        [embed, embedPlayer],
+      ] as const) {
+        await expect(player).toHaveAttribute("data-live-state", "live", { timeout: GO_LIVE_TIMEOUT_MS });
+        await expect(screenOf(player)).toBeHidden();
+        await expect(player.locator("media-live-button")).toBeVisible();
+        const video = playerVideo(scope);
+        await play(video);
+        await expectPlaying(video);
+      }
+    } finally {
+      await publisher.stop();
+    }
+
+    for (const player of [watchPlayer, embedPlayer]) {
+      await expect(player).toHaveAttribute("data-live-state", "ended", { timeout: STATE_TIMEOUT_MS });
+      await expect(screenOf(player)).toHaveText("The stream has ended.");
+    }
+  } finally {
+    await embed.close();
+  }
 });

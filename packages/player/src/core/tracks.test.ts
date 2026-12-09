@@ -22,6 +22,7 @@ const metadata: PlaybackMetadata = {
   liveStatus: null,
   lastSessionEndedAt: null,
   recordingPlaybackId: null,
+  recordingToken: null,
 };
 
 describe("chapterCues", () => {
