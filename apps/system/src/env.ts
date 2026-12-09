@@ -13,6 +13,8 @@ export const env = createEnv({
     SYSTEM_MINIO_CONSOLE_PORT: z.coerce.number().int().min(1).max(65_535).default(19_001),
     SYSTEM_MAILPIT_PORT: z.coerce.number().int().min(1).max(65_535).default(18_025),
     SYSTEM_FAKES_PORT: z.coerce.number().int().min(1).max(65_535).default(18_080),
+    // The caching proxy of the playback load job (compose/cdn.yml).
+    SYSTEM_CDN_PORT: z.coerce.number().int().min(1).max(65_535).default(18_081),
     // The release the upgrade suite starts from: a tag, branch or commit. Default: the latest
     // tag, or origin/main when there is none.
     SYSTEM_PREVIOUS_REF: z.string().min(1).optional(),

@@ -126,6 +126,11 @@ services:
       PLAYBACK_SIGNING_SECRET: ${PLAYBACK_SIGNING_SECRET:?set PLAYBACK_SIGNING_SECRET}
       TRANSCODER_SECRET: ${TRANSCODER_SECRET:?set TRANSCODER_SECRET}
       TRUST_PROXY: ${TRUST_PROXY:-false}
+      # Segment delivery: presigned (default) or cdn, with this API as the CDN's origin
+      PLAYBACK_DELIVERY: ${PLAYBACK_DELIVERY:-presigned}
+      PLAYBACK_CDN_URL: ${PLAYBACK_CDN_URL:-}
+      PLAYBACK_CDN_EDGE_AUTH: ${PLAYBACK_CDN_EDGE_AUTH:-none}
+      PLAYBACK_CDN_BUNNY_TOKEN_KEY: ${PLAYBACK_CDN_BUNNY_TOKEN_KEY:-}
       WEBHOOKS_ALLOW_PRIVATE_URLS: ${WEBHOOKS_ALLOW_PRIVATE_URLS:-false}
       # Upload from a URL: size limit (bytes), timeouts (seconds) and the SSRF guard off-switch
       INGEST_MAX_BYTES: ${INGEST_MAX_BYTES:-10737418240}

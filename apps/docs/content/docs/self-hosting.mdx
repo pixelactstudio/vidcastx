@@ -147,6 +147,17 @@ Everything below is set in `prod.env`. Variables marked **required** have no def
 | `LIVE_ENABLED`                   | `false`       | Turn on the [live streams](/docs/concepts/live-streams) API. Off, `/api/v1/live-streams` answers 404.                                                                                          |
 | `LIVE_MAX_STREAMS_PER_ORG`       | `10`          | Live streams one organization may have. Creating one more answers 409.                                                                                                                         |
 
+### Video delivery (optional)
+
+| Variable                       | Default     | Notes                                                                                                                                      |
+| ------------------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `PLAYBACK_DELIVERY`            | `presigned` | `presigned`: players fetch segments from `S3_PUBLIC_ENDPOINT` with short-lived URLs. `cdn`: stable segment URLs on `PLAYBACK_CDN_URL`.     |
+| `PLAYBACK_CDN_URL`             |             | The CDN's scheme and host (no path). It forwards `/api/v1/playback/*` to `API_PUBLIC_URL`. Required with `cdn`.                            |
+| `PLAYBACK_CDN_EDGE_AUTH`       | `none`      | Signed videos in `cdn` mode: `none` keeps them presigned and uncached, `token` means the edge checks `?token=`, `bunny` uses Bunny tokens. |
+| `PLAYBACK_CDN_BUNNY_TOKEN_KEY` |             | The Bunny pull zone's token authentication key. Required with `bunny`.                                                                     |
+
+See [Serving video through a CDN](/docs/configuration/cdn).
+
 ### Email (optional)
 
 Leave `SMTP_HOST` empty and emails are only written to the API log. See [Email](/docs/configuration/email) for what each variable does.
