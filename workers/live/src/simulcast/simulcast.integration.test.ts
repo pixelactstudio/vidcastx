@@ -47,6 +47,7 @@ rtmp: false
 hls: false
 webrtc: false
 srt: false
+moq: false
 authInternalUsers:
   - user: publisher
     pass: ${PUBLISH_SECRET}
@@ -75,6 +76,7 @@ rtspAuthMethods: [basic]
 hls: false
 webrtc: false
 srt: false
+moq: false
 api: true
 authInternalUsers:
   - user: any

@@ -8,8 +8,8 @@ const MEDIAMTX_IMAGE =
 /** The servers a test waits for. */
 type MediaMtxServer = "RTSP" | "RTMP";
 
-/** What a server logs once it accepts connections: `[RTSP] started with listeners on …` (older builds: `listener opened`). */
-const READY = "(started with listeners|listener opened)";
+/** What a server logs once it accepts connections: `[RTSP] started with listeners on …`, `[RTMP] started with listener on …`. */
+const READY = "started with listeners? on";
 
 /**
  * Start MediaMTX for an integration test with `config` as its whole
