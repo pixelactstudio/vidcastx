@@ -93,6 +93,12 @@ const PlaybackMetadataResponse = t.Object({
   recordingPlaybackId: t.Nullable(
     t.String({ description: "Playback ID of the most recent ended session's recording, once it is ready" }),
   ),
+  recordingToken: t.Nullable(
+    t.String({
+      description:
+        "Playback token for a signed recording, pass it as `?token=`. Set only when this request carried a valid token for the signed stream, and expires no later than that token; null otherwise (public recordings need none)",
+    }),
+  ),
 });
 
 type HeaderMap = Record<string, string | number>;
@@ -325,7 +331,7 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
         access.playable.kind === "live"
           ? liveCacheControl(access.playable)
           : cacheControl(access.playable, "presigned");
-      return PlaybackService.metadata(access.playable, access.token);
+      return PlaybackService.metadata(access.playable, access.grant);
     },
     {
       params: PlaybackParams,

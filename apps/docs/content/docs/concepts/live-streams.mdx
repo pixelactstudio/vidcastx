@@ -103,6 +103,9 @@ The metadata route, `GET /api/v1/playback/{playbackId}`, answers for a live stre
 | `dvrWindowSeconds`    | How far back viewers can seek while the stream is live, in seconds; `0` without DVR.                   |
 | `lastSessionEndedAt`  | When the most recent session ended; `null` if the stream never went live, or while a session is open.  |
 | `recordingPlaybackId` | The playback ID of the most recent ended session's recording, once that video is `ready`; else `null`. |
+| `recordingToken`      | A playback token for that recording when it is `signed`; else `null`. See below.                       |
+
+A recording is a video with its own playback ID, so a token for a signed stream does not play it. When the recording is `signed` and the metadata request carried a valid token for the stream, the API mints `recordingToken` for the recording, expiring no later than the stream's token; the player passes it as `?token=` when it switches to the recording. Without a valid stream token (a public stream, or no token) it is `null`, and a public recording needs none.
 
 `playbackUrl` is set while the stream is `active`, and stays set while it is `disconnected` (the encoder may come back within the reconnect window). It is `null` otherwise. `duration` is `null`, and `chapters` and `captions` are empty. A player treats `idle` with a `lastSessionEndedAt` as "the broadcast has ended" and polls the metadata to notice the next one.
 

@@ -66,6 +66,7 @@ describe("GET /api/v1/playback/:playbackId", () => {
       dvrWindowSeconds: null,
       lastSessionEndedAt: null,
       recordingPlaybackId: null,
+      recordingToken: null,
     });
   });
 
