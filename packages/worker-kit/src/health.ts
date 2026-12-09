@@ -42,7 +42,7 @@ function serveExtra(extraRoutes: ExtraRoutes | undefined, req: IncomingMessage, 
       if (!handled) respond(res, 404, { error: "Not found" });
     },
     (error: unknown) => {
-      console.error(`[health] ${req.method ?? "GET"} ${req.url ?? "/"} failed`, error);
+      console.error("[health] %s %s failed", req.method ?? "GET", req.url ?? "/", error);
       if (res.headersSent) res.destroy();
       else respond(res, 500, { error: "Internal error" });
     },
