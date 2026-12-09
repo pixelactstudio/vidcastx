@@ -135,9 +135,7 @@ describe("the caption track migration", () => {
     const { pool, db } = connect(await createEmptyDatabase());
     await migrate(db, { migrationsFolder: await firstMigrations(await captionTrackMigrationIndex()) });
 
-    await pool.query(
-      `INSERT INTO organization (id, name, slug, created_at) VALUES ('org_old', 'Old', 'old', now())`,
-    );
+    await pool.query(`INSERT INTO organization (id, name, slug, created_at) VALUES ('org_old', 'Old', 'old', now())`);
     await pool.query(
       `INSERT INTO video (id, org_id, playback_id) VALUES ('vid_one', 'org_old', 'pb_one'), ('vid_two', 'org_old', 'pb_two')`,
     );
