@@ -18,6 +18,10 @@ const EVENT_DESCRIPTIONS: Record<WebhookEventType, string> = {
   "video.captions.ready": "A caption track was added or replaced.",
   "video.trashed": "A video was moved to the trash.",
   "video.deleted": "A video was deleted permanently.",
+  "upload.created": "A direct upload was created, with its draft video.",
+  "upload.completed": "A browser finished a direct upload and its video was queued.",
+  "upload.cancelled": "A direct upload was cancelled and its draft deleted.",
+  "upload.timed_out": "A direct upload expired before it was finished and its draft was deleted.",
 };
 
 /** The events an endpoint can subscribe to, in the order the form lists them. */
@@ -31,6 +35,10 @@ export const WEBHOOK_EVENT_TYPES = [
   "video.captions.ready",
   "video.trashed",
   "video.deleted",
+  "upload.created",
+  "upload.completed",
+  "upload.cancelled",
+  "upload.timed_out",
 ] as const satisfies readonly WebhookEventType[];
 
 export const WEBHOOK_EVENTS = WEBHOOK_EVENT_TYPES.map((type) => ({ type, description: EVENT_DESCRIPTIONS[type] }));

@@ -46,12 +46,12 @@ export const VideoResponse = t.Composite([
   }),
 ]);
 
-const ExternalId = t.String({
+export const ExternalId = t.String({
   minLength: 1,
   maxLength: 128,
   description: "Your own ID for this video, such as a record ID in your app. Not unique.",
 });
-const Passthrough = t.String({
+export const Passthrough = t.String({
   maxLength: 1000,
   description: "Up to 1,000 characters of your own data, stored and returned untouched.",
 });
@@ -200,6 +200,10 @@ export const MultipartInitResponse = t.Object({
 // Multipart sign-part response
 export const MultipartSignResponse = t.Object({
   url: t.String(),
+  headers: t.Object(
+    { "Content-Type": t.String() },
+    { description: "Send these headers with the PUT; the URL is only valid with them." },
+  ),
 });
 
 // Multipart list-parts response

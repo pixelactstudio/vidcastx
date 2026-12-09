@@ -308,10 +308,9 @@ Status of the AI run (transcript, captions, chapters, summary, search index) and
 | --------------------- | ------------------------------------------------------------------------------ | -------------------- |
 | `status`              | `"disabled" \| "none" \| "pending" \| "processing" \| "completed" \| "failed"` |                      |
 | `stages`              | `array<object>`                                                                |                      |
-| `stages[].stage`      | `"transcribe" \| "generate_metadata" \| "embed" \| "translate"`                |                      |
+| `stages[].stage`      | `"transcribe" \| "generate_metadata" \| "embed"`                               |                      |
 | `stages[].status`     | `"pending" \| "processing" \| "completed" \| "failed"`                         |                      |
 | `stages[].tokensUsed` | `number \| null`                                                               |                      |
-| `stages[].language`   | `string \| null`                                                               |                      |
 | `transcript`          | `object \| null`                                                               |                      |
 | `transcript.language` | `string`                                                                       |                      |
 | `summary`             | `object \| null`                                                               |                      |
@@ -395,10 +394,10 @@ Queues the transcript, captions, chapters, summary and search index again, repla
 
 ### Response 200
 
-| Field    | Type                                                                   |
-| -------- | ---------------------------------------------------------------------- |
-| `status` | `"queued"`                                                             |
-| `stages` | `array<"transcribe" \| "generate_metadata" \| "embed" \| "translate">` |
+| Field    | Type                                                    |
+| -------- | ------------------------------------------------------- |
+| `status` | `"queued"`                                              |
+| `stages` | `array<"transcribe" \| "generate_metadata" \| "embed">` |
 
 ### Errors
 
@@ -612,6 +611,8 @@ curl -X POST "$VIDCASTX_URL/api/v1/videos/vid_abc123/multipart/init" \
 
 `GET` `/api/v1/videos/{id}/multipart/sign-part`
 
+PUT the part's bytes to `url` with `headers`: storage refuses a part sent with another content type than the one `init` started the upload with.
+
 **Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
 
 ### Path parameters
@@ -629,9 +630,11 @@ curl -X POST "$VIDCASTX_URL/api/v1/videos/vid_abc123/multipart/init" \
 
 ### Response 200
 
-| Field | Type     |
-| ----- | -------- |
-| `url` | `string` |
+| Field                  | Type     | Description                                                       |
+| ---------------------- | -------- | ----------------------------------------------------------------- |
+| `url`                  | `string` |                                                                   |
+| `headers`              | `object` | Send these headers with the PUT; the URL is only valid with them. |
+| `headers.Content-Type` | `string` |                                                                   |
 
 ### Errors
 
@@ -778,179 +781,4 @@ curl -X DELETE "$VIDCASTX_URL/api/v1/videos/vid_abc123/multipart/abort" \
   -H "Authorization: Bearer $VIDCASTX_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"uploadId":"<uploadId>"}'
-```
-
-## List caption tracks
-
-`GET` `/api/v1/videos/{id}/captions`
-
-Every caption track of the video, oldest first: generated from the transcript, translated, or uploaded. Each `url` is a presigned WebVTT URL.
-
-**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
-
-### Path parameters
-
-| Name | Type     | Required | Description     |
-| ---- | -------- | -------- | --------------- |
-| `id` | `string` | yes      | pattern `^vid_` |
-
-### Response 200
-
-| Field                  | Type                                        | Description                                                                     |
-| ---------------------- | ------------------------------------------- | ------------------------------------------------------------------------------- |
-| `captions`             | `array<object>`                             |                                                                                 |
-| `captions[].language`  | `string`                                    | BCP 47 language tag, e.g. `en`                                                  |
-| `captions[].label`     | `string`                                    | What players show in their captions menu                                        |
-| `captions[].source`    | `"generated" \| "translated" \| "uploaded"` | `generated` from the transcript, `translated` from another track, or `uploaded` |
-| `captions[].url`       | `string`                                    | Presigned WebVTT URL                                                            |
-| `captions[].createdAt` | `string (date-time)`                        |                                                                                 |
-| `captions[].updatedAt` | `string (date-time)`                        |                                                                                 |
-
-### Errors
-
-Errors are JSON, `{ "error": "message" }`.
-
-- `404` Not found
-
-### Example
-
-```bash
-curl "$VIDCASTX_URL/api/v1/videos/vid_abc123/captions" \
-  -H "Authorization: Bearer $VIDCASTX_API_KEY"
-```
-
-## Upload a caption track
-
-`POST` `/api/v1/videos/{id}/captions`
-
-Adds your own WebVTT captions (at most 1 MB) in a language, replacing the video's track in that language. Machine-made tracks never replace an uploaded one. Sends `video.captions.ready`. Needs an owner or admin role (API keys qualify).
-
-**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
-
-### Path parameters
-
-| Name | Type     | Required | Description     |
-| ---- | -------- | -------- | --------------- |
-| `id` | `string` | yes      | pattern `^vid_` |
-
-### Request body
-
-JSON.
-
-| Field      | Type     | Required | Description                                                                                                    |
-| ---------- | -------- | -------- | -------------------------------------------------------------------------------------------------------------- |
-| `language` | `string` | yes      | BCP 47 language tag of the track, e.g. `en` or `pt-BR`. pattern `^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$`             |
-| `label`    | `string` | no       | What players show in their captions menu. Defaults to the language's name, e.g. `English`. 1 to 100 characters |
-| `vtt`      | `string` | yes      | The WebVTT file's contents, at most 1 MB. 1 to 1000000 characters                                              |
-
-### Response 200
-
-| Field       | Type                                        | Description                                                                     |
-| ----------- | ------------------------------------------- | ------------------------------------------------------------------------------- |
-| `language`  | `string`                                    | BCP 47 language tag, e.g. `en`                                                  |
-| `label`     | `string`                                    | What players show in their captions menu                                        |
-| `source`    | `"generated" \| "translated" \| "uploaded"` | `generated` from the transcript, `translated` from another track, or `uploaded` |
-| `url`       | `string`                                    | Presigned WebVTT URL                                                            |
-| `createdAt` | `string (date-time)`                        |                                                                                 |
-| `updatedAt` | `string (date-time)`                        |                                                                                 |
-
-### Errors
-
-Errors are JSON, `{ "error": "message" }`.
-
-- `400` Bad request
-- `403` Forbidden
-- `404` Not found
-- `409` Conflict
-
-### Example
-
-```bash
-curl -X POST "$VIDCASTX_URL/api/v1/videos/vid_abc123/captions" \
-  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"language":"en","vtt":"<vtt>"}'
-```
-
-## Translate the captions
-
-`POST` `/api/v1/videos/{id}/captions/translate`
-
-Queues AI translations of the video's captions (the track in the transcript's language, else the oldest track that is not itself a translation) into each language. Every cue keeps its timing. Each finished language becomes a `translated` track, replacing an earlier translation, and sends `video.captions.ready`; a language with uploaded captions is left alone. Progress shows as `translate` stages in the insights. Needs an LLM configured and an owner or admin role (API keys qualify).
-
-**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
-
-### Path parameters
-
-| Name | Type     | Required | Description     |
-| ---- | -------- | -------- | --------------- |
-| `id` | `string` | yes      | pattern `^vid_` |
-
-### Request body
-
-JSON.
-
-| Field       | Type            | Required | Description                                                         |
-| ----------- | --------------- | -------- | ------------------------------------------------------------------- |
-| `languages` | `array<string>` | yes      | Languages to translate the captions into, at most 20. 1 to 20 items |
-
-### Response 200
-
-| Field       | Type            | Description                                                                                                                    |
-| ----------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `status`    | `"queued"`      |                                                                                                                                |
-| `languages` | `array<string>` | The languages queued. Ones that need no translation (the source track's language, or one with uploaded captions) are left out. |
-
-### Errors
-
-Errors are JSON, `{ "error": "message" }`.
-
-- `400` Bad request
-- `403` Forbidden
-- `404` Not found
-- `409` Conflict
-
-### Example
-
-```bash
-curl -X POST "$VIDCASTX_URL/api/v1/videos/vid_abc123/captions/translate" \
-  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"languages":["es","fr"]}'
-```
-
-## Delete a caption track
-
-`DELETE` `/api/v1/videos/{id}/captions/{language}`
-
-Removes the video's caption track in that language and its file. Needs an owner or admin role (API keys qualify).
-
-**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
-
-### Path parameters
-
-| Name       | Type     | Required | Description                                                                                        |
-| ---------- | -------- | -------- | -------------------------------------------------------------------------------------------------- |
-| `id`       | `string` | yes      | pattern `^vid_`                                                                                    |
-| `language` | `string` | yes      | BCP 47 language tag of the track, e.g. `en` or `pt-BR`. pattern `^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$` |
-
-### Response 200
-
-| Field      | Type        |
-| ---------- | ----------- |
-| `status`   | `"deleted"` |
-| `language` | `string`    |
-
-### Errors
-
-Errors are JSON, `{ "error": "message" }`.
-
-- `403` Forbidden
-- `404` Not found
-
-### Example
-
-```bash
-curl -X DELETE "$VIDCASTX_URL/api/v1/videos/vid_abc123/captions/en" \
-  -H "Authorization: Bearer $VIDCASTX_API_KEY"
 ```
