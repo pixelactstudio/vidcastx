@@ -2,7 +2,8 @@ import { useRef, useState } from "react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 
-import type { VideoPlayerHandle } from "#app/features/player";
+import type { VidcastxPlayerHandle } from "@vidcastx/player/react";
+
 import type { PlaybackLoad } from "#app/features/watch/api/playback.functions";
 import { ChaptersList } from "#app/components/chapters-list";
 import { CopyField } from "#app/components/copy-field";
@@ -40,7 +41,7 @@ function WatchContent({
   token,
   startAt,
 }: { playback: Extract<PlaybackLoad, { ok: true }>["playback"] } & Omit<WatchPageProps, "load">) {
-  const playerHandle = useRef<VideoPlayerHandle>(null);
+  const playerHandle = useRef<VidcastxPlayerHandle>(null);
   const [currentTime, setCurrentTime] = useState(0);
   const chapters = playback.chapters ?? [];
 

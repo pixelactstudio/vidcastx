@@ -5,19 +5,20 @@ import { Film } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@vidcastx/ui/components/alert";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
-import type { VideoPlayerHandle } from "#app/features/player";
+import type { VidcastxPlayerHandle } from "@vidcastx/player/react";
+
 import type { VideoDetail } from "#app/features/videos/types";
+import { AppPlayer } from "#app/components/app-player";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { useActiveOrg } from "#app/features/organizations";
-import { VideoPlayer, withPlaybackToken } from "#app/features/player";
 import { playbackTokenQueryOptions } from "#app/features/videos/api/video-queries";
 import { VideoStatusBadge } from "#app/features/videos/components/video-status-badge";
 import { isInFlight } from "#app/features/videos/utils/video-status";
 
 interface VideoPlayerPanelProps {
   video: VideoDetail;
-  handle: Ref<VideoPlayerHandle>;
+  handle: Ref<VidcastxPlayerHandle>;
   onTimeUpdate: (seconds: number) => void;
   /** Park the playhead here (seconds) when the player loads. */
   startAt?: number;
@@ -44,13 +45,7 @@ function NotPlayable({ video }: { video: VideoDetail }) {
   );
 }
 
-function SignedPlayer({
-  video,
-  playbackUrl,
-  handle,
-  onTimeUpdate,
-  startAt,
-}: VideoPlayerPanelProps & { playbackUrl: string }) {
+function SignedPlayer({ video, handle, onTimeUpdate, startAt }: VideoPlayerPanelProps) {
   const { id: orgId } = useActiveOrg();
   const token = useQuery(playbackTokenQueryOptions(orgId, video.id, true));
 
@@ -67,9 +62,9 @@ function SignedPlayer({
     );
   }
   return (
-    <VideoPlayer
-      src={withPlaybackToken(playbackUrl, token.data.token)}
-      poster={video.thumbnailUrl}
+    <AppPlayer
+      playbackId={video.playbackId}
+      token={token.data.token}
       handle={handle}
       onTimeUpdate={onTimeUpdate}
       startAt={startAt}
@@ -81,11 +76,10 @@ function SignedPlayer({
 export function VideoPlayerPanel(props: VideoPlayerPanelProps) {
   const { video, handle, onTimeUpdate, startAt } = props;
   if (video.status !== "ready" || !video.playbackUrl) return <NotPlayable video={video} />;
-  if (video.playbackPolicy === "signed") return <SignedPlayer {...props} playbackUrl={video.playbackUrl} />;
+  if (video.playbackPolicy === "signed") return <SignedPlayer {...props} />;
   return (
-    <VideoPlayer
-      src={video.playbackUrl}
-      poster={video.thumbnailUrl}
+    <AppPlayer
+      playbackId={video.playbackId}
       handle={handle}
       onTimeUpdate={onTimeUpdate}
       startAt={startAt}

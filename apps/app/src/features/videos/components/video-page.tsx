@@ -6,7 +6,8 @@ import { Badge } from "@vidcastx/ui/components/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
-import type { VideoPlayerHandle } from "#app/features/player";
+import type { VidcastxPlayerHandle } from "@vidcastx/player/react";
+
 import type { VideoDetail } from "#app/features/videos/types";
 import { ErrorState } from "#app/components/error-state";
 import { PageHeader } from "#app/components/page-header";
@@ -64,7 +65,7 @@ export function VideoPage({ videoId, startAt }: { videoId: string; startAt?: num
   const { id: orgId } = useActiveOrg();
   const canManage = useCanManage();
   const router = useRouter();
-  const playerHandle = useRef<VideoPlayerHandle>(null);
+  const playerHandle = useRef<VidcastxPlayerHandle>(null);
   const [currentTime, setCurrentTime] = useState(0);
 
   const video = useQuery(videoQueryOptions(orgId, videoId));
