@@ -6123,7 +6123,8 @@
                     "live",
                     "liveStatus",
                     "lastSessionEndedAt",
-                    "recordingPlaybackId"
+                    "recordingPlaybackId",
+                    "recordingToken"
                   ],
                   "properties": {
                     "playbackId": {
@@ -6282,6 +6283,14 @@
                     "recordingPlaybackId": {
                       "nullable": true,
                       "description": "Playback ID of the most recent ended session's recording, once it is ready",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "recordingToken": {
+                      "nullable": true,
+                      "description": "Playback token for a signed recording, pass it as `?token=`. Set only when this request carried a valid token for the signed stream, and expires no later than that token; null otherwise (public recordings need none)",
                       "type": [
                         "string",
                         "null"
