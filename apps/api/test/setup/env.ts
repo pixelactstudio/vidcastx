@@ -35,6 +35,10 @@ applyTestEnv({
     DISCORD_CLIENT_SECRET: "test-discord-client-secret",
     // Tests exercise the SSRF guard; suites that need a local receiver opt in per test (`webhookSettings`).
     WEBHOOKS_ALLOW_PRIVATE_URLS: "false",
+    // Same for simulcast servers (`liveSettings.simulcastAllowPrivateUrls`).
+    SIMULCAST_ALLOW_PRIVATE_URLS: "false",
+    // A fixed test key, so simulcast targets can be stored (`liveSettings.simulcastEncryptionKey`).
+    SIMULCAST_ENCRYPTION_KEY: "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
     // Same for source URLs (`ingestSettings`).
     INGEST_ALLOW_PRIVATE_URLS: "false",
     // AI is off unless a suite points it at fake providers (`setAiConfig`), so real keys are never called.

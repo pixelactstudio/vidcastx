@@ -142,6 +142,250 @@ curl -X POST "$VIDCASTX_URL/api/v1/live-streams" \
   -d '{"name":"Production"}'
 ```
 
+## List a live stream's simulcast targets
+
+`GET` `/api/v1/live-streams/{id}/simulcast-targets`
+
+The platforms the stream is forwarded to while it is live, oldest first, with each one's forwarding `status`. Stream keys are shown masked.
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Path parameters
+
+| Name | Type     | Required | Description    |
+| ---- | -------- | -------- | -------------- |
+| `id` | `string` | yes      | pattern `^ls_` |
+
+### Response 200
+
+| Field                                | Type                                                       | Description                                                                                    |
+| ------------------------------------ | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `simulcastTargets`                   | `array<object>`                                            |                                                                                                |
+| `simulcastTargets[].id`              | `string`                                                   |                                                                                                |
+| `simulcastTargets[].liveStreamId`    | `string`                                                   |                                                                                                |
+| `simulcastTargets[].name`            | `string`                                                   |                                                                                                |
+| `simulcastTargets[].url`             | `string`                                                   |                                                                                                |
+| `simulcastTargets[].enabled`         | `boolean`                                                  |                                                                                                |
+| `simulcastTargets[].status`          | `"idle" \| "starting" \| "live" \| "retrying" \| "failed"` |                                                                                                |
+| `simulcastTargets[].lastError`       | `string \| null`                                           |                                                                                                |
+| `simulcastTargets[].statusChangedAt` | `string (date-time)`                                       |                                                                                                |
+| `simulcastTargets[].createdAt`       | `string (date-time)`                                       |                                                                                                |
+| `simulcastTargets[].updatedAt`       | `string (date-time)`                                       |                                                                                                |
+| `simulcastTargets[].streamKeyHint`   | `string`                                                   | The stream key, masked: at most its last 4 characters (`••••a1b2`). The key is never returned. |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `404` Not found
+
+### Example
+
+```bash
+curl "$VIDCASTX_URL/api/v1/live-streams/ls_abc123/simulcast-targets" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+## Add a simulcast target
+
+`POST` `/api/v1/live-streams/{id}/simulcast-targets`
+
+Forward the stream, as the encoder sends it (no re-encoding), to another platform's RTMP or RTMPS server while it is live. A stream that is live starts forwarding within seconds. The key is stored encrypted and never returned. Sends `simulcast_target.created`. 409 when the stream already has the maximum number of targets (5); 503 when the server has no `SIMULCAST_ENCRYPTION_KEY`. Needs an owner or admin role (API keys qualify).
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Path parameters
+
+| Name | Type     | Required | Description    |
+| ---- | -------- | -------- | -------------- |
+| `id` | `string` | yes      | pattern `^ls_` |
+
+### Request body
+
+JSON.
+
+| Field       | Type      | Required | Description                                                                                                                                                      |
+| ----------- | --------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`      | `string`  | yes      | A label, such as "YouTube".. max 100 characters                                                                                                                  |
+| `url`       | `string`  | yes      | The platform's RTMP or RTMPS server, without the key (`rtmp://a.rtmp.youtube.com/live2`, `rtmps://…`). It must resolve to a public address.. max 2048 characters |
+| `streamKey` | `string`  | yes      | The platform's stream key. Stored encrypted; never returned.. max 512 characters                                                                                 |
+| `enabled`   | `boolean` | no       | Forward to this target while the stream is live. Default true.                                                                                                   |
+
+### Response 200
+
+| Field             | Type                                                       | Description                                                                                    |
+| ----------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `id`              | `string`                                                   |                                                                                                |
+| `liveStreamId`    | `string`                                                   |                                                                                                |
+| `name`            | `string`                                                   |                                                                                                |
+| `url`             | `string`                                                   |                                                                                                |
+| `enabled`         | `boolean`                                                  |                                                                                                |
+| `status`          | `"idle" \| "starting" \| "live" \| "retrying" \| "failed"` |                                                                                                |
+| `lastError`       | `string \| null`                                           |                                                                                                |
+| `statusChangedAt` | `string (date-time)`                                       |                                                                                                |
+| `createdAt`       | `string (date-time)`                                       |                                                                                                |
+| `updatedAt`       | `string (date-time)`                                       |                                                                                                |
+| `streamKeyHint`   | `string`                                                   | The stream key, masked: at most its last 4 characters (`••••a1b2`). The key is never returned. |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `400` Bad request
+- `403` Forbidden
+- `404` Not found
+- `409` Conflict
+- `503` Error
+
+### Example
+
+```bash
+curl -X POST "$VIDCASTX_URL/api/v1/live-streams/ls_abc123/simulcast-targets" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Production","url":"https://example.com/webhooks/vidcastx","streamKey":"<streamKey>"}'
+```
+
+## Get a simulcast target
+
+`GET` `/api/v1/live-streams/{id}/simulcast-targets/{targetId}`
+
+The target's server, masked key, `status` and, after a failure, `lastError`.
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Path parameters
+
+| Name       | Type     | Required | Description     |
+| ---------- | -------- | -------- | --------------- |
+| `id`       | `string` | yes      | pattern `^ls_`  |
+| `targetId` | `string` | yes      | pattern `^sct_` |
+
+### Response 200
+
+| Field             | Type                                                       | Description                                                                                    |
+| ----------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `id`              | `string`                                                   |                                                                                                |
+| `liveStreamId`    | `string`                                                   |                                                                                                |
+| `name`            | `string`                                                   |                                                                                                |
+| `url`             | `string`                                                   |                                                                                                |
+| `enabled`         | `boolean`                                                  |                                                                                                |
+| `status`          | `"idle" \| "starting" \| "live" \| "retrying" \| "failed"` |                                                                                                |
+| `lastError`       | `string \| null`                                           |                                                                                                |
+| `statusChangedAt` | `string (date-time)`                                       |                                                                                                |
+| `createdAt`       | `string (date-time)`                                       |                                                                                                |
+| `updatedAt`       | `string (date-time)`                                       |                                                                                                |
+| `streamKeyHint`   | `string`                                                   | The stream key, masked: at most its last 4 characters (`••••a1b2`). The key is never returned. |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `404` Not found
+
+### Example
+
+```bash
+curl "$VIDCASTX_URL/api/v1/live-streams/ls_abc123/simulcast-targets/sct_abc123" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+## Update a simulcast target
+
+`PATCH` `/api/v1/live-streams/{id}/simulcast-targets/{targetId}`
+
+Change the name, server, key or `enabled`. A live stream applies the change within seconds: disabling stops forwarding, a new server or key reconnects. A new server or key also clears a `failed` status. Sends `simulcast_target.updated`. Needs an owner or admin role (API keys qualify).
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Path parameters
+
+| Name       | Type     | Required | Description     |
+| ---------- | -------- | -------- | --------------- |
+| `id`       | `string` | yes      | pattern `^ls_`  |
+| `targetId` | `string` | yes      | pattern `^sct_` |
+
+### Request body
+
+JSON.
+
+| Field       | Type      | Required | Description                                                                                                                                                      |
+| ----------- | --------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`      | `string`  | no       | A label, such as "YouTube".. max 100 characters                                                                                                                  |
+| `url`       | `string`  | no       | The platform's RTMP or RTMPS server, without the key (`rtmp://a.rtmp.youtube.com/live2`, `rtmps://…`). It must resolve to a public address.. max 2048 characters |
+| `streamKey` | `string`  | no       | The platform's stream key. Stored encrypted; never returned.. max 512 characters                                                                                 |
+| `enabled`   | `boolean` | no       | Forward to this target while the stream is live. Default true.                                                                                                   |
+
+### Response 200
+
+| Field             | Type                                                       | Description                                                                                    |
+| ----------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `id`              | `string`                                                   |                                                                                                |
+| `liveStreamId`    | `string`                                                   |                                                                                                |
+| `name`            | `string`                                                   |                                                                                                |
+| `url`             | `string`                                                   |                                                                                                |
+| `enabled`         | `boolean`                                                  |                                                                                                |
+| `status`          | `"idle" \| "starting" \| "live" \| "retrying" \| "failed"` |                                                                                                |
+| `lastError`       | `string \| null`                                           |                                                                                                |
+| `statusChangedAt` | `string (date-time)`                                       |                                                                                                |
+| `createdAt`       | `string (date-time)`                                       |                                                                                                |
+| `updatedAt`       | `string (date-time)`                                       |                                                                                                |
+| `streamKeyHint`   | `string`                                                   | The stream key, masked: at most its last 4 characters (`••••a1b2`). The key is never returned. |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `400` Bad request
+- `403` Forbidden
+- `404` Not found
+- `503` Error
+
+### Example
+
+```bash
+curl -X PATCH "$VIDCASTX_URL/api/v1/live-streams/ls_abc123/simulcast-targets/sct_abc123" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Production","url":"https://example.com/webhooks/vidcastx"}'
+```
+
+## Delete a simulcast target
+
+`DELETE` `/api/v1/live-streams/{id}/simulcast-targets/{targetId}`
+
+Removes the target; a live stream stops forwarding to it within seconds. Sends `simulcast_target.deleted`. Needs an owner or admin role (API keys qualify).
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Path parameters
+
+| Name       | Type     | Required | Description     |
+| ---------- | -------- | -------- | --------------- |
+| `id`       | `string` | yes      | pattern `^ls_`  |
+| `targetId` | `string` | yes      | pattern `^sct_` |
+
+### Response 200
+
+| Field    | Type        |
+| -------- | ----------- |
+| `status` | `"deleted"` |
+| `id`     | `string`    |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `403` Forbidden
+- `404` Not found
+
+### Example
+
+```bash
+curl -X DELETE "$VIDCASTX_URL/api/v1/live-streams/ls_abc123/simulcast-targets/sct_abc123" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
 ## Get a live stream
 
 `GET` `/api/v1/live-streams/{id}`

@@ -67,6 +67,14 @@ export const env = createEnv({
     // Set only when MediaMTX has a certificate (RTMPS on); unset, no RTMPS address is shown.
     LIVE_RTMPS_URL: z.url({ protocol: /^rtmps$/ }).optional(),
     LIVE_SRT_URL: z.url({ protocol: /^srt$/ }).optional(),
+    // Encrypts simulcast targets' stream keys at rest: 32 random bytes as 64 hex characters (openssl rand -hex 32).
+    // Unset: simulcast targets cannot be added. Changing it makes the stored keys unreadable (re-enter them).
+    SIMULCAST_ENCRYPTION_KEY: z
+      .string()
+      .regex(/^[0-9a-fA-F]{64}$/, "64 hex characters (openssl rand -hex 32)")
+      .optional(),
+    // SSRF guard off-switch for simulcast targets: allow RTMP servers on loopback/private networks (local dev only).
+    SIMULCAST_ALLOW_PRIVATE_URLS: z.stringbool().default(false),
     // SSRF guard off-switch: allow webhook URLs on loopback/private networks (local dev only).
     WEBHOOKS_ALLOW_PRIVATE_URLS: z.stringbool().default(false),
     // Upload from a URL (`POST /v1/videos` with `input.url`): largest source file, counted while streaming (default 10 GiB).
