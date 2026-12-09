@@ -290,14 +290,15 @@ export async function answerSegmentHead({ request }: { request: Request }): Prom
   const url = new URL(request.url);
   const params = decodedSegment(url.pathname);
   if (!params) return undefined;
-  const access = await PlaybackService.authorizeSegment({
-    ...params,
-    credentials: {
-      token: url.searchParams.get("token") ?? undefined,
-      expires: url.searchParams.get("expires") ?? undefined,
-      tokenPath: url.searchParams.get("token_path") ?? undefined,
-    },
-  });
+  const query: SegmentQueryParams = {
+    token: url.searchParams.get("token") ?? undefined,
+    expires: url.searchParams.get("expires") ?? undefined,
+    token_path: url.searchParams.get("token_path") ?? undefined,
+  };
+  const target = await PlaybackService.lookup(params.playbackId);
+  // A live segment's headers come from the worker without its body.
+  if (target?.kind === "live") return serveLiveSegment(target, params, query, "HEAD");
+  const access = await PlaybackService.authorizeSegment(segmentRequest(params, query));
   if (!access.ok) return errorResponse(access.code, access.error);
   return segmentHead(access.segment);
 }
@@ -630,7 +631,7 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
   .get(
     "/:playbackId/segments/:access/:version/:file",
     async function getSegment({ params, query, request }) {
-      const target = await PlaybackService.find(params.playbackId);
+      const target = await PlaybackService.lookup(params.playbackId);
       if (target?.kind === "live") return serveLiveSegment(target, params, query, request.method);
 
       const access = await PlaybackService.authorizeSegment(segmentRequest(params, query));
