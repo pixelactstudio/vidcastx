@@ -363,7 +363,9 @@ export class VidcastxPlayerElement extends HTMLElement {
       this.#onPlay();
     });
     on(media, "pause", () => {
-      this.#viewerWasPlaying = false;
+      // Reaching the end pauses the media too: a live playlist ends (EXT-X-ENDLIST) when the
+      // encoder drops. That is not the viewer pausing, so a returning stream still starts again.
+      if (!media.ended) this.#viewerWasPlaying = false;
       this.dispatchEvent(new Event("pause"));
     });
     on(media, "playing", () => {
