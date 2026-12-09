@@ -317,10 +317,8 @@ export class VidcastxPlayerElement extends HTMLElement {
     const skin = document.createElement(kind === "live" ? "live-video-skin" : "video-skin");
     const media = document.createElement("hlsjs-video");
     media.setAttribute("playsinline", "");
-    // A live stream buffers in full: with the default `metadata`, hls.js stops after its first
-    // segment and waits for `play()`, while the player waits for `canplay` to call it. When that
-    // segment does not cover the start position, neither comes, and on a DVR window, which keeps
-    // the stream's first segment listed, the window never slides hls.js on to the live edge.
+    // A live stream buffers in full from the start: with the default `metadata`, hls.js loads one
+    // segment and then waits for `play()` (see `#playLive` for when the player calls it).
     if (kind === "live") media.setAttribute("preload", "auto");
     const menu = document.createElement("vidcastx-chapters");
     // Only the live preset gets the DVR bar; it stays hidden unless the stream has a DVR window.
@@ -618,10 +616,13 @@ export class VidcastxPlayerElement extends HTMLElement {
     media.source = { src: playbackUrl, type: HLS_MIME_TYPE };
     if (!start) return;
     // Not play() right away: setting the source restarts the media element, which would reject it.
+    // Nor on `canplay`: a stream opened in its first seconds starts at the window's first segment,
+    // whose media can begin just after the start position. Nothing is playable there, so `canplay`
+    // never comes; once playing, hls.js steps over that gap. A DVR window keeps that segment listed.
     const ready = new AbortController();
     this.#startWhenReady = ready;
     media.addEventListener(
-      "canplay",
+      "loadedmetadata",
       () => {
         ready.abort();
         media.play().catch((error: unknown) => {
