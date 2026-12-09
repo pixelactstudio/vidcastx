@@ -14,6 +14,10 @@
       "description": "Create, upload, update, trash and delete videos."
     },
     {
+      "name": "Uploads",
+      "description": "Direct uploads: a URL your server creates so a browser uploads a video without any key."
+    },
+    {
       "name": "Folders",
       "description": "Organise videos into folders and browse the library."
     },
@@ -2500,6 +2504,7 @@
           "Videos"
         ],
         "summary": "Get a presigned URL for an upload part",
+        "description": "PUT the part's bytes to `url` with `headers`: storage refuses a part sent with another content type than the one `init` started the upload with.",
         "security": [
           {
             "apiKey": []
@@ -2554,11 +2559,24 @@
                 "schema": {
                   "type": "object",
                   "required": [
-                    "url"
+                    "url",
+                    "headers"
                   ],
                   "properties": {
                     "url": {
                       "type": "string"
+                    },
+                    "headers": {
+                      "description": "Send these headers with the PUT; the URL is only valid with them.",
+                      "type": "object",
+                      "required": [
+                        "Content-Type"
+                      ],
+                      "properties": {
+                        "Content-Type": {
+                          "type": "string"
+                        }
+                      }
                     }
                   }
                 }
@@ -3051,6 +3069,1711 @@
           }
         },
         "operationId": "deleteApiV1VideosByIdMultipartAbort"
+      }
+    },
+    "/api/v1/uploads": {
+      "post": {
+        "tags": [
+          "Uploads"
+        ],
+        "summary": "Create a direct upload",
+        "description": "Creates the draft video at once and returns a `url` the browser uploads to without any key, from `corsOrigin` only, until `expiresAt`. `timeoutSeconds` sets how long the URL stays valid: one hour by default, from 60 seconds to a week. The `url` carries a secret token and is returned only here. Sends `upload.created`.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "corsOrigin"
+                ],
+                "properties": {
+                  "corsOrigin": {
+                    "minLength": 1,
+                    "maxLength": 2048,
+                    "description": "The browser origin allowed to use the upload URL, such as `https://app.example.com` (scheme, host and port; no path).",
+                    "type": "string"
+                  },
+                  "timeoutSeconds": {
+                    "minimum": 60,
+                    "maximum": 604800,
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 60,
+                        "maximum": 604800,
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "video": {
+                    "description": "Settings of the video the upload creates.",
+                    "type": "object",
+                    "properties": {
+                      "title": {
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "type": "string"
+                      },
+                      "description": {
+                        "maxLength": 5000,
+                        "type": "string"
+                      },
+                      "folderId": {
+                        "nullable": true,
+                        "pattern": "^fld_",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "visibility": {
+                        "type": "string",
+                        "enum": [
+                          "private",
+                          "public"
+                        ]
+                      },
+                      "externalId": {
+                        "nullable": true,
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "description": "Your own ID for this video, such as a record ID in your app. Not unique.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "passthrough": {
+                        "nullable": true,
+                        "maxLength": 1000,
+                        "description": "Up to 1,000 characters of your own data, stored and returned untouched.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "corsOrigin"
+                ],
+                "properties": {
+                  "corsOrigin": {
+                    "minLength": 1,
+                    "maxLength": 2048,
+                    "description": "The browser origin allowed to use the upload URL, such as `https://app.example.com` (scheme, host and port; no path).",
+                    "type": "string"
+                  },
+                  "timeoutSeconds": {
+                    "minimum": 60,
+                    "maximum": 604800,
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 60,
+                        "maximum": 604800,
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "video": {
+                    "description": "Settings of the video the upload creates.",
+                    "type": "object",
+                    "properties": {
+                      "title": {
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "type": "string"
+                      },
+                      "description": {
+                        "maxLength": 5000,
+                        "type": "string"
+                      },
+                      "folderId": {
+                        "nullable": true,
+                        "pattern": "^fld_",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "visibility": {
+                        "type": "string",
+                        "enum": [
+                          "private",
+                          "public"
+                        ]
+                      },
+                      "externalId": {
+                        "nullable": true,
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "description": "Your own ID for this video, such as a record ID in your app. Not unique.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "passthrough": {
+                        "nullable": true,
+                        "maxLength": 1000,
+                        "description": "Up to 1,000 characters of your own data, stored and returned untouched.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "corsOrigin"
+                ],
+                "properties": {
+                  "corsOrigin": {
+                    "minLength": 1,
+                    "maxLength": 2048,
+                    "description": "The browser origin allowed to use the upload URL, such as `https://app.example.com` (scheme, host and port; no path).",
+                    "type": "string"
+                  },
+                  "timeoutSeconds": {
+                    "minimum": 60,
+                    "maximum": 604800,
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 60,
+                        "maximum": 604800,
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "video": {
+                    "description": "Settings of the video the upload creates.",
+                    "type": "object",
+                    "properties": {
+                      "title": {
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "type": "string"
+                      },
+                      "description": {
+                        "maxLength": 5000,
+                        "type": "string"
+                      },
+                      "folderId": {
+                        "nullable": true,
+                        "pattern": "^fld_",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "visibility": {
+                        "type": "string",
+                        "enum": [
+                          "private",
+                          "public"
+                        ]
+                      },
+                      "externalId": {
+                        "nullable": true,
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "description": "Your own ID for this video, such as a record ID in your app. Not unique.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "passthrough": {
+                        "nullable": true,
+                        "maxLength": 1000,
+                        "description": "Up to 1,000 characters of your own data, stored and returned untouched.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "videoId",
+                    "expiresAt",
+                    "url",
+                    "status"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "videoId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "expiresAt": {
+                      "type": "Date"
+                    },
+                    "url": {
+                      "description": "Where the browser uploads, with the multipart routes under it. It carries the secret upload token and is shown only here.",
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": "waiting",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1Uploads"
+      },
+      "get": {
+        "tags": [
+          "Uploads"
+        ],
+        "summary": "List direct uploads",
+        "description": "Newest first. Filter by `status`.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "anyOf": [
+                {
+                  "format": "numeric",
+                  "default": 0,
+                  "type": "string"
+                },
+                {
+                  "minimum": 1,
+                  "default": 1,
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 10,
+              "anyOf": [
+                {
+                  "format": "numeric",
+                  "default": 0,
+                  "type": "string"
+                },
+                {
+                  "minimum": 1,
+                  "maximum": 100,
+                  "default": 10,
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "waiting",
+                "completed",
+                "cancelled",
+                "timed_out",
+                "errored"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "page",
+                    "limit",
+                    "total",
+                    "uploads"
+                  ],
+                  "properties": {
+                    "page": {
+                      "anyOf": [
+                        {
+                          "format": "numeric",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "limit": {
+                      "anyOf": [
+                        {
+                          "format": "numeric",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "total": {
+                      "anyOf": [
+                        {
+                          "format": "numeric",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "uploads": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "videoId",
+                          "status",
+                          "corsOrigin",
+                          "timeoutSeconds",
+                          "expiresAt",
+                          "createdAt",
+                          "updatedAt"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "videoId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "waiting",
+                              "completed",
+                              "cancelled",
+                              "timed_out",
+                              "errored"
+                            ]
+                          },
+                          "corsOrigin": {
+                            "type": "string"
+                          },
+                          "timeoutSeconds": {
+                            "type": "number"
+                          },
+                          "expiresAt": {
+                            "type": "Date"
+                          },
+                          "createdAt": {
+                            "type": "Date"
+                          },
+                          "updatedAt": {
+                            "type": "Date"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1Uploads"
+      }
+    },
+    "/api/v1/uploads/{id}": {
+      "get": {
+        "tags": [
+          "Uploads"
+        ],
+        "summary": "Get a direct upload",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^upl_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "videoId",
+                    "status",
+                    "corsOrigin",
+                    "timeoutSeconds",
+                    "expiresAt",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "videoId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "waiting",
+                        "completed",
+                        "cancelled",
+                        "timed_out",
+                        "errored"
+                      ]
+                    },
+                    "corsOrigin": {
+                      "type": "string"
+                    },
+                    "timeoutSeconds": {
+                      "type": "number"
+                    },
+                    "expiresAt": {
+                      "type": "Date"
+                    },
+                    "createdAt": {
+                      "type": "Date"
+                    },
+                    "updatedAt": {
+                      "type": "Date"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1UploadsById"
+      }
+    },
+    "/api/v1/uploads/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Uploads"
+        ],
+        "summary": "Cancel a direct upload",
+        "description": "Stops a `waiting` upload: the URL stops working, what the browser sent is discarded and the draft video is deleted. Sends `upload.cancelled`.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^upl_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "videoId",
+                    "status",
+                    "corsOrigin",
+                    "timeoutSeconds",
+                    "expiresAt",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "videoId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "waiting",
+                        "completed",
+                        "cancelled",
+                        "timed_out",
+                        "errored"
+                      ]
+                    },
+                    "corsOrigin": {
+                      "type": "string"
+                    },
+                    "timeoutSeconds": {
+                      "type": "number"
+                    },
+                    "expiresAt": {
+                      "type": "Date"
+                    },
+                    "createdAt": {
+                      "type": "Date"
+                    },
+                    "updatedAt": {
+                      "type": "Date"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1UploadsByIdCancel"
+      }
+    },
+    "/api/v1/direct-uploads/{token}/multipart/init": {
+      "post": {
+        "tags": [
+          "Uploads"
+        ],
+        "summary": "Start a direct upload's multipart upload",
+        "description": "Under the upload `url`, authorized by its token. Starting again aborts the previous session. Then sign each part, upload it, and `complete`.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "maxLength": 200,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "contentType"
+                ],
+                "properties": {
+                  "contentType": {
+                    "pattern": "^video/",
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "contentType"
+                ],
+                "properties": {
+                  "contentType": {
+                    "pattern": "^video/",
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "contentType"
+                ],
+                "properties": {
+                  "contentType": {
+                    "pattern": "^video/",
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "uploadId",
+                    "key"
+                  ],
+                  "properties": {
+                    "uploadId": {
+                      "type": "string"
+                    },
+                    "key": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Response for status 410",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1Direct-uploadsByTokenMultipartInit"
+      }
+    },
+    "/api/v1/direct-uploads/{token}/multipart/sign-part": {
+      "get": {
+        "tags": [
+          "Uploads"
+        ],
+        "summary": "Get a presigned URL for a direct upload part",
+        "description": "PUT the part's bytes to `url` with `headers`. Limited to 100 signatures per 5 seconds per upload.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "uploadId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "partNumber",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "anyOf": [
+                {
+                  "format": "numeric",
+                  "default": 0,
+                  "type": "string"
+                },
+                {
+                  "minimum": 1,
+                  "type": "number"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "url",
+                    "headers"
+                  ],
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    },
+                    "headers": {
+                      "description": "Send these headers with the PUT; the URL is only valid with them.",
+                      "type": "object",
+                      "required": [
+                        "Content-Type"
+                      ],
+                      "properties": {
+                        "Content-Type": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Response for status 410",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Response for status 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1Direct-uploadsByTokenMultipartSign-part"
+      }
+    },
+    "/api/v1/direct-uploads/{token}/multipart/list-parts": {
+      "get": {
+        "tags": [
+          "Uploads"
+        ],
+        "summary": "List a direct upload's uploaded parts",
+        "description": "Lists the parts already uploaded, so an interrupted upload can resume.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "uploadId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "PartNumber": {
+                        "type": "number"
+                      },
+                      "ETag": {
+                        "type": "string"
+                      },
+                      "Size": {
+                        "type": "number"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Response for status 410",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1Direct-uploadsByTokenMultipartList-parts"
+      }
+    },
+    "/api/v1/direct-uploads/{token}/multipart/complete": {
+      "post": {
+        "tags": [
+          "Uploads"
+        ],
+        "summary": "Complete a direct upload",
+        "description": "Stitches the parts together and queues the video for processing. Sends `upload.completed`.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "maxLength": 200,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "uploadId",
+                  "parts"
+                ],
+                "properties": {
+                  "uploadId": {
+                    "type": "string"
+                  },
+                  "parts": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "ETag",
+                        "PartNumber"
+                      ],
+                      "properties": {
+                        "ETag": {
+                          "type": "string"
+                        },
+                        "PartNumber": {
+                          "anyOf": [
+                            {
+                              "format": "numeric",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "uploadId",
+                  "parts"
+                ],
+                "properties": {
+                  "uploadId": {
+                    "type": "string"
+                  },
+                  "parts": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "ETag",
+                        "PartNumber"
+                      ],
+                      "properties": {
+                        "ETag": {
+                          "type": "string"
+                        },
+                        "PartNumber": {
+                          "anyOf": [
+                            {
+                              "format": "numeric",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "uploadId",
+                  "parts"
+                ],
+                "properties": {
+                  "uploadId": {
+                    "type": "string"
+                  },
+                  "parts": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "ETag",
+                        "PartNumber"
+                      ],
+                      "properties": {
+                        "ETag": {
+                          "type": "string"
+                        },
+                        "PartNumber": {
+                          "anyOf": [
+                            {
+                              "format": "numeric",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "videoId"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "videoId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Response for status 410",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1Direct-uploadsByTokenMultipartComplete"
+      }
+    },
+    "/api/v1/direct-uploads/{token}/multipart/abort": {
+      "delete": {
+        "tags": [
+          "Uploads"
+        ],
+        "summary": "Abort a direct upload",
+        "description": "The browser gives up: the parts are discarded, the video is marked failed and the upload `errored`.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "maxLength": 200,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "uploadId"
+                ],
+                "properties": {
+                  "uploadId": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "uploadId"
+                ],
+                "properties": {
+                  "uploadId": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "uploadId"
+                ],
+                "properties": {
+                  "uploadId": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "videoId"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "videoId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Response for status 410",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "deleteApiV1Direct-uploadsByTokenMultipartAbort"
       }
     },
     "/api/v1/folders/browse": {
@@ -5992,7 +7715,11 @@
                         "video.failed",
                         "video.trashed",
                         "video.deleted",
-                        "video.ai.ready"
+                        "video.ai.ready",
+                        "upload.created",
+                        "upload.completed",
+                        "upload.cancelled",
+                        "upload.timed_out"
                       ]
                     }
                   }
@@ -6037,7 +7764,11 @@
                         "video.failed",
                         "video.trashed",
                         "video.deleted",
-                        "video.ai.ready"
+                        "video.ai.ready",
+                        "upload.created",
+                        "upload.completed",
+                        "upload.cancelled",
+                        "upload.timed_out"
                       ]
                     }
                   }
@@ -6082,7 +7813,11 @@
                         "video.failed",
                         "video.trashed",
                         "video.deleted",
-                        "video.ai.ready"
+                        "video.ai.ready",
+                        "upload.created",
+                        "upload.completed",
+                        "upload.cancelled",
+                        "upload.timed_out"
                       ]
                     }
                   }
@@ -6507,7 +8242,11 @@
                         "video.failed",
                         "video.trashed",
                         "video.deleted",
-                        "video.ai.ready"
+                        "video.ai.ready",
+                        "upload.created",
+                        "upload.completed",
+                        "upload.cancelled",
+                        "upload.timed_out"
                       ]
                     }
                   }
@@ -6549,7 +8288,11 @@
                         "video.failed",
                         "video.trashed",
                         "video.deleted",
-                        "video.ai.ready"
+                        "video.ai.ready",
+                        "upload.created",
+                        "upload.completed",
+                        "upload.cancelled",
+                        "upload.timed_out"
                       ]
                     }
                   }
@@ -6591,7 +8334,11 @@
                         "video.failed",
                         "video.trashed",
                         "video.deleted",
-                        "video.ai.ready"
+                        "video.ai.ready",
+                        "upload.created",
+                        "upload.completed",
+                        "upload.cancelled",
+                        "upload.timed_out"
                       ]
                     }
                   }

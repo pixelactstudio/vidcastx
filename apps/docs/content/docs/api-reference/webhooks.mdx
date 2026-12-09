@@ -52,12 +52,12 @@ The signing secret is returned once, in this response. Verify every delivery wit
 
 JSON.
 
-| Field         | Type                                                                                                                                                           | Required | Description                                                 |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------------------------------------------------------- |
-| `url`         | `string`                                                                                                                                                       | yes      | max 2048 characters                                         |
-| `description` | `string \| null`                                                                                                                                               | no       | max 500 characters                                          |
-| `enabled`     | `boolean`                                                                                                                                                      | no       |                                                             |
-| `events`      | `array<"video.created" \| "video.updated" \| "video.processing" \| "video.ready" \| "video.failed" \| "video.trashed" \| "video.deleted" \| "video.ai.ready">` | no       | Event types to receive. Empty or omitted means every event. |
+| Field         | Type                                                                                                                                                                                                                                                 | Required | Description                                                 |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------------------------------------------------------- |
+| `url`         | `string`                                                                                                                                                                                                                                             | yes      | max 2048 characters                                         |
+| `description` | `string \| null`                                                                                                                                                                                                                                     | no       | max 500 characters                                          |
+| `enabled`     | `boolean`                                                                                                                                                                                                                                            | no       |                                                             |
+| `events`      | `array<"video.created" \| "video.updated" \| "video.processing" \| "video.ready" \| "video.failed" \| "video.trashed" \| "video.deleted" \| "video.ai.ready" \| "upload.created" \| "upload.completed" \| "upload.cancelled" \| "upload.timed_out">` | no       | Event types to receive. Empty or omitted means every event. |
 
 ### Response 200
 
@@ -144,12 +144,12 @@ curl "$VIDCASTX_URL/api/v1/webhooks/wh_abc123" \
 
 JSON.
 
-| Field         | Type                                                                                                                                                           | Required | Description                                                 |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------------------------------------------------------- |
-| `url`         | `string`                                                                                                                                                       | no       | max 2048 characters                                         |
-| `description` | `string \| null`                                                                                                                                               | no       | max 500 characters                                          |
-| `enabled`     | `boolean`                                                                                                                                                      | no       |                                                             |
-| `events`      | `array<"video.created" \| "video.updated" \| "video.processing" \| "video.ready" \| "video.failed" \| "video.trashed" \| "video.deleted" \| "video.ai.ready">` | no       | Event types to receive. Empty or omitted means every event. |
+| Field         | Type                                                                                                                                                                                                                                                 | Required | Description                                                 |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------------------------------------------------------- |
+| `url`         | `string`                                                                                                                                                                                                                                             | no       | max 2048 characters                                         |
+| `description` | `string \| null`                                                                                                                                                                                                                                     | no       | max 500 characters                                          |
+| `enabled`     | `boolean`                                                                                                                                                                                                                                            | no       |                                                             |
+| `events`      | `array<"video.created" \| "video.updated" \| "video.processing" \| "video.ready" \| "video.failed" \| "video.trashed" \| "video.deleted" \| "video.ai.ready" \| "upload.created" \| "upload.completed" \| "upload.cancelled" \| "upload.timed_out">` | no       | Event types to receive. Empty or omitted means every event. |
 
 ### Response 200
 

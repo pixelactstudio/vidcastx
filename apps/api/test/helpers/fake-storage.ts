@@ -121,8 +121,9 @@ export class FakeObjectStorage implements ObjectStorage {
     return Promise.resolve(`upload-${key}`);
   }
 
-  signMultipartPart(key: string, uploadId: string, partNumber: number): Promise<string> {
-    return Promise.resolve(`https://storage.test/${key}?uploadId=${uploadId}&part=${String(partNumber)}`);
+  signMultipartPart(key: string, uploadId: string, partNumber: number, contentType: string): Promise<string> {
+    const query = new URLSearchParams({ uploadId, part: String(partNumber), type: contentType });
+    return Promise.resolve(`https://storage.test/${key}?${query.toString()}`);
   }
 
   completeMultipartUpload(key: string): Promise<void> {

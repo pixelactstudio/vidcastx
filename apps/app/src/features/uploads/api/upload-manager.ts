@@ -72,7 +72,8 @@ function createUppy(videoId: string): UploadSession {
       const signed = unwrap(
         await video.multipart["sign-part"].get({ query: { uploadId: requireUploadId(uploadId), partNumber } }),
       );
-      return { url: signed.url };
+      // The URL is signed for these headers (the content type); storage refuses the part without them.
+      return { url: signed.url, headers: signed.headers };
     },
     listParts: async (_file, { uploadId }) =>
       unwrap(await video.multipart["list-parts"].get({ query: { uploadId: requireUploadId(uploadId) } })),
