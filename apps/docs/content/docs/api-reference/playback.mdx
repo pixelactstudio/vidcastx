@@ -52,6 +52,7 @@ What a watch or embed page needs, for a video or a live stream (`live: true`). S
 | `captions[].url`      | `string`                                                            |                                                                                                     |
 | `live`                | `boolean`                                                           | True for a live stream                                                                              |
 | `liveStatus`          | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |                                                                                                     |
+| `dvrWindowSeconds`    | `integer \| null`                                                   |                                                                                                     |
 | `lastSessionEndedAt`  | `string (date-time) \| null`                                        | When the stream's most recent session ended; null if never, while a session is open, or for a video |
 | `recordingPlaybackId` | `string \| null`                                                    | Playback ID of the most recent ended session's recording, once it is ready                          |
 
