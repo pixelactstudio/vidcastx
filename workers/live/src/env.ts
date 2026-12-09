@@ -46,6 +46,11 @@ export const env = createEnv({
       .default(DEFAULT_INGEST_SERVER_ID),
     // Recordings this worker joins and uploads at once.
     LIVE_RECORDING_CONCURRENCY: z.coerce.number().int().min(1).default(2),
+    // Live captions (L12): the same speech-to-text provider as the API's AI pipeline. On when a key or
+    // a base URL is set; OpenAI's API and whisper-1 unless told otherwise.
+    AI_STT_BASE_URL: z.url().optional(),
+    AI_STT_API_KEY: z.string().min(1).optional(),
+    AI_STT_MODEL: z.string().min(1).optional(),
     // How long SIGTERM waits before exiting; running sessions then move to another worker.
     SHUTDOWN_GRACE_SECONDS: z.coerce.number().int().min(0).default(10),
   },

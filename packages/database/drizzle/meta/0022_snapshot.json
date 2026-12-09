@@ -1,5 +1,5 @@
 {
-  "id": "c8656c96-f28a-4ed0-862c-8613375fe399",
+  "id": "1515b4e3-0e04-4936-8d0e-66d5735775f9",
   "prevId": "5cd798a5-a7d5-4a4a-86f4-d7e5d2463742",
   "version": "7",
   "dialect": "postgresql",
@@ -2703,14 +2703,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "latency": {
-          "name": "latency",
-          "type": "live_stream_latency",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'standard'"
-        },
         "recording_enabled": {
           "name": "recording_enabled",
           "type": "boolean",
@@ -2899,14 +2891,6 @@
           "notNull": true,
           "default": "'standard'"
         },
-        "latency": {
-          "name": "latency",
-          "type": "live_stream_latency",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'standard'"
-        },
         "stream_key_hash": {
           "name": "stream_key_hash",
           "type": "text",
@@ -2933,6 +2917,20 @@
           "primaryKey": false,
           "notNull": true,
           "default": true
+        },
+        "live_captions": {
+          "name": "live_captions",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "live_captions_language": {
+          "name": "live_captions_language",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'en'"
         },
         "webrtc_playback": {
           "name": "webrtc_playback",
@@ -3309,11 +3307,6 @@
       "name": "live_session_end_reason",
       "schema": "public",
       "values": ["disconnected", "completed", "disabled", "deleted", "error"]
-    },
-    "public.live_stream_latency": {
-      "name": "live_stream_latency",
-      "schema": "public",
-      "values": ["standard", "low"]
     },
     "public.live_stream_mode": {
       "name": "live_stream_mode",

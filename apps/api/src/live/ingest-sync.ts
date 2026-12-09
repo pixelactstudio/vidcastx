@@ -1,5 +1,5 @@
 import type { LiveStreamLatency, LiveStreamStatus } from "@vidcastx/database/schema/live-stream-schema";
-import type { LiveJobIngest } from "@vidcastx/queue/types";
+import type { LiveJobData, LiveJobIngest } from "@vidcastx/queue/types";
 
 import { and, eq, inArray, isNull, or } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -7,6 +7,7 @@ import { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream
 
 import type { IngestServer } from "./ingest-servers";
 import type { IngestPath, MediaMtxClient } from "./mediamtx";
+import { aiCapabilities, aiConfig } from "../ai/config";
 import { tryCatch } from "../utils/try-catch";
 import { liveStreamIdFromPath, livePath } from "./ingest";
 import { moveLiveStream } from "./lifecycle";
@@ -44,6 +45,8 @@ const STREAM_COLUMNS = {
   status: liveStreams.status,
   mode: liveStreams.mode,
   reconnectWindowSeconds: liveStreams.reconnectWindowSeconds,
+  liveCaptions: liveStreams.liveCaptions,
+  liveCaptionsLanguage: liveStreams.liveCaptionsLanguage,
   dvrWindowSeconds: liveStreams.dvrWindowSeconds,
   updatedAt: liveStreams.updatedAt,
   ingestServerId: liveStreams.ingestServerId,
@@ -55,6 +58,8 @@ interface SyncedStream {
   status: LiveStreamStatus;
   mode: "standard" | "passthrough";
   reconnectWindowSeconds: number;
+  liveCaptions: boolean;
+  liveCaptionsLanguage: string;
   dvrWindowSeconds: number;
   updatedAt: Date;
   ingestServerId: string | null;
@@ -93,11 +98,20 @@ function ingestOfJob(server: IngestServer): LiveJobIngest {
 }
 
 /**
- * Queue the job of the session's current connection, with the ingest server the worker pulls it from,
- * at the latency the session opened with.
+ * The live worker's job for the session's current connection, with the ingest
+ * server the worker pulls it from, at the latency the session opened with.
+ * Live captions ride along when the stream has them on, speech-to-text is
+ * still configured (it may have been removed since they were turned on) and
+ * the session runs at standard latency (captions are cut from the worker's
+ * own segments, which a low-latency session does not write).
  */
-async function queueSession(stream: SyncedStream, server: IngestServer, session: OpenSession): Promise<void> {
-  await ensureLiveJob({
+export function liveJobData(
+  stream: SyncedStream,
+  server: IngestServer,
+  session: Pick<OpenSession, "id" | "connections" | "latency">,
+  transcription: boolean,
+): LiveJobData {
+  const data: LiveJobData = {
     streamId: stream.id,
     sessionId: session.id,
     connection: session.connections,
@@ -106,7 +120,14 @@ async function queueSession(stream: SyncedStream, server: IngestServer, session:
     latency: session.latency,
     ingest: ingestOfJob(server),
     dvrWindowSeconds: stream.dvrWindowSeconds,
-  });
+  };
+  if (stream.liveCaptions && transcription && session.latency !== "low") data.captions = { language: stream.liveCaptionsLanguage };
+  return data;
+}
+
+/** Queue the job of the session's current connection. */
+async function queueSession(stream: SyncedStream, server: IngestServer, session: OpenSession): Promise<void> {
+  await ensureLiveJob(liveJobData(stream, server, session, aiCapabilities(aiConfig()).transcription));
 }
 
 /**

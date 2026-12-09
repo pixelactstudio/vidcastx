@@ -120,6 +120,7 @@ Know the limits before you turn it on:
 - **One quality.** Viewers get the encoder's original video, whatever the stream's `mode`; there is no quality ladder and no switching down on a slow network. Set the encoder to a bitrate your viewers can take, and turn B-frames off (browsers' WebRTC decoders play them badly).
 - **Audio.** WebRTC has no AAC, which encoders send. For each stream with WebRTC viewers, MediaMTX runs one FFmpeg process that copies the video and converts the audio to Opus. It starts with the first viewer and stops 10 seconds after the last.
 - **Networks that block UDP.** There is no TURN server, so a viewer who cannot reach `8189/udp` plays over HLS.
+- **No live captions.** [Live captions](/docs/concepts/live-captions) are a subtitles track in the HLS output; WebRTC viewers do not get them.
 - **No past.** WebRTC plays only the newest video. On a stream with a [DVR window](/docs/concepts/live-streams#dvr), a viewer who seeks back moves to HLS for the rest of the visit.
 
 How it fits together:

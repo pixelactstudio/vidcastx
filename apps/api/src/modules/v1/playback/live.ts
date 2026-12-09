@@ -10,7 +10,7 @@ import {
   openLowLatencyFile,
   readLowLatencyPlaylist,
 } from "@server/live/low-latency-origin";
-import { LIVE_MASTER_PLAYLIST, openLiveSegment, readLivePlaylist } from "@server/live/origin";
+import { LIVE_CAPTIONS_PLAYLIST, LIVE_MASTER_PLAYLIST, openLiveSegment, readLivePlaylist } from "@server/live/origin";
 import { ingestServerOf } from "@server/live/placement";
 import { endWhepSession, sendWhepOffer } from "@server/live/whep";
 
@@ -36,9 +36,9 @@ import {
   withoutDeltaUpdates,
   workerRenditions,
 } from "./low-latency-playlist";
-import { isRenditionPlaylistName, rewritePlaylistUris } from "./playlist";
+import { addSubtitleRenditions, isRenditionPlaylistName, rewritePlaylistUris } from "./playlist";
 import { playbackTokenExpiry } from "./token";
-import { liveSegmentUrl, playbackBaseUrl, tokenQuery, whepUrl } from "./urls";
+import { liveSegmentUrl, playbackBaseUrl, subtitlePlaylistUrl, tokenQuery, whepUrl } from "./urls";
 
 /**
  * A live stream as playback sees it. Its status and sessions change while
@@ -65,6 +65,8 @@ export interface LivePlayable {
   recordingPlaybackId: string | null;
   /** That recording's playback policy: a `signed` one needs its own token (`recordingToken`). */
   recordingPolicy: PlaybackPolicy | null;
+  /** The language of the stream's live captions (L12); null when they are off. */
+  captionsLanguage: string | null;
   /** Whether the stream opted in to WebRTC playback (WHEP). */
   webrtc: boolean;
   /**
@@ -73,6 +75,9 @@ export interface LivePlayable {
    */
   ingestServerId: string | null;
 }
+
+/** What the captions menu shows for the live subtitles track. */
+export const LIVE_CAPTIONS_LABEL = "Live captions";
 
 /** What the playback routes answer for a live stream when there is nothing to serve. */
 export type LiveOutcome<T> = { ok: true; value: T } | { ok: false; code: 400 | 401 | 403 | 404 | 503; error: string };
@@ -109,8 +114,11 @@ export interface LiveSegmentRequest {
   method: "GET" | "HEAD";
 }
 
-/** A plain segment file of the live worker (`<session id>_<rendition>_<n>.ts`), never a path. */
-const LIVE_SEGMENT_NAME = /^[\w-]+\.ts$/;
+/**
+ * A plain segment file of the live worker, never a path: a video segment
+ * (`<session id>_<rendition>_<n>.ts`) or a live captions segment (`<session id>_captions_<n>.vtt`).
+ */
+const LIVE_SEGMENT_NAME = /^[\w-]+\.(?:ts|vtt)$/;
 
 /** Load the live stream behind `playbackId`, with its latest sessions, from the database. */
 export async function loadLivePlayable(playbackId: string): Promise<LivePlayable | null> {
@@ -123,6 +131,8 @@ export async function loadLivePlayable(playbackId: string): Promise<LivePlayable
       status: true,
       dvrWindowSeconds: true,
       createdAt: true,
+      liveCaptions: true,
+      liveCaptionsLanguage: true,
       webrtcPlayback: true,
       ingestServerId: true,
     },
@@ -160,6 +170,7 @@ export async function loadLivePlayable(playbackId: string): Promise<LivePlayable
     lastSessionEndedAt: open ? null : (lastEnded?.endedAt ?? null),
     recordingPlaybackId: recording?.playbackId ?? null,
     recordingPolicy: recording?.playbackPolicy ?? null,
+    captionsLanguage: stream.liveCaptions ? stream.liveCaptionsLanguage : null,
     webrtc: stream.webrtcPlayback,
     ingestServerId: open?.ingestServerId ?? stream.ingestServerId,
   };
@@ -270,6 +281,24 @@ export function rewriteLiveMaster(master: string, playbackId: string, token: str
   const base = playbackBaseUrl(playbackId);
   const query = tokenQuery(token);
   return rewritePlaylistUris(master, (uri) => (isRenditionPlaylistName(uri) ? `${base}/${uri}${query}` : null));
+}
+
+/**
+ * Offer the live captions as a subtitles rendition, once the worker writes
+ * them: a session that started before captions were turned on, or a worker
+ * without speech-to-text, has no captions playlist, and the master stays as it is.
+ */
+async function withLiveCaptions(master: string, live: LivePlayable, token: string | undefined): Promise<string> {
+  if (live.captionsLanguage === null) return master;
+  const captions = await readLivePlaylist(live.streamId, LIVE_CAPTIONS_PLAYLIST);
+  if (captions.kind !== "ok") return master;
+  return addSubtitleRenditions(master, [
+    {
+      language: live.captionsLanguage,
+      name: LIVE_CAPTIONS_LABEL,
+      uri: subtitlePlaylistUrl(live.playbackId, live.captionsLanguage, token),
+    },
+  ]);
 }
 
 /**
@@ -421,6 +450,8 @@ export const LivePlayback = {
   /** The master playlist, its variants pointing back at this API (token carried along). */
   async masterPlaylist(live: LivePlayable, token: string | undefined): Promise<LiveOutcome<string>> {
     if (!isPlaying(live)) return notPlaying(live);
+    // No live captions here: they are standard latency only (the worker transcribes its own
+    // segments, which a low-latency session does not write, and they trail live by seconds).
     if (live.latency === "low") {
       const result = await buildLowLatencyMaster(live);
       // Until the worker and MediaMTX have output, the stream is not watchable.
@@ -436,7 +467,26 @@ export const LivePlayback = {
     // The worker writes the master with the first segments: until then the stream is not watchable.
     if (result.kind === "missing") return UNAVAILABLE;
     const master = fromOrigin(result, "Playback not found");
-    return master.ok ? { ok: true, value: rewriteLiveMaster(master.value, live.playbackId, token) } : master;
+    if (!master.ok) return master;
+    const rewritten = rewriteLiveMaster(master.value, live.playbackId, token);
+    return { ok: true, value: await withLiveCaptions(rewritten, live, token) };
+  },
+
+  /**
+   * The live captions' subtitles playlist (`<language>.m3u8`), its WebVTT
+   * segments pointing at the segment route like the video's (on the CDN in CDN mode).
+   */
+  async subtitlePlaylist(
+    live: LivePlayable,
+    file: string,
+    grant: PlaybackGrant | undefined,
+  ): Promise<LiveOutcome<string>> {
+    if (live.captionsLanguage === null || file !== `${live.captionsLanguage}.m3u8`) {
+      return { ok: false, code: 404, error: "Subtitles not found" };
+    }
+    if (!isPlaying(live)) return notPlaying(live);
+    const playlist = fromOrigin(await readLivePlaylist(live.streamId, LIVE_CAPTIONS_PLAYLIST), "Subtitles not found");
+    return playlist.ok ? { ok: true, value: rewriteLiveRendition(playlist.value, live, grant) } : playlist;
   },
 
   /** A rendition playlist (`720p.m3u8`, `source.m3u8`, …) with its segments pointing at this API. */
@@ -446,8 +496,14 @@ export const LivePlayback = {
     grant: PlaybackGrant | undefined,
   ): Promise<LiveOutcome<string>> {
     if (!isPlaying(live)) return notPlaying(live);
-    // The worker's indexes of a low-latency DVR window are read through `lowLatencyPlaylist` only.
-    if (name === LIVE_MASTER_PLAYLIST || !isRenditionPlaylistName(name) || name.startsWith(ARCHIVE_INDEX_PREFIX)) {
+    // The captions playlist is served as subtitles (`/subtitles/<language>.m3u8`), never as a rendition;
+    // the worker's indexes of a low-latency DVR window are read through `lowLatencyPlaylist` only.
+    if (
+      name === LIVE_MASTER_PLAYLIST ||
+      name === LIVE_CAPTIONS_PLAYLIST ||
+      !isRenditionPlaylistName(name) ||
+      name.startsWith(ARCHIVE_INDEX_PREFIX)
+    ) {
       return { ok: false, code: 404, error: "Rendition not found" };
     }
     const playlist = fromOrigin(await readLivePlaylist(live.streamId, name), "Rendition not found");

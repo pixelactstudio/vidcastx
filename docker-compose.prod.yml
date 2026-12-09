@@ -412,6 +412,10 @@ services:
       S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
       S3_BUCKET_NAME: ${S3_BUCKET_NAME:-vidcastx}
       S3_FORCE_PATH_STYLE: "true"
+      # Live captions (opt-in per stream) use the same speech-to-text provider as the API's AI.
+      AI_STT_BASE_URL: ${AI_STT_BASE_URL:-}
+      AI_STT_API_KEY: ${AI_STT_API_KEY:-}
+      AI_STT_MODEL: ${AI_STT_MODEL:-}
     depends_on:
       redis:
         condition: service_healthy

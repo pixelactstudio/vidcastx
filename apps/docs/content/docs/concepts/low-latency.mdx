@@ -46,6 +46,11 @@ When a player reloads a media playlist, the API reads MediaMTX's playlist and th
 - At the start of a session, and after a restart of the worker's encoder (MediaMTX then numbers the segments from 0 again), the window holds only what came since, then grows back to its full length.
 - Disk use is the same as standard DVR: the stream's bitrate times the window ([Disk space for DVR](/docs/configuration/live#disk-space-for-dvr)). A `passthrough` stream at low latency also keeps the worker's own copy of the window, which standard playback and recording use, so it needs twice that.
 
+## With WebRTC playback and live captions
+
+- **WebRTC.** A stream can have `latency: low` and [WebRTC playback](/docs/configuration/live#webrtc-playback) together. The player plays over WebRTC first. When WebRTC can't play, or the viewer seeks back into the DVR window (WebRTC has no past), it moves to the stream's Low-Latency HLS, tuned as above.
+- **Live captions are standard latency only.** A stream can't have both `liveCaptions` and `latency: low`: the API refuses the combination with `400`, on create and on update. [Live captions](/docs/concepts/live-captions) are transcribed from the live worker's own segments, in chunks of a few segments, and published 1.5 to 4 seconds after each chunk ends. A `standard` stream at low latency writes no segments of its own, since MediaMTX packages them. And a viewer near the low-latency edge would be past each chunk before its captions exist, so they would never show. To caption a stream, keep it at standard latency.
+
 ## How it was chosen (decision Q6)
 
 Two designs were prototyped and measured in CI before choosing:
