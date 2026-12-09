@@ -137,6 +137,9 @@ services:
       STALE_JOB_MAX_REQUEUES: ${STALE_JOB_MAX_REQUEUES:-2}
       # Transcodes one organization may have running at once; workers still cap the total (CONCURRENT_JOBS)
       MAX_TRANSCODES_PER_ORG: ${MAX_TRANSCODES_PER_ORG:-2}
+      # Live streaming (off by default) and the live streams one organization may have
+      LIVE_ENABLED: ${LIVE_ENABLED:-false}
+      LIVE_MAX_STREAMS_PER_ORG: ${LIVE_MAX_STREAMS_PER_ORG:-10}
       # Email (all optional; empty SMTP_HOST means emails are only logged and sign-up needs no verification)
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}

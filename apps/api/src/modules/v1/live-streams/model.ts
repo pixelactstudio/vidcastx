@@ -1,0 +1,140 @@
+import { createSelectSchema } from "drizzle-typebox";
+import { t } from "elysia";
+
+import { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream-schema";
+
+const _liveStreamSelect = createSelectSchema(liveStreams);
+const _liveSessionSelect = createSelectSchema(liveSessions);
+
+// Public live stream shape: an explicit allowlist (fail closed). `orgId`,
+// `createdBy` and `streamKeyHash` never leave the API.
+export const LiveStreamResponse = t.Composite([
+  t.Pick(_liveStreamSelect, [
+    "id",
+    "name",
+    "folderId",
+    "visibility",
+    "status",
+    "mode",
+    "playbackId",
+    "playbackPolicy",
+    "reconnectWindowSeconds",
+    "recordingEnabled",
+    "externalId",
+    "passthrough",
+    "createdAt",
+    "updatedAt",
+  ]),
+  t.Object({
+    // API playback proxy URL (master.m3u8); signed streams need `?token=`.
+    playbackUrl: t.String(),
+  }),
+]);
+
+/** Returned on create and on reset: the only times the stream key is visible. */
+export const LiveStreamWithKeyResponse = t.Composite([
+  LiveStreamResponse,
+  t.Object({
+    streamKey: t.String({
+      description: "`<live stream id>_<secret>`. Shown only now; reset it to get a new one.",
+    }),
+  }),
+]);
+
+export const LiveSessionResponse = t.Pick(_liveSessionSelect, [
+  "id",
+  "liveStreamId",
+  "startedAt",
+  "endedAt",
+  "endReason",
+  "recordingVideoId",
+]);
+
+const Name = t.String({ minLength: 1, maxLength: 200 });
+const FolderId = t.Nullable(t.String({ pattern: "^fld_", description: "Folder the recordings are saved in." }));
+const Visibility = t.Union([t.Literal("private"), t.Literal("public")], {
+  description: "`public` plays with the playback ID alone; `private` needs a signed playback token.",
+});
+const Mode = t.Union([t.Literal("standard"), t.Literal("passthrough")]);
+const ReconnectWindowSeconds = t.Integer({
+  minimum: 0,
+  maximum: 1800,
+  description: "Seconds an encoder may be gone before the session ends. Default 60.",
+});
+const ExternalId = t.String({
+  minLength: 1,
+  maxLength: 128,
+  description: "Your own ID for this stream, such as a record ID in your app. Not unique.",
+});
+const Passthrough = t.String({
+  maxLength: 1000,
+  description: "Up to 1,000 characters of your own data, stored and returned untouched.",
+});
+
+export const CreateLiveStreamBody = t.Object({
+  name: Name,
+  folderId: t.Optional(FolderId),
+  visibility: t.Optional(Visibility),
+  mode: t.Optional(Mode),
+  reconnectWindowSeconds: t.Optional(ReconnectWindowSeconds),
+  recordingEnabled: t.Optional(t.Boolean()),
+  externalId: t.Optional(t.Nullable(ExternalId)),
+  passthrough: t.Optional(t.Nullable(Passthrough)),
+});
+
+export const UpdateLiveStreamBody = t.Partial(CreateLiveStreamBody);
+
+export const ListLiveStreamsQuery = t.Object({
+  page: t.Optional(t.Numeric({ minimum: 1, default: 1 })),
+  limit: t.Optional(t.Numeric({ minimum: 1, maximum: 100, default: 10 })),
+  cursor: t.Optional(
+    t.String({ minLength: 1, description: "`nextCursor` from the previous page. Takes precedence over `page`." }),
+  ),
+  // Not t.UnionEnum: it defaults to its first value, which would filter every list to idle streams.
+  status: t.Optional(
+    t.Union([
+      t.Literal("idle"),
+      t.Literal("connected"),
+      t.Literal("active"),
+      t.Literal("disconnected"),
+      t.Literal("disabled"),
+    ]),
+  ),
+  folderId: t.Optional(t.String({ pattern: "^fld_" })),
+  externalId: t.Optional(t.String({ minLength: 1, maxLength: 128 })),
+  createdAfter: t.Optional(
+    t.String({ format: "date-time", description: "Only streams created strictly after this time (ISO 8601)." }),
+  ),
+  createdBefore: t.Optional(
+    t.String({ format: "date-time", description: "Only streams created strictly before this time (ISO 8601)." }),
+  ),
+});
+
+export const LiveStreamListResponse = t.Object({
+  page: t.Numeric(),
+  limit: t.Numeric(),
+  total: t.Numeric(),
+  nextCursor: t.Nullable(t.String({ description: "Pass as `cursor` for the next page; null on the last page." })),
+  liveStreams: t.Array(LiveStreamResponse),
+});
+
+export const ListLiveSessionsQuery = t.Object({
+  limit: t.Optional(t.Numeric({ minimum: 1, maximum: 100, default: 20 })),
+  cursor: t.Optional(t.String({ minLength: 1, description: "`nextCursor` from the previous page." })),
+});
+
+export const LiveSessionListResponse = t.Object({
+  nextCursor: t.Nullable(t.String({ description: "Pass as `cursor` for the next page; null on the last page." })),
+  sessions: t.Array(LiveSessionResponse),
+});
+
+export const LiveStreamIdParam = t.Object({
+  id: t.String({ pattern: "^ls_" }),
+});
+
+export const DeleteLiveStreamResponse = t.Object({
+  status: t.Literal("deleted"),
+  id: t.String(),
+});
+
+export const ErrorResponse = t.Object({ error: t.String() });

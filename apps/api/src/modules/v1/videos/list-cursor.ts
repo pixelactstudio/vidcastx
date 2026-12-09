@@ -1,7 +1,8 @@
 /**
- * Opaque keyset cursor for the video list: the sort timestamp of the last
- * row (Postgres text form, so microseconds survive the round trip) and its
- * id, which breaks ties between videos created in the same instant.
+ * Opaque keyset cursor for a newest-first list (videos, live streams, live
+ * sessions): the sort timestamp of the last row (Postgres text form, so
+ * microseconds survive the round trip) and its id, which breaks ties between
+ * rows created in the same instant.
  */
 export interface ListCursor {
   at: string;
@@ -9,7 +10,8 @@ export interface ListCursor {
 }
 
 const TIMESTAMP_TEXT = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d{1,6})?$/;
-const VIDEO_ID = /^vid_[\w-]+$/;
+const ID_PREFIX = /^[a-z]+$/;
+const PREFIXED_ID = /^[a-z]+_[\w-]+$/;
 
 export function encodeListCursor(cursor: ListCursor): string {
   return Buffer.from(JSON.stringify([cursor.at, cursor.id])).toString("base64url");
@@ -20,8 +22,12 @@ function isCursorTuple(value: unknown): value is [string, string] {
   return Array.isArray(value) && value.length === 2 && value.every((part: unknown) => typeof part === "string");
 }
 
-/** The cursor a client sent back, or null when it is not one this API issued. */
-export function decodeListCursor(raw: string): ListCursor | null {
+/**
+ * The cursor a client sent back, or null when it is not one this API issued
+ * for rows whose ids start with `idPrefix` (`vid` by default).
+ */
+export function decodeListCursor(raw: string, idPrefix = "vid"): ListCursor | null {
+  if (!ID_PREFIX.test(idPrefix)) throw new TypeError(`Invalid id prefix: ${idPrefix}`);
   let parsed: unknown;
   try {
     parsed = JSON.parse(Buffer.from(raw, "base64url").toString("utf8"));
@@ -32,6 +38,6 @@ export function decodeListCursor(raw: string): ListCursor | null {
   }
   if (!isCursorTuple(parsed)) return null;
   const [at, id] = parsed;
-  if (!TIMESTAMP_TEXT.test(at) || !VIDEO_ID.test(id)) return null;
+  if (!TIMESTAMP_TEXT.test(at) || !PREFIXED_ID.test(id) || !id.startsWith(`${idPrefix}_`)) return null;
   return { at, id };
 }

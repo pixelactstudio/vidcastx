@@ -1,0 +1,46 @@
+import type { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream-schema";
+import { masterPlaylistUrl } from "@server/modules/v1/playback/urls";
+
+type LiveStream = typeof liveStreams.$inferSelect;
+type LiveSession = typeof liveSessions.$inferSelect;
+
+/**
+ * The public live stream shape: an explicit allowlist. `orgId`, `createdBy`
+ * and above all `streamKeyHash` never leave the API.
+ */
+export function presentLiveStream(stream: LiveStream) {
+  return {
+    id: stream.id,
+    name: stream.name,
+    folderId: stream.folderId,
+    visibility: stream.visibility,
+    status: stream.status,
+    mode: stream.mode,
+    playbackId: stream.playbackId,
+    playbackPolicy: stream.playbackPolicy,
+    // The same playback URL shape as videos; it plays while the stream is `active` (L4).
+    playbackUrl: masterPlaylistUrl(stream.playbackId),
+    reconnectWindowSeconds: stream.reconnectWindowSeconds,
+    recordingEnabled: stream.recordingEnabled,
+    externalId: stream.externalId,
+    passthrough: stream.passthrough,
+    createdAt: stream.createdAt,
+    updatedAt: stream.updatedAt,
+  };
+}
+
+export type PublicLiveStream = ReturnType<typeof presentLiveStream>;
+
+/** The public live session shape (`orgId` stays internal). */
+export function presentLiveSession(session: LiveSession) {
+  return {
+    id: session.id,
+    liveStreamId: session.liveStreamId,
+    startedAt: session.startedAt,
+    endedAt: session.endedAt,
+    endReason: session.endReason,
+    recordingVideoId: session.recordingVideoId,
+  };
+}
+
+export type PublicLiveSession = ReturnType<typeof presentLiveSession>;
