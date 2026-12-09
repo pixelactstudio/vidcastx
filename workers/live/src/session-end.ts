@@ -1,12 +1,6 @@
 import type { Redis } from "ioredis";
 
-/** Channel on which ingest announces that a session went offline; the message is the session ID. */
-export const ENDED_CHANNEL = "live:ended";
-
-/** Set by ingest (for an hour) when a session goes offline. */
-export function endedKey(sessionId: string): string {
-  return `live:ended:${sessionId}`;
-}
+import { LIVE_ENDED_CHANNEL, liveEndedKey } from "@vidcastx/queue/types";
 
 type Listener = () => void;
 
@@ -32,10 +26,10 @@ export class EndAnnouncements {
 
   private async subscribe(): Promise<void> {
     this.subscriber.on("message", (channel: string, sessionId: string) => {
-      if (channel !== ENDED_CHANNEL) return;
+      if (channel !== LIVE_ENDED_CHANNEL) return;
       for (const listener of this.listeners.get(sessionId) ?? []) listener();
     });
-    await this.subscriber.subscribe(ENDED_CHANNEL);
+    await this.subscriber.subscribe(LIVE_ENDED_CHANNEL);
   }
 
   /** Call `listener` when `sessionId` is announced as ended. Returns the unsubscribe. */
@@ -87,7 +81,7 @@ export class SessionEnd {
 
   static async watch(redis: Redis, announcements: EndAnnouncements, sessionId: string): Promise<SessionEnd> {
     await announcements.start();
-    const keyAtStart = (await redis.exists(endedKey(sessionId))) === 1;
+    const keyAtStart = (await redis.exists(liveEndedKey(sessionId))) === 1;
     return new SessionEnd(redis, sessionId, keyAtStart, announcements);
   }
 
@@ -111,7 +105,7 @@ export class SessionEnd {
   /** See the class comment. `producedOutput`: this job has had playable output. */
   async hasEnded(producedOutput: boolean): Promise<boolean> {
     if (this.announced) return true;
-    const keyNow = (await this.redis.exists(endedKey(this.sessionId))) === 1;
+    const keyNow = (await this.redis.exists(liveEndedKey(this.sessionId))) === 1;
     if (!keyNow) return false;
     return !this.keyAtStart || !producedOutput;
   }

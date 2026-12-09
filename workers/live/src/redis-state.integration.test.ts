@@ -1,9 +1,10 @@
 import { afterAll, describe, expect, it } from "vitest";
 
+import { LIVE_ENDED_CHANNEL, liveEndedKey, liveOwnerKey } from "@vidcastx/queue/types";
 import { redis } from "@vidcastx/redis";
 
-import { claimStream, ownerKey, releaseStream } from "./ownership";
-import { ENDED_CHANNEL, EndAnnouncements, endedKey, SessionEnd } from "./session-end";
+import { claimStream, releaseStream } from "./ownership";
+import { EndAnnouncements, SessionEnd } from "./session-end";
 
 const announcements = new EndAnnouncements(redis.duplicate());
 
@@ -13,8 +14,8 @@ afterAll(async () => {
 });
 
 async function announce(sessionId: string): Promise<void> {
-  await redis.set(endedKey(sessionId), "1", "EX", 3600);
-  await redis.publish(ENDED_CHANNEL, sessionId);
+  await redis.set(liveEndedKey(sessionId), "1", "EX", 3600);
+  await redis.publish(LIVE_ENDED_CHANNEL, sessionId);
 }
 
 async function until(check: () => boolean): Promise<void> {
@@ -30,16 +31,16 @@ describe("stream ownership", () => {
     await claimStream(redis, "ls_own", "http://live-worker:4200", 30);
 
     expect(await redis.get("live:owner:ls_own")).toBe("http://live-worker:4200");
-    expect(await redis.ttl(ownerKey("ls_own"))).toBeGreaterThan(25);
+    expect(await redis.ttl(liveOwnerKey("ls_own"))).toBeGreaterThan(25);
   });
 
   it("releases only its own registration", async () => {
     await claimStream(redis, "ls_moved", "http://worker-b:4200", 30);
 
     expect(await releaseStream(redis, "ls_moved", "http://worker-a:4200")).toBe(false);
-    expect(await redis.get(ownerKey("ls_moved"))).toBe("http://worker-b:4200");
+    expect(await redis.get(liveOwnerKey("ls_moved"))).toBe("http://worker-b:4200");
     expect(await releaseStream(redis, "ls_moved", "http://worker-b:4200")).toBe(true);
-    expect(await redis.exists(ownerKey("ls_moved"))).toBe(0);
+    expect(await redis.exists(liveOwnerKey("ls_moved"))).toBe(0);
   });
 });
 
@@ -80,8 +81,8 @@ describe("SessionEnd", () => {
     });
     cancel();
 
-    await redis.publish(ENDED_CHANNEL, "lss_other");
-    await redis.publish(ENDED_CHANNEL, "lss_mine");
+    await redis.publish(LIVE_ENDED_CHANNEL, "lss_other");
+    await redis.publish(LIVE_ENDED_CHANNEL, "lss_mine");
     await until(() => end.wasAnnounced);
 
     expect(told).toBe(0);
@@ -90,14 +91,14 @@ describe("SessionEnd", () => {
 
   it("counts a key set after the job started even if the message was missed", async () => {
     const end = await SessionEnd.watch(redis, announcements, "lss_key_late");
-    await redis.set(endedKey("lss_key_late"), "1");
+    await redis.set(liveEndedKey("lss_key_late"), "1");
 
     expect(await end.hasEnded(true)).toBe(true);
     end.close();
   });
 
   it("counts a key from before the job only while the job has had no output", async () => {
-    await redis.set(endedKey("lss_stale"), "1");
+    await redis.set(liveEndedKey("lss_stale"), "1");
     const end = await SessionEnd.watch(redis, announcements, "lss_stale");
 
     expect(await end.hasEnded(false)).toBe(true);

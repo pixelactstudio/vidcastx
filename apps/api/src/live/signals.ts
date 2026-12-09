@@ -1,7 +1,7 @@
 import type { LiveJobData } from "@vidcastx/queue/types";
 
 import { liveQueue } from "@vidcastx/queue";
-import { liveJobId } from "@vidcastx/queue/types";
+import { LIVE_ENDED_CHANNEL, liveEndedKey, liveJobId } from "@vidcastx/queue/types";
 import { redis } from "@vidcastx/redis";
 
 import { tryCatch } from "../utils/try-catch";
@@ -16,12 +16,7 @@ import { tryCatch } from "../utils/try-catch";
  * reconnect inside the window clears the flag and queues the session's next
  * connection. The flag and the channel stay keyed on the session.
  */
-export const LIVE_ENDED_CHANNEL = "live:ended";
 const LIVE_ENDED_TTL_SECONDS = 3600;
-
-export function liveEndedKey(sessionId: string): string {
-  return `live:ended:${sessionId}`;
-}
 
 /** Tell the worker a session's input is gone. */
 export async function signalLiveEnded(sessionId: string): Promise<void> {

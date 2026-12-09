@@ -63,6 +63,22 @@ export interface LiveJobData {
   mode: "standard" | "passthrough";
 }
 
+/**
+ * When a session's encoder goes away, the API sets `live:ended:<sessionId>`
+ * (for an hour) and publishes the session ID on this channel, so the live
+ * worker can tell a finished stream from an FFmpeg crash.
+ */
+export const LIVE_ENDED_CHANNEL = "live:ended";
+
+export function liveEndedKey(sessionId: string): string {
+  return `live:ended:${sessionId}`;
+}
+
+/** `live:owner:<streamId>` → the internal base URL of the live worker serving the stream's HLS. */
+export function liveOwnerKey(streamId: string): string {
+  return `live:owner:${streamId}`;
+}
+
 /** The `live` job of one connection of a session (BullMQ job IDs may not contain `:`). */
 export function liveJobId(sessionId: string, connection: number): string {
   return `${sessionId}-${String(connection)}`;
