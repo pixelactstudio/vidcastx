@@ -7643,11 +7643,16 @@
                             "description": "Where encoders connect. The stream key is passed as the connection's password.",
                             "type": "object",
                             "required": [
+                              "serverId",
                               "rtmpUrl",
                               "rtmpsUrl",
                               "srtUrl"
                             ],
                             "properties": {
+                              "serverId": {
+                                "description": "The ingest server the stream publishes to. Chosen when the stream is created and kept; one install may run several.",
+                                "type": "string"
+                              },
                               "rtmpUrl": {
                                 "description": "RTMP server: OBS's \"Server\" field.",
                                 "type": "string"
@@ -8053,11 +8058,16 @@
                       "description": "Where encoders connect. The stream key is passed as the connection's password.",
                       "type": "object",
                       "required": [
+                        "serverId",
                         "rtmpUrl",
                         "rtmpsUrl",
                         "srtUrl"
                       ],
                       "properties": {
+                        "serverId": {
+                          "description": "The ingest server the stream publishes to. Chosen when the stream is created and kept; one install may run several.",
+                          "type": "string"
+                        },
                         "rtmpUrl": {
                           "description": "RTMP server: OBS's \"Server\" field.",
                           "type": "string"
@@ -8286,11 +8296,16 @@
                       "description": "Where encoders connect. The stream key is passed as the connection's password.",
                       "type": "object",
                       "required": [
+                        "serverId",
                         "rtmpUrl",
                         "rtmpsUrl",
                         "srtUrl"
                       ],
                       "properties": {
+                        "serverId": {
+                          "description": "The ingest server the stream publishes to. Chosen when the stream is created and kept; one install may run several.",
+                          "type": "string"
+                        },
                         "rtmpUrl": {
                           "description": "RTMP server: OBS's \"Server\" field.",
                           "type": "string"
@@ -8693,11 +8708,16 @@
                       "description": "Where encoders connect. The stream key is passed as the connection's password.",
                       "type": "object",
                       "required": [
+                        "serverId",
                         "rtmpUrl",
                         "rtmpsUrl",
                         "srtUrl"
                       ],
                       "properties": {
+                        "serverId": {
+                          "description": "The ingest server the stream publishes to. Chosen when the stream is created and kept; one install may run several.",
+                          "type": "string"
+                        },
                         "rtmpUrl": {
                           "description": "RTMP server: OBS's \"Server\" field.",
                           "type": "string"
@@ -9144,11 +9164,16 @@
                       "description": "Where encoders connect. The stream key is passed as the connection's password.",
                       "type": "object",
                       "required": [
+                        "serverId",
                         "rtmpUrl",
                         "rtmpsUrl",
                         "srtUrl"
                       ],
                       "properties": {
+                        "serverId": {
+                          "description": "The ingest server the stream publishes to. Chosen when the stream is created and kept; one install may run several.",
+                          "type": "string"
+                        },
                         "rtmpUrl": {
                           "description": "RTMP server: OBS's \"Server\" field.",
                           "type": "string"
@@ -9377,11 +9402,16 @@
                       "description": "Where encoders connect. The stream key is passed as the connection's password.",
                       "type": "object",
                       "required": [
+                        "serverId",
                         "rtmpUrl",
                         "rtmpsUrl",
                         "srtUrl"
                       ],
                       "properties": {
+                        "serverId": {
+                          "description": "The ingest server the stream publishes to. Chosen when the stream is created and kept; one install may run several.",
+                          "type": "string"
+                        },
                         "rtmpUrl": {
                           "description": "RTMP server: OBS's \"Server\" field.",
                           "type": "string"
@@ -9592,11 +9622,16 @@
                       "description": "Where encoders connect. The stream key is passed as the connection's password.",
                       "type": "object",
                       "required": [
+                        "serverId",
                         "rtmpUrl",
                         "rtmpsUrl",
                         "srtUrl"
                       ],
                       "properties": {
+                        "serverId": {
+                          "description": "The ingest server the stream publishes to. Chosen when the stream is created and kept; one install may run several.",
+                          "type": "string"
+                        },
                         "rtmpUrl": {
                           "description": "RTMP server: OBS's \"Server\" field.",
                           "type": "string"
@@ -9807,11 +9842,16 @@
                       "description": "Where encoders connect. The stream key is passed as the connection's password.",
                       "type": "object",
                       "required": [
+                        "serverId",
                         "rtmpUrl",
                         "rtmpsUrl",
                         "srtUrl"
                       ],
                       "properties": {
+                        "serverId": {
+                          "description": "The ingest server the stream publishes to. Chosen when the stream is created and kept; one install may run several.",
+                          "type": "string"
+                        },
                         "rtmpUrl": {
                           "description": "RTMP server: OBS's \"Server\" field.",
                           "type": "string"
