@@ -1,0 +1,15 @@
+# A local caching CDN for the playback load job (src/load.ts): nginx with the shipped template
+# (deploy/cdn/nginx.conf.template) in front of the API. The API itself stays in presigned mode
+# until the job switches PLAYBACK_DELIVERY in the stack's settings and recreates it.
+services:
+  cdn:
+    image: nginx:1.27.5-alpine
+    volumes:
+      - ./deploy/cdn/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+    environment:
+      VIDCASTX_API_UPSTREAM: api:4001
+    ports:
+      - "127.0.0.1:${SYSTEM_CDN_PORT:-18081}:80"
+    depends_on:
+      api:
+        condition: service_healthy
