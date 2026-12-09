@@ -1,5 +1,6 @@
 import type { LiveSessionEndReason, LiveStreamStatus } from "@vidcastx/database/schema/live-stream-schema";
 import { accessControl } from "@server/auth";
+import { readLiveStreamHealth } from "@server/live/health";
 import { emitLiveSessionEnded, emitLiveStreamDeleted, emitLiveStreamEvent } from "@server/live/events";
 import { moveLiveStream } from "@server/live/lifecycle";
 import { presentLiveStream } from "@server/live/presenter";
@@ -20,6 +21,7 @@ import {
   ListLiveSessionsQuery,
   ListLiveStreamsQuery,
   LiveSessionListResponse,
+  LiveStreamHealthResponse,
   LiveStreamIdParam,
   LiveStreamListResponse,
   LiveStreamResponse,
@@ -125,6 +127,21 @@ const liveStreamItemController = new Elysia({
       }),
       requireManager: true,
       response: { 200: DeleteLiveStreamResponse, 403: ErrorResponse, 404: ErrorResponse },
+    },
+  )
+
+  .get(
+    "/health",
+    async function getLiveStreamHealth({ liveStream }) {
+      const health = isLive(liveStream.status) ? await readLiveStreamHealth(liveStream.id) : null;
+      return { status: liveStream.status, health };
+    },
+    {
+      detail: operation("Live Streams", "Get a live stream's health", {
+        description:
+          "What the encoder sends while the stream is live: resolution, frame rate, video bitrate and keyframe interval, measured from a few seconds of its video every 10 seconds or so while someone asks. `health` is null when the stream is not live and for the first seconds of a session.",
+      }),
+      response: { 200: LiveStreamHealthResponse, 404: ErrorResponse },
     },
   )
 
