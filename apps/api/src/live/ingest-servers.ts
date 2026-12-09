@@ -45,7 +45,7 @@ export interface IngestServer {
 const trimSlash = (url: string) => url.replace(/\/+$/, "");
 
 const ServerSchema = z
-  .object({
+  .strictObject({
     id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,31}$/, "lowercase letters, digits and dashes, at most 32"),
     /** Host name or IP the API and the live workers reach this MediaMTX at. */
     internalHost: z.string().regex(/^[A-Za-z0-9.-]+$|^\[[0-9A-Fa-f:]+\]$/, "a host name or IP address"),
@@ -56,7 +56,6 @@ const ServerSchema = z
     srtUrl: z.url({ protocol: /^srt$/ }),
     down: z.boolean().default(false),
   })
-  .strict()
   .transform(
     (server): IngestServer => ({
       id: server.id,
