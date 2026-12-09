@@ -8,7 +8,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import type { LiveJobData } from "@vidcastx/queue/types";
-import { liveJobId } from "@vidcastx/queue/types";
 import type { FetchServer } from "@vidcastx/testing/http-server";
 import type { StartedTestContainer } from "testcontainers";
 import { GenericContainer, Wait } from "testcontainers";
@@ -17,6 +16,7 @@ import { z } from "zod";
 
 import { MachineClient } from "@vidcastx/m2m";
 import { Queue, QueueEvents, Worker } from "@vidcastx/queue";
+import { liveJobId } from "@vidcastx/queue/types";
 import { redis } from "@vidcastx/redis";
 import { startFetchServer } from "@vidcastx/testing/http-server";
 import { fileRedisConnection } from "@vidcastx/testing/redis";
@@ -454,7 +454,9 @@ describe("the output folder", () => {
       async () => ((await readdir(path.join(outputRoot, data.streamId))).length === 0 ? true : undefined),
       "the session folder to go",
     );
-    await expect(readFile(path.join(outputRoot, data.streamId, liveJobId(data.sessionId, data.connection), "index.m3u8"))).rejects.toThrow();
+    await expect(
+      readFile(path.join(outputRoot, data.streamId, liveJobId(data.sessionId, data.connection), "index.m3u8")),
+    ).rejects.toThrow();
   });
 
   it("of an earlier connection is cleaned up without touching the reconnect's", async () => {

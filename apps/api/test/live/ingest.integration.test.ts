@@ -1,4 +1,5 @@
 import type { LiveStreamStatus } from "@vidcastx/database/schema/live-stream-schema";
+import type { LiveJobData } from "@vidcastx/queue/types";
 import { ONLINE_GRACE_MS, reconcileLiveStreams } from "@server/live/ingest-sync";
 import { moveLiveStream } from "@server/live/lifecycle";
 import { setMediaMtxClient } from "@server/live/mediamtx";
@@ -13,7 +14,6 @@ import { and, asc, eq, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream-schema";
 import { generateId } from "@vidcastx/database/utils/id";
-import type { LiveJobData } from "@vidcastx/queue/types";
 import { liveQueue, Worker } from "@vidcastx/queue";
 import { liveJobId, QUEUES } from "@vidcastx/queue/types";
 import { redis } from "@vidcastx/redis";
@@ -243,7 +243,13 @@ describe("POST /internal/live/events", () => {
     expect(session).toBeDefined();
     expect(session?.connections).toBe(1);
     const job = await liveQueue.getJob(liveJobId(session?.id ?? "", 1));
-    expect(job?.data).toEqual({ streamId: stream.id, sessionId: session?.id, connection: 1, orgId, mode: "passthrough" });
+    expect(job?.data).toEqual({
+      streamId: stream.id,
+      sessionId: session?.id,
+      connection: 1,
+      orgId,
+      mode: "passthrough",
+    });
     expect((await eventsSentTo(endpoint)).map((e) => e.type)).toEqual(["live_stream.connected"]);
   });
 

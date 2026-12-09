@@ -5,7 +5,6 @@ import type { LiveJobData } from "@vidcastx/queue/types";
 import type { Redis } from "ioredis";
 
 import { liveJobId } from "@vidcastx/queue/types";
-
 import { probeVideo } from "@vidcastx/worker-kit/ffmpeg/probe";
 import { startHeartbeat } from "@vidcastx/worker-kit/heartbeat";
 
