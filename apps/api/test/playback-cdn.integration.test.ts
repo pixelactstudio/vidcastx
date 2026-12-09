@@ -441,7 +441,9 @@ describe("CDN delivery of storyboards", () => {
     expect(res.headers.get("cache-control")).toBe("private, no-store");
     const [first = ""] = cueTargets(await res.text());
     expect(first).toMatch(
-      new RegExp(`^${CDN}/api/v1/playback/${playbackId}/segments/signed/sb-\\d+/sheet-0\\.jpg\\?token=${token}#xywh=0,0,160,90$`),
+      new RegExp(
+        `^${CDN}/api/v1/playback/${playbackId}/segments/signed/sb-\\d+/sheet-0\\.jpg\\?token=${token}#xywh=0,0,160,90$`,
+      ),
     );
 
     const url = atOrigin(first.split("#")[0] ?? "");
