@@ -450,7 +450,6 @@ describe("low latency on several ingest servers", () => {
     setLowLatencyOrigin(mediaMtx.baseUrl);
   });
 
-
   it("reads a session's LL-HLS from the MediaMTX of its own ingest server", async () => {
     liveSettings.ingestServers = [ingestServer("eu-1", mediaMtx.baseUrl), ingestServer("eu-2", second.baseUrl)];
     setLowLatencyOrigin(null);
