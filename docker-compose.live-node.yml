@@ -3,7 +3,7 @@
 # extra machine runs this file:
 #
 #   cp live-node.env.example live-node.env   # then fill it in (see the comments in it)
-#   docker compose -f docker-compose.live-node.yml --env-file live-node.env up -d --build
+#   docker compose -f docker-compose.live-node.yml --env-file live-node.env up -d
 #
 # Add the node to LIVE_INGEST_SERVERS in the main machine's prod.env (same ID as LIVE_INGEST_SERVER_ID
 # here, internalHost = LIVE_NODE_PRIVATE_IP) and restart the API. New streams are then placed on it.
@@ -48,8 +48,9 @@ services:
 
   live-worker:
     <<: *restart
-    image: vidcastx/live-worker:${VIDCASTX_TAG:-local}
-    # Built from this checkout, as on the main machine (use the same version there and here).
+    # The same release as the main machine (VIDCASTX_TAG). VIDCASTX_TAG=local and --build build it here.
+    image: ${VIDCASTX_REGISTRY:-ghcr.io/pixelactstudio}/vidcastx-live-worker:${VIDCASTX_TAG:-latest}
+    pull_policy: missing
     build:
       context: .
       dockerfile: workers/live/Dockerfile

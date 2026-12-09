@@ -9,6 +9,8 @@ import { run } from "./lib/process.ts";
 
 const PROD_COMPOSE = "docker-compose.prod.yml";
 const SYSTEM_OVERLAY = path.join(SYSTEM_ROOT, "compose", "system.yml");
+/** Live on two ingest servers and two workers: the API and browser suites' stack only. */
+const LIVE_SERVERS_OVERLAY = path.join(SYSTEM_ROOT, "compose", "live-servers.yml");
 /** The caching proxy of the playback load job, in front of the API. */
 export const CDN_OVERLAY = path.join(SYSTEM_ROOT, "compose", "cdn.yml");
 /** The services built from source; the rest are pulled images. */
@@ -95,7 +97,7 @@ export class Stack {
 
   /** The API/browser suites' stack: the current build plus the test overlay. */
   static system(): Stack {
-    return new Stack({ project: "vidcastx-system", withOverlay: true });
+    return new Stack({ project: "vidcastx-system", withOverlay: true, overlays: [LIVE_SERVERS_OVERLAY] });
   }
 
   private composeArgs(): string[] {

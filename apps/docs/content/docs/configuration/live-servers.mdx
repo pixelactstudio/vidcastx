@@ -47,7 +47,7 @@ docker compose -f docker-compose.prod.yml --env-file prod.env --profile live up 
 
 ## Add a machine
 
-Each extra machine runs one MediaMTX and one live worker from `docker-compose.live-node.yml`, built from the same version of the repository as the main machine.
+Each extra machine runs one MediaMTX and one live worker from `docker-compose.live-node.yml`, with the same release (`VIDCASTX_TAG`) as the main machine. It needs `docker-compose.live-node.yml`, `live-node.env.example` and `mediamtx.yml` from the repository.
 
 <Steps>
 <Step>
@@ -66,7 +66,7 @@ Set `LIVE_INGEST_SERVER_ID`, the machine's private address `LIVE_NODE_PRIVATE_IP
 ### Start it
 
 ```bash
-docker compose -f docker-compose.live-node.yml --env-file live-node.env up -d --build
+docker compose -f docker-compose.live-node.yml --env-file live-node.env up -d
 ```
 
 </Step>
