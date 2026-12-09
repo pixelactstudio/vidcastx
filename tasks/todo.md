@@ -229,6 +229,7 @@ Approved on 2026-12-08, built 2026-12-08 to 2026-12-09. Every batch is merged in
 The owner approved a full catch-up of `apps/app` on 2026-12-10 and handed every decision to the agent: every API feature gets a screen, the basics a video dashboard needs are added, and the look is redesigned, sober and clean. One pull request into `dev`, which also carries the Squawk fix that blocks the release (#166).
 
 **Design direction.** Mobbin references, searched by company:
+
 - Vercel: settings sections with a footer action strip, a danger zone, and type-to-confirm deletes.
 - Vimeo: home with quick actions, recents and stats; library filters, sort, a grid/list toggle and a drop zone.
 - Loom: video page with a tabbed side rail, and a folder tree for moving.

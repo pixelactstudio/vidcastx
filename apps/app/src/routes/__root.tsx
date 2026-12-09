@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
-import geistMonoCss from "@fontsource-variable/geist-mono?url";
 import geistCss from "@fontsource-variable/geist?url";
+import geistMonoCss from "@fontsource-variable/geist-mono?url";
 import { TanStackDevtools } from "@tanstack/react-devtools";
 import { createRootRouteWithContext, HeadContent, Scripts } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
