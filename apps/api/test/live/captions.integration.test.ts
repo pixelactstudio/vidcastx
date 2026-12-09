@@ -105,6 +105,7 @@ describe("the live worker's job", () => {
     srt: "srt://eu-1.example.test:8890",
     apiUrl: "http://mediamtx-eu-1:9997",
     rtsp: { host: "mediamtx-eu-1", port: 8554 },
+    webrtcUrl: null,
     down: false,
   };
 
