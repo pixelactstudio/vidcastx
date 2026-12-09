@@ -9,6 +9,9 @@
 #   verify   a fresh runner per architecture pulls the images anonymously, as a self-hoster does, and runs the stack
 #            from them: the smoke test, then the API system suite (sign-up, upload, transcode, play, webhooks)
 #
+# `verify` tests the published images with the compose file and the system suites of the commit this workflow runs from
+# (for a release, the release commit itself), not of `ref`.
+#
 # Release (release.yml) calls this workflow when release-please creates a release. By hand (Actions → Release images →
 # Run workflow): pick a version and optionally a ref, to republish a release or to publish a test version such as
 # 0.0.0-test.1. A version with a pre-release suffix never moves `latest`. Untick `publish` to build without pushing.
@@ -366,10 +369,12 @@ jobs:
       VIDCASTX_REGISTRY: ${{ needs.plan.outputs.registry }}
       VIDCASTX_TAG: ${{ needs.plan.outputs.version }}
     steps:
+      # This workflow's own commit, never the `ref` input: the job installs dependencies and runs the repository's
+      # code, and a ref chosen by whoever dispatches the workflow must not run here. For a release the two are the same
+      # commit (the tag points at the commit that was pushed to main).
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.plan.outputs.ref }}
           persist-credentials: false
 
       - name: Pull the images anonymously
