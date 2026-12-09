@@ -351,7 +351,10 @@ describe("startWhep", () => {
     connection.onAnswer = "hang";
     const { fetchImpl } = fakeFetch(() => created());
     const started = start(connection, fetchImpl, { signal: during.signal });
-    await settle();
+    // Abort while it waits for the connection, after the answer is applied.
+    await vi.waitFor(() => {
+      expect(connection.remoteDescription).not.toBeNull();
+    });
     during.abort("gone");
 
     await expect(started).rejects.toMatchObject({ failure: "failed", cause: "gone" });
