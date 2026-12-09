@@ -32,6 +32,14 @@ const RTSP_TIMEOUT_MICROSECONDS = 10_000_000;
 /** Read MediaMTX over RTSP on TCP (no UDP ports between containers), failing a silent input after 10 s. */
 export const RTSP_INPUT_OPTIONS = ["-rtsp_transport", "tcp", "-timeout", String(RTSP_TIMEOUT_MICROSECONDS)] as const;
 
+/**
+ * How long standard mode's probe and encoder may analyze the input before
+ * they start (2 s, 1 MB). FFmpeg's defaults never settle on a stream a browser
+ * publishes over WebRTC (Opus and H.264 without frame durations): the read
+ * would last until the publisher leaves, and the stream would never play.
+ */
+export const STANDARD_ANALYSIS_OPTIONS = ["-analyzeduration", "2000000", "-probesize", "1000000"] as const;
+
 /** What a probe of the live input found. */
 export interface LiveSource {
   height: number;
@@ -61,8 +69,8 @@ export function liveVariants(source: LiveSource): StreamVariant[] {
   return buildStreamVariants(source.height, liveSourceFps(source.fps));
 }
 
-function inputArgs(inputUrl: string): string[] {
-  return ["-hide_banner", "-loglevel", "warning", "-nostdin", ...RTSP_INPUT_OPTIONS, "-i", inputUrl];
+function inputArgs(inputUrl: string, analysis: readonly string[] = []): string[] {
+  return ["-hide_banner", "-loglevel", "warning", "-nostdin", ...RTSP_INPUT_OPTIONS, ...analysis, "-i", inputUrl];
 }
 
 /**
@@ -99,7 +107,7 @@ export function buildStandardLiveArgs(
   const { inputUrl, outputDir, sessionId, encoder } = options;
   const encode = { encoder, hasAudio, preset: LIVE_PRESET, constantQuality: false };
   return [
-    ...inputArgs(inputUrl),
+    ...inputArgs(inputUrl, STANDARD_ANALYSIS_OPTIONS),
     ...variants.flatMap((variant, idx) => variantEncodeArgs(variant, idx, encode)),
     ...hlsArgs(["independent_segments"]),
     "-hls_segment_filename",

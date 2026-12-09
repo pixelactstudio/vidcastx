@@ -22,6 +22,7 @@ import {
   passthroughMaster,
   redactSecret,
   RTSP_INPUT_OPTIONS,
+  STANDARD_ANALYSIS_OPTIONS,
 } from "./ffmpeg/live-args";
 import { startFfmpeg } from "./ffmpeg/process";
 import { claimStream, OWNER_REFRESH_MS, OWNER_TTL_SECONDS, releaseStream } from "./ownership";
@@ -68,7 +69,7 @@ const DEFAULT_READINESS_POLL_MS = 500;
 const DEFAULT_END_GRACE_MS = 5000;
 
 function defaultProbe(inputUrl: string): Promise<LiveSource> {
-  return probeVideo(inputUrl, RTSP_INPUT_OPTIONS);
+  return probeVideo(inputUrl, [...RTSP_INPUT_OPTIONS, ...STANDARD_ANALYSIS_OPTIONS]);
 }
 
 function errorMessage(error: unknown): string {

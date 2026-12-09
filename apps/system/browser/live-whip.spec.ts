@@ -85,11 +85,18 @@ test("an owner goes live from the browser with the fake camera, and the stream p
   });
   await expect(page.getByText("Could not broadcast")).toBeHidden();
 
-  // Viewers: the stream goes active, its playlist is served, and the dashboard's preview player plays it.
+  // Viewers: the stream goes active, its playlist is served once the first segments are written,
+  // and the dashboard's preview player plays it.
   await expect(page.locator('[data-status="active"]').first()).toBeVisible({ timeout: GO_LIVE_TIMEOUT_MS });
-  const playlist = await fetch(stream.playbackUrl);
-  expect(playlist.status).toBe(200);
-  expect(await playlist.text()).toContain("#EXTM3U");
+  await expect
+    .poll(
+      async () => {
+        const playlist = await fetch(stream.playbackUrl);
+        return playlist.ok ? await playlist.text() : `HTTP ${String(playlist.status)}`;
+      },
+      { timeout: GO_LIVE_TIMEOUT_MS },
+    )
+    .toContain("#EXTM3U");
 
   const viewer = await context.newPage();
   await viewer.goto(`/live/${stream.id}`);

@@ -81,6 +81,14 @@ describe("buildStandardLiveArgs", () => {
     expect(args.indexOf("-rtsp_transport")).toBeLessThan(args.indexOf("-i"));
   });
 
+  it("bounds the input analysis, so a WebRTC source starts encoding instead of being analyzed until it ends", () => {
+    const args = buildStandardLiveArgs(OPTIONS, variants, true);
+
+    expect(valueAfter(args, "-analyzeduration")).toBe("2000000");
+    expect(valueAfter(args, "-probesize")).toBe("1000000");
+    expect(args.indexOf("-analyzeduration")).toBeLessThan(args.indexOf("-i"));
+  });
+
   it("encodes every rendition at its bitrate with 2 s keyframes and a live preset, no CRF", () => {
     const args = buildStandardLiveArgs(OPTIONS, variants, true);
 
@@ -142,6 +150,7 @@ describe("buildPassthroughLiveArgs", () => {
     expect(valueAfter(args, "-c")).toBe("copy");
     expect(args).not.toContain("-c:v:0");
     expect(args).not.toContain("-var_stream_map");
+    expect(args).not.toContain("-analyzeduration");
   });
 
   it("writes one source rendition with the same window, without claiming independent segments", () => {
