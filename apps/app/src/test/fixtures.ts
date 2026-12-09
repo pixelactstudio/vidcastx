@@ -1,3 +1,4 @@
+import type { LiveStream, LiveStreamWithKey } from "#app/features/live-streams/api/live-stream-queries";
 import type { VideoDetail } from "#app/features/videos/types";
 
 /** A ready, private video as `GET /v1/videos/:id` returns it. */
@@ -28,5 +29,50 @@ export function videoDetail(overrides: Partial<VideoDetail> = {}): VideoDetail {
     previewUrl: null,
     playbackUrl: null,
     ...overrides,
+  };
+}
+
+/** An idle, private live stream as `GET /v1/live-streams/:id` returns it (never with its key). */
+export function liveStream(overrides: Partial<LiveStream> = {}): LiveStream {
+  return {
+    id: "ls_V1StGXR8Z5jdHi6BmyT2a",
+    name: "Town hall",
+    folderId: null,
+    visibility: "private",
+    status: "idle",
+    mode: "standard",
+    playbackId: "pb_townhall",
+    playbackPolicy: "signed",
+    playbackUrl: "https://api.example.test/api/v1/playback/pb_townhall/master.m3u8",
+    ingest: {
+      rtmpUrl: "rtmp://live.example.test:1935/live",
+      rtmpsUrl: null,
+      srtUrl: "srt://live.example.test:8890",
+    },
+    reconnectWindowSeconds: 60,
+    recordingEnabled: true,
+    externalId: null,
+    passthrough: null,
+    createdAt: new Date("2026-12-08T10:00:00Z"),
+    updatedAt: new Date("2026-12-08T10:00:00Z"),
+    ...overrides,
+  };
+}
+
+const STREAM_KEY = "ls_V1StGXR8Z5jdHi6BmyT2a_Q7xWm2Lp9RtYc4Vn8Bk3Hs6Jd1Fg5Za0";
+
+/** A live stream with its key, as create and reset return it. */
+export function liveStreamWithKey(overrides: Partial<LiveStream> = {}, streamKey = STREAM_KEY): LiveStreamWithKey {
+  const stream = liveStream(overrides);
+  const credentials = `?pass=${streamKey}`;
+  return {
+    ...stream,
+    streamKey,
+    publish: {
+      obsStreamKey: `${stream.id}${credentials}`,
+      rtmpPublishUrl: `${stream.ingest.rtmpUrl}/${stream.id}${credentials}`,
+      rtmpsPublishUrl: null,
+      srtPublishUrl: `${stream.ingest.srtUrl}?streamid=publish:live/${stream.id}::${streamKey}`,
+    },
   };
 }

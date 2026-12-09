@@ -1,0 +1,163 @@
+// @vitest-environment jsdom
+import { screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, test } from "vitest";
+
+import type { LiveStream } from "#app/features/live-streams/api/live-stream-queries";
+import { LiveStreamsPage } from "#app/features/live-streams/components/live-streams-page";
+import { failure, installFakeApi, reply } from "#app/test/fake-api";
+import { liveStream, liveStreamWithKey } from "#app/test/fixtures";
+import { renderInApp } from "#app/test/render";
+
+const ROUTES = ["/live/$liveStreamId"];
+
+function list(streams: LiveStream[]) {
+  return { page: 1, limit: 100, total: streams.length, nextCursor: null, liveStreams: streams };
+}
+
+const ROOT = { folder: null, folders: [], pinnedFolders: [], videos: [], pinnedVideos: [], ancestors: [] };
+const MARKETING = { id: "fld_marketing", name: "Marketing", parentId: null };
+
+/** A fake API whose list grows as streams are created, with a folder to save recordings in. */
+function fakeLiveServer(initial: LiveStream[]) {
+  const streams = [...initial];
+  const api = installFakeApi()
+    .on("GET", "/api/v1/live-streams", () => reply(list(streams)))
+    .on("GET", "/api/v1/folders/browse", ({ query }) =>
+      reply(
+        query.get("parentId") === "fld_marketing"
+          ? { ...ROOT, ancestors: [MARKETING] }
+          : { ...ROOT, folders: [{ ...MARKETING, pinned: false, createdAt: new Date(), updatedAt: new Date() }] },
+      ),
+    )
+    .on("POST", "/api/v1/live-streams", ({ body }) => {
+      const name = typeof body === "object" && body !== null && "name" in body ? String(body.name) : "";
+      const created = liveStreamWithKey({ id: "ls_newStreamAAAAAAAAAAAA", name });
+      streams.unshift(liveStream({ id: created.id, name }));
+      return reply(created);
+    });
+  return api;
+}
+
+describe("Live streams page", () => {
+  test("lists each stream with its status, mode and visibility, linking to its page", async () => {
+    fakeLiveServer([
+      liveStream({ id: "ls_a", name: "Town hall", status: "active", mode: "passthrough", visibility: "public" }),
+      liveStream({ id: "ls_b", name: "Office hours", status: "disabled" }),
+    ]);
+    await renderInApp(<LiveStreamsPage />, { paths: ROUTES });
+
+    const townHall = within(await screen.findByRole("row", { name: /Town hall/ }));
+    expect(townHall.getByText("Live")).toBeVisible();
+    expect(townHall.getByText("Passthrough")).toBeVisible();
+    expect(townHall.getByText("public")).toBeVisible();
+    expect(townHall.getByRole("link", { name: "Town hall" })).toHaveAttribute("href", "/live/ls_a");
+    const officeHours = within(screen.getByRole("row", { name: /Office hours/ }));
+    expect(officeHours.getByText("Disabled")).toBeVisible();
+    expect(officeHours.getByText("Standard")).toBeVisible();
+  });
+
+  test("invites the first stream when there are none", async () => {
+    fakeLiveServer([]);
+    await renderInApp(<LiveStreamsPage />);
+
+    expect(await screen.findByText("No live streams yet")).toBeVisible();
+  });
+
+  test("says live streaming is off when the server answers 404", async () => {
+    installFakeApi().on("GET", "/api/v1/live-streams", failure(404, "Not found"));
+    await renderInApp(<LiveStreamsPage />);
+
+    expect(await screen.findByText("Live streaming is off")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Create live stream" })).not.toBeInTheDocument();
+  });
+
+  test("says why the streams could not be loaded", async () => {
+    installFakeApi().on("GET", "/api/v1/live-streams", failure(500, "The database is unavailable"));
+    await renderInApp(<LiveStreamsPage />);
+
+    expect(await screen.findByText("Could not load the live streams")).toBeVisible();
+    expect(screen.getByText("The database is unavailable")).toBeVisible();
+  });
+
+  test("creates a stream with every setting, shows its key once, then opens its page", async () => {
+    const api = fakeLiveServer([]);
+    const { user, router } = await renderInApp(<LiveStreamsPage />, { paths: ROUTES });
+    await screen.findByText("No live streams yet");
+
+    await user.click(screen.getByRole("button", { name: "Create live stream" }));
+    const dialog = await screen.findByRole("dialog", { name: "Create a live stream" });
+    await user.type(within(dialog).getByLabelText("Name"), "  Launch day  ");
+    await user.click(await within(dialog).findByRole("button", { name: "Marketing" }));
+    await within(dialog).findByRole("button", { name: "Marketing" });
+    await user.selectOptions(within(dialog).getByLabelText("Visibility and playback"), "public");
+    await user.selectOptions(within(dialog).getByLabelText("Mode"), "passthrough");
+    const reconnect = within(dialog).getByLabelText("Reconnect window (seconds)");
+    await user.clear(reconnect);
+    await user.type(reconnect, "120");
+    await user.click(within(dialog).getByLabelText("Record each session as a video"));
+    await user.click(within(dialog).getByRole("button", { name: "Create live stream" }));
+
+    const reveal = await screen.findByRole("alertdialog", { name: "Your new live stream" });
+    expect(api.requestsTo("POST", "/api/v1/live-streams").map((request) => request.body)).toEqual([
+      {
+        name: "Launch day",
+        folderId: "fld_marketing",
+        visibility: "public",
+        mode: "passthrough",
+        reconnectWindowSeconds: 120,
+        recordingEnabled: false,
+      },
+    ]);
+    const created = liveStreamWithKey({ id: "ls_newStreamAAAAAAAAAAAA" });
+    expect(within(reveal).getByLabelText("Server")).toHaveValue("rtmp://live.example.test:1935/live");
+    expect(within(reveal).getByLabelText("Stream key")).toHaveValue(created.publish.obsStreamKey);
+    expect(within(reveal).getByLabelText("RTMP URL (FFmpeg)")).toHaveValue(created.publish.rtmpPublishUrl);
+    expect(within(reveal).getByLabelText("SRT URL")).toHaveValue(created.publish.srtPublishUrl);
+    expect(within(reveal).getByText(/only time the stream key is shown/)).toBeVisible();
+    expect(within(reveal).getByRole("button", { name: "Copy OBS settings" })).toBeVisible();
+
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("alertdialog", { name: "Your new live stream" })).toBeVisible();
+
+    await user.click(within(reveal).getByRole("button", { name: "I have saved it" }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/live/ls_newStreamAAAAAAAAAAAA");
+    });
+    expect(document.body).not.toHaveTextContent(created.streamKey);
+  });
+
+  test("asks for a name and a reconnect window it can use before creating", async () => {
+    const api = fakeLiveServer([]);
+    const { user } = await renderInApp(<LiveStreamsPage />);
+    await screen.findByText("No live streams yet");
+
+    await user.click(screen.getByRole("button", { name: "Create live stream" }));
+    const dialog = await screen.findByRole("dialog");
+    const reconnect = within(dialog).getByLabelText("Reconnect window (seconds)");
+    await user.clear(reconnect);
+    await user.type(reconnect, "4000");
+    await user.click(within(dialog).getByRole("button", { name: "Create live stream" }));
+
+    expect(await within(dialog).findByText("Enter a name")).toBeVisible();
+    expect(within(dialog).getByText("Use at most 1800 seconds (30 minutes)")).toBeVisible();
+    expect(api.requestsTo("POST", "/api/v1/live-streams")).toHaveLength(0);
+  });
+
+  test("keeps the create dialog open when the API refuses the stream", async () => {
+    const api = fakeLiveServer([]);
+    api.on("POST", "/api/v1/live-streams", failure(409, "This organization already has the maximum of 10 live streams"));
+    const { user } = await renderInApp(<LiveStreamsPage />);
+    await screen.findByText("No live streams yet");
+
+    await user.click(screen.getByRole("button", { name: "Create live stream" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Name"), "One too many");
+    await user.click(within(dialog).getByRole("button", { name: "Create live stream" }));
+
+    await waitFor(() => {
+      expect(api.requestsTo("POST", "/api/v1/live-streams")).toHaveLength(1);
+    });
+    expect(screen.getByRole("dialog", { name: "Create a live stream" })).toBeVisible();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+});

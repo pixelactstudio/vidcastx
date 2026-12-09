@@ -1,0 +1,78 @@
+import type { Treaty } from "@elysiajs/eden";
+import { queryOptions } from "@tanstack/react-query";
+
+import {
+  HEALTH_POLL_MS,
+  LIST_POLL_MS,
+  SESSIONS_POLL_MS,
+  STREAM_POLL_MS,
+} from "#app/features/live-streams/utils/live-status";
+import { api } from "#app/lib/api";
+import { unwrap } from "#app/lib/api-error";
+import { queryKeys } from "#app/lib/query-keys";
+
+const liveStreams = api.api.v1["live-streams"];
+type LiveStreamItem = ReturnType<typeof liveStreams>;
+
+/** A live stream as the API returns it: never its key. */
+export type LiveStream = Treaty.Data<LiveStreamItem["get"]>;
+/** A new stream, or one whose key was just reset: the only times the key is visible. */
+export type LiveStreamWithKey = Treaty.Data<(typeof liveStreams)["post"]>;
+export type LiveSession = Treaty.Data<LiveStreamItem["sessions"]["get"]>["sessions"][number];
+
+/** How long the dashboard's preview token lives: long enough for a broadcast. */
+const PREVIEW_TOKEN_TTL_SECONDS = 4 * 60 * 60;
+/** The sessions table shows the latest ones. */
+const SESSIONS_LIMIT = 20;
+/** The list shows up to this many streams (the API caps an organization's streams anyway). */
+const LIST_LIMIT = 100;
+
+export function liveStreamsQueryOptions(orgId: string) {
+  return queryOptions({
+    queryKey: [...queryKeys.liveStreams(orgId), "list"] as const,
+    queryFn: async () => unwrap(await liveStreams.get({ query: { limit: LIST_LIMIT } })),
+    refetchInterval: LIST_POLL_MS,
+  });
+}
+
+export function liveStreamQueryOptions(orgId: string, liveStreamId: string) {
+  return queryOptions({
+    queryKey: [...queryKeys.liveStreams(orgId), liveStreamId, "detail"] as const,
+    queryFn: async () => unwrap(await liveStreams({ id: liveStreamId }).get()),
+    // An encoder can connect at any moment: keep the status current.
+    refetchInterval: STREAM_POLL_MS,
+  });
+}
+
+export function liveSessionsQueryOptions(orgId: string, liveStreamId: string) {
+  return queryOptions({
+    queryKey: [...queryKeys.liveStreams(orgId), liveStreamId, "sessions"] as const,
+    queryFn: async () =>
+      unwrap(await liveStreams({ id: liveStreamId }).sessions.get({ query: { limit: SESSIONS_LIMIT } })).sessions,
+    refetchInterval: SESSIONS_POLL_MS,
+  });
+}
+
+export function liveHealthQueryOptions(orgId: string, liveStreamId: string, enabled: boolean) {
+  return queryOptions({
+    queryKey: [...queryKeys.liveStreams(orgId), liveStreamId, "health"] as const,
+    queryFn: async () => unwrap(await liveStreams({ id: liveStreamId }).health.get()),
+    enabled,
+    refetchInterval: HEALTH_POLL_MS,
+  });
+}
+
+/** A short-lived JWT for previewing a `signed` (private) stream. */
+export function livePlaybackTokenQueryOptions(orgId: string, liveStreamId: string, enabled: boolean) {
+  return queryOptions({
+    queryKey: [...queryKeys.liveStreams(orgId), liveStreamId, "playback-token"] as const,
+    queryFn: async () =>
+      unwrap(
+        await liveStreams({ id: liveStreamId })["playback-token"].post({ ttlSeconds: PREVIEW_TOKEN_TTL_SECONDS }),
+      ),
+    enabled,
+    // Ask again well before the token expires; never reuse one across sessions.
+    staleTime: (PREVIEW_TOKEN_TTL_SECONDS * 1000) / 2,
+    gcTime: 0,
+  });
+}
