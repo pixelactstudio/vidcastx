@@ -11,7 +11,13 @@ import { describe, expect, it } from "vitest";
  * option, leaves every union (every `t.Nullable(...)`) unstripped and only logs a warning.
  */
 // Built from named pieces so the extra fields are not excess-property errors: they are the point of the test.
-const LEAKY_STAGE = { stage: "transcribe", status: "completed", tokensUsed: 12, internalNote: "stage-leak" } as const;
+const LEAKY_STAGE = {
+  stage: "transcribe",
+  status: "completed",
+  tokensUsed: 12,
+  language: null,
+  internalNote: "stage-leak",
+} as const;
 const LEAKY_SUMMARY = {
   short: "s",
   text: "t",
@@ -70,7 +76,7 @@ describe("response schemas strip undeclared fields", () => {
   it("leaves no undeclared field anywhere in a response that mixes unions and objects", async () => {
     expect(await getJson("/insights")).toEqual({
       status: "completed",
-      stages: [{ stage: "transcribe", status: "completed", tokensUsed: 12 }],
+      stages: [{ stage: "transcribe", status: "completed", tokensUsed: 12, language: null }],
       transcript: { language: "en" },
       summary: { short: "s", text: "t", keyPoints: ["k"], topics: ["p"] },
       chapters: [{ start: 0, end: null, title: "Intro" }],
