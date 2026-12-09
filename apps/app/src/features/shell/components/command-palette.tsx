@@ -5,7 +5,6 @@ import { Search } from "lucide-react";
 import {
   Command,
   CommandDialog,
-  CommandEmpty,
   CommandGroup,
   CommandInput,
   CommandItem,
@@ -21,6 +20,20 @@ interface CommandPaletteProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   actions: CreateActions;
+}
+
+/**
+ * The "Search videos for …" item's value. It stays the same while the query changes: cmdk scores an item's
+ * new value only after it has filtered, so a value made from the query trails it by a keystroke and never matches.
+ */
+const SEARCH_VIDEOS = "search-videos";
+
+/** An item matches when its label holds every word typed; the video search always matches, and sorts last. */
+function filterCommands(value: string, search: string, keywords?: string[]): number {
+  if (value === SEARCH_VIDEOS) return 0.01;
+  const label = [value, ...(keywords ?? [])].join(" ").toLowerCase();
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  return words.every((word) => label.includes(word)) ? 1 : 0;
 }
 
 /** ⌘K: jump to any page, start something new, or search the videos' transcripts. */
@@ -46,19 +59,17 @@ export function CommandPalette({ open, onOpenChange, actions }: CommandPalettePr
       description="Go to a page, start something new or search your videos."
       className="sm:max-w-lg"
     >
-      <Command>
+      <Command filter={filterCommands}>
         <CommandInput
           placeholder="Search pages and actions, or type to search videos…"
           value={query}
           onValueChange={setQuery}
         />
         <CommandList className="max-h-96">
-          <CommandEmpty>Nothing matches.</CommandEmpty>
           {trimmed ? (
             <CommandGroup heading="Search">
               <CommandItem
-                forceMount
-                value={`search-videos ${trimmed}`}
+                value={SEARCH_VIDEOS}
                 onSelect={() => {
                   run(() => {
                     void navigate({ to: "/search", search: { q: trimmed } });
