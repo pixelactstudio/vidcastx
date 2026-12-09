@@ -308,13 +308,45 @@ services:
   # Live streaming: the `live` profile, off by default (`--profile live` or COMPOSE_PROFILES=live)
   # ----------------------------------------------------------------------------------------
 
+  # Ingest: encoders publish here; every publish and read is checked by the API, and MediaMTX tells
+  # the API when a stream goes online or offline (mediamtx.yml). RTSP (8554, for the live worker)
+  # and the control API (9997, for the API) stay inside the compose network.
+  mediamtx:
+    <<: *restart
+    profiles: ["live"]
+    # The -ffmpeg variant is Alpine-based: its wget runs the online/offline hooks (the plain image has no tools).
+    image: bluenviron/mediamtx:1.21.4-ffmpeg@sha256:1fa0abbefb6f181bf0da075c65a75505ee43bb9996e4a4b5fd30a4ab7dea01e6
+    environment:
+      VIDCASTX_API_URL: http://api:4001
+      # RTMPS: set LIVE_RTMP_ENCRYPTION=optional and put server.key and server.crt in LIVE_CERTS_DIRECTORY.
+      MTX_RTMPENCRYPTION: ${LIVE_RTMP_ENCRYPTION:-no}
+      MTX_RTMPSERVERKEY: /certs/server.key
+      MTX_RTMPSERVERCERT: /certs/server.crt
+    volumes:
+      - ./mediamtx.yml:/mediamtx.yml:ro
+      - ${LIVE_CERTS_DIRECTORY:-./mediamtx-certs}:/certs:ro
+    ports:
+      - "${LIVE_RTMP_PORT:-1935}:1935"
+      - "${LIVE_RTMPS_PORT:-1936}:1936"
+      - "${LIVE_SRT_PORT:-8890}:8890/udp"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9997/v3/paths/list"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 5s
+
   # Pulls each live stream from MediaMTX over RTSP and turns it into HLS with FFmpeg (the quality
   # ladder, or a copy in passthrough mode). Serves the playlists and segments to the API on the
   # internal network only: port 4200 is not published.
   live-worker:
     <<: *restart
     profiles: [live]
-    image: vidcastx/live-worker:${VIDCASTX_TAG:-local}
+    image: ${VIDCASTX_REGISTRY:-ghcr.io/pixelactstudio}/vidcastx-live-worker:${VIDCASTX_TAG:-latest}
+    pull_policy: missing
     build:
       context: .
       dockerfile: workers/live/Dockerfile
@@ -352,37 +384,6 @@ services:
           "-e",
           "fetch('http://127.0.0.1:4200/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
         ]
-      interval: 10s
-      timeout: 5s
-      retries: 6
-      start_period: 5s
-
-  # Ingest: encoders publish here; every publish and read is checked by the API, and MediaMTX tells
-  # the API when a stream goes online or offline (mediamtx.yml). RTSP (8554, for the live worker)
-  # and the control API (9997, for the API) stay inside the compose network.
-  mediamtx:
-    <<: *restart
-    profiles: ["live"]
-    # The -ffmpeg variant is Alpine-based: its wget runs the online/offline hooks (the plain image has no tools).
-    image: bluenviron/mediamtx:1.21.4-ffmpeg@sha256:1fa0abbefb6f181bf0da075c65a75505ee43bb9996e4a4b5fd30a4ab7dea01e6
-    environment:
-      VIDCASTX_API_URL: http://api:4001
-      # RTMPS: set LIVE_RTMP_ENCRYPTION=optional and put server.key and server.crt in LIVE_CERTS_DIRECTORY.
-      MTX_RTMPENCRYPTION: ${LIVE_RTMP_ENCRYPTION:-no}
-      MTX_RTMPSERVERKEY: /certs/server.key
-      MTX_RTMPSERVERCERT: /certs/server.crt
-    volumes:
-      - ./mediamtx.yml:/mediamtx.yml:ro
-      - ${LIVE_CERTS_DIRECTORY:-./mediamtx-certs}:/certs:ro
-    ports:
-      - "${LIVE_RTMP_PORT:-1935}:1935"
-      - "${LIVE_RTMPS_PORT:-1936}:1936"
-      - "${LIVE_SRT_PORT:-8890}:8890/udp"
-    depends_on:
-      api:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9997/v3/paths/list"]
       interval: 10s
       timeout: 5s
       retries: 6

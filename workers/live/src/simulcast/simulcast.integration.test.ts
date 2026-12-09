@@ -11,6 +11,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { z } from "zod";
 
 import { MachineClient } from "@vidcastx/m2m";
+import { LIVE_ENDED_CHANNEL, liveEndedKey } from "@vidcastx/queue/types";
 import { redis } from "@vidcastx/redis";
 import { startFetchServer } from "@vidcastx/testing/http-server";
 
@@ -21,7 +22,7 @@ import { liveInputUrl, redactSecret } from "../ffmpeg/live-args";
 import { LiveFiles } from "../live-files";
 import { runLiveSession } from "../live-session";
 import { startMediaMtx } from "../mediamtx-test-container";
-import { ENDED_CHANNEL, EndAnnouncements, endedKey } from "../session-end";
+import { EndAnnouncements } from "../session-end";
 import { SessionSimulcast } from "./simulcast";
 
 const run = promisify(execFile);
@@ -38,7 +39,10 @@ const ACCESS_TOKEN = "test-access-token";
 
 /** Our ingest: RTSP only, a publisher (standing in for OBS) and the live worker, which may only read. */
 const SOURCE_CONFIG = `
+api: false
+rtsp: true
 rtspTransports: [tcp]
+rtspAuthMethods: [basic]
 rtmp: false
 hls: false
 webrtc: false
@@ -67,6 +71,7 @@ const TARGET_CONFIG = `
 rtmp: true
 rtsp: true
 rtspTransports: [tcp]
+rtspAuthMethods: [basic]
 hls: false
 webrtc: false
 srt: false
@@ -150,16 +155,16 @@ class FakeApi {
 // --- two MediaMTX servers and a publisher ---------------------------------------------------------------------
 
 const api = new FakeApi();
-let source: StartedTestContainer;
-let target: StartedTestContainer;
+let source: StartedTestContainer | undefined;
+let target: StartedTestContainer | undefined;
 let outputRoot = "";
-let announcements: EndAnnouncements;
+let announcements: EndAnnouncements | undefined;
 const publishers = new Set<ChildProcess>();
 
 beforeAll(async () => {
   [source, target] = await Promise.all([
     startMediaMtx(SOURCE_CONFIG, [RTSP_PORT], ["RTSP"]),
-    startMediaMtx(TARGET_CONFIG, [RTSP_PORT, RTMP_PORT, API_PORT], ["RTSP", "RTMP", "API"]),
+    startMediaMtx(TARGET_CONFIG, [RTSP_PORT, RTMP_PORT, API_PORT], ["RTSP", "RTMP"]),
     api.start(),
   ]);
   outputRoot = await mkdtemp(path.join(tmpdir(), "vidcastx-simulcast-test-"));
@@ -172,20 +177,27 @@ afterEach(() => {
 });
 
 afterAll(async () => {
-  await announcements.close();
-  await Promise.all([source.stop(), target.stop(), api.stop()]);
+  // Guarded: when MediaMTX fails to start, beforeAll stops before setting these, and its error is the one to read.
+  await announcements?.close();
+  await Promise.all([source?.stop(), target?.stop(), api.stop()]);
   await rm(outputRoot, { recursive: true, force: true });
   redis.disconnect();
 });
 
+/** A value beforeAll sets; the tests only run once it has. */
+function started<T>(value: T | undefined, what: string): T {
+  if (value === undefined) throw new Error(`${what} is not started`);
+  return value;
+}
+
 function sourceUrl(user: string, secret: string, streamId: string): string {
-  return `rtsp://${user}:${secret}@${source.getHost()}:${String(source.getMappedPort(RTSP_PORT))}/live/${streamId}`;
+  return `rtsp://${user}:${secret}@${started(source, "the source MediaMTX").getHost()}:${String(started(source, "the source MediaMTX").getMappedPort(RTSP_PORT))}/live/${streamId}`;
 }
 
 function inputUrl(streamId: string): string {
   return liveInputUrl({
-    host: source.getHost(),
-    port: source.getMappedPort(RTSP_PORT),
+    host: started(source, "the source MediaMTX").getHost(),
+    port: started(source, "the source MediaMTX").getMappedPort(RTSP_PORT),
     readSecret: READ_SECRET,
     streamId,
   });
@@ -194,7 +206,7 @@ function inputUrl(streamId: string): string {
 /** A target on the second MediaMTX: the platform's server, with a fresh key. */
 function newTarget(): FakeTarget {
   const streamKey = `sk-${randomUUID()}`;
-  const server = `rtmp://${target.getHost()}:${String(target.getMappedPort(RTMP_PORT))}/live`;
+  const server = `rtmp://${started(target, "the target MediaMTX").getHost()}:${String(started(target, "the target MediaMTX").getMappedPort(RTMP_PORT))}/live`;
   return { id: `sct_${randomUUID().slice(0, 8)}`, publishUrl: `${server}/${streamKey}`, streamKey };
 }
 
@@ -265,7 +277,7 @@ async function waitUntilReadable(streamId: string): Promise<void> {
   }
 }
 
-const targetApi = () => `http://${target.getHost()}:${String(target.getMappedPort(API_PORT))}`;
+const targetApi = () => `http://${started(target, "the target MediaMTX").getHost()}:${String(started(target, "the target MediaMTX").getMappedPort(API_PORT))}`;
 
 const PathSchema = z.object({ ready: z.boolean() });
 const ConnsSchema = z.object({ items: z.array(z.object({ id: z.string(), path: z.string() })) });
@@ -284,7 +296,7 @@ const ProbeSchema = z.object({
 
 /** An independent look at what arrived at the target. */
 async function probeTarget(key: string) {
-  const url = `rtsp://${target.getHost()}:${String(target.getMappedPort(RTSP_PORT))}/live/${key}`;
+  const url = `rtsp://${started(target, "the target MediaMTX").getHost()}:${String(started(target, "the target MediaMTX").getMappedPort(RTSP_PORT))}/live/${key}`;
   const { stdout } = await run("ffprobe", [
     "-v",
     "error",
@@ -331,7 +343,7 @@ describe("simulcast during a live session", () => {
     const deps: LiveWorkerDeps = {
       api: liveApi(),
       redis,
-      announcements,
+      announcements: started(announcements, "the end announcements"),
       files: new LiveFiles(),
       outputRoot,
       baseUrl: "http://127.0.0.1:1",
@@ -355,8 +367,8 @@ describe("simulcast during a live session", () => {
 
     // Ingest ends the session.
     publisher.kill("SIGINT");
-    await redis.set(endedKey(data.sessionId), "1", "EX", 3600);
-    await redis.publish(ENDED_CHANNEL, data.sessionId);
+    await redis.set(liveEndedKey(data.sessionId), "1", "EX", 3600);
+    await redis.publish(LIVE_ENDED_CHANNEL, data.sessionId);
     await session;
 
     expect(api.statusesOf(destination.id)).toEqual(["starting", "live", "idle"]);
