@@ -111,7 +111,7 @@ async function dvrSpan(player: Locator): Promise<number> {
   return player.locator("vidcastx-dvr-bar input[type=range]").evaluate((slider) => {
     // The slider sits in the bar's shadow root: `closest` would stop there, so ask the host.
     const root = slider.getRootNode();
-    const active = root instanceof ShadowRoot && root.host.hasAttribute("data-active");
+    const active = root instanceof ShadowRoot && root.host instanceof HTMLElement && "active" in root.host.dataset;
     if (!(slider instanceof HTMLInputElement) || !active) return 0;
     const span = Number(slider.max) - Number(slider.min);
     return Number.isFinite(span) ? span : 0;
