@@ -133,6 +133,17 @@ Everything below is set in `prod.env`. Variables marked **required** have no def
 | `CONCURRENT_JOBS`        | `2`       | Videos one worker transcodes in parallel. Each one runs a full FFmpeg ladder, so raise it only if the machine has cores to spare.                      |
 | `SHUTDOWN_GRACE_SECONDS` | `30`      | How long a stopping worker waits for in-flight transcodes before it exits.                                                                             |
 
+### Live worker (the `live` profile)
+
+The `live-worker` service runs only with the `live` compose profile (`--profile live`, or `COMPOSE_PROFILES=live` in `prod.env`). See [Live worker](/docs/architecture/live-worker).
+
+| Variable                      | Default   | Notes                                                                                                              |
+| ----------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------ |
+| `LIVE_READ_SECRET`            | empty     | Required with the profile on. The secret the live worker reads streams from MediaMTX with. `openssl rand -hex 24`. |
+| `LIVE_MAX_STREAMS_PER_WORKER` | `4`       | Live streams one worker turns into HLS at once. Each one is an FFmpeg process encoding the ladder in real time.    |
+| `HW_ENCODER`                  | `libx264` | Shared with the transcoder: the encoder of standard-mode streams.                                                  |
+| `LIVE_SHUTDOWN_GRACE_SECONDS` | `10`      | How long a stopping live worker waits before it exits; its streams move to another live worker.                    |
+
 ### API behavior
 
 | Variable                         | Default       | Notes                                                                                                                                                                                          |
@@ -183,7 +194,7 @@ Leave all of these empty and AI stays off. See [AI setup](/docs/configuration/ai
 
 | Variable       | Default | Notes                                                                                         |
 | -------------- | ------- | --------------------------------------------------------------------------------------------- |
-| `VIDCASTX_TAG` | `local` | Tag of the `vidcastx/api`, `vidcastx/app` and `vidcastx/transcoder` images the build creates. |
+| `VIDCASTX_TAG` | `local` | Tag of the `vidcastx/api`, `vidcastx/app`, `vidcastx/transcoder` and `vidcastx/live-worker` images the build creates. |
 
 ### Job reaper and AI worker
 
@@ -201,6 +212,7 @@ Leave all of these empty and AI stays off. See [AI setup](/docs/configuration/ai
 | `GET /ready` on the API                                     | Readiness: PostgreSQL and Redis both answer. Returns `503` with the failing check otherwise. |
 | `GET /healthz` on the app                                   | The web app server is up.                                                                    |
 | `GET /health` on the worker (port 4100, inside the network) | `200` while the worker runs, `503` otherwise.                                                |
+| `GET /health` on the live worker (port 4200, internal)      | `200` while the live worker runs, `503` otherwise.                                           |
 
 The compose file uses these for its own container health checks. Point your load balancer or uptime monitor at `/ready`.
 
