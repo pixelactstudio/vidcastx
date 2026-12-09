@@ -1,9 +1,11 @@
 import type { VidcastxPlayerHandle } from "@vidcastx/player/react";
+import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
+import { Globe, Lock, Pin, PinOff } from "lucide-react";
 
-import { Badge } from "@vidcastx/ui/components/badge";
+import { Button } from "@vidcastx/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
@@ -11,14 +13,17 @@ import type { VideoDetail, VideoInsights } from "#app/features/videos/types";
 import { ErrorState } from "#app/components/error-state";
 import { PageHeader } from "#app/components/page-header";
 import { useActiveOrg, useCanManage } from "#app/features/organizations";
+import { usePinVideo } from "#app/features/videos/api/video-mutations";
 import { insightsQueryOptions, videoQueryOptions } from "#app/features/videos/api/video-queries";
 import { AiStatusCard } from "#app/features/videos/components/ai-status-card";
 import { CaptionsCard } from "#app/features/videos/components/captions-card";
 import { InsightsTabs } from "#app/features/videos/components/insights-tabs";
+import { ProcessingCard } from "#app/features/videos/components/processing-card";
 import { ShareCard } from "#app/features/videos/components/share-card";
 import { TrashVideoButton } from "#app/features/videos/components/trash-video-button";
 import { BackToLibrary, TrashedBanner } from "#app/features/videos/components/trashed-banner";
 import { VideoDetailsForm } from "#app/features/videos/components/video-details-form";
+import { VideoInfoCard } from "#app/features/videos/components/video-info-card";
 import { VideoPlayerPanel } from "#app/features/videos/components/video-player-panel";
 import { VideoStatusBadge } from "#app/features/videos/components/video-status-badge";
 import { ApiError } from "#app/lib/api-error";
@@ -60,7 +65,10 @@ function VideoMeta({ video }: { video: VideoDetail }) {
   return (
     <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
       <VideoStatusBadge status={video.status} />
-      <Badge variant="outline">{video.visibility}</Badge>
+      <span className="inline-flex items-center gap-1">
+        {video.visibility === "public" ? <Globe className="size-3.5" /> : <Lock className="size-3.5" />}
+        {video.visibility === "public" ? "Public" : "Private"}
+      </span>
       <span>{formatViews(video.views)}</span>
       {video.duration === null ? null : <span>{formatDuration(video.duration)}</span>}
       {video.resolution ? <span>{video.resolution}</span> : null}
@@ -69,7 +77,30 @@ function VideoMeta({ video }: { video: VideoDetail }) {
   );
 }
 
-export function VideoPage({ videoId, startAt }: { videoId: string; startAt?: number }) {
+function PinButton({ video }: { video: VideoDetail }) {
+  const pin = usePinVideo();
+  return (
+    <Button
+      variant="outline"
+      disabled={pin.isPending}
+      onClick={() => {
+        pin.mutate({ videoId: video.id, pinned: !video.pinned });
+      }}
+    >
+      {video.pinned ? <PinOff /> : <Pin />}
+      {video.pinned ? "Unpin" : "Pin"}
+    </Button>
+  );
+}
+
+interface VideoPageProps {
+  videoId: string;
+  startAt?: number;
+  /** The Move button, supplied by the route (the folder picker lives in the library feature). */
+  moveAction?: (video: VideoDetail) => ReactNode;
+}
+
+export function VideoPage({ videoId, startAt, moveAction }: VideoPageProps) {
   const { id: orgId } = useActiveOrg();
   const canManage = useCanManage();
   const router = useRouter();
@@ -110,7 +141,29 @@ export function VideoPage({ videoId, startAt }: { videoId: string; startAt?: num
   return (
     <div className="flex flex-col gap-4">
       <BackToLibrary folderId={data.folderId} />
-      <PageHeader title={data.title} />
+      <div className="flex flex-col gap-2">
+        <PageHeader
+          title={data.title}
+          actions={
+            data.deletedAt ? null : (
+              <>
+                <PinButton video={data} />
+                {moveAction?.(data)}
+                {canManage ? (
+                  <TrashVideoButton
+                    videoId={data.id}
+                    title={data.title}
+                    onTrashed={() => {
+                      router.history.push("/library");
+                    }}
+                  />
+                ) : null}
+              </>
+            )
+          }
+        />
+        <VideoMeta video={data} />
+      </div>
       {data.deletedAt ? <TrashedBanner videoId={data.id} title={data.title} canManage={canManage} /> : null}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -125,7 +178,6 @@ export function VideoPage({ videoId, startAt }: { videoId: string; startAt?: num
               }}
             />
           )}
-          <VideoMeta video={data} />
           <Card>
             <CardHeader>
               <CardTitle>Details</CardTitle>
@@ -137,6 +189,9 @@ export function VideoPage({ videoId, startAt }: { videoId: string; startAt?: num
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">
+          {data.status === "ready" || data.deletedAt ? null : (
+            <ProcessingCard status={data.status} failureReason={data.failureReason} />
+          )}
           <Card>
             <CardContent>
               <InsightsTabs
@@ -161,27 +216,7 @@ export function VideoPage({ videoId, startAt }: { videoId: string; startAt?: num
             />
           )}
           <ShareCard video={data} />
-
-          {data.deletedAt ? null : (
-            <Card>
-              <CardHeader>
-                <CardTitle>Trash</CardTitle>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-2">
-                {canManage ? (
-                  <TrashVideoButton
-                    videoId={data.id}
-                    title={data.title}
-                    onTrashed={() => {
-                      router.history.push("/library");
-                    }}
-                  />
-                ) : (
-                  <p className="text-muted-foreground text-xs">Only owners and admins can move videos to the trash.</p>
-                )}
-              </CardContent>
-            </Card>
-          )}
+          <VideoInfoCard video={data} canManage={canManage} />
         </div>
       </div>
     </div>
