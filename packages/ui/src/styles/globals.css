@@ -1,3 +1,5 @@
+/* UI SDK's cascade layer comes first, so the app's own styles win over its behavior styles. */
+@import "@ui-sdk/core/layer.css";
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
