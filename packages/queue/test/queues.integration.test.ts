@@ -163,14 +163,14 @@ describe("retry policy of each queue", () => {
     await webhookDeliveryQueue.obliterate({ force: true });
   });
 
-  it("live: one attempt, removed when it ends so the session can be queued again", async () => {
+  it("live: one attempt, removed when it ends so the connection can be queued again", async () => {
     const job = await liveQueue.add(
       "live",
-      { streamId: "ls_1", sessionId: "lss_1", orgId: "org_1", mode: "standard" },
-      { jobId: "lss_1" },
+      { streamId: "ls_1", sessionId: "lss_1", connection: 1, orgId: "org_1", mode: "standard" },
+      { jobId: "lss_1-1" },
     );
 
-    expect(job.id).toBe("lss_1");
+    expect(job.id).toBe("lss_1-1");
     expect(job.opts).toMatchObject({ attempts: 1, removeOnComplete: true, removeOnFail: true });
     await liveQueue.obliterate({ force: true });
   });

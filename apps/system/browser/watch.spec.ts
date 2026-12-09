@@ -1,6 +1,7 @@
 /**
- * The public side: the watch page plays a video and seeks by chapter, and the embed plays inside a
- * page served from another origin. The fake AI provides the chapters (src/fakes/ai-script.ts).
+ * The public side: the watch page plays a video in `<vidcastx-player>`, counts the view and seeks by
+ * chapter through the player's API, and the embed plays inside a page served from another origin.
+ * The fake AI provides the chapters (src/fakes/ai-script.ts).
  */
 import { createServer } from "node:http";
 import type { Server } from "node:http";
@@ -8,7 +9,7 @@ import { expect, test } from "@playwright/test";
 
 import { urls } from "../src/config.ts";
 import { newTenant } from "../src/lib/api-client.ts";
-import { currentTime, expectPlaying, play, waitForAi } from "./helpers.ts";
+import { currentTime, expectPlaying, play, playerVideo, waitForAi } from "./helpers.ts";
 
 let playbackId = "";
 let title = "";
@@ -41,10 +42,16 @@ test.afterAll(async () => {
 test("the watch page plays the video and seeks to a chapter", async ({ page }) => {
   await page.goto(`/v/${playbackId}`);
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
-  const video = page.locator("video");
+  await expect(page.locator("vidcastx-player")).toHaveAttribute("playback-id", playbackId);
+  const video = playerVideo(page);
+  const viewReport = page.waitForResponse(
+    (response) => response.url().endsWith(`/playback/${playbackId}/views`) && response.request().method() === "POST",
+  );
 
   await play(video);
   await expectPlaying(video);
+  // The player counts the view itself when playback starts.
+  expect((await viewReport).ok()).toBe(true);
 
   const chapters = page.getByRole("region", { name: "Chapters" });
   await chapters.getByRole("button", { name: /Goodbye/ }).click();
@@ -56,15 +63,23 @@ test("the watch page plays the video and seeks to a chapter", async ({ page }) =
 
 test("a link with ?t= starts the video part way in", async ({ page }) => {
   await page.goto(`/v/${playbackId}?t=5`);
-  const video = page.locator("video");
+  const video = playerVideo(page);
   await expect.poll(() => currentTime(video)).toBeGreaterThanOrEqual(5);
 });
 
 test("the embed plays inside a page on another origin", async ({ page }) => {
   await page.goto(hostPageUrl);
   await expect(page.getByRole("heading", { name: "Partner blog" })).toBeVisible();
-  const video = page.frameLocator("iframe[title='VidcastX player']").locator("video");
+  const video = playerVideo(page.frameLocator("iframe[title='VidcastX player']"));
 
   await play(video);
   await expectPlaying(video);
+});
+
+test("the share card offers the iframe and the web-component snippets", async ({ page }) => {
+  await page.goto(`/v/${playbackId}`);
+  await expect(page.getByLabel("Embed code")).toHaveValue(new RegExp(`<iframe src="${urls.app}/embed/${playbackId}"`));
+  const snippet = await page.getByLabel("Web component").inputValue();
+  expect(snippet).toContain("/@vidcastx/player@");
+  expect(snippet).toContain(`<vidcastx-player playback-id="${playbackId}" api-url="${urls.api}"></vidcastx-player>`);
 });

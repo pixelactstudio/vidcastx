@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { db } from "@vidcastx/database/client";
+import { captionTracks } from "@vidcastx/database/schema/caption-schema";
 import { videoChapters } from "@vidcastx/database/schema/transcript-schema";
-import { assets } from "@vidcastx/database/schema/video-schema";
 import { insertAsset, insertVideo } from "@vidcastx/testing/fixtures";
 
 import type { FakeObjectStorage } from "./helpers/fake-storage";
@@ -27,7 +27,10 @@ const Metadata = z.object({
   captions: z.array(z.object({ language: z.string(), label: z.string(), url: z.string() })),
 });
 
-/** A ready video with HLS output, optionally with English captions and two chapters. */
+/**
+ * A ready video with HLS output, optionally with two caption tracks (English,
+ * generated first, then Spanish, uploaded) and two chapters.
+ */
 async function seedVideo(fake: FakeObjectStorage, options: { private?: boolean; captions?: boolean } = {}) {
   const orgId = await createOrganization();
   const video = await insertVideo(orgId, {
@@ -38,18 +41,35 @@ async function seedVideo(fake: FakeObjectStorage, options: { private?: boolean; 
   const dir = `processed/${orgId}/${video.id}`;
   await insertAsset(video.id, "hls_playlist", `${dir}/master.m3u8`);
   fake.putText(`${dir}/master.m3u8`, MASTER);
-  const captionsKey = `captions/${orgId}/${video.id}/en.vtt`;
+  const captionsKey = `captions/${orgId}/${video.id}/en.generated.vtt`;
+  const spanishKey = `captions/${orgId}/${video.id}/es.uploaded.vtt`;
   if (options.captions ?? true) {
-    await db
-      .insert(assets)
-      .values({ videoId: video.id, type: "captions", storageKey: captionsKey, language: "en", label: "English" });
+    await db.insert(captionTracks).values([
+      {
+        videoId: video.id,
+        language: "en",
+        label: "English",
+        source: "generated",
+        storageKey: captionsKey,
+        createdAt: new Date("2026-01-01T00:00:00Z"),
+      },
+      {
+        videoId: video.id,
+        language: "es",
+        label: "Español",
+        source: "uploaded",
+        storageKey: spanishKey,
+        createdAt: new Date("2026-01-02T00:00:00Z"),
+      },
+    ]);
     fake.putText(captionsKey, "WEBVTT\n");
+    fake.putText(spanishKey, "WEBVTT\n");
     await db.insert(videoChapters).values([
       { videoId: video.id, timestamp: 60, endTimestamp: 125, title: "Lighting", sortOrder: 1 },
       { videoId: video.id, timestamp: 0, endTimestamp: 60, title: "Intro", sortOrder: 0 },
     ]);
   }
-  return { video, captionsKey, playbackId: video.playbackId };
+  return { video, captionsKey, spanishKey, playbackId: video.playbackId };
 }
 
 function get(url: string): Promise<Response> {
@@ -66,16 +86,23 @@ describe("captions and chapters on playback", () => {
       { start: 0, title: "Intro" },
       { start: 60, title: "Lighting" },
     ]);
-    expect(body.captions).toEqual([{ language: "en", label: "English", url: `${API}/${playbackId}/captions/en.vtt` }]);
+    expect(body.captions).toEqual([
+      { language: "en", label: "English", url: `${API}/${playbackId}/captions/en.vtt` },
+      { language: "es", label: "Español", url: `${API}/${playbackId}/captions/es.vtt` },
+    ]);
   });
 
-  it("adds a subtitles rendition to the master playlist", async () => {
+  it("adds one subtitles rendition per track to the master playlist", async () => {
     const { playbackId } = await seedVideo(storage());
 
     const master = await (await get(`${API}/${playbackId}/master.m3u8`)).text();
 
     expect(master).toContain(
-      `#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="English",LANGUAGE="en",DEFAULT=NO,AUTOSELECT=YES,URI="${API}/${playbackId}/subtitles/en.m3u8"`,
+      [
+        `#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="English",LANGUAGE="en",DEFAULT=NO,AUTOSELECT=YES,URI="${API}/${playbackId}/subtitles/en.m3u8"`,
+        `#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="Español",LANGUAGE="es",DEFAULT=NO,AUTOSELECT=YES,URI="${API}/${playbackId}/subtitles/es.m3u8"`,
+        "#EXT-X-STREAM-INF:",
+      ].join("\n"),
     );
     expect(master).toContain(`,SUBTITLES="subs"\n${API}/${playbackId}/0_playlist.m3u8`);
   });
@@ -101,6 +128,15 @@ describe("captions and chapters on playback", () => {
     expect(res.headers.get("location")).toBe(`https://storage.test/${captionsKey}?signed=1`);
   });
 
+  it("looks up caption files and subtitle playlists by language", async () => {
+    const { playbackId, spanishKey } = await seedVideo(storage());
+
+    const file = await get(`${API}/${playbackId}/captions/es.vtt`);
+    expect(file.headers.get("location")).toBe(`https://storage.test/${spanishKey}?signed=1`);
+    const playlist = await (await get(`${API}/${playbackId}/subtitles/es.m3u8`)).text();
+    expect(playlist).toContain(`https://storage.test/${spanishKey}?signed=1&expires=7200`);
+  });
+
   it("404s for a language the video has no captions in", async () => {
     const { playbackId } = await seedVideo(storage());
 
@@ -114,8 +150,12 @@ describe("captions and chapters on playback", () => {
 
     const master = await (await get(`${API}/${playbackId}/master.m3u8?token=${token}`)).text();
     expect(master).toContain(`URI="${API}/${playbackId}/subtitles/en.m3u8?token=${token}"`);
+    expect(master).toContain(`URI="${API}/${playbackId}/subtitles/es.m3u8?token=${token}"`);
     const meta = Metadata.parse(await (await get(`${API}/${playbackId}?token=${token}`)).json());
-    expect(meta.captions[0]?.url).toBe(`${API}/${playbackId}/captions/en.vtt?token=${token}`);
+    expect(meta.captions.map((track) => track.url)).toEqual([
+      `${API}/${playbackId}/captions/en.vtt?token=${token}`,
+      `${API}/${playbackId}/captions/es.vtt?token=${token}`,
+    ]);
 
     expect((await get(`${API}/${playbackId}/subtitles/en.m3u8`)).status).toBe(401);
     expect((await get(`${API}/${playbackId}/subtitles/en.m3u8?token=${token}`)).status).toBe(200);

@@ -107,6 +107,13 @@ async function readJson<T>(response: Response, schema: z.ZodType<T>, what: strin
   return parsed.data;
 }
 
+/** Fail unless MediaMTX answered 2xx (or one of `alsoFine`). */
+function expectOk(response: Response, what: string, alsoFine: number[] = []): void {
+  if (!response.ok && !alsoFine.includes(response.status)) {
+    throw new MediaMtxError(`MediaMTX answered ${String(response.status)} to ${what}`);
+  }
+}
+
 /** The client for a MediaMTX control API at `baseUrl`. */
 export function createMediaMtxClient(baseUrl: string): MediaMtxClient {
   async function call(method: "GET" | "POST" | "DELETE", path: string, body?: string): Promise<Response> {
@@ -118,13 +125,6 @@ export function createMediaMtxClient(baseUrl: string): MediaMtxClient {
       });
     } catch (error) {
       throw new MediaMtxError(`MediaMTX ${method} ${path} failed`, { cause: error });
-    }
-  }
-
-  /** Fail unless MediaMTX answered 2xx (or one of `alsoFine`). */
-  function expectOk(response: Response, what: string, alsoFine: number[] = []): void {
-    if (!response.ok && !alsoFine.includes(response.status)) {
-      throw new MediaMtxError(`MediaMTX answered ${String(response.status)} to ${what}`);
     }
   }
 

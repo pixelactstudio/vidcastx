@@ -104,3 +104,30 @@ export function useRerunAi(videoId: string) {
     onError: reportFailure("Could not start AI processing"),
   });
 }
+
+/** Adds or replaces the video's caption track in a language. */
+export function useUploadCaptions(videoId: string) {
+  const invalidate = useInvalidateVideos();
+  return useMutation({
+    mutationFn: async (body: { language: string; label?: string; vtt: string }) =>
+      unwrap(await api.api.v1.videos({ id: videoId }).captions.post(body)),
+    onSuccess: async (track) => {
+      toast.success(`${track.label} captions saved`);
+      await invalidate();
+    },
+    onError: reportFailure("Could not upload the captions"),
+  });
+}
+
+export function useDeleteCaptions(videoId: string) {
+  const invalidate = useInvalidateVideos();
+  return useMutation({
+    mutationFn: async (language: string) =>
+      unwrap(await api.api.v1.videos({ id: videoId }).captions({ language }).delete()),
+    onSuccess: async () => {
+      toast.success("Caption track deleted");
+      await invalidate();
+    },
+    onError: reportFailure("Could not delete the caption track"),
+  });
+}

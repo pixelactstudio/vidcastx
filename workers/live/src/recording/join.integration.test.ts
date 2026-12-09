@@ -190,7 +190,7 @@ describe("processRecording", () => {
       "2026-12-09_10-20-31-000000",
       "2026-12-09_11-00-04-000000",
     ]);
-    const { deps, uploads, reports } = fakeDeps();
+    const { deps, uploads, reports, removed } = fakeDeps();
 
     const outcome = await processRecording(jobData(), deps);
 
