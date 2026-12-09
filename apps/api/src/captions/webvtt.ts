@@ -70,3 +70,46 @@ export function languageLabel(language: string): string {
     throw error;
   }
 }
+
+/** One cue of a WebVTT file: its timing line, verbatim with any cue settings, and its text. */
+export interface VttCue {
+  timing: string;
+  text: string;
+}
+
+/**
+ * The cues of a checked WebVTT file (see `checkWebVtt`), in order. The
+ * header, NOTE, STYLE and REGION blocks, cue identifiers and cues without
+ * text are left out.
+ */
+export function parseWebVttCues(vtt: string): VttCue[] {
+  const cues: VttCue[] = [];
+  for (const block of vtt.replaceAll(/\r\n?/g, "\n").split(/\n(?:[\t ]*\n)+/)) {
+    const lines = block.split("\n");
+    const timingIndex = lines.findIndex((line) => line.includes("-->"));
+    if (timingIndex === -1) continue;
+    const text = lines
+      .slice(timingIndex + 1)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .join("\n");
+    if (text) cues.push({ timing: (lines[timingIndex] ?? "").trim(), text });
+  }
+  return cues;
+}
+
+/** Cue text without blank lines (they end a cue) or `-->` (it reads as a timing line). */
+function safeCueText(text: string): string {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join("\n")
+    .replaceAll("-->", "->");
+}
+
+/** A WebVTT file of these cues, numbered from 1, each keeping its timing line. */
+export function buildWebVttFromCues(cues: VttCue[]): string {
+  const blocks = cues.map((cue, index) => `${String(index + 1)}\n${cue.timing}\n${safeCueText(cue.text)}\n`);
+  return ["WEBVTT\n", ...blocks].join("\n");
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { aiStatusLabel, canRerunAi } from "./ai-status";
+import { aiStageLabel, aiStatusLabel, canRerunAi, languageName } from "./ai-status";
 
 describe("canRerunAi", () => {
   const base = { videoStatus: "ready", aiStatus: "completed", canManage: true } as const;
@@ -30,5 +30,22 @@ describe("aiStatusLabel", () => {
   it("describes every status", () => {
     expect(aiStatusLabel("disabled")).toContain("not configured");
     expect(aiStatusLabel("completed")).toContain("ready");
+  });
+});
+
+describe("aiStageLabel", () => {
+  it("names each stage, and a translation by its language", () => {
+    expect(aiStageLabel({ stage: "transcribe", language: null })).toBe("Transcript and captions");
+    expect(aiStageLabel({ stage: "embed", language: null })).toBe("Search index");
+    expect(aiStageLabel({ stage: "translate", language: "es" })).toBe("Spanish captions");
+    expect(aiStageLabel({ stage: "translate", language: "pt-BR" })).toBe("Brazilian Portuguese captions");
+    expect(aiStageLabel({ stage: "translate", language: null })).toBe("Translation");
+  });
+});
+
+describe("languageName", () => {
+  it("falls back to the tag when it is not a valid language", () => {
+    expect(languageName("fr")).toBe("French");
+    expect(languageName("x")).toBe("x");
   });
 });
