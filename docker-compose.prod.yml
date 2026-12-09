@@ -273,8 +273,62 @@ services:
       retries: 6
       start_period: 5s
 
+  # ----------------------------------------------------------------------------------------
+  # Live streaming: the `live` profile, off by default (`--profile live` or COMPOSE_PROFILES=live)
+  # ----------------------------------------------------------------------------------------
+
+  # Pulls each live stream from MediaMTX over RTSP and turns it into HLS with FFmpeg (the quality
+  # ladder, or a copy in passthrough mode). Serves the playlists and segments to the API on the
+  # internal network only: port 4200 is not published.
+  live-worker:
+    <<: *restart
+    profiles: [live]
+    image: vidcastx/live-worker:${VIDCASTX_TAG:-local}
+    build:
+      context: .
+      dockerfile: workers/live/Dockerfile
+    environment:
+      NODE_ENV: production
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      API_URL: http://api:4001
+      # The API accepts this client ID with the internal worker secret (TRANSCODER_SECRET).
+      LIVE_WORKER_ID: worker-live
+      LIVE_WORKER_SECRET: ${TRANSCODER_SECRET}
+      # MediaMTX lets the user `live-worker` read streams with this secret.
+      LIVE_READ_SECRET: ${LIVE_READ_SECRET:-}
+      MEDIAMTX_HOST: ${MEDIAMTX_HOST:-mediamtx}
+      LIVE_MAX_STREAMS_PER_WORKER: ${LIVE_MAX_STREAMS_PER_WORKER:-4}
+      HW_ENCODER: ${HW_ENCODER:-libx264}
+      LIVE_HTTP_PORT: "4200"
+      # Registered in Redis as the owner of the streams it runs; the API proxies playback to it.
+      LIVE_INTERNAL_URL: http://live-worker:4200
+      SHUTDOWN_GRACE_SECONDS: ${LIVE_SHUTDOWN_GRACE_SECONDS:-10}
+    depends_on:
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    # The sliding HLS windows: a few MB per stream.
+    volumes:
+      - live_hls:/var/lib/vidcastx-live
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4200/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 5s
+
 volumes:
   postgres_data:
   redis_data:
   minio_data:
   transcoder_tmp:
+  live_hls:

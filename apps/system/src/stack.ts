@@ -16,7 +16,7 @@ export interface StackOptions {
   project: string;
   /** Checkout whose `docker-compose.prod.yml` (and Dockerfiles) the stack runs from. */
   checkout?: string;
-  /** Layer the test-only overlay (fakes, Mailpit, private webhook URLs) on top. */
+  /** Layer the test-only overlay (fakes, Mailpit, private webhook URLs) on top, and turn the `live` profile on. */
   withOverlay?: boolean;
   /** Image tag (`VIDCASTX_TAG`). */
   tag?: string;
@@ -49,6 +49,7 @@ function envFileContents(tag: string): string {
     JWT_SECRET: secret(),
     PLAYBACK_SIGNING_SECRET: secret(),
     TRANSCODER_SECRET: secret(),
+    LIVE_READ_SECRET: secret(),
     VIDCASTX_TAG: tag,
   };
   return `${Object.entries(values)
@@ -90,6 +91,8 @@ export class Stack {
       "--env-file",
       this.envFile,
       ...files.flatMap((file) => ["-f", file]),
+      // The live services ship in a profile, off by default; the system stack runs them.
+      ...(this.withOverlay ? ["--profile", "live"] : []),
     ];
   }
 
@@ -106,7 +109,7 @@ export class Stack {
 
   /** Builds this checkout's images under `tag`. */
   async build(): Promise<void> {
-    await this.compose(["build", "api", "app", "worker"]);
+    await this.compose(["--profile", "live", "build", "api", "app", "worker", "live-worker"]);
   }
 
   /** Starts every service (without building) and waits until they are healthy. */
