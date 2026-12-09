@@ -1,0 +1,54 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
+
+import type { AllVideosFilters } from "#app/features/library";
+import { AllVideosPage, CREATED_RANGES, LIBRARY_VIEWS, PAGE_SIZES } from "#app/features/library";
+import { VIDEO_STATUSES } from "#app/features/videos";
+
+export const Route = createFileRoute("/_authenticated/_app/videos/")({
+  // A mangled parameter falls back to its default rather than showing an error page.
+  validateSearch: z.object({
+    page: z.coerce.number().int().min(1).optional().catch(undefined),
+    limit: z.coerce.number().pipe(z.literal(PAGE_SIZES)).optional().catch(undefined),
+    status: z.enum(VIDEO_STATUSES).optional().catch(undefined),
+    created: z.enum(CREATED_RANGES).optional().catch(undefined),
+    externalId: z.string().trim().min(1).max(128).optional().catch(undefined),
+    view: z.enum(LIBRARY_VIEWS).optional().catch(undefined),
+  }),
+  head: () => ({ meta: [{ title: "All videos · VidcastX" }] }),
+  component: AllVideosRoute,
+});
+
+function AllVideosRoute() {
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const filters: AllVideosFilters = {
+    page: search.page ?? 1,
+    limit: search.limit ?? 20,
+    status: search.status,
+    created: search.created ?? "any",
+    externalId: search.externalId,
+    view: search.view ?? "list",
+  };
+
+  return (
+    <AllVideosPage
+      filters={filters}
+      onFiltersChange={(change) => {
+        const next = { ...filters, ...change };
+        // Defaults stay out of the URL, so the plain page keeps a plain address.
+        void navigate({
+          search: {
+            page: next.page === 1 ? undefined : next.page,
+            limit: next.limit === 20 ? undefined : next.limit,
+            status: next.status,
+            created: next.created === "any" ? undefined : next.created,
+            externalId: next.externalId,
+            view: next.view === "list" ? undefined : next.view,
+          },
+          replace: change.page === undefined,
+        });
+      }}
+    />
+  );
+}
