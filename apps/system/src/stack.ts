@@ -34,9 +34,8 @@ function secret(): string {
 }
 
 /**
- * The settings file (`--env-file`) of a stack: the public addresses every stack shares (they are
- * baked into the app image) and fresh secrets. Mirrors `prod.env.example`; secrets stay in the
- * git-ignored `.stack/` folder.
+ * The settings file (`--env-file`) of a stack: the public addresses every stack shares and fresh secrets.
+ * Mirrors `prod.env.example`; secrets stay in the git-ignored `.stack/` folder.
  */
 function envFileContents(tag: string): string {
   const values: Record<string, string> = {
@@ -119,9 +118,16 @@ export class Stack {
     ];
   }
 
-  /** Runs `docker compose <args>` against this project. */
+  /**
+   * Runs `docker compose <args>` against this project. The tag is set in the environment too, because a
+   * `VIDCASTX_TAG` already there (CI sets one) beats the settings file and would run every stack on the same images.
+   */
   async compose(args: string[], options: { capture?: boolean } = {}): Promise<string> {
-    return run("docker", [...this.composeArgs(), ...args], { cwd: this.checkout, capture: options.capture });
+    return run("docker", [...this.composeArgs(), ...args], {
+      cwd: this.checkout,
+      capture: options.capture,
+      env: { VIDCASTX_TAG: this.tag },
+    });
   }
 
   /** Writes fresh settings. Keep them across a stop and start: the volumes were made with these secrets. */
