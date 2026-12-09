@@ -344,7 +344,8 @@ export async function processVideoAi(
       failed.add(job.stage);
       continue;
     }
-    if (!(await runStage(job.id, job.stage, async (meter) => runJob(video, job, providers, meter)))) failed.add(job.stage);
+    if (!(await runStage(job.id, job.stage, async (meter) => runJob(video, job, providers, meter))))
+      failed.add(job.stage);
   }
   if (failed.size > 0) return { status: "failed", failedStages: [...failed] };
 
