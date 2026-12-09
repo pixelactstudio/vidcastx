@@ -65,6 +65,7 @@ describe("GET /api/v1/playback/:playbackId", () => {
       liveStatus: null,
       lastSessionEndedAt: null,
       recordingPlaybackId: null,
+      recordingToken: null,
     });
   });
 
