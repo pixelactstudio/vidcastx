@@ -35,6 +35,7 @@ const STREAM_COLUMNS = {
   status: liveStreams.status,
   mode: liveStreams.mode,
   reconnectWindowSeconds: liveStreams.reconnectWindowSeconds,
+  dvrWindowSeconds: liveStreams.dvrWindowSeconds,
   updatedAt: liveStreams.updatedAt,
 };
 
@@ -44,6 +45,7 @@ interface SyncedStream {
   status: LiveStreamStatus;
   mode: "standard" | "passthrough";
   reconnectWindowSeconds: number;
+  dvrWindowSeconds: number;
   updatedAt: Date;
 }
 
@@ -59,7 +61,13 @@ async function openSessionId(liveStreamId: string): Promise<string | null> {
 }
 
 async function queueSession(stream: SyncedStream, sessionId: string): Promise<void> {
-  await ensureLiveJob({ streamId: stream.id, sessionId, orgId: stream.orgId, mode: stream.mode });
+  await ensureLiveJob({
+    streamId: stream.id,
+    sessionId,
+    orgId: stream.orgId,
+    mode: stream.mode,
+    dvrWindowSeconds: stream.dvrWindowSeconds,
+  });
 }
 
 /** The encoder publishes: the stream goes `connected` (opening or resuming its session) and the session is queued. */

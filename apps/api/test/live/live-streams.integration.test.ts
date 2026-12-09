@@ -95,6 +95,7 @@ describe("POST /api/v1/live-streams", () => {
       visibility: "private",
       playbackPolicy: "signed",
       reconnectWindowSeconds: 60,
+      dvrWindowSeconds: 0,
       recordingEnabled: true,
       folderId: null,
       externalId: null,
@@ -126,6 +127,7 @@ describe("POST /api/v1/live-streams", () => {
       visibility: "public",
       mode: "passthrough",
       reconnectWindowSeconds: 0,
+      dvrWindowSeconds: 3600,
       recordingEnabled: false,
       externalId: "event-42",
       passthrough: '{"room":"A"}',
@@ -137,6 +139,7 @@ describe("POST /api/v1/live-streams", () => {
       playbackPolicy: "public",
       mode: "passthrough",
       reconnectWindowSeconds: 0,
+      dvrWindowSeconds: 3600,
       recordingEnabled: false,
       externalId: "event-42",
       passthrough: '{"room":"A"}',
@@ -155,6 +158,8 @@ describe("POST /api/v1/live-streams", () => {
     { name: "" },
     { name: "Keynote", reconnectWindowSeconds: -1 },
     { name: "Keynote", reconnectWindowSeconds: 1801 },
+    { name: "Keynote", dvrWindowSeconds: -1 },
+    { name: "Keynote", dvrWindowSeconds: 1.5 },
     { name: "Keynote", externalId: "x".repeat(129) },
     { name: "Keynote", passthrough: "x".repeat(1001) },
   ])("rejects invalid input %#", async (body) => {
@@ -177,6 +182,57 @@ describe("POST /api/v1/live-streams", () => {
     expect(response.status).toBeGreaterThanOrEqual(400);
     expect(response.status).toBeLessThan(500);
     expect(await db.select().from(liveStreams)).toHaveLength(0);
+  });
+});
+
+describe("LIVE_DVR_MAX_SECONDS", () => {
+  it("defaults to four hours: a stream may ask for exactly that, not a second more", async () => {
+    const session = await createSession();
+    expect(liveSettings.dvrMaxSeconds).toBe(14_400);
+
+    const atMax = await liveApi.post({ name: "Four hours", dvrWindowSeconds: 14_400 }, { headers: session.headers });
+    expect(atMax.status).toBe(200);
+    expect(atMax.data?.dvrWindowSeconds).toBe(14_400);
+
+    const over = await liveApi.post({ name: "Too long", dvrWindowSeconds: 14_401 }, { headers: session.headers });
+    expect(over.status).toBe(400);
+    expect(over.error?.value).toEqual({ error: "dvrWindowSeconds must be at most 14400 on this server" });
+    expect(await db.select().from(liveStreams)).toHaveLength(1);
+  });
+
+  it("follows the server's setting on create and on update", async () => {
+    const session = await createSession();
+    liveSettings.dvrMaxSeconds = 600;
+
+    expect((await liveApi.post({ name: "Over", dvrWindowSeconds: 601 }, { headers: session.headers })).status).toBe(
+      400,
+    );
+    const created = await create(session.headers, { name: "Ten minutes", dvrWindowSeconds: 600 });
+    expect(created.dvrWindowSeconds).toBe(600);
+
+    const item = liveApi({ id: created.id });
+    const over = await item.patch({ dvrWindowSeconds: 601 }, { headers: session.headers });
+    expect(over.status).toBe(400);
+    const shorter = await item.patch({ dvrWindowSeconds: 120 }, { headers: session.headers });
+    expect(shorter.status).toBe(200);
+    expect(shorter.data?.dvrWindowSeconds).toBe(120);
+    const off = await item.patch({ dvrWindowSeconds: 0 }, { headers: session.headers });
+    expect(off.data?.dvrWindowSeconds).toBe(0);
+    const [row] = await db
+      .select({ dvrWindowSeconds: liveStreams.dvrWindowSeconds })
+      .from(liveStreams)
+      .where(eq(liveStreams.id, created.id));
+    expect(row?.dvrWindowSeconds).toBe(0);
+  });
+
+  it("refuses every DVR window when the server turns DVR off, but still takes 0", async () => {
+    const session = await createSession();
+    liveSettings.dvrMaxSeconds = 0;
+
+    const refused = await liveApi.post({ name: "DVR", dvrWindowSeconds: 60 }, { headers: session.headers });
+    expect(refused.status).toBe(400);
+    expect(refused.error?.value).toEqual({ error: "DVR is turned off on this server: dvrWindowSeconds must be 0" });
+    expect((await create(session.headers, { name: "Plain", dvrWindowSeconds: 0 })).dvrWindowSeconds).toBe(0);
   });
 });
 

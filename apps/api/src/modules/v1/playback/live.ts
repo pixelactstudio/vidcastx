@@ -23,6 +23,8 @@ export interface LivePlayable {
   title: string;
   createdAt: Date;
   status: LiveStreamStatus;
+  /** Seconds viewers can seek back while live (DVR); 0 when off. */
+  dvrWindowSeconds: number;
   /** The open session, while the stream is live (its ID prefixes every segment name). */
   sessionId: string | null;
   /** When the most recent session ended; null if none ever did, or while a session is open. */
@@ -47,7 +49,15 @@ const LIVE_SEGMENT_NAME = /^[\w-]+\.ts$/;
 /** Load the live stream behind `playbackId`, with its latest sessions, from the database. */
 export async function loadLivePlayable(playbackId: string): Promise<LivePlayable | null> {
   const stream = await db.query.liveStreams.findFirst({
-    columns: { id: true, playbackId: true, playbackPolicy: true, name: true, status: true, createdAt: true },
+    columns: {
+      id: true,
+      playbackId: true,
+      playbackPolicy: true,
+      name: true,
+      status: true,
+      dvrWindowSeconds: true,
+      createdAt: true,
+    },
     where: eq(liveStreams.playbackId, playbackId),
     with: {
       // At most one session is open, and it is the newest: two rows hold the open one and the last ended one.
@@ -73,6 +83,7 @@ export async function loadLivePlayable(playbackId: string): Promise<LivePlayable
     title: stream.name,
     createdAt: stream.createdAt,
     status: stream.status,
+    dvrWindowSeconds: stream.dvrWindowSeconds,
     sessionId: open?.id ?? null,
     lastSessionEndedAt: open ? null : (lastEnded?.endedAt ?? null),
     recordingPlaybackId:

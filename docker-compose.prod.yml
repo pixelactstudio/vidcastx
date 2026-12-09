@@ -146,6 +146,8 @@ services:
       # Live streaming (off by default) and the live streams one organization may have
       LIVE_ENABLED: ${LIVE_ENABLED:-false}
       LIVE_MAX_STREAMS_PER_ORG: ${LIVE_MAX_STREAMS_PER_ORG:-10}
+      # Longest DVR window a stream may set (seconds); the live worker keeps that much on live_hls
+      LIVE_DVR_MAX_SECONDS: ${LIVE_DVR_MAX_SECONDS:-14400}
       # Live ingest: MediaMTX's control API, the live worker's read password, and the ingest addresses
       # shown to encoders (default: the API's host on 1935 and 8890; RTMPS only when a certificate is set)
       MEDIAMTX_API_URL: http://mediamtx:9997

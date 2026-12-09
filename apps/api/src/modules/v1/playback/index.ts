@@ -68,6 +68,13 @@ const PlaybackMetadataResponse = t.Object({
       },
     ),
   ),
+  dvrWindowSeconds: t.Nullable(
+    t.Integer({
+      minimum: 0,
+      description:
+        "Seconds a viewer can seek back while the stream is live (DVR); 0 when the stream has no DVR window. Null for a video.",
+    }),
+  ),
   lastSessionEndedAt: t.Nullable(
     t.String({
       format: "date-time",

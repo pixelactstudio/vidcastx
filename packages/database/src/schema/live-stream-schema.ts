@@ -79,6 +79,11 @@ export const liveStreams = pgTable(
     streamKeyHash: text("stream_key_hash").notNull(),
     /** Seconds an encoder may be gone before the session ends. */
     reconnectWindowSeconds: integer("reconnect_window_seconds").notNull().default(60),
+    /**
+     * Seconds of the stream viewers can seek back to while it is live (DVR); 0 is off (a short
+     * sliding window only). At most `LIVE_DVR_MAX_SECONDS`, validated by the API.
+     */
+    dvrWindowSeconds: integer("dvr_window_seconds").notNull().default(0),
     /** Whether each session's recording becomes a video. */
     recordingEnabled: boolean("recording_enabled").notNull().default(true),
     /** The caller's own ID (≤128 chars, validated by the API); not unique. */
