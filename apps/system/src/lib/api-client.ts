@@ -170,12 +170,13 @@ export class ApiClient {
       z.object({ uploadId: z.string() }),
       "start the upload",
     );
-    const { url } = await parseJson(
+    const { url, headers } = await parseJson(
       await this.request("GET", `${base}/sign-part?uploadId=${encodeURIComponent(uploadId)}&partNumber=1`),
-      z.object({ url: z.string() }),
+      // Releases before direct uploads answer without `headers`; the upgrade suite still runs those.
+      z.object({ url: z.string(), headers: z.record(z.string(), z.string()).optional() }),
       "sign a part",
     );
-    const put = await fetch(url, { method: "PUT", body: bytes });
+    const put = await fetch(url, { method: "PUT", headers: headers ?? {}, body: bytes });
     if (!put.ok) throw new Error(`upload the part: HTTP ${String(put.status)} ${await put.text()}`);
     const etag = put.headers.get("etag");
     if (!etag) throw new Error("storage returned no ETag for the part");

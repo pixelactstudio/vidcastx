@@ -1,8 +1,9 @@
+import type { PublicUpload } from "@server/modules/v1/uploads/presenter";
 import type { PublicVideo } from "@server/modules/v1/videos/presenter";
 
 /**
- * Every event VidcastX sends, mapped to its `data`. Video events carry the
- * same public video shape the API returns.
+ * Every event VidcastX sends, mapped to its `data`. Video and upload events
+ * carry the same public shapes the API returns.
  */
 export interface WebhookEventData {
   /** A video was created (as a draft, before its file is uploaded). */
@@ -17,6 +18,14 @@ export interface WebhookEventData {
   "video.deleted": PublicVideo;
   /** Every AI stage of a run (transcript, captions, chapters, summary, search index) completed. */
   "video.ai.ready": PublicVideo;
+  /** A direct upload was created; its draft video exists and the URL is live. */
+  "upload.created": PublicUpload;
+  /** The browser finished a direct upload; its video is queued for processing. */
+  "upload.completed": PublicUpload;
+  /** The developer cancelled a direct upload; its draft was deleted. */
+  "upload.cancelled": PublicUpload;
+  /** A direct upload was not finished in time; its draft was deleted. */
+  "upload.timed_out": PublicUpload;
   /** Sent on demand from `POST /v1/webhooks/:id/test`, ignoring the endpoint's filter. */
   "webhook.test": { message: string };
 }
@@ -33,6 +42,10 @@ export const SUBSCRIBABLE_EVENT_TYPES = [
   "video.trashed",
   "video.deleted",
   "video.ai.ready",
+  "upload.created",
+  "upload.completed",
+  "upload.cancelled",
+  "upload.timed_out",
 ] as const satisfies readonly WebhookEventType[];
 
 export type SubscribableEventType = (typeof SUBSCRIBABLE_EVENT_TYPES)[number];
