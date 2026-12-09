@@ -19,7 +19,9 @@ beforeEach(async () => {
 afterEach(async () => {
   const open = server;
   server = undefined;
-  if (open) await new Promise<void>((resolve) => open.close(() => resolve()));
+  if (open) await new Promise<void>((resolve) => open.close(() => {
+      resolve();
+    }));
   await rm(directory, { recursive: true, force: true });
 });
 
