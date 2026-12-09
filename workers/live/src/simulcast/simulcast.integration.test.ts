@@ -328,7 +328,13 @@ function liveApi() {
 
 function newSession() {
   const id = randomUUID().replaceAll("-", "").slice(0, 12);
-  return { streamId: `ls_${id}`, sessionId: `lss_${id}`, connection: 1, orgId: "org_test", mode: "passthrough" as const };
+  return {
+    streamId: `ls_${id}`,
+    sessionId: `lss_${id}`,
+    connection: 1,
+    orgId: "org_test",
+    mode: "passthrough" as const,
+  };
 }
 
 const redactRead = (text: string) => redactSecret(text, READ_SECRET);
