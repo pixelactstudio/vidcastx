@@ -45,7 +45,9 @@ export function playerStore(player: Element): PlayerStore | null {
 }
 
 function isTimeRange(value: unknown): value is readonly [number, number] {
-  return Array.isArray(value) && value.length === 2 && value.every((time) => typeof time === "number");
+  if (!Array.isArray(value)) return false;
+  const times: unknown[] = value;
+  return times.length === 2 && times.every((time) => typeof time === "number");
 }
 
 /**
@@ -54,7 +56,9 @@ function isTimeRange(value: unknown): value is readonly [number, number] {
  */
 export function seekableRanges(store: PlayerStore): (readonly [number, number])[] {
   const seekable: unknown = Reflect.get(store, "seekable");
-  return Array.isArray(seekable) ? seekable.filter((range) => isTimeRange(range)) : [];
+  if (!Array.isArray(seekable)) return [];
+  const ranges: unknown[] = seekable;
+  return ranges.filter((range) => isTimeRange(range));
 }
 
 /** The live feature's `liveEdgeStart` (seconds), or `NaN` when the store has none. */
