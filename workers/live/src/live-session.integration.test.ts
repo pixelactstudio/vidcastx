@@ -10,7 +10,6 @@ import { promisify } from "node:util";
 import type { LiveJobData } from "@vidcastx/queue/types";
 import type { FetchServer } from "@vidcastx/testing/http-server";
 import type { StartedTestContainer } from "testcontainers";
-import { GenericContainer, Wait } from "testcontainers";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
@@ -26,6 +25,7 @@ import { createLiveApi } from "./api";
 import { liveInputUrl } from "./ffmpeg/live-args";
 import { spawnFfmpeg } from "./ffmpeg/process";
 import { LiveFiles } from "./live-files";
+import { startMediaMtx } from "./mediamtx-test-container";
 import { createLiveProcessor, runLiveSession } from "./live-session";
 import { ownerKey } from "./ownership";
 import { ENDED_CHANNEL, EndAnnouncements, endedKey } from "./session-end";
@@ -35,8 +35,6 @@ const run = promisify(execFile);
 // Real FFmpeg encoding live, next to a real publisher, on a shared CI runner.
 vi.setConfig({ testTimeout: 180_000 });
 
-/** Pinned like every tool image (decisions.md); the same server ingest runs. */
-const MEDIAMTX_IMAGE = "bluenviron/mediamtx:1.22.1";
 const RTSP_PORT = 8554;
 const READ_SECRET = "test-read-secret";
 const PUBLISH_SECRET = "test-publish-secret";
@@ -49,6 +47,7 @@ const ACCESS_TOKEN = "test-access-token";
  * live worker, which may only read — the access ingest gives it.
  */
 const MEDIAMTX_CONFIG = `
+rtspTransports: [tcp]
 rtmp: no
 hls: no
 webrtc: no
@@ -134,11 +133,7 @@ const spawned: ChildProcess[] = [];
 
 beforeAll(async () => {
   [mediamtx] = await Promise.all([
-    new GenericContainer(MEDIAMTX_IMAGE)
-      .withCopyContentToContainer([{ content: MEDIAMTX_CONFIG, target: "/mediamtx.yml" }])
-      .withExposedPorts(RTSP_PORT)
-      .withWaitStrategy(Wait.forLogMessage(/\[RTSP\] listener opened/))
-      .start(),
+    startMediaMtx(MEDIAMTX_CONFIG, [RTSP_PORT], ["RTSP"]),
     api.start(),
   ]);
   outputRoot = await mkdtemp(path.join(tmpdir(), "vidcastx-live-test-"));

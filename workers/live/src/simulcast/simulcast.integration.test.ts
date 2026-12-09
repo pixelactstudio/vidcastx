@@ -7,7 +7,6 @@ import path from "node:path";
 import { promisify } from "node:util";
 import type { FetchServer } from "@vidcastx/testing/http-server";
 import type { StartedTestContainer } from "testcontainers";
-import { GenericContainer, Wait } from "testcontainers";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
@@ -20,6 +19,7 @@ import type { LiveWorkerDeps } from "../live-session";
 import { createLiveApi } from "../api";
 import { liveInputUrl, redactSecret } from "../ffmpeg/live-args";
 import { LiveFiles } from "../live-files";
+import { startMediaMtx } from "../mediamtx-test-container";
 import { runLiveSession } from "../live-session";
 import { ENDED_CHANNEL, EndAnnouncements, endedKey } from "../session-end";
 import { SessionSimulcast } from "./simulcast";
@@ -29,8 +29,6 @@ const run = promisify(execFile);
 // Real FFmpeg publishing, forwarding and probing across two MediaMTX servers on a shared CI runner.
 vi.setConfig({ testTimeout: 180_000 });
 
-/** Pinned like every tool image (decisions.md); the same server ingest runs. */
-const MEDIAMTX_IMAGE = "bluenviron/mediamtx:1.22.1";
 const RTSP_PORT = 8554;
 const RTMP_PORT = 1935;
 const API_PORT = 9997;
@@ -40,6 +38,7 @@ const ACCESS_TOKEN = "test-access-token";
 
 /** Our ingest: RTSP only, a publisher (standing in for OBS) and the live worker, which may only read. */
 const SOURCE_CONFIG = `
+rtspTransports: [tcp]
 rtmp: no
 hls: no
 webrtc: no
@@ -67,6 +66,7 @@ paths:
 const TARGET_CONFIG = `
 rtmp: yes
 rtsp: yes
+rtspTransports: [tcp]
 hls: no
 webrtc: no
 srt: no
@@ -158,16 +158,8 @@ const publishers = new Set<ChildProcess>();
 
 beforeAll(async () => {
   [source, target] = await Promise.all([
-    new GenericContainer(MEDIAMTX_IMAGE)
-      .withCopyContentToContainer([{ content: SOURCE_CONFIG, target: "/mediamtx.yml" }])
-      .withExposedPorts(RTSP_PORT)
-      .withWaitStrategy(Wait.forLogMessage(/\[RTSP\] listener opened/))
-      .start(),
-    new GenericContainer(MEDIAMTX_IMAGE)
-      .withCopyContentToContainer([{ content: TARGET_CONFIG, target: "/mediamtx.yml" }])
-      .withExposedPorts(RTSP_PORT, RTMP_PORT, API_PORT)
-      .withWaitStrategy(Wait.forLogMessage(/\[RTMP\] listener opened/))
-      .start(),
+    startMediaMtx(SOURCE_CONFIG, [RTSP_PORT], ["RTSP"]),
+    startMediaMtx(TARGET_CONFIG, [RTSP_PORT, RTMP_PORT, API_PORT], ["RTSP", "RTMP", "API"]),
     api.start(),
   ]);
   outputRoot = await mkdtemp(path.join(tmpdir(), "vidcastx-simulcast-test-"));
