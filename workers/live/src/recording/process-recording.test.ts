@@ -34,6 +34,15 @@ describe("reportIfOutOfAttempts", () => {
     });
   });
 
+  it("treats a job without its own attempts setting as having one", async () => {
+    const api = fakeApi();
+
+    expect(await reportIfOutOfAttempts({ data: DATA, attemptsMade: 1, opts: {} }, new Error("Join failed"), api)).toBe(
+      true,
+    );
+    expect(api.reportRecording).toHaveBeenCalledWith("lss_1", "vid_1", { outcome: "failed", reason: "Join failed" });
+  });
+
   it("waits while attempts are left, and never reports a recording without a video", async () => {
     const api = fakeApi();
 
