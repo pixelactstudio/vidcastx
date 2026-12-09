@@ -2,6 +2,7 @@
 # Everything CI leaves out, on the integration branch (dev), once a night, and skipped when dev has not moved since the
 # last green nightly:
 #
+#   dispatch  the schedule's only job: starts this workflow on dev, with skip_if_passed (see below)
 #   plan      the commit to test, and whether an earlier nightly already passed on it
 #   tests     every unit and integration suite, with no affected filter, in shards (Docker, Testcontainers, FFmpeg)
 #   system    every system suite (API, browser, self-host) against the production images
@@ -14,15 +15,26 @@
 #
 # A failed job says why in its summary (scripts/ci-failure-summary.sh), and its logs, traces and reports are artifacts.
 #
-# GitHub starts scheduled workflows from the default branch (main), so the schedule runs once this file is there;
-# `workflow_dispatch` starts it from any branch and tests that branch. The tool images are pinned below and kept
-# current by Renovate (.github/renovate.json).
+# GitHub starts scheduled workflows from the default branch (main), and gives them that branch's caches. A job that
+# checked out and ran another branch there could write to those caches, so the schedule never does: its one job calls
+# `gh workflow run nightly.yml --ref dev -f skip_if_passed=true`, and the run that does the work is a
+# `workflow_dispatch` on dev, with dev's own code and caches. Every job but the dispatch runs only on
+# `workflow_dispatch` and checks out the ref it was started on, tests that commit and never another ref. By hand
+# (`gh workflow run nightly.yml --ref <branch>`, or Run workflow in the Actions tab) it tests that branch and always
+# runs; tick `skip_if_passed` to skip a commit that already passed. The tool images are pinned below and kept current by
+# Renovate (.github/renovate.json).
 name: Nightly
 
 on:
   schedule:
     - cron: "17 2 * * *"
   workflow_dispatch:
+    inputs:
+      skip_if_passed:
+        description: Skip when a nightly already passed on this commit (what the schedule sets).
+        type: boolean
+        required: false
+        default: false
 
 concurrency:
   group: nightly-${{ github.workflow }}-${{ github.ref }}
@@ -34,8 +46,6 @@ permissions:
 env:
   TURBO_TELEMETRY_DISABLED: 1
   DO_NOT_TRACK: 1
-  # The branch to test: dev on the schedule, the branch it was started from otherwise.
-  TESTED_REF: ${{ github.event_name != 'schedule' && github.ref_name || 'dev' }}
   # A fully static FFmpeg build (ffmpeg and ffprobe), copied out of the image and cached. As in ci.yml.
   # renovate: datasource=docker depName=mwader/static-ffmpeg
   FFMPEG_IMAGE: mwader/static-ffmpeg:7.1.1@sha256:11a44711684c0b9f754c047dcd64235b8b52deab251bd0e0a86f22faa160749c
@@ -47,8 +57,27 @@ env:
   K6_IMAGE: grafana/k6:1.8.3
 
 jobs:
+  # The schedule's only job. It checks out nothing and runs no repository code: it asks GitHub to start the nightly
+  # on dev. The token may dispatch (actions: write); a push made with it starts no run, a dispatch does.
+  dispatch:
+    name: Start the nightly on dev
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch the nightly on dev
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh workflow run nightly.yml --ref dev -f skip_if_passed=true
+          echo "Started the nightly on dev; it skips the night when dev already passed." >> "$GITHUB_STEP_SUMMARY"
+
   plan:
     name: Plan
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -58,29 +87,28 @@ jobs:
       sha: ${{ steps.target.outputs.sha }}
       run: ${{ steps.target.outputs.run }}
     steps:
-      # The branch itself, not the default branch the schedule starts from: it holds the scripts this run uses.
+      # The ref this run was started on, and nothing else: its scripts run here.
       - name: Check out the branch to test
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ env.TESTED_REF }}
           persist-credentials: false
 
       - name: Skip when the branch has not moved since the last green nightly
         id: target
         env:
-          EVENT_NAME: ${{ github.event_name }}
+          SKIP_IF_PASSED: ${{ inputs.skip_if_passed }}
           GH_TOKEN: ${{ github.token }}
         run: |
           sha="$(git rev-parse HEAD)"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          if [ "$EVENT_NAME" = schedule ] && passed_run="$(scripts/ci-find-passed-run.sh "nightly-tested-$sha" Nightly schedule workflow_dispatch)"; then
+          if [ "$SKIP_IF_PASSED" = true ] && passed_run="$(scripts/ci-find-passed-run.sh "nightly-tested-$sha" Nightly workflow_dispatch)"; then
             echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "Nightly run [$passed_run](https://github.com/$GITHUB_REPOSITORY/actions/runs/$passed_run) already passed on $TESTED_REF at ${sha:0:8}, so this run tests nothing." >> "$GITHUB_STEP_SUMMARY"
+            echo "Nightly run [$passed_run](https://github.com/$GITHUB_REPOSITORY/actions/runs/$passed_run) already passed on $GITHUB_REF_NAME at ${sha:0:8}, so this run tests nothing." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           echo "run=true" >> "$GITHUB_OUTPUT"
           printf '%s\n' "$sha" > tested-commit.txt
-          echo "Testing $TESTED_REF at ${sha:0:8}." >> "$GITHUB_STEP_SUMMARY"
+          echo "Testing $GITHUB_REF_NAME at ${sha:0:8}." >> "$GITHUB_STEP_SUMMARY"
 
       # The next nightly finds this artifact and, if this run ends green, skips the same commit.
       - name: Record the tested commit
@@ -110,7 +138,6 @@ jobs:
       - name: Check out the tested commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.plan.outputs.sha }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -170,8 +197,8 @@ jobs:
         if: always()
         run: docker image prune --all --force > /dev/null
 
-  # The images docker-compose.prod.yml runs. This job builds them (cold, on the schedule: the cache of the default
-  # branch is what a scheduled run can read) and writes the cache the next jobs, and the next night, start from.
+  # The images docker-compose.prod.yml runs. This job builds them and writes the cache (dev's, on the nightly) the
+  # next jobs, and the next night, start from.
   images:
     name: Images
     needs: plan
@@ -189,7 +216,6 @@ jobs:
       - name: Check out the tested commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
 
       - name: Build the images and write the cache
@@ -225,7 +251,6 @@ jobs:
       - name: Check out the tested commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.plan.outputs.sha }}
           # The upgrade suite checks out the previous release: it needs the tags and origin/main.
           fetch-depth: 0
           persist-credentials: false
@@ -283,7 +308,6 @@ jobs:
       - name: Check out the tested commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
 
       - name: Build the images from the cache
@@ -333,7 +357,6 @@ jobs:
       - name: Check out the tested commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
 
       - name: Build the images from the cache
@@ -380,7 +403,6 @@ jobs:
       - name: Check out the tested commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
 
       - name: Scan every file
@@ -402,7 +424,7 @@ jobs:
 
   nightly:
     name: Nightly result
-    if: always()
+    if: ${{ always() && github.event_name == 'workflow_dispatch' }}
     needs: [plan, tests, images, system, dast, load, semgrep]
     runs-on: ubuntu-latest
     timeout-minutes: 5
