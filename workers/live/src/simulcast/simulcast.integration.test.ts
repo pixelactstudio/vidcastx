@@ -277,7 +277,8 @@ async function waitUntilReadable(streamId: string): Promise<void> {
   }
 }
 
-const targetApi = () => `http://${started(target, "the target MediaMTX").getHost()}:${String(started(target, "the target MediaMTX").getMappedPort(API_PORT))}`;
+const targetApi = () =>
+  `http://${started(target, "the target MediaMTX").getHost()}:${String(started(target, "the target MediaMTX").getMappedPort(API_PORT))}`;
 
 const PathSchema = z.object({ ready: z.boolean() });
 const ConnsSchema = z.object({ items: z.array(z.object({ id: z.string(), path: z.string() })) });
