@@ -1,9 +1,11 @@
 import { z } from "zod";
 
+import { LIVE_STREAM_STATUSES } from "@vidcastx/database/schema/live-stream-schema";
 import { assetTypeEnum, PLAYBACK_POLICIES } from "@vidcastx/database/schema/video-schema";
 import { redis } from "@vidcastx/redis";
 
-import type { Playable } from "./service";
+import type { LivePlayable } from "./live";
+import type { VideoPlayable } from "./service";
 
 /**
  * Backstop lifetime of a cached playback lookup. Every change a viewer can
@@ -11,6 +13,13 @@ import type { Playable } from "./service";
  * long a missed invalidation could last.
  */
 export const PLAYABLE_TTL_SECONDS = 60;
+
+/**
+ * Lifetime of a cached live stream lookup. Its status moves invalidate it at
+ * once too, but its sessions and recording change on their own; a second is
+ * the same freshness as a live playlist.
+ */
+export const LIVE_PLAYABLE_TTL_MS = 1000;
 
 /** Playlist files never change once written; a re-transcode gets a new key (see `playlistVersion`). */
 export const PLAYLIST_TTL_SECONDS = 24 * 60 * 60;
@@ -22,6 +31,10 @@ function playableKey(playbackId: string): string {
   return `playback:lookup:${playbackId}`;
 }
 
+function livePlayableKey(playbackId: string): string {
+  return `playback:live:${playbackId}`;
+}
+
 function generationKey(playbackId: string): string {
   return `playback:gen:${playbackId}`;
 }
@@ -31,6 +44,7 @@ function playlistKey(storageKey: string, version: string): string {
 }
 
 const CachedPlayable = z.object({
+  kind: z.literal("video"),
   playbackId: z.string(),
   policy: z.enum(PLAYBACK_POLICIES),
   storageKeys: z.array(z.tuple([z.enum(assetTypeEnum.enumValues), z.string()])),
@@ -46,7 +60,21 @@ const CachedPlayable = z.object({
   chapters: z.array(z.object({ start: z.number(), title: z.string() })),
 });
 
-function serialize(playable: Playable): string {
+const CachedLivePlayable = z.object({
+  kind: z.literal("live"),
+  playbackId: z.string(),
+  policy: z.enum(PLAYBACK_POLICIES),
+  streamId: z.string(),
+  title: z.string(),
+  createdAt: z.iso.datetime(),
+  status: z.enum(LIVE_STREAM_STATUSES),
+  sessionId: z.string().nullable(),
+  lastSessionEndedAt: z.iso.datetime().nullable(),
+  recordingPlaybackId: z.string().nullable(),
+  recordingPolicy: z.enum(PLAYBACK_POLICIES).nullable(),
+});
+
+function serialize(playable: VideoPlayable): string {
   const cached: z.input<typeof CachedPlayable> = {
     ...playable,
     storageKeys: [...playable.storageKeys],
@@ -55,7 +83,7 @@ function serialize(playable: Playable): string {
   return JSON.stringify(cached);
 }
 
-function deserialize(raw: string): Playable | null {
+function deserialize(raw: string): VideoPlayable | null {
   const value: unknown = JSON.parse(raw);
   const parsed = CachedPlayable.safeParse(value);
   if (!parsed.success) {
@@ -66,15 +94,39 @@ function deserialize(raw: string): Playable | null {
   return { ...parsed.data, storageKeys: new Map(parsed.data.storageKeys), createdAt: new Date(parsed.data.createdAt) };
 }
 
+function serializeLive(live: LivePlayable): string {
+  const cached: z.input<typeof CachedLivePlayable> = {
+    ...live,
+    createdAt: live.createdAt.toISOString(),
+    lastSessionEndedAt: live.lastSessionEndedAt?.toISOString() ?? null,
+  };
+  return JSON.stringify(cached);
+}
+
+function deserializeLive(raw: string): LivePlayable | null {
+  const value: unknown = JSON.parse(raw);
+  const parsed = CachedLivePlayable.safeParse(value);
+  if (!parsed.success) {
+    console.warn("[playback] Ignoring a cached live lookup of an unexpected shape", parsed.error);
+    return null;
+  }
+  const { createdAt, lastSessionEndedAt } = parsed.data;
+  return {
+    ...parsed.data,
+    createdAt: new Date(createdAt),
+    lastSessionEndedAt: lastSessionEndedAt === null ? null : new Date(lastSessionEndedAt),
+  };
+}
+
 /**
- * Store the lookup (KEYS[1]) only while the generation (KEYS[2]) is still
+ * Store the lookup (KEYS[1]) for ARGV[3] milliseconds, only while the generation (KEYS[2]) is still
  * ARGV[1], with "" standing for no generation yet. Atomic, so a lookup that
  * read the database before an invalidation can never write its stale result
  * after it.
  */
 const SET_IF_GENERATION = `
 if (redis.call("GET", KEYS[2]) or "") == ARGV[1] then
-  redis.call("SET", KEYS[1], ARGV[2], "EX", ARGV[3])
+  redis.call("SET", KEYS[1], ARGV[2], "PX", ARGV[3])
   return 1
 end
 return 0`;
@@ -86,8 +138,8 @@ return 0`;
  */
 export async function cachedPlayable(
   playbackId: string,
-  load: (playbackId: string) => Promise<Playable | null>,
-): Promise<Playable | null> {
+  load: (playbackId: string) => Promise<VideoPlayable | null>,
+): Promise<VideoPlayable | null> {
   const [cached, generation] = await redis.mget(playableKey(playbackId), generationKey(playbackId));
   if (cached) {
     const playable = deserialize(cached);
@@ -103,14 +155,49 @@ export async function cachedPlayable(
     generationKey(playbackId),
     generation ?? "",
     serialize(playable),
-    PLAYABLE_TTL_SECONDS,
+    PLAYABLE_TTL_SECONDS * 1000,
   );
   return playable;
 }
 
+/** The cached live stream lookup of `playbackId`, if there is one; never reads the database. */
+export async function peekLivePlayable(playbackId: string): Promise<LivePlayable | null> {
+  const cached = await redis.get(livePlayableKey(playbackId));
+  return cached ? deserializeLive(cached) : null;
+}
+
 /**
- * Forget the cached lookup of `playbackId`. Call after the database change
- * is committed. Bumping the generation stops a lookup already in flight from
+ * The live stream lookup for `playbackId`, from Redis when cached, else from
+ * `load`, kept for `LIVE_PLAYABLE_TTL_MS` under the same invalidation
+ * generation as videos.
+ */
+export async function cachedLivePlayable(
+  playbackId: string,
+  load: (playbackId: string) => Promise<LivePlayable | null>,
+): Promise<LivePlayable | null> {
+  const [cached, generation] = await redis.mget(livePlayableKey(playbackId), generationKey(playbackId));
+  if (cached) {
+    const live = deserializeLive(cached);
+    if (live) return live;
+  }
+
+  const live = await load(playbackId);
+  if (!live) return null;
+  await redis.eval(
+    SET_IF_GENERATION,
+    2,
+    livePlayableKey(playbackId),
+    generationKey(playbackId),
+    generation ?? "",
+    serializeLive(live),
+    LIVE_PLAYABLE_TTL_MS,
+  );
+  return live;
+}
+
+/**
+ * Forget the cached lookup of `playbackId` (a video or a live stream). Call
+ * after the database change is committed. Bumping the generation stops a lookup already in flight from
  * caching what it read before the change.
  */
 export async function invalidatePlayable(playbackId: string): Promise<void> {
@@ -118,7 +205,7 @@ export async function invalidatePlayable(playbackId: string): Promise<void> {
     .multi()
     .incr(generationKey(playbackId))
     .expire(generationKey(playbackId), GENERATION_TTL_SECONDS)
-    .del(playableKey(playbackId))
+    .del(playableKey(playbackId), livePlayableKey(playbackId))
     .exec();
 }
 

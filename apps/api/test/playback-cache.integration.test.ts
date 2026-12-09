@@ -1,4 +1,4 @@
-import type { Playable } from "@server/modules/v1/playback/service";
+import type { VideoPlayable } from "@server/modules/v1/playback/service";
 import { app } from "@server/app";
 import { env } from "@server/env";
 import { cachedPlayable, invalidatePlayable } from "@server/modules/v1/playback/cache";
@@ -220,8 +220,9 @@ describe("playback cache", () => {
 });
 
 /** A playable video for the direct cache tests. */
-function playable(title: string): Playable {
+function playable(title: string): VideoPlayable {
   return {
+    kind: "video",
     playbackId: "pb_race",
     policy: "public",
     storageKeys: new Map([["hls_playlist", "processed/org/vid/master.m3u8"]]),
@@ -254,7 +255,7 @@ describe("cachedPlayable", () => {
 
   it("round-trips every field through the cache", async () => {
     const playbackId = `pb_trip${String(Date.now())}`;
-    const original: Playable = {
+    const original: VideoPlayable = {
       ...playable("Round trip"),
       playbackId,
       storageKeys: new Map([
