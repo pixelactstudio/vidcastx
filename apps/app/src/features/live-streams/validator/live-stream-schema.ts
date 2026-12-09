@@ -25,7 +25,9 @@ export function liveStreamFormSchema(dvrMaxSeconds: number) {
       .min(0, "Use 0 or more minutes")
       .max(
         maxMinutes,
-        maxMinutes === 0 ? "DVR is off on this server: use 0" : `Use at most ${String(maxMinutes)} minutes on this server`,
+        maxMinutes === 0
+          ? "DVR is off on this server: use 0"
+          : `Use at most ${String(maxMinutes)} minutes on this server`,
       ),
     recordingEnabled: z.boolean(),
   });
@@ -51,4 +53,3 @@ export function toCreateBody(form: LiveStreamForm): CreateLiveStreamBody {
   const { dvrWindowMinutes, ...rest } = form;
   return { ...rest, name: form.name.trim(), dvrWindowSeconds: dvrWindowMinutes * 60 };
 }
-

@@ -198,7 +198,8 @@ export const DeleteLiveStreamResponse = t.Object({
 export const LiveStreamLimitsResponse = t.Object({
   dvrMaxSeconds: t.Integer({
     minimum: 0,
-    description: "The longest `dvrWindowSeconds` a stream may set on this server (`LIVE_DVR_MAX_SECONDS`); 0: DVR is off.",
+    description:
+      "The longest `dvrWindowSeconds` a stream may set on this server (`LIVE_DVR_MAX_SECONDS`); 0: DVR is off.",
   }),
 });
 
