@@ -125,7 +125,7 @@ const liveResponse = {
   liveStatus: "active",
   lastSessionEndedAt: null,
   recordingPlaybackId: null,
-      recordingToken: null,
+  recordingToken: null,
 };
 
 describe("parsePlaybackMetadata for live streams", () => {
@@ -172,10 +172,21 @@ describe("parsePlaybackMetadata for live streams", () => {
   });
 
   it("reads a public recording (no token) and drops a token without a usable recording", () => {
-    const ended = { ...liveResponse, liveStatus: "idle", playbackUrl: null, lastSessionEndedAt: "2026-12-09T10:00:00.000Z" };
-    expect(parsePlaybackMetadata({ ...ended, recordingPlaybackId: "pb_rec1", recordingToken: null }).recordingToken).toBeNull();
-    expect(parsePlaybackMetadata({ ...ended, recordingPlaybackId: null, recordingToken: "rec.jwt" }).recordingToken).toBeNull();
-    expect(parsePlaybackMetadata({ ...ended, recordingPlaybackId: "vid_x", recordingToken: "rec.jwt" }).recordingToken).toBeNull();
+    const ended = {
+      ...liveResponse,
+      liveStatus: "idle",
+      playbackUrl: null,
+      lastSessionEndedAt: "2026-12-09T10:00:00.000Z",
+    };
+    expect(
+      parsePlaybackMetadata({ ...ended, recordingPlaybackId: "pb_rec1", recordingToken: null }).recordingToken,
+    ).toBeNull();
+    expect(
+      parsePlaybackMetadata({ ...ended, recordingPlaybackId: null, recordingToken: "rec.jwt" }).recordingToken,
+    ).toBeNull();
+    expect(
+      parsePlaybackMetadata({ ...ended, recordingPlaybackId: "vid_x", recordingToken: "rec.jwt" }).recordingToken,
+    ).toBeNull();
   });
 
   it("drops an unknown status and a recording ID that is not a playback ID", () => {
@@ -191,7 +202,7 @@ describe("parsePlaybackMetadata for live streams", () => {
         liveStatus: null,
         lastSessionEndedAt: null,
         recordingPlaybackId: null,
-      recordingToken: null,
+        recordingToken: null,
       });
     }
   });
