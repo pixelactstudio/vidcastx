@@ -27,6 +27,7 @@ To turn it off again, set `LIVE_ENABLED=false` and stop the `mediamtx` service (
 | `1936/tcp` | RTMPS    | Encoders, only with TLS  | RTMP over TLS, once a certificate is configured (below). |
 | `8554/tcp` | RTSP     | Nothing: never published | The live worker reads streams here, inside the network.  |
 | `9997/tcp` | HTTP     | Nothing: never published | MediaMTX's control API, which the API reads.             |
+| `8888/tcp` | HTTP     | Nothing: never published | Low-Latency HLS, which only the API and worker read.     |
 
 Change the host ports with `LIVE_RTMP_PORT`, `LIVE_SRT_PORT` and `LIVE_RTMPS_PORT`. SRT is UDP: a firewall rule for TCP alone does not let it through.
 
@@ -35,7 +36,7 @@ Change the host ports with `LIVE_RTMP_PORT`, `LIVE_SRT_PORT` and `LIVE_RTMPS_POR
 | Variable               | Default                  | Notes                                                                                                                               |
 | ---------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `LIVE_ENABLED`         | `false`                  | Turns on the live streams API and lets encoders in. Off, every publish is refused.                                                  |
-| `LIVE_READ_SECRET`     | empty                    | Password of the live worker, the only reader MediaMTX lets in (as user `live-worker`). At least 32 characters; empty, nobody reads. |
+| `LIVE_READ_SECRET`     | empty                    | Password of the live worker, the only reader MediaMTX lets in (as user `live-worker`), and the HLS CDN secret. At least 32 characters; empty, nobody reads. |
 | `LIVE_RTMP_URL`        | `rtmp://<API host>:1935` | The RTMP address encoders use, shown with every stream. Set it when encoders reach MediaMTX on another name or port.                |
 | `LIVE_SRT_URL`         | `srt://<API host>:8890`  | The SRT address encoders use.                                                                                                       |
 | `LIVE_RTMPS_URL`       | empty                    | The RTMPS address, for example `rtmps://live.example.com:1936`. Empty, no RTMPS address is shown.                                   |
@@ -45,8 +46,26 @@ Change the host ports with `LIVE_RTMP_PORT`, `LIVE_SRT_PORT` and `LIVE_RTMPS_POR
 | `LIVE_RTMP_ENCRYPTION` | `no`                     | `optional` serves RTMP and RTMPS, `strict` RTMPS only. Both need a certificate.                                                     |
 | `LIVE_CERTS_DIRECTORY` | `./mediamtx-certs`       | Holds `server.key` and `server.crt` for RTMPS.                                                                                      |
 | `MEDIAMTX_API_URL`     | `http://mediamtx:9997`   | MediaMTX's control API, as the API reaches it. Set by the compose file.                                                             |
+| `MEDIAMTX_HLS_URL`     | `http://mediamtx:8888`   | MediaMTX's Low-Latency HLS server, as the API reaches it.                                                                           |
+| `MEDIAMTX_HLS_PORT`    | `8888`                   | The same server's port, as the live worker reaches it on `MEDIAMTX_HOST`.                                                           |
 
 `<API host>` is the host name of `API_PUBLIC_URL`.
+
+## Low-Latency HLS
+
+Streams with `latency: low` ([Low latency](/docs/concepts/low-latency)) are packaged by MediaMTX's HLS server. `mediamtx.yml` turns it on with these settings:
+
+| Setting              | Value        | Why                                                                                        |
+| -------------------- | ------------ | ------------------------------------------------------------------------------------------ |
+| `hls`, `hlsAddress`  | `true`, `:8888` | Internal only: viewers reach it through the API's playback routes.                       |
+| `hlsVariant`         | `lowLatency` | LL-HLS: fMP4 parts, blocking playlist reloads, preload hints.                              |
+| `hlsPartDuration`    | `200ms`      | How often a player can get new media.                                                      |
+| `hlsSegmentDuration` | `1s`         | A segment closes on the first keyframe after it, so a 1-second GOP gives 1-second segments. |
+| `hlsSegmentCount`    | `7`          | Enough history for a player joining or catching up.                                        |
+| `hlsAlwaysRemux`     | `false`      | Muxers start when the live worker first asks for a low stream, not for every stream.       |
+| `hlsMuxerCloseAfter` | `60s`        | A muxer nobody reads closes after a minute.                                                |
+
+The compose file sets `MTX_HLSCDNSECRET` to `LIVE_READ_SECRET`. The API and the live worker send it as `Authorization: Bearer`, which MediaMTX treats as its CDN: no per-viewer sessions and no auth call for each request. Nothing else can read port 8888, and it is never published. The path `live/<stream id>/<rendition>` takes the live worker's renditions back from MediaMTX; only the worker, with the read secret, may publish there.
 
 ## RTMPS
 
@@ -58,7 +77,7 @@ Streams then show an `rtmpsUrl`, and create and reset return an `rtmpsPublishUrl
 
 ## How it works
 
-- **Who may publish.** MediaMTX asks `POST /api/internal/live/auth` before every publish and read. A publish needs the stream's key, live streaming on, and a stream that is neither disabled nor already live; a stream inside its reconnect window takes its encoder back. Only the live worker may read. Ten refused attempts in a minute from one encoder address block it for the rest of that minute.
+- **Who may publish.** MediaMTX asks `POST /api/internal/live/auth` before every publish and read. A publish needs the stream's key, live streaming on, and a stream that is neither disabled nor already live; a stream inside its reconnect window takes its encoder back. Only the live worker may read (and, for low-latency streams, publish renditions back). Ten refused attempts in a minute from one encoder address block it for the rest of that minute.
 - **Online and offline.** When a stream starts or stops arriving, MediaMTX calls `POST /api/internal/live/events`. The API does not take the call's word for it: it reads the stream's state from MediaMTX's control API, then moves the stream (`connected`, or `disconnected` for the reconnect window, then `idle`). Going online also queues the session for the live worker.
 - **Reconciliation.** Every 5 seconds the API compares MediaMTX's streams with its own. It ends sessions whose `offline` call was lost and closes reconnect windows that ran out. It disconnects a publisher it does not expect (a disabled or deleted stream, or one ended with `complete` while the encoder kept sending); a well-behaved encoder reconnects, and that goes through the key check again. While MediaMTX cannot be reached, it changes nothing.
 - **Secrets.** The stream key travels as the connection's password, never in a path, so it is not in MediaMTX's logs, its control API's path names or any file name.

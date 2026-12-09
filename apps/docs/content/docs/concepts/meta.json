@@ -1,4 +1,12 @@
 {
   "title": "Concepts",
-  "pages": ["videos", "playback", "signed-playback", "folders-and-trash", "live-streams", "going-live"]
+  "pages": [
+    "videos",
+    "playback",
+    "signed-playback",
+    "folders-and-trash",
+    "live-streams",
+    "going-live",
+    "low-latency"
+  ]
 }

@@ -1,0 +1,61 @@
+---
+title: Low latency
+description: Low-Latency HLS for live streams, a few seconds behind the encoder, and how it was chosen and measured.
+---
+
+A live stream normally reaches viewers as standard HLS: complete segments, commonly 10 to 20 seconds behind the encoder. Set a stream's `latency` to `low` and it is served as **Low-Latency HLS** (LL-HLS) instead. New media is published every 200 ms in small parts, and players wait on the server for the next part instead of polling. Viewers are then a few seconds behind.
+
+```bash
+curl -X PATCH https://api.example.com/api/v1/live-streams/ls_V1StGXR8Z5jdHi6BmyT2a \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"latency": "low"}'
+```
+
+Like `mode`, the setting applies from the next session: each session keeps the latency it started with, and sessions list it.
+
+## What changes for viewers
+
+Nothing in the URLs. The playback metadata says `liveLatency: "low"` while such a session plays, and `playbackUrl` is the same `master.m3u8`. The [player](/docs/player) reads `liveLatency` and switches hls.js to low-latency mode. It stays close to the live edge, catches up by playing up to 1.25× when it falls behind, and keeps a short back buffer. Any LL-HLS player works; one without LL-HLS support plays the same playlists as ordinary HLS, further behind.
+
+Recordings are the same either way.
+
+## Encoder settings
+
+Keyframes every **1 second** for `passthrough` streams: MediaMTX can only start a segment on a keyframe. `standard` streams are re-encoded by the live worker, so the encoder's keyframe interval matters less there. Use the lowest-latency settings your encoder has (x264's `zerolatency` tune, no B-frames).
+
+## How it works
+
+Both modes are packaged by [MediaMTX](/docs/configuration/live#low-latency-hls)'s LL-HLS server. Viewers never reach MediaMTX: the API reads it and serves everything under the stream's playback ID, so signed tokens, the [CDN mode](/docs/configuration/cdn) and private storage all still apply.
+
+- **`standard` at `low`.** The live worker encodes the usual ladder with the `zerolatency` tune and publishes each rendition back into MediaMTX over RTSP (`live/<stream id>/<rendition>`; only the worker may publish there). MediaMTX packages each rendition. The API composes one master playlist: a variant per rendition and one audio group, shared by all.
+- **`passthrough` at `low`.** MediaMTX packages the encoder's own stream: one quality, no transcoding at all.
+- **Playlists.** `GET /api/v1/playback/{playbackId}/ll/{rendition}/{playlist}` passes the blocking-reload parameters (`_HLS_msn`, `_HLS_part`, `_HLS_skip`) to MediaMTX. It rewrites every part, preload hint, init section and segment to the API's segment route, or to the CDN in CDN mode, with the token on signed streams.
+- **Caching.** A blocking reload names the part it waits for, so it is `public, max-age=6`: a CDN can share it among viewers, but not hold it longer than the segment window. A non-blocking reload is `no-cache`. A signed stream's playlists are `private, no-store`. Parts and segments never change, so they are cached for an hour, like standard live segments.
+- **Ready.** A low stream turns `active` once MediaMTX answers for every rendition (or for the passthrough stream).
+
+## How it was chosen (decision Q6)
+
+Two designs were prototyped and measured in CI before choosing:
+
+- **A**: the live worker transcodes and publishes each rendition into MediaMTX, which packages LL-HLS; the API composes the master.
+- **B**: LL-HLS only for `passthrough`, packaged straight from the encoder's stream.
+
+### Method
+
+The system suite `apps/system/api/live-low-latency.system.test.ts` runs both against the production images:
+
+1. An FFmpeg encoder publishes 1280x720 at 30 fps over RTMP, with a 1-second GOP. It burns its wall clock into every frame as a 42-bit barcode (milliseconds since the epoch), read when the frame is generated.
+2. The suite decodes the barcode from the first frame of a segment that has an `EXT-X-PROGRAM-DATE-TIME`. That gives the delay from capture to the date MediaMTX stamps on the segment.
+3. It follows the live edge for 45 seconds through the API with blocking reloads, as hls.js does. For each reload, latency = arrival time − (date of the edge − that delay) + `PART-HOLD-BACK`. That is the age of the newest frame a player holding back as the server asks would show.
+4. It also counts failed reloads, reloads that came back without the part they asked for, and (for A) how far apart the renditions' edges are.
+
+The p95 must stay under 5 seconds.
+
+### Results
+
+Results come from the CI run of the pull request that added this page.
+
+### Choice
+
+Both are kept. **A** is how `standard` streams get low latency. **B** is the passthrough path of the same design, not a separate code path: the API, the playlists and the player are shared, and only what MediaMTX packages differs.
