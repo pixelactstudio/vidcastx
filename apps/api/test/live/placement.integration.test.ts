@@ -93,7 +93,10 @@ async function serverIdOf(liveStreamId: string): Promise<string | null> {
 }
 
 async function statusOf(liveStreamId: string) {
-  const [row] = await db.select({ status: liveStreams.status }).from(liveStreams).where(eq(liveStreams.id, liveStreamId));
+  const [row] = await db
+    .select({ status: liveStreams.status })
+    .from(liveStreams)
+    .where(eq(liveStreams.id, liveStreamId));
   return row?.status;
 }
 
@@ -118,7 +121,10 @@ async function openSessionId(liveStreamId: string): Promise<string | undefined> 
   return session?.id;
 }
 
-const authOn = (serverId: string | undefined, body: { action: string; path: string; password?: string; user?: string }) =>
+const authOn = (
+  serverId: string | undefined,
+  body: { action: string; path: string; password?: string; user?: string },
+) =>
   api.internal.live.auth.post(
     { protocol: "rtmp", ip: "203.0.113.20", ...body },
     serverId === undefined ? {} : { query: { server: serverId } },
@@ -230,7 +236,10 @@ describe("moving streams off servers that left", () => {
     const kept = await placedStream("b");
     useServers(server("a", { down: true }), server("b"));
     const drained = await placedStream("a");
-    const before = await db.select({ updatedAt: liveStreams.updatedAt }).from(liveStreams).where(eq(liveStreams.id, unplaced.stream.id));
+    const before = await db
+      .select({ updatedAt: liveStreams.updatedAt })
+      .from(liveStreams)
+      .where(eq(liveStreams.id, unplaced.stream.id));
 
     await reconcileLiveOnce();
 
@@ -240,7 +249,10 @@ describe("moving streams off servers that left", () => {
     expect(await serverIdOf(kept.stream.id)).toBe("b");
     expect(await serverIdOf(live.stream.id)).toBe("c");
     // Placing a stream is not a change its owner made: updated_at stays.
-    const after = await db.select({ updatedAt: liveStreams.updatedAt }).from(liveStreams).where(eq(liveStreams.id, unplaced.stream.id));
+    const after = await db
+      .select({ updatedAt: liveStreams.updatedAt })
+      .from(liveStreams)
+      .where(eq(liveStreams.id, unplaced.stream.id));
     expect(after).toEqual(before);
   });
 
@@ -394,7 +406,11 @@ describe("playback with several live workers", () => {
       const { stream } = await placedStream(index === 0 ? "a" : "b", { visibility: "public" });
       await moveLiveStream(stream.id, "connected");
       await moveLiveStream(stream.id, "active");
-      worker.playlist(stream.id, "index.m3u8", `#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nworker-${String(index)}.m3u8\n`);
+      worker.playlist(
+        stream.id,
+        "index.m3u8",
+        `#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nworker-${String(index)}.m3u8\n`,
+      );
       worker.playlist(stream.id, `worker-${String(index)}.m3u8`, "#EXTM3U\n");
       await worker.own(stream.id);
       streams.push(stream);

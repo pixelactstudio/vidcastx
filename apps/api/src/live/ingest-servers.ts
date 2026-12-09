@@ -56,17 +56,15 @@ const ServerSchema = z
     srtUrl: z.url({ protocol: /^srt$/ }),
     down: z.boolean().default(false),
   })
-  .transform(
-    (server): IngestServer => ({
-      id: server.id,
-      rtmp: trimSlash(server.rtmpUrl),
-      rtmps: server.rtmpsUrl === undefined ? null : trimSlash(server.rtmpsUrl),
-      srt: trimSlash(server.srtUrl),
-      apiUrl: `http://${server.internalHost}:${String(server.apiPort)}`,
-      rtsp: { host: server.internalHost, port: server.rtspPort },
-      down: server.down,
-    }),
-  );
+  .transform((server): IngestServer => ({
+    id: server.id,
+    rtmp: trimSlash(server.rtmpUrl),
+    rtmps: server.rtmpsUrl === undefined ? null : trimSlash(server.rtmpsUrl),
+    srt: trimSlash(server.srtUrl),
+    apiUrl: `http://${server.internalHost}:${String(server.apiPort)}`,
+    rtsp: { host: server.internalHost, port: server.rtspPort },
+    down: server.down,
+  }));
 
 /** `LIVE_INGEST_SERVERS`: a JSON array of at least one server, IDs unique. */
 export const IngestServersSchema = z

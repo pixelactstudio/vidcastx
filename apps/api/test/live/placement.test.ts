@@ -104,17 +104,39 @@ describe("LIVE_INGEST_SERVERS", () => {
 
 describe("chooseIngestServer", () => {
   it("picks the server with the fewest streams", () => {
-    expect(chooseIngestServer([A, B, C], new Map([["a", 3], ["b", 1], ["c", 2]]), new Set()).id).toBe("b");
+    expect(
+      chooseIngestServer(
+        [A, B, C],
+        new Map([
+          ["a", 3],
+          ["b", 1],
+          ["c", 2],
+        ]),
+        new Set(),
+      ).id,
+    ).toBe("b");
   });
 
   it("breaks ties by configuration order, so equal servers fill in turn", () => {
     expect(chooseIngestServer([A, B], new Map(), new Set()).id).toBe("a");
     expect(chooseIngestServer([A, B], new Map([["a", 1]]), new Set()).id).toBe("b");
-    expect(chooseIngestServer([A, B], new Map([["a", 1], ["b", 1]]), new Set()).id).toBe("a");
+    expect(
+      chooseIngestServer(
+        [A, B],
+        new Map([
+          ["a", 1],
+          ["b", 1],
+        ]),
+        new Set(),
+      ).id,
+    ).toBe("a");
   });
 
   it("skips servers marked down and servers the cron could not reach", () => {
-    const load = new Map([["b", 5], ["c", 9]]);
+    const load = new Map([
+      ["b", 5],
+      ["c", 9],
+    ]);
     expect(chooseIngestServer([server("a", true), B, C], load, new Set()).id).toBe("b");
     expect(chooseIngestServer([A, B, C], load, new Set(["a", "b"])).id).toBe("c");
   });
