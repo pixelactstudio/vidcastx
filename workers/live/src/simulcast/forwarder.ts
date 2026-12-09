@@ -102,9 +102,9 @@ export class SimulcastForwarder {
       );
       this.reported = status;
       if (result === "conflict") console.warn(`${this.tag} the API refused "${status}": the session has ended`);
-    } catch (caught) {
+    } catch (error_) {
       // A status report is information, not control: forwarding carries on without it.
-      console.error(`${this.tag} could not report "${status}"`, caught);
+      console.error(`${this.tag} could not report "${status}"`, error_);
     }
   }
 
@@ -142,12 +142,17 @@ export class SimulcastForwarder {
     return { ranMs: exit.ranMs, reason: exit.reason };
   }
 
+  /** `stop()` may run during any await, so the loop reads the flag through a call TypeScript does not narrow. */
+  private isStopping(): boolean {
+    return this.stopping;
+  }
+
   private async run(): Promise<void> {
     let failures = 0;
-    while (!this.stopping) {
+    while (!this.isStopping()) {
       await this.report("starting");
       const run = await this.runOnce();
-      if (this.stopping) break;
+      if (this.isStopping()) break;
 
       const decision = retryDecision(failures, run.ranMs, this.options.policy);
       failures = decision.failures;
@@ -157,7 +162,7 @@ export class SimulcastForwarder {
         return;
       }
       await this.pause(Math.min(REPORT_DROP_AFTER_MS, decision.delayMs));
-      if (this.stopping) break;
+      if (this.isStopping()) break;
       console.warn(`${this.tag} ${run.reason} (failure ${String(failures)}, retrying)`);
       await this.report("retrying", run.reason);
       await this.pause(Math.max(0, decision.delayMs - REPORT_DROP_AFTER_MS));

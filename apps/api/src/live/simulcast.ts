@@ -26,13 +26,11 @@ export interface CreateSimulcastTarget {
 
 export type UpdateSimulcastTarget = Partial<CreateSimulcastTarget>;
 
-type Failure = { ok: false; code: 400 | 409 | 503; error: string };
-
-const NOT_CONFIGURED: Failure = {
+const NOT_CONFIGURED = {
   ok: false,
   code: 503,
   error: "Simulcast is not configured on this server (SIMULCAST_ENCRYPTION_KEY is not set)",
-};
+} as const;
 
 /** A target the live worker forwards to: its ID, the full publish URL, and the key alone so the worker can scrub it from logs. */
 export interface WorkerSimulcastTarget {

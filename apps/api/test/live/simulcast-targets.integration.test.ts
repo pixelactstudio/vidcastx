@@ -47,12 +47,17 @@ async function setup(role: "owner" | "admin" | "member" = "owner") {
   return { session, stream, headers: session.headers };
 }
 
-async function addTarget(
-  streamId: string,
-  headers: { cookie: string },
-  body = { name: "YouTube", url: YOUTUBE, streamKey: STREAM_KEY },
-) {
-  const { data, status, error } = await targetsOf(streamId).post(body, { headers });
+interface NewTarget {
+  name: string;
+  url: string;
+  streamKey: string;
+}
+
+async function addTarget(streamId: string, headers: { cookie: string }, body?: NewTarget) {
+  const { data, status, error } = await targetsOf(streamId).post(
+    body ?? { name: "YouTube", url: YOUTUBE, streamKey: STREAM_KEY },
+    { headers },
+  );
   if (status !== 200 || !data) throw new Error(`could not add target (${String(status)}: ${JSON.stringify(error)})`);
   return data;
 }
@@ -315,6 +320,20 @@ describe("GET, PATCH and DELETE /api/v1/live-streams/:id/simulcast-targets/:targ
 
 // --- the live worker's side ---------------------------------------------------------------------------------
 
+function sessions(sessionId: string) {
+  return api.internal.live.sessions({ sessionId });
+}
+
+/** A live stream with targets and an open session. */
+async function liveWithTargets() {
+  const { session, stream, headers } = await setup();
+  const youtube = await addTarget(stream.id, headers);
+  const twitch = await addTarget(stream.id, headers, { name: "Twitch", url: TWITCH, streamKey: OTHER_KEY });
+  const moved = await moveLiveStream(stream.id, "connected");
+  if (!moved.ok || !moved.openedSession) throw new Error("the fixture stream did not connect");
+  return { session, stream, headers, youtube, twitch, sessionId: moved.openedSession.id };
+}
+
 describe("the live worker's simulcast endpoints", () => {
   let token = "";
   beforeAll(async () => {
@@ -323,17 +342,6 @@ describe("the live worker's simulcast endpoints", () => {
     token = data.access_token;
   });
   const auth = () => ({ headers: { authorization: `Bearer ${token}` } });
-  const sessions = (sessionId: string) => api.internal.live.sessions({ sessionId });
-
-  /** A live stream with targets and an open session. */
-  async function liveWithTargets() {
-    const { session, stream, headers } = await setup();
-    const youtube = await addTarget(stream.id, headers);
-    const twitch = await addTarget(stream.id, headers, { name: "Twitch", url: TWITCH, streamKey: OTHER_KEY });
-    const moved = await moveLiveStream(stream.id, "connected");
-    if (!moved.ok || !moved.openedSession) throw new Error("the fixture stream did not connect");
-    return { session, stream, headers, youtube, twitch, sessionId: moved.openedSession.id };
-  }
 
   it("hands the worker the enabled targets with their keys in clear", async () => {
     const { stream, headers, youtube, twitch, sessionId } = await liveWithTargets();

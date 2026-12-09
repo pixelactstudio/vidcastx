@@ -64,9 +64,9 @@ export function createLiveApi(client: Pick<MachineClient, "request">): LiveApi {
           body: JSON.stringify(error === undefined ? { status } : { status, error: error.slice(0, 1000) }),
         });
         return "recorded";
-      } catch (caught) {
-        if (caught instanceof MachineApiError && caught.status === 409) return "conflict";
-        throw caught;
+      } catch (error_) {
+        if (error_ instanceof MachineApiError && error_.status === 409) return "conflict";
+        throw error_;
       }
     },
   };
