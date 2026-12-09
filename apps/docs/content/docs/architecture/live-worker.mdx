@@ -158,6 +158,6 @@ Every 10 seconds the worker writes the volume's free space to `live:recordings:d
 | `LIVE_RECORDING_CONCURRENCY`  | `2`                            | Recordings joined and uploaded at once.                                                               |
 | `LIVE_INGEST_SERVER_ID`       | empty (`default`)              | The ingest server whose recordings volume this worker shares: it saves that server's recordings only. |
 | `S3_*`                        | (required)                     | The bucket recordings are uploaded to, as for the transcoder.                                         |
-| `AI_STT_BASE_URL`             | OpenAI's API, with a key       | Speech-to-text for live captions; the API's own setting.                          |
-| `AI_STT_API_KEY`              | (none)                         | Its key. Live captions are off without this or `AI_STT_BASE_URL`.                 |
-| `AI_STT_MODEL`                | `whisper-1`                    | The model the server expects.                                                     |
+| `AI_STT_BASE_URL`             | OpenAI's API, with a key       | Speech-to-text for live captions; the API's own setting.                                              |
+| `AI_STT_API_KEY`              | (none)                         | Its key. Live captions are off without this or `AI_STT_BASE_URL`.                                     |
+| `AI_STT_MODEL`                | `whisper-1`                    | The model the server expects.                                                                         |
