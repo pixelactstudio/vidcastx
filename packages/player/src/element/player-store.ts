@@ -43,3 +43,16 @@ export function playerStore(player: Element): PlayerStore | null {
   const store: unknown = Reflect.get(player, "store");
   return isPlayerStore(store) ? store : null;
 }
+
+function isTimeRange(value: unknown): value is readonly [number, number] {
+  return Array.isArray(value) && value.length === 2 && value.every((time) => typeof time === "number");
+}
+
+/**
+ * The store's seekable ranges (the buffer feature's `seekable`, `[start, end]`
+ * pairs), read at runtime like the rest of the store; empty when it has none.
+ */
+export function seekableRanges(store: PlayerStore): (readonly [number, number])[] {
+  const seekable: unknown = Reflect.get(store, "seekable");
+  return Array.isArray(seekable) ? seekable.filter((range) => isTimeRange(range)) : [];
+}

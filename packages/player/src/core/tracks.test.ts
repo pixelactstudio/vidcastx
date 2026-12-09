@@ -20,6 +20,7 @@ const metadata: PlaybackMetadata = {
   captions: [{ language: "en", label: "English", url: "https://api.example.com/captions/en.vtt" }],
   live: false,
   liveStatus: null,
+  dvrWindowSeconds: 0,
   lastSessionEndedAt: null,
   recordingPlaybackId: null,
 };

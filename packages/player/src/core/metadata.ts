@@ -43,6 +43,8 @@ export interface PlaybackMetadata {
   live: boolean;
   /** The live stream's status; null for videos. */
   liveStatus: LiveStatus | null;
+  /** Seconds a viewer can seek back while the stream is live (DVR); 0 without DVR and for videos. */
+  dvrWindowSeconds: number;
   /** When the live stream's last session ended (ISO time); null if never, or while a session is open. */
   lastSessionEndedAt: string | null;
   /** The playback ID of the ended session's recording, once it is ready; else null. */
@@ -135,14 +137,17 @@ function readCaptions(value: unknown): PlaybackCaption[] {
  */
 function readLive(
   body: JsonObject,
-): Pick<PlaybackMetadata, "live" | "liveStatus" | "lastSessionEndedAt" | "recordingPlaybackId"> {
+): Pick<PlaybackMetadata, "live" | "liveStatus" | "dvrWindowSeconds" | "lastSessionEndedAt" | "recordingPlaybackId"> {
   if (body.live !== true) {
-    return { live: false, liveStatus: null, lastSessionEndedAt: null, recordingPlaybackId: null };
+    return { live: false, liveStatus: null, dvrWindowSeconds: 0, lastSessionEndedAt: null, recordingPlaybackId: null };
   }
   const recordingPlaybackId = optionalString(body, "recordingPlaybackId");
+  // An API from before DVR sends no window: the stream has none.
+  const dvrWindowSeconds = optionalNumber(body, "dvrWindowSeconds") ?? 0;
   return {
     live: true,
     liveStatus: isLiveStatus(body.liveStatus) ? body.liveStatus : null,
+    dvrWindowSeconds: Math.max(0, dvrWindowSeconds),
     lastSessionEndedAt: optionalString(body, "lastSessionEndedAt"),
     recordingPlaybackId:
       recordingPlaybackId && PLAYBACK_ID_PATTERN.test(recordingPlaybackId) ? recordingPlaybackId : null,
