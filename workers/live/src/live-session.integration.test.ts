@@ -441,7 +441,7 @@ describe("a passthrough live session", () => {
 
 /** The segment numbers of one rendition that are on disk now, oldest first. */
 async function segmentNumbersOnDisk(data: LiveJobData, rendition: string): Promise<number[]> {
-  const names = await readdir(path.join(outputRoot, data.streamId, data.sessionId));
+  const names = await readdir(path.join(outputRoot, data.streamId, liveJobId(data.sessionId, data.connection)));
   const pattern = new RegExp(`^${data.sessionId}_${rendition}_(\\d+)\\.ts$`);
   return names
     .flatMap((name) => {
