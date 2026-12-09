@@ -25,7 +25,12 @@ const CreatedStreamSchema = z.object({
   status: z.string(),
   streamKey: z.string(),
   playbackId: z.string(),
-  ingest: z.object({ rtmpUrl: z.string(), rtmpsUrl: z.string().nullable(), srtUrl: z.string() }),
+  ingest: z.object({
+    serverId: z.string(),
+    rtmpUrl: z.string(),
+    rtmpsUrl: z.string().nullable(),
+    srtUrl: z.string(),
+  }),
   publish: z.object({
     obsStreamKey: z.string(),
     rtmpPublishUrl: z.string(),
@@ -114,11 +119,16 @@ function wrongKey(stream: CreatedStream): string {
 }
 
 describe("live ingest", () => {
-  it("advertises the stack's ingest addresses", async () => {
+  it("advertises the addresses of the ingest server the stream is placed on", async () => {
     const stream = await createStream("Addresses", 0);
 
     expect(stream.status).toBe("idle");
-    expect(stream.ingest).toEqual({ rtmpUrl: `${urls.rtmp}/live`, rtmpsUrl: null, srtUrl: urls.srt });
+    // The stack runs two ingest servers (compose/system.yml).
+    const expected = {
+      a: { serverId: "a", rtmpUrl: `${urls.rtmp}/live`, rtmpsUrl: null, srtUrl: urls.srt },
+      b: { serverId: "b", rtmpUrl: `${urls.rtmpB}/live`, rtmpsUrl: null, srtUrl: urls.srtB },
+    };
+    expect([expected.a, expected.b]).toContainEqual(stream.ingest);
   });
 
   it("FFmpeg over RTMP: a valid key connects, the stream goes idle when the encoder stops", async () => {
@@ -242,7 +252,7 @@ describe("live playback", () => {
 
 afterAll(async () => {
   // The secret part of a stream key must never reach MediaMTX's or the API's logs.
-  const logs = await Stack.system().compose(["logs", "--no-color", "mediamtx", "api"], { capture: true });
+  const logs = await Stack.system().compose(["logs", "--no-color", "mediamtx", "mediamtx-b", "api"], { capture: true });
   for (const key of keys) {
     const secret = key.slice(key.lastIndexOf("_") + 1);
     expect(logs).not.toContain(secret);

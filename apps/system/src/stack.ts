@@ -56,6 +56,9 @@ function envFileContents(tag: string): string {
     LIVE_SRT_PORT: String(env.SYSTEM_SRT_PORT),
     LIVE_RTMP_URL: urls.rtmp,
     LIVE_SRT_URL: urls.srt,
+    // The system overlay's second ingest server.
+    SYSTEM_RTMP_B_PORT: String(env.SYSTEM_RTMP_B_PORT),
+    SYSTEM_SRT_B_PORT: String(env.SYSTEM_SRT_B_PORT),
     VIDCASTX_TAG: tag,
   };
   return `${Object.entries(values)
