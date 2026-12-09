@@ -1,8 +1,9 @@
 import { z } from "zod";
 
+import { liveOwnerKey } from "@vidcastx/queue/types";
 import { redis } from "@vidcastx/redis";
 
-import { LIVE_ORIGIN_TIMEOUT_MS, liveOwnerKey } from "./origin";
+import { LIVE_ORIGIN_TIMEOUT_MS } from "./origin";
 
 /**
  * A live stream's input health for the dashboard: what the encoder sends,
