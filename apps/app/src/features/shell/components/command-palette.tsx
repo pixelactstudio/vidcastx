@@ -29,7 +29,7 @@ interface CommandPaletteProps {
  */
 const SEARCH_VIDEOS = "search-videos";
 
-/** An item matches when its label holds every word typed; the video search always matches, and sorts last. */
+/** An item matches when its label holds every word typed; the video search always matches. */
 function filterCommands(value: string, search: string, keywords?: string[]): number {
   if (value === SEARCH_VIDEOS) return 0.01;
   const label = [value, ...(keywords ?? [])].join(" ").toLowerCase();
@@ -67,21 +67,6 @@ export function CommandPalette({ open, onOpenChange, actions }: CommandPalettePr
           onValueChange={setQuery}
         />
         <CommandList className="max-h-96">
-          {trimmed ? (
-            <CommandGroup heading="Search">
-              <CommandItem
-                value={SEARCH_VIDEOS}
-                onSelect={() => {
-                  run(() => {
-                    void navigate({ to: "/search", search: { q: trimmed } });
-                  });
-                }}
-              >
-                <Search />
-                <span className="truncate">Search videos for “{trimmed}”</span>
-              </CommandItem>
-            </CommandGroup>
-          ) : null}
           <CommandGroup heading="Create">
             {CREATE_ITEMS.map((item) => (
               <CommandItem
@@ -119,6 +104,22 @@ export function CommandPalette({ open, onOpenChange, actions }: CommandPalettePr
               ))}
             </CommandGroup>
           ))}
+          {/* Last on purpose: cmdk sorts items within a group but never reorders the groups themselves. */}
+          {trimmed ? (
+            <CommandGroup heading="Search">
+              <CommandItem
+                value={SEARCH_VIDEOS}
+                onSelect={() => {
+                  run(() => {
+                    void navigate({ to: "/search", search: { q: trimmed } });
+                  });
+                }}
+              >
+                <Search />
+                <span className="truncate">Search videos for “{trimmed}”</span>
+              </CommandItem>
+            </CommandGroup>
+          ) : null}
         </CommandList>
       </Command>
     </CommandDialog>
