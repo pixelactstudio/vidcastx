@@ -302,7 +302,10 @@ describe("POST /internal/live/events", () => {
 
     const session = await openSession(stream.id);
     expect(session?.latency).toBe("low");
-    expect((await liveQueue.getJob(liveJobId(session?.id ?? "", 1)))?.data).toMatchObject({ mode: "standard", latency: "low" });
+    expect((await liveQueue.getJob(liveJobId(session?.id ?? "", 1)))?.data).toMatchObject({
+      mode: "standard",
+      latency: "low",
+    });
   });
 
   it("ignores a repeated online event but keeps the job queued", async () => {
