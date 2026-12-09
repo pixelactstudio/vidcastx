@@ -1,9 +1,10 @@
 # ─── Playback load ────────────────────────────────────
 # Measures playback under load before and after a change, on one runner: builds the production
 # images of the base and of the head in turn, uploads a clip to each stack and runs
-# apps/api/scripts/playback-load.ts against it (apps/system/src/load.ts). The two tables land in the
-# job summary. Slow (two image builds and two transcodes) and informational: it runs on pull requests
-# that touch playback or the load tooling, and on demand. It is not part of the required "CI" check.
+# apps/api/scripts/playback-load.ts against it (apps/system/src/load.ts), then loads the head again
+# through a local caching CDN (nginx), with presigned segments and with PLAYBACK_DELIVERY=cdn. The
+# tables land in the job summary. Slow (two image builds and two transcodes) and informational: it
+# runs on pull requests that touch playback or the load tooling, and on demand. It is not part of the required "CI" check.
 name: Playback load
 
 on:
@@ -13,6 +14,9 @@ on:
       - apps/api/src/modules/v1/playback/**
       - apps/api/scripts/playback-load.ts
       - apps/system/src/load.ts
+      - apps/system/src/stack.ts
+      - apps/system/compose/cdn.yml
+      - deploy/cdn/**
       - .github/workflows/playback-load.yml
   workflow_dispatch:
     inputs:
