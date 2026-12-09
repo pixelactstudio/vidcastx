@@ -148,6 +148,13 @@
       "when": 1796822117437,
       "tag": "0020_live_multi_server",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796823083751,
+      "tag": "0021_live_captions",
+      "breakpoints": true
     }
   ]
 }
