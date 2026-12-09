@@ -6,6 +6,7 @@
 import { app } from "@server/app";
 import { LIVE_READER_USER, LIVE_RELAY_USER } from "@server/live/ingest-auth";
 import { moveLiveStream } from "@server/live/lifecycle";
+import type { IngestServer } from "@server/live/ingest-servers";
 import { liveSettings } from "@server/live/settings";
 import { generateStreamKey } from "@server/live/stream-key";
 import { liveAuthRateLimiter } from "@server/modules/internal/rate-limiter";
@@ -28,16 +29,26 @@ const OFFER = "v=0\r\no=- 4611731400430051336 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0
 const READ_SECRET = "r".repeat(40);
 
 const mediaMtx = new FakeWhepServer();
+/** The WHEP listener of a second ingest server, `eu-2`. */
+const secondMediaMtx = new FakeWhepServer();
 beforeAll(async () => {
   await mediaMtx.start();
+  await secondMediaMtx.start();
 });
 afterAll(async () => {
   await mediaMtx.stop();
+  await secondMediaMtx.stop();
 });
+
+/** Give the install's (default) ingest server this WHEP address; null turns WebRTC off. */
+function setWebrtcUrl(url: string | null): void {
+  liveSettings.ingestServers = liveSettings.ingestServers.map((server) => ({ ...server, webrtcUrl: url }));
+}
 
 beforeEach(() => {
   mediaMtx.reset();
-  liveSettings.webrtcUrl = mediaMtx.baseUrl;
+  secondMediaMtx.reset();
+  setWebrtcUrl(mediaMtx.baseUrl);
   liveSettings.readSecret = READ_SECRET;
   liveAuthRateLimiter.clear();
 });
@@ -112,11 +123,11 @@ describe("webrtcUrl in playback metadata", () => {
     expect((await metadata(notOptedIn.playbackId)).webrtcUrl).toBeNull();
 
     const { stream } = await playingStream();
-    liveSettings.webrtcUrl = undefined;
+    setWebrtcUrl(null);
     expect((await metadata(stream.playbackId)).webrtcUrl).toBeNull();
 
     const idle = await insertLiveStream(await createOrganization(), { visibility: "public", webrtcPlayback: true });
-    liveSettings.webrtcUrl = mediaMtx.baseUrl;
+    setWebrtcUrl(mediaMtx.baseUrl);
     expect((await metadata(idle.playbackId)).webrtcUrl).toBeNull();
   });
 
@@ -187,7 +198,7 @@ describe("POST /api/v1/playback/:playbackId/whep", () => {
     expect(await idleRes.json()).toEqual({ error: "The live stream is not live" });
 
     const { stream } = await playingStream();
-    liveSettings.webrtcUrl = undefined;
+    setWebrtcUrl(null);
     expect((await offer(stream.playbackId)).status).toBe(404);
 
     const video = await insertVideo(await createOrganization(), { status: "ready", visibility: "public" });
@@ -213,7 +224,7 @@ describe("POST /api/v1/playback/:playbackId/whep", () => {
 
   it("answers 503 when MediaMTX cannot be reached", async () => {
     const { stream } = await playingStream();
-    liveSettings.webrtcUrl = "http://127.0.0.1:9";
+    setWebrtcUrl("http://127.0.0.1:9");
 
     const res = await offer(stream.playbackId);
 
@@ -283,8 +294,76 @@ describe("DELETE /api/v1/playback/:playbackId/whep/:sessionId", () => {
   });
 });
 
-const auth = (body: { action: string; path: string; user?: string; password?: string }) =>
-  api.internal.live.auth.post({ protocol: "webrtc", ip: "172.18.0.5", ...body });
+const auth = (body: { action: string; path: string; user?: string; password?: string }, server?: string) =>
+  api.internal.live.auth.post(
+    { protocol: "webrtc", ip: "172.18.0.5", ...body },
+    server === undefined ? {} : { query: { server } },
+  );
+
+describe("a stream on a non-default ingest server", () => {
+  /** Two servers: `default` and `eu-2`, each with its own MediaMTX and WHEP listener. */
+  function useTwoServers(eu2WebrtcUrl: string | null = secondMediaMtx.baseUrl): void {
+    const [first] = liveSettings.ingestServers;
+    if (!first) throw new Error("the install has no ingest server");
+    const second: IngestServer = {
+      id: "eu-2",
+      rtmp: "rtmp://eu-2.live.example.com:1935",
+      rtmps: null,
+      srt: "srt://eu-2.live.example.com:8890",
+      apiUrl: "http://mediamtx-eu-2:9997",
+      rtsp: { host: "mediamtx-eu-2", port: 8554 },
+      webrtcUrl: eu2WebrtcUrl,
+      down: false,
+    };
+    liveSettings.ingestServers = [first, second];
+  }
+
+  it("sends the offer and the session's end to the stream's own server's MediaMTX", async () => {
+    useTwoServers();
+    const { stream } = await playingStream({ ingestServerId: "eu-2" });
+
+    const res = await offer(stream.playbackId);
+    expect(res.status).toBe(201);
+    expect(await res.text()).toBe(FAKE_ANSWER);
+    const ended = await request(`${stream.playbackId}/whep/${FAKE_SESSION_ID}`, { method: "DELETE" });
+    expect(ended.status).toBe(204);
+
+    expect(mediaMtx.requests).toHaveLength(0);
+    expect(secondMediaMtx.requests).toMatchObject([
+      { method: "POST", path: `/webrtc/${stream.id}/whep`, authorization: basic(stream.playbackId, "") },
+      { method: "DELETE", path: `/webrtc/${stream.id}/whep/${FAKE_SESSION_ID}` },
+    ]);
+  });
+
+  it("keeps a stream on the default server on the default MediaMTX", async () => {
+    useTwoServers();
+    const { stream } = await playingStream({ ingestServerId: "default" });
+
+    expect((await offer(stream.playbackId)).status).toBe(201);
+
+    expect(mediaMtx.requests).toHaveLength(1);
+    expect(secondMediaMtx.requests).toHaveLength(0);
+  });
+
+  it("offers no WebRTC when the stream's server has none, even if another server does", async () => {
+    useTwoServers(null);
+    const { stream } = await playingStream({ ingestServerId: "eu-2" });
+
+    expect((await metadata(stream.playbackId)).webrtcUrl).toBeNull();
+    expect((await offer(stream.playbackId)).status).toBe(404);
+    expect(mediaMtx.requests).toHaveLength(0);
+  });
+
+  it("lets only the stream's own server read its WebRTC path", async () => {
+    useTwoServers();
+    const { stream } = await playingStream({ ingestServerId: "eu-2" });
+    const read = (server?: string) =>
+      auth({ action: "read", path: `webrtc/${stream.id}`, user: stream.playbackId }, server);
+
+    expect((await read("eu-2")).status).toBe(200);
+    expect((await read("default")).status).toBe(401);
+  });
+});
 
 describe("POST /internal/live/auth: WebRTC viewers", () => {
   it("lets a viewer of a public stream read its WebRTC path with the playback ID", async () => {
@@ -318,7 +397,7 @@ describe("POST /internal/live/auth: WebRTC viewers", () => {
       401,
     );
 
-    liveSettings.webrtcUrl = undefined;
+    setWebrtcUrl(null);
     expect((await auth({ action: "read", path: `webrtc/${stream.id}`, user: stream.playbackId })).status).toBe(401);
   });
 

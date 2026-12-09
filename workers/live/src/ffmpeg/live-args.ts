@@ -1,4 +1,5 @@
 import path from "node:path";
+import type { LiveJobIngest } from "@vidcastx/queue/types";
 import type { StreamVariant } from "@vidcastx/worker-kit/ffmpeg/variants";
 
 import { varStreamMap, variantEncodeArgs } from "@vidcastx/worker-kit/ffmpeg/encode-args";
@@ -168,6 +169,19 @@ export function passthroughMaster(): string {
 /** Hide the read secret wherever it appears (FFmpeg's errors repeat the input URL). */
 export function redactSecret(text: string, secret: string): string {
   return secret === "" ? text : text.split(secret).join("***");
+}
+
+/**
+ * The MediaMTX a session's stream is on: the ingest server its job names
+ * (several servers), or the worker's own `MEDIAMTX_HOST` (one server, or a job
+ * queued before the install had placement).
+ */
+export function ingestHostOf(
+  ingest: LiveJobIngest | undefined,
+  fallback: { host: string; port: number },
+): { host: string; port: number } {
+  if (ingest?.host === undefined) return fallback;
+  return { host: ingest.host, port: ingest.rtspPort ?? fallback.port };
 }
 
 /** The stream's address on MediaMTX, with the worker's read credentials. */

@@ -4,6 +4,7 @@ import { afterAll, afterEach, describe, expect, it } from "vitest";
 import {
   liveQueue,
   liveRecordingQueue,
+  liveRecordingQueueFor,
   transcodeQueue,
   UnrecoverableError,
   videoAiQueue,
@@ -11,7 +12,7 @@ import {
   webhookDeliveryQueue,
   Worker,
 } from "@vidcastx/queue";
-import { QUEUES } from "@vidcastx/queue/types";
+import { liveRecordingQueueName, QUEUES } from "@vidcastx/queue/types";
 import { redis } from "@vidcastx/redis";
 
 const JOB: TranscodeJobData = { videoId: "vid_1", orgId: "org_1", s3InputKey: "raw/org_1/vid_1.mp4", userId: "usr_1" };
@@ -40,6 +41,7 @@ afterAll(async () => {
     videoIngestQueue.close(),
     liveQueue.close(),
     liveRecordingQueue.close(),
+    liveRecordingQueueFor("b").close(),
   ]);
   redis.disconnect();
 });
@@ -60,6 +62,14 @@ describe("queue names", () => {
     expect(videoIngestQueue.name).toBe("video-ingest");
     expect(liveQueue.name).toBe("live");
     expect(liveRecordingQueue.name).toBe("live-recording");
+  });
+
+  it("give each ingest server its own recordings queue, the default server the plain one", () => {
+    expect(liveRecordingQueueName("default")).toBe("live-recording");
+    expect(liveRecordingQueueName("b")).toBe("live-recording-b");
+    expect(liveRecordingQueueFor("default")).toBe(liveRecordingQueue);
+    expect(liveRecordingQueueFor("b").name).toBe("live-recording-b");
+    expect(liveRecordingQueueFor("b")).toBe(liveRecordingQueueFor("b"));
   });
 });
 

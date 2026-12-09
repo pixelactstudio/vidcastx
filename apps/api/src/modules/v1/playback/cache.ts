@@ -74,6 +74,7 @@ const CachedLivePlayable = z.object({
   recordingPlaybackId: z.string().nullable(),
   recordingPolicy: z.enum(PLAYBACK_POLICIES).nullable(),
   webrtc: z.boolean(),
+  ingestServerId: z.string().nullable(),
 });
 
 function serialize(playable: VideoPlayable): string {

@@ -262,7 +262,7 @@ function deps(overrides: Partial<LiveWorkerDeps> = {}): LiveWorkerDeps {
     files,
     outputRoot,
     baseUrl,
-    inputUrl: (streamId) =>
+    inputUrl: ({ streamId }) =>
       liveInputUrl({
         host: started(mediamtx, "MediaMTX").getHost(),
         port: started(mediamtx, "MediaMTX").getMappedPort(RTSP_PORT),
@@ -581,7 +581,7 @@ describe("the input's health", () => {
     const data = newSession("passthrough");
     publish(data.streamId);
     await waitUntilReadable(data.streamId);
-    const inputUrl = deps().inputUrl(data.streamId);
+    const inputUrl = deps().inputUrl(data);
 
     // The publisher sends 1280x720 at 15 fps with a keyframe every 30 frames (2 s).
     const health = await sampleHealth(inputUrl);

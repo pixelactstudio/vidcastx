@@ -1,5 +1,5 @@
 {
-  "id": "2fefea67-9d47-4c8d-aa3d-3884ac30cdc3",
+  "id": "8a22ce3f-97c6-4fd2-88e8-69bd9d8d61fe",
   "prevId": "8673fd4e-4621-4381-9857-62bd392f5e12",
   "version": "7",
   "dialect": "postgresql",
@@ -2717,6 +2717,12 @@
           "notNull": true,
           "default": 1
         },
+        "ingest_server_id": {
+          "name": "ingest_server_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "recording_video_id": {
           "name": "recording_video_id",
           "type": "text",
@@ -2912,13 +2918,6 @@
           "notNull": true,
           "default": true
         },
-        "webrtc_playback": {
-          "name": "webrtc_playback",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "external_id": {
           "name": "external_id",
           "type": "text",
@@ -2927,6 +2926,12 @@
         },
         "passthrough": {
           "name": "passthrough",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ingest_server_id": {
+          "name": "ingest_server_id",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -2967,6 +2972,21 @@
           "columns": [
             {
               "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "live_stream_ingestServerId_idx": {
+          "name": "live_stream_ingestServerId_idx",
+          "columns": [
+            {
+              "expression": "ingest_server_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

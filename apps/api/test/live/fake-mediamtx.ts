@@ -26,18 +26,18 @@ export class FakeMediaMtx implements MediaMtxClient {
     this.paths.delete(livePath(liveStreamId));
   }
 
-  private check(): void {
-    if (this.down) throw new MediaMtxError("fake MediaMTX is down");
+  /** Answer with `answer()`, or reject as an unreachable MediaMTX does (asynchronously, like the real client). */
+  private respond<T>(answer: () => T): Promise<T> {
+    if (this.down) return Promise.reject(new MediaMtxError("fake MediaMTX is down"));
+    return Promise.resolve(answer());
   }
 
   getPath(name: string): Promise<IngestPath | null> {
-    this.check();
-    return Promise.resolve(this.paths.get(name) ?? null);
+    return this.respond(() => this.paths.get(name) ?? null);
   }
 
   listPaths(): Promise<IngestPath[]> {
-    this.check();
-    return Promise.resolve([...this.paths.values()]);
+    return this.respond(() => [...this.paths.values()]);
   }
 
   /** Whether MediaMTX records the stream's path. */
@@ -46,27 +46,28 @@ export class FakeMediaMtx implements MediaMtxClient {
   }
 
   startRecording(name: string): Promise<void> {
-    this.check();
-    if (this.refuseRecording) return Promise.reject(new MediaMtxError("fake MediaMTX refused the configuration"));
-    this.recording.add(name);
-    return Promise.resolve();
+    if (!this.down && this.refuseRecording) {
+      return Promise.reject(new MediaMtxError("fake MediaMTX refused the configuration"));
+    }
+    return this.respond(() => {
+      this.recording.add(name);
+    });
   }
 
   stopRecording(name: string): Promise<void> {
-    this.check();
-    this.recording.delete(name);
-    return Promise.resolve();
+    return this.respond(() => {
+      this.recording.delete(name);
+    });
   }
 
   listRecordingPaths(): Promise<string[]> {
-    this.check();
-    return Promise.resolve([...this.recording]);
+    return this.respond(() => [...this.recording]);
   }
 
   kick(source: IngestSource): Promise<void> {
-    this.check();
-    this.kicked.push(source);
-    for (const [name, path] of this.paths) if (path.source?.id === source.id) this.paths.delete(name);
-    return Promise.resolve();
+    return this.respond(() => {
+      this.kicked.push(source);
+      for (const [name, path] of this.paths) if (path.source?.id === source.id) this.paths.delete(name);
+    });
   }
 }

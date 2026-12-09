@@ -2,7 +2,7 @@ import type { OriginResult } from "@server/live/origin";
 import type { LiveStreamStatus } from "@vidcastx/database/schema/live-stream-schema";
 import type { PlaybackPolicy } from "@vidcastx/database/schema/video-schema";
 import { LIVE_MASTER_PLAYLIST, openLiveSegment, readLivePlaylist } from "@server/live/origin";
-import { liveSettings } from "@server/live/settings";
+import { ingestServerOf } from "@server/live/placement";
 import { endWhepSession, sendWhepOffer } from "@server/live/whep";
 
 import { desc, eq } from "@vidcastx/database";
@@ -41,6 +41,8 @@ export interface LivePlayable {
   recordingPolicy: PlaybackPolicy | null;
   /** Whether the stream opted in to WebRTC playback (WHEP). */
   webrtc: boolean;
+  /** The ingest server (MediaMTX) the stream publishes to, which also serves its WebRTC viewers. */
+  ingestServerId: string | null;
 }
 
 /** What the playback routes answer for a live stream when there is nothing to serve. */
@@ -80,6 +82,7 @@ export async function loadLivePlayable(playbackId: string): Promise<LivePlayable
       dvrWindowSeconds: true,
       createdAt: true,
       webrtcPlayback: true,
+      ingestServerId: true,
     },
     where: eq(liveStreams.playbackId, playbackId),
     with: {
@@ -115,6 +118,7 @@ export async function loadLivePlayable(playbackId: string): Promise<LivePlayable
     recordingPlaybackId: recording?.playbackId ?? null,
     recordingPolicy: recording?.playbackPolicy ?? null,
     webrtc: stream.webrtcPlayback,
+    ingestServerId: stream.ingestServerId,
   };
 }
 
@@ -209,9 +213,17 @@ function isSessionSegment(file: string, sessionId: string): boolean {
   return LIVE_SEGMENT_NAME.test(file) && file.startsWith(`${sessionId}_`);
 }
 
+/**
+ * The WHEP address of the MediaMTX the stream publishes to (its ingest server): WebRTC viewers
+ * read from that server, since only it has the stream. Null when that server offers no WebRTC.
+ */
+function webrtcBaseUrl(live: LivePlayable): string | null {
+  return ingestServerOf(live).webrtcUrl;
+}
+
 /** Why WebRTC playback is not offered, when it is not (`null` when it is). */
 function webrtcRefusal(live: LivePlayable): { ok: false; code: 404; error: string } | null {
-  if (liveSettings.webrtcUrl === undefined || !live.webrtc) {
+  if (webrtcBaseUrl(live) === null || !live.webrtc) {
     return { ok: false, code: 404, error: "WebRTC playback is not enabled for this stream" };
   }
   return isPlaying(live) ? null : notPlaying(live);
@@ -236,8 +248,8 @@ export const LivePlayback = {
     token: string | undefined,
   ): Promise<LiveOutcome<{ answer: string; sessionId: string }>> {
     const refused = webrtcRefusal(live);
-    const baseUrl = liveSettings.webrtcUrl;
-    if (refused !== null || baseUrl === undefined) return refused ?? UNAVAILABLE;
+    const baseUrl = webrtcBaseUrl(live);
+    if (refused !== null || baseUrl === null) return refused ?? UNAVAILABLE;
     const result = await sendWhepOffer({ baseUrl, streamId: live.streamId, playbackId: live.playbackId, token, sdp });
     if (!result.ok) return result;
     return { ok: true, value: { answer: result.answer, sessionId: result.sessionId } };
@@ -245,8 +257,8 @@ export const LivePlayback = {
 
   /** Ends a viewer's WebRTC session; false when MediaMTX did not know it. */
   async endWhep(live: LivePlayable, sessionId: string): Promise<boolean> {
-    const baseUrl = liveSettings.webrtcUrl;
-    if (baseUrl === undefined) return false;
+    const baseUrl = webrtcBaseUrl(live);
+    if (baseUrl === null) return false;
     return endWhepSession(baseUrl, live.streamId, sessionId);
   },
 

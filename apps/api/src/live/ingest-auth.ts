@@ -5,6 +5,7 @@ import { liveStreams } from "@vidcastx/database/schema/live-stream-schema";
 import { safeEqual } from "../modules/internal/credentials";
 import { verifyPlaybackToken } from "../modules/v1/playback/token";
 import { liveStreamIdFromPath, liveStreamIdFromWebrtcPath } from "./ingest";
+import { ingestServerOf } from "./placement";
 import { recordingStorageFull } from "./recording";
 import { liveSettings } from "./settings";
 import { parseStreamKey, verifyStreamSecret } from "./stream-key";
@@ -27,6 +28,11 @@ export interface IngestAuthRequest {
   path: string;
   user: string;
   password: string;
+  /**
+   * The ingest server asking (`?server=<id>` on MediaMTX's `authHTTPAddress`).
+   * Undefined when MediaMTX does not say, as on a single-server install.
+   */
+  serverId?: string | undefined;
 }
 
 export type IngestAuthDecision =
@@ -38,28 +44,42 @@ const NOT_ALLOWED = { allowed: false, status: 401, error: "Not allowed" } as con
 
 /**
  * An encoder may publish to `live/<id>` when its password is that stream's
- * key, live is on, and the stream is neither disabled nor already live (a
- * stream inside its reconnect window, `disconnected`, takes its encoder back).
+ * key, live is on, the asking server is the stream's ingest server, and the
+ * stream is neither disabled nor already live (a stream inside its reconnect
+ * window, `disconnected`, takes its encoder back).
  * A new session is refused while the recordings volume is nearly full (the
  * live worker reports it); a reconnect continues its session and is let in.
  */
-async function authorizePublish(path: string, password: string): Promise<IngestAuthDecision> {
+async function authorizePublish(
+  path: string,
+  password: string,
+  serverId: string | undefined,
+): Promise<IngestAuthDecision> {
   const liveStreamId = liveStreamIdFromPath(path);
   const key = parseStreamKey(password);
   if (liveStreamId === null || key === null || key.liveStreamId !== liveStreamId) return BAD_KEY;
 
   const [stream] = await db
-    .select({ status: liveStreams.status, streamKeyHash: liveStreams.streamKeyHash })
+    .select({
+      status: liveStreams.status,
+      streamKeyHash: liveStreams.streamKeyHash,
+      ingestServerId: liveStreams.ingestServerId,
+    })
     .from(liveStreams)
     .where(eq(liveStreams.id, liveStreamId));
   if (!stream || !verifyStreamSecret(key.secret, stream.streamKeyHash)) return BAD_KEY;
 
   if (!liveSettings.enabled) return { allowed: false, status: 403, error: "Live streaming is off" };
   if (stream.status === "disabled") return { allowed: false, status: 403, error: "The live stream is disabled" };
+  // One stream, one ingest server: an encoder on another server would make the stream live twice.
+  if (serverId !== undefined && ingestServerOf(stream).id !== serverId) {
+    return { allowed: false, status: 403, error: "The live stream publishes to another ingest server" };
+  }
   if (isLive(stream.status) && stream.status !== "disconnected") {
     return { allowed: false, status: 403, error: "The live stream is already live" };
   }
-  if (stream.status === "idle" && (await recordingStorageFull())) {
+  // The recordings volume that fills up is the one next to the stream's ingest server.
+  if (stream.status === "idle" && (await recordingStorageFull(ingestServerOf(stream).id))) {
     return { allowed: false, status: 403, error: "Recording storage is nearly full" };
   }
   return { allowed: true, liveStreamId };
@@ -82,20 +102,29 @@ function authorizeIngestRead(liveStreamId: string, user: string, password: strin
 /**
  * A WebRTC viewer reads `webrtc/<id>` (through the API's WHEP route, `whep.ts`): the user is the
  * stream's playback ID and the password its playback token (empty for a public stream). Allowed
- * only while live and WebRTC playback are on, the stream opted in, and it is playing.
+ * only while live is on, the stream opted in and is playing, and the asking server is the
+ * stream's ingest server with WebRTC playback configured.
  */
-async function authorizeWebrtcRead(liveStreamId: string, user: string, password: string): Promise<IngestAuthDecision> {
-  if (!liveSettings.enabled || liveSettings.webrtcUrl === undefined) return NOT_ALLOWED;
+async function authorizeWebrtcRead(
+  liveStreamId: string,
+  user: string,
+  password: string,
+  serverId: string | undefined,
+): Promise<IngestAuthDecision> {
+  if (!liveSettings.enabled) return NOT_ALLOWED;
   const [stream] = await db
     .select({
       playbackId: liveStreams.playbackId,
       policy: liveStreams.playbackPolicy,
       status: liveStreams.status,
       webrtcPlayback: liveStreams.webrtcPlayback,
+      ingestServerId: liveStreams.ingestServerId,
     })
     .from(liveStreams)
     .where(eq(liveStreams.id, liveStreamId));
   if (!stream || user !== stream.playbackId || !stream.webrtcPlayback) return NOT_ALLOWED;
+  const server = ingestServerOf(stream);
+  if (server.webrtcUrl === null || (serverId !== undefined && server.id !== serverId)) return NOT_ALLOWED;
   if (stream.status !== "active" && stream.status !== "disconnected") {
     return { allowed: false, status: 403, error: "The live stream is not playing" };
   }
@@ -106,11 +135,16 @@ async function authorizeWebrtcRead(liveStreamId: string, user: string, password:
 }
 
 /** Reads: the ingest path by the internal readers, the WebRTC path by viewers. Nothing else. */
-async function authorizeRead(path: string, user: string, password: string): Promise<IngestAuthDecision> {
+async function authorizeRead(
+  path: string,
+  user: string,
+  password: string,
+  serverId: string | undefined,
+): Promise<IngestAuthDecision> {
   const ingestId = liveStreamIdFromPath(path);
   if (ingestId !== null) return authorizeIngestRead(ingestId, user, password);
   const webrtcId = liveStreamIdFromWebrtcPath(path);
-  if (webrtcId !== null) return authorizeWebrtcRead(webrtcId, user, password);
+  if (webrtcId !== null) return authorizeWebrtcRead(webrtcId, user, password, serverId);
   return NOT_ALLOWED;
 }
 
@@ -139,8 +173,10 @@ export async function authorizeIngest(request: IngestAuthRequest): Promise<Inges
   if (request.action === "publish") {
     const relayed = liveStreamIdFromWebrtcPath(request.path);
     if (relayed !== null) return authorizeRelayPublish(relayed, request.user, request.password);
-    return authorizePublish(request.path, request.password);
+    return authorizePublish(request.path, request.password, request.serverId);
   }
-  if (request.action === "read") return authorizeRead(request.path, request.user, request.password);
+  if (request.action === "read") {
+    return authorizeRead(request.path, request.user, request.password, request.serverId);
+  }
   return NOT_ALLOWED;
 }

@@ -6,6 +6,8 @@ import { env as databaseEnv } from "@vidcastx/database/env";
 import { env as redisEnv } from "@vidcastx/redis/env";
 import { env as storageEnv } from "@vidcastx/storage/env";
 
+import { IngestServersSchema } from "./live/ingest-servers";
+
 export const env = createEnv({
   extends: [databaseEnv, redisEnv, storageEnv, authEnv()],
 
@@ -75,6 +77,9 @@ export const env = createEnv({
     // Set only when MediaMTX has a certificate (RTMPS on); unset, no RTMPS address is shown.
     LIVE_RTMPS_URL: z.url({ protocol: /^rtmps$/ }).optional(),
     LIVE_SRT_URL: z.url({ protocol: /^srt$/ }).optional(),
+    // More than one ingest server (MediaMTX): a JSON array of {id, internalHost, rtmpUrl, srtUrl, rtmpsUrl?,
+    // rtspPort?, apiPort?, down?}. Unset: one server from MEDIAMTX_API_URL and the LIVE_*_URL addresses above.
+    LIVE_INGEST_SERVERS: IngestServersSchema.optional(),
     // Encrypts simulcast targets' stream keys at rest: 32 random bytes as 64 hex characters (openssl rand -hex 32).
     // Unset: simulcast targets cannot be added. Changing it makes the stored keys unreadable (re-enter them).
     SIMULCAST_ENCRYPTION_KEY: z
