@@ -1,5 +1,5 @@
 #!/bin/sh
-# Smoke-tests freshly built images (vidcastx/<image>:$VIDCASTX_TAG) by starting docker-compose.prod.yml as shipped
+# Smoke-tests freshly built images (ghcr.io/pixelactstudio/vidcastx-<image>:$VIDCASTX_TAG) by starting docker-compose.prod.yml as shipped
 # (no test overlay) on empty volumes, then checking each requested service:
 #
 #   api     the migrate step brings the empty database to the current schema; /health and /ready answer 200
