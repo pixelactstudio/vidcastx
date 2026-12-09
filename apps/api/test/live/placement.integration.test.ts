@@ -49,6 +49,7 @@ function server(id: string, overrides: Partial<IngestServer> = {}): IngestServer
     srt: `srt://${id}.live.example.com:8890`,
     apiUrl: `http://mediamtx-${id}:9997`,
     rtsp: { host: `mediamtx-${id}`, port: 8554 },
+    hls: { url: `http://mediamtx-${id}:8888`, port: 8888 },
     webrtcUrl: null,
     down: false,
     ...overrides,
@@ -393,6 +394,29 @@ describe("WebRTC on several servers", () => {
     expect(job?.data.ingest).toEqual({ serverId: "b", host: "mediamtx-b", rtspPort: 8554 });
     expect(job?.data.captions).toEqual({ language: "es" });
   });
+
+  it("runs a browser session on a low-latency stream at low latency, like an encoder's", async () => {
+    // WHIP is standard mode only, and the worker re-encodes the ladder at either latency, so
+    // `latency: low` needs nothing of the browser: the job carries both, side by side.
+    const { stream } = await placedStream("b", { latency: "low" });
+    const { token } = await signPublishToken(stream.id, stream.streamKeyHash, 300);
+    const request = { action: "publish", path: `live/${stream.id}`, protocol: "webrtc", token };
+    expect((await authOn("b", request)).status).toBe(200);
+
+    fake("b").publish(stream.id, new Date(0), "webRTCSession");
+    expect((await eventFrom("b", `live/${stream.id}`, "online")).data).toEqual({ outcome: "connected" });
+
+    const job = await liveQueue.getJob(liveJobId((await openSessionId(stream.id)) ?? "", 1));
+    expect(job?.data).toMatchObject({ protocol: "webrtc", latency: "low", mode: "standard" });
+    expect(job?.data.captions).toBeUndefined();
+  });
+
+  it("refuses a browser publish to a rendition path, which only the live worker may publish", async () => {
+    const { stream } = await placedStream("b", { latency: "low" });
+    const { token } = await signPublishToken(stream.id, stream.streamKeyHash, 300);
+    const { status } = await authOn("b", { action: "publish", path: `live/${stream.id}/720p`, protocol: "webrtc", token });
+    expect(status).toBe(401);
+  });
 });
 
 describe("ingest events on several servers", () => {
@@ -404,7 +428,7 @@ describe("ingest events on several servers", () => {
 
     expect(data).toEqual({ outcome: "connected" });
     const job = await liveQueue.getJob(liveJobId((await openSessionId(stream.id)) ?? "", 1));
-    expect(job?.data.ingest).toEqual({ serverId: "b", host: "mediamtx-b", rtspPort: 8554 });
+    expect(job?.data.ingest).toEqual({ serverId: "b", host: "mediamtx-b", rtspPort: 8554, hlsPort: 8888 });
     expect(job?.data.dvrWindowSeconds).toBe(1800);
   });
 

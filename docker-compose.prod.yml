@@ -345,6 +345,8 @@ services:
       MTX_RTMPENCRYPTION: ${LIVE_RTMP_ENCRYPTION:-no}
       MTX_RTMPSERVERKEY: /certs/server.key
       MTX_RTMPSERVERCERT: /certs/server.crt
+      # Low-Latency HLS (L9): the API and the live worker read MediaMTX's HLS (8888, internal) with it.
+      MTX_HLSCDNSECRET: ${LIVE_READ_SECRET:-}
       # --- WebRTC playback (WHEP) ---
       # The WebRTC relay (mediamtx.yml) reads and publishes with the live read secret.
       LIVE_READ_SECRET: ${LIVE_READ_SECRET:-}

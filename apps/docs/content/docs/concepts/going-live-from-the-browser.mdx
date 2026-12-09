@@ -47,7 +47,7 @@ The browser never sees the stream key. It gets a **publish token**: a JWT that l
    v=0 …
    ```
 
-   `whipUrl` is the API's: it checks the token and forwards the offer to the MediaMTX of the stream's own live server, and only the media then goes straight to that server, over UDP. The API answers `201 Created` with the SDP answer as the body and the session's URL in `Location`. Set the answer as the remote description, and the stream turns `connected`, then `active` once viewers can watch. The session runs like an encoder's: the same webhooks, recording, simulcast, DVR and [live captions](/docs/concepts/live-captions).
+   `whipUrl` is the API's: it checks the token and forwards the offer to the MediaMTX of the stream's own live server, and only the media then goes straight to that server, over UDP. The API answers `201 Created` with the SDP answer as the body and the session's URL in `Location`. Set the answer as the remote description, and the stream turns `connected`, then `active` once viewers can watch. The session runs like an encoder's: the same webhooks, recording, simulcast, DVR, [live captions](/docs/concepts/live-captions) and [low latency](/docs/concepts/low-latency).
 
 4. **To stop**, close the connection and send `DELETE` to the `Location` URL. Closing the tab works too: the server notices within seconds.
 
@@ -95,7 +95,7 @@ As with the key, a stream takes one publisher at a time: while it is live (`conn
 
 ## Standard mode only
 
-Browsers send Opus audio, and may send VP8 instead of H.264 video. The [quality ladder](/docs/architecture/transcoding) of a `standard` stream re-encodes both into H.264 and AAC; a `passthrough` stream copies what it receives, and HLS players cannot play Opus. So the API refuses publish tokens for `passthrough` streams (`409`), and MediaMTX refuses a WebRTC publish to a stream switched to `passthrough` after its token was made. The dashboard asks the browser for H.264 first, which the ladder decodes most cheaply.
+Browsers send Opus audio, and may send VP8 instead of H.264 video. The [quality ladder](/docs/architecture/transcoding) of a `standard` stream re-encodes both into H.264 and AAC; a `passthrough` stream copies what it receives, and HLS players cannot play Opus. So the API refuses publish tokens for `passthrough` streams (`409`), and MediaMTX refuses a WebRTC publish to a stream switched to `passthrough` after its token was made. The dashboard asks the browser for H.264 first, which the ladder decodes most cheaply. A `standard` stream re-encodes at either latency, so `latency: low` works from the browser as it does from an encoder: the ladder goes back into MediaMTX as Low-Latency HLS.
 
 ## When it does not connect
 

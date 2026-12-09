@@ -64,6 +64,12 @@ export const env = createEnv({
       .url()
       .default("http://mediamtx:9997")
       .transform((url) => url.replace(/\/+$/, "")),
+    // MediaMTX's HLS server (internal network only): low-latency streams play from it, through the API.
+    // Read with LIVE_READ_SECRET, which MediaMTX takes as its CDN secret (MTX_HLSCDNSECRET).
+    MEDIAMTX_HLS_URL: z
+      .url()
+      .default("http://mediamtx:8888")
+      .transform((url) => url.replace(/\/+$/, "")),
     // MediaMTX's WebRTC (WHEP) listener on the internal network, e.g. http://mediamtx:8889. Set it to offer
     // WebRTC playback to streams that opt in (the API proxies WHEP to it); unset, every stream plays over HLS only.
     MEDIAMTX_WEBRTC_URL: z

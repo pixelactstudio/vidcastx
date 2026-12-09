@@ -15,13 +15,17 @@ import type { Transcriber } from "./captions/stt";
 import type { LiveSource } from "./ffmpeg/live-args";
 import type { SpawnFfmpeg } from "./ffmpeg/process";
 import type { LiveFiles } from "./live-files";
+import type { ArchivedPath } from "./low-latency-archive";
+import type { MediaMtxHls } from "./readiness";
 import type { RestartPolicy } from "./restart-policy";
 import type { EndAnnouncements } from "./session-end";
 import { LiveCaptions } from "./captions/live-captions";
 import {
+  buildLowLatencyLiveArgs,
   buildPassthroughLiveArgs,
   buildStandardLiveArgs,
   liveVariants,
+  lowLatencyMaster,
   liveWindowSegments,
   MASTER_PLAYLIST,
   PASSTHROUGH_RENDITION,
@@ -31,8 +35,9 @@ import {
   STANDARD_ANALYSIS_OPTIONS,
 } from "./ffmpeg/live-args";
 import { startFfmpeg } from "./ffmpeg/process";
+import { LowLatencyArchive } from "./low-latency-archive";
 import { claimStream, OWNER_REFRESH_MS, OWNER_TTL_SECONDS, releaseStream } from "./ownership";
-import { outputIsPlayable } from "./readiness";
+import { mediaMtxIsPlayable, outputIsPlayable } from "./readiness";
 import { DEFAULT_RESTART_POLICY, failuresAfterRun, restartDelayMs } from "./restart-policy";
 import { pruneSegments } from "./segment-pruner";
 import { SessionEnd } from "./session-end";
@@ -55,6 +60,18 @@ export interface LiveWorkerDeps {
   readSecret: string;
   /** FFmpeg video encoder for standard mode. */
   encoder: string;
+  /**
+   * Low-Latency HLS (L9): where a rendition is published back into MediaMTX
+   * (`rtsp://…/live/<id>/<rendition>`, with the worker's credentials), and MediaMTX's HLS server.
+   * Without it, `low` sessions run like `standard` ones.
+   */
+  lowLatency?: {
+    publishUrl: (session: LiveJobData, rendition: string) => string;
+    /** MediaMTX's HLS server on the session's ingest server. */
+    hls: (session: LiveJobData) => MediaMtxHls;
+    /** Reads MediaMTX's HLS (tests). */
+    fetchImpl?: typeof fetch;
+  };
   /** Reads the live input's height, frame rate and audio (standard mode). */
   probe?: (inputUrl: string) => Promise<LiveSource>;
   spawn?: SpawnFfmpeg;
@@ -75,6 +92,8 @@ export interface LiveWorkerDeps {
   onCaptionChunk?: (report: ChunkReport) => void;
   /** How often segments that left the playlists' window are swept from the disk. */
   pruneIntervalMs?: number;
+  /** How often a low-latency session with a DVR window copies MediaMTX's new segments (it keeps a few seconds). */
+  archiveIntervalMs?: number;
   /** Simulcast tuning (tests): the retry policy, how often targets are refreshed, and FFmpeg's spawn. */
   simulcast?: { policy?: RestartPolicy; refreshMs?: number; spawn?: SpawnFfmpeg };
 }
@@ -88,6 +107,8 @@ const DEFAULT_READINESS_POLL_MS = 500;
 const DEFAULT_END_GRACE_MS = 5000;
 /** Five segments: FFmpeg deletes as it goes, so the sweep only catches what it left behind. */
 const DEFAULT_PRUNE_INTERVAL_MS = 10_000;
+/** MediaMTX keeps 7 segments of at least 1 s (a keyframe interval): a copy each second never misses one. */
+const DEFAULT_ARCHIVE_INTERVAL_MS = 1000;
 
 function defaultProbe(inputUrl: string): Promise<LiveSource> {
   return probeVideo(inputUrl, [...RTSP_INPUT_OPTIONS, ...STANDARD_ANALYSIS_OPTIONS]);
@@ -97,10 +118,14 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** What one session needs to run FFmpeg: its arguments and the renditions it will write. */
+/** What one session needs to run FFmpeg: its arguments, and how to tell viewers can watch. */
 interface Output {
   args: string[];
+  isPlayable: () => Promise<boolean>;
+  /** The renditions FFmpeg writes to the folder, whose old segments the pruner sweeps. */
   renditions: string[];
+  /** Low latency with a DVR window: the copy of MediaMTX's segments that the window needs. */
+  archive?: LowLatencyArchive;
   /** The rendition live captions read the audio from; null when the input has no audio. */
   captionsRendition: string | null;
 }
@@ -153,30 +178,90 @@ class LiveSession {
       // The DVR window, or the plain 12 s one: how far back viewers can seek.
       playlistSegments: liveWindowSegments(this.data.dvrWindowSeconds),
     };
+    const lowLatency = this.lowLatency();
     if (this.data.mode === "passthrough") {
       await writeFile(path.join(this.directory, MASTER_PLAYLIST), passthroughMaster());
-      // The encoder's audio is copied as it is; a silent stream's chunks fail and get empty captions.
+      const onDisk = () => outputIsPlayable(this.directory, [PASSTHROUGH_RENDITION]);
+      // Low latency (option B): MediaMTX packages the encoder's own stream; the worker's copy stays
+      // (recording and standard playback read it), and the stream is active once both play.
+      const ingestPath = `live/${this.data.streamId}`;
+      const isPlayable = lowLatency
+        ? async () => (await onDisk()) && (await mediaMtxIsPlayable(lowLatency.hls, [ingestPath]))
+        : onDisk;
       this.output = {
         args: buildPassthroughLiveArgs(options),
+        isPlayable,
         renditions: [PASSTHROUGH_RENDITION],
+        archive: this.archive([{ rendition: PASSTHROUGH_RENDITION, mtxPath: ingestPath }]),
+        // The encoder's audio is copied as it is; a silent stream's chunks fail and get empty captions.
         captionsRendition: PASSTHROUGH_RENDITION,
       };
-    } else {
-      const source = await (this.deps.probe ?? defaultProbe)(options.inputUrl);
-      const variants = liveVariants(source);
-      console.log(
-        "%s %sp input, renditions %s",
-        this.tag,
-        String(source.height),
-        variants.map((v) => v.name).join(", "),
-      );
-      this.output = {
-        args: buildStandardLiveArgs(options, variants, source.hasAudio),
-        renditions: variants.map((variant) => variant.name),
-        captionsRendition: source.hasAudio ? smallestRendition(variants) : null,
-      };
+      return this.output;
     }
+
+    const source = await (this.deps.probe ?? defaultProbe)(options.inputUrl);
+    const variants = liveVariants(source);
+    const renditions = variants.map((variant) => variant.name);
+    console.log("%s %sp input, renditions %s", this.tag, String(source.height), renditions.join(", "));
+    if (lowLatency) {
+      // Low latency (option A): the ladder goes back into MediaMTX, which packages LL-HLS; the
+      // master playlist on disk only tells the API which renditions there are.
+      await writeFile(path.join(this.directory, MASTER_PLAYLIST), lowLatencyMaster(variants, source.hasAudio));
+      const archived = renditions.map((rendition) => ({
+        rendition,
+        mtxPath: `live/${this.data.streamId}/${rendition}`,
+      }));
+      const paths = archived.map((entry) => entry.mtxPath);
+      this.output = {
+        args: buildLowLatencyLiveArgs(options, variants, source.hasAudio, (name) =>
+          lowLatency.publishUrl(this.data, name),
+        ),
+        isPlayable: () => mediaMtxIsPlayable(lowLatency.hls, paths),
+        // Nothing of the HLS goes to the folder: MediaMTX packages it.
+        renditions: [],
+        archive: this.archive(archived),
+        // No segments of its own to transcribe: live captions are standard latency only (the API says so).
+        captionsRendition: null,
+      };
+      return this.output;
+    }
+    this.output = {
+      args: buildStandardLiveArgs(options, variants, source.hasAudio),
+      isPlayable: () => outputIsPlayable(this.directory, renditions),
+      renditions,
+      captionsRendition: source.hasAudio ? smallestRendition(variants) : null,
+    };
     return this.output;
+  }
+
+  /**
+   * A low-latency session with a DVR window keeps the window's segments of MediaMTX on disk
+   * (MediaMTX only holds a few seconds); without one, MediaMTX's window is all viewers get.
+   */
+  private archive(paths: ArchivedPath[]): LowLatencyArchive | undefined {
+    const lowLatency = this.lowLatency();
+    const windowSeconds = this.data.dvrWindowSeconds ?? 0;
+    if (lowLatency === undefined || windowSeconds <= 0) return undefined;
+    return new LowLatencyArchive(paths, {
+      hls: lowLatency.hls,
+      directory: this.directory,
+      windowSeconds,
+      fetchImpl: this.deps.lowLatency?.fetchImpl,
+    });
+  }
+
+  /** A low-latency session's MediaMTX (its ingest server's): where it publishes and reads LL-HLS. */
+  private lowLatency():
+    | { publishUrl: (session: LiveJobData, rendition: string) => string; hls: MediaMtxHls }
+    | undefined {
+    const deps = this.deps.lowLatency;
+    if (this.data.latency !== "low" || deps === undefined) return undefined;
+    return { publishUrl: deps.publishUrl, hls: deps.hls(this.data) };
+  }
+
+  /** Copy what MediaMTX completed since the last time, for the DVR window (low latency only). */
+  async archiveLowLatency(): Promise<void> {
+    await this.output?.archive?.poll();
   }
 
   /**
@@ -191,7 +276,7 @@ class LiveSession {
       return;
     }
     if (output.captionsRendition === null) {
-      console.warn("%s live captions are on, but the input has no audio", this.tag);
+      console.warn("%s live captions are on, but the session has no audio of its own (none, or low latency)", this.tag);
       return;
     }
     this.captions = new LiveCaptions({
@@ -232,7 +317,7 @@ class LiveSession {
   /** Check the folder once; the first time it is playable, tell the API the stream is active. */
   async checkReadiness(): Promise<void> {
     if (!this.output || this.activeReported) return;
-    if (!this.playable) this.playable = await outputIsPlayable(this.directory, this.output.renditions);
+    if (!this.playable) this.playable = await this.output.isPlayable();
     if (!this.playable) return;
     const result = await this.deps.api.markActive(this.data.sessionId);
     this.activeReported = true;
@@ -352,6 +437,26 @@ function watchDisk(session: LiveSession): () => void {
   };
 }
 
+/** Copy MediaMTX's new segments now and then, for the DVR window of a low-latency session. */
+function watchArchive(session: LiveSession): () => void {
+  let archiving = false;
+  const timer = setInterval(() => {
+    if (archiving) return;
+    archiving = true;
+    session
+      .archiveLowLatency()
+      .catch((error: unknown) => {
+        console.error("%s could not copy MediaMTX's segments for the DVR window; retrying", session.tag, error);
+      })
+      .finally(() => {
+        archiving = false;
+      });
+  }, session.deps.archiveIntervalMs ?? DEFAULT_ARCHIVE_INTERVAL_MS);
+  return () => {
+    clearInterval(timer);
+  };
+}
+
 /** After the linger, stop serving the session, drop the owner registration and delete the files. */
 function scheduleCleanup(session: LiveSession): void {
   const { deps, data, directory } = session;
@@ -413,12 +518,19 @@ export async function runLiveSession(data: LiveJobData, deps: LiveWorkerDeps): P
   );
   const stopReadiness = watchReadiness(session);
   const stopPruning = watchDisk(session);
+  const stopArchiving = watchArchive(session);
   const simulcast = startSimulcast(session);
   // Once ingest says the session is over, a target's dropped input is the end, not a failure to retry.
   const cancelSimulcastStop = end.onAnnounced(() => {
     void simulcast.stop();
   });
-  console.log("%s started (%s, DVR window %d s)", session.tag, data.mode, data.dvrWindowSeconds ?? 0);
+  console.log(
+    "%s started (%s, %s latency, DVR window %d s)",
+    session.tag,
+    data.mode,
+    data.latency ?? "standard",
+    data.dvrWindowSeconds ?? 0,
+  );
 
   try {
     const result = await supervise(session);
@@ -432,6 +544,7 @@ export async function runLiveSession(data: LiveJobData, deps: LiveWorkerDeps): P
   } finally {
     stopReadiness();
     stopPruning();
+    stopArchiving();
     cancelSimulcastStop();
     await Promise.all([simulcast.stop(), session.stopCaptions()]);
     await stopHeartbeat();

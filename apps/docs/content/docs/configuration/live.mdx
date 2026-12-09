@@ -28,6 +28,7 @@ To turn it off again, set `LIVE_ENABLED=false` and stop the `mediamtx` service (
 | `8189/udp` | WebRTC   | Browsers (the internet)  | The [WebRTC](#webrtc) media: browsers going live and viewers watching. Same number inside and outside (it is advertised to browsers). |
 | `8554/tcp` | RTSP     | Nothing: never published | The live worker reads streams here, inside the network.                                                                               |
 | `9997/tcp` | HTTP     | Nothing: never published | MediaMTX's control API, which the API reads.                                                                                          |
+| `8888/tcp` | HTTP     | Nothing: never published | Low-Latency HLS, which only the API and worker read. |
 | `8889/tcp` | HTTP     | Nothing: never published | MediaMTX's WHIP and WHEP endpoints, which the API proxies.                                                                            |
 
 Change the host ports with `LIVE_RTMP_PORT`, `LIVE_SRT_PORT`, `LIVE_RTMPS_PORT` and `LIVE_WEBRTC_UDP_PORT`. SRT and the WebRTC media are UDP: a firewall rule for TCP alone does not let them through.
@@ -37,7 +38,7 @@ Change the host ports with `LIVE_RTMP_PORT`, `LIVE_SRT_PORT`, `LIVE_RTMPS_PORT` 
 | Variable                       | Default                  | Notes                                                                                                                                                                                                                                     |
 | ------------------------------ | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `LIVE_ENABLED`                 | `false`                  | Turns on the live streams API and lets encoders in. Off, every publish is refused.                                                                                                                                                        |
-| `LIVE_READ_SECRET`             | empty                    | Password of the live worker, the only reader MediaMTX lets in (as user `live-worker`). At least 32 characters; empty, nobody reads.                                                                                                       |
+| `LIVE_READ_SECRET`             | empty                    | Password of the live worker, the only reader MediaMTX lets in (as user `live-worker`), and the HLS CDN secret. At least 32 characters; empty, nobody reads.                                                                               |
 | `LIVE_RTMP_URL`                | `rtmp://<API host>:1935` | The RTMP address encoders use, shown with every stream. Set it when encoders reach MediaMTX on another name or port.                                                                                                                      |
 | `LIVE_SRT_URL`                 | `srt://<API host>:8890`  | The SRT address encoders use.                                                                                                                                                                                                             |
 | `LIVE_RTMPS_URL`               | empty                    | The RTMPS address, for example `rtmps://live.example.com:1936`. Empty, no RTMPS address is shown.                                                                                                                                         |
@@ -50,6 +51,8 @@ Change the host ports with `LIVE_RTMP_PORT`, `LIVE_SRT_PORT`, `LIVE_RTMPS_PORT` 
 | `SIMULCAST_ALLOW_PRIVATE_URLS` | `false`                  | Allow simulcast servers on loopback and private networks. Keep `false` on a public instance: it is the SSRF guard.                                                                                                                        |
 | `LIVE_DVR_MAX_SECONDS`         | `14400`                  | The longest [DVR window](/docs/concepts/live-streams#dvr) a stream may set (4 hours). `0` turns DVR off. See the disk space below.                                                                                                        |
 | `MEDIAMTX_API_URL`             | `http://mediamtx:9997`   | MediaMTX's control API, as the API reaches it. Set by the compose file.                                                                                                                                                                   |
+| `MEDIAMTX_HLS_URL`             | `http://mediamtx:8888`   | MediaMTX's Low-Latency HLS server, as the API reaches it. |
+| `MEDIAMTX_HLS_PORT`            | `8888`                   | The same server's port, as the live worker reaches it on `MEDIAMTX_HOST`. |
 | `MEDIAMTX_WEBRTC_URL`          | empty                    | MediaMTX's [WebRTC](#webrtc) server (WHIP and WHEP), as the API reaches it: `http://mediamtx:8889`. Empty, browsers cannot go live and no stream plays over WebRTC. With `LIVE_INGEST_SERVERS`, each server's `webrtcPort` replaces it.   |
 | `LIVE_WEBRTC_UDP_PORT`         | `8189`                   | Host and container port for WebRTC media (UDP). The two must match: MediaMTX announces this port to browsers.                                                                                                                             |
 | `LIVE_WEBRTC_HOSTS`            | empty                    | Public IP addresses or host names MediaMTX announces to browsers, comma separated. Set it when the server is behind NAT.                                                                                                                  |
@@ -60,6 +63,22 @@ Change the host ports with `LIVE_RTMP_PORT`, `LIVE_SRT_PORT`, `LIVE_RTMPS_PORT` 
 | `LIVE_RECORDING_MIN_FREE_MB`   | `2048`                   | New live sessions are refused while the recordings volume has less free space than this.                                                                                                                                                  |
 
 `<API host>` is the host name of `API_PUBLIC_URL`.
+
+## Low-Latency HLS
+
+Streams with `latency: low` ([Low latency](/docs/concepts/low-latency)) are packaged by MediaMTX's HLS server. `mediamtx.yml` turns it on with these settings:
+
+| Setting              | Value           | Why                                                                                         |
+| -------------------- | --------------- | ------------------------------------------------------------------------------------------- |
+| `hls`, `hlsAddress`  | `true`, `:8888` | Internal only: viewers reach it through the API's playback routes.                          |
+| `hlsVariant`         | `lowLatency`    | LL-HLS: fMP4 parts, blocking playlist reloads, preload hints.                               |
+| `hlsPartDuration`    | `200ms`         | How often a player can get new media.                                                       |
+| `hlsSegmentDuration` | `1s`            | A segment closes on the first keyframe after it, so a 1-second GOP gives 1-second segments. |
+| `hlsSegmentCount`    | `7`             | Enough history for a player joining or catching up.                                         |
+| `hlsAlwaysRemux`     | `false`         | Muxers start when the live worker first asks for a low stream, not for every stream.        |
+| `hlsMuxerCloseAfter` | `60s`           | A muxer nobody reads closes after a minute.                                                 |
+
+The compose file sets `MTX_HLSCDNSECRET` to `LIVE_READ_SECRET`. The API and the live worker send it as `Authorization: Bearer`, which MediaMTX treats as its CDN: no per-viewer sessions and no auth call for each request. Nothing else can read port 8888, and it is never published. The path `live/<stream id>/<rendition>` takes the live worker's renditions back from MediaMTX; only the worker, with the read secret, may publish there.
 
 ## Recordings
 
@@ -75,6 +94,8 @@ The live worker writes each stream's playlists and segments to the `live_hls` vo
 | ------------------------------------------------------------------- | ---------- | ------- |
 | Passthrough at 6 Mb/s                                               | 1.4 GB     | 11 GB   |
 | Standard from 1080p (1080p, 720p and 480p, about 9.6 Mb/s together) | 2.2 GB     | 17 GB   |
+
+A [low-latency](/docs/concepts/low-latency#with-a-dvr-window) session with a DVR window keeps the same amount there: its copy of the segments MediaMTX packaged. A low-latency `passthrough` session keeps both, so twice that.
 
 Size the volume for the streams you expect to run at once, or lower `LIVE_DVR_MAX_SECONDS`. FFmpeg deletes segments as they leave the window. Every 10 seconds the worker also deletes any segment FFmpeg left behind, for example after a crash, so the disk holds the window and a few segments more. A session's folder is removed 30 seconds after it ends.
 
@@ -137,7 +158,7 @@ Each publish token comes with the TURN servers and credentials made for that bro
 
 ## How it works
 
-- **Who may publish.** MediaMTX asks `POST /api/internal/live/auth` before every publish and read. A publish over RTMP or SRT needs the stream's key; over WebRTC, a publish token for that stream (never the key), on the stream's own server. Either way it needs live streaming on, and a stream that is neither disabled nor already live; a stream inside its reconnect window takes its encoder back. Only the live worker may read, and viewers over [WebRTC](#webrtc-playback). Ten refused attempts in a minute from one encoder address block it for the rest of that minute.
+- **Who may publish.** MediaMTX asks `POST /api/internal/live/auth` before every publish and read. A publish over RTMP or SRT needs the stream's key; over WebRTC, a publish token for that stream (never the key), on the stream's own server. Either way it needs live streaming on, and a stream that is neither disabled nor already live; a stream inside its reconnect window takes its encoder back. Only the live worker may read (and, for low-latency streams, publish renditions back), and viewers over [WebRTC](#webrtc-playback). Ten refused attempts in a minute from one encoder address block it for the rest of that minute.
 - **Online and offline.** When a stream starts or stops arriving, MediaMTX calls `POST /api/internal/live/events`. The API does not take the call's word for it: it reads the stream's state from MediaMTX's control API, then moves the stream (`connected`, or `disconnected` for the reconnect window, then `idle`). Going online also queues the session for the live worker.
 - **Reconciliation.** Every 5 seconds the API compares MediaMTX's streams with its own. It ends sessions whose `offline` call was lost and closes reconnect windows that ran out. It disconnects a publisher it does not expect (a disabled or deleted stream, or one ended with `complete` while the encoder kept sending); a well-behaved encoder reconnects, and that goes through the key check again. While MediaMTX cannot be reached, it changes nothing.
 - **More than one server.** Streams are placed on one of several ingest servers and keep it; see [Live on several servers](/docs/configuration/live-servers).

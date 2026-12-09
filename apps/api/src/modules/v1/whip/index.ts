@@ -110,7 +110,7 @@ export const whipController = new Elysia({ prefix: "/whip", name: "whip-controll
       detail: operation("Live Streams", "Go live over WebRTC (WHIP)", {
         auth: "public",
         description:
-          "Publish to a `standard` live stream over WebRTC (WHIP, RFC 9725), from a browser or any WHIP client, with a publish token from `POST /api/v1/live-streams/{id}/publish-token` as `Authorization: Bearer` (never the stream key). Post an SDP offer (`Content-Type: application/sdp`) with its ICE candidates gathered; get the SDP answer and, in `Location`, the session URL to `DELETE` to stop. Trickle ICE (`PATCH`) is not supported. The media flows over UDP straight to the stream's own live server; the session starts like an encoder's, so recording, simulcast, DVR and live captions apply.",
+          "Publish to a `standard` live stream over WebRTC (WHIP, RFC 9725), from a browser or any WHIP client, with a publish token from `POST /api/v1/live-streams/{id}/publish-token` as `Authorization: Bearer` (never the stream key). Post an SDP offer (`Content-Type: application/sdp`) with its ICE candidates gathered; get the SDP answer and, in `Location`, the session URL to `DELETE` to stop. Trickle ICE (`PATCH`) is not supported. The media flows over UDP straight to the stream's own live server; the session starts like an encoder's, so recording, simulcast, DVR, live captions and low latency apply.",
         responses: {
           201: { description: "The SDP answer (`application/sdp`); `Location` names the session" },
           400: { description: "Invalid SDP offer" },

@@ -134,6 +134,8 @@ export interface PlaybackMetadata {
   live: boolean;
   /** The live stream's status; null for a video. */
   liveStatus: LivePlayable["status"] | null;
+  /** The open session's latency (`low`: Low-Latency HLS, so players tune for it); null for a video or while not live. */
+  liveLatency: LivePlayable["latency"] | null;
   /** Seconds a viewer can seek back while the stream is live (0: DVR off); null for a video. */
   dvrWindowSeconds: number | null;
   /** ISO time the stream's most recent session ended; null if never, while a session is open, or for a video. */
@@ -331,6 +333,7 @@ async function liveMetadata(live: LivePlayable, grant: PlaybackGrant | undefined
     captions: [],
     live: true,
     liveStatus: live.status,
+    liveLatency: isPlaying(live) ? live.latency : null,
     dvrWindowSeconds: live.dvrWindowSeconds,
     lastSessionEndedAt: live.lastSessionEndedAt?.toISOString() ?? null,
     recordingPlaybackId: live.recordingPlaybackId,
@@ -384,6 +387,7 @@ export const PlaybackService = {
       })),
       live: false,
       liveStatus: null,
+      liveLatency: null,
       dvrWindowSeconds: null,
       lastSessionEndedAt: null,
       recordingPlaybackId: null,

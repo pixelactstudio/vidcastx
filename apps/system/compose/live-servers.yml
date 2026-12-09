@@ -33,6 +33,8 @@ services:
       VIDCASTX_API_URL: http://api:4001
       VIDCASTX_INGEST_SERVER: b
       MTX_AUTHHTTPADDRESS: http://api:4001/api/internal/live/auth?server=b
+      # Low-Latency HLS (L9): the API and the live workers read it as its CDN, as on server `a`.
+      MTX_HLSCDNSECRET: ${LIVE_READ_SECRET}
       # WebRTC playback, as on server `a`: the relay's secret and this server's own media port.
       LIVE_READ_SECRET: ${LIVE_READ_SECRET}
       MTX_WEBRTCLOCALUDPADDRESS: :${SYSTEM_WEBRTC_B_PORT}

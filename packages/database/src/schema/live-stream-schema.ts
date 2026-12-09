@@ -29,6 +29,16 @@ export type LiveStreamMode = (typeof LIVE_STREAM_MODES)[number];
 
 export const liveStreamModeEnum = pgEnum("live_stream_mode", LIVE_STREAM_MODES);
 
+/**
+ * How far behind real time viewers are:
+ * - `standard` — 2 s segments from the live worker (about 6–10 s behind).
+ * - `low` — Low-Latency HLS packaged by MediaMTX (partial segments, blocking playlist reloads; about 2–4 s).
+ */
+export const LIVE_STREAM_LATENCIES = ["standard", "low"] as const;
+export type LiveStreamLatency = (typeof LIVE_STREAM_LATENCIES)[number];
+
+export const liveStreamLatencyEnum = pgEnum("live_stream_latency", LIVE_STREAM_LATENCIES);
+
 /** Why a live session ended. */
 export const LIVE_SESSION_END_REASONS = [
   /** The encoder went away and did not come back within the reconnect window. */
@@ -75,6 +85,8 @@ export const liveStreams = pgTable(
       .generatedAlwaysAs(sql`CASE WHEN "visibility" = 'public' THEN 'public' ELSE 'signed' END`),
     status: liveStreamStatusEnum("status").default("idle").notNull(),
     mode: liveStreamModeEnum("mode").default("standard").notNull(),
+    /** Applies from the next session: a session keeps the latency it started with (`live_session.latency`). */
+    latency: liveStreamLatencyEnum("latency").default("standard").notNull(),
     /** Hex SHA-256 of the stream key's secret part. The key itself is shown once, on create and on reset. */
     streamKeyHash: text("stream_key_hash").notNull(),
     /** Seconds an encoder may be gone before the session ends. */
@@ -138,6 +150,8 @@ export const liveSessions = pgTable(
     startedAt: timestamp("started_at").defaultNow().notNull(),
     endedAt: timestamp("ended_at"),
     endReason: liveSessionEndReasonEnum("end_reason"),
+    /** The stream's latency when the session opened: what the live worker and playback use for it. */
+    latency: liveStreamLatencyEnum("latency").default("standard").notNull(),
     /**
      * Whether this session's recording becomes a video: the stream's
      * `recordingEnabled` when the session opened (changes apply from the next session).

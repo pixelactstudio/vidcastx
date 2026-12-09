@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import type { LiveMetadata, LiveView } from "./live";
+import { hlsResumePosition, webrtcSeekBehind } from "./dvr";
 import {
   isLiveStatus,
   LIVE_MESSAGES,
+  liveEngineConfig,
+  liveHlsSource,
   livePollDelay,
+  liveTransport,
   liveView,
   MAX_RECONNECT_ATTEMPTS,
   needsLiveReload,
@@ -19,6 +23,7 @@ const WHEP = "https://api.example.com/api/v1/playback/pb_live1/whep";
 const neverLive: LiveMetadata = {
   live: true,
   liveStatus: "idle",
+  liveLatency: null,
   playbackUrl: null,
   lastSessionEndedAt: null,
   recordingPlaybackId: null,
@@ -189,5 +194,60 @@ describe("shouldStartLive", () => {
   it("follows autoplay when the page opens on a stream that is already live", () => {
     expect(shouldStartLive({ previous: null, autoplay: false, viewerWasPlaying: false })).toBe(false);
     expect(shouldStartLive({ previous: null, autoplay: true, viewerWasPlaying: false })).toBe(true);
+  });
+});
+
+describe("liveEngineConfig", () => {
+  it("tunes hls.js for Low-Latency HLS when the session is low latency", () => {
+    expect(liveEngineConfig("low")).toEqual({
+      lowLatencyMode: true,
+      maxLiveSyncPlaybackRate: 1.25,
+      backBufferLength: 4,
+    });
+  });
+
+  it("keeps hls.js's live defaults otherwise", () => {
+    expect(liveEngineConfig("standard")).toEqual({ lowLatencyMode: true, maxLiveSyncPlaybackRate: 1 });
+    expect(liveEngineConfig(null)).toEqual({ lowLatencyMode: true, maxLiveSyncPlaybackRate: 1 });
+  });
+});
+
+describe("a low-latency stream with WebRTC playback and a DVR window", () => {
+  const metadata: LiveMetadata = {
+    ...neverLive,
+    liveStatus: "active",
+    liveLatency: "low",
+    playbackUrl: MASTER,
+    webrtcUrl: WHEP,
+  };
+  const view = liveView(metadata);
+  const lowLatency = { lowLatencyMode: true, maxLiveSyncPlaybackRate: 1.25, backBufferLength: 4 };
+
+  it("plays over WebRTC first, with the Low-Latency HLS playlist kept as the fallback", () => {
+    expect(view).toEqual({ kind: "live", playbackUrl: MASTER, webrtcUrl: WHEP });
+    expect(liveTransport({ webrtcUrl: WHEP }, true)).toBe("webrtc");
+  });
+
+  it("falls back to Low-Latency HLS, not standard HLS, when WebRTC cannot play", () => {
+    expect(liveTransport({ webrtcUrl: WHEP }, false)).toBe("hls");
+    expect(liveHlsSource(MASTER, metadata.liveLatency)).toEqual({ src: MASTER, engine: { hlsJs: lowLatency } });
+  });
+
+  it("drops to Low-Latency HLS to seek back into the window, then resumes that far behind live", () => {
+    // A 120 s window: the viewer picks 30 s on the bar, 90 s behind live.
+    const behind = webrtcSeekBehind(120, 30);
+    expect(behind).toBe(90);
+    expect(liveHlsSource(MASTER, metadata.liveLatency).engine.hlsJs).toEqual(lowLatency);
+    expect(hlsResumePosition({ start: 1000, end: 1120 }, behind)).toBe(1030);
+    // Near the live edge there is nothing to go back to: WebRTC keeps playing.
+    expect(webrtcSeekBehind(120, 119)).toBe(0);
+  });
+
+  it("plays a standard-latency stream's fallback with hls.js's live defaults", () => {
+    expect(liveHlsSource(MASTER, "standard").engine.hlsJs).toEqual({
+      lowLatencyMode: true,
+      maxLiveSyncPlaybackRate: 1,
+    });
+    expect(liveTransport({ webrtcUrl: null }, true)).toBe("hls");
   });
 });

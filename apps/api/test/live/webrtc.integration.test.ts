@@ -131,6 +131,19 @@ describe("webrtcUrl in playback metadata", () => {
     expect((await metadata(idle.playbackId)).webrtcUrl).toBeNull();
   });
 
+  it("comes with Low-Latency HLS and the DVR window for a low-latency stream", async () => {
+    const { stream } = await playingStream({ latency: "low", dvrWindowSeconds: 120 });
+
+    // The player plays over WebRTC, and falls back (or seeks back into the window) to LL-HLS.
+    expect(await metadata(stream.playbackId)).toMatchObject({
+      liveStatus: "active",
+      liveLatency: "low",
+      dvrWindowSeconds: 120,
+      playbackUrl: `${API}/${stream.playbackId}/master.m3u8`,
+      webrtcUrl: `${API}/${stream.playbackId}/whep`,
+    });
+  });
+
   it("is null for a video", async () => {
     const orgId = await createOrganization();
     const video = await insertVideo(orgId, { status: "ready", visibility: "public" });
@@ -311,6 +324,7 @@ function useTwoServers(eu2WebrtcUrl: string | null = secondMediaMtx.baseUrl): vo
     srt: "srt://eu-2.live.example.com:8890",
     apiUrl: "http://mediamtx-eu-2:9997",
     rtsp: { host: "mediamtx-eu-2", port: 8554 },
+    hls: { url: "http://mediamtx-eu-2:8888", port: 8888 },
     webrtcUrl: eu2WebrtcUrl,
     down: false,
   };

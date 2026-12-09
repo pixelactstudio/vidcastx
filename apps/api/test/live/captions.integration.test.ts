@@ -76,6 +76,25 @@ describe("turning live captions on", () => {
     expect((await item.patch({ liveCaptions: false, name: "Renamed" }, { headers })).status).toBe(200);
   });
 
+  it("is refused together with low latency, on create and on update", async () => {
+    useSpeechToText();
+    const { headers } = await createSession();
+    const refused = await liveApi.post({ name: "Keynote", liveCaptions: true, latency: "low" }, { headers });
+    expect(refused.status).toBe(400);
+    expect(JSON.stringify(refused.error?.value)).toContain("standard latency");
+
+    const captioned = await liveApi.post({ name: "Keynote", liveCaptions: true }, { headers });
+    expect((await liveApi({ id: captioned.data?.id ?? "" }).patch({ latency: "low" }, { headers })).status).toBe(400);
+
+    const lowLatency = await liveApi.post({ name: "Keynote", latency: "low" }, { headers });
+    const item = liveApi({ id: lowLatency.data?.id ?? "" });
+    expect((await item.patch({ liveCaptions: true }, { headers })).status).toBe(400);
+    // Switching both in one request works: the stream ends up with captions at standard latency.
+    const switched = await item.patch({ liveCaptions: true, latency: "standard" }, { headers });
+    expect(switched.status).toBe(200);
+    expect(switched.data).toMatchObject({ liveCaptions: true, latency: "standard" });
+  });
+
   it("rejects a language that is not an ISO 639-1 code", async () => {
     useSpeechToText();
     const { headers } = await createSession();
@@ -97,7 +116,7 @@ describe("the live worker's job", () => {
     updatedAt: new Date(),
     ingestServerId: "eu-1",
   };
-  const session = { id: "lss_1", connections: 2 };
+  const session = { id: "lss_1", connections: 2, latency: "standard" as const };
   const server: IngestServer = {
     id: "eu-1",
     rtmp: "rtmp://eu-1.example.test/live",
@@ -105,6 +124,7 @@ describe("the live worker's job", () => {
     srt: "srt://eu-1.example.test:8890",
     apiUrl: "http://mediamtx-eu-1:9997",
     rtsp: { host: "mediamtx-eu-1", port: 8554 },
+    hls: { url: "http://mediamtx-eu-1:8888", port: 8888 },
     webrtcUrl: null,
     down: false,
   };
@@ -116,7 +136,8 @@ describe("the live worker's job", () => {
       connection: 2,
       orgId: "org_1",
       mode: "standard",
-      ingest: { serverId: "eu-1", host: "mediamtx-eu-1", rtspPort: 8554 },
+      latency: "standard",
+      ingest: { serverId: "eu-1", host: "mediamtx-eu-1", rtspPort: 8554, hlsPort: 8888 },
       dvrWindowSeconds: 0,
       captions: { language: "de" },
     });
@@ -125,6 +146,10 @@ describe("the live worker's job", () => {
   it("leaves them out when the stream has them off, or speech-to-text is gone", () => {
     expect(liveJobData({ ...stream, liveCaptions: false }, server, session, true)).not.toHaveProperty("captions");
     expect(liveJobData(stream, server, session, false)).not.toHaveProperty("captions");
+  });
+
+  it("leaves them out of a low-latency session, which writes no segments of its own to transcribe", () => {
+    expect(liveJobData(stream, server, { ...session, latency: "low" }, true)).not.toHaveProperty("captions");
   });
 });
 

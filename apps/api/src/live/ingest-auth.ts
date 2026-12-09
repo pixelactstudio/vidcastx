@@ -4,7 +4,7 @@ import { liveStreams } from "@vidcastx/database/schema/live-stream-schema";
 
 import { safeEqual } from "../modules/internal/credentials";
 import { verifyPlaybackToken } from "../modules/v1/playback/token";
-import { livePath, liveStreamIdFromPath, liveStreamIdFromWebrtcPath } from "./ingest";
+import { livePath, liveStreamIdFromPath, liveStreamIdFromRenditionPath, liveStreamIdFromWebrtcPath } from "./ingest";
 import { ingestServerOf } from "./placement";
 import { verifyPublishToken } from "./publish-token";
 import { recordingStorageFull } from "./recording";
@@ -155,6 +155,15 @@ function authorizeIngestRead(liveStreamId: string, user: string, password: strin
 }
 
 /**
+ * Only the live worker publishes renditions (`live/<id>/<rendition>`, low-latency sessions): its
+ * FFmpeg sends each rendition of the ladder back to MediaMTX, which packages Low-Latency HLS.
+ */
+function authorizeRenditionPublish(liveStreamId: string, user: string, password: string): IngestAuthDecision {
+  if (!isInternal([LIVE_READER_USER], user, password)) return NOT_ALLOWED;
+  return { allowed: true, liveStreamId };
+}
+
+/**
  * A WebRTC viewer reads `webrtc/<id>` (through the API's WHEP route, `whep.ts`): the user is the
  * stream's playback ID and the password its playback token (empty for a public stream). Allowed
  * only while live is on, the stream opted in and is playing, and the asking server is the
@@ -223,6 +232,8 @@ async function authorizeRelayPublish(
  */
 export function countsTowardRateLimit(request: Pick<IngestAuthRequest, "action" | "path" | "protocol">): boolean {
   if (liveStreamIdFromWebrtcPath(request.path) !== null) return false;
+  // A rendition takes the worker's read secret whatever the claimed protocol: a guess there counts.
+  if (liveStreamIdFromRenditionPath(request.path) !== null) return true;
   return !(request.action === "publish" && request.protocol === "webrtc");
 }
 
@@ -231,6 +242,8 @@ export async function authorizeIngest(request: IngestAuthRequest): Promise<Inges
   if (request.action === "publish") {
     const relayed = liveStreamIdFromWebrtcPath(request.path);
     if (relayed !== null) return authorizeRelayPublish(relayed, request.user, request.password);
+    const rendition = liveStreamIdFromRenditionPath(request.path);
+    if (rendition !== null) return authorizeRenditionPublish(rendition, request.user, request.password);
     return request.protocol === "webrtc"
       ? authorizeTokenPublish(request.path, request.token === "" ? request.password : request.token, request.serverId)
       : authorizeKeyPublish(request.path, request.password, request.serverId);
