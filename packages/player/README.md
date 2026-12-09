@@ -9,6 +9,7 @@ The video player of [VidcastX](https://github.com/pixelactstudio/vidcastx), the 
 - Settings menu with captions (every track of the stream), quality and playback speed
 - Keyboard shortcuts, picture-in-picture, fullscreen
 - Theming with CSS variables
+- Live streams: a live badge, waiting and ended screens, reconnection after a drop, then the recording
 - Counts one view per page load when playback starts
 - Built on [Video.js v10](https://videojs.org) (Apache-2.0); every control is reachable by keyboard and labelled
 
@@ -57,10 +58,11 @@ Each attribute has a matching property (`playbackId`, `apiUrl`, `token`, `startT
 | `play()`, `pause()`         | Start and pause playback.                                       |
 | `seekTo(seconds, { play })` | Jump to a time; starts playing unless `play: false`.            |
 | `currentTime`               | The playhead in seconds. Setting it seeks.                      |
-| `duration`, `paused`        | Read-only playback state.                                       |
+| `duration`, `paused`        | Read-only playback state (`duration` is `Infinity` for live).   |
 | `metadata`                  | The loaded playback metadata, or `null`.                        |
 | `chapters`                  | The chapters, in order: `{ index, startTime, endTime, title }`. |
 | `reload()`                  | Load the video again, for example after its token was renewed.  |
+| `liveState`                 | A live stream's state (see Live streams), or `null` for videos. |
 
 ## Events
 
@@ -71,9 +73,14 @@ Each attribute has a matching property (`playbackId`, `apiUrl`, `token`, `startT
 | `ended`         | Playback reached the end.                                                                                                                                                                     |
 | `timeupdate`    | The playhead moved. `event.currentTime` and `event.duration` (seconds).                                                                                                                       |
 | `chapterchange` | Playback entered another chapter. `event.chapter` is the chapter, or `null` before the first one.                                                                                             |
+| `livestatechange` | A live stream changed state: `event.state`. |
 | `error`         | Nothing can be played. `event.code` (`not-found`, `needs-token`, `bad-token`, `not-ready`, `unavailable`, `invalid-attributes`, `playback`) and `event.message`, which the player also shows. |
 
-The events are `VidcastxTimeUpdateEvent`, `VidcastxChapterChangeEvent` and `VidcastxErrorEvent`, all exported.
+The events are `VidcastxTimeUpdateEvent`, `VidcastxChapterChangeEvent`, `VidcastxLiveStateEvent` and `VidcastxErrorEvent`, all exported.
+
+## Live streams
+
+A live stream's playback ID plays in live mode: a **Live** badge that jumps back to the live edge and no duration; a waiting screen until the stream starts, after which it plays by itself (muted players, because of browsers' autoplay rules); reconnection after a short drop, with growing waits (1, 2, 4, 8, then 15 seconds); an ended screen that switches to the recording once it is ready; and a disabled screen. The `liveState` property and `data-live-state` attribute (`waiting`, `live`, `reconnecting`, `ended`, `disabled`, `recording`) follow it, and `livestatechange` fires on each change.
 
 ## React
 
@@ -131,7 +138,7 @@ pnpm --filter @vidcastx/player build  # dist/ (npm) and dist/cdn/ (script tag)
 pnpm --filter @vidcastx/player test
 ```
 
-The test page plays a public and a signed video from a running API: fill in the API URL, the playback IDs and a token, or pass them in the query string (`?api=…&public=pb_…&signed=pb_…&token=…`).
+The test page plays a public and a signed video and a live stream from a running API: fill in the API URL, the playback IDs and a token, or pass them in the query string (`?api=…&public=pb_…&signed=pb_…&token=…&live=pb_…`).
 
 ## License
 
