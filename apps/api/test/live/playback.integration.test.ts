@@ -4,12 +4,13 @@ import { moveLiveStream } from "@server/live/lifecycle";
 import { liveSettings } from "@server/live/settings";
 import { invalidatePlayable } from "@server/modules/v1/playback/cache";
 import { deliveryConfig, setDeliveryConfig } from "@server/modules/v1/playback/delivery";
-import { signPlaybackToken } from "@server/modules/v1/playback/token";
+import { playbackTokenExpiry, signPlaybackToken } from "@server/modules/v1/playback/token";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { liveSessions } from "@vidcastx/database/schema/live-stream-schema";
+import { liveOwnerKey } from "@vidcastx/queue/types";
 import { redis } from "@vidcastx/redis";
 import { insertVideo } from "@vidcastx/testing/fixtures";
 
@@ -76,6 +77,7 @@ const MetadataKeys = [
   "liveStatus",
   "lastSessionEndedAt",
   "recordingPlaybackId",
+  "recordingToken",
 ];
 
 function get(path: string, method = "GET"): Promise<Response> {
@@ -142,6 +144,7 @@ describe("GET /api/v1/playback/:playbackId for a live stream", () => {
       liveStatus: "active",
       lastSessionEndedAt: null,
       recordingPlaybackId: null,
+      recordingToken: null,
     });
   });
 
@@ -386,7 +389,7 @@ describe("live playlists and segments", () => {
 
   it("answers 503 with Retry-After while no worker owns an active stream", async () => {
     const { stream, playbackId, sessionId } = await activeStream();
-    await redis.del(`live:owner:${stream.id}`);
+    await redis.del(liveOwnerKey(stream.id));
 
     for (const path of ["master.m3u8", "720p.m3u8", `segments/public/${sessionId}/${sessionId}_720p_00008.ts`]) {
       const res = await get(`${playbackId}/${path}`);
@@ -403,7 +406,7 @@ describe("live playlists and segments", () => {
     await gone.start();
     const address = gone.baseUrl;
     await gone.stop();
-    await redis.set(`live:owner:${stream.id}`, address, "EX", 30);
+    await redis.set(liveOwnerKey(stream.id), address, "EX", 30);
 
     expect((await get(`${playbackId}/master.m3u8`)).status).toBe(503);
   });
@@ -474,6 +477,71 @@ describe("signed live streams", () => {
     expect(updated.status).toBe(200);
 
     expect((await get(`${playbackId}/master.m3u8`)).status).toBe(401);
+  });
+});
+
+describe("the recording token", () => {
+  /** End the stream's session and link it to a ready recording of the given visibility, as L7 does. */
+  async function endWithRecording(
+    stream: { id: string; orgId: string; playbackId: string },
+    visibility: "public" | "private",
+  ) {
+    const ended = await endSession(stream.id);
+    const recording = await insertVideo(stream.orgId, { status: "ready", visibility });
+    await db.update(liveSessions).set({ recordingVideoId: recording.id }).where(eq(liveSessions.id, ended.id));
+    await invalidatePlayable(stream.playbackId);
+    return recording;
+  }
+
+  it("mints a token for a signed recording, for a holder of the stream's token, expiring no later", async () => {
+    const { stream, playbackId } = await activeStream("private");
+    const recording = await endWithRecording(stream, "private");
+    const streamToken = await signPlaybackToken(playbackId, 600);
+
+    const res = await get(`${playbackId}?token=${encodeURIComponent(streamToken.token)}`);
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+    const body = await json(res);
+    expect(body.recordingPlaybackId).toBe(recording.playbackId);
+    const recordingToken = body.recordingToken;
+    if (typeof recordingToken !== "string") throw new Error("expected a recording token");
+
+    const expiresAt = await playbackTokenExpiry(recordingToken, recording.playbackId);
+    expect(expiresAt).not.toBeNull();
+    expect(expiresAt?.getTime()).toBeLessThanOrEqual(streamToken.expiresAt.getTime());
+    // It plays the recording and nothing else.
+    expect(await playbackTokenExpiry(recordingToken, playbackId)).toBeNull();
+    expect((await get(`${recording.playbackId}?token=${encodeURIComponent(recordingToken)}`)).status).toBe(200);
+    expect((await get(recording.playbackId)).status).toBe(401);
+  });
+
+  it("mints nothing without a valid stream token", async () => {
+    const signed = await activeStream("private");
+    await endWithRecording(signed.stream, "private");
+    const foreign = await signPlaybackToken("pb_someoneelse", 600);
+
+    expect((await get(signed.playbackId)).status).toBe(401);
+    expect((await get(`${signed.playbackId}?token=${foreign.token}`)).status).toBe(403);
+
+    // A public stream's viewers hold no token, so its signed recording gets none either.
+    const open = await activeStream("public");
+    const recording = await endWithRecording(open.stream, "private");
+    expect(await json(await get(open.playbackId))).toMatchObject({
+      recordingPlaybackId: recording.playbackId,
+      recordingToken: null,
+    });
+  });
+
+  it("is null for a public recording, which needs no token", async () => {
+    const { stream, playbackId } = await activeStream("private");
+    const recording = await endWithRecording(stream, "public");
+    const { token } = await signPlaybackToken(playbackId, 600);
+
+    expect(await json(await get(`${playbackId}?token=${encodeURIComponent(token)}`))).toMatchObject({
+      recordingPlaybackId: recording.playbackId,
+      recordingToken: null,
+    });
   });
 });
 

@@ -23,7 +23,7 @@ import {
   subtitleMediaPlaylist,
 } from "./playlist";
 import { rewriteStoryboardSheets, storyboardSheetUris } from "./storyboard";
-import { playbackTokenExpiry } from "./token";
+import { playbackTokenExpiry, signPlaybackToken } from "./token";
 import {
   captionsUrl,
   masterPlaylistUrl,
@@ -131,6 +131,8 @@ export interface PlaybackMetadata {
   lastSessionEndedAt: string | null;
   /** The playback ID of the most recent ended session's recording once it is ready; else null. */
   recordingPlaybackId: string | null;
+  /** A playback token for a `signed` recording, minted only for a viewer holding a valid stream token; else null. */
+  recordingToken: string | null;
 }
 
 export type PlaybackAccess =
@@ -278,8 +280,26 @@ function isSegmentAccess(value: string): value is SegmentAccess {
   return value === "public" || value === "signed";
 }
 
+/**
+ * A token for the stream's `signed` recording, so a viewer of a signed stream can switch to it
+ * without asking the owner's server again. Only for a viewer the stream's own token admitted, and
+ * never valid longer than that token: the recording is no more open than the stream was.
+ */
+async function recordingToken(
+  live: LivePlayable,
+  grant: PlaybackGrant | undefined,
+  now: Date = new Date(),
+): Promise<string | null> {
+  if (live.recordingPlaybackId === null || live.recordingPolicy !== "signed" || !grant) return null;
+  const ttlSeconds = Math.floor((grant.expiresAt.getTime() - now.getTime()) / 1000);
+  if (ttlSeconds <= 0) return null;
+  const minted = await signPlaybackToken(live.recordingPlaybackId, ttlSeconds, now);
+  return minted.token;
+}
+
 /** Live metadata: playable while the stream is `active` or reconnecting; no duration, chapters or captions. */
-function liveMetadata(live: LivePlayable, token: string | undefined): PlaybackMetadata {
+async function liveMetadata(live: LivePlayable, grant: PlaybackGrant | undefined): Promise<PlaybackMetadata> {
+  const token = grant?.token;
   return {
     playbackId: live.playbackId,
     title: live.title,
@@ -299,6 +319,7 @@ function liveMetadata(live: LivePlayable, token: string | undefined): PlaybackMe
     liveStatus: live.status,
     lastSessionEndedAt: live.lastSessionEndedAt?.toISOString() ?? null,
     recordingPlaybackId: live.recordingPlaybackId,
+    recordingToken: await recordingToken(live, grant),
   };
 }
 
@@ -321,9 +342,10 @@ export const PlaybackService = {
     return { ok: true, playable, token, grant: { token, expiresAt } };
   },
 
-  /** The public watch/embed metadata; every URL carries `token` for a `signed` video or stream. */
-  metadata(playable: Playable, token: string | undefined): PlaybackMetadata {
-    if (playable.kind === "live") return liveMetadata(playable, token);
+  /** The public watch/embed metadata; every URL carries the token of `grant` for a `signed` video or stream. */
+  async metadata(playable: Playable, grant: PlaybackGrant | undefined): Promise<PlaybackMetadata> {
+    if (playable.kind === "live") return liveMetadata(playable, grant);
+    const token = grant?.token;
     const { playbackId, storageKeys } = playable;
     return {
       playbackId,
@@ -346,6 +368,7 @@ export const PlaybackService = {
       liveStatus: null,
       lastSessionEndedAt: null,
       recordingPlaybackId: null,
+      recordingToken: null,
     };
   },
 
