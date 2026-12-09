@@ -87,8 +87,17 @@ function iceGatheringComplete(peerConnection: RTCPeerConnection): Promise<void> 
   });
 }
 
+/**
+ * Send every track; video as H.264 when the browser offers it, at the size it
+ * was captured. `contentHint = "detail"` makes the browser keep the resolution
+ * and give up frame rate when bandwidth is short: by default Chrome starts at a
+ * fraction of the capture size and scales up as its estimate grows, and the
+ * live ladder (worked out from the first seconds) would be cut for a
+ * thumbnail-sized input that changes size under the encoder.
+ */
 function addTracks(peerConnection: RTCPeerConnection, stream: MediaStream, videoCodecs: RTCRtpCodec[]): void {
   for (const track of stream.getTracks()) {
+    if (track.kind === "video") track.contentHint = "detail";
     const transceiver = peerConnection.addTransceiver(track, { direction: "sendonly", streams: [stream] });
     if (track.kind === "video" && videoCodecs.length > 0) transceiver.setCodecPreferences(preferH264(videoCodecs));
   }
