@@ -9,6 +9,11 @@ import { run } from "./lib/process.ts";
 
 const PROD_COMPOSE = "docker-compose.prod.yml";
 const SYSTEM_OVERLAY = path.join(SYSTEM_ROOT, "compose", "system.yml");
+/** The caching proxy of the playback load job, in front of the API. */
+export const CDN_OVERLAY = path.join(SYSTEM_ROOT, "compose", "cdn.yml");
+/** The services built from source; the rest are pulled images. */
+const BUILT_SERVICES = ["api", "app", "worker", "live-worker"];
+
 const UP_TIMEOUT_SECONDS = 300;
 
 export interface StackOptions {
@@ -20,6 +25,8 @@ export interface StackOptions {
   withOverlay?: boolean;
   /** Image tag (`VIDCASTX_TAG`). */
   tag?: string;
+  /** More compose files layered on top (e.g. `CDN_OVERLAY`). */
+  overlays?: string[];
 }
 
 function secret(): string {
@@ -42,6 +49,7 @@ function envFileContents(tag: string): string {
     MINIO_CONSOLE_PORT: String(env.SYSTEM_MINIO_CONSOLE_PORT),
     SYSTEM_MAILPIT_PORT: String(env.SYSTEM_MAILPIT_PORT),
     SYSTEM_FAKES_PORT: String(env.SYSTEM_FAKES_PORT),
+    SYSTEM_CDN_PORT: String(env.SYSTEM_CDN_PORT),
     POSTGRES_PASSWORD: secret(),
     REDIS_PASSWORD: secret(),
     MINIO_ROOT_PASSWORD: secret(),
@@ -71,6 +79,7 @@ export class Stack {
   readonly checkout: string;
   readonly tag: string;
   private readonly withOverlay: boolean;
+  private readonly overlays: string[];
   private readonly envFile: string;
 
   constructor(options: StackOptions) {
@@ -78,6 +87,7 @@ export class Stack {
     this.checkout = options.checkout ?? REPO_ROOT;
     this.tag = options.tag ?? CURRENT_TAG;
     this.withOverlay = options.withOverlay ?? false;
+    this.overlays = options.overlays ?? [];
     this.envFile = path.join(STACK_DIRECTORY, `${options.project}.env`);
   }
 
@@ -87,7 +97,11 @@ export class Stack {
   }
 
   private composeArgs(): string[] {
-    const files = [path.join(this.checkout, PROD_COMPOSE), ...(this.withOverlay ? [SYSTEM_OVERLAY] : [])];
+    const files = [
+      path.join(this.checkout, PROD_COMPOSE),
+      ...(this.withOverlay ? [SYSTEM_OVERLAY] : []),
+      ...this.overlays,
+    ];
     return [
       "compose",
       "--project-name",
@@ -113,9 +127,43 @@ export class Stack {
     await writeFile(this.envFile, envFileContents(this.tag), { mode: 0o600 });
   }
 
-  /** Builds this checkout's images under `tag`. */
+  /** Changes some settings, keeping the rest (the secrets the volumes were made with). */
+  async updateSettings(values: Record<string, string>): Promise<void> {
+    const kept = (await readFile(this.envFile, "utf8"))
+      .split("\n")
+      .filter((line) => line !== "" && !Object.hasOwn(values, line.slice(0, line.indexOf("="))));
+    const changed = Object.entries(values).map(([key, value]) => `${key}=${value}`);
+    await writeFile(this.envFile, `${[...kept, ...changed].join("\n")}\n`, { mode: 0o600 });
+  }
+
+  /**
+   * Recreates `service` alone (not its dependencies) with the current settings and images, and waits
+   * until it is healthy.
+   */
+  async recreate(service: string): Promise<void> {
+    await this.compose([
+      "up",
+      "--detach",
+      "--no-build",
+      "--no-deps",
+      "--force-recreate",
+      "--wait",
+      "--wait-timeout",
+      String(UP_TIMEOUT_SECONDS),
+      service,
+    ]);
+  }
+
+  /**
+   * Builds this checkout's images under `tag`. An older checkout (the base of a load comparison,
+   * the release an upgrade starts from) may not define every service yet, so only those it has.
+   */
   async build(): Promise<void> {
-    await this.compose(["--profile", "live", "build", "api", "app", "worker", "live-worker"]);
+    const defined = new Set(
+      (await this.compose(["--profile", "live", "config", "--services"], { capture: true })).split("\n"),
+    );
+    const services = BUILT_SERVICES.filter((service) => defined.has(service));
+    await this.compose(["--profile", "live", "build", ...services]);
   }
 
   /** Starts every service (without building) and waits until they are healthy. */

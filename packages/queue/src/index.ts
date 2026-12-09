@@ -65,8 +65,6 @@ export const videoIngestQueue = new Queue<VideoIngestJobData>(QUEUES.VIDEO_INGES
  * One job per live session (job id = session id), running while the encoder
  * publishes. Not retried: the API enqueues a session again when its encoder
  * reconnects, and the reconciliation cron re-adds a job that went missing.
- * The worker restarts FFmpeg itself; a worker that dies mid-session leaves the
- * job stalled, and BullMQ hands it to another worker.
  * Finished jobs are removed so the same session can be queued again.
  */
 export const liveQueue = new Queue<LiveJobData>(QUEUES.LIVE, {

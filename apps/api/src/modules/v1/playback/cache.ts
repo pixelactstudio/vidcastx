@@ -49,6 +49,7 @@ const CachedPlayable = z.object({
   policy: z.enum(PLAYBACK_POLICIES),
   storageKeys: z.array(z.tuple([z.enum(assetTypeEnum.enumValues), z.string()])),
   playlistVersion: z.string().nullable(),
+  storyboardVersion: z.string().nullable(),
   title: z.string(),
   description: z.string().nullable(),
   duration: z.number().nullable(),

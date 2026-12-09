@@ -26,11 +26,11 @@ export interface IngestPath {
 
 export interface MediaMtxClient {
   /** One path, or null when MediaMTX has no such path (nobody publishes or reads it). */
-  getPath(name: string): Promise<IngestPath | null>;
+  getPath: (name: string) => Promise<IngestPath | null>;
   /** Every path MediaMTX knows about. */
-  listPaths(): Promise<IngestPath[]>;
+  listPaths: () => Promise<IngestPath[]>;
   /** Disconnect a publisher. */
-  kick(source: IngestSource): Promise<void>;
+  kick: (source: IngestSource) => Promise<void>;
 }
 
 /** MediaMTX could not be reached or answered something unexpected. */
@@ -74,6 +74,14 @@ const KICK_ENDPOINTS: Readonly<Record<string, string>> = {
 const TIMEOUT_MS = 5000;
 const PAGE_SIZE = 500;
 
+/** The body of a successful MediaMTX answer, checked against `schema`. */
+async function readJson<T>(response: Response, schema: z.ZodType<T>, what: string): Promise<T> {
+  if (!response.ok) throw new MediaMtxError(`MediaMTX answered ${String(response.status)} to ${what}`);
+  const parsed = schema.safeParse(await response.json());
+  if (!parsed.success) throw new MediaMtxError(`Unexpected MediaMTX answer to ${what}`, { cause: parsed.error });
+  return parsed.data;
+}
+
 /** The client for a MediaMTX control API at `baseUrl`. */
 export function createMediaMtxClient(baseUrl: string): MediaMtxClient {
   async function call(method: "GET" | "POST", path: string): Promise<Response> {
@@ -84,25 +92,18 @@ export function createMediaMtxClient(baseUrl: string): MediaMtxClient {
     }
   }
 
-  async function json<T>(response: Response, schema: z.ZodType<T>, what: string): Promise<T> {
-    if (!response.ok) throw new MediaMtxError(`MediaMTX answered ${String(response.status)} to ${what}`);
-    const parsed = schema.safeParse(await response.json());
-    if (!parsed.success) throw new MediaMtxError(`Unexpected MediaMTX answer to ${what}`, { cause: parsed.error });
-    return parsed.data;
-  }
-
   return {
     async getPath(name) {
       const response = await call("GET", `/v3/paths/get/${name}`);
       if (response.status === 404) return null;
-      return toIngestPath(await json(response, PathSchema, "paths/get"));
+      return toIngestPath(await readJson(response, PathSchema, "paths/get"));
     },
 
     async listPaths() {
       const paths: IngestPath[] = [];
       for (let page = 0; ; page++) {
         const response = await call("GET", `/v3/paths/list?itemsPerPage=${String(PAGE_SIZE)}&page=${String(page)}`);
-        const list = await json(response, PathListSchema, "paths/list");
+        const list = await readJson(response, PathListSchema, "paths/list");
         paths.push(...list.items.map((item) => toIngestPath(item)));
         if (page + 1 >= list.pageCount) return paths;
       }

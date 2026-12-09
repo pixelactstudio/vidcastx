@@ -38,8 +38,6 @@ const RTSP_TIMEOUT_MICROSECONDS = 10_000_000;
 /** Read MediaMTX over RTSP on TCP (no UDP ports between containers), failing a silent input after 10 s. */
 export const RTSP_INPUT_OPTIONS = ["-rtsp_transport", "tcp", "-timeout", String(RTSP_TIMEOUT_MICROSECONDS)] as const;
 
-export type LiveMode = "standard" | "passthrough";
-
 /** What a probe of the live input found. */
 export interface LiveSource {
   height: number;

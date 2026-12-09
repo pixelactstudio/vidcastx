@@ -177,15 +177,14 @@ class LiveSession {
   async pause(ms: number): Promise<void> {
     if (this.end.wasAnnounced) return;
     await new Promise<void>((resolve) => {
-      let cancel = (): void => undefined;
-      const timer = setTimeout(() => {
-        cancel();
-        resolve();
-      }, ms);
-      cancel = this.end.onAnnounced(() => {
+      const finish = (): void => {
         clearTimeout(timer);
+        stopListening();
         resolve();
-      });
+      };
+      const timer = setTimeout(finish, ms);
+      // Not announced yet (checked above), so this does not call `finish` before it is assigned.
+      const stopListening = this.end.onAnnounced(finish);
     });
   }
 }

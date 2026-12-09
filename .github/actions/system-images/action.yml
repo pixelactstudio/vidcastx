@@ -1,0 +1,75 @@
+name: Build the system images
+description: >-
+  Build the API, app and worker images docker-compose.prod.yml runs (Buildx and bake, one GitHub Actions cache scope per
+  image, as CI does) and load them into Docker, tagged for the system stack. The job sets VIDCASTX_TAG, APP_URL,
+  API_PUBLIC_URL and BUILDX_NO_DEFAULT_ATTESTATIONS, the same as CI's images job, so one cache serves both.
+
+inputs:
+  write-cache:
+    description: Write the build cache back (mode=max) instead of loading the images.
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Make room for the image builds
+      shell: bash
+      run: scripts/ci-free-disk.sh
+
+    # Not `use`d: the upgrade suite builds the previous release with plain `docker compose build`.
+    - name: Set up Docker Buildx
+      id: buildx
+      uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      with:
+        use: false
+
+    # Bake reads docker-compose.prod.yml, which refuses to load without its required settings. They are not used in
+    # the build: placeholders do.
+    - name: Build the images from the cache
+      if: inputs.write-cache != 'true'
+      uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+      env:
+        S3_PUBLIC_ENDPOINT: http://localhost:19000
+        POSTGRES_PASSWORD: unused
+        REDIS_PASSWORD: unused
+        MINIO_ROOT_PASSWORD: unused
+        BETTER_AUTH_SECRET: unused
+        JWT_SECRET: unused
+        PLAYBACK_SIGNING_SECRET: unused
+        TRANSCODER_SECRET: unused
+      with:
+        builder: ${{ steps.buildx.outputs.name }}
+        source: .
+        files: docker-compose.prod.yml
+        targets: api,app,worker
+        load: true
+        set: |
+          api.cache-from=type=gha,scope=api
+          app.cache-from=type=gha,scope=app
+          worker.cache-from=type=gha,scope=worker
+
+    - name: Build the images and write the cache
+      if: inputs.write-cache == 'true'
+      uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+      env:
+        S3_PUBLIC_ENDPOINT: http://localhost:19000
+        POSTGRES_PASSWORD: unused
+        REDIS_PASSWORD: unused
+        MINIO_ROOT_PASSWORD: unused
+        BETTER_AUTH_SECRET: unused
+        JWT_SECRET: unused
+        PLAYBACK_SIGNING_SECRET: unused
+        TRANSCODER_SECRET: unused
+      with:
+        builder: ${{ steps.buildx.outputs.name }}
+        source: .
+        files: docker-compose.prod.yml
+        targets: api,app,worker
+        set: |
+          api.cache-from=type=gha,scope=api
+          app.cache-from=type=gha,scope=app
+          worker.cache-from=type=gha,scope=worker
+          api.cache-to=type=gha,scope=api,mode=max
+          app.cache-to=type=gha,scope=app,mode=max
+          worker.cache-to=type=gha,scope=worker,mode=max
