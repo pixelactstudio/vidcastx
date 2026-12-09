@@ -14,3 +14,6 @@ e117293153f0d813dce7e8f982959647936df4c7:apps/docs/content/docs/concepts/going-l
 # Made-up stream keys in the dashboard's test fixtures (no stream has them); built at runtime since.
 cf872d1d582649bcf331daa3f58d2c9e163e420f:apps/app/src/test/fixtures.ts:generic-api-key:62
 cf872d1d582649bcf331daa3f58d2c9e163e420f:apps/app/src/features/live-streams/components/live-stream-page.integration.test.tsx:generic-api-key:21
+# A made-up API key and webhook signing secret in the developer pages' test fixtures (no key or endpoint has them).
+5e3121f518c7aa01e935c01e8169a3c0b428a516:apps/app/src/features/developers/components/api-keys-page.integration.test.tsx:generic-api-key:11
+5e3121f518c7aa01e935c01e8169a3c0b428a516:apps/app/src/features/developers/components/webhooks-page.integration.test.tsx:generic-api-key:13
