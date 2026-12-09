@@ -47,7 +47,7 @@ The browser never sees the stream key. It gets a **publish token**: a JWT that l
    v=0 …
    ```
 
-   `whipUrl` is the API's: it checks the token and forwards the offer to the MediaMTX of the stream's own live server, and only the media then goes straight to that server, over UDP. The API answers `201 Created` with the SDP answer as the body and the session's URL in `Location`. Set the answer as the remote description, and the stream turns `connected`, then `active` once viewers can watch (with the same webhooks as an encoder).
+   `whipUrl` is the API's: it checks the token and forwards the offer to the MediaMTX of the stream's own live server, and only the media then goes straight to that server, over UDP. The API answers `201 Created` with the SDP answer as the body and the session's URL in `Location`. Set the answer as the remote description, and the stream turns `connected`, then `active` once viewers can watch. The session runs like an encoder's: the same webhooks, recording, simulcast, DVR and [live captions](/docs/concepts/live-captions).
 
 4. **To stop**, close the connection and send `DELETE` to the `Location` URL. Closing the tab works too: the server notices within seconds.
 

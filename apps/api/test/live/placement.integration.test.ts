@@ -1,4 +1,5 @@
 import type { IngestServer } from "@server/live/ingest-servers";
+import { setAiConfig } from "@server/ai/config";
 import { app } from "@server/app";
 import { reconcileLiveStreams } from "@server/live/ingest-sync";
 import { moveLiveStream } from "@server/live/lifecycle";
@@ -9,7 +10,7 @@ import { liveSettings } from "@server/live/settings";
 import { generateStreamKey } from "@server/live/stream-key";
 import { dispatcherCronPlugin, reconcileLiveOnce } from "@server/modules/internal/cron";
 import { liveAuthRateLimiter } from "@server/modules/internal/rate-limiter";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 
 import { and, eq, isNull } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -364,8 +365,13 @@ describe("WebRTC on several servers", () => {
     ]);
   });
 
-  it("takes a publish token only on the stream's server, and the worker reads it from there as WebRTC", async () => {
-    const { stream } = await placedStream("b");
+  it("takes a publish token only on the stream's server, and the worker reads it from there as WebRTC with captions", async () => {
+    // A browser session starts like an encoder's, so live captions ride along the same way.
+    setAiConfig({ stt: { baseUrl: "http://stt.invalid/v1", apiKey: "sk-stt", model: "whisper-1" }, llm: null, embeddings: null });
+    onTestFinished(() => {
+      setAiConfig({ stt: null, llm: null, embeddings: null });
+    });
+    const { stream } = await placedStream("b", { liveCaptions: true, liveCaptionsLanguage: "es" });
     const { token } = await signPublishToken(stream.id, stream.streamKeyHash, 300);
     const request = { action: "publish", path: `live/${stream.id}`, protocol: "webrtc", token };
 
@@ -381,6 +387,7 @@ describe("WebRTC on several servers", () => {
     const job = await liveQueue.getJob(liveJobId((await openSessionId(stream.id)) ?? "", 1));
     expect(job?.data.protocol).toBe("webrtc");
     expect(job?.data.ingest).toEqual({ serverId: "b", host: "mediamtx-b", rtspPort: 8554 });
+    expect(job?.data.captions).toEqual({ language: "es" });
   });
 });
 

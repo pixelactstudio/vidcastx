@@ -55,11 +55,13 @@ Both write 2 second segments. In standard mode every rendition has a keyframe ev
 
 Each connection of a session writes to its own folder, `<LIVE_OUTPUT_DIR>/<stream id>/<session id>-<connection>/` (a volume, `live_hls`, in compose):
 
-| File                                | Contents                                                                                                      |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `index.m3u8`                        | The master playlist: every rendition (written by FFmpeg in standard mode, by the worker in passthrough).      |
-| `<rendition>.m3u8`                  | A live media playlist (`720p.m3u8`, `source.m3u8`…): the last 6 segments (12 s), with program date times.     |
-| `<session id>_<rendition>_NNNNN.ts` | MPEG-TS segments. The session ID in the name means a segment name never repeats, so it can be cached forever. |
+| File                                | Contents                                                                                                       |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `index.m3u8`                        | The master playlist: every rendition (written by FFmpeg in standard mode, by the worker in passthrough).       |
+| `<rendition>.m3u8`                  | A live media playlist (`720p.m3u8`, `source.m3u8`…): the last 6 segments (12 s), with program date times.      |
+| `<session id>_<rendition>_NNNNN.ts` | MPEG-TS segments. The session ID in the name means a segment name never repeats, so it can be cached forever.  |
+| `captions.m3u8`                     | With [live captions](/docs/concepts/live-captions) on: the subtitles media playlist, the last 4 chunks (24 s). |
+| `<session id>_captions_NNNNN.vtt`   | With live captions on: one WebVTT segment per 6 s chunk, named after the chunk's first video segment.          |
 
 Segments that leave the playlist are deleted a few segments later, so the folder holds a few megabytes per stream. When the session ends, the output stays up for 30 seconds (so players see the end of the playlist), then the folder is deleted.
 
@@ -78,10 +80,21 @@ The base URL is `LIVE_INTERNAL_URL` (`http://live-worker:4200` in compose). On t
 | `GET <base>/live/<stream id>/index.m3u8`       | The master playlist (`Cache-Control: no-cache`).   |
 | `GET <base>/live/<stream id>/<rendition>.m3u8` | A rendition's live playlist (`no-cache`).          |
 | `GET <base>/live/<stream id>/<segment>.ts`     | A segment (`public, max-age=31536000, immutable`). |
+| `GET <base>/live/<stream id>/<segment>.vtt`    | A live captions segment (`immutable` too).         |
 | `GET <base>/stats/<stream id>`                 | The input's health (below), as JSON (`no-store`).  |
 | `GET <base>/health`                            | `200` while the worker runs, `503` otherwise.      |
 
 Anything else answers `404`. The registration expires on its own if the worker dies; when a session ends the worker removes it (only if it still names this worker).
+
+## Live captions
+
+A session whose job carries `captions` (the stream has [live captions](/docs/concepts/live-captions) on and the API has speech-to-text) runs a captioner next to FFmpeg. It follows the smallest rendition's playlist (`source` in passthrough), so its audio is what FFmpeg pulled from the job's ingest server; it never reads MediaMTX itself. For every 3 new segments:
+
+1. cuts their audio with FFmpeg (`concat:` of the segments, mono 16 kHz WAV) and reads the first segment's start time with ffprobe,
+2. sends the audio to `POST {AI_STT_BASE_URL}/audio/transcriptions` with the stream's language and the previous chunk's text as `prompt`,
+3. writes the cues as a WebVTT segment with `X-TIMESTAMP-MAP=MPEGTS:<start>` and adds it to `captions.m3u8` with the chunk's program date time.
+
+Chunks never span an FFmpeg restart (`#EXT-X-DISCONTINUITY`), since timestamps jump there. A chunk that fails (no audio, a provider error) gets an empty WebVTT segment and an error in the log, so the playlist stays continuous. The captioner outlives FFmpeg restarts and stops with the connection; a reconnect's job carries `captions` too, so the new connection's folder gets its own captioner. `captions.m3u8` lists as much time as the video playlists (the DVR window, or at least 24 s), and caption files leave the disk two chunks after they leave it. Without `AI_STT_*`, the worker logs a warning and runs the session without captions; the API then does not offer a subtitles track.
 
 ## Input health
 
@@ -145,3 +158,6 @@ Every 10 seconds the worker writes the volume's free space to `live:recordings:d
 | `LIVE_RECORDING_CONCURRENCY`  | `2`                            | Recordings joined and uploaded at once.                                                               |
 | `LIVE_INGEST_SERVER_ID`       | empty (`default`)              | The ingest server whose recordings volume this worker shares: it saves that server's recordings only. |
 | `S3_*`                        | (required)                     | The bucket recordings are uploaded to, as for the transcoder.                                         |
+| `AI_STT_BASE_URL`             | OpenAI's API, with a key       | Speech-to-text for live captions; the API's own setting.                                              |
+| `AI_STT_API_KEY`              | (none)                         | Its key. Live captions are off without this or `AI_STT_BASE_URL`.                                     |
+| `AI_STT_MODEL`                | `whisper-1`                    | The model the server expects.                                                                         |

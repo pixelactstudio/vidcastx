@@ -86,6 +86,10 @@ export const liveStreams = pgTable(
     dvrWindowSeconds: integer("dvr_window_seconds").notNull().default(0),
     /** Whether each session's recording becomes a video. */
     recordingEnabled: boolean("recording_enabled").notNull().default(true),
+    /** Live captions: speech-to-text a few seconds behind live, as a subtitles track. Costs per minute, so off by default. */
+    liveCaptions: boolean("live_captions").notNull().default(false),
+    /** ISO 639-1 code of the spoken language live captions transcribe. */
+    liveCaptionsLanguage: text("live_captions_language").notNull().default("en"),
     /**
      * Whether viewers may also watch over WebRTC (WHEP, through MediaMTX): sub-second, but never
      * cached by a CDN and in one quality, so it suits small audiences. Off by default.

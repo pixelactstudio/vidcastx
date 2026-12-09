@@ -2,6 +2,7 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Job } from "@vidcastx/queue";
 import type { LiveJobData } from "@vidcastx/queue/types";
+import type { StreamVariant } from "@vidcastx/worker-kit/ffmpeg/variants";
 import type { Redis } from "ioredis";
 
 import { liveJobId } from "@vidcastx/queue/types";
@@ -9,11 +10,14 @@ import { probeVideo } from "@vidcastx/worker-kit/ffmpeg/probe";
 import { startHeartbeat } from "@vidcastx/worker-kit/heartbeat";
 
 import type { LiveApi } from "./api";
+import type { ChunkReport } from "./captions/live-captions";
+import type { Transcriber } from "./captions/stt";
 import type { LiveSource } from "./ffmpeg/live-args";
 import type { SpawnFfmpeg } from "./ffmpeg/process";
 import type { LiveFiles } from "./live-files";
 import type { RestartPolicy } from "./restart-policy";
 import type { EndAnnouncements } from "./session-end";
+import { LiveCaptions } from "./captions/live-captions";
 import {
   buildPassthroughLiveArgs,
   buildStandardLiveArgs,
@@ -63,6 +67,12 @@ export interface LiveWorkerDeps {
   readinessPollMs?: number;
   /** After ingest says the session ended, how long FFmpeg may keep reading before it is asked to stop. */
   endGraceMs?: number;
+  /** Speech-to-text for live captions; without it, sessions that ask for captions run without them. */
+  transcribe?: Transcriber;
+  /** How often live captions look for new segments. */
+  captionsPollMs?: number;
+  /** Called after every caption chunk (tests measure the delay with it). */
+  onCaptionChunk?: (report: ChunkReport) => void;
   /** How often segments that left the playlists' window are swept from the disk. */
   pruneIntervalMs?: number;
   /** Simulcast tuning (tests): the retry policy, how often targets are refreshed, and FFmpeg's spawn. */
@@ -91,6 +101,13 @@ function errorMessage(error: unknown): string {
 interface Output {
   args: string[];
   renditions: string[];
+  /** The rendition live captions read the audio from; null when the input has no audio. */
+  captionsRendition: string | null;
+}
+
+/** The smallest rendition: every rendition carries the same audio, and its segments are the cheapest to read. */
+function smallestRendition(variants: readonly StreamVariant[]): string | null {
+  return variants.toSorted((a, b) => a.height - b.height)[0]?.name ?? null;
 }
 
 /** One live session on this worker: the state the parts below share. */
@@ -98,6 +115,7 @@ class LiveSession {
   playable = false;
   private output: Output | undefined;
   private activeReported = false;
+  private captions: LiveCaptions | undefined;
   /** Scrubs the read secret from FFmpeg's output. */
   readonly redact: (text: string) => string;
   readonly data: LiveJobData;
@@ -137,7 +155,12 @@ class LiveSession {
     };
     if (this.data.mode === "passthrough") {
       await writeFile(path.join(this.directory, MASTER_PLAYLIST), passthroughMaster());
-      this.output = { args: buildPassthroughLiveArgs(options), renditions: [PASSTHROUGH_RENDITION] };
+      // The encoder's audio is copied as it is; a silent stream's chunks fail and get empty captions.
+      this.output = {
+        args: buildPassthroughLiveArgs(options),
+        renditions: [PASSTHROUGH_RENDITION],
+        captionsRendition: PASSTHROUGH_RENDITION,
+      };
     } else {
       const source = await (this.deps.probe ?? defaultProbe)(options.inputUrl);
       const variants = liveVariants(source);
@@ -150,9 +173,60 @@ class LiveSession {
       this.output = {
         args: buildStandardLiveArgs(options, variants, source.hasAudio),
         renditions: variants.map((variant) => variant.name),
+        captionsRendition: source.hasAudio ? smallestRendition(variants) : null,
       };
     }
     return this.output;
+  }
+
+  /**
+   * Start live captions once, when the session asked for them, speech-to-text
+   * is configured and the input has audio. They outlive FFmpeg restarts.
+   */
+  async startCaptions(output: Output): Promise<void> {
+    const language = this.data.captions?.language;
+    if (this.captions || language === undefined) return;
+    if (!this.deps.transcribe) {
+      console.warn("%s live captions are on, but this worker has no AI_STT_BASE_URL or AI_STT_API_KEY", this.tag);
+      return;
+    }
+    if (output.captionsRendition === null) {
+      console.warn("%s live captions are on, but the input has no audio", this.tag);
+      return;
+    }
+    this.captions = new LiveCaptions({
+      directory: this.directory,
+      sessionId: this.data.sessionId,
+      rendition: output.captionsRendition,
+      language,
+      windowSegments: liveWindowSegments(this.data.dvrWindowSeconds),
+      transcribe: this.deps.transcribe,
+      pollMs: this.deps.captionsPollMs,
+      onChunk: (report) => {
+        this.logCaptionChunk(report);
+        this.deps.onCaptionChunk?.(report);
+      },
+    });
+    await this.captions.start();
+    console.log("%s live captions (%s) from %s", this.tag, language, output.captionsRendition);
+  }
+
+  private logCaptionChunk(report: ChunkReport): void {
+    if (report.error !== null) return;
+    const behind = report.audioEndAt === null ? "?" : String(report.publishedAt - report.audioEndAt);
+    console.log(
+      "%s captions for segments %s–%s: %s ms after the audio (cut %s ms, speech-to-text %s ms)",
+      this.tag,
+      String(report.firstSequence),
+      String(report.lastSequence),
+      behind,
+      String(report.extractMs),
+      String(report.transcribeMs),
+    );
+  }
+
+  async stopCaptions(): Promise<void> {
+    await this.captions?.stop();
   }
 
   /** Check the folder once; the first time it is playable, tell the API the stream is active. */
@@ -181,6 +255,12 @@ class LiveSession {
     } catch (error) {
       console.error("%s could not read the input", this.tag, error);
       return { ranMs: 0, reason: `Could not read the input: ${this.redact(errorMessage(error))}` };
+    }
+    try {
+      await this.startCaptions(output);
+    } catch (error) {
+      // The video goes on without captions; the next FFmpeg start tries again.
+      console.error("%s could not start live captions", this.tag, error);
     }
     const ffmpeg = startFfmpeg(output.args, { spawn: this.deps.spawn, redact: this.redact });
     const cancel = this.end.onAnnounced(() => {
@@ -353,7 +433,7 @@ export async function runLiveSession(data: LiveJobData, deps: LiveWorkerDeps): P
     stopReadiness();
     stopPruning();
     cancelSimulcastStop();
-    await simulcast.stop();
+    await Promise.all([simulcast.stop(), session.stopCaptions()]);
     await stopHeartbeat();
     end.close();
     scheduleCleanup(session);

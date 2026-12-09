@@ -71,6 +71,8 @@ export interface LiveJobData {
    * API cannot tell (and on jobs queued before it was added).
    */
   protocol?: LiveIngestProtocol;
+  /** Live captions (L12): the spoken language to transcribe, when the stream has them on. Absent: off. */
+  captions?: { language: string };
   /** The ingest server the stream publishes to. Absent on jobs queued before an install had placement. */
   ingest?: LiveJobIngest;
   /**
