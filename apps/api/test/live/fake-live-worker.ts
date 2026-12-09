@@ -66,6 +66,11 @@ export class FakeLiveWorker {
     this.files.set(`/live/${streamId}/${file}`, { body: bytes, contentType: "video/mp2t" });
   }
 
+  /** Serve a live captions WebVTT segment of `streamId`. */
+  vtt(streamId: string, file: string, text: string): void {
+    this.files.set(`/live/${streamId}/${file}`, { body: Buffer.from(text), contentType: "text/vtt; charset=utf-8" });
+  }
+
   /** Answer `GET /stats/<stream id>` with `body` as JSON (the worker's health sample). */
   health(streamId: string, body: unknown, status = 200): void {
     this.files.set(`/stats/${streamId}`, {

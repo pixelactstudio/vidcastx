@@ -592,6 +592,18 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
       const access = await PlaybackService.authorize(params.playbackId, query.token);
       if (!access.ok) return status(access.code, { error: access.error });
 
+      if (access.playable.kind === "live") {
+        const live = await LivePlayback.subtitlePlaylist(access.playable, params.file, access.grant);
+        if (!live.ok && live.code === 503) {
+          set.headers["retry-after"] = RETRY_AFTER_SECONDS;
+          return status(503, { error: live.error });
+        }
+        if (!live.ok) return status(404, { error: live.error });
+        set.headers["content-type"] = HLS_CONTENT_TYPE;
+        set.headers["cache-control"] = liveCacheControl(access.playable);
+        return live.value;
+      }
+
       const body = await PlaybackService.subtitlePlaylist(access.playable, params.file);
       if (body === null) return status(404, { error: "Subtitles not found" });
       set.headers["content-type"] = HLS_CONTENT_TYPE;
@@ -602,11 +614,11 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
       detail: operation("Playback", "Get a subtitle playlist", {
         auth: "public",
         description:
-          "The HLS subtitles rendition of a caption track (e.g. `en.m3u8`), pointing at its presigned WebVTT file.",
+          "The HLS subtitles rendition of a caption track (e.g. `en.m3u8`), pointing at its presigned WebVTT file. For a live stream with live captions: the worker's sliding window of WebVTT segments, cached for a second, each served through the segment route (or the CDN); 404 while the stream is not live, 503 (with `Retry-After`) while its worker is briefly unavailable.",
       }),
       params: CaptionFileParams,
       query: PlaybackQuery,
-      response: { 200: t.String(), 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse },
+      response: { 200: t.String(), 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse, 503: ErrorResponse },
     },
   )
   .get(

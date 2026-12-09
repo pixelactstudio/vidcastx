@@ -10,6 +10,7 @@ import { deleteFile, uploadFile } from "@vidcastx/storage";
 import { startHealthServer } from "@vidcastx/worker-kit/health";
 
 import { createLiveApi } from "./api";
+import { createTranscriber, resolveSttConfig } from "./captions/stt";
 import { env, internalBaseUrl } from "./env";
 import { ingestHostOf, liveInputUrl, redactSecret } from "./ffmpeg/live-args";
 import { killAllFfmpeg } from "./ffmpeg/process";
@@ -21,6 +22,7 @@ import { EndAnnouncements } from "./session-end";
 import { StreamHealthMonitor } from "./stream-health";
 
 const files = new LiveFiles();
+const stt = resolveSttConfig(env);
 const announcements = new EndAnnouncements(redis.duplicate());
 const api = createLiveApi(
   new MachineClient({ apiUrl: env.API_URL, clientId: env.LIVE_WORKER_ID, clientSecret: env.LIVE_WORKER_SECRET }),
@@ -60,6 +62,7 @@ const liveWorker = new Worker<LiveJobData>(
     },
     readSecret: env.LIVE_READ_SECRET,
     encoder: env.HW_ENCODER,
+    transcribe: stt ? createTranscriber(stt) : undefined,
   }),
   // A session runs for hours: concurrency is the number of streams, not throughput.
   { connection: redis, concurrency: env.LIVE_MAX_STREAMS_PER_WORKER },
@@ -104,6 +107,7 @@ process.once("exit", killAllFfmpeg);
 announcements.start().then(
   () => {
     console.log("[live] Listening for live sessions (up to %s at once)", String(env.LIVE_MAX_STREAMS_PER_WORKER));
+    console.log(stt ? `[live] Live captions through ${stt.model}` : "[live] Live captions off (no AI_STT_* settings)");
   },
   (error: unknown) => {
     console.error("[live] Could not subscribe to session ends", error);

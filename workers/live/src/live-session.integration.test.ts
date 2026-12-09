@@ -18,12 +18,16 @@ import { MachineClient } from "@vidcastx/m2m";
 import { Queue, QueueEvents, Worker } from "@vidcastx/queue";
 import { LIVE_ENDED_CHANNEL, liveEndedKey, liveJobId, liveOwnerKey } from "@vidcastx/queue/types";
 import { redis } from "@vidcastx/redis";
+import { FakeAiProviders } from "@vidcastx/testing/fake-ai";
 import { startFetchServer } from "@vidcastx/testing/http-server";
 import { fileRedisConnection } from "@vidcastx/testing/redis";
 import { startHealthServer } from "@vidcastx/worker-kit/health";
 
+import type { ChunkReport } from "./captions/live-captions";
 import type { LiveWorkerDeps } from "./live-session";
 import { createLiveApi } from "./api";
+import { CAPTIONS_PLAYLIST } from "./captions/live-captions";
+import { createTranscriber } from "./captions/stt";
 import { liveInputUrl } from "./ffmpeg/live-args";
 import { spawnFfmpeg } from "./ffmpeg/process";
 import { LiveFiles } from "./live-files";
@@ -132,6 +136,8 @@ class FakeApi {
 // --- MediaMTX, a publisher and the worker's moving parts ----------------------------------------------------
 
 const api = new FakeApi();
+/** The speech-to-text provider of live captions: OpenAI-compatible, answering at once. */
+const stt = new FakeAiProviders();
 let mediamtx: StartedTestContainer | undefined;
 let outputRoot = "";
 let files: LiveFiles;
@@ -150,6 +156,7 @@ beforeAll(async () => {
       .withWaitStrategy(Wait.forLogMessage(/\[RTSP\] started with listeners/))
       .start(),
     api.start(),
+    stt.start(),
   ]);
   outputRoot = await mkdtemp(path.join(tmpdir(), "vidcastx-live-test-"));
   files = new LiveFiles();
@@ -174,7 +181,7 @@ afterAll(async () => {
     );
   }
   await announcements?.close();
-  await Promise.all([mediamtx?.stop(), api.stop()]);
+  await Promise.all([mediamtx?.stop(), api.stop(), stt.stop()]);
   await rm(outputRoot, { recursive: true, force: true });
   redis.disconnect();
 });
@@ -573,6 +580,79 @@ describe("the output folder", () => {
     expect(files.sessionOf(data.streamId)).toBe(next);
     expect(await redis.get(liveOwnerKey(data.streamId))).toBe(baseUrl);
     files.withdraw(data.streamId, next);
+  });
+});
+
+describe("live captions", () => {
+  it("transcribes the stream through the provider into a live WebVTT subtitles playlist", async () => {
+    const data: LiveJobData = { ...newSession("standard", 60), captions: { language: "en" } };
+    stt.reset();
+    stt.segments = [{ start: 0.4, end: 2.6, text: "Welcome to the live stream" }];
+    const reports: ChunkReport[] = [];
+    const publisher = publish(data.streamId);
+    await waitUntilReadable(data.streamId);
+
+    const result = runLiveSession(
+      data,
+      deps({
+        transcribe: createTranscriber({ baseUrl: `${stt.baseUrl}/v1`, apiKey: "sk-stt", model: "whisper-1" }),
+        captionsPollMs: 200,
+        onCaptionChunk: (report) => reports.push(report),
+      }),
+    );
+
+    // The worker serves the subtitles playlist with WebVTT segments of the session.
+    const playlist = await until(async () => {
+      const text = await servedText(data.streamId, CAPTIONS_PLAYLIST);
+      return text && text.split("\n").filter((line) => line.endsWith(".vtt")).length >= 2 ? text : undefined;
+    }, "two caption segments");
+    expect(playlist).toContain("#EXT-X-PROGRAM-DATE-TIME:");
+    expect(playlist).toMatch(/#EXTINF:\d+\.\d{3},/);
+    const vttName = playlist.split("\n").find((line) => line.endsWith(".vtt"));
+    expect(vttName).toMatch(new RegExp(`^${data.sessionId}_captions_\\d{5}\\.vtt$`));
+    const response = await fetch(`${baseUrl}/live/${data.streamId}/${vttName ?? ""}`);
+    expect(response.headers.get("content-type")).toBe("text/vtt; charset=utf-8");
+    const vtt = await response.text();
+    expect(vtt).toMatch(/^WEBVTT\nX-TIMESTAMP-MAP=MPEGTS:\d+,LOCAL:00:00:00\.000\n/);
+    expect(vtt).toContain("00:00:00.400 --> 00:00:02.600\nWelcome to the live stream");
+
+    // Each chunk went to the provider as WAV, in the stream's language; later ones carry the text before them.
+    const requests = stt.requestsTo("/v1/audio/transcriptions");
+    expect(requests[0]?.body).toMatchObject({ model: "whisper-1", language: "en", response_format: "verbose_json" });
+    expect(requests[0]?.body.file).toMatchObject({ name: "chunk.wav" });
+    expect(requests[1]?.body.prompt).toBe("Welcome to the live stream");
+
+    // The pipeline's own delay: from the end of a chunk's audio to its captions being published,
+    // with a provider that answers at once. Logged for the record; the bound only catches a stall.
+    const measured = reports.filter((report) => report.error === null && report.audioEndAt !== null);
+    expect(measured.length).toBeGreaterThanOrEqual(2);
+    for (const report of measured) {
+      console.log(
+        "[live captions delay] segments %s–%s: %s ms after the audio (cut %s ms, speech-to-text %s ms)",
+        String(report.firstSequence),
+        String(report.lastSequence),
+        String(report.publishedAt - (report.audioEndAt ?? 0)),
+        String(report.extractMs),
+        String(report.transcribeMs),
+      );
+      expect(report.publishedAt - (report.audioEndAt ?? 0)).toBeLessThan(5000);
+    }
+
+    await endSession(publisher, data.sessionId);
+    expect(await result).toEqual({ outcome: "ended", restarts: 0 });
+  });
+
+  it("runs the session without captions when the worker has no speech-to-text", async () => {
+    const data: LiveJobData = { ...newSession("passthrough"), captions: { language: "en" } };
+    const publisher = publish(data.streamId);
+    await waitUntilReadable(data.streamId);
+
+    const result = runLiveSession(data, deps());
+    await until(() => api.reportsFor(data.sessionId).find((r) => r.kind === "active"), "the active report");
+    expect((await fetch(`${baseUrl}/live/${data.streamId}/${CAPTIONS_PLAYLIST}`)).status).toBe(404);
+
+    await endSession(publisher, data.sessionId);
+    expect(await result).toEqual({ outcome: "ended", restarts: 0 });
   });
 });
 

@@ -103,7 +103,7 @@ const liveStreamItemController = new Elysia({
     {
       detail: operation("Live Streams", "Update a live stream", {
         description:
-          "Change the name, folder, visibility, mode, reconnect window, DVR window, recording, WebRTC playback, `externalId` or `passthrough`. Mode, DVR and recording changes apply from the next session; WebRTC playback from the next viewer. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`. Sends `live_stream.updated`.",
+          "Change the name, folder, visibility, mode, reconnect window, DVR window, recording, live captions, WebRTC playback, `externalId` or `passthrough`. Mode, DVR, recording and live caption changes apply from the next session; WebRTC playback from the next viewer. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`, or when turning live captions on without a speech-to-text provider. Sends `live_stream.updated`.",
       }),
       body: UpdateLiveStreamBody,
       response: { 200: LiveStreamResponse, 400: ErrorResponse, 404: ErrorResponse },
@@ -318,7 +318,7 @@ export const liveStreamController = new Elysia({
     {
       detail: operation("Live Streams", "Create a live stream", {
         description:
-          "Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`; 409 when the organization already has `LIVE_MAX_STREAMS_PER_ORG` streams.",
+          "Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`, or when `liveCaptions` is on and no speech-to-text provider is configured; 409 when the organization already has `LIVE_MAX_STREAMS_PER_ORG` streams.",
       }),
       body: CreateLiveStreamBody,
       response: { 200: LiveStreamWithKeyResponse, 400: ErrorResponse, 409: ErrorResponse },

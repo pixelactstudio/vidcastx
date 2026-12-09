@@ -66,6 +66,8 @@ export interface LiveJobData {
   connection: number;
   orgId: string;
   mode: "standard" | "passthrough";
+  /** Live captions (L12): the spoken language to transcribe, when the stream has them on. Absent: off. */
+  captions?: { language: string };
   /** The ingest server the stream publishes to. Absent on jobs queued before an install had placement. */
   ingest?: LiveJobIngest;
   /**
