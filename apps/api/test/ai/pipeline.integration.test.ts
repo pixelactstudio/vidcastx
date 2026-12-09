@@ -12,13 +12,13 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { and, eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { aiJobs } from "@vidcastx/database/schema/ai-schema";
+import { captionTracks } from "@vidcastx/database/schema/caption-schema";
 import {
   transcriptEmbeddings,
   transcripts,
   videoChapters,
   videoSummaries,
 } from "@vidcastx/database/schema/transcript-schema";
-import { assets } from "@vidcastx/database/schema/video-schema";
 import { webhookDeliveries, webhooks } from "@vidcastx/database/schema/webhook-schema";
 import { generateId } from "@vidcastx/database/utils/id";
 import { Queue, QueueEvents } from "@vidcastx/queue";
@@ -104,13 +104,13 @@ async function transcodedVideo(session: TestSession, title = "Studio tour") {
   return video;
 }
 
-async function subscribeWebhook(orgId: string) {
+async function subscribeWebhook(orgId: string, events = ["video.ai.ready"]) {
   await db.insert(webhooks).values({
     id: generateId("wh"),
     orgId,
     url: "https://hooks.example/ai",
     secret: "whsec_ai",
-    events: ["video.ai.ready"],
+    events,
   });
 }
 
@@ -181,7 +181,7 @@ describe("with AI configured", () => {
       { start: 30, end: 60, title: "Cameras and lenses" },
       { start: 60, end: 120, title: "Lighting" },
     ]);
-    const captionsKey = `captions/${session.orgId}/${video.id}/en.vtt`;
+    const captionsKey = `captions/${session.orgId}/${video.id}/en.generated.vtt`;
     expect(insights?.captions).toEqual([
       { language: "en", label: "English", url: `https://storage.test/${captionsKey}?signed=1` },
     ]);
@@ -286,12 +286,45 @@ describe("with AI configured", () => {
       4,
     );
     const captions = await db
-      .select({ storageKey: assets.storageKey, language: assets.language })
-      .from(assets)
-      .where(and(eq(assets.videoId, video.id), eq(assets.type, "captions")));
-    expect(captions).toEqual([{ storageKey: `captions/${session.orgId}/${video.id}/de.vtt`, language: "de" }]);
+      .select({ storageKey: captionTracks.storageKey, language: captionTracks.language, source: captionTracks.source })
+      .from(captionTracks)
+      .where(eq(captionTracks.videoId, video.id));
+    expect(captions).toEqual([
+      { storageKey: `captions/${session.orgId}/${video.id}/de.generated.vtt`, language: "de", source: "generated" },
+    ]);
     // The English file of the first run is gone.
-    expect(storage().objects.has(`captions/${session.orgId}/${video.id}/en.vtt`)).toBe(false);
+    expect(storage().objects.has(`captions/${session.orgId}/${video.id}/en.generated.vtt`)).toBe(false);
+  });
+
+  it("keeps an uploaded track in the transcript's language and sends video.captions.ready for generated ones", async () => {
+    const session = await createSession();
+    await subscribeWebhook(session.orgId, ["video.captions.ready"]);
+    const video = await transcodedVideo(session);
+    await processVideoAi(video.id);
+    expect(await deliveredEvents(session.orgId)).toEqual(["video.captions.ready"]);
+
+    const uploaded = await api.v1
+      .videos({ id: video.id })
+      .captions.post(
+        { language: "en", label: "English (edited)", vtt: "WEBVTT\n\n00:00.000 --> 00:02.000\nMy own words\n" },
+        { headers: session.headers },
+      );
+    expect(uploaded.status).toBe(200);
+    // The generated file went when the upload replaced its track.
+    expect(storage().objects.has(`captions/${session.orgId}/${video.id}/en.generated.vtt`)).toBe(false);
+
+    await api.v1.videos({ id: video.id }).ai.rerun.post({}, { headers: session.headers });
+    expect(await processVideoAi(video.id)).toEqual({ status: "completed" });
+
+    const tracks = await db
+      .select({ language: captionTracks.language, label: captionTracks.label, source: captionTracks.source })
+      .from(captionTracks)
+      .where(eq(captionTracks.videoId, video.id));
+    expect(tracks).toEqual([{ language: "en", label: "English (edited)", source: "uploaded" }]);
+    expect(storage().texts.get(`captions/${session.orgId}/${video.id}/en.uploaded.vtt`)).toContain("My own words");
+    expect(storage().objects.has(`captions/${session.orgId}/${video.id}/en.generated.vtt`)).toBe(false);
+    // One for the generated track, one for the upload; the re-run added nothing.
+    expect(await deliveredEvents(session.orgId)).toEqual(["video.captions.ready", "video.captions.ready"]);
   });
 
   it("records a failed stage, then retries only what failed", async () => {

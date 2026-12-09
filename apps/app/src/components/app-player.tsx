@@ -1,0 +1,41 @@
+import type { VidcastxPlayerHandle } from "@vidcastx/player/react";
+import type { Ref } from "react";
+
+import { VidcastxPlayer } from "@vidcastx/player/react";
+import { cn } from "@vidcastx/ui/lib/utils";
+
+import { env } from "#app/env";
+
+interface AppPlayerProps {
+  playbackId: string;
+  /** The playback token of a signed video. */
+  token?: string | null;
+  /** Where to start (seconds): the video loads parked there. */
+  startAt?: number;
+  /** Seeks the player (chapters list, transcript). */
+  handle?: Ref<VidcastxPlayerHandle>;
+  /** Called with the playhead position (seconds) as it moves. */
+  onTimeUpdate?: (seconds: number) => void;
+  /** Fill the parent (a full-viewport embed) instead of keeping the video's aspect ratio. */
+  fill?: boolean;
+}
+
+/**
+ * `@vidcastx/player` pointed at this deployment's API. It server-renders as
+ * an empty `<vidcastx-player>` box and registers the element after
+ * hydration; until then the classes hold its 16:9 space (the player's own
+ * styles take over once it loads).
+ */
+export function AppPlayer({ playbackId, token, startAt, handle, onTimeUpdate, fill = false }: AppPlayerProps) {
+  return (
+    <VidcastxPlayer
+      ref={handle}
+      playbackId={playbackId}
+      apiUrl={env.VITE_API_URL}
+      token={token}
+      startTime={startAt}
+      onTimeUpdate={onTimeUpdate}
+      className={cn("block w-full overflow-hidden bg-black", fill ? "h-full" : "aspect-video")}
+    />
+  );
+}

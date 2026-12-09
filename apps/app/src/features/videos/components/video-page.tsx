@@ -1,3 +1,4 @@
+import type { VidcastxPlayerHandle } from "@vidcastx/player/react";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
@@ -6,13 +7,13 @@ import { Badge } from "@vidcastx/ui/components/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
-import type { VideoPlayerHandle } from "#app/features/player";
 import type { VideoDetail } from "#app/features/videos/types";
 import { ErrorState } from "#app/components/error-state";
 import { PageHeader } from "#app/components/page-header";
 import { useActiveOrg, useCanManage } from "#app/features/organizations";
 import { insightsQueryOptions, videoQueryOptions } from "#app/features/videos/api/video-queries";
 import { AiStatusCard } from "#app/features/videos/components/ai-status-card";
+import { CaptionsCard } from "#app/features/videos/components/captions-card";
 import { InsightsTabs } from "#app/features/videos/components/insights-tabs";
 import { ShareCard } from "#app/features/videos/components/share-card";
 import { TrashVideoButton } from "#app/features/videos/components/trash-video-button";
@@ -64,7 +65,7 @@ export function VideoPage({ videoId, startAt }: { videoId: string; startAt?: num
   const { id: orgId } = useActiveOrg();
   const canManage = useCanManage();
   const router = useRouter();
-  const playerHandle = useRef<VideoPlayerHandle>(null);
+  const playerHandle = useRef<VidcastxPlayerHandle>(null);
   const [currentTime, setCurrentTime] = useState(0);
 
   const video = useQuery(videoQueryOptions(orgId, videoId));
@@ -143,6 +144,7 @@ export function VideoPage({ videoId, startAt }: { videoId: string; startAt?: num
           {ready && insights.data ? (
             <AiStatusCard videoId={data.id} videoStatus={data.status} insights={insights.data} canManage={canManage} />
           ) : null}
+          {data.deletedAt ? null : <CaptionsCard orgId={orgId} videoId={data.id} canManage={canManage} />}
           <ShareCard video={data} />
 
           {data.deletedAt ? null : (
