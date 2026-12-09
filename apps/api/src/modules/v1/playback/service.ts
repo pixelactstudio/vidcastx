@@ -89,15 +89,15 @@ export interface VideoPlayable {
   chapters: PlaybackChapter[];
 }
 
-/** What a playback ID names: a ready video or a live stream (with live streaming on). */
-export type Playable = VideoPlayable | LivePlayable;
-
 /** A caption track as playback serves it; the storage key never leaves the API. */
 interface PlayableCaption {
   language: string;
   label: string;
   storageKey: string;
 }
+
+/** What a playback ID names: a ready video or a live stream (with live streaming on). */
+export type Playable = VideoPlayable | LivePlayable;
 
 /** One chapter marker on the watch page. Filled in by the AI phase. */
 export interface PlaybackChapter {
@@ -335,7 +335,7 @@ async function liveMetadata(live: LivePlayable, grant: PlaybackGrant | undefined
 
 export const PlaybackService = {
   /** The video or live stream behind `playbackId` (cached), with no access check. */
-  find: findPlayable,
+  lookup: findPlayable,
 
   /**
    * Decide whether a request may play `playbackId`: 404 unless the video is
