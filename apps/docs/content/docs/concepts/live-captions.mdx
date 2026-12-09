@@ -20,10 +20,10 @@ curl -X PATCH "$VIDCASTX_URL/api/v1/live-streams/ls_abc123" \
   -d '{ "liveCaptions": true, "liveCaptionsLanguage": "en" }'
 ```
 
-| Field                  | Default | Notes                                                                                     |
-| ---------------------- | ------- | ----------------------------------------------------------------------------------------- |
-| `liveCaptions`         | `false` | Refused with `400` when no speech-to-text provider is configured.                         |
-| `liveCaptionsLanguage` | `en`    | ISO 639-1 code of the spoken language. The provider transcribes in it; players show it.   |
+| Field                  | Default | Notes                                                                                   |
+| ---------------------- | ------- | --------------------------------------------------------------------------------------- |
+| `liveCaptions`         | `false` | Refused with `400` when no speech-to-text provider is configured.                       |
+| `liveCaptionsLanguage` | `en`    | ISO 639-1 code of the spoken language. The provider transcribes in it; players show it. |
 
 Like the mode and recording settings, the change applies from the **next session**. A session that is already live keeps going without captions.
 
@@ -51,13 +51,13 @@ Each WebVTT segment carries `X-TIMESTAMP-MAP`, tying its cues to the video's own
 
 The worker captions **6 seconds of audio at a time** (3 video segments of 2 s). A chunk is sent once its last segment is written, so a word spoken at the start of a chunk waits for the rest of it. After that:
 
-| Step                                    | Time                                                                                    |
-| --------------------------------------- | --------------------------------------------------------------------------------------- |
-| Waiting for the rest of the chunk       | 0–6 s, depending on where in the chunk the word falls                                   |
-| Noticing the segment and cutting audio  | under 1 s (the worker polls every 0.5 s; cutting 6 s of audio takes a fraction of that) |
-| Speech-to-text, hosted                  | about 0.5–2 s for 6 s of audio (providers do not publish a figure; measure yours)       |
-| Speech-to-text, local, faster-whisper   | about 0.5 s on a GPU, about 1 s on a CPU with the `small` model                         |
-| The API's playlist cache                | up to 1 s                                                                               |
+| Step                                   | Time                                                                                    |
+| -------------------------------------- | --------------------------------------------------------------------------------------- |
+| Waiting for the rest of the chunk      | 0–6 s, depending on where in the chunk the word falls                                   |
+| Noticing the segment and cutting audio | under 1 s (the worker polls every 0.5 s; cutting 6 s of audio takes a fraction of that) |
+| Speech-to-text, hosted                 | about 0.5–2 s for 6 s of audio (providers do not publish a figure; measure yours)       |
+| Speech-to-text, local, faster-whisper  | about 0.5 s on a GPU, about 1 s on a CPU with the `small` model                         |
+| The API's playlist cache               | up to 1 s                                                                               |
 
 So captions are published **about 1.5 to 4 seconds after the end of each 6 second chunk**. HLS players play about 3 segments (6 s) behind the newest one, so most of that delay is hidden: a viewer at the default latency sees the captions of a chunk appear within a second or two of the chunk starting, sometimes slightly after the first words. Viewers further behind the live edge, and the recording, see them on time.
 
@@ -69,14 +69,14 @@ A provider slower than real time falls behind; the worker then skips the chunks 
 
 Speech-to-text is billed by your provider per minute of audio, and live captions send the whole stream: **one minute of stream is one minute of audio**, whether one viewer watches or a thousand. Prices as published by the providers (December 2026; check their pricing pages):
 
-| Provider and model                   | Price                       | Per hour of stream | Notes                                                                       |
-| ------------------------------------ | --------------------------- | ------------------ | --------------------------------------------------------------------------- |
-| OpenAI `whisper-1` (the default)     | $0.006 / minute             | $0.36              | Segment timings, so several cues per chunk.                                 |
-| OpenAI `gpt-4o-transcribe`           | $0.006 / minute             | $0.36              | Answers text only: one cue per 6 s chunk.                                   |
-| OpenAI `gpt-4o-mini-transcribe`      | $0.003 / minute             | $0.18              | Answers text only: one cue per 6 s chunk.                                   |
-| Groq `whisper-large-v3-turbo`        | $0.04 / hour                | $0.067             | Groq bills at least 10 s per request, so each 6 s chunk costs 10 s.         |
-| Groq `whisper-large-v3`              | $0.111 / hour               | $0.185             | The same 10 s minimum.                                                      |
-| Local, e.g. Speaches (faster-whisper) | nothing per minute         | hardware only      | See below.                                                                  |
+| Provider and model                    | Price              | Per hour of stream | Notes                                                               |
+| ------------------------------------- | ------------------ | ------------------ | ------------------------------------------------------------------- |
+| OpenAI `whisper-1` (the default)      | $0.006 / minute    | $0.36              | Segment timings, so several cues per chunk.                         |
+| OpenAI `gpt-4o-transcribe`            | $0.006 / minute    | $0.36              | Answers text only: one cue per 6 s chunk.                           |
+| OpenAI `gpt-4o-mini-transcribe`       | $0.003 / minute    | $0.18              | Answers text only: one cue per 6 s chunk.                           |
+| Groq `whisper-large-v3-turbo`         | $0.04 / hour       | $0.067             | Groq bills at least 10 s per request, so each 6 s chunk costs 10 s. |
+| Groq `whisper-large-v3`               | $0.111 / hour      | $0.185             | The same 10 s minimum.                                              |
+| Local, e.g. Speaches (faster-whisper) | nothing per minute | hardware only      | See below.                                                          |
 
 VidcastX does not add a charge or compute a price; your provider's dashboard shows the spend.
 

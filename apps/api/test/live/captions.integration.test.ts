@@ -51,7 +51,10 @@ describe("turning live captions on", () => {
   it("takes the setting and a language when speech-to-text is configured", async () => {
     useSpeechToText();
     const { headers } = await createSession();
-    const created = await liveApi.post({ name: "Keynote", liveCaptions: true, liveCaptionsLanguage: "es" }, { headers });
+    const created = await liveApi.post(
+      { name: "Keynote", liveCaptions: true, liveCaptionsLanguage: "es" },
+      { headers },
+    );
     expect(created.status).toBe(200);
     expect(created.data).toMatchObject({ liveCaptions: true, liveCaptionsLanguage: "es" });
 

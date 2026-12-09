@@ -161,10 +161,7 @@ export class LiveCaptions {
     }
   }
 
-  private async transcribeChunk(
-    chunk: MediaSegment[],
-    duration: number,
-  ): Promise<Omit<ChunkOutcome, "error">> {
+  private async transcribeChunk(chunk: MediaSegment[], duration: number): Promise<Omit<ChunkOutcome, "error">> {
     const { directory, language } = this.options;
     const extract = this.options.extract ?? extractChunkAudio;
     const startedAt = this.now;
@@ -194,10 +191,22 @@ export class LiveCaptions {
     try {
       outcome = { ...(await this.transcribeChunk(chunk, duration)), error: null };
     } catch (error) {
-      console.error("%s no captions for segments %s–%s", this.tag, String(first.sequence), String(last.sequence), error);
+      console.error(
+        "%s no captions for segments %s–%s",
+        this.tag,
+        String(first.sequence),
+        String(last.sequence),
+        error,
+      );
       this.previousText = "";
       // An empty caption segment keeps the playlist continuous.
-      outcome = { vtt: buildVttSegment([], null, duration), cues: 0, extractMs: 0, transcribeMs: 0, error: errorMessage(error) };
+      outcome = {
+        vtt: buildVttSegment([], null, duration),
+        cues: 0,
+        extractMs: 0,
+        transcribeMs: 0,
+        error: errorMessage(error),
+      };
     }
 
     const uri = captionFileName(this.options.sessionId, first.sequence);

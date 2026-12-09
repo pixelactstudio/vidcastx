@@ -49,13 +49,13 @@ Both write 2 second segments. In standard mode every rendition has a keyframe ev
 
 Each session writes to its own folder, `<LIVE_OUTPUT_DIR>/<stream id>/<session id>/` (a volume, `live_hls`, in compose):
 
-| File                                | Contents                                                                                                      |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `index.m3u8`                        | The master playlist: every rendition (written by FFmpeg in standard mode, by the worker in passthrough).      |
-| `<rendition>.m3u8`                  | A live media playlist (`720p.m3u8`, `source.m3u8`…): the last 6 segments (12 s), with program date times.     |
-| `<session id>_<rendition>_NNNNN.ts` | MPEG-TS segments. The session ID in the name means a segment name never repeats, so it can be cached forever. |
+| File                                | Contents                                                                                                       |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `index.m3u8`                        | The master playlist: every rendition (written by FFmpeg in standard mode, by the worker in passthrough).       |
+| `<rendition>.m3u8`                  | A live media playlist (`720p.m3u8`, `source.m3u8`…): the last 6 segments (12 s), with program date times.      |
+| `<session id>_<rendition>_NNNNN.ts` | MPEG-TS segments. The session ID in the name means a segment name never repeats, so it can be cached forever.  |
 | `captions.m3u8`                     | With [live captions](/docs/concepts/live-captions) on: the subtitles media playlist, the last 4 chunks (24 s). |
-| `<session id>_captions_NNNNN.vtt`   | With live captions on: one WebVTT segment per 6 s chunk, named after the chunk's first video segment.         |
+| `<session id>_captions_NNNNN.vtt`   | With live captions on: one WebVTT segment per 6 s chunk, named after the chunk's first video segment.          |
 
 Segments that leave the playlist are deleted a few segments later, so the folder holds a few megabytes per stream. When the session ends, the output stays up for 30 seconds (so players see the end of the playlist), then the folder is deleted.
 

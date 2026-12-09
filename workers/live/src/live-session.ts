@@ -16,6 +16,7 @@ import type { SpawnFfmpeg } from "./ffmpeg/process";
 import type { LiveFiles } from "./live-files";
 import type { RestartPolicy } from "./restart-policy";
 import type { EndAnnouncements } from "./session-end";
+import { LiveCaptions } from "./captions/live-captions";
 import {
   buildPassthroughLiveArgs,
   buildStandardLiveArgs,
@@ -26,7 +27,6 @@ import {
   redactSecret,
   RTSP_INPUT_OPTIONS,
 } from "./ffmpeg/live-args";
-import { LiveCaptions } from "./captions/live-captions";
 import { startFfmpeg } from "./ffmpeg/process";
 import { claimStream, OWNER_REFRESH_MS, OWNER_TTL_SECONDS, releaseStream } from "./ownership";
 import { outputIsPlayable } from "./readiness";

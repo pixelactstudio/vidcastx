@@ -94,7 +94,10 @@ describe("createTranscriber", () => {
   it("makes one cue of the whole chunk when the model gives no timings", async () => {
     reply = () => Response.json({ text: "Hello there" });
     const transcribe = createTranscriber({ baseUrl: server.url, apiKey: null, model: "gpt-4o-mini-transcribe" });
-    expect(await transcribe(request)).toEqual({ text: "Hello there", cues: [{ start: 0, end: 6, text: "Hello there" }] });
+    expect(await transcribe(request)).toEqual({
+      text: "Hello there",
+      cues: [{ start: 0, end: 6, text: "Hello there" }],
+    });
     expect(forms[0]?.auth).toBeNull();
     expect(forms[0]?.fields).toMatchObject({ response_format: "json" });
     expect(forms[0]?.fields).not.toHaveProperty("prompt");
