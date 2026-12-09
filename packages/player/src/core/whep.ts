@@ -113,7 +113,9 @@ async function connected(connection: WhepPeerConnection, signal: AbortSignal): P
     };
     const onAbort = () => {
       const reason: unknown = signal.reason;
-      settle(reason instanceof Error ? reason : new WhepError("failed", "WebRTC playback was cancelled", { cause: reason }));
+      settle(
+        reason instanceof Error ? reason : new WhepError("failed", "WebRTC playback was cancelled", { cause: reason }),
+      );
     };
     connection.addEventListener("connectionstatechange", onChange);
     signal.addEventListener("abort", onAbort, { once: true });
