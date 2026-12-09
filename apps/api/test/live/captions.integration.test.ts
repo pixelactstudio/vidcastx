@@ -66,7 +66,7 @@ describe("turning live captions on", () => {
     const { headers } = await createSession();
     const refused = await liveApi.post({ name: "Keynote", liveCaptions: true }, { headers });
     expect(refused.status).toBe(400);
-    expect(refused.error?.value).toMatchObject({ error: expect.stringContaining("speech-to-text") });
+    expect(JSON.stringify(refused.error?.value)).toContain("speech-to-text");
 
     const created = await liveApi.post({ name: "Keynote" }, { headers });
     const item = liveApi({ id: created.data?.id ?? "" });

@@ -45,7 +45,7 @@ async function segmentStartPts(segmentFile: string): Promise<number> {
     { timeout: TOOL_TIMEOUT_MS },
   );
   const start = Number.parseFloat(stdout.trim());
-  if (!Number.isFinite(start)) throw new Error(`ffprobe found no start time in ${segmentFile}`);
+  if (!Number.isFinite(start)) throw new TypeError(`ffprobe found no start time in ${segmentFile}`);
   return start;
 }
 

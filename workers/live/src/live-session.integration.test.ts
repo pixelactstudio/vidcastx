@@ -508,7 +508,7 @@ describe("live captions", () => {
     }, "two caption segments");
     expect(playlist).toContain("#EXT-X-PROGRAM-DATE-TIME:");
     expect(playlist).toMatch(/#EXTINF:\d+\.\d{3},/);
-    const [vttName] = playlist.split("\n").filter((line) => line.endsWith(".vtt"));
+    const vttName = playlist.split("\n").find((line) => line.endsWith(".vtt"));
     expect(vttName).toMatch(new RegExp(`^${data.sessionId}_captions_\\d{5}\\.vtt$`));
     const response = await fetch(`${baseUrl}/live/${data.streamId}/${vttName ?? ""}`);
     expect(response.headers.get("content-type")).toBe("text/vtt; charset=utf-8");

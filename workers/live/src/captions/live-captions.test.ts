@@ -26,8 +26,11 @@ async function writeVideoPlaylist(first: number, count: number, options: { disco
   const lines = ["#EXTM3U", "#EXT-X-TARGETDURATION:2", `#EXT-X-MEDIA-SEQUENCE:${String(first)}`];
   for (let sequence = first; sequence < first + count; sequence++) {
     if (sequence === options.discontinuityAt) lines.push("#EXT-X-DISCONTINUITY");
-    lines.push(`#EXT-X-PROGRAM-DATE-TIME:${new Date(START + sequence * 2000).toISOString()}`);
-    lines.push("#EXTINF:2.000000,", `${SESSION}_480p_${String(sequence).padStart(5, "0")}.ts`);
+    lines.push(
+      `#EXT-X-PROGRAM-DATE-TIME:${new Date(START + sequence * 2000).toISOString()}`,
+      "#EXTINF:2.000000,",
+      `${SESSION}_480p_${String(sequence).padStart(5, "0")}.ts`,
+    );
   }
   await writeFile(path.join(directory, "480p.m3u8"), `${lines.join("\n")}\n`);
 }

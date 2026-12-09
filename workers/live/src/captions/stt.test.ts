@@ -33,9 +33,11 @@ describe("responseFormatFor", () => {
   });
 });
 
+/** What the fake provider answers next; each test sets it. */
+let reply = (): Response => Response.json({ text: "" });
+
 describe("createTranscriber", () => {
   let server: FetchServer;
-  let reply: () => Response = () => Response.json({ text: "" });
   const forms: { auth: string | null; fields: Record<string, string> }[] = [];
 
   beforeAll(async () => {
@@ -107,7 +109,7 @@ describe("createTranscriber", () => {
   it("fails with the provider's status and message", async () => {
     reply = () => new Response("quota exceeded", { status: 429 });
     const transcribe = createTranscriber({ baseUrl: server.url, apiKey: "sk", model: "whisper-1" });
-    const error: unknown = await transcribe(request).catch((caught: unknown) => caught);
+    const error: unknown = await transcribe(request).catch((error_: unknown) => error_);
     expect(error).toBeInstanceOf(SttError);
     expect(error).toMatchObject({ status: 429, message: "Speech-to-text answered 429: quota exceeded" });
   });
