@@ -1,5 +1,6 @@
 import type { RecordingDiskReport } from "@vidcastx/queue/types";
 import { env } from "@server/env";
+import { objectStorage } from "@server/lib/object-storage";
 import { moveLiveStream } from "@server/live/lifecycle";
 import { RECORDING_STALL_MS, requeueStalledRecordings } from "@server/live/recording";
 import { generateStreamKey } from "@server/live/stream-key";
@@ -240,19 +241,52 @@ describe("POST /api/internal/live/sessions/:sessionId/recording", () => {
     expect(JSON.stringify(events)).not.toContain("vidcastx-recordings");
   });
 
-  it("still queues the recording of a stream deleted after its session ended", async () => {
+  it("discards a recording not saved yet when its stream is deleted: no draft is left behind", async () => {
+    const session = await createSession();
+    const endpoint = await subscribeToEverything(session.orgId);
+    const stream = await insertLiveStream(session.orgId);
+    const ended = await runSession(stream.id);
+    const videoId = ended.recordingVideoId ?? "";
+    // The worker already uploaded the joined file when the stream goes.
+    const key = `raw/${session.orgId}/${videoId}.mp4`;
+    await objectStorage().writeObject(key, "fake mp4", "video/mp4");
+
+    const deleted = await api.v1["live-streams"]({ id: stream.id }).delete(undefined, { headers: session.headers });
+
+    expect(deleted.status).toBe(200);
+    expect(await videoRow(videoId)).toBeUndefined();
+    expect(await objectStorage().objectExists(key)).toBe(false);
+    expect((await eventsSentTo(endpoint)).map((e) => e.type)).toContain("video.deleted");
+    // The worker's report comes too late: the session is gone, and so is the recording.
+    const { status } = await api.internal.live
+      .sessions({ sessionId: ended.id })
+      .recording.post({ videoId, outcome: "uploaded" }, auth());
+    expect(status).toBe(404);
+  });
+
+  it("keeps a recording already saved when its stream is deleted", async () => {
     const session = await createSession();
     const stream = await insertLiveStream(session.orgId);
     const ended = await runSession(stream.id);
     const videoId = ended.recordingVideoId ?? "";
+    await api.internal.live.sessions({ sessionId: ended.id }).recording.post({ videoId, outcome: "uploaded" }, auth());
+
     await api.v1["live-streams"]({ id: stream.id }).delete(undefined, { headers: session.headers });
 
+    expect((await videoRow(videoId))?.status).toBe("queued");
+  });
+
+  it("discards the draft on a report for a session deleted without the stream's cleanup", async () => {
+    const { sessionId, videoId } = await endedSession();
+    // The session went (its stream deleted) before the draft could be discarded.
+    await db.delete(liveSessions).where(eq(liveSessions.id, sessionId));
+
     const { status } = await api.internal.live
-      .sessions({ sessionId: ended.id })
+      .sessions({ sessionId })
       .recording.post({ videoId, outcome: "uploaded" }, auth());
 
-    expect(status).toBe(200);
-    expect((await videoRow(videoId))?.status).toBe("queued");
+    expect(status).toBe(404);
+    expect(await videoRow(videoId)).toBeUndefined();
   });
 
   it("answers 409 for a video that is not the session's recording, and 404 for an unknown video", async () => {

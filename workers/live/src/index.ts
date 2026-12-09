@@ -6,7 +6,7 @@ import { Worker } from "@vidcastx/queue";
 import { registerWorkerShutdown } from "@vidcastx/queue/shutdown";
 import { QUEUES } from "@vidcastx/queue/types";
 import { redis } from "@vidcastx/redis";
-import { uploadFile } from "@vidcastx/storage";
+import { deleteFile, uploadFile } from "@vidcastx/storage";
 import { startHealthServer } from "@vidcastx/worker-kit/health";
 
 import { createLiveApi } from "./api";
@@ -60,6 +60,9 @@ const recordingWorker = new Worker<LiveRecordingJobData>(
     recordingsDir: env.LIVE_RECORDINGS_DIR,
     upload: async (key, file) => {
       await uploadFile(key, createReadStream(file), "video/mp4");
+    },
+    remove: async (key) => {
+      await deleteFile(key);
     },
   }),
   { connection: redis, concurrency: env.LIVE_RECORDING_CONCURRENCY },

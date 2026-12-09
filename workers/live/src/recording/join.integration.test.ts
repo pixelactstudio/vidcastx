@@ -137,12 +137,14 @@ async function recordings(names: string[]): Promise<string[]> {
   return files;
 }
 
-function fakeDeps() {
+function fakeDeps(answer: "reported" | "gone" = "reported") {
   const uploads: { key: string; probe: Awaited<ReturnType<typeof probe>> }[] = [];
   const reports: { sessionId: string; videoId: string; report: RecordingReport }[] = [];
+  const removed: string[] = [];
   return {
     uploads,
     reports,
+    removed,
     deps: {
       recordingsDir: root,
       quietMs: 1000,
@@ -151,10 +153,14 @@ function fakeDeps() {
       upload: async (key: string, file: string) => {
         uploads.push({ key, probe: await probe(file) });
       },
+      remove: (key: string) => {
+        removed.push(key);
+        return Promise.resolve();
+      },
       api: {
         reportRecording: (sessionId: string, videoId: string, report: RecordingReport) => {
           reports.push({ sessionId, videoId, report });
-          return Promise.resolve("reported" as const);
+          return Promise.resolve(answer);
         },
       },
     },
@@ -195,11 +201,24 @@ describe("processRecording", () => {
     expect(uploads[0]?.probe.duration).toBeGreaterThan(3.5);
     expect(uploads[0]?.probe.codecs).toEqual(["aac", "h264"]);
     expect(reports).toEqual([{ sessionId: "lss_1", videoId: "vid_1", report: { outcome: "uploaded" } }]);
+    expect(removed).toEqual([]);
     const left = await readdir(streamRecordingDir(root, "ls_1"));
     expect(left).toEqual([path.basename(nextSession ?? "")]);
     expect(left).not.toContain(path.basename(beforeDrop ?? ""));
     expect(left).not.toContain(path.basename(afterReconnect ?? ""));
     expect(await readdir(joinedDir(root))).toEqual([]);
+  });
+
+  it("deletes the upload and the segments when the session was deleted meanwhile", async () => {
+    await recordings(["2026-12-09_10-00-00-250000"]);
+    const { deps, uploads, removed } = fakeDeps("gone");
+
+    const outcome = await processRecording(jobData(), deps);
+
+    expect(outcome).toBe("gone");
+    expect(uploads.map((upload) => upload.key)).toEqual(["raw/org_1/vid_1.mp4"]);
+    expect(removed).toEqual(["raw/org_1/vid_1.mp4"]);
+    expect(await readdir(streamRecordingDir(root, "ls_1"))).toEqual([]);
   });
 
   it("only deletes the segments of a session whose recording is not kept", async () => {

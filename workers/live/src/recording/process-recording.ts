@@ -14,6 +14,8 @@ export interface RecordingDeps {
   recordingsDir: string;
   /** Put the joined file at the video's `raw/` key. */
   upload: (key: string, file: string) => Promise<void>;
+  /** Delete an uploaded file nobody keeps (the session was deleted meanwhile). */
+  remove: (key: string) => Promise<void>;
   spawn?: SpawnFfmpeg;
   /** How long the segments must go unwritten before they are joined. */
   quietMs?: number;
@@ -26,7 +28,8 @@ export interface RecordingDeps {
  * - `uploaded`: the recording is in `raw/` and the API queued its video.
  * - `discarded`: the session's recording does not become a video; its segments were deleted.
  * - `empty`: nothing was recorded; the API failed the video.
- * - `gone`: the API no longer expects the recording (deleted meanwhile); the segments were deleted.
+ * - `gone`: the API no longer expects the recording (its stream was deleted meanwhile); the uploaded file
+ *   and the segments were deleted.
  */
 export type RecordingOutcome = "uploaded" | "discarded" | "empty" | "gone";
 
@@ -90,6 +93,8 @@ export async function processRecording(data: LiveRecordingJobData, deps: Recordi
   }
 
   const reported = await deps.api.reportRecording(data.sessionId, data.videoId, { outcome: "uploaded" });
+  // The recording went with its deleted session: the API discarded the video, so nothing keeps the file.
+  if (reported === "gone") await deps.remove(data.uploadKey);
   await deleteFiles(files);
   console.log(`${tag} joined ${String(files.length)} segment(s) into ${data.uploadKey} (${reported})`);
   return reported === "gone" ? "gone" : "uploaded";

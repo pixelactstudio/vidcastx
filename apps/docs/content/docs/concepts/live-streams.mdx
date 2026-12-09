@@ -74,7 +74,7 @@ any status ──disable──▶ disabled ──enable──▶ idle
 - `POST …/enable` makes a disabled stream `idle`. On any other stream it does nothing.
 - `POST …/complete` ends the current session now, without waiting for the encoder or the reconnect window, with the reason `completed`. It answers `409` when the stream is not live.
 
-Deleting a live stream ends its session first, with the reason `deleted`, and discards that session's recording. Its session history goes with it; earlier recordings stay in the library as videos.
+Deleting a live stream ends its session first, with the reason `deleted`, and discards that session's recording. Its session history goes with it; recordings already saved stay in the library as videos, while recordings still being saved (their videos still `draft`) are discarded too, and their videos deleted (`video.deleted`).
 
 ## Sessions
 

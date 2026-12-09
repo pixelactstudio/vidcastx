@@ -1,6 +1,7 @@
 import type { LiveRecordingJobData, RecordingDiskReport } from "@vidcastx/queue/types";
 import { markQueued } from "@server/ingest/ingest";
-import { emitVideoEvent } from "@server/modules/v1/videos/events";
+import { objectStorage } from "@server/lib/object-storage";
+import { emitVideoDeleted, emitVideoEvent } from "@server/modules/v1/videos/events";
 import { RECORDING_FAILED_REASON } from "@server/modules/v1/videos/presenter";
 import { tryCatch } from "@server/utils/try-catch";
 
@@ -26,6 +27,11 @@ import { redis } from "@vidcastx/redis";
  * the transcoder like any upload, or fails. A session whose recording is off,
  * or whose stream was deleted, still gets a job, without a video: the worker
  * only deletes its segments.
+ *
+ * A recording becomes a video only while its session exists. Deleting a
+ * stream deletes its sessions, and with them every recording still a draft
+ * (`discardRecordingVideo`); a report that arrives after that finds no session
+ * and discards the video too, so no draft is left behind.
  */
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -145,13 +151,43 @@ async function markRecordingFailed(videoId: string): Promise<boolean> {
 }
 
 /**
+ * Delete a recording's video while it is still a draft (its stream was
+ * deleted before the recording was saved), with the file the worker may have
+ * uploaded, and send `video.deleted`. The row goes first, so of two callers
+ * racing (the stream's deletion and a late report) one does it. A video that
+ * moved on (queued, or later) is a video like any other and stays.
+ */
+export async function discardRecordingVideo(videoId: string): Promise<boolean> {
+  const [video] = await db
+    .delete(videos)
+    .where(and(eq(videos.id, videoId), eq(videos.status, "draft")))
+    .returning();
+  if (!video) return false;
+  if (video.masterAccessUrl) {
+    const [, error] = await tryCatch(objectStorage().deleteObject(video.masterAccessUrl));
+    if (error) console.error(`[live] Could not delete the uploaded recording of video ${videoId}`, error);
+  }
+  await emitVideoDeleted(video);
+  return true;
+}
+
+/** The same for several videos; a failure is logged and the rest still go. */
+export async function discardRecordingVideos(videoIds: readonly string[]): Promise<void> {
+  for (const videoId of videoIds) {
+    const [, error] = await tryCatch(discardRecordingVideo(videoId));
+    if (error) console.error(`[live] Could not discard the recording video ${videoId}`, error);
+  }
+}
+
+/**
  * The live worker uploaded a session's recording to its video's `raw/` key
  * (the video is queued for transcoding), or gave up on it (the video fails).
  * Only a draft moves, so a repeated report changes nothing.
  *
- * Keyed by the video: a stream deleted after its session ended takes the
- * session with it, while the recording's video stays. While the session
- * exists, the video must be its recording.
+ * The session must still exist and the video be its recording. A session
+ * deleted with its stream meanwhile takes the recording with it: the draft is
+ * discarded here (if the stream's deletion has not done it yet) and the answer
+ * is 404, so the worker deletes what it uploaded and the segments.
  */
 export async function reportRecording(
   sessionId: string,
@@ -162,7 +198,13 @@ export async function reportRecording(
     where: eq(liveSessions.id, sessionId),
     columns: { recordingVideoId: true },
   });
-  if (session && session.recordingVideoId !== videoId) {
+  if (!session) {
+    if (await discardRecordingVideo(videoId)) {
+      console.warn(`[live] Recording of deleted session ${sessionId} discarded with its draft video ${videoId}`);
+    }
+    return { ok: false, code: 404, error: "Live session not found" };
+  }
+  if (session.recordingVideoId !== videoId) {
     return { ok: false, code: 409, error: "The video is not the live session's recording" };
   }
   const video = await db.query.videos.findFirst({ where: eq(videos.id, videoId), columns: { id: true } });
