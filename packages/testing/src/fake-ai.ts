@@ -52,6 +52,55 @@ export interface FakeSegment {
   text: string;
 }
 
+/** One cue of a caption translation request. */
+export interface FakeTranslationCue {
+  id: number;
+  text: string;
+}
+
+/** What the API asked to translate in one request (one batch). */
+export interface FakeTranslationRequest {
+  sourceLanguage: string;
+  targetLanguage: string;
+  cues: FakeTranslationCue[];
+}
+
+/** The fake's default translation: every cue's text prefixed with the target language, `[es] Hello`. */
+export function fakeTranslation(request: FakeTranslationRequest): { cues: FakeTranslationCue[] } {
+  return { cues: request.cues.map((cue) => ({ id: cue.id, text: `[${request.targetLanguage}] ${cue.text}` })) };
+}
+
+const TranslationPrompt = z.object({
+  source_language: z.string(),
+  target_language: z.string(),
+  cues: z.array(z.object({ id: z.number(), text: z.string() })),
+});
+
+const ChatBody = z.object({
+  messages: z.array(z.object({ role: z.string(), content: z.string() })),
+});
+
+/** The translation a recorded LLM request asks for, or null when it asks for something else (insights). */
+export function translationRequestOf(request: RecordedRequest): FakeTranslationRequest | null {
+  const body = ChatBody.safeParse(request.body);
+  const prompt = body.success ? body.data.messages.findLast((m) => m.role === "user")?.content : undefined;
+  if (prompt === undefined) return null;
+  let json: unknown;
+  try {
+    json = JSON.parse(prompt);
+  } catch (error) {
+    if (error instanceof SyntaxError) return null;
+    throw error;
+  }
+  const parsed = TranslationPrompt.safeParse(json);
+  if (!parsed.success) return null;
+  return {
+    sourceLanguage: parsed.data.source_language,
+    targetLanguage: parsed.data.target_language,
+    cues: parsed.data.cues,
+  };
+}
+
 /** A scripted answer for one provider route; `null` answers with the default. */
 type Override = ((request: RecordedRequest) => Response | null) | null;
 
@@ -77,6 +126,12 @@ export class FakeAiProviders {
    * once they run out it answers with `insightsReply` as JSON.
    */
   chatReplies: string[] = [];
+  /**
+   * Scripted translation replies, one per translation request (Claude or
+   * OpenAI-compatible), serialized as JSON; once they run out each request
+   * gets `fakeTranslation`.
+   */
+  translationReplies: ((request: FakeTranslationRequest) => unknown)[] = [];
   overrides: Record<OverrideRoute, Override> = noOverrides();
   private server: FetchServer | null = null;
 
@@ -95,6 +150,7 @@ export class FakeAiProviders {
     this.language = "english";
     this.insightsReply = {};
     this.chatReplies = [];
+    this.translationReplies = [];
     this.overrides = noOverrides();
   }
 
@@ -127,6 +183,20 @@ export class FakeAiProviders {
     return this.requests.filter((r) => r.path === path);
   }
 
+  /** Every caption translation the API asked for, in order. */
+  translationRequests(): FakeTranslationRequest[] {
+    return this.requests.flatMap((r) => {
+      const translation = translationRequestOf(r);
+      return translation ? [translation] : [];
+    });
+  }
+
+  /** The JSON reply to a translation request: the next scripted one, else `fakeTranslation`. */
+  private translationReply(request: FakeTranslationRequest): string {
+    const script = this.translationReplies.shift();
+    return JSON.stringify(script ? script(request) : fakeTranslation(request));
+  }
+
   private async record(request: Request): Promise<RecordedRequest> {
     const path = new URL(request.url).pathname;
     let body: Record<string, unknown> = {};
@@ -154,10 +224,10 @@ export class FakeAiProviders {
         return this.overrides.embeddings?.(recorded) ?? this.embeddings(recorded);
       }
       case "/v1/messages": {
-        return this.overrides.messages?.(recorded) ?? this.message();
+        return this.overrides.messages?.(recorded) ?? this.message(recorded);
       }
       case "/v1/chat/completions": {
-        return this.overrides.chatCompletions?.(recorded) ?? this.chatCompletion();
+        return this.overrides.chatCompletions?.(recorded) ?? this.chatCompletion(recorded);
       }
       default: {
         return new Response("not found", { status: 404 });
@@ -186,7 +256,9 @@ export class FakeAiProviders {
     });
   }
 
-  private message(): Response {
+  private message(recorded: RecordedRequest): Response {
+    const translation = translationRequestOf(recorded);
+    const text = translation ? this.translationReply(translation) : JSON.stringify(this.insightsReply);
     return Response.json({
       id: "msg_fake",
       type: "message",
@@ -194,7 +266,7 @@ export class FakeAiProviders {
       model: "claude-sonnet-5-5",
       content: [
         { type: "thinking", thinking: "", signature: "sig" },
-        { type: "text", text: JSON.stringify(this.insightsReply) },
+        { type: "text", text },
       ],
       stop_reason: "end_turn",
       stop_details: null,
@@ -202,8 +274,11 @@ export class FakeAiProviders {
     });
   }
 
-  private chatCompletion(): Response {
-    const content = this.chatReplies.shift() ?? JSON.stringify(this.insightsReply);
+  private chatCompletion(recorded: RecordedRequest): Response {
+    const translation = translationRequestOf(recorded);
+    const content = translation
+      ? this.translationReply(translation)
+      : (this.chatReplies.shift() ?? JSON.stringify(this.insightsReply));
     return Response.json({
       id: "chatcmpl-fake",
       object: "chat.completion",

@@ -5,8 +5,14 @@ describe("resolveAiConfig", () => {
   it("turns everything off when no keys or base URLs are set", () => {
     const config = resolveAiConfig({});
 
-    expect(config).toEqual({ stt: null, llm: null, embeddings: null });
-    expect(aiCapabilities(config)).toEqual({ transcription: false, insights: false, embeddings: false });
+    expect(config).toEqual({ stt: null, llm: null, embeddings: null, captionLanguages: [] });
+    expect(aiCapabilities(config)).toEqual({
+      transcription: false,
+      insights: false,
+      embeddings: false,
+      translation: false,
+      autoTranslation: false,
+    });
   });
 
   it("uses OpenAI defaults for a speech-to-text key alone", () => {
@@ -142,18 +148,42 @@ describe("resolveAiConfig: LLM provider selection", () => {
 });
 
 describe("aiCapabilities", () => {
-  it("needs a transcript before chapters, summary or embeddings can run", () => {
-    const config = resolveAiConfig({ ANTHROPIC_API_KEY: "sk-ant", AI_EMBEDDINGS_API_KEY: "sk-emb" });
+  it("needs a transcript before chapters, summary, embeddings or automatic translation can run", () => {
+    const config = resolveAiConfig({
+      ANTHROPIC_API_KEY: "sk-ant",
+      AI_EMBEDDINGS_API_KEY: "sk-emb",
+      AI_CAPTION_LANGUAGES: "es",
+    });
 
-    expect(aiCapabilities(config)).toEqual({ transcription: false, insights: false, embeddings: false });
+    // Translating a track on request needs only the LLM.
+    expect(aiCapabilities(config)).toEqual({
+      transcription: false,
+      insights: false,
+      embeddings: false,
+      translation: true,
+      autoTranslation: false,
+    });
   });
 
   it("runs each stage that is configured", () => {
     const sttOnly = resolveAiConfig({ AI_STT_API_KEY: "sk" });
     const all = resolveAiConfig({ AI_STT_API_KEY: "sk", ANTHROPIC_API_KEY: "sk-ant", AI_EMBEDDINGS_API_KEY: "sk" });
 
-    expect(aiCapabilities(sttOnly)).toEqual({ transcription: true, insights: false, embeddings: false });
-    expect(aiCapabilities(all)).toEqual({ transcription: true, insights: true, embeddings: true });
+    expect(aiCapabilities(sttOnly)).toEqual({
+      transcription: true,
+      insights: false,
+      embeddings: false,
+      translation: false,
+      autoTranslation: false,
+    });
+    expect(aiCapabilities(all)).toEqual({
+      transcription: true,
+      insights: true,
+      embeddings: true,
+      translation: true,
+      autoTranslation: false,
+    });
+    expect(aiCapabilities({ ...all, captionLanguages: ["es", "fr"] }).autoTranslation).toBe(true);
   });
 
   it("runs chapters and summary with a local OpenAI-compatible model", () => {
@@ -164,5 +194,21 @@ describe("aiCapabilities", () => {
     });
 
     expect(aiCapabilities(config).insights).toBe(true);
+  });
+});
+
+describe("resolveAiConfig: AI_CAPTION_LANGUAGES", () => {
+  it("reads distinct language tags, in order", () => {
+    expect(resolveAiConfig({ AI_CAPTION_LANGUAGES: " es, fr ,pt-BR,es," }).captionLanguages).toEqual([
+      "es",
+      "fr",
+      "pt-BR",
+    ]);
+    expect(resolveAiConfig({}).captionLanguages).toEqual([]);
+  });
+
+  it("refuses something that is not a language tag", () => {
+    expect(() => resolveAiConfig({ AI_CAPTION_LANGUAGES: "es,Spanish" })).toThrow(AiConfigError);
+    expect(() => resolveAiConfig({ AI_CAPTION_LANGUAGES: "es,Spanish" })).toThrow(/"Spanish"/);
   });
 });

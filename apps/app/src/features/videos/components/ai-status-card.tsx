@@ -7,13 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidc
 import type { VideoInsights } from "#app/features/videos/types";
 import type { VideoStatus } from "#app/features/videos/utils/video-status";
 import { useRerunAi } from "#app/features/videos/api/video-mutations";
-import { aiStatusLabel, canRerunAi } from "#app/features/videos/utils/ai-status";
-
-const STAGE_LABELS = {
-  transcribe: "Transcript and captions",
-  generate_metadata: "Chapters and summary",
-  embed: "Search index",
-} as const;
+import { aiStageLabel, aiStatusLabel, canRerunAi } from "#app/features/videos/utils/ai-status";
 
 interface AiStatusCardProps {
   videoId: string;
@@ -40,8 +34,8 @@ export function AiStatusCard({ videoId, videoStatus, insights, canManage }: AiSt
         {insights.stages.length > 0 ? (
           <ul className="flex flex-col gap-1.5 text-xs">
             {insights.stages.map((stage) => (
-              <li key={stage.stage} className="flex items-center justify-between gap-2">
-                <span>{STAGE_LABELS[stage.stage]}</span>
+              <li key={`${stage.stage}:${stage.language ?? ""}`} className="flex items-center justify-between gap-2">
+                <span>{aiStageLabel(stage)}</span>
                 <Badge variant={stage.status === "failed" ? "destructive" : "outline"}>{stage.status}</Badge>
               </li>
             ))}
