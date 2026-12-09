@@ -17,6 +17,12 @@ export function definePlayer(registry: CustomElementRegistry = customElements): 
 definePlayer();
 
 export { VidcastxPlayerElement } from "./element/vidcastx-player";
-export { VidcastxChapterChangeEvent, VidcastxErrorEvent, VidcastxTimeUpdateEvent } from "./element/events";
-export type { PlayerChapter, PlayerErrorCode } from "./element/events";
+export {
+  VidcastxChapterChangeEvent,
+  VidcastxErrorEvent,
+  VidcastxLiveStateEvent,
+  VidcastxTimeUpdateEvent,
+} from "./element/events";
+export type { PlayerChapter, PlayerErrorCode, PlayerLiveState } from "./element/events";
 export type { PlaybackCaption, PlaybackChapter, PlaybackFailure, PlaybackMetadata } from "./core/metadata";
+export type { LiveStatus } from "./core/live";
