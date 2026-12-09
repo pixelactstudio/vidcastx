@@ -367,7 +367,11 @@ describe("WebRTC on several servers", () => {
 
   it("takes a publish token only on the stream's server, and the worker reads it from there as WebRTC with captions", async () => {
     // A browser session starts like an encoder's, so live captions ride along the same way.
-    setAiConfig({ stt: { baseUrl: "http://stt.invalid/v1", apiKey: "sk-stt", model: "whisper-1" }, llm: null, embeddings: null });
+    setAiConfig({
+      stt: { baseUrl: "http://stt.invalid/v1", apiKey: "sk-stt", model: "whisper-1" },
+      llm: null,
+      embeddings: null,
+    });
     onTestFinished(() => {
       setAiConfig({ stt: null, llm: null, embeddings: null });
     });
