@@ -510,7 +510,11 @@ describe("the input's health", () => {
       expect(served.width).toBe(1280);
     } finally {
       files.withdraw(data.streamId, data.sessionId);
-      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await new Promise<void>((resolve) => {
+        server.close(() => {
+          resolve();
+        });
+      });
     }
   });
 });
