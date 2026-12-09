@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Plus, Radio, Search } from "lucide-react";
+import { Globe, Lock, Plus, Radio, Search } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
@@ -79,7 +79,10 @@ function StreamsTable({ streams }: { streams: LiveStream[] }) {
                 </span>
               </TableCell>
               <TableCell>
-                <Badge variant="outline">{stream.visibility}</Badge>
+                <span className="text-muted-foreground inline-flex items-center gap-1.5">
+                  {stream.visibility === "public" ? <Globe className="size-3.5" /> : <Lock className="size-3.5" />}
+                  {stream.visibility === "public" ? "Public" : "Private"}
+                </span>
               </TableCell>
               <TableCell className="text-muted-foreground">{formatDate(stream.createdAt)}</TableCell>
             </TableRow>

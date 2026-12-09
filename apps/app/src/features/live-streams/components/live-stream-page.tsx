@@ -81,7 +81,7 @@ export function LiveStreamPage({ liveStreamId }: { liveStreamId: string }) {
         actions={
           <>
             <LiveStatusBadge status={stream.status} />
-            <Badge variant="outline">{stream.visibility}</Badge>
+            <Badge variant="outline">{stream.visibility === "public" ? "Public" : "Private"}</Badge>
             {canManage && stream.mode === "standard" && stream.status !== "disabled" ? (
               <Link
                 to="/live/$liveStreamId/broadcast"

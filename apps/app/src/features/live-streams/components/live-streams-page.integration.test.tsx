@@ -50,7 +50,7 @@ describe("Live streams page", () => {
     const townHall = within(await screen.findByRole("row", { name: /Town hall/ }));
     expect(townHall.getByText("Live")).toBeVisible();
     expect(townHall.getByText("Passthrough")).toBeVisible();
-    expect(townHall.getByText("public")).toBeVisible();
+    expect(townHall.getByText("Public")).toBeVisible();
     expect(townHall.getByRole("link", { name: "Town hall" })).toHaveAttribute("href", "/live/ls_a");
     const officeHours = within(screen.getByRole("row", { name: /Office hours/ }));
     expect(officeHours.getByText("Disabled")).toBeVisible();
