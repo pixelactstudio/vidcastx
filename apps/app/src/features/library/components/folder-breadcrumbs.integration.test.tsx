@@ -31,7 +31,9 @@ describe("FolderBreadcrumbs", () => {
   test("shows the library itself as the page at the root", async () => {
     await renderInApp(<FolderBreadcrumbs ancestors={[]} />);
 
-    expect(screen.getByText("Library")).toHaveAttribute("aria-current", "page");
-    expect(screen.queryByRole("link", { name: "Library" })).not.toBeInTheDocument();
+    const library = screen.getByText("Library");
+    expect(library).toHaveAttribute("aria-current", "page");
+    // The current page is a span marked as a disabled link: nothing to follow.
+    expect(library.closest("a")).toBeNull();
   });
 });

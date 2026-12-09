@@ -165,7 +165,11 @@ describe("Live streams page", () => {
     await user.type(within(dialog).getByLabelText("Name"), "Panel");
 
     await user.selectOptions(within(dialog).getByLabelText("Latency"), "low");
-    expect(within(dialog).getByRole("switch", { name: "Caption the stream as it happens" })).toBeDisabled();
+    // Base UI renders the switch as a span, so it is disabled through aria-disabled, not the disabled attribute.
+    expect(within(dialog).getByRole("switch", { name: "Caption the stream as it happens" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     await user.selectOptions(within(dialog).getByLabelText("Latency"), "standard");
 
     await user.click(within(dialog).getByRole("switch", { name: "Caption the stream as it happens" }));
