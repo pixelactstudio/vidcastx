@@ -1,5 +1,6 @@
 import type { ObjectInfo } from "@vidcastx/storage";
 import { env } from "@server/env";
+import { WHEP_SESSION_ID } from "@server/live/whep";
 import { resolveClientIp } from "@server/modules/internal/client-ip";
 import { operation } from "@server/openapi/operation";
 import { Elysia, t } from "elysia";
@@ -9,6 +10,7 @@ import type { Playable, ServableSegment } from "./service";
 import { LivePlayback } from "./live";
 import { viewRateLimiter } from "./rate-limit";
 import { PlaybackService } from "./service";
+import { whepSessionUrl } from "./urls";
 
 const HLS_CONTENT_TYPE = "application/vnd.apple.mpegurl";
 const VTT_CONTENT_TYPE = "text/vtt; charset=utf-8";
@@ -17,6 +19,12 @@ const PlaybackParams = t.Object({ playbackId: t.String({ pattern: "^pb_[A-Za-z0-
 const RenditionParams = t.Object({ playbackId: t.String({ pattern: "^pb_[A-Za-z0-9]+$" }), rendition: t.String() });
 const CaptionFileParams = t.Object({ playbackId: t.String({ pattern: "^pb_[A-Za-z0-9]+$" }), file: t.String() });
 const PlaybackQuery = t.Object({ token: t.Optional(t.String()) });
+const WhepSessionParams = t.Object({
+  playbackId: t.String({ pattern: "^pb_[A-Za-z0-9]+$" }),
+  sessionId: t.String({ pattern: WHEP_SESSION_ID.source }),
+});
+// An SDP offer with every ICE candidate gathered is a few kilobytes; MediaMTX takes up to 64 KiB.
+const WhepOfferBody = t.String({ minLength: 1, maxLength: 65_536, description: "The SDP offer (`application/sdp`)" });
 // access: `public` or `signed`; version: the playlist version (`sb-…` for storyboard sheets) or a live
 // stream's session ID; file: e.g. `0_segment000.ts`, or `lss_…_720p_00001.ts` for a live segment.
 const SegmentParams = t.Object({
@@ -97,6 +105,12 @@ const PlaybackMetadataResponse = t.Object({
     t.String({
       description:
         "Playback token for a signed recording, pass it as `?token=`. Set only when this request carried a valid token for the signed stream, and expires no later than that token; null otherwise (public recordings need none)",
+    }),
+  ),
+  webrtcUrl: t.Nullable(
+    t.String({
+      description:
+        "WHEP endpoint for sub-second WebRTC playback (carries the token for signed streams). Set only while the live stream plays, when it has `webrtcPlayback` on and the install offers WebRTC; null otherwise. Players that cannot connect over WebRTC use `playbackUrl` (HLS).",
     }),
   ),
 });
@@ -250,6 +264,8 @@ function allowAnyOrigin(headers: HeaderMap): void {
 }
 
 const VIEWS_PATH = /^\/api\/v1\/playback\/pb_[A-Za-z0-9]+\/views$/;
+const WHEP_PATH = /^\/api\/v1\/playback\/pb_[A-Za-z0-9]+\/whep$/;
+const WHEP_SESSION_PATH = /^\/api\/v1\/playback\/pb_[A-Za-z0-9]+\/whep\/[0-9a-f-]+$/;
 
 const SEGMENT_PATH = /^\/api\/v1\/playback\/(pb_[A-Za-z0-9]+)\/segments\/([^/]+)\/([^/]+)\/([^/]+)$/;
 
@@ -294,21 +310,44 @@ export async function answerSegmentHead({ request }: { request: Request }): Prom
   return segmentHead(access.segment);
 }
 
+/** The methods a browser may send cross-origin to a public playback path that needs a preflight. */
+function preflightMethods(pathname: string): string | null {
+  if (VIEWS_PATH.test(pathname) || WHEP_PATH.test(pathname)) return "POST, OPTIONS";
+  if (WHEP_SESSION_PATH.test(pathname)) return "DELETE, OPTIONS";
+  return null;
+}
+
 /**
- * Answers the browser preflight of `POST …/views` for any origin. Players on
- * any site report views with a JSON body, which makes the browser ask first,
- * and the app-wide CORS policy would refuse every origin it does not trust.
- * Runs as an `onRequest` hook ahead of that policy (see `app.ts`).
+ * Answers the browser preflight of `POST …/views`, `POST …/whep` and `DELETE …/whep/:sessionId`
+ * for any origin. Players on any site report views with a JSON body and post WebRTC offers as
+ * `application/sdp`, which makes the browser ask first, and the app-wide CORS policy would refuse
+ * every origin it does not trust. Runs as an `onRequest` hook ahead of that policy (see `app.ts`).
  */
-export function answerViewsPreflight({ request }: { request: Request }): Response | undefined {
-  if (request.method !== "OPTIONS" || !VIEWS_PATH.test(new URL(request.url).pathname)) return undefined;
+export function answerPlaybackPreflight({ request }: { request: Request }): Response | undefined {
+  if (request.method !== "OPTIONS") return undefined;
+  const methods = preflightMethods(new URL(request.url).pathname);
+  if (methods === null) return undefined;
   return new Response(null, {
     status: 204,
     headers: {
       "access-control-allow-origin": "*",
-      "access-control-allow-methods": "POST, OPTIONS",
+      "access-control-allow-methods": methods,
       "access-control-allow-headers": "Content-Type",
       "access-control-max-age": "86400",
+    },
+  });
+}
+
+/** A WebRTC answer: the session's URL (`Location`, readable cross-origin) ends it with `DELETE`. */
+function whepAnswerResponse(playbackId: string, answer: string, sessionId: string): Response {
+  return new Response(answer, {
+    status: 201,
+    headers: {
+      "content-type": "application/sdp",
+      location: whepSessionUrl(playbackId, sessionId),
+      "cache-control": "no-store",
+      "access-control-allow-origin": "*",
+      "access-control-expose-headers": "Location",
     },
   });
 }
@@ -377,6 +416,63 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
         404: ErrorResponse,
         429: ErrorResponse,
       },
+    },
+  )
+  .post(
+    "/:playbackId/whep",
+    async function offerWebrtcPlayback({ params, query, body }) {
+      const access = await PlaybackService.authorize(params.playbackId, query.token);
+      if (!access.ok) return errorResponse(access.code, access.error);
+      if (access.playable.kind !== "live") return errorResponse(404, "WebRTC playback is only for live streams");
+
+      const result = await LivePlayback.whepOffer(access.playable, body, access.token);
+      if (!result.ok) {
+        const headers: Record<string, string> = result.code === 503 ? { "retry-after": RETRY_AFTER_SECONDS } : {};
+        return errorResponse(result.code, result.error, headers);
+      }
+      return whepAnswerResponse(params.playbackId, result.value.answer, result.value.sessionId);
+    },
+    {
+      params: PlaybackParams,
+      query: PlaybackQuery,
+      // The offer is `application/sdp`: read it as text whatever the label.
+      parse: "text",
+      body: WhepOfferBody,
+      detail: operation("Playback", "Start WebRTC playback (WHEP)", {
+        auth: "public",
+        description:
+          "Sub-second playback of a live stream over WebRTC (WHEP, RFC 9725), for streams with `webrtcPlayback` on while they play: post an SDP offer (`Content-Type: application/sdp`) with its ICE candidates gathered, get the SDP answer and, in `Location`, the session URL to `DELETE` when done. Use `webrtcUrl` from the playback metadata, which carries the token of a signed stream. Trickle ICE (`PATCH`) is not supported. Media flows over UDP straight from the live server, never through a CDN, in the encoder's one quality; fall back to `playbackUrl` (HLS) when WebRTC cannot connect.",
+        responses: {
+          201: { description: "The SDP answer (`application/sdp`); `Location` names the session" },
+          400: { description: "Invalid SDP offer" },
+          401: { description: "Signed stream and no token" },
+          403: { description: "Invalid or expired token" },
+          404: { description: "Unknown stream, not live, or WebRTC playback not enabled for it (or the install)" },
+          503: { description: "The live server could not be reached; retry, or play over HLS" },
+        },
+      }),
+    },
+  )
+  .delete(
+    "/:playbackId/whep/:sessionId",
+    async function endWebrtcPlayback({ params }) {
+      // The session ID is the secret MediaMTX named the session with: it alone may end it.
+      const playable = await PlaybackService.lookup(params.playbackId);
+      const ended = playable?.kind === "live" && (await LivePlayback.endWhep(playable, params.sessionId));
+      if (!ended) return errorResponse(404, "WebRTC session not found");
+      return new Response(null, { status: 204, headers: { "access-control-allow-origin": "*" } });
+    },
+    {
+      params: WhepSessionParams,
+      detail: operation("Playback", "End WebRTC playback", {
+        auth: "public",
+        description:
+          "Ends a WebRTC session started with `POST /api/v1/playback/{playbackId}/whep`: the URL is that response's `Location`. Sessions also end by themselves when the viewer's connection goes away.",
+        responses: {
+          204: { description: "The session ended" },
+          404: { description: "Unknown or already ended session" },
+        },
+      }),
     },
   )
   .get(

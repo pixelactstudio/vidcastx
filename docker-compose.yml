@@ -97,6 +97,9 @@ services:
   # 127.0.0.1 only, for the live worker and the API running on the host
   # (MEDIAMTX_API_URL=http://localhost:9997, MEDIAMTX_HOST=localhost).
   # It records into ./.live-recordings, which the live worker reads (LIVE_RECORDINGS_DIR).
+  # WebRTC playback: the API reaches WHEP on 127.0.0.1:8889
+  # (MEDIAMTX_WEBRTC_URL=http://localhost:8889) and browsers get the media
+  # over UDP 8189.
   # -----------------------------------------------------------------
   mediamtx:
     image: bluenviron/mediamtx:1.21.4-ffmpeg@sha256:1fa0abbefb6f181bf0da075c65a75505ee43bb9996e4a4b5fd30a4ab7dea01e6
@@ -108,6 +111,12 @@ services:
     environment:
       VIDCASTX_API_URL: http://host.docker.internal:4001
       MTX_AUTHHTTPADDRESS: http://host.docker.internal:4001/api/internal/live/auth
+      # --- WebRTC playback (WHEP) ---
+      # The WebRTC relay (mediamtx.yml) reads and publishes with the live read secret.
+      LIVE_READ_SECRET: ${LIVE_READ_SECRET:-}
+      # Addresses browsers reach MediaMTX on, besides its own interfaces (e.g. your LAN IP).
+      MTX_WEBRTCADDITIONALHOSTS: ${LIVE_WEBRTC_HOSTS:-}
+      # --- end of WebRTC ---
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
@@ -118,6 +127,8 @@ services:
       - "8890:8890/udp" # SRT
       - "127.0.0.1:8554:8554" # RTSP, for the live worker
       - "127.0.0.1:9997:9997" # control API, for the API
+      - "127.0.0.1:8889:8889" # WebRTC (WHEP), for the API
+      - "8189:8189/udp" # WebRTC media, for viewers
     networks:
       - vidcastx_net
 
