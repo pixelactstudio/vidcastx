@@ -222,6 +222,50 @@ describe("Webhooks page", () => {
     expect(api.requestsTo("POST", "/api/v1/webhooks/wh_prod/test")).toHaveLength(1);
   });
 
+  test("shows what a delivery sent: its event ID, when it landed and the JSON body", async () => {
+    fakeWebhookServer(
+      [endpoint()],
+      [delivery({ eventId: "evt_ready", payload: { type: "video.ready", data: { id: "vid_1" } } })],
+    );
+    const { user } = await renderInApp(<WebhooksPage />);
+    await screen.findByText("https://example.com/hooks/vidcastx");
+
+    await user.click(cardOf("https://example.com/hooks/vidcastx").getByRole("button", { name: "Deliveries" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Deliveries" }));
+    const row = within(await dialog.findByRole("row", { name: /video\.ready/ }));
+    expect(dialog.queryByText("evt_ready")).toBeNull();
+    await user.click(row.getByRole("button", { name: "Show details" }));
+
+    expect(dialog.getByText("evt_ready")).toBeVisible();
+    expect(dialog.getByText(/"id": "vid_1"/)).toBeVisible();
+    expect(dialog.getByRole("button", { name: "Copy payload" })).toBeVisible();
+
+    await user.click(row.getByRole("button", { name: "Hide details" }));
+    expect(dialog.queryByText("evt_ready")).toBeNull();
+  });
+
+  test("shows older deliveries on request, up to what the API returns at once", async () => {
+    const page = Array.from({ length: 50 }, (_item, index) => delivery({ id: `dlv_${String(index)}` }));
+    const { api } = fakeWebhookServer([endpoint()], page);
+    const { user } = await renderInApp(<WebhooksPage />);
+    await screen.findByText("https://example.com/hooks/vidcastx");
+
+    await user.click(cardOf("https://example.com/hooks/vidcastx").getByRole("button", { name: "Deliveries" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Deliveries" }));
+    await user.click(await dialog.findByRole("button", { name: "Show older deliveries" }));
+
+    await waitFor(() => {
+      const limits = api
+        .requestsTo("GET", "/api/v1/webhooks/wh_prod/deliveries")
+        .map((request) => request.query.get("limit"));
+      expect(limits).toEqual(expect.arrayContaining(["50", "100"]));
+    });
+    // The log held only those 50, so there is nothing older to ask for.
+    await waitFor(() => {
+      expect(dialog.queryByRole("button", { name: "Show older deliveries" })).toBeNull();
+    });
+  });
+
   test("tells a new endpoint nothing has been delivered yet", async () => {
     fakeWebhookServer([endpoint()], []);
     const { user } = await renderInApp(<WebhooksPage />);

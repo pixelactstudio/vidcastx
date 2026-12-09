@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import type { WebhookBody } from "#app/features/developers/utils/webhook-form";
-import { deliveriesQueryOptions, webhooksQueryOptions } from "#app/features/developers/api/webhook-queries";
+import { deliveriesKey, webhooksQueryOptions } from "#app/features/developers/api/webhook-queries";
 import { useActiveOrg } from "#app/features/organizations";
 import { api } from "#app/lib/api";
 import { errorMessage, unwrap } from "#app/lib/api-error";
@@ -69,7 +69,7 @@ export function useSendTestEvent(webhookId: string) {
     mutationFn: async () => unwrap(await api.api.v1.webhooks({ id: webhookId }).test.post()),
     onSuccess: async () => {
       toast.success("Test event queued");
-      await queryClient.invalidateQueries({ queryKey: deliveriesQueryOptions(orgId, webhookId).queryKey });
+      await queryClient.invalidateQueries({ queryKey: deliveriesKey(orgId, webhookId) });
     },
     onError: reportFailure("Could not send the test event"),
   });
