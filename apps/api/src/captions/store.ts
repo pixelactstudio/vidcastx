@@ -51,16 +51,6 @@ export interface SaveCaptionTrack {
   label?: string;
 }
 
-/** Playback caches the video's track list: drop it after every change. */
-async function invalidatePlayback(videoId: string): Promise<void> {
-  const [video] = await db
-    .select({ playbackId: videos.playbackId })
-    .from(videos)
-    .where(eq(videos.id, videoId))
-    .limit(1);
-  if (video) await invalidatePlayable(video.playbackId);
-}
-
 /** A video's caption tracks, oldest first. */
 export async function listCaptionTracks(videoId: string): Promise<CaptionTrack[]> {
   return db
@@ -77,6 +67,16 @@ async function findTrack(videoId: string, language: string) {
     .where(and(eq(captionTracks.videoId, videoId), eq(captionTracks.language, language)))
     .limit(1);
   return row ?? null;
+}
+
+/** The watch page and the master playlist list the tracks: drop the cached playback lookup. */
+async function forgetPlayback(videoId: string): Promise<void> {
+  const [video] = await db
+    .select({ playbackId: videos.playbackId })
+    .from(videos)
+    .where(eq(videos.id, videoId))
+    .limit(1);
+  if (video) await invalidatePlayable(video.playbackId);
 }
 
 /**
@@ -118,8 +118,8 @@ export async function saveCaptionTrack(input: SaveCaptionTrack): Promise<Caption
     return null;
   }
   if (previous && previous.storageKey !== storageKey) await objectStorage().deleteObject(previous.storageKey);
-  await invalidatePlayback(input.videoId);
 
+  await forgetPlayback(input.videoId);
   await emitCaptionsReady(input.videoId, { language: track.language, label: track.label, source: track.source });
   return track;
 }
@@ -130,7 +130,7 @@ export async function deleteCaptionTrack(videoId: string, language: string): Pro
   if (!track) return false;
   await objectStorage().deleteObject(track.storageKey);
   await db.delete(captionTracks).where(and(eq(captionTracks.videoId, videoId), eq(captionTracks.language, language)));
-  await invalidatePlayback(videoId);
+  await forgetPlayback(videoId);
   return true;
 }
 
@@ -160,5 +160,5 @@ export async function removeGeneratedTracksExcept(videoId: string, language: str
         ne(captionTracks.language, language),
       ),
     );
-  await invalidatePlayback(videoId);
+  await forgetPlayback(videoId);
 }

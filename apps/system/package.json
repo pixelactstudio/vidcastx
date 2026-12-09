@@ -8,6 +8,8 @@
     "test:system:api": "node src/run.ts api",
     "test:system:browser": "node src/run.ts browser",
     "test:system:selfhost": "node src/run.ts selfhost",
+    "nightly:dast": "node src/nightly-dast.ts",
+    "nightly:load": "node src/nightly-load.ts",
     "stack:up": "node src/run.ts stack-up",
     "stack:down": "node src/run.ts stack-down",
     "load:playback": "node src/load.ts",

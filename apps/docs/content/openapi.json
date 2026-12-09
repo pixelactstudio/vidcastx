@@ -1555,8 +1555,7 @@
                         "required": [
                           "stage",
                           "status",
-                          "tokensUsed",
-                          "language"
+                          "tokensUsed"
                         ],
                         "properties": {
                           "stage": {
@@ -1564,8 +1563,7 @@
                             "enum": [
                               "transcribe",
                               "generate_metadata",
-                              "embed",
-                              "translate"
+                              "embed"
                             ]
                           },
                           "status": {
@@ -1581,13 +1579,6 @@
                             "nullable": true,
                             "type": [
                               "number",
-                              "null"
-                            ]
-                          },
-                          "language": {
-                            "nullable": true,
-                            "type": [
-                              "string",
                               "null"
                             ]
                           }
@@ -1863,8 +1854,7 @@
                         "enum": [
                           "transcribe",
                           "generate_metadata",
-                          "embed",
-                          "translate"
+                          "embed"
                         ]
                       }
                     }
@@ -3477,204 +3467,6 @@
           }
         },
         "operationId": "postApiV1VideosByIdCaptions"
-      }
-    },
-    "/api/v1/videos/{id}/captions/translate": {
-      "post": {
-        "tags": [
-          "Videos"
-        ],
-        "summary": "Translate the captions",
-        "description": "Queues AI translations of the video's captions (the track in the transcript's language, else the oldest track that is not itself a translation) into each language. Every cue keeps its timing. Each finished language becomes a `translated` track, replacing an earlier translation, and sends `video.captions.ready`; a language with uploaded captions is left alone. Progress shows as `translate` stages in the insights. Needs an LLM configured and an owner or admin role (API keys qualify).",
-        "security": [
-          {
-            "apiKey": []
-          },
-          {
-            "sessionCookie": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "pattern": "^vid_",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "languages"
-                ],
-                "properties": {
-                  "languages": {
-                    "minItems": 1,
-                    "maxItems": 20,
-                    "description": "Languages to translate the captions into, at most 20",
-                    "type": "array",
-                    "items": {
-                      "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
-                      "description": "BCP 47 language tag of the track, e.g. `en` or `pt-BR`",
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            },
-            "application/x-www-form-urlencoded": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "languages"
-                ],
-                "properties": {
-                  "languages": {
-                    "minItems": 1,
-                    "maxItems": 20,
-                    "description": "Languages to translate the captions into, at most 20",
-                    "type": "array",
-                    "items": {
-                      "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
-                      "description": "BCP 47 language tag of the track, e.g. `en` or `pt-BR`",
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            },
-            "multipart/form-data": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "languages"
-                ],
-                "properties": {
-                  "languages": {
-                    "minItems": 1,
-                    "maxItems": 20,
-                    "description": "Languages to translate the captions into, at most 20",
-                    "type": "array",
-                    "items": {
-                      "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
-                      "description": "BCP 47 language tag of the track, e.g. `en` or `pt-BR`",
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Response for status 200",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "status",
-                    "languages"
-                  ],
-                  "properties": {
-                    "status": {
-                      "const": "queued",
-                      "type": "string"
-                    },
-                    "languages": {
-                      "description": "The languages queued. Ones that need no translation (the source track's language, or one with uploaded captions) are left out.",
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Response for status 400",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Response for status 403",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Response for status 404",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Response for status 409",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "operationId": "postApiV1VideosByIdCaptionsTranslate"
       }
     },
     "/api/v1/videos/{id}/captions/{language}": {
@@ -7621,13 +7413,103 @@
         "operationId": "getApiV1PlaybackByPlaybackIdCaptionsByFile"
       }
     },
+    "/api/v1/playback/{playbackId}/segments/{access}/{version}/{file}": {
+      "get": {
+        "tags": [
+          "Playback"
+        ],
+        "summary": "Get a video segment (CDN origin)",
+        "description": "With `PLAYBACK_DELIVERY=cdn`, rendition playlists (media segments) and storyboards (sprite sheets, version `sb-…`) point at these URLs on the CDN, and the CDN fetches them here: public files are cached for a year (`immutable`), signed ones only behind the edge's token check (`?token=`, or Bunny's `token`, `expires` and `token_path`). Supports `Range` and `HEAD`.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The segment's bytes"
+          },
+          "206": {
+            "description": "One byte range of the segment"
+          },
+          "401": {
+            "description": "Signed video and no token"
+          },
+          "403": {
+            "description": "Invalid or expired token"
+          },
+          "404": {
+            "description": "CDN delivery off, unknown video, outdated version or not a segment file"
+          },
+          "416": {
+            "description": "The range starts past the end of the segment"
+          }
+        },
+        "parameters": [
+          {
+            "name": "playbackId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^pb_[A-Za-z0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "access",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "file",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "expires",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token_path",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "operationId": "getApiV1PlaybackByPlaybackIdSegmentsByAccessByVersionByFile"
+      }
+    },
     "/api/v1/playback/{playbackId}/{rendition}": {
       "get": {
         "tags": [
           "Playback"
         ],
         "summary": "Get a rendition playlist",
-        "description": "A variant playlist whose segment URLs are presigned for two hours.",
+        "description": "A variant playlist. Segment URLs are presigned for two hours, or point at the CDN when `PLAYBACK_DELIVERY=cdn`.",
         "security": [],
         "parameters": [
           {
@@ -8096,7 +7978,8 @@
                           "passthrough",
                           "createdAt",
                           "updatedAt",
-                          "playbackUrl"
+                          "playbackUrl",
+                          "ingest"
                         ],
                         "properties": {
                           "id": {
@@ -8171,6 +8054,33 @@
                           },
                           "playbackUrl": {
                             "type": "string"
+                          },
+                          "ingest": {
+                            "description": "Where encoders connect. The stream key is passed as the connection's password.",
+                            "type": "object",
+                            "required": [
+                              "rtmpUrl",
+                              "rtmpsUrl",
+                              "srtUrl"
+                            ],
+                            "properties": {
+                              "rtmpUrl": {
+                                "description": "RTMP server: OBS's \"Server\" field.",
+                                "type": "string"
+                              },
+                              "rtmpsUrl": {
+                                "nullable": true,
+                                "description": "RTMPS server; null when the install has no certificate.",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "srtUrl": {
+                                "description": "SRT server.",
+                                "type": "string"
+                              }
+                            }
                           }
                         }
                       }
@@ -8477,7 +8387,9 @@
                     "createdAt",
                     "updatedAt",
                     "playbackUrl",
-                    "streamKey"
+                    "ingest",
+                    "streamKey",
+                    "publish"
                   ],
                   "properties": {
                     "id": {
@@ -8553,9 +8465,68 @@
                     "playbackUrl": {
                       "type": "string"
                     },
+                    "ingest": {
+                      "description": "Where encoders connect. The stream key is passed as the connection's password.",
+                      "type": "object",
+                      "required": [
+                        "rtmpUrl",
+                        "rtmpsUrl",
+                        "srtUrl"
+                      ],
+                      "properties": {
+                        "rtmpUrl": {
+                          "description": "RTMP server: OBS's \"Server\" field.",
+                          "type": "string"
+                        },
+                        "rtmpsUrl": {
+                          "nullable": true,
+                          "description": "RTMPS server; null when the install has no certificate.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "srtUrl": {
+                          "description": "SRT server.",
+                          "type": "string"
+                        }
+                      }
+                    },
                     "streamKey": {
                       "description": "`<live stream id>_<secret>`. Shown only now; reset it to get a new one.",
                       "type": "string"
+                    },
+                    "publish": {
+                      "description": "Ready-made publish settings with the stream key in them. Shown only now.",
+                      "type": "object",
+                      "required": [
+                        "obsStreamKey",
+                        "rtmpPublishUrl",
+                        "rtmpsPublishUrl",
+                        "srtPublishUrl"
+                      ],
+                      "properties": {
+                        "obsStreamKey": {
+                          "description": "OBS's \"Stream Key\" field, with `ingest.rtmpUrl` as the server.",
+                          "type": "string"
+                        },
+                        "rtmpPublishUrl": {
+                          "description": "Full RTMP URL for FFmpeg and other tools.",
+                          "type": "string"
+                        },
+                        "rtmpsPublishUrl": {
+                          "nullable": true,
+                          "description": "Full RTMPS URL; null without a certificate.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "srtPublishUrl": {
+                          "description": "Full SRT URL (stream ID included).",
+                          "type": "string"
+                        }
+                      }
                     }
                   }
                 }
@@ -8650,7 +8621,8 @@
                     "passthrough",
                     "createdAt",
                     "updatedAt",
-                    "playbackUrl"
+                    "playbackUrl",
+                    "ingest"
                   ],
                   "properties": {
                     "id": {
@@ -8725,6 +8697,33 @@
                     },
                     "playbackUrl": {
                       "type": "string"
+                    },
+                    "ingest": {
+                      "description": "Where encoders connect. The stream key is passed as the connection's password.",
+                      "type": "object",
+                      "required": [
+                        "rtmpUrl",
+                        "rtmpsUrl",
+                        "srtUrl"
+                      ],
+                      "properties": {
+                        "rtmpUrl": {
+                          "description": "RTMP server: OBS's \"Server\" field.",
+                          "type": "string"
+                        },
+                        "rtmpsUrl": {
+                          "nullable": true,
+                          "description": "RTMPS server; null when the install has no certificate.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "srtUrl": {
+                          "description": "SRT server.",
+                          "type": "string"
+                        }
+                      }
                     }
                   }
                 }
@@ -9029,7 +9028,8 @@
                     "passthrough",
                     "createdAt",
                     "updatedAt",
-                    "playbackUrl"
+                    "playbackUrl",
+                    "ingest"
                   ],
                   "properties": {
                     "id": {
@@ -9104,6 +9104,33 @@
                     },
                     "playbackUrl": {
                       "type": "string"
+                    },
+                    "ingest": {
+                      "description": "Where encoders connect. The stream key is passed as the connection's password.",
+                      "type": "object",
+                      "required": [
+                        "rtmpUrl",
+                        "rtmpsUrl",
+                        "srtUrl"
+                      ],
+                      "properties": {
+                        "rtmpUrl": {
+                          "description": "RTMP server: OBS's \"Server\" field.",
+                          "type": "string"
+                        },
+                        "rtmpsUrl": {
+                          "nullable": true,
+                          "description": "RTMPS server; null when the install has no certificate.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "srtUrl": {
+                          "description": "SRT server.",
+                          "type": "string"
+                        }
+                      }
                     }
                   }
                 }
@@ -9287,7 +9314,9 @@
                     "createdAt",
                     "updatedAt",
                     "playbackUrl",
-                    "streamKey"
+                    "ingest",
+                    "streamKey",
+                    "publish"
                   ],
                   "properties": {
                     "id": {
@@ -9363,9 +9392,68 @@
                     "playbackUrl": {
                       "type": "string"
                     },
+                    "ingest": {
+                      "description": "Where encoders connect. The stream key is passed as the connection's password.",
+                      "type": "object",
+                      "required": [
+                        "rtmpUrl",
+                        "rtmpsUrl",
+                        "srtUrl"
+                      ],
+                      "properties": {
+                        "rtmpUrl": {
+                          "description": "RTMP server: OBS's \"Server\" field.",
+                          "type": "string"
+                        },
+                        "rtmpsUrl": {
+                          "nullable": true,
+                          "description": "RTMPS server; null when the install has no certificate.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "srtUrl": {
+                          "description": "SRT server.",
+                          "type": "string"
+                        }
+                      }
+                    },
                     "streamKey": {
                       "description": "`<live stream id>_<secret>`. Shown only now; reset it to get a new one.",
                       "type": "string"
+                    },
+                    "publish": {
+                      "description": "Ready-made publish settings with the stream key in them. Shown only now.",
+                      "type": "object",
+                      "required": [
+                        "obsStreamKey",
+                        "rtmpPublishUrl",
+                        "rtmpsPublishUrl",
+                        "srtPublishUrl"
+                      ],
+                      "properties": {
+                        "obsStreamKey": {
+                          "description": "OBS's \"Stream Key\" field, with `ingest.rtmpUrl` as the server.",
+                          "type": "string"
+                        },
+                        "rtmpPublishUrl": {
+                          "description": "Full RTMP URL for FFmpeg and other tools.",
+                          "type": "string"
+                        },
+                        "rtmpsPublishUrl": {
+                          "nullable": true,
+                          "description": "Full RTMPS URL; null without a certificate.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "srtPublishUrl": {
+                          "description": "Full SRT URL (stream ID included).",
+                          "type": "string"
+                        }
+                      }
                     }
                   }
                 }
@@ -9460,7 +9548,8 @@
                     "passthrough",
                     "createdAt",
                     "updatedAt",
-                    "playbackUrl"
+                    "playbackUrl",
+                    "ingest"
                   ],
                   "properties": {
                     "id": {
@@ -9535,6 +9624,33 @@
                     },
                     "playbackUrl": {
                       "type": "string"
+                    },
+                    "ingest": {
+                      "description": "Where encoders connect. The stream key is passed as the connection's password.",
+                      "type": "object",
+                      "required": [
+                        "rtmpUrl",
+                        "rtmpsUrl",
+                        "srtUrl"
+                      ],
+                      "properties": {
+                        "rtmpUrl": {
+                          "description": "RTMP server: OBS's \"Server\" field.",
+                          "type": "string"
+                        },
+                        "rtmpsUrl": {
+                          "nullable": true,
+                          "description": "RTMPS server; null when the install has no certificate.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "srtUrl": {
+                          "description": "SRT server.",
+                          "type": "string"
+                        }
+                      }
                     }
                   }
                 }
@@ -9647,7 +9763,8 @@
                     "passthrough",
                     "createdAt",
                     "updatedAt",
-                    "playbackUrl"
+                    "playbackUrl",
+                    "ingest"
                   ],
                   "properties": {
                     "id": {
@@ -9722,6 +9839,33 @@
                     },
                     "playbackUrl": {
                       "type": "string"
+                    },
+                    "ingest": {
+                      "description": "Where encoders connect. The stream key is passed as the connection's password.",
+                      "type": "object",
+                      "required": [
+                        "rtmpUrl",
+                        "rtmpsUrl",
+                        "srtUrl"
+                      ],
+                      "properties": {
+                        "rtmpUrl": {
+                          "description": "RTMP server: OBS's \"Server\" field.",
+                          "type": "string"
+                        },
+                        "rtmpsUrl": {
+                          "nullable": true,
+                          "description": "RTMPS server; null when the install has no certificate.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "srtUrl": {
+                          "description": "SRT server.",
+                          "type": "string"
+                        }
+                      }
                     }
                   }
                 }
@@ -9834,7 +9978,8 @@
                     "passthrough",
                     "createdAt",
                     "updatedAt",
-                    "playbackUrl"
+                    "playbackUrl",
+                    "ingest"
                   ],
                   "properties": {
                     "id": {
@@ -9909,6 +10054,33 @@
                     },
                     "playbackUrl": {
                       "type": "string"
+                    },
+                    "ingest": {
+                      "description": "Where encoders connect. The stream key is passed as the connection's password.",
+                      "type": "object",
+                      "required": [
+                        "rtmpUrl",
+                        "rtmpsUrl",
+                        "srtUrl"
+                      ],
+                      "properties": {
+                        "rtmpUrl": {
+                          "description": "RTMP server: OBS's \"Server\" field.",
+                          "type": "string"
+                        },
+                        "rtmpsUrl": {
+                          "nullable": true,
+                          "description": "RTMPS server; null when the install has no certificate.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "srtUrl": {
+                          "description": "SRT server.",
+                          "type": "string"
+                        }
+                      }
                     }
                   }
                 }

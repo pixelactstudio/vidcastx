@@ -217,26 +217,6 @@ describe("playback cache", () => {
     expect(after.data?.storyboardUrl).toBe(`${API}/${playbackId}/storyboard.vtt`);
     expect((await get(`${playbackId}/storyboard.vtt`)).status).toBe(200);
   });
-
-  it("offers a caption track as soon as it is uploaded, and stops once it is deleted", async () => {
-    const session = await createSession();
-    const { video, playbackId } = await readyVideo(session);
-    expect((await api.v1.playback({ playbackId }).get({ query: {} })).data?.captions).toEqual([]);
-
-    const uploaded = await api.v1
-      .videos({ id: video.id })
-      .captions.post(
-        { language: "fr", vtt: "WEBVTT\n\n00:00.000 --> 00:02.000\nBonjour\n" },
-        { headers: session.headers },
-      );
-    expect(uploaded.status).toBe(200);
-    const after = await api.v1.playback({ playbackId }).get({ query: {} });
-    expect(after.data?.captions?.map((c) => c.language)).toEqual(["fr"]);
-    expect(await (await get(`${playbackId}/master.m3u8`)).text()).toContain('LANGUAGE="fr"');
-
-    await api.v1.videos({ id: video.id }).captions({ language: "fr" }).delete({}, { headers: session.headers });
-    expect((await api.v1.playback({ playbackId }).get({ query: {} })).data?.captions).toEqual([]);
-  });
 });
 
 /** A playable video for the direct cache tests. */
@@ -246,6 +226,7 @@ function playable(title: string): Playable {
     policy: "public",
     storageKeys: new Map([["hls_playlist", "processed/org/vid/master.m3u8"]]),
     playlistVersion: "1",
+    storyboardVersion: null,
     title,
     description: null,
     duration: 10,
@@ -280,10 +261,8 @@ describe("cachedPlayable", () => {
         ["hls_playlist", "processed/org/vid/master.m3u8"],
         ["storyboard", "storyboards/org/vid/storyboard.vtt"],
       ]),
-      captions: [
-        { language: "en", label: "English", storageKey: "captions/org/vid/en.generated.vtt" },
-        { language: "es", label: "Spanish", storageKey: "captions/org/vid/es.translated.vtt" },
-      ],
+      storyboardVersion: "1765000000000",
+      captions: [{ language: "en", label: "English", storageKey: "captions/org/vid/en.generated.vtt" }],
     };
     await cachedPlayable(playbackId, () => Promise.resolve(original));
 

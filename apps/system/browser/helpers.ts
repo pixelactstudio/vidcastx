@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { z } from "zod";
 
@@ -45,7 +45,15 @@ export async function waitForAi(tenant: Tenant, videoId: string): Promise<void> 
   });
 }
 
-/** The playhead of the first `<video>` in `scope`, once it has moved past `after` seconds. */
+/**
+ * The media element inside `<vidcastx-player>` (@vidcastx/player). Video.js renders it in the open
+ * shadow root of `<hlsjs-video>`, which Playwright's CSS locators reach into.
+ */
+export function playerVideo(scope: Page | FrameLocator): Locator {
+  return scope.locator("vidcastx-player video");
+}
+
+/** The playhead of `video`, once it has moved past `after` seconds. */
 export async function expectPlaying(video: Locator, after = 0.5): Promise<void> {
   await expect
     .poll(async () => video.evaluate((element: HTMLVideoElement) => element.currentTime), { timeout: 30_000 })

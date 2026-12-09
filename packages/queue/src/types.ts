@@ -3,6 +3,7 @@ export const QUEUES = {
   VIDEO_AI: "video-ai",
   WEBHOOK_DELIVERY: "webhook-delivery",
   VIDEO_INGEST: "video-ingest",
+  LIVE: "live",
 } as const;
 
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
@@ -47,4 +48,15 @@ export interface VideoIngestJobData {
   orgId: string;
   /** The http(s) URL the caller gave; checked against the SSRF guard before every request. */
   url: string;
+}
+
+/**
+ * Turn one live session's input into HLS (the live worker). The API enqueues
+ * it when MediaMTX reports the stream online; the job id is the `sessionId`.
+ */
+export interface LiveJobData {
+  streamId: string;
+  sessionId: string;
+  orgId: string;
+  mode: "standard" | "passthrough";
 }

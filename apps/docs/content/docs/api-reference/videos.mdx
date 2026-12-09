@@ -308,10 +308,9 @@ Status of the AI run (transcript, captions, chapters, summary, search index) and
 | --------------------- | ------------------------------------------------------------------------------ | -------------------- |
 | `status`              | `"disabled" \| "none" \| "pending" \| "processing" \| "completed" \| "failed"` |                      |
 | `stages`              | `array<object>`                                                                |                      |
-| `stages[].stage`      | `"transcribe" \| "generate_metadata" \| "embed" \| "translate"`                |                      |
+| `stages[].stage`      | `"transcribe" \| "generate_metadata" \| "embed"`                               |                      |
 | `stages[].status`     | `"pending" \| "processing" \| "completed" \| "failed"`                         |                      |
 | `stages[].tokensUsed` | `number \| null`                                                               |                      |
-| `stages[].language`   | `string \| null`                                                               |                      |
 | `transcript`          | `object \| null`                                                               |                      |
 | `transcript.language` | `string`                                                                       |                      |
 | `summary`             | `object \| null`                                                               |                      |
@@ -395,10 +394,10 @@ Queues the transcript, captions, chapters, summary and search index again, repla
 
 ### Response 200
 
-| Field    | Type                                                                   |
-| -------- | ---------------------------------------------------------------------- |
-| `status` | `"queued"`                                                             |
-| `stages` | `array<"transcribe" \| "generate_metadata" \| "embed" \| "translate">` |
+| Field    | Type                                                    |
+| -------- | ------------------------------------------------------- |
+| `status` | `"queued"`                                              |
+| `stages` | `array<"transcribe" \| "generate_metadata" \| "embed">` |
 
 ### Errors
 
@@ -874,53 +873,6 @@ curl -X POST "$VIDCASTX_URL/api/v1/videos/vid_abc123/captions" \
   -H "Authorization: Bearer $VIDCASTX_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"language":"<language>","vtt":"<vtt>"}'
-```
-
-## Translate the captions
-
-`POST` `/api/v1/videos/{id}/captions/translate`
-
-Queues AI translations of the video's captions (the track in the transcript's language, else the oldest track that is not itself a translation) into each language. Every cue keeps its timing. Each finished language becomes a `translated` track, replacing an earlier translation, and sends `video.captions.ready`; a language with uploaded captions is left alone. Progress shows as `translate` stages in the insights. Needs an LLM configured and an owner or admin role (API keys qualify).
-
-**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
-
-### Path parameters
-
-| Name | Type     | Required | Description     |
-| ---- | -------- | -------- | --------------- |
-| `id` | `string` | yes      | pattern `^vid_` |
-
-### Request body
-
-JSON.
-
-| Field       | Type            | Required | Description                                          |
-| ----------- | --------------- | -------- | ---------------------------------------------------- |
-| `languages` | `array<string>` | yes      | Languages to translate the captions into, at most 20 |
-
-### Response 200
-
-| Field       | Type            | Description                                                                                                                    |
-| ----------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `status`    | `"queued"`      |                                                                                                                                |
-| `languages` | `array<string>` | The languages queued. Ones that need no translation (the source track's language, or one with uploaded captions) are left out. |
-
-### Errors
-
-Errors are JSON, `{ "error": "message" }`.
-
-- `400` Bad request
-- `403` Forbidden
-- `404` Not found
-- `409` Conflict
-
-### Example
-
-```bash
-curl -X POST "$VIDCASTX_URL/api/v1/videos/vid_abc123/captions/translate" \
-  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"languages":["<languages>"]}'
 ```
 
 ## Delete a caption track

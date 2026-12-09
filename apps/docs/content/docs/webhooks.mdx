@@ -1,6 +1,6 @@
 ---
 title: Webhooks
-description: Get a signed HTTP request when a video is created, updated, starts processing, is ready, fails, is trashed or deleted, finishes its AI processing or gets a caption track, when a direct upload is created, completed, cancelled or times out, and when a live stream is created, changes status or ends a session.
+description: Get a signed HTTP request when a video is created, updated, starts processing, is ready, fails, is trashed or deleted, finishes its AI processing or gets a caption track, and when a direct upload is created, completed, cancelled or times out, and when a live stream is created, changes status or ends a session.
 ---
 
 Webhooks let your backend react to what happens to your videos without polling. You register an HTTPS endpoint; VidcastX sends it a signed `POST` for each event, retries failures, and keeps a log of every delivery.
