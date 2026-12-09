@@ -1,14 +1,16 @@
 import type { IngestServer } from "@server/live/ingest-servers";
+import { setAiConfig } from "@server/ai/config";
 import { app } from "@server/app";
 import { reconcileLiveStreams } from "@server/live/ingest-sync";
 import { moveLiveStream } from "@server/live/lifecycle";
 import { setMediaMtxClient } from "@server/live/mediamtx";
 import { markIngestServerDown } from "@server/live/placement";
+import { signPublishToken } from "@server/live/publish-token";
 import { liveSettings } from "@server/live/settings";
 import { generateStreamKey } from "@server/live/stream-key";
 import { dispatcherCronPlugin, reconcileLiveOnce } from "@server/modules/internal/cron";
 import { liveAuthRateLimiter } from "@server/modules/internal/rate-limiter";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 
 import { and, eq, isNull } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -22,6 +24,7 @@ import { api, useTestApp } from "../helpers/app";
 import { createOrganization, createSession } from "../helpers/auth";
 import { FakeLiveWorker } from "./fake-live-worker";
 import { FakeMediaMtx } from "./fake-mediamtx";
+import { FAKE_ANSWER, FAKE_SESSION_ID, FakeWhepServer } from "./fake-whep";
 import { insertLiveStream, useLiveEnabled } from "./helpers";
 
 useTestApp();
@@ -140,7 +143,7 @@ async function openSessionId(liveStreamId: string): Promise<string | undefined> 
 
 const authOn = (
   serverId: string | undefined,
-  body: { action: string; path: string; password?: string; user?: string },
+  body: { action: string; path: string; password?: string; user?: string; token?: string; protocol?: string },
 ) =>
   api.internal.live.auth.post(
     { protocol: "rtmp", ip: "203.0.113.20", ...body },
@@ -317,6 +320,107 @@ describe("ingest auth on several servers", () => {
     const read = { action: "read", path: `live/${stream.id}`, user: "live-worker", password: "r".repeat(40) };
 
     expect([(await authOn("a", read)).status, (await authOn("b", read)).status]).toEqual([200, 200]);
+  });
+});
+
+describe("WebRTC on several servers", () => {
+  /** Each server's WebRTC listener (internal network), where the API's WHIP route sends offers. */
+  const webrtcA = new FakeWhepServer();
+  const webrtcB = new FakeWhepServer();
+
+  beforeAll(async () => {
+    await webrtcA.start();
+    await webrtcB.start();
+  });
+  afterAll(async () => {
+    await webrtcA.stop();
+    await webrtcB.stop();
+  });
+  beforeEach(() => {
+    webrtcA.reset();
+    webrtcB.reset();
+    useServers(server("a", { webrtcUrl: webrtcA.baseUrl }), server("b", { webrtcUrl: webrtcB.baseUrl }));
+  });
+
+  it("sends a browser's offer to the WebRTC listener of the stream's own server", async () => {
+    const session = await createSession();
+    const stream = await insertLiveStream(session.orgId, { ingestServerId: "b" });
+    const { data } = await liveApi({ id: stream.id })["publish-token"].post(undefined, { headers: session.headers });
+    // The same WHIP URL whatever the server: the API's, which knows where the stream publishes.
+    expect(data?.whipUrl).toBe(`http://localhost:4001/api/v1/whip/${stream.id}`);
+
+    const response = await app.handle(
+      new Request(data?.whipUrl ?? "", {
+        method: "POST",
+        headers: { "content-type": "application/sdp", authorization: `Bearer ${data?.token ?? ""}` },
+        body: "v=0\r\n",
+      }),
+    );
+
+    expect(response.status).toBe(201);
+    expect(await response.text()).toBe(FAKE_ANSWER);
+    expect(response.headers.get("location")).toBe(`http://localhost:4001/api/v1/whip/${stream.id}/${FAKE_SESSION_ID}`);
+    expect(webrtcA.requests).toHaveLength(0);
+    expect(webrtcB.requests.map((each) => [each.method, each.path, each.authorization])).toEqual([
+      ["POST", `/live/${stream.id}/whip`, `Bearer ${data?.token ?? ""}`],
+    ]);
+  });
+
+  it("takes a publish token only on the stream's server, and the worker reads it from there as WebRTC with captions", async () => {
+    // A browser session starts like an encoder's, so live captions ride along the same way.
+    setAiConfig({
+      stt: { baseUrl: "http://stt.invalid/v1", apiKey: "sk-stt", model: "whisper-1" },
+      llm: null,
+      embeddings: null,
+    });
+    onTestFinished(() => {
+      setAiConfig({ stt: null, llm: null, embeddings: null });
+    });
+    const { stream } = await placedStream("b", { liveCaptions: true, liveCaptionsLanguage: "es" });
+    const { token } = await signPublishToken(stream.id, stream.streamKeyHash, 300);
+    const request = { action: "publish", path: `live/${stream.id}`, protocol: "webrtc", token };
+
+    expect((await authOn("b", request)).status).toBe(200);
+    const elsewhere = await authOn("a", request);
+    expect(elsewhere.status).toBe(403);
+    expect(elsewhere.error?.value).toEqual({ error: "The live stream publishes to another ingest server" });
+
+    fake("b").publish(stream.id, new Date(0), "webRTCSession");
+    const { data } = await eventFrom("b", `live/${stream.id}`, "online");
+
+    expect(data).toEqual({ outcome: "connected" });
+    const job = await liveQueue.getJob(liveJobId((await openSessionId(stream.id)) ?? "", 1));
+    expect(job?.data.protocol).toBe("webrtc");
+    expect(job?.data.ingest).toEqual({ serverId: "b", host: "mediamtx-b", rtspPort: 8554, hlsPort: 8888 });
+    expect(job?.data.captions).toEqual({ language: "es" });
+  });
+
+  it("runs a browser session on a low-latency stream at low latency, like an encoder's", async () => {
+    // WHIP is standard mode only, and the worker re-encodes the ladder at either latency, so
+    // `latency: low` needs nothing of the browser: the job carries both, side by side.
+    const { stream } = await placedStream("b", { latency: "low" });
+    const { token } = await signPublishToken(stream.id, stream.streamKeyHash, 300);
+    const request = { action: "publish", path: `live/${stream.id}`, protocol: "webrtc", token };
+    expect((await authOn("b", request)).status).toBe(200);
+
+    fake("b").publish(stream.id, new Date(0), "webRTCSession");
+    expect((await eventFrom("b", `live/${stream.id}`, "online")).data).toEqual({ outcome: "connected" });
+
+    const job = await liveQueue.getJob(liveJobId((await openSessionId(stream.id)) ?? "", 1));
+    expect(job?.data).toMatchObject({ protocol: "webrtc", latency: "low", mode: "standard" });
+    expect(job?.data.captions).toBeUndefined();
+  });
+
+  it("refuses a browser publish to a rendition path, which only the live worker may publish", async () => {
+    const { stream } = await placedStream("b", { latency: "low" });
+    const { token } = await signPublishToken(stream.id, stream.streamKeyHash, 300);
+    const { status } = await authOn("b", {
+      action: "publish",
+      path: `live/${stream.id}/720p`,
+      protocol: "webrtc",
+      token,
+    });
+    expect(status).toBe(401);
   });
 });
 

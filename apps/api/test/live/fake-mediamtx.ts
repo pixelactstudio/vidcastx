@@ -13,9 +13,9 @@ export class FakeMediaMtx implements MediaMtxClient {
   /** When true, MediaMTX refuses to turn recording on (a configuration write that fails). */
   refuseRecording = false;
 
-  /** An encoder publishes to the stream's path (over RTMP), online since `since`. */
-  publish(liveStreamId: string, since: Date = new Date(0)): IngestSource {
-    const source = { type: "rtmpConn", id: `conn-${liveStreamId}` };
+  /** An encoder publishes to the stream's path (over RTMP unless `type` says otherwise), online since `since`. */
+  publish(liveStreamId: string, since: Date = new Date(0), type = "rtmpConn"): IngestSource {
+    const source = { type, id: `conn-${liveStreamId}` };
     const name = livePath(liveStreamId);
     this.paths.set(name, { name, online: true, onlineSince: since, source });
     return source;

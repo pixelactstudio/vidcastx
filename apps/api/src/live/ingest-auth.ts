@@ -4,8 +4,9 @@ import { liveStreams } from "@vidcastx/database/schema/live-stream-schema";
 
 import { safeEqual } from "../modules/internal/credentials";
 import { verifyPlaybackToken } from "../modules/v1/playback/token";
-import { liveStreamIdFromPath, liveStreamIdFromRenditionPath, liveStreamIdFromWebrtcPath } from "./ingest";
+import { livePath, liveStreamIdFromPath, liveStreamIdFromRenditionPath, liveStreamIdFromWebrtcPath } from "./ingest";
 import { ingestServerOf } from "./placement";
+import { verifyPublishToken } from "./publish-token";
 import { recordingStorageFull } from "./recording";
 import { liveSettings } from "./settings";
 import { parseStreamKey, verifyStreamSecret } from "./stream-key";
@@ -28,6 +29,10 @@ export interface IngestAuthRequest {
   path: string;
   user: string;
   password: string;
+  /** A bearer token (`Authorization: Bearer …` on WebRTC/WHIP); empty when none was sent. */
+  token: string;
+  /** `rtmp`, `srt`, `webrtc`, `rtsp`, …; empty when MediaMTX did not say. */
+  protocol: string;
   /**
    * The ingest server asking (`?server=<id>` on MediaMTX's `authHTTPAddress`).
    * Undefined when MediaMTX does not say, as on a single-server install.
@@ -40,35 +45,42 @@ export type IngestAuthDecision =
   | { allowed: false; status: 401 | 403; error: string };
 
 const BAD_KEY = { allowed: false, status: 401, error: "Invalid stream key" } as const;
+const BAD_TOKEN = { allowed: false, status: 401, error: "Invalid publish token" } as const;
+/** Browsers send Opus audio (and maybe VP8 video), which only the standard mode's re-encode turns into playable HLS. */
+export const WEBRTC_NEEDS_STANDARD = {
+  allowed: false,
+  status: 403,
+  error: "WebRTC publishing needs a standard-mode live stream",
+} as const;
 const NOT_ALLOWED = { allowed: false, status: 401, error: "Not allowed" } as const;
 
-/**
- * An encoder may publish to `live/<id>` when its password is that stream's
- * key, live is on, the asking server is the stream's ingest server, and the
- * stream is neither disabled nor already live (a stream inside its reconnect
- * window, `disconnected`, takes its encoder back).
- * A new session is refused while the recordings volume is nearly full (the
- * live worker reports it); a reconnect continues its session and is let in.
- */
-async function authorizePublish(
-  path: string,
-  password: string,
-  serverId: string | undefined,
-): Promise<IngestAuthDecision> {
-  const liveStreamId = liveStreamIdFromPath(path);
-  const key = parseStreamKey(password);
-  if (liveStreamId === null || key === null || key.liveStreamId !== liveStreamId) return BAD_KEY;
-
+async function findStream(liveStreamId: string) {
   const [stream] = await db
     .select({
       status: liveStreams.status,
+      mode: liveStreams.mode,
       streamKeyHash: liveStreams.streamKeyHash,
       ingestServerId: liveStreams.ingestServerId,
     })
     .from(liveStreams)
     .where(eq(liveStreams.id, liveStreamId));
-  if (!stream || !verifyStreamSecret(key.secret, stream.streamKeyHash)) return BAD_KEY;
+  return stream;
+}
 
+type PublishingStream = NonNullable<Awaited<ReturnType<typeof findStream>>>;
+
+/**
+ * Once the credentials are good: live is on, the asking server is the
+ * stream's ingest server, and the stream is neither disabled nor already live
+ * (a stream inside its reconnect window, `disconnected`, takes its encoder
+ * back). A new session is refused while the recordings volume is nearly full
+ * (the live worker reports it); a reconnect continues its session and is let in.
+ */
+async function checkPublishable(
+  liveStreamId: string,
+  stream: PublishingStream,
+  serverId: string | undefined,
+): Promise<IngestAuthDecision> {
   if (!liveSettings.enabled) return { allowed: false, status: 403, error: "Live streaming is off" };
   if (stream.status === "disabled") return { allowed: false, status: 403, error: "The live stream is disabled" };
   // One stream, one ingest server: an encoder on another server would make the stream live twice.
@@ -83,6 +95,49 @@ async function authorizePublish(
     return { allowed: false, status: 403, error: "Recording storage is nearly full" };
   }
   return { allowed: true, liveStreamId };
+}
+
+/** RTMP and SRT: the password is the stream's key. */
+async function authorizeKeyPublish(
+  path: string,
+  password: string,
+  serverId: string | undefined,
+): Promise<IngestAuthDecision> {
+  const liveStreamId = liveStreamIdFromPath(path);
+  const key = parseStreamKey(password);
+  if (liveStreamId === null || key === null || key.liveStreamId !== liveStreamId) return BAD_KEY;
+
+  const stream = await findStream(liveStreamId);
+  if (!stream || !verifyStreamSecret(key.secret, stream.streamKeyHash)) return BAD_KEY;
+  return checkPublishable(liveStreamId, stream, serverId);
+}
+
+/**
+ * WebRTC (WHIP): a publish token from `POST /v1/live-streams/:id/publish-token`, sent as the bearer
+ * token (or, by clients that can only send basic credentials, as the password). Never the stream key.
+ */
+async function authorizeTokenPublish(
+  path: string,
+  token: string,
+  serverId: string | undefined,
+): Promise<IngestAuthDecision> {
+  const liveStreamId = liveStreamIdFromPath(path);
+  if (liveStreamId === null || token === "") return BAD_TOKEN;
+
+  const stream = await findStream(liveStreamId);
+  if (!stream || !(await verifyPublishToken(token, liveStreamId, stream.streamKeyHash))) return BAD_TOKEN;
+  // The mode may have changed since the token was minted.
+  if (stream.mode === "passthrough") return WEBRTC_NEEDS_STANDARD;
+  return checkPublishable(liveStreamId, stream, serverId);
+}
+
+/**
+ * The API's own check of a WHIP offer (`POST /v1/whip/:id`), before it reaches MediaMTX: the same
+ * decision MediaMTX's hook makes, without the server check, as the API sends the offer to the stream's
+ * own server.
+ */
+export async function authorizeBrowserPublish(liveStreamId: string, token: string): Promise<IngestAuthDecision> {
+  return authorizeTokenPublish(livePath(liveStreamId), token, undefined);
 }
 
 /** Whether `user` and `password` are one of the internal readers (`users`) with the read secret. */
@@ -170,11 +225,16 @@ async function authorizeRelayPublish(
 
 /**
  * Whether a refused request may have been a guess at a stream key or secret, and so counts toward
- * the rate limit. A WebRTC viewer's read is not: MediaMTX makes it on behalf of the API, so every
- * viewer shares the API's address, and the API checked the playback token first.
+ * the rate limit. Two do not, as MediaMTX makes them on behalf of the API, so they all share the
+ * API's address, and the API checked the token first: a WebRTC viewer's read (the WHEP route) and a
+ * browser's WebRTC publish (the WHIP route), whose credential is a signed publish token, not a secret
+ * that can be guessed.
  */
-export function countsTowardRateLimit(path: string): boolean {
-  return liveStreamIdFromWebrtcPath(path) === null;
+export function countsTowardRateLimit(request: Pick<IngestAuthRequest, "action" | "path" | "protocol">): boolean {
+  if (liveStreamIdFromWebrtcPath(request.path) !== null) return false;
+  // A rendition takes the worker's read secret whatever the claimed protocol: a guess there counts.
+  if (liveStreamIdFromRenditionPath(request.path) !== null) return true;
+  return !(request.action === "publish" && request.protocol === "webrtc");
 }
 
 /** Decide one MediaMTX authentication request. Everything but publish and read is refused. */
@@ -184,7 +244,9 @@ export async function authorizeIngest(request: IngestAuthRequest): Promise<Inges
     if (relayed !== null) return authorizeRelayPublish(relayed, request.user, request.password);
     const rendition = liveStreamIdFromRenditionPath(request.path);
     if (rendition !== null) return authorizeRenditionPublish(rendition, request.user, request.password);
-    return authorizePublish(request.path, request.password, request.serverId);
+    return request.protocol === "webrtc"
+      ? authorizeTokenPublish(request.path, request.token === "" ? request.password : request.token, request.serverId)
+      : authorizeKeyPublish(request.path, request.password, request.serverId);
   }
   if (request.action === "read") {
     return authorizeRead(request.path, request.user, request.password, request.serverId);

@@ -1,4 +1,4 @@
-import { createMediaMtxClient, MediaMtxError } from "@server/live/mediamtx";
+import { createMediaMtxClient, ingestProtocol, MediaMtxError } from "@server/live/mediamtx";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const BASE = "http://mediamtx:9997";
@@ -150,5 +150,20 @@ describe("MediaMTX control API client", () => {
 
     stubFetch({ "GET /v3/paths/get/live/x": json({ unexpected: true }) });
     await expect(client.getPath("live/x")).rejects.toBeInstanceOf(MediaMtxError);
+  });
+});
+
+describe("ingestProtocol", () => {
+  it("names the protocol of each publisher MediaMTX reports", () => {
+    expect(ingestProtocol({ type: "rtmpConn", id: "1" })).toBe("rtmp");
+    expect(ingestProtocol({ type: "rtmpsConn", id: "1" })).toBe("rtmp");
+    expect(ingestProtocol({ type: "srtConn", id: "1" })).toBe("srt");
+    expect(ingestProtocol({ type: "webRTCSession", id: "1" })).toBe("webrtc");
+    expect(ingestProtocol({ type: "rtspSession", id: "1" })).toBe("rtsp");
+  });
+
+  it("has none without a publisher or for a source type it does not know", () => {
+    expect(ingestProtocol(null)).toBeUndefined();
+    expect(ingestProtocol({ type: "hlsSource", id: "1" })).toBeUndefined();
   });
 });

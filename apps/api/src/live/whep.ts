@@ -56,7 +56,7 @@ function viewerCredentials(playbackId: string, token: string | undefined): strin
 }
 
 /** Whether a failed `fetch` was MediaMTX being out of reach or too slow, rather than a bug. */
-function isUnreachable(error: unknown): boolean {
+export function isUnreachable(error: unknown): boolean {
   return error instanceof TypeError || (error instanceof DOMException && error.name === "TimeoutError");
 }
 

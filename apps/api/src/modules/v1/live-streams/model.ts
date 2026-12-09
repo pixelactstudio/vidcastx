@@ -224,6 +224,35 @@ export const DeleteLiveStreamResponse = t.Object({
   id: t.String(),
 });
 
+export const PublishTokenBody = t.Optional(
+  t.Object({
+    ttlSeconds: t.Optional(
+      t.Integer({
+        minimum: 30,
+        maximum: 60 * 60,
+        description: "How long the token can start a session, in seconds (default 300). A session outlives it.",
+      }),
+    ),
+  }),
+);
+
+export const PublishTokenResponse = t.Object({
+  token: t.String({ description: "Send as `Authorization: Bearer <token>` with the WHIP request." }),
+  expiresAt: t.String({ format: "date-time" }),
+  whipUrl: t.String({ description: "POST the SDP offer here (`Content-Type: application/sdp`)." }),
+  iceServers: t.Array(
+    t.Object({
+      urls: t.Array(t.String()),
+      username: t.Optional(t.String()),
+      credential: t.Optional(t.String()),
+    }),
+    {
+      description:
+        "Pass as `RTCConfiguration.iceServers`. Empty unless the install runs a TURN or STUN server; TURN credentials last 12 hours.",
+    },
+  ),
+});
+
 /** This server's live limits, for clients that offer the settings (the dashboard's create form). */
 export const LiveStreamLimitsResponse = t.Object({
   dvrMaxSeconds: t.Integer({

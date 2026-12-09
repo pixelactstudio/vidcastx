@@ -14,13 +14,15 @@ import { liveAuthRateLimiter } from "./rate-limiter";
 /**
  * MediaMTX's authentication request (`authMethod: http`). Only the fields the
  * decision needs are declared; the password (a stream key or the reader
- * secret) and the query are never logged.
+ * secret), the token (a WHIP publish token) and the query are never logged.
  */
 const LiveAuthBody = t.Object({
   action: t.String(),
   path: t.String(),
   user: t.Optional(t.String()),
   password: t.Optional(t.String()),
+  /** A bearer token: WHIP clients send their publish token as `Authorization: Bearer`. */
+  token: t.Optional(t.String()),
   /** The encoder's address as MediaMTX saw it. */
   ip: t.Optional(t.String()),
   protocol: t.Optional(t.String()),
@@ -63,7 +65,7 @@ const LiveEventResponse = t.Object({
  * control API, so a forged event changes nothing.
  */
 export const internalLiveController = new Elysia({ prefix: "/live", name: "internal-live-controller" })
-  // POST /internal/live/auth — may this encoder publish, or this reader read?
+  // POST /internal/live/auth — may this encoder (stream key) or WHIP client (publish token) publish, or this reader read?
   .post(
     "/auth",
     async function authorizeLiveIngest({ body, query, status, request, server }) {
@@ -87,19 +89,23 @@ export const internalLiveController = new Elysia({ prefix: "/live", name: "inter
         console.error(`[live] Refused ${body.action} on ${body.path}: unknown ingest server "${query.server ?? ""}"`);
         return status(403, { error: "Unknown ingest server" });
       }
-      const decision = await authorizeIngest({
+      const token = body.token ?? "";
+      const ingestRequest = {
         action: body.action,
         path: body.path,
         user,
         password,
+        token,
+        protocol: body.protocol ?? "",
         serverId: named.serverId,
-      });
+      };
+      const decision = await authorizeIngest(ingestRequest);
       if (decision.allowed) return { allowed: true as const };
 
       // Count refusals that presented credentials. MediaMTX first asks without any (RTSP readers),
       // which is the protocol's normal challenge, not a guess.
-      // A WebRTC viewer's refused read does not count: every viewer comes through the API's address.
-      if ((user !== "" || password !== "") && countsTowardRateLimit(body.path)) liveAuthRateLimiter.record(limitKey);
+      const presented = user !== "" || password !== "" || token !== "";
+      if (presented && countsTowardRateLimit(ingestRequest)) liveAuthRateLimiter.record(limitKey);
       console.warn(`[live] Refused ${body.action} on ${body.path} from ${body.ip ?? "unknown"}: ${decision.error}`);
       const refusal = { error: decision.error };
       return decision.status === 401 ? status(401, refusal) : status(403, refusal);

@@ -39,6 +39,14 @@ const RTSP_TIMEOUT_MICROSECONDS = 10_000_000;
 /** Read MediaMTX over RTSP on TCP (no UDP ports between containers), failing a silent input after 10 s. */
 export const RTSP_INPUT_OPTIONS = ["-rtsp_transport", "tcp", "-timeout", String(RTSP_TIMEOUT_MICROSECONDS)] as const;
 
+/**
+ * How long standard mode's probe and encoder may analyze the input before
+ * they start (2 s, 1 MB). FFmpeg's defaults never settle on a stream a browser
+ * publishes over WebRTC (Opus and H.264 without frame durations): the read
+ * would last until the publisher leaves, and the stream would never play.
+ */
+export const STANDARD_ANALYSIS_OPTIONS = ["-analyzeduration", "2000000", "-probesize", "1000000"] as const;
+
 /** What a probe of the live input found. */
 export interface LiveSource {
   height: number;
@@ -55,6 +63,15 @@ export interface LiveArgsOptions {
   sessionId: string;
   /** FFmpeg video encoder for standard mode, e.g. `libx264`. */
   encoder: string;
+  /**
+   * Standard mode stamps every input packet with the time it arrived instead
+   * of its RTP timestamp. For a browser publishing over WebRTC: read back over
+   * RTSP, its timestamps stop advancing after the first seconds (FFmpeg wrote
+   * one segment and no more, and a 6 s health sample never completed). A
+   * browser sends no B-frames, so arrival order is presentation order.
+   * Encoders on RTMP or SRT keep their own timestamps.
+   */
+  arrivalTimestamps?: boolean;
   /** Segments each playlist lists (`liveWindowSegments`); the 12 s window when absent. */
   playlistSegments?: number;
 }
@@ -71,6 +88,9 @@ export function liveWindowSegments(dvrWindowSeconds = 0): number {
   return Math.max(LIVE_PLAYLIST_SEGMENTS, Math.ceil(seconds / LIVE_SEGMENT_SECONDS));
 }
 
+/** Stamp input packets with the wall clock (see `LiveArgsOptions.arrivalTimestamps`). */
+const ARRIVAL_TIMESTAMP_OPTIONS = ["-use_wallclock_as_timestamps", "1"] as const;
+
 /** The live input's frame rate as the ladder uses it: whole, at least 1, at most 60. */
 export function liveSourceFps(fps: number): number {
   if (!Number.isFinite(fps) || fps < 1) return 30;
@@ -82,8 +102,8 @@ export function liveVariants(source: LiveSource): StreamVariant[] {
   return buildStreamVariants(source.height, liveSourceFps(source.fps));
 }
 
-function inputArgs(inputUrl: string): string[] {
-  return ["-hide_banner", "-loglevel", "warning", "-nostdin", ...RTSP_INPUT_OPTIONS, "-i", inputUrl];
+function inputArgs(inputUrl: string, analysis: readonly string[] = []): string[] {
+  return ["-hide_banner", "-loglevel", "warning", "-nostdin", ...RTSP_INPUT_OPTIONS, ...analysis, "-i", inputUrl];
 }
 
 /**
@@ -117,10 +137,11 @@ export function buildStandardLiveArgs(
   variants: StreamVariant[],
   hasAudio: boolean,
 ): string[] {
-  const { inputUrl, outputDir, sessionId, encoder } = options;
+  const { inputUrl, outputDir, sessionId, encoder, arrivalTimestamps = false } = options;
   const encode = { encoder, hasAudio, preset: LIVE_PRESET, constantQuality: false };
+  const analysis = [...STANDARD_ANALYSIS_OPTIONS, ...(arrivalTimestamps ? ARRIVAL_TIMESTAMP_OPTIONS : [])];
   return [
-    ...inputArgs(inputUrl),
+    ...inputArgs(inputUrl, analysis),
     ...variants.flatMap((variant, idx) => variantEncodeArgs(variant, idx, encode)),
     ...hlsArgs(options.playlistSegments ?? LIVE_PLAYLIST_SEGMENTS, ["independent_segments"]),
     "-hls_segment_filename",

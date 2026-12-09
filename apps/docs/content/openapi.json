@@ -11537,6 +11537,243 @@
         "operationId": "postApiV1Live-streamsByIdPlayback-token"
       }
     },
+    "/api/v1/live-streams/{id}/publish-token": {
+      "post": {
+        "tags": [
+          "Live Streams"
+        ],
+        "summary": "Create a publish token",
+        "description": "Mint a short-lived JWT for going live over WebRTC (WHIP) without the stream key, from a browser or any WHIP client. POST the SDP offer to `whipUrl` with `Authorization: Bearer <token>` and `Content-Type: application/sdp`; the answer comes back as `201` with the session URL in `Location` (send `DELETE` there to stop). The token only publishes to this stream, only over WebRTC, and only starts sessions until it expires (default 5 minutes); resetting the stream key voids it. RTMP and SRT keep using the stream key. Only `standard` streams take WebRTC: browsers send Opus audio (and maybe VP8 video), which the quality ladder re-encodes but passthrough cannot copy into HLS. 409 when the stream is disabled or in passthrough mode, or when its live server does not take WebRTC (`MEDIAMTX_WEBRTC_URL`, or `webrtcPort` in `LIVE_INGEST_SERVERS`). Needs an owner or admin role (API keys qualify).",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^ls_",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ttlSeconds": {
+                    "minimum": 30,
+                    "maximum": 3600,
+                    "description": "How long the token can start a session, in seconds (default 300). A session outlives it.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 30,
+                        "maximum": 3600,
+                        "description": "How long the token can start a session, in seconds (default 300). A session outlives it.",
+                        "type": "integer"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ttlSeconds": {
+                    "minimum": 30,
+                    "maximum": 3600,
+                    "description": "How long the token can start a session, in seconds (default 300). A session outlives it.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 30,
+                        "maximum": 3600,
+                        "description": "How long the token can start a session, in seconds (default 300). A session outlives it.",
+                        "type": "integer"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ttlSeconds": {
+                    "minimum": 30,
+                    "maximum": 3600,
+                    "description": "How long the token can start a session, in seconds (default 300). A session outlives it.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 30,
+                        "maximum": 3600,
+                        "description": "How long the token can start a session, in seconds (default 300). A session outlives it.",
+                        "type": "integer"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "token",
+                    "expiresAt",
+                    "whipUrl",
+                    "iceServers"
+                  ],
+                  "properties": {
+                    "token": {
+                      "description": "Send as `Authorization: Bearer <token>` with the WHIP request.",
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    "whipUrl": {
+                      "description": "POST the SDP offer here (`Content-Type: application/sdp`).",
+                      "type": "string"
+                    },
+                    "iceServers": {
+                      "description": "Pass as `RTCConfiguration.iceServers`. Empty unless the install runs a TURN or STUN server; TURN credentials last 12 hours.",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "urls"
+                        ],
+                        "properties": {
+                          "urls": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "username": {
+                            "type": "string"
+                          },
+                          "credential": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1Live-streamsByIdPublish-token"
+      }
+    },
     "/api/v1/live-streams/{id}/reset-stream-key": {
       "post": {
         "tags": [
@@ -14522,6 +14759,101 @@
           }
         },
         "operationId": "postApiV1WebhooksByIdTest"
+      }
+    },
+    "/api/v1/whip/{liveStreamId}": {
+      "post": {
+        "tags": [
+          "Live Streams"
+        ],
+        "summary": "Go live over WebRTC (WHIP)",
+        "description": "Publish to a `standard` live stream over WebRTC (WHIP, RFC 9725), from a browser or any WHIP client, with a publish token from `POST /api/v1/live-streams/{id}/publish-token` as `Authorization: Bearer` (never the stream key). Post an SDP offer (`Content-Type: application/sdp`) with its ICE candidates gathered; get the SDP answer and, in `Location`, the session URL to `DELETE` to stop. Trickle ICE (`PATCH`) is not supported. The media flows over UDP straight to the stream's own live server; the session starts like an encoder's, so recording, simulcast, DVR, live captions and low latency apply.",
+        "security": [],
+        "responses": {
+          "201": {
+            "description": "The SDP answer (`application/sdp`); `Location` names the session"
+          },
+          "400": {
+            "description": "Invalid SDP offer"
+          },
+          "401": {
+            "description": "Missing, invalid or expired publish token (or the stream key was reset)"
+          },
+          "403": {
+            "description": "The stream cannot go live: disabled, already live, passthrough, or live is off"
+          },
+          "404": {
+            "description": "The stream's live server does not take WebRTC"
+          },
+          "503": {
+            "description": "The live server could not be reached; retry"
+          }
+        },
+        "parameters": [
+          {
+            "name": "liveStreamId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^ls_[0-9A-Za-z]{21}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The SDP offer (`application/sdp`)",
+          "content": {
+            "text/plain": {
+              "schema": {
+                "minLength": 1,
+                "maxLength": 65536,
+                "description": "The SDP offer (`application/sdp`)",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "operationId": "postApiV1WhipByLiveStreamId"
+      }
+    },
+    "/api/v1/whip/{liveStreamId}/{sessionId}": {
+      "delete": {
+        "tags": [
+          "Live Streams"
+        ],
+        "summary": "Stop a WebRTC (WHIP) publish",
+        "description": "Ends a WebRTC publish started with `POST /api/v1/whip/{liveStreamId}`: the URL is that response's `Location`. The session also ends when the publisher's connection goes away. Either way the encoder has left, as when an RTMP encoder disconnects.",
+        "security": [],
+        "responses": {
+          "204": {
+            "description": "The session ended"
+          },
+          "404": {
+            "description": "Unknown or already ended session"
+          }
+        },
+        "parameters": [
+          {
+            "name": "liveStreamId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^ls_[0-9A-Za-z]{21}$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "operationId": "deleteApiV1WhipByLiveStreamIdBySessionId"
       }
     }
   }

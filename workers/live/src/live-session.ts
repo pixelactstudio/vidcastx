@@ -32,6 +32,7 @@ import {
   passthroughMaster,
   redactSecret,
   RTSP_INPUT_OPTIONS,
+  STANDARD_ANALYSIS_OPTIONS,
 } from "./ffmpeg/live-args";
 import { startFfmpeg } from "./ffmpeg/process";
 import { LowLatencyArchive } from "./low-latency-archive";
@@ -110,7 +111,7 @@ const DEFAULT_PRUNE_INTERVAL_MS = 10_000;
 const DEFAULT_ARCHIVE_INTERVAL_MS = 1000;
 
 function defaultProbe(inputUrl: string): Promise<LiveSource> {
-  return probeVideo(inputUrl, RTSP_INPUT_OPTIONS);
+  return probeVideo(inputUrl, [...RTSP_INPUT_OPTIONS, ...STANDARD_ANALYSIS_OPTIONS]);
 }
 
 function errorMessage(error: unknown): string {
@@ -172,6 +173,7 @@ class LiveSession {
       inputUrl: this.deps.inputUrl(this.data),
       outputDir: this.directory,
       sessionId: this.data.sessionId,
+      arrivalTimestamps: this.data.protocol === "webrtc",
       encoder: this.deps.encoder,
       // The DVR window, or the plain 12 s one: how far back viewers can seek.
       playlistSegments: liveWindowSegments(this.data.dvrWindowSeconds),

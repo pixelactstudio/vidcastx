@@ -10,6 +10,7 @@ import { healthController } from "./modules/health";
 import { mcpController } from "./modules/mcp";
 import { answerPlaybackPreflight, answerSegmentHead } from "./modules/v1/playback";
 import { answerDirectUploadPreflight } from "./modules/v1/uploads";
+import { answerWhipPreflight } from "./modules/v1/whip";
 import { apiRouter } from "./router";
 
 /**
@@ -21,6 +22,8 @@ export const app = new Elysia({ name: "api-app" })
   .onRequest(answerPlaybackPreflight)
   // Likewise, a direct upload answers its preflight for its own `corsOrigin` only.
   .onRequest(answerDirectUploadPreflight)
+  // WHIP clients on any site post offers with a bearer publish token.
+  .onRequest(answerWhipPreflight)
   // Segment HEAD reads only the file's headers (Elysia would run the GET and read the whole body).
   .onRequest(answerSegmentHead)
   .use(

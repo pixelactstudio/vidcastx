@@ -20,12 +20,22 @@ async function readBody(req: IncomingMessage): Promise<string> {
 }
 
 /**
- * A stand-in for MediaMTX's WebRTC listener (`:8889`): `POST /<path>/whep` answers 201 with an SDP
- * answer and a `Location` like MediaMTX's (or `offerStatus` when set), `DELETE /<path>/whep/<id>`
- * answers `deleteStatus`. Every request is recorded.
+ * A stand-in for MediaMTX's WebRTC listener (`:8889`), which takes both directions: `POST
+ * /webrtc/<id>/whep` (a viewer) and `POST /live/<id>/whip` (a browser going live) answer 201 with an SDP
+ * answer and a `Location` like MediaMTX's (or `offerStatus` when set), `DELETE <that location>` answers
+ * `deleteStatus`. Every request is recorded.
  */
-/** The path MediaMTX takes WHEP offers on, with the live stream ID (query allowed). */
-const OFFER_PATH = /^\/webrtc\/(ls_[0-9A-Za-z]{21})\/whep(?:\?|$)/;
+/** The paths MediaMTX takes WHEP and WHIP offers on, with the live stream ID (query allowed). */
+const OFFER_PATH = /^\/(?:webrtc\/(ls_[0-9A-Za-z]{21})\/whep|live\/(ls_[0-9A-Za-z]{21})\/whip)(?:\?|$)/;
+
+/** The session URL MediaMTX gives for an offer path, built from fixed prefixes, or null for another path. */
+function sessionLocation(path: string): string | null {
+  const match = OFFER_PATH.exec(path);
+  const [, viewer, publisher] = match ?? [];
+  if (viewer !== undefined) return `/webrtc/${viewer}/whep/${FAKE_SESSION_ID}`;
+  if (publisher !== undefined) return `/live/${publisher}/whip/${FAKE_SESSION_ID}`;
+  return null;
+}
 
 export class FakeWhepServer {
   readonly requests: WhepRequest[] = [];
@@ -59,15 +69,15 @@ export class FakeWhepServer {
             return;
           }
           // Like MediaMTX: the session lives under the offer's own path, `/webrtc/<id>/whep/<session>`.
-          const streamId = OFFER_PATH.exec(path)?.[1];
-          if (streamId === undefined) {
+          const location = sessionLocation(path);
+          if (location === null) {
             res.writeHead(404).end();
             return;
           }
           res
             .writeHead(201, {
               "content-type": "application/sdp",
-              location: `/webrtc/${streamId}/whep/${FAKE_SESSION_ID}`,
+              location,
             })
             .end(FAKE_ANSWER);
         })

@@ -49,6 +49,7 @@ When a player reloads a media playlist, the API reads MediaMTX's playlist and th
 ## With WebRTC playback and live captions
 
 - **WebRTC.** A stream can have `latency: low` and [WebRTC playback](/docs/configuration/live#webrtc-playback) together. The player plays over WebRTC first. When WebRTC can't play, or the viewer seeks back into the DVR window (WebRTC has no past), it moves to the stream's Low-Latency HLS, tuned as above.
+- **Going live from the browser.** A [browser](/docs/concepts/going-live-from-the-browser) publishes only to `standard` streams, which the worker re-encodes at either latency, so a WebRTC (WHIP) session at `low` runs exactly like an encoder's: the same ladder, published back into MediaMTX.
 - **Live captions are standard latency only.** A stream can't have both `liveCaptions` and `latency: low`: the API refuses the combination with `400`, on create and on update. [Live captions](/docs/concepts/live-captions) are transcribed from the live worker's own segments, in chunks of a few segments, and published 1.5 to 4 seconds after each chunk ends. A `standard` stream at low latency writes no segments of its own, since MediaMTX packages them. And a viewer near the low-latency edge would be past each chunk before its captions exist, so they would never show. To caption a stream, keep it at standard latency.
 
 ## How it was chosen (decision Q6)

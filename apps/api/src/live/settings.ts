@@ -1,4 +1,5 @@
 import { env } from "../env";
+import { parseIceServerUrls } from "./ice-servers";
 import { DEFAULT_MEDIAMTX_HLS_URL, defaultIngestServer } from "./ingest-servers";
 import { parseEncryptionKey } from "./simulcast-crypto";
 
@@ -47,4 +48,8 @@ export const liveSettings = {
   simulcastAllowPrivateUrls: env.SIMULCAST_ALLOW_PRIVATE_URLS,
   /** Simulcast targets one live stream may have. */
   maxSimulcastTargetsPerStream: 5,
+  /** Going live from the browser (WHIP): the ICE servers browsers get. Each ingest server has its own WebRTC listener. */
+  webrtc: {
+    iceServers: { urls: parseIceServerUrls(env.LIVE_TURN_URLS), secret: env.LIVE_TURN_SECRET },
+  },
 };

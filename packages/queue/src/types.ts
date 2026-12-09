@@ -66,6 +66,11 @@ export interface LiveJobData {
   connection: number;
   orgId: string;
   mode: "standard" | "passthrough";
+  /**
+   * How the encoder publishes, from MediaMTX's source type. Absent when the
+   * API cannot tell (and on jobs queued before it was added).
+   */
+  protocol?: LiveIngestProtocol;
   /** Live captions (L12): the spoken language to transcribe, when the stream has them on. Absent: off. */
   captions?: { language: string };
   /** The ingest server the stream publishes to. Absent on jobs queued before an install had placement. */
@@ -96,6 +101,9 @@ export interface LiveJobIngest {
   /** Its Low-Latency HLS port (L9), on `host`. */
   hlsPort?: number;
 }
+
+/** The ingest protocols MediaMTX takes a live stream over. */
+export type LiveIngestProtocol = "rtmp" | "srt" | "webrtc" | "rtsp";
 
 /**
  * When a session's encoder goes away, the API sets `live:ended:<sessionId>`

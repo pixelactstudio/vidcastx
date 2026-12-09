@@ -6,6 +6,7 @@ import { env as databaseEnv } from "@vidcastx/database/env";
 import { env as redisEnv } from "@vidcastx/redis/env";
 import { env as storageEnv } from "@vidcastx/storage/env";
 
+import { isIceServerUrl, parseIceServerUrls } from "./live/ice-servers";
 import { IngestServersSchema } from "./live/ingest-servers";
 
 export const env = createEnv({
@@ -83,8 +84,18 @@ export const env = createEnv({
     // Set only when MediaMTX has a certificate (RTMPS on); unset, no RTMPS address is shown.
     LIVE_RTMPS_URL: z.url({ protocol: /^rtmps$/ }).optional(),
     LIVE_SRT_URL: z.url({ protocol: /^srt$/ }).optional(),
+    // Optional TURN/STUN servers for browsers going live (WHIP) behind strict NAT, comma-separated
+    // (turn:turn.example.com:3478?transport=udp,turns:turn.example.com:5349).
+    LIVE_TURN_URLS: z
+      .string()
+      .optional()
+      .refine((value) => parseIceServerUrls(value).every((url) => isIceServerUrl(url)), {
+        message: "Each URL must start with stun:, stuns:, turn: or turns:",
+      }),
+    // coturn's static-auth-secret: each client then gets its own credentials that expire. Unset: none are sent.
+    LIVE_TURN_SECRET: z.string().min(16).optional(),
     // More than one ingest server (MediaMTX): a JSON array of {id, internalHost, rtmpUrl, srtUrl, rtmpsUrl?,
-    // rtspPort?, apiPort?, down?}. Unset: one server from MEDIAMTX_API_URL and the LIVE_*_URL addresses above.
+    // rtspPort?, apiPort?, webrtcPort?, down?}. Unset: one server from MEDIAMTX_API_URL and the LIVE_*_URL addresses above.
     LIVE_INGEST_SERVERS: IngestServersSchema.optional(),
     // Encrypts simulcast targets' stream keys at rest: 32 random bytes as 64 hex characters (openssl rand -hex 32).
     // Unset: simulcast targets cannot be added. Changing it makes the stored keys unreadable (re-enter them).

@@ -19,6 +19,9 @@
 #
 #   docker compose -f docker-compose.prod.yml --env-file prod.env --profile live up -d --build
 #
+# Browsers going live from behind a strict NAT need a TURN server: add `--profile turn` (coturn) and set
+# the LIVE_TURN_* settings in prod.env.
+#
 # Start order: postgres/redis healthy -> migrate + bucket init finish -> api healthy -> app + worker.
 
 name: vidcastx
@@ -173,6 +176,9 @@ services:
       # WebRTC playback (WHEP) for streams that opt in: MediaMTX's WebRTC listener, http://mediamtx:8889.
       # Empty: every stream plays over HLS only.
       MEDIAMTX_WEBRTC_URL: ${MEDIAMTX_WEBRTC_URL:-}
+      # Optional TURN servers handed to browsers going live (WHIP), with coturn's shared secret.
+      LIVE_TURN_URLS: ${LIVE_TURN_URLS:-}
+      LIVE_TURN_SECRET: ${LIVE_TURN_SECRET:-}
       # More than one ingest server (JSON, see prod.env.example). Empty: the one `mediamtx` below.
       LIVE_INGEST_SERVERS: ${LIVE_INGEST_SERVERS:-}
       # Encrypts simulcast targets' stream keys at rest (64 hex characters); empty: simulcast is unavailable
@@ -370,6 +376,42 @@ services:
       timeout: 5s
       retries: 6
       start_period: 5s
+
+  # Optional TURN server (`--profile turn`) for browsers going live from behind a strict NAT or a
+  # UDP-blocking firewall. Host networking: it relays on a range of UDP ports, and publishing that
+  # range through Docker is slow. Each browser gets its own expiring credentials from the API
+  # (LIVE_TURN_SECRET is coturn's static-auth-secret). Relaying to private addresses is refused, so it
+  # reaches MediaMTX only on the public address in LIVE_WEBRTC_HOSTS.
+  coturn:
+    <<: *restart
+    profiles: ["turn"]
+    image: coturn/coturn:4.19.2@sha256:ccdbc51e6f072130b0fc9eebda21f8d026d0a25581746c52557e887818011a3f
+    network_mode: host
+    command:
+      - -n
+      - --log-file=stdout
+      - --no-cli
+      - --fingerprint
+      - --listening-port=${LIVE_TURN_PORT:-3478}
+      - --min-port=${LIVE_TURN_MIN_PORT:-49160}
+      - --max-port=${LIVE_TURN_MAX_PORT:-49200}
+      - --realm=${LIVE_TURN_REALM:-vidcastx}
+      - --use-auth-secret
+      - --static-auth-secret=${LIVE_TURN_SECRET:-}
+      # The image's entrypoint runs this helper: it looks up the server's public IP (needed behind 1:1 NAT,
+      # as on most cloud VMs).
+      - --external-ip=$$(detect-external-ip)
+      - --no-multicast-peers
+      - --denied-peer-ip=0.0.0.0-0.255.255.255
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=100.64.0.0-100.127.255.255
+      - --denied-peer-ip=127.0.0.0-127.255.255.255
+      - --denied-peer-ip=169.254.0.0-169.254.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+      - --denied-peer-ip=::1
+      - --denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+      - --denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
 
   # Pulls each live stream from MediaMTX over RTSP and turns it into HLS with FFmpeg (the quality
   # ladder, or a copy in passthrough mode). Serves the playlists and segments to the API on the

@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
 import { app } from "@server/app";
 import { moveLiveStream } from "@server/live/lifecycle";
+import { verifyPublishToken } from "@server/live/publish-token";
 import { liveSettings } from "@server/live/settings";
 import { parseStreamKey, verifyStreamSecret } from "@server/live/stream-key";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -61,8 +62,9 @@ describe("LIVE_ENABLED", () => {
       item.complete.post(undefined, { headers }).then((r) => r.status),
       item.sessions.get({ query: {}, headers }).then((r) => r.status),
       item.health.get({ headers }).then((r) => r.status),
+      item["publish-token"].post(undefined, { headers }).then((r) => r.status),
     ]);
-    expect(statuses).toEqual(Array.from({ length: 11 }, () => 404));
+    expect(statuses).toEqual(Array.from({ length: 12 }, () => 404));
     expect(await db.select().from(liveStreams)).toHaveLength(1);
   });
 
@@ -489,6 +491,90 @@ describe("POST /api/v1/live-streams/:id/reset-stream-key", () => {
     });
     expect(status).toBe(403);
     expect(await storedHash(stream.id)).toBe(hash);
+  });
+});
+
+const postPublishToken = (id: string, headers: { cookie: string }) =>
+  liveApi({ id })["publish-token"].post(undefined, { headers });
+
+/** Give the install's ingest servers a WebRTC listener (internal address); null takes WebRTC away. */
+function setWebrtcUrl(url: string | null): void {
+  liveSettings.ingestServers = liveSettings.ingestServers.map((server) => ({ ...server, webrtcUrl: url }));
+}
+
+describe("POST /api/v1/live-streams/:id/publish-token", () => {
+  beforeEach(() => {
+    setWebrtcUrl("http://mediamtx:8889");
+  });
+
+  it("returns a short-lived token for this stream, the WHIP URL and no ICE servers by default", async () => {
+    const session = await createSession();
+    const stream = await insertLiveStream(session.orgId);
+
+    const { data, status } = await liveApi({ id: stream.id })["publish-token"].post(undefined, {
+      headers: session.headers,
+    });
+
+    expect(status).toBe(200);
+    // The API's WHIP route, never MediaMTX's own (internal) address.
+    expect(data?.whipUrl).toBe(`http://localhost:4001/api/v1/whip/${stream.id}`);
+    expect(data?.iceServers).toEqual([]);
+    const lifetimeMs = new Date(data?.expiresAt ?? 0).getTime() - Date.now();
+    expect(lifetimeMs).toBeGreaterThan(4 * 60 * 1000);
+    expect(lifetimeMs).toBeLessThanOrEqual(5 * 60 * 1000);
+    expect(await verifyPublishToken(data?.token ?? "", stream.id, stream.streamKeyHash)).toBe(true);
+    expect(JSON.stringify(data)).not.toContain(stream.streamKeyHash);
+  });
+
+  it("takes a lifetime, within bounds", async () => {
+    const session = await createSession();
+    const item = liveApi({ id: (await insertLiveStream(session.orgId)).id });
+
+    const { data } = await item["publish-token"].post({ ttlSeconds: 60 }, { headers: session.headers });
+    expect(new Date(data?.expiresAt ?? 0).getTime() - Date.now()).toBeLessThanOrEqual(60 * 1000);
+    expect((await item["publish-token"].post({ ttlSeconds: 10 }, { headers: session.headers })).status).toBe(400);
+    expect((await item["publish-token"].post({ ttlSeconds: 7200 }, { headers: session.headers })).status).toBe(400);
+  });
+
+  it("hands out TURN servers with their own expiring credentials when configured", async () => {
+    const session = await createSession();
+    const stream = await insertLiveStream(session.orgId);
+    liveSettings.webrtc = {
+      iceServers: { urls: ["turn:turn.example.com:3478"], secret: "coturn-static-auth-secret" },
+    };
+
+    const { data } = await liveApi({ id: stream.id })["publish-token"].post(undefined, { headers: session.headers });
+
+    expect(data?.iceServers).toHaveLength(1);
+    const [server] = data?.iceServers ?? [];
+    expect(server?.urls).toEqual(["turn:turn.example.com:3478"]);
+    expect(server?.username).toMatch(new RegExp(`^\\d+:${stream.id}$`));
+    expect(server?.credential).toMatch(/^[A-Za-z0-9+/]+=*$/);
+  });
+
+  it("refuses a disabled or passthrough stream, a member and another organization's stream", async () => {
+    const owner = await createSession();
+    const member = await createSession({ role: "member", orgId: owner.orgId });
+    const stranger = await createSession();
+    const stream = await insertLiveStream(owner.orgId);
+    const disabled = await insertLiveStream(owner.orgId, { status: "disabled" });
+
+    expect((await postPublishToken(disabled.id, owner.headers)).status).toBe(409);
+    const passthrough = await insertLiveStream(owner.orgId, { mode: "passthrough" });
+    expect((await postPublishToken(passthrough.id, owner.headers)).status).toBe(409);
+    expect((await postPublishToken(stream.id, member.headers)).status).toBe(403);
+    expect((await postPublishToken(stream.id, stranger.headers)).status).toBe(404);
+  });
+
+  it("refuses when the stream's live server does not take WebRTC", async () => {
+    const session = await createSession();
+    const stream = await insertLiveStream(session.orgId);
+    setWebrtcUrl(null);
+
+    const { status, error } = await postPublishToken(stream.id, session.headers);
+
+    expect(status).toBe(409);
+    expect(JSON.stringify(error?.value)).toContain("does not take WebRTC");
   });
 });
 

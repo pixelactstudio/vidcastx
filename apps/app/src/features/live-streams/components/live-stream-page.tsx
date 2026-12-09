@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Radio } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
+import { buttonVariants } from "@vidcastx/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
@@ -111,6 +112,16 @@ export function LiveStreamPage({ liveStreamId }: { liveStreamId: string }) {
           <>
             <LiveStatusBadge status={stream.status} />
             <Badge variant="outline">{stream.visibility}</Badge>
+            {canManage && stream.mode === "standard" && stream.status !== "disabled" ? (
+              <Link
+                to="/live/$liveStreamId/broadcast"
+                params={{ liveStreamId: stream.id }}
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                <Radio />
+                Go live from the browser
+              </Link>
+            ) : null}
             {canManage ? <StreamActions stream={stream} /> : null}
           </>
         }

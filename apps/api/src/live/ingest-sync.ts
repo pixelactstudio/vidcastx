@@ -11,7 +11,7 @@ import { aiCapabilities, aiConfig } from "../ai/config";
 import { tryCatch } from "../utils/try-catch";
 import { liveStreamIdFromPath, livePath } from "./ingest";
 import { moveLiveStream } from "./lifecycle";
-import { MediaMtxError, mediaMtxFor } from "./mediamtx";
+import { ingestProtocol, MediaMtxError, mediaMtxFor } from "./mediamtx";
 import { findIngestServer, ingestServerOf, markIngestServerDown, markIngestServerUp } from "./placement";
 import { liveSettings } from "./settings";
 import { clearLiveEnded, ensureLiveJob, signalLiveEndedBestEffort } from "./signals";
@@ -126,9 +126,16 @@ export function liveJobData(
   return data;
 }
 
-/** Queue the job of the session's current connection. */
-async function queueSession(stream: SyncedStream, server: IngestServer, session: OpenSession): Promise<void> {
-  await ensureLiveJob(liveJobData(stream, server, session, aiCapabilities(aiConfig()).transcription));
+/** Queue the job of the session's current connection, with the protocol the encoder publishes over. */
+async function queueSession(
+  stream: SyncedStream,
+  server: IngestServer,
+  session: OpenSession,
+  path: IngestPath,
+): Promise<void> {
+  const data = liveJobData(stream, server, session, aiCapabilities(aiConfig()).transcription);
+  const protocol = ingestProtocol(path.source);
+  await ensureLiveJob(protocol === undefined ? data : { ...data, protocol });
 }
 
 /**
@@ -149,12 +156,12 @@ async function applyRecording(server: IngestServer, liveStreamId: string, sessio
  * session), the session's connection is queued, and MediaMTX records the path
  * when the session records.
  */
-async function goOnline(stream: SyncedStream, server: IngestServer): Promise<SyncOutcome> {
+async function goOnline(stream: SyncedStream, server: IngestServer, path: IngestPath): Promise<SyncOutcome> {
   if (stream.status === "connected" || stream.status === "active") {
     // A repeated event: only make sure the worker has the session and MediaMTX records it as it should.
     const session = await openSession(stream.id);
     if (session !== null) {
-      await queueSession(stream, server, session);
+      await queueSession(stream, server, session, path);
       await applyRecording(server, stream.id, session);
     }
     return "unchanged";
@@ -165,7 +172,7 @@ async function goOnline(stream: SyncedStream, server: IngestServer): Promise<Syn
   if (session === null) return "connected";
   // A reconnect within the window resumes the session (as its next connection): it is not ended any more.
   await clearLiveEnded(session.id);
-  await queueSession(stream, server, session);
+  await queueSession(stream, server, session, path);
   await applyRecording(server, stream.id, session);
   return "connected";
 }
@@ -243,7 +250,7 @@ export async function syncLiveStream(
   // A deleted or disabled stream has no business publishing (its key check would refuse it now).
   if (path && online && (!stream || stream.status === "disabled")) return kick(client, path);
   if (!stream) return "unchanged";
-  return online ? goOnline(stream, server) : goOffline(stream, now);
+  return path && online ? goOnline(stream, server, path) : goOffline(stream, now);
 }
 
 function onlineLongEnough(path: IngestPath, now: Date): boolean {
@@ -267,7 +274,7 @@ async function reconcileOnlinePath(
   if (!stream || stream.status === "disabled") return kick(client, path);
   // Published on a server that is not the stream's: ingest refused it, or the stream moved.
   if (ingestServerOf(stream).id !== server.id) return kick(client, path);
-  if (stream.status === "connected" || stream.status === "active") return goOnline(stream, server);
+  if (stream.status === "connected" || stream.status === "active") return goOnline(stream, server, path);
   // Idle or disconnected while publishing: the `online` hook was lost, or the session was ended through the API.
   return onlineLongEnough(path, now) ? kick(client, path) : "unchanged";
 }
