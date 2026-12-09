@@ -414,7 +414,12 @@ describe("WebRTC on several servers", () => {
   it("refuses a browser publish to a rendition path, which only the live worker may publish", async () => {
     const { stream } = await placedStream("b", { latency: "low" });
     const { token } = await signPublishToken(stream.id, stream.streamKeyHash, 300);
-    const { status } = await authOn("b", { action: "publish", path: `live/${stream.id}/720p`, protocol: "webrtc", token });
+    const { status } = await authOn("b", {
+      action: "publish",
+      path: `live/${stream.id}/720p`,
+      protocol: "webrtc",
+      token,
+    });
     expect(status).toBe(401);
   });
 });
