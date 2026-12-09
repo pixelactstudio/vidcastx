@@ -16,6 +16,7 @@ import { z } from "zod";
 
 import { MachineClient } from "@vidcastx/m2m";
 import { Queue, QueueEvents, Worker } from "@vidcastx/queue";
+import { LIVE_ENDED_CHANNEL, liveEndedKey, liveOwnerKey } from "@vidcastx/queue/types";
 import { redis } from "@vidcastx/redis";
 import { startFetchServer } from "@vidcastx/testing/http-server";
 import { fileRedisConnection } from "@vidcastx/testing/redis";
@@ -27,16 +28,16 @@ import { liveInputUrl } from "./ffmpeg/live-args";
 import { spawnFfmpeg } from "./ffmpeg/process";
 import { LiveFiles } from "./live-files";
 import { createLiveProcessor, runLiveSession } from "./live-session";
-import { ownerKey } from "./ownership";
-import { ENDED_CHANNEL, EndAnnouncements, endedKey } from "./session-end";
+import { EndAnnouncements } from "./session-end";
 
 const run = promisify(execFile);
 
 // Real FFmpeg encoding live, next to a real publisher, on a shared CI runner.
 vi.setConfig({ testTimeout: 180_000 });
 
-/** Pinned like every tool image (decisions.md); the same server ingest runs. */
-const MEDIAMTX_IMAGE = "bluenviron/mediamtx:1.22.1";
+/** Pinned like every tool image (decisions.md): the same build ingest runs in docker-compose.prod.yml. */
+const MEDIAMTX_IMAGE =
+  "bluenviron/mediamtx:1.21.4-ffmpeg@sha256:1fa0abbefb6f181bf0da075c65a75505ee43bb9996e4a4b5fd30a4ab7dea01e6";
 const RTSP_PORT = 8554;
 const READ_SECRET = "test-read-secret";
 const PUBLISH_SECRET = "test-publish-secret";
@@ -49,10 +50,17 @@ const ACCESS_TOKEN = "test-access-token";
  * live worker, which may only read — the access ingest gives it.
  */
 const MEDIAMTX_CONFIG = `
-rtmp: no
-hls: no
-webrtc: no
-srt: no
+api: false
+metrics: false
+playback: false
+rtsp: true
+rtspTransports: [tcp]
+rtspEncryption: "no"
+rtspAuthMethods: [basic]
+rtmp: false
+hls: false
+webrtc: false
+srt: false
 authInternalUsers:
   - user: publisher
     pass: ${PUBLISH_SECRET}
@@ -120,11 +128,11 @@ class FakeApi {
 // --- MediaMTX, a publisher and the worker's moving parts ----------------------------------------------------
 
 const api = new FakeApi();
-let mediamtx: StartedTestContainer;
+let mediamtx: StartedTestContainer | undefined;
 let outputRoot = "";
 let files: LiveFiles;
-let announcements: EndAnnouncements;
-let fileServer: Server;
+let announcements: EndAnnouncements | undefined;
+let fileServer: Server | undefined;
 let baseUrl = "";
 
 const publishers = new Set<ChildProcess>();
@@ -135,7 +143,7 @@ beforeAll(async () => {
     new GenericContainer(MEDIAMTX_IMAGE)
       .withCopyContentToContainer([{ content: MEDIAMTX_CONFIG, target: "/mediamtx.yml" }])
       .withExposedPorts(RTSP_PORT)
-      .withWaitStrategy(Wait.forLogMessage(/\[RTSP\] listener opened/))
+      .withWaitStrategy(Wait.forLogMessage(/\[RTSP\] started with listeners/))
       .start(),
     api.start(),
   ]);
@@ -152,19 +160,30 @@ afterEach(() => {
 });
 
 afterAll(async () => {
-  await new Promise<void>((resolve) =>
-    fileServer.close(() => {
-      resolve();
-    }),
-  );
-  await announcements.close();
-  await Promise.all([mediamtx.stop(), api.stop()]);
+  // Guarded: when MediaMTX fails to start, beforeAll stops before setting these, and its error is the one to read.
+  const server = fileServer;
+  if (server) {
+    await new Promise<void>((resolve) =>
+      server.close(() => {
+        resolve();
+      }),
+    );
+  }
+  await announcements?.close();
+  await Promise.all([mediamtx?.stop(), api.stop()]);
   await rm(outputRoot, { recursive: true, force: true });
   redis.disconnect();
 });
 
+/** A value beforeAll sets; the tests only run once it has. */
+function started<T>(value: T | undefined, what: string): T {
+  if (value === undefined) throw new Error(`${what} is not started`);
+  return value;
+}
+
 function rtspAddress(user: string, secret: string, streamId: string): string {
-  return `rtsp://${user}:${secret}@${mediamtx.getHost()}:${String(mediamtx.getMappedPort(RTSP_PORT))}/live/${streamId}`;
+  const server = started(mediamtx, "MediaMTX");
+  return `rtsp://${user}:${secret}@${server.getHost()}:${String(server.getMappedPort(RTSP_PORT))}/live/${streamId}`;
 }
 
 /** Publish a generated 720p stream with a tone to live/<stream id>, the way an encoder would. */
@@ -235,14 +254,14 @@ function deps(overrides: Partial<LiveWorkerDeps> = {}): LiveWorkerDeps {
   return {
     api: createLiveApi(new MachineClient({ apiUrl: api.url, clientId: CLIENT_ID, clientSecret: CLIENT_SECRET })),
     redis,
-    announcements,
+    announcements: started(announcements, "the end announcements"),
     files,
     outputRoot,
     baseUrl,
     inputUrl: (streamId) =>
       liveInputUrl({
-        host: mediamtx.getHost(),
-        port: mediamtx.getMappedPort(RTSP_PORT),
+        host: started(mediamtx, "MediaMTX").getHost(),
+        port: started(mediamtx, "MediaMTX").getMappedPort(RTSP_PORT),
         readSecret: READ_SECRET,
         streamId,
       }),
@@ -280,8 +299,8 @@ async function until<T>(read: () => Promise<T | undefined> | T | undefined, what
 /** Ingest's part when the encoder goes away: stop publishing, set the key, announce the end. */
 async function endSession(publisher: ChildProcess, sessionId: string): Promise<void> {
   publisher.kill("SIGINT");
-  await redis.set(endedKey(sessionId), "1", "EX", 3600);
-  await redis.publish(ENDED_CHANNEL, sessionId);
+  await redis.set(liveEndedKey(sessionId), "1", "EX", 3600);
+  await redis.publish(LIVE_ENDED_CHANNEL, sessionId);
 }
 
 const ProbeSchema = z.object({
@@ -337,8 +356,8 @@ describe("a standard live session", () => {
       await until(() => api.reportsFor(data.sessionId).find((r) => r.kind === "active"), "the active report");
 
       // Registered as the owner, with a TTL the heartbeat keeps up.
-      expect(await redis.get(ownerKey(data.streamId))).toBe(baseUrl);
-      expect(await redis.ttl(ownerKey(data.streamId))).toBeGreaterThan(0);
+      expect(await redis.get(liveOwnerKey(data.streamId))).toBe(baseUrl);
+      expect(await redis.ttl(liveOwnerKey(data.streamId))).toBeGreaterThan(0);
 
       // The master lists the ladder capped at the 720p input; the renditions are live windows of 2 s segments.
       const master = await until(() => servedText(data.streamId, "index.m3u8"), "the master playlist");
@@ -362,7 +381,7 @@ describe("a standard live session", () => {
       expect(api.reportsFor(data.sessionId).map((r) => r.kind)).toEqual(["active"]);
       // After the linger (0 here) the registration and the files are gone.
       await until(
-        async () => ((await redis.exists(ownerKey(data.streamId))) === 0 ? true : undefined),
+        async () => ((await redis.exists(liveOwnerKey(data.streamId))) === 0 ? true : undefined),
         "the owner registration to go",
       );
       await until(
@@ -433,7 +452,7 @@ describe("a session FFmpeg cannot keep up", () => {
 
   it("is just over, not errored, when ingest already ended it before the worker could read it", async () => {
     const data = newSession("standard");
-    await redis.set(endedKey(data.sessionId), "1", "EX", 3600);
+    await redis.set(liveEndedKey(data.sessionId), "1", "EX", 3600);
 
     const result = await runLiveSession(data, deps());
 
@@ -445,7 +464,7 @@ describe("a session FFmpeg cannot keep up", () => {
 describe("the output folder", () => {
   it("is removed once the session is over", async () => {
     const data = newSession("passthrough");
-    await redis.set(endedKey(data.sessionId), "1", "EX", 3600);
+    await redis.set(liveEndedKey(data.sessionId), "1", "EX", 3600);
 
     await runLiveSession(data, deps());
 
