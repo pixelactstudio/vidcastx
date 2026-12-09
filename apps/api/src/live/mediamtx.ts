@@ -1,5 +1,4 @@
 import type { LiveIngestProtocol } from "@vidcastx/queue/types";
-
 import { z } from "zod";
 
 import { env } from "../env";
