@@ -1,4 +1,5 @@
 import type { LiveSessionEndReason, LiveStreamStatus } from "@vidcastx/database/schema/live-stream-schema";
+import { tryCatch } from "@server/utils/try-catch";
 
 import { and, eq, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -9,6 +10,7 @@ import { invalidatePlayable } from "../modules/v1/playback/cache";
 import { emitLiveSessionEnded, emitLiveStreamEvent } from "./events";
 import { attachRecordingVideo, queueRecordingBestEffort } from "./recording";
 import { signalLiveEndedBestEffort } from "./signals";
+import { SimulcastService } from "./simulcast";
 import { canTransition, sessionEffect } from "./transitions";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -145,6 +147,9 @@ export async function moveLiveStream(
     await queueRecordingBestEffort(result.endedSession, { withVideo: true });
     const stream = await db.query.liveStreams.findFirst({ where: eq(liveStreams.id, liveStreamId) });
     if (stream) await emitLiveSessionEnded(result.endedSession, stream);
+    // Simulcast stops with the session; the targets show idle even if the worker could not say so.
+    const [, error] = await tryCatch(SimulcastService.resetAfterSession(liveStreamId));
+    if (error) console.error("[simulcast] Could not reset the targets of %s", liveStreamId, error);
   }
   await emitLiveStreamEvent(STATUS_EVENTS[to], liveStreamId);
   return result;

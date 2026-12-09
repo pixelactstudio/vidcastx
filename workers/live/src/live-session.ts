@@ -31,6 +31,8 @@ import { outputIsPlayable } from "./readiness";
 import { DEFAULT_RESTART_POLICY, failuresAfterRun, restartDelayMs } from "./restart-policy";
 import { pruneSegments } from "./segment-pruner";
 import { SessionEnd } from "./session-end";
+import { SIMULCAST_RETRY_POLICY } from "./simulcast/retry-policy";
+import { SessionSimulcast } from "./simulcast/simulcast";
 
 export interface LiveWorkerDeps {
   api: LiveApi;
@@ -62,6 +64,8 @@ export interface LiveWorkerDeps {
   endGraceMs?: number;
   /** How often segments that left the playlists' window are swept from the disk. */
   pruneIntervalMs?: number;
+  /** Simulcast tuning (tests): the retry policy, how often targets are refreshed, and FFmpeg's spawn. */
+  simulcast?: { policy?: RestartPolicy; refreshMs?: number; spawn?: SpawnFfmpeg };
 }
 
 export type LiveJobResult =
@@ -93,7 +97,8 @@ class LiveSession {
   playable = false;
   private output: Output | undefined;
   private activeReported = false;
-  private readonly redact: (text: string) => string;
+  /** Scrubs the read secret from FFmpeg's output. */
+  readonly redact: (text: string) => string;
   readonly data: LiveJobData;
   readonly deps: LiveWorkerDeps;
   readonly directory: string;
@@ -285,11 +290,29 @@ function scheduleCleanup(session: LiveSession): void {
   timer.unref();
 }
 
+/** Forward the session to its simulcast targets, each by its own FFmpeg, alongside the HLS output. */
+function startSimulcast(session: LiveSession): SessionSimulcast {
+  const { deps, data } = session;
+  const simulcast = new SessionSimulcast({
+    api: deps.api,
+    sessionId: data.sessionId,
+    inputUrl: deps.inputUrl(data.streamId),
+    redact: session.redact,
+    policy: deps.simulcast?.policy ?? SIMULCAST_RETRY_POLICY,
+    refreshMs: deps.simulcast?.refreshMs,
+    spawn: deps.simulcast?.spawn,
+    tag: session.tag,
+  });
+  simulcast.start();
+  return simulcast;
+}
+
 /**
  * One live session, start to end: claim the stream in Redis (refreshed by a
  * heartbeat), serve its folder, run FFmpeg until ingest says the session is
  * over, report `active` once the first segments exist and `errored` if FFmpeg
- * cannot be kept running. The output stays up for a short linger afterwards.
+ * cannot be kept running, and forward the input to the stream's simulcast
+ * targets meanwhile. The output stays up for a short linger afterwards.
  */
 export async function runLiveSession(data: LiveJobData, deps: LiveWorkerDeps): Promise<LiveJobResult> {
   // One folder per connection: the previous connection's cleanup never touches a reconnect's output.
@@ -308,6 +331,11 @@ export async function runLiveSession(data: LiveJobData, deps: LiveWorkerDeps): P
   );
   const stopReadiness = watchReadiness(session);
   const stopPruning = watchDisk(session);
+  const simulcast = startSimulcast(session);
+  // Once ingest says the session is over, a target's dropped input is the end, not a failure to retry.
+  const cancelSimulcastStop = end.onAnnounced(() => {
+    void simulcast.stop();
+  });
   console.log("%s started (%s, DVR window %d s)", session.tag, data.mode, data.dvrWindowSeconds ?? 0);
 
   try {
@@ -322,6 +350,8 @@ export async function runLiveSession(data: LiveJobData, deps: LiveWorkerDeps): P
   } finally {
     stopReadiness();
     stopPruning();
+    cancelSimulcastStop();
+    await simulcast.stop();
     await stopHeartbeat();
     end.close();
     scheduleCleanup(session);

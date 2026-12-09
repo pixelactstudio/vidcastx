@@ -16,6 +16,7 @@ import { LiveOffState } from "#app/features/live-streams/components/live-off-sta
 import { LivePreview } from "#app/features/live-streams/components/live-preview";
 import { LiveStatusBadge } from "#app/features/live-streams/components/live-status-badge";
 import { SessionsCard } from "#app/features/live-streams/components/sessions-card";
+import { SimulcastTargetsSection } from "#app/features/live-streams/components/simulcast-targets-section";
 import { StreamActions } from "#app/features/live-streams/components/stream-actions";
 import { formatDvrWindow } from "#app/features/live-streams/utils/dvr-window";
 import { useActiveOrg, useCanManage } from "#app/features/organizations";
@@ -70,7 +71,7 @@ function PageSkeleton() {
   );
 }
 
-/** One live stream: connect an encoder, watch its health and preview, and manage its sessions. */
+/** One live stream: connect an encoder, watch its health and preview, manage its sessions and its simulcast targets. */
 export function LiveStreamPage({ liveStreamId }: { liveStreamId: string }) {
   const { id: orgId } = useActiveOrg();
   const canManage = useCanManage();
@@ -120,6 +121,7 @@ export function LiveStreamPage({ liveStreamId }: { liveStreamId: string }) {
             <LivePreview stream={stream} />
           </section>
           <SessionsCard stream={stream} />
+          <SimulcastTargetsSection liveStreamId={stream.id} />
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           <HealthCard stream={stream} />
