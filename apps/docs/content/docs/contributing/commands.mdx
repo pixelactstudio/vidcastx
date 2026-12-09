@@ -60,7 +60,7 @@ These scripts go through `apps/studio`, which runs `drizzle-kit` inside `package
 
 ## API reference
 
-The [API reference](/docs/api-reference) is generated from the API's routes. Run both after you change a route's schema, summary or tags, and commit the output.
+The [API reference](/docs/api-reference) is generated from the API's routes, in CI: when a route's schema, summary or tags change, CI's Autofix job runs both commands below and commits the result as `docs: regenerate the API reference` (see [Checks](/docs/contributing#checks)). Never edit `openapi.json` or the generated pages by hand, and don't run the commands locally.
 
 | Command                            | What it does                                                                                                    |
 | ---------------------------------- | --------------------------------------------------------------------------------------------------------------- |
