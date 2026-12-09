@@ -1,3 +1,4 @@
+import type { LiveViewKind } from "../core/live";
 import type { PlaybackFailure } from "../core/metadata";
 
 /** One chapter as the player's events and `chapters` property describe it. */
@@ -17,11 +18,27 @@ export interface PlayerChapter {
  */
 export type PlayerErrorCode = PlaybackFailure | "invalid-attributes" | "playback";
 
+/**
+ * Where a live stream stands for the viewer: `waiting` to start, `live`, `reconnecting` after a
+ * drop, `ended`, `disabled`, or `recording` once the ended stream's recording plays instead.
+ */
+export type PlayerLiveState = LiveViewKind | "recording";
+
+/** `livestatechange`: a live stream moved to another state (only live streams fire it). */
+export class VidcastxLiveStateEvent extends Event {
+  readonly state: PlayerLiveState;
+
+  constructor(state: PlayerLiveState) {
+    super("livestatechange");
+    this.state = state;
+  }
+}
+
 /** `timeupdate`: the playhead moved. */
 export class VidcastxTimeUpdateEvent extends Event {
   /** Seconds. */
   readonly currentTime: number;
-  /** Seconds; `NaN` until the stream is known. */
+  /** Seconds; `NaN` until the stream is known, `Infinity` for a live stream. */
   readonly duration: number;
 
   constructor(currentTime: number, duration: number) {

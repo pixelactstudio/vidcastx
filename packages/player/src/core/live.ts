@@ -58,9 +58,6 @@ export const LIVE_MESSAGES: Readonly<Record<Exclude<LiveViewKind, "live">, strin
   disabled: "This stream is not available.",
 };
 
-/** The message under the ended screen while the recording is still being prepared. */
-export const RECORDING_PENDING_MESSAGE = "The recording will play here once it is ready.";
-
 const SECOND = 1000;
 
 /**
