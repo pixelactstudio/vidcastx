@@ -177,8 +177,6 @@ describe("processRecording", () => {
     };
   }
 
-
-
   it("joins a session's segments across a reconnect, uploads them, reports it and deletes them", async () => {
     // Before the drop, after the reconnect, and the next session's first segment.
     const [beforeDrop, afterReconnect, nextSession] = await recordings([
