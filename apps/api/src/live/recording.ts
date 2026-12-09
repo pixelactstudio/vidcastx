@@ -148,23 +148,32 @@ async function markRecordingFailed(videoId: string): Promise<boolean> {
  * The live worker uploaded a session's recording to its video's `raw/` key
  * (the video is queued for transcoding), or gave up on it (the video fails).
  * Only a draft moves, so a repeated report changes nothing.
+ *
+ * Keyed by the video: a stream deleted after its session ended takes the
+ * session with it, while the recording's video stays. While the session
+ * exists, the video must be its recording.
  */
-export async function reportRecording(sessionId: string, report: RecordingReport): Promise<RecordingReportResult> {
+export async function reportRecording(
+  sessionId: string,
+  videoId: string,
+  report: RecordingReport,
+): Promise<RecordingReportResult> {
   const session = await db.query.liveSessions.findFirst({
     where: eq(liveSessions.id, sessionId),
-    columns: { id: true, recordingVideoId: true },
+    columns: { recordingVideoId: true },
   });
-  if (!session) return { ok: false, code: 404, error: "Live session not found" };
-  if (session.recordingVideoId === null) {
-    return { ok: false, code: 409, error: "The live session has no recording video" };
+  if (session && session.recordingVideoId !== videoId) {
+    return { ok: false, code: 409, error: "The video is not the live session's recording" };
   }
+  const video = await db.query.videos.findFirst({ where: eq(videos.id, videoId), columns: { id: true } });
+  if (!video) return { ok: false, code: 404, error: "Recording video not found" };
 
   if (report.outcome === "failed") {
     console.error(`[live] Recording of session ${sessionId} failed in the live worker: ${report.reason}`);
-    return { ok: true, changed: await markRecordingFailed(session.recordingVideoId) };
+    return { ok: true, changed: await markRecordingFailed(videoId) };
   }
-  const queued = await markQueued(session.recordingVideoId);
-  if (queued) console.warn(`[live] Recording of session ${sessionId} uploaded, video queued for dispatch`);
+  const queued = await markQueued(videoId);
+  if (queued) console.warn(`[live] Recording of session ${sessionId} uploaded, video ${videoId} queued for dispatch`);
   return { ok: true, changed: queued };
 }
 

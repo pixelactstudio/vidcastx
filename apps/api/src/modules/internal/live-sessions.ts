@@ -19,8 +19,9 @@ const ErroredBody = t.Object({
 
 /** The recording is in its video's `raw/` key, or the worker gave up on it. */
 const RecordingBody = t.Union([
-  t.Object({ outcome: t.Literal("uploaded") }),
+  t.Object({ videoId: t.String({ minLength: 1 }), outcome: t.Literal("uploaded") }),
   t.Object({
+    videoId: t.String({ minLength: 1 }),
     outcome: t.Literal("failed"),
     /** Why, for the API's log (never shown to customers). */
     reason: t.String({ minLength: 1, maxLength: 1000 }),
@@ -88,7 +89,8 @@ export default new Elysia({ prefix: "/internal/live/sessions", name: "internal-l
   .post(
     "/:sessionId/recording",
     async function reportLiveRecording({ params, body, status }) {
-      const result = await reportRecording(params.sessionId, body);
+      const { videoId, ...report } = body;
+      const result = await reportRecording(params.sessionId, videoId, report);
       if (!result.ok) return status(result.code, { error: result.error });
       return { success: true };
     },

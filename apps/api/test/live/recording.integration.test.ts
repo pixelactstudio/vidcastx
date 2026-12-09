@@ -194,7 +194,7 @@ describe("POST /api/internal/live/sessions/:sessionId/recording", () => {
 
     const { status, data } = await api.internal.live
       .sessions({ sessionId })
-      .recording.post({ outcome: "uploaded" }, auth());
+      .recording.post({ videoId, outcome: "uploaded" }, auth());
 
     expect(status).toBe(200);
     expect(data).toEqual({ success: true });
@@ -203,13 +203,13 @@ describe("POST /api/internal/live/sessions/:sessionId/recording", () => {
 
   it("changes nothing when the report repeats", async () => {
     const { sessionId, videoId } = await endedSession();
-    await api.internal.live.sessions({ sessionId }).recording.post({ outcome: "uploaded" }, auth());
+    await api.internal.live.sessions({ sessionId }).recording.post({ videoId, outcome: "uploaded" }, auth());
     await db.update(videos).set({ status: "processing" }).where(eq(videos.id, videoId));
 
-    const uploaded = await api.internal.live.sessions({ sessionId }).recording.post({ outcome: "uploaded" }, auth());
+    const uploaded = await api.internal.live.sessions({ sessionId }).recording.post({ videoId, outcome: "uploaded" }, auth());
     const failed = await api.internal.live
       .sessions({ sessionId })
-      .recording.post({ outcome: "failed", reason: "late" }, auth());
+      .recording.post({ videoId, outcome: "failed", reason: "late" }, auth());
 
     expect([uploaded.status, failed.status]).toEqual([200, 200]);
     expect((await videoRow(videoId))?.status).toBe("processing");
@@ -220,7 +220,7 @@ describe("POST /api/internal/live/sessions/:sessionId/recording", () => {
 
     const { status } = await api.internal.live
       .sessions({ sessionId })
-      .recording.post({ outcome: "failed", reason: "ffmpeg: /var/lib/vidcastx-recordings/… Invalid data" }, auth());
+      .recording.post({ videoId, outcome: "failed", reason: "ffmpeg: /var/lib/vidcastx-recordings/… Invalid data" }, auth());
 
     expect(status).toBe(200);
     expect(await videoRow(videoId)).toMatchObject({
@@ -235,30 +235,46 @@ describe("POST /api/internal/live/sessions/:sessionId/recording", () => {
     expect(JSON.stringify(events)).not.toContain("vidcastx-recordings");
   });
 
-  it("answers 404 for an unknown session and 409 for one without a recording video", async () => {
-    const orgId = await createOrganization();
-    const stream = await insertLiveStream(orgId, { recordingEnabled: false });
-    const session = await runSession(stream.id);
+  it("still queues the recording of a stream deleted after its session ended", async () => {
+    const session = await createSession();
+    const stream = await insertLiveStream(session.orgId);
+    const ended = await runSession(stream.id);
+    const videoId = ended.recordingVideoId ?? "";
+    await api.v1["live-streams"]({ id: stream.id }).delete(undefined, { headers: session.headers });
 
+    const { status } = await api.internal.live
+      .sessions({ sessionId: ended.id })
+      .recording.post({ videoId, outcome: "uploaded" }, auth());
+
+    expect(status).toBe(200);
+    expect((await videoRow(videoId))?.status).toBe("queued");
+  });
+
+  it("answers 409 for a video that is not the session's recording, and 404 for an unknown video", async () => {
+    const { sessionId, videoId } = await endedSession();
+    const other = await endedSession();
+
+    const mismatch = await api.internal.live
+      .sessions({ sessionId })
+      .recording.post({ videoId: other.videoId, outcome: "uploaded" }, auth());
     const unknown = await api.internal.live
       .sessions({ sessionId: "lss_000000000000000000000" })
-      .recording.post({ outcome: "uploaded" }, auth());
-    const noVideo = await api.internal.live
-      .sessions({ sessionId: session.id })
-      .recording.post({ outcome: "uploaded" }, auth());
+      .recording.post({ videoId: "vid_000000000000000000000", outcome: "uploaded" }, auth());
 
+    expect(mismatch.status).toBe(409);
     expect(unknown.status).toBe(404);
-    expect(noVideo.status).toBe(409);
+    expect((await videoRow(videoId))?.status).toBe("draft");
+    expect((await videoRow(other.videoId))?.status).toBe("draft");
   });
 
   it("only takes the live worker's token", async () => {
     const { sessionId, videoId } = await endedSession();
     const transcoder = await signM2MToken("worker-transcoder");
 
-    const none = await api.internal.live.sessions({ sessionId }).recording.post({ outcome: "uploaded" });
+    const none = await api.internal.live.sessions({ sessionId }).recording.post({ videoId, outcome: "uploaded" });
     const wrong = await api.internal.live
       .sessions({ sessionId })
-      .recording.post({ outcome: "uploaded" }, { headers: { authorization: `Bearer ${transcoder}` } });
+      .recording.post({ videoId, outcome: "uploaded" }, { headers: { authorization: `Bearer ${transcoder}` } });
 
     expect([none.status, wrong.status]).toEqual([401, 403]);
     expect((await videoRow(videoId))?.status).toBe("draft");
