@@ -62,17 +62,19 @@ export const videoIngestQueue = new Queue<VideoIngestJobData>(QUEUES.VIDEO_INGES
 });
 
 /**
- * One job per live session, running as long as the stream does. Not retried:
- * the worker restarts FFmpeg itself and reports a session it cannot keep up as
- * errored. A worker that dies mid-session leaves the job stalled, and BullMQ
- * hands it to another worker.
+ * One job per live session (job id = session id), running while the encoder
+ * publishes. Not retried: the API enqueues a session again when its encoder
+ * reconnects, and the reconciliation cron re-adds a job that went missing.
+ * The worker restarts FFmpeg itself; a worker that dies mid-session leaves the
+ * job stalled, and BullMQ hands it to another worker.
+ * Finished jobs are removed so the same session can be queued again.
  */
 export const liveQueue = new Queue<LiveJobData>(QUEUES.LIVE, {
   connection: redis,
   defaultJobOptions: {
     attempts: 1,
     removeOnComplete: true,
-    removeOnFail: { age: 24 * 60 * 60 },
+    removeOnFail: true,
   },
 });
 

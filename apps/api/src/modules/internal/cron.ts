@@ -5,6 +5,9 @@ import Elysia from "elysia";
 import { redis } from "@vidcastx/redis";
 
 import { env } from "../../env";
+import { reconcileLiveStreams } from "../../live/ingest-sync";
+import { MediaMtxError, mediaMtx } from "../../live/mediamtx";
+import { liveSettings } from "../../live/settings";
 import { purgeExpiredTrash } from "../v1/videos/trash";
 import { dispatchFairly } from "./dispatcher";
 import { reapStaleVideos } from "./reaper";
@@ -38,6 +41,27 @@ async function reapStaleOnce(): Promise<void> {
   });
 }
 
+/** Whether the last reconciliation could not reach MediaMTX: logged once per outage, not every 5 seconds. */
+let mediaMtxDown = false;
+
+/** Repair live statuses after lost MediaMTX hooks, guarded by a Redis lock. Does nothing with live off. */
+export async function reconcileLiveOnce(): Promise<void> {
+  if (!liveSettings.enabled) return;
+  await runExclusive("live-reconciler:lock", 30, async () => {
+    const [counts, error] = await tryCatch(reconcileLiveStreams(mediaMtx()));
+    if (error) {
+      if (!(error instanceof MediaMtxError)) throw error;
+      if (!mediaMtxDown) console.error("[live] MediaMTX is unreachable; live statuses are not reconciled", error);
+      mediaMtxDown = true;
+      return;
+    }
+    if (mediaMtxDown) console.warn("[live] MediaMTX is reachable again");
+    mediaMtxDown = false;
+    const changed = Object.entries(counts).filter(([outcome]) => outcome !== "unchanged");
+    if (changed.length > 0) console.warn("[live] Reconciled live streams", Object.fromEntries(changed));
+  });
+}
+
 export const dispatcherCronPlugin = new Elysia()
   .use(
     cron({
@@ -66,6 +90,16 @@ export const dispatcherCronPlugin = new Elysia()
       async run() {
         const [, err] = await tryCatch(reapStaleOnce());
         if (err) console.error("[CRON ERROR] Failed to reap stale jobs:", err);
+      },
+    }),
+  )
+  .use(
+    cron({
+      name: "live-reconciler",
+      pattern: "*/5 * * * * *",
+      async run() {
+        const [, err] = await tryCatch(reconcileLiveOnce());
+        if (err) console.error("[CRON ERROR] Failed to reconcile live streams:", err);
       },
     }),
   );

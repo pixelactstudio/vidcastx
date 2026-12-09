@@ -8,6 +8,7 @@ import { emitVideoEvent } from "../v1/videos/events";
 import { VideoService } from "../v1/videos/service";
 import { resolveClientIp } from "./client-ip";
 import { checkWorkerCredentials } from "./credentials";
+import { internalLiveController } from "./live";
 import { LIVE_WORKER_ID } from "./live-sessions";
 import { ErrorResponse, InternalModel, TokenResponse, UpdateStatusResponse } from "./model";
 import { tokenRateLimiter } from "./rate-limiter";
@@ -25,6 +26,7 @@ const VALID_WORKERS: Readonly<Record<string, string>> = {
  *
  * Endpoints:
  * - POST /internal/token — OAuth2 Client Credentials (rate-limited per socket IP)
+ * - POST /internal/live/auth, /internal/live/events — MediaMTX ingest (./live.ts)
  * - PATCH /internal/videos/:id/status — Status updates (requires M2M bearer token)
  * - PUT /internal/videos/:id/storyboard — Storyboard of a ready video (requires M2M bearer token)
  */
@@ -72,6 +74,9 @@ export default new Elysia({
       },
     },
   )
+
+  // MediaMTX's key checks and hook events: no bearer token (see ./live.ts).
+  .use(internalLiveController)
 
   /**
    * Protected scope: requires a valid M2M bearer token.
