@@ -34,6 +34,8 @@ The worker pulls the stream from MediaMTX over RTSP (TCP), as the user `live-wor
 rtsp://live-worker:<LIVE_READ_SECRET>@<MEDIAMTX_HOST>:8554/live/<stream id>
 ```
 
+With several ingest servers, the job names the server its stream is on, and the worker reads from that server's `internalHost` and `rtspPort` instead of `MEDIAMTX_HOST` (see [Live on several servers](/docs/configuration/live-servers)). Any worker can run any server's streams.
+
 MediaMTX grants `read` to that user and secret only. The secret is removed from everything the worker logs or reports.
 
 ## Modes
@@ -98,7 +100,7 @@ When the encoder goes offline, ingest sets `live:ended:<session id>` (for an hou
 | `LIVE_WORKER_ID`              | `worker-live`              | M2M client ID.                                                              |
 | `LIVE_WORKER_SECRET`          | (required)                 | M2M secret: the API's `TRANSCODER_SECRET`.                                  |
 | `LIVE_READ_SECRET`            | (required)                 | MediaMTX read secret of the user `live-worker`.                             |
-| `MEDIAMTX_HOST`               | (required)                 | MediaMTX on the internal network (`mediamtx` in compose).                   |
+| `MEDIAMTX_HOST`               | (required)                 | MediaMTX on the internal network (`mediamtx` in compose), for jobs that name no ingest server. |
 | `MEDIAMTX_RTSP_PORT`          | `8554`                     | MediaMTX's RTSP port.                                                       |
 | `LIVE_MAX_STREAMS_PER_WORKER` | `4`                        | Sessions one worker runs at once.                                           |
 | `HW_ENCODER`                  | `libx264`                  | Video encoder of standard mode.                                             |
