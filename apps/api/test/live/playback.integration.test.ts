@@ -10,6 +10,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { liveSessions } from "@vidcastx/database/schema/live-stream-schema";
+import { liveOwnerKey } from "@vidcastx/queue/types";
 import { redis } from "@vidcastx/redis";
 import { insertVideo } from "@vidcastx/testing/fixtures";
 
@@ -388,7 +389,7 @@ describe("live playlists and segments", () => {
 
   it("answers 503 with Retry-After while no worker owns an active stream", async () => {
     const { stream, playbackId, sessionId } = await activeStream();
-    await redis.del(`live:owner:${stream.id}`);
+    await redis.del(liveOwnerKey(stream.id));
 
     for (const path of ["master.m3u8", "720p.m3u8", `segments/public/${sessionId}/${sessionId}_720p_00008.ts`]) {
       const res = await get(`${playbackId}/${path}`);
@@ -405,7 +406,7 @@ describe("live playlists and segments", () => {
     await gone.start();
     const address = gone.baseUrl;
     await gone.stop();
-    await redis.set(`live:owner:${stream.id}`, address, "EX", 30);
+    await redis.set(liveOwnerKey(stream.id), address, "EX", 30);
 
     expect((await get(`${playbackId}/master.m3u8`)).status).toBe(503);
   });
