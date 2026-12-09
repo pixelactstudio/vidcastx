@@ -13,6 +13,7 @@ import {
 } from "./live";
 
 const MASTER = "https://api.example.com/api/v1/playback/pb_live1/master.m3u8";
+const WHEP = "https://api.example.com/api/v1/playback/pb_live1/whep";
 
 /** A live stream that has never been on air. */
 const neverLive: LiveMetadata = {
@@ -22,6 +23,7 @@ const neverLive: LiveMetadata = {
   lastSessionEndedAt: null,
   recordingPlaybackId: null,
   recordingToken: null,
+  webrtcUrl: null,
 };
 
 describe("liveView", () => {
@@ -37,6 +39,15 @@ describe("liveView", () => {
     expect(liveView({ ...neverLive, liveStatus: "active", playbackUrl: MASTER })).toEqual({
       kind: "live",
       playbackUrl: MASTER,
+      webrtcUrl: null,
+    });
+  });
+
+  it("offers WebRTC next to the playlist when the stream has it", () => {
+    expect(liveView({ ...neverLive, liveStatus: "active", playbackUrl: MASTER, webrtcUrl: WHEP })).toEqual({
+      kind: "live",
+      playbackUrl: MASTER,
+      webrtcUrl: WHEP,
     });
   });
 
