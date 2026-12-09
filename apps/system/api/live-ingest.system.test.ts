@@ -192,7 +192,6 @@ describe("live ingest", () => {
   });
 });
 
-
 describe("live playback", () => {
   it("a public standard stream plays through the API while active, then reads as ended", async () => {
     const stream = await createStream("Public playback", 0, { visibility: "public", mode: "standard" });
