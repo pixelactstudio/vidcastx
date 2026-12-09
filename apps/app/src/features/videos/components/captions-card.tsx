@@ -14,12 +14,18 @@ import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { ErrorState } from "#app/components/error-state";
 import { FormError } from "#app/components/form/form-error";
 import { useAppForm } from "#app/components/form/use-app-form";
-import { useDeleteCaptions, useUploadCaptions } from "#app/features/videos/api/video-mutations";
+import {
+  useDeleteCaptions,
+  useTranslateCaptions,
+  useUploadCaptions,
+} from "#app/features/videos/api/video-mutations";
 import { captionsQueryOptions } from "#app/features/videos/api/video-queries";
 import {
+  CaptionTranslateSchema,
   CaptionUploadSchema,
   captionUploadBody,
   MAX_CAPTIONS_BYTES,
+  parseLanguageList,
 } from "#app/features/videos/validator/caption-schema";
 import { errorMessage } from "#app/lib/api-error";
 
@@ -32,8 +38,10 @@ const SOURCE_LABELS = {
 interface CaptionsCardProps {
   orgId: string;
   videoId: string;
-  /** Uploading and deleting need an owner or admin. */
+  /** Uploading, translating and deleting need an owner or admin. */
   canManage: boolean;
+  /** Translations are running: refresh the list until they are done. */
+  translating?: boolean;
 }
 
 function TrackRow({ track, videoId, canManage }: { track: CaptionTrack; videoId: string; canManage: boolean }) {
@@ -150,9 +158,58 @@ function UploadCaptionsForm({ videoId }: { videoId: string }) {
   );
 }
 
-/** The video's caption tracks, one per language, and the upload form. */
-export function CaptionsCard({ orgId, videoId, canManage }: CaptionsCardProps) {
-  const captions = useQuery(captionsQueryOptions(orgId, videoId));
+/** Ask the AI to translate the captions into one or more languages. */
+function TranslateCaptionsForm({ videoId }: { videoId: string }) {
+  const translate = useTranslateCaptions(videoId);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const form = useAppForm({
+    defaultValues: { languages: "" },
+    validators: { onSubmit: CaptionTranslateSchema },
+    onSubmit: async ({ value, formApi }) => {
+      setSubmitError(null);
+      try {
+        await translate.mutateAsync(parseLanguageList(value.languages));
+        formApi.reset();
+      } catch (error) {
+        // useTranslateCaptions already logged and toasted; keep the message next to the form too.
+        setSubmitError(errorMessage(error, "Could not start the translation"));
+      }
+    },
+  });
+
+  return (
+    <form
+      className="flex flex-col gap-3"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        void form.handleSubmit();
+      }}
+    >
+      <form.AppField name="languages">
+        {(field) => (
+          <field.TextField
+            label="Translate into"
+            placeholder="es, fr"
+            description="Language codes, separated by commas. Every cue keeps its timing; uploaded tracks are never replaced."
+          />
+        )}
+      </form.AppField>
+      <FormError message={submitError} />
+      <form.AppForm>
+        <form.SubmitButton className="self-start" pendingLabel="Queuing...">
+          Translate captions
+        </form.SubmitButton>
+      </form.AppForm>
+    </form>
+  );
+}
+
+/** The video's caption tracks, one per language, and the translate and upload forms. */
+export function CaptionsCard({ orgId, videoId, canManage, translating = false }: CaptionsCardProps) {
+  const captions = useQuery(captionsQueryOptions(orgId, videoId, translating));
+  const hasTracks = (captions.data?.captions.length ?? 0) > 0;
 
   return (
     <Card>
@@ -185,10 +242,14 @@ export function CaptionsCard({ orgId, videoId, canManage }: CaptionsCardProps) {
             <p className="text-muted-foreground text-xs">No caption tracks yet.</p>
           )
         ) : null}
+        {translating ? <p className="text-muted-foreground text-xs">Translating…</p> : null}
+        {canManage && hasTracks ? <TranslateCaptionsForm videoId={videoId} /> : null}
         {canManage ? (
           <UploadCaptionsForm videoId={videoId} />
         ) : (
-          <p className="text-muted-foreground text-[11px]">Only owners and admins can upload or delete captions.</p>
+          <p className="text-muted-foreground text-[11px]">
+            Only owners and admins can upload, translate or delete captions.
+          </p>
         )}
       </CardContent>
     </Card>

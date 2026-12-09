@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@vidcastx/ui/component
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
 import type { VideoPlayerHandle } from "#app/features/player";
-import type { VideoDetail } from "#app/features/videos/types";
+import type { VideoDetail, VideoInsights } from "#app/features/videos/types";
 import { ErrorState } from "#app/components/error-state";
 import { PageHeader } from "#app/components/page-header";
 import { useActiveOrg, useCanManage } from "#app/features/organizations";
@@ -46,6 +46,14 @@ function useRefreshInsightsWhenReady(orgId: string, video: VideoDetail | undefin
     }
     previous.current = status;
   }, [orgId, queryClient, status, video]);
+}
+
+/** A caption translation is queued or running, so new tracks are on their way. */
+function isTranslating(insights: VideoInsights | undefined): boolean {
+  return (
+    insights?.stages.some((s) => s.stage === "translate" && (s.status === "pending" || s.status === "processing")) ??
+    false
+  );
 }
 
 function VideoMeta({ video }: { video: VideoDetail }) {
@@ -144,7 +152,14 @@ export function VideoPage({ videoId, startAt }: { videoId: string; startAt?: num
           {ready && insights.data ? (
             <AiStatusCard videoId={data.id} videoStatus={data.status} insights={insights.data} canManage={canManage} />
           ) : null}
-          {data.deletedAt ? null : <CaptionsCard orgId={orgId} videoId={data.id} canManage={canManage} />}
+          {data.deletedAt ? null : (
+            <CaptionsCard
+              orgId={orgId}
+              videoId={data.id}
+              canManage={canManage}
+              translating={isTranslating(insights.data)}
+            />
+          )}
           <ShareCard video={data} />
 
           {data.deletedAt ? null : (
