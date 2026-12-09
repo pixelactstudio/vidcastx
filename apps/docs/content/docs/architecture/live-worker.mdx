@@ -1,0 +1,108 @@
+---
+title: Live worker
+description: How the live worker turns a live stream into HLS, serves it on the internal network and survives FFmpeg crashes.
+---
+
+The live worker (`workers/live`, the `live-worker` compose service) turns each live session into HLS. It runs only with the `live` compose profile, next to MediaMTX, which receives the encoder's stream (see [Live streams](/docs/concepts/live-streams#how-the-pieces-fit)).
+
+```text
+MediaMTX ──RTSP──▶ live worker: FFmpeg ──▶ <LIVE_OUTPUT_DIR>/<stream>/<session>/  (2 s segments, sliding window)
+                        │                          │
+                        │ POST /internal/live/…    │ GET /live/<stream>/… (internal HTTP)
+                        ▼                          ▼
+                       API ◀──────────── playback proxy (reads live:owner:<stream> from Redis)
+```
+
+## One job per session
+
+When a stream goes online, ingest moves it to `connected` and the API puts one job on the BullMQ queue `live`:
+
+```ts
+interface LiveJobData {
+  streamId: string;
+  sessionId: string; // also the job ID
+  orgId: string;
+  mode: "standard" | "passthrough";
+}
+```
+
+A worker runs up to `LIVE_MAX_STREAMS_PER_WORKER` sessions at once. The job runs as long as the stream does. A worker that dies mid-session leaves its job stalled, and BullMQ hands it to another worker, which continues the session.
+
+The worker pulls the stream from MediaMTX over RTSP (TCP), as the user `live-worker` with `LIVE_READ_SECRET`:
+
+```text
+rtsp://live-worker:<LIVE_READ_SECRET>@<MEDIAMTX_HOST>:8554/live/<stream id>
+```
+
+MediaMTX grants `read` to that user and secret only. The secret is removed from everything the worker logs or reports.
+
+## Modes
+
+| Mode          | What FFmpeg does                                                                                                                                                                                                     |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `standard`    | Probes the input, then encodes the same H.264 ladder as [on-demand video](/docs/architecture/transcoding) (1080p, 720p, 480p, with 60 fps rungs for 60 fps input), never above the input's height. AAC stereo audio. |
+| `passthrough` | Copies the encoder's H.264 and AAC as they are into one `source` rendition. No re-encode: the cheapest mode, and segments are cut at the encoder's own keyframes (send one every 2 s).                               |
+
+Both write 2 second segments. In standard mode every rendition has a keyframe every 2 seconds, so segments line up across renditions and players can switch quality at any segment. The ladder, the encoder options and the probe are shared with the transcoder (`packages/worker-kit`).
+
+## Output on disk
+
+Each session writes to its own folder, `<LIVE_OUTPUT_DIR>/<stream id>/<session id>/` (a volume, `live_hls`, in compose):
+
+| File                                | Contents                                                                                                      |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `index.m3u8`                        | The master playlist: every rendition (written by FFmpeg in standard mode, by the worker in passthrough).      |
+| `<rendition>.m3u8`                  | A live media playlist (`720p.m3u8`, `source.m3u8`…): the last 6 segments (12 s), with program date times.     |
+| `<session id>_<rendition>_NNNNN.ts` | MPEG-TS segments. The session ID in the name means a segment name never repeats, so it can be cached forever. |
+
+Segments that leave the playlist are deleted a few segments later, so the folder holds a few megabytes per stream. When the session ends, the output stays up for 30 seconds (so players see the end of the playlist), then the folder is deleted.
+
+## Serving: the owner registry
+
+Playback goes through the API, which proxies to the worker that runs the stream. Each worker registers itself in Redis for every stream it runs:
+
+```text
+live:owner:<stream id> = <worker's internal base URL>    (TTL 30 s, refreshed every 10 s)
+```
+
+The base URL is `LIVE_INTERNAL_URL` (`http://live-worker:4200` in compose). On that address, on the internal network only (port 4200 is never published), the worker serves:
+
+| Request                                        | Answer                                             |
+| ---------------------------------------------- | -------------------------------------------------- |
+| `GET <base>/live/<stream id>/index.m3u8`       | The master playlist (`Cache-Control: no-cache`).   |
+| `GET <base>/live/<stream id>/<rendition>.m3u8` | A rendition's live playlist (`no-cache`).          |
+| `GET <base>/live/<stream id>/<segment>.ts`     | A segment (`public, max-age=31536000, immutable`). |
+| `GET <base>/health`                            | `200` while the worker runs, `503` otherwise.      |
+
+Anything else answers `404`. The registration expires on its own if the worker dies; when a session ends the worker removes it (only if it still names this worker).
+
+## Status reports
+
+The worker reports to the API's internal endpoints with an M2M token (client ID `worker-live`, secret `TRANSCODER_SECRET`, the secret every internal worker shares):
+
+- `POST /api/internal/live/sessions/{sessionId}/active` once the master playlist exists and every rendition lists a segment. The stream moves to `active` and `live_stream.active` is sent. Repeating it changes nothing; a session that has ended answers `409`.
+- `POST /api/internal/live/sessions/{sessionId}/errored` when FFmpeg cannot be kept running (below). The session ends with the reason `error` and the stream goes back to `idle`.
+
+## Session end and crashes
+
+When the encoder goes offline, ingest sets `live:ended:<session id>` (for an hour) and publishes the session ID on the Redis channel `live:ended`. The worker subscribes to that channel:
+
+- **Session over.** On the message, the worker gives FFmpeg 5 seconds to finish reading, then stops it; FFmpeg closes the playlists with `#EXT-X-ENDLIST` and the job completes. An FFmpeg that exits on its own is also a clean end when the key appeared during the job (the message was missed), or when the key was already there and the job never had output (the stream was gone before the worker could read it).
+- **Crash.** Any other exit is a crash. FFmpeg restarts after 1, 2, 4, 8 and 15 seconds, continuing the same playlists (`append_list`), so viewers keep their place. A run that lasted 30 seconds resets the count. After 5 failures in a row, the worker reports the session as errored.
+
+## Configuration
+
+| Variable                      | Default                    | Notes                                                                       |
+| ----------------------------- | -------------------------- | --------------------------------------------------------------------------- |
+| `API_URL`                     | (required)                 | The API on the internal network.                                            |
+| `LIVE_WORKER_ID`              | `worker-live`              | M2M client ID.                                                              |
+| `LIVE_WORKER_SECRET`          | (required)                 | M2M secret: the API's `TRANSCODER_SECRET`.                                  |
+| `LIVE_READ_SECRET`            | (required)                 | MediaMTX read secret of the user `live-worker`.                             |
+| `MEDIAMTX_HOST`               | (required)                 | MediaMTX on the internal network (`mediamtx` in compose).                   |
+| `MEDIAMTX_RTSP_PORT`          | `8554`                     | MediaMTX's RTSP port.                                                       |
+| `LIVE_MAX_STREAMS_PER_WORKER` | `4`                        | Sessions one worker runs at once.                                           |
+| `HW_ENCODER`                  | `libx264`                  | Video encoder of standard mode.                                             |
+| `LIVE_HTTP_PORT`              | `4200`                     | Port of `/health` and `/live/…`.                                            |
+| `LIVE_INTERNAL_URL`           | `http://<hostname>:<port>` | The address registered in `live:owner:<stream id>`.                         |
+| `LIVE_OUTPUT_DIR`             | `/var/lib/vidcastx-live`   | Where sessions write their HLS (the image's default; a temp folder in dev). |
+| `SHUTDOWN_GRACE_SECONDS`      | `10`                       | How long a stopping worker waits before exiting.                            |

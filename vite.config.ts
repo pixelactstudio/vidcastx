@@ -497,8 +497,8 @@ export default defineConfig({
         },
       },
       {
-        // The transcoder logs progress to stdout on purpose.
-        files: ["workers/transcoder/src/**/*.ts"],
+        // The workers log progress to stdout on purpose.
+        files: ["workers/transcoder/src/**/*.ts", "workers/live/src/**/*.ts"],
         rules: {
           "no-console": "off",
         },

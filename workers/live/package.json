@@ -1,0 +1,38 @@
+{
+  "name": "live-worker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Turns live streams from MediaMTX into HLS with FFmpeg",
+  "scripts": {
+    "dev:live": "pnpm with-env tsx watch src/index.ts",
+    "build": "SKIP_ENV_VALIDATION=1 tsup src/index.ts",
+    "start": "node dist/index.js",
+    "check-types": "tsc --noEmit",
+    "test": "vitest run",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "clean": "git clean -xdf .cache .turbo coverage dist node_modules",
+    "with-env": "dotenv -e ../../.env --"
+  },
+  "dependencies": {
+    "@t3-oss/env-core": "^0.13.10",
+    "@vidcastx/m2m": "workspace:^",
+    "@vidcastx/queue": "workspace:^",
+    "@vidcastx/redis": "workspace:^",
+    "@vidcastx/worker-kit": "workspace:^",
+    "dotenv-cli": "^11.0.0",
+    "ioredis": "5.10.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/node": "^25.3.3",
+    "@vidcastx/testing": "workspace:*",
+    "@vidcastx/typescript-config": "workspace:*",
+    "@vitest/coverage-v8": "^5.1.2",
+    "testcontainers": "^12.2.2",
+    "tsup": "^8.5.1",
+    "tsx": "^4.21.0",
+    "typescript": "^6.0.2",
+    "vitest": "^5.1.2"
+  }
+}

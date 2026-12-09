@@ -1,0 +1,157 @@
+import path from "node:path";
+import type { StreamVariant } from "@vidcastx/worker-kit/ffmpeg/variants";
+
+import { varStreamMap, variantEncodeArgs } from "@vidcastx/worker-kit/ffmpeg/encode-args";
+import { buildStreamVariants } from "@vidcastx/worker-kit/ffmpeg/variants";
+
+/** Live segment length: one GOP (`GOP_SECONDS`), so every segment starts on a keyframe in standard mode. */
+export const LIVE_SEGMENT_SECONDS = 2;
+/** Segments each live playlist lists: a 12 s sliding window. */
+export const LIVE_PLAYLIST_SEGMENTS = 6;
+/**
+ * Segments kept on disk after they leave the playlist, so a viewer that read
+ * the playlist just before can still fetch them.
+ */
+const DELETE_THRESHOLD_SEGMENTS = 3;
+/** The master playlist every live output has, standard or passthrough. */
+export const MASTER_PLAYLIST = "index.m3u8";
+/** The one rendition of a passthrough stream. */
+export const PASSTHROUGH_RENDITION = "source";
+/** Live encodes must keep up with real time, so a faster preset than on-demand's `fast`. */
+const LIVE_PRESET = "veryfast";
+/** The highest frame rate the live ladder uses; a probe can report a stream's time base (90000) as its rate. */
+const MAX_LIVE_FPS = 60;
+/**
+ * BANDWIDTH of the passthrough master playlist. The encoder's bitrate is
+ * unknown without decoding; this is the top of OBS's recommended range.
+ */
+export const PASSTHROUGH_BANDWIDTH = 6_000_000;
+/** RTSP socket timeout: FFmpeg gives up on an input that sends nothing for this long (microseconds). */
+const RTSP_TIMEOUT_MICROSECONDS = 10_000_000;
+
+/** Read MediaMTX over RTSP on TCP (no UDP ports between containers), failing a silent input after 10 s. */
+export const RTSP_INPUT_OPTIONS = ["-rtsp_transport", "tcp", "-timeout", String(RTSP_TIMEOUT_MICROSECONDS)] as const;
+
+/** What a probe of the live input found. */
+export interface LiveSource {
+  height: number;
+  fps: number;
+  hasAudio: boolean;
+}
+
+export interface LiveArgsOptions {
+  /** `rtsp://…` of the stream on MediaMTX (carries the read secret: never log it). */
+  inputUrl: string;
+  /** The session's output folder. */
+  outputDir: string;
+  /** Prefixes every segment file, so segment names never repeat across sessions (they can be cached forever). */
+  sessionId: string;
+  /** FFmpeg video encoder for standard mode, e.g. `libx264`. */
+  encoder: string;
+}
+
+/** The live input's frame rate as the ladder uses it: whole, at least 1, at most 60. */
+export function liveSourceFps(fps: number): number {
+  if (!Number.isFinite(fps) || fps < 1) return 30;
+  return Math.min(Math.round(fps), MAX_LIVE_FPS);
+}
+
+/** The renditions a standard live stream gets: the on-demand ladder, never above the input. */
+export function liveVariants(source: LiveSource): StreamVariant[] {
+  return buildStreamVariants(source.height, liveSourceFps(source.fps));
+}
+
+function inputArgs(inputUrl: string): string[] {
+  return ["-hide_banner", "-loglevel", "warning", "-nostdin", ...RTSP_INPUT_OPTIONS, "-i", inputUrl];
+}
+
+/**
+ * HLS muxer options shared by both modes: 2 s segments in a sliding window,
+ * old segments deleted. `append_list` makes a restarted FFmpeg continue the
+ * playlists (and their sequence numbers) after a crash instead of starting
+ * them over.
+ */
+function hlsArgs(flags: string[]): string[] {
+  return [
+    "-f",
+    "hls",
+    "-hls_time",
+    String(LIVE_SEGMENT_SECONDS),
+    "-hls_list_size",
+    String(LIVE_PLAYLIST_SEGMENTS),
+    "-hls_delete_threshold",
+    String(DELETE_THRESHOLD_SEGMENTS),
+    "-hls_flags",
+    ["delete_segments", "append_list", "program_date_time", ...flags].join("+"),
+  ];
+}
+
+/**
+ * `standard`: the on-demand H.264 ladder, capped at the input's height,
+ * keyframes every 2 s in every rendition so segments line up; FFmpeg writes
+ * the master playlist.
+ */
+export function buildStandardLiveArgs(
+  options: LiveArgsOptions,
+  variants: StreamVariant[],
+  hasAudio: boolean,
+): string[] {
+  const { inputUrl, outputDir, sessionId, encoder } = options;
+  const encode = { encoder, hasAudio, preset: LIVE_PRESET, constantQuality: false };
+  return [
+    ...inputArgs(inputUrl),
+    ...variants.flatMap((variant, idx) => variantEncodeArgs(variant, idx, encode)),
+    ...hlsArgs(["independent_segments"]),
+    "-hls_segment_filename",
+    path.join(outputDir, `${sessionId}_%v_%05d.ts`),
+    "-master_pl_name",
+    MASTER_PLAYLIST,
+    "-var_stream_map",
+    varStreamMap(variants, hasAudio),
+    path.join(outputDir, "%v.m3u8"),
+  ];
+}
+
+/**
+ * `passthrough`: the encoder's video and audio copied as they are, cut at its
+ * own keyframes. The worker writes the master playlist (`passthroughMaster`).
+ */
+export function buildPassthroughLiveArgs(options: LiveArgsOptions): string[] {
+  const { inputUrl, outputDir, sessionId } = options;
+  return [
+    ...inputArgs(inputUrl),
+    "-map",
+    "0:v:0",
+    // The trailing `?` keeps a silent stream working.
+    "-map",
+    "0:a:0?",
+    "-c",
+    "copy",
+    ...hlsArgs([]),
+    "-hls_segment_filename",
+    path.join(outputDir, `${sessionId}_${PASSTHROUGH_RENDITION}_%05d.ts`),
+    path.join(outputDir, `${PASSTHROUGH_RENDITION}.m3u8`),
+  ];
+}
+
+/** The master playlist of a passthrough stream: one rendition, the encoder's own. */
+export function passthroughMaster(): string {
+  return [
+    "#EXTM3U",
+    "#EXT-X-VERSION:3",
+    `#EXT-X-STREAM-INF:BANDWIDTH=${String(PASSTHROUGH_BANDWIDTH)}`,
+    `${PASSTHROUGH_RENDITION}.m3u8`,
+    "",
+  ].join("\n");
+}
+
+/** Hide the read secret wherever it appears (FFmpeg's errors repeat the input URL). */
+export function redactSecret(text: string, secret: string): string {
+  return secret === "" ? text : text.split(secret).join("***");
+}
+
+/** The stream's address on MediaMTX, with the worker's read credentials. */
+export function liveInputUrl(input: { host: string; port: number; readSecret: string; streamId: string }): string {
+  const secret = encodeURIComponent(input.readSecret);
+  return `rtsp://live-worker:${secret}@${input.host}:${String(input.port)}/live/${encodeURIComponent(input.streamId)}`;
+}

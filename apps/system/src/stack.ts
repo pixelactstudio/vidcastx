@@ -11,6 +11,9 @@ const PROD_COMPOSE = "docker-compose.prod.yml";
 const SYSTEM_OVERLAY = path.join(SYSTEM_ROOT, "compose", "system.yml");
 /** The caching proxy of the playback load job, in front of the API. */
 export const CDN_OVERLAY = path.join(SYSTEM_ROOT, "compose", "cdn.yml");
+/** The services built from source; the rest are pulled images. */
+const BUILT_SERVICES = ["api", "app", "worker", "live-worker"];
+
 const UP_TIMEOUT_SECONDS = 300;
 
 export interface StackOptions {
@@ -157,9 +160,16 @@ export class Stack {
     ]);
   }
 
-  /** Builds this checkout's images under `tag`. */
+  /**
+   * Builds this checkout's images under `tag`. An older checkout (the base of a load comparison,
+   * the release an upgrade starts from) may not define every service yet, so only those it has.
+   */
   async build(): Promise<void> {
-    await this.compose(["build", "api", "app", "worker"]);
+    const defined = new Set(
+      (await this.compose(["--profile", "live", "config", "--services"], { capture: true })).split("\n"),
+    );
+    const services = BUILT_SERVICES.filter((service) => defined.has(service));
+    await this.compose(["--profile", "live", "build", ...services]);
   }
 
   /** Starts every service (without building) and waits until they are healthy. */

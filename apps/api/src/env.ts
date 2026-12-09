@@ -12,7 +12,7 @@ export const env = createEnv({
   server: {
     PORT: z.coerce.number().default(3001),
     JWT_SECRET: z.string(),
-    // Shared secret the transcoder worker uses to authenticate against /internal.
+    // Shared secret the internal workers (transcoder, live worker) use to authenticate against /internal.
     TRANSCODER_SECRET: z.string(),
     // Public base URL of this API (no trailing slash), used to build playback URLs.
     API_PUBLIC_URL: z.url().transform((url) => url.replace(/\/+$/, "")),

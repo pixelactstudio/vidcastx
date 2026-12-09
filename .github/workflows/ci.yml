@@ -420,7 +420,7 @@ jobs:
 
   # The images docker-compose.prod.yml runs, built with Buildx by bake from the compose file itself, with one GitHub
   # Actions cache scope per image. Only the images whose inputs changed are built, smoke-tested and written back to
-  # the cache (the app and the worker also load the API image, from the cache: they need it to start). Pushes to dev
+  # the cache (the app and the workers also load the API image, from the cache: they need it to start). Pushes to dev
   # and main build every image, so pull requests start from a warm cache.
   images:
     name: Images
@@ -449,7 +449,7 @@ jobs:
       - name: Choose the targets and their caches
         id: targets
         run: |
-          targets="$(jq -c 'if any(.[]; . == "app" or . == "worker") and (any(.[]; . == "api") | not) then . + ["api"] else . end' <<<"$IMAGES")"
+          targets="$(jq -c 'if any(.[]; . == "app" or . == "worker" or . == "live-worker") and (any(.[]; . == "api") | not) then . + ["api"] else . end' <<<"$IMAGES")"
           echo "targets=$(jq -r 'join(",")' <<<"$targets")" >> "$GITHUB_OUTPUT"
           {
             echo "set<<EOF"
@@ -554,12 +554,13 @@ jobs:
           builder: ${{ steps.buildx.outputs.name }}
           source: .
           files: docker-compose.prod.yml
-          targets: api,app,worker
+          targets: api,app,worker,live-worker
           load: true
           set: |
             api.cache-from=type=gha,scope=api
             app.cache-from=type=gha,scope=app
             worker.cache-from=type=gha,scope=worker
+            live-worker.cache-from=type=gha,scope=live-worker
 
       - name: Set up the workspace
         uses: ./.github/actions/setup

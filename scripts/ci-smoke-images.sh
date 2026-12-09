@@ -4,9 +4,10 @@
 #
 #   api     the migrate step brings the empty database to the current schema; /health and /ready answer 200
 #   app     the server renders the sign-in page
-#   worker  the transcoder's health endpoint answers 200
+#   worker       the transcoder's health endpoint answers 200
+#   live-worker  the live worker's health endpoint answers 200 (it runs in the `live` profile)
 #
-#   scripts/ci-smoke-images.sh <service>...     (api, app, worker)
+#   scripts/ci-smoke-images.sh <service>...     (api, app, worker, live-worker)
 #
 # Compose starts what each service depends on (the app and the worker need the API), so those images must exist
 # too. Every check runs; the script fails if any did, after printing the services' logs.
@@ -16,7 +17,7 @@
 set -eu
 
 [ "$#" -gt 0 ] || {
-  echo "usage: $0 <service>... (api, app, worker)" >&2
+  echo "usage: $0 <service>... (api, app, worker, live-worker)" >&2
   exit 2
 }
 
@@ -27,9 +28,10 @@ root="$(git rev-parse --show-toplevel)"
 env_file="$(mktemp)"
 status=0
 
+# The `live` profile is on so the live services can be named; `up` still starts only the requested ones.
 compose() {
   docker compose --project-name "$project" --project-directory "$root" --env-file "$env_file" \
-    -f "$root/docker-compose.prod.yml" "$@"
+    -f "$root/docker-compose.prod.yml" --profile live "$@"
 }
 
 clean_up() {
@@ -59,6 +61,7 @@ BETTER_AUTH_SECRET=$(secret)
 JWT_SECRET=$(secret)
 PLAYBACK_SIGNING_SECRET=$(secret)
 TRANSCODER_SECRET=$(secret)
+LIVE_READ_SECRET=$(secret)
 VIDCASTX_TAG=${VIDCASTX_TAG:-system}
 EOF
 }
@@ -99,6 +102,11 @@ worker_healthy() {
     "fetch('http://127.0.0.1:4100/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
 }
 
+live_worker_healthy() {
+  compose exec -T live-worker node -e \
+    "fetch('http://127.0.0.1:4200/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+}
+
 smoke() {
   case "$1" in
     api)
@@ -108,8 +116,9 @@ smoke() {
       ;;
     app) check "app: the server renders the sign-in page" sign_in_rendered ;;
     worker) check "worker: the transcoder's /health answers 200" worker_healthy ;;
+    live-worker) check "live-worker: the live worker's /health answers 200" live_worker_healthy ;;
     *)
-      echo "::error::Unknown service $1 (expected api, app or worker)"
+      echo "::error::Unknown service $1 (expected api, app, worker or live-worker)"
       status=1
       ;;
   esac
