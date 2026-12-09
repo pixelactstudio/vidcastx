@@ -1,5 +1,5 @@
-import type { LiveStatus } from "./live";
-import { isLiveStatus } from "./live";
+import type { LiveLatency, LiveStatus } from "./live";
+import { isLiveLatency, isLiveStatus } from "./live";
 import { PLAYBACK_ID_PATTERN } from "./playback-api";
 
 /** One chapter: where it starts (seconds) and its title. */
@@ -43,6 +43,8 @@ export interface PlaybackMetadata {
   live: boolean;
   /** The live stream's status; null for videos. */
   liveStatus: LiveStatus | null;
+  /** The live session's latency while it plays (`low` tunes the player for LL-HLS); null for videos and while not live. */
+  liveLatency: LiveLatency | null;
   /** Seconds a viewer can seek back while the stream is live (DVR); 0 without DVR and for videos. */
   dvrWindowSeconds: number;
   /** When the live stream's last session ended (ISO time); null if never, or while a session is open. */
@@ -148,6 +150,7 @@ function readLive(
   PlaybackMetadata,
   | "live"
   | "liveStatus"
+  | "liveLatency"
   | "dvrWindowSeconds"
   | "lastSessionEndedAt"
   | "recordingPlaybackId"
@@ -158,6 +161,7 @@ function readLive(
     return {
       live: false,
       liveStatus: null,
+      liveLatency: null,
       dvrWindowSeconds: 0,
       lastSessionEndedAt: null,
       recordingPlaybackId: null,
@@ -172,6 +176,7 @@ function readLive(
   return {
     live: true,
     liveStatus: isLiveStatus(body.liveStatus) ? body.liveStatus : null,
+    liveLatency: isLiveLatency(body.liveLatency) ? body.liveLatency : null,
     dvrWindowSeconds: Math.max(0, dvrWindowSeconds),
     lastSessionEndedAt: optionalString(body, "lastSessionEndedAt"),
     recordingPlaybackId: recording,

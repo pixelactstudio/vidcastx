@@ -16,6 +16,7 @@ export const LiveStreamResponse = t.Composite([
     "visibility",
     "status",
     "mode",
+    "latency",
     "playbackId",
     "playbackPolicy",
     "reconnectWindowSeconds",
@@ -72,6 +73,7 @@ export const LiveSessionResponse = t.Pick(_liveSessionSelect, [
   "startedAt",
   "endedAt",
   "endReason",
+  "latency",
   "recordingVideoId",
 ]);
 
@@ -81,6 +83,10 @@ const Visibility = t.Union([t.Literal("private"), t.Literal("public")], {
   description: "`public` plays with the playback ID alone; `private` needs a signed playback token.",
 });
 const Mode = t.Union([t.Literal("standard"), t.Literal("passthrough")]);
+const Latency = t.Union([t.Literal("standard"), t.Literal("low")], {
+  description:
+    "`standard` (default): 2 s segments, viewers about 6–10 s behind. `low`: Low-Latency HLS, about 2–4 s behind. Applies from the next session.",
+});
 const ReconnectWindowSeconds = t.Integer({
   minimum: 0,
   maximum: 1800,
@@ -88,7 +94,7 @@ const ReconnectWindowSeconds = t.Integer({
 });
 const LiveCaptions = t.Boolean({
   description:
-    "Live captions: speech-to-text a few seconds behind live, as a WebVTT subtitles track. Billed by the speech-to-text provider per minute of stream, so off by default; refused (400) when no provider is configured. Applies from the next session.",
+    "Live captions: speech-to-text a few seconds behind live, as a WebVTT subtitles track. Billed by the speech-to-text provider per minute of stream, so off by default; refused (400) when no provider is configured, and with `latency: low` (captions trail live by more than low latency does). Applies from the next session.",
 });
 const LiveCaptionsLanguage = t.String({
   pattern: "^[a-z]{2}$",
@@ -115,6 +121,7 @@ export const CreateLiveStreamBody = t.Object({
   folderId: t.Optional(FolderId),
   visibility: t.Optional(Visibility),
   mode: t.Optional(Mode),
+  latency: t.Optional(Latency),
   reconnectWindowSeconds: t.Optional(ReconnectWindowSeconds),
   dvrWindowSeconds: t.Optional(DvrWindowSeconds),
   recordingEnabled: t.Optional(t.Boolean()),

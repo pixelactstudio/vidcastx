@@ -82,6 +82,7 @@ async function applyMove(
         visibility: liveStreams.visibility,
         createdBy: liveStreams.createdBy,
         recordingEnabled: liveStreams.recordingEnabled,
+        latency: liveStreams.latency,
       })
       .from(liveStreams)
       .where(and(eq(liveStreams.id, liveStreamId), orgId === undefined ? undefined : eq(liveStreams.orgId, orgId)))
@@ -99,7 +100,7 @@ async function applyMove(
     const resumedSession =
       current.status === "disconnected" && to === "connected" ? await resumeOpenSession(tx, liveStreamId) : null;
     if (effect === "open") {
-      // The recording setting applies from the session that opens next: each session keeps its own.
+      // Recording and latency apply from the session that opens next: each session keeps its own.
       // So does the ingest server: MediaMTX there records the session, next to the worker that saves it.
       const [opened] = await tx
         .insert(liveSessions)
@@ -107,6 +108,7 @@ async function applyMove(
           liveStreamId,
           orgId: current.orgId,
           recordingEnabled: current.recordingEnabled,
+          latency: current.latency,
           ingestServerId: ingestServerOf(current).id,
         })
         .returning();

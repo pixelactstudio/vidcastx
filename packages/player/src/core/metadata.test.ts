@@ -47,6 +47,7 @@ describe("parsePlaybackMetadata", () => {
       captions: [{ language: "en", label: "English", url: "https://api.example.com/captions/en.vtt?token=t" }],
       live: false,
       liveStatus: null,
+      liveLatency: null,
       dvrWindowSeconds: 0,
       lastSessionEndedAt: null,
       recordingPlaybackId: null,
@@ -78,6 +79,7 @@ describe("parsePlaybackMetadata", () => {
       captions: [],
       live: false,
       liveStatus: null,
+      liveLatency: null,
       dvrWindowSeconds: 0,
       lastSessionEndedAt: null,
       recordingPlaybackId: null,
@@ -127,6 +129,7 @@ const liveResponse = {
   captions: [],
   live: true,
   liveStatus: "active",
+  liveLatency: "standard",
   dvrWindowSeconds: 0,
   lastSessionEndedAt: null,
   recordingPlaybackId: null,
@@ -203,6 +206,12 @@ describe("parsePlaybackMetadata for live streams", () => {
     ).toBeNull();
   });
 
+  it("reads the session's latency, and drops one it does not know", () => {
+    expect(parsePlaybackMetadata({ ...liveResponse, liveLatency: "low" }).liveLatency).toBe("low");
+    expect(parsePlaybackMetadata({ ...liveResponse, liveLatency: "ultra" }).liveLatency).toBeNull();
+    expect(parsePlaybackMetadata({ ...liveResponse, liveLatency: undefined }).liveLatency).toBeNull();
+  });
+
   it("reads the WebRTC endpoint of a live stream, and never one for a video", () => {
     const whep = "https://api.example.com/api/v1/playback/pb_live1/whep?token=t";
     expect(parsePlaybackMetadata({ ...liveResponse, webrtcUrl: whep }).webrtcUrl).toBe(whep);
@@ -222,6 +231,7 @@ describe("parsePlaybackMetadata for live streams", () => {
       expect(parsePlaybackMetadata({ ...liveResponse, live })).toMatchObject({
         live: false,
         liveStatus: null,
+        liveLatency: null,
         dvrWindowSeconds: 0,
         lastSessionEndedAt: null,
         recordingPlaybackId: null,

@@ -10,6 +10,11 @@ describe("parseLivePath", () => {
       file: "lss_9_720p_00012.ts",
       kind: "ts",
     });
+    expect(parseLivePath("/live/ls_1/720p-0a1b2c3d4e5f_video1_seg12.mp4")).toEqual({
+      streamId: "ls_1",
+      file: "720p-0a1b2c3d4e5f_video1_seg12.mp4",
+      kind: "mp4",
+    });
     expect(parseLivePath("/live/ls_1/captions.m3u8")).toEqual({
       streamId: "ls_1",
       file: "captions.m3u8",
@@ -26,7 +31,7 @@ describe("parseLivePath", () => {
     expect(parseLivePath("/live/ls_1")).toBeNull();
     expect(parseLivePath("/live/ls_1/../secrets.m3u8")).toBeNull();
     expect(parseLivePath("/live/ls_1/sub/index.m3u8")).toBeNull();
-    expect(parseLivePath("/live/ls_1/index.mp4")).toBeNull();
+    expect(parseLivePath("/live/ls_1/index.mkv")).toBeNull();
     expect(parseLivePath("/live/ls_1/captions-chunk.wav")).toBeNull();
     expect(parseLivePath("/health")).toBeNull();
   });

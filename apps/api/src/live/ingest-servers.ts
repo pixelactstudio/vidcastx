@@ -38,6 +38,11 @@ export interface IngestServer {
    */
   rtsp: { host: string; port: number } | null;
   /**
+   * MediaMTX's Low-Latency HLS server (internal network, L9): the API reads `latency: low` sessions
+   * from it, and the live worker too (`hlsPort` in the job, on `rtsp.host`).
+   */
+  hls: { url: string; port: number };
+  /**
    * MediaMTX's WHEP address (internal network, no trailing slash), which the API's WHEP route
    * proxies to. Null: this server does not offer WebRTC playback.
    */
@@ -55,6 +60,7 @@ const ServerSchema = z
     internalHost: z.string().regex(/^[A-Za-z0-9.-]+$|^\[[0-9A-Fa-f:]+\]$/, "a host name or IP address"),
     rtspPort: z.number().int().min(1).max(65_535).default(8554),
     apiPort: z.number().int().min(1).max(65_535).default(9997),
+    hlsPort: z.number().int().min(1).max(65_535).default(8888),
     /** MediaMTX's WebRTC (WHEP) HTTP port; unset, the server offers no WebRTC playback. */
     webrtcPort: z.number().int().min(1).max(65_535).optional(),
     rtmpUrl: z.url({ protocol: /^rtmp$/ }),
@@ -69,6 +75,7 @@ const ServerSchema = z
     srt: trimSlash(server.srtUrl),
     apiUrl: `http://${server.internalHost}:${String(server.apiPort)}`,
     rtsp: { host: server.internalHost, port: server.rtspPort },
+    hls: { url: `http://${server.internalHost}:${String(server.hlsPort)}`, port: server.hlsPort },
     webrtcUrl: server.webrtcPort === undefined ? null : `http://${server.internalHost}:${String(server.webrtcPort)}`,
     down: server.down,
   }));
@@ -94,14 +101,25 @@ export const IngestServersSchema = z
       }),
   );
 
-/** The single server of an install without `LIVE_INGEST_SERVERS`. */
+/** `MEDIAMTX_HLS_URL`'s default: the `mediamtx` service's Low-Latency HLS server. */
+export const DEFAULT_MEDIAMTX_HLS_URL = "http://mediamtx:8888";
+
+/**
+ * The single server of an install without `LIVE_INGEST_SERVERS`. An HLS URL that does not parse
+ * (the environment is not validated when the API reference is exported) falls back to the default.
+ */
 export function defaultIngestServer(addresses: {
   apiUrl: string;
   rtmp: string;
   rtmps: string | null;
   srt: string;
+  /** `MEDIAMTX_HLS_URL`. */
+  hlsUrl: string | undefined;
   webrtcUrl: string | null;
 }): IngestServer {
+  const hlsUrl =
+    addresses.hlsUrl !== undefined && URL.canParse(addresses.hlsUrl) ? addresses.hlsUrl : DEFAULT_MEDIAMTX_HLS_URL;
+  const hls = new URL(hlsUrl);
   return {
     id: DEFAULT_INGEST_SERVER_ID,
     rtmp: trimSlash(addresses.rtmp),
@@ -109,6 +127,7 @@ export function defaultIngestServer(addresses: {
     srt: trimSlash(addresses.srt),
     apiUrl: trimSlash(addresses.apiUrl),
     rtsp: null,
+    hls: { url: trimSlash(hlsUrl), port: Number(hls.port || (hls.protocol === "https:" ? 443 : 80)) },
     webrtcUrl: addresses.webrtcUrl === null ? null : trimSlash(addresses.webrtcUrl),
     down: false,
   };

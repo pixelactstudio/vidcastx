@@ -11,8 +11,8 @@
 # Network (see the docs page "Live on several servers"):
 # - public: RTMP 1935/tcp, SRT 8890/udp (and RTMPS 1936/tcp with a certificate), for encoders
 # - public, with WebRTC playback: WebRTC media LIVE_WEBRTC_UDP_PORT/udp (8189), for viewers
-# - private network only, bound to LIVE_NODE_PRIVATE_IP: MediaMTX's control API 9997 and RTSP 8554
-#   (the API and the live workers), WebRTC's HTTP listener 8889 (the API's WHEP route, with
+# - private network only, bound to LIVE_NODE_PRIVATE_IP: MediaMTX's control API 9997, RTSP 8554 and
+#   Low-Latency HLS 8888 (the API and the live workers), WebRTC's HTTP listener 8889 (the API's WHEP route, with
 #   `webrtcPort: 8889` in this node's entry), the live worker's 4200 (the API proxies playback from it)
 # - this node calls out to the API (VIDCASTX_API_URL), to Redis (the queue and the stream registry) and to
 #   the bucket (S3_ENDPOINT: recordings are uploaded from here)
@@ -38,6 +38,8 @@ services:
       MTX_RTMPENCRYPTION: ${LIVE_RTMP_ENCRYPTION:-no}
       MTX_RTMPSERVERKEY: /certs/server.key
       MTX_RTMPSERVERCERT: /certs/server.crt
+      # Low-Latency HLS (L9): the API and the live workers read it as its CDN.
+      MTX_HLSCDNSECRET: ${LIVE_READ_SECRET:?set LIVE_READ_SECRET}
       # --- WebRTC playback (WHEP) ---
       # The WebRTC relay (mediamtx.yml) reads and publishes with the live read secret.
       LIVE_READ_SECRET: ${LIVE_READ_SECRET:?set LIVE_READ_SECRET}
@@ -56,6 +58,7 @@ services:
       - "${LIVE_SRT_PORT:-8890}:8890/udp"
       - "${LIVE_NODE_PRIVATE_IP:?set LIVE_NODE_PRIVATE_IP}:8554:8554"
       - "${LIVE_NODE_PRIVATE_IP}:9997:9997"
+      - "${LIVE_NODE_PRIVATE_IP}:8888:8888"
       - "${LIVE_NODE_PRIVATE_IP}:8889:8889" # WebRTC (WHEP), for the API
       - "${LIVE_WEBRTC_UDP_PORT:-8189}:${LIVE_WEBRTC_UDP_PORT:-8189}/udp" # WebRTC media, for viewers
     depends_on:

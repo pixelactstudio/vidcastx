@@ -1,5 +1,5 @@
 import type { ListCursor } from "@server/modules/v1/videos/list-cursor";
-import type { LiveStreamMode, LiveStreamStatus } from "@vidcastx/database/schema/live-stream-schema";
+import type { LiveStreamLatency, LiveStreamMode, LiveStreamStatus } from "@vidcastx/database/schema/live-stream-schema";
 import { aiCapabilities, aiConfig } from "@server/ai/config";
 import { closeOpenSession } from "@server/live/lifecycle";
 import { placeNewStream } from "@server/live/placement";
@@ -24,6 +24,7 @@ export interface LiveStreamSettings {
   folderId: string | null;
   visibility: "private" | "public";
   mode: LiveStreamMode;
+  latency: LiveStreamLatency;
   reconnectWindowSeconds: number;
   dvrWindowSeconds: number;
   recordingEnabled: boolean;
@@ -51,6 +52,14 @@ const LIVE_CAPTIONS_UNAVAILABLE =
 /** Live captions bill per minute of stream: they can only be turned on with speech-to-text configured. */
 function liveCaptionsAvailable(): boolean {
   return aiCapabilities(aiConfig()).transcription;
+}
+
+const LOW_LATENCY_CAPTIONS =
+  "Live captions need standard latency: they are transcribed a few seconds behind live, from segments a low-latency session does not write";
+
+/** Live captions and low latency exclude each other, in the settings the stream ends up with. */
+function lowLatencyCaptions(settings: { latency?: LiveStreamLatency; liveCaptions?: boolean }): boolean {
+  return settings.latency === "low" && settings.liveCaptions === true;
 }
 
 async function folderBelongsToOrg(folderId: string, orgId: string): Promise<boolean> {
@@ -85,6 +94,7 @@ export const LiveStreamService = {
     if (data.liveCaptions && !liveCaptionsAvailable()) {
       return { ok: false as const, code: 400 as const, error: LIVE_CAPTIONS_UNAVAILABLE };
     }
+    if (lowLatencyCaptions(data)) return { ok: false as const, code: 400 as const, error: LOW_LATENCY_CAPTIONS };
     const dvrError = dvrWindowError(data.dvrWindowSeconds);
     if (dvrError) return { ok: false as const, code: 400 as const, error: dvrError };
     if (data.folderId && !(await folderBelongsToOrg(data.folderId, orgId))) {
@@ -113,6 +123,7 @@ export const LiveStreamService = {
           folderId: data.folderId ?? null,
           visibility: data.visibility ?? "private",
           mode: data.mode ?? "standard",
+          latency: data.latency ?? "standard",
           reconnectWindowSeconds: data.reconnectWindowSeconds ?? 60,
           dvrWindowSeconds: data.dvrWindowSeconds ?? 0,
           recordingEnabled: data.recordingEnabled ?? true,
@@ -188,6 +199,7 @@ export const LiveStreamService = {
   /** Change a stream's settings. Mode, DVR, recording and live caption changes apply from the next session. */
   async update(stream: LiveStream, patch: Partial<LiveStreamSettings>) {
     if (patch.liveCaptions && !liveCaptionsAvailable()) return { ok: false as const, error: LIVE_CAPTIONS_UNAVAILABLE };
+    if (lowLatencyCaptions({ ...stream, ...patch })) return { ok: false as const, error: LOW_LATENCY_CAPTIONS };
     const dvrError = dvrWindowError(patch.dvrWindowSeconds);
     if (dvrError) return { ok: false as const, error: dvrError };
     if (patch.folderId && !(await folderBelongsToOrg(patch.folderId, stream.orgId))) {
