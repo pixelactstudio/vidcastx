@@ -6,6 +6,7 @@ import { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream
 
 import type { LiveStreamEventType } from "./events";
 import { emitLiveSessionEnded, emitLiveStreamEvent } from "./events";
+import { signalLiveEndedBestEffort } from "./signals";
 import { canTransition, sessionEffect } from "./transitions";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -92,6 +93,8 @@ export async function moveLiveStream(
 
   // The session's end first, then the status it left the stream in (as on delete: ended, then deleted).
   if (result.endedSession) {
+    // The live worker stops producing output for a closed session (L3).
+    await signalLiveEndedBestEffort(result.endedSession.id);
     const stream = await db.query.liveStreams.findFirst({ where: eq(liveStreams.id, liveStreamId) });
     if (stream) await emitLiveSessionEnded(result.endedSession, stream);
   }

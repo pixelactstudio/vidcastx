@@ -90,6 +90,32 @@ services:
     networks:
       - vidcastx_net
 
+  # -----------------------------------------------------------------
+  # 6. LIVE INGEST (MediaMTX) - only with `--profile live`
+  # The API runs on the host in development, so MediaMTX calls it through
+  # host.docker.internal. RTSP and the control API are published on
+  # 127.0.0.1 only, for the live worker and the API running on the host
+  # (MEDIAMTX_API_URL=http://localhost:9997, MEDIAMTX_HOST=localhost).
+  # -----------------------------------------------------------------
+  mediamtx:
+    image: bluenviron/mediamtx:1.21.4-ffmpeg@sha256:1fa0abbefb6f181bf0da075c65a75505ee43bb9996e4a4b5fd30a4ab7dea01e6
+    container_name: vidcastx_mediamtx
+    profiles: ["live"]
+    environment:
+      VIDCASTX_API_URL: http://host.docker.internal:4001
+      MTX_AUTHHTTPADDRESS: http://host.docker.internal:4001/api/internal/live/auth
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./mediamtx.yml:/mediamtx.yml:ro
+    ports:
+      - "1935:1935" # RTMP
+      - "8890:8890/udp" # SRT
+      - "127.0.0.1:8554:8554" # RTSP, for the live worker
+      - "127.0.0.1:9997:9997" # control API, for the API
+    networks:
+      - vidcastx_net
+
 networks:
   vidcastx_net:
     driver: bridge
