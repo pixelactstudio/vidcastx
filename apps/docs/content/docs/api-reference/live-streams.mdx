@@ -300,6 +300,47 @@ curl -X DELETE "$VIDCASTX_URL/api/v1/live-streams/ls_abc123" \
   -H "Authorization: Bearer $VIDCASTX_API_KEY"
 ```
 
+## Get a live stream's health
+
+`GET` `/api/v1/live-streams/{id}/health`
+
+What the encoder sends while the stream is live: resolution, frame rate, video bitrate and keyframe interval, measured from a few seconds of its video every 10 seconds or so while someone asks. `health` is null when the stream is not live and for the first seconds of a session.
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Path parameters
+
+| Name | Type     | Required | Description    |
+| ---- | -------- | -------- | -------------- |
+| `id` | `string` | yes      | pattern `^ls_` |
+
+### Response 200
+
+| Field                            | Type                                                                | Description                                                                |
+| -------------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `status`                         | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |                                                                            |
+| `health`                         | `object \| null`                                                    | What the encoder sends, measured from a few seconds of its video.          |
+| `health.measuredAt`              | `string (date-time)`                                                | When the sample was taken.                                                 |
+| `health.sampleSeconds`           | `number`                                                            | Seconds of the stream the sample read.                                     |
+| `health.width`                   | `integer \| null`                                                   |                                                                            |
+| `health.height`                  | `integer \| null`                                                   |                                                                            |
+| `health.frameRate`               | `number \| null`                                                    | Frames per second.                                                         |
+| `health.videoBitrateKbps`        | `number \| null`                                                    | The video's bitrate in kbit/s.                                             |
+| `health.keyframeIntervalSeconds` | `number \| null`                                                    | Average seconds between keyframes; null with fewer than two in the sample. |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `404` Not found
+
+### Example
+
+```bash
+curl "$VIDCASTX_URL/api/v1/live-streams/ls_abc123/health" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
 ## Create a playback token
 
 `POST` `/api/v1/live-streams/{id}/playback-token`
