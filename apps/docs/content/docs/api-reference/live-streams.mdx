@@ -1014,7 +1014,7 @@ curl "$VIDCASTX_URL/api/v1/live-streams/ls_abc123/sessions" \
 
 `POST` `/api/v1/whip/{liveStreamId}`
 
-Publish to a `standard` live stream over WebRTC (WHIP, RFC 9725), from a browser or any WHIP client, with a publish token from `POST /api/v1/live-streams/{id}/publish-token` as `Authorization: Bearer` (never the stream key). Post an SDP offer (`Content-Type: application/sdp`) with its ICE candidates gathered; get the SDP answer and, in `Location`, the session URL to `DELETE` to stop. Trickle ICE (`PATCH`) is not supported. The media flows over UDP straight to the stream's own live server; the session starts like an encoder's, so recording, simulcast and DVR apply.
+Publish to a `standard` live stream over WebRTC (WHIP, RFC 9725), from a browser or any WHIP client, with a publish token from `POST /api/v1/live-streams/{id}/publish-token` as `Authorization: Bearer` (never the stream key). Post an SDP offer (`Content-Type: application/sdp`) with its ICE candidates gathered; get the SDP answer and, in `Location`, the session URL to `DELETE` to stop. Trickle ICE (`PATCH`) is not supported. The media flows over UDP straight to the stream's own live server; the session starts like an encoder's, so recording, simulcast, DVR and live captions apply.
 
 **Authentication.** None. Videos with a `signed` playback policy need a `token` query parameter (see [Create a playback token](/docs/api-reference/videos#create-a-playback-token)).
 
