@@ -1,5 +1,5 @@
 import { env } from "../env";
-import { defaultIngestServer } from "./ingest-servers";
+import { DEFAULT_MEDIAMTX_HLS_URL, defaultIngestServer } from "./ingest-servers";
 import { parseEncryptionKey } from "./simulcast-crypto";
 
 /**
@@ -9,6 +9,7 @@ import { parseEncryptionKey } from "./simulcast-crypto";
 const apiHost = URL.canParse(env.API_PUBLIC_URL) ? new URL(env.API_PUBLIC_URL).hostname : "localhost";
 /** MediaMTX's control API, guarded the same way (its default only applies when validation runs). */
 const mediaMtxApiUrl = URL.canParse(env.MEDIAMTX_API_URL) ? env.MEDIAMTX_API_URL : "http://mediamtx:9997";
+const mediaMtxHlsUrl = URL.canParse(env.MEDIAMTX_HLS_URL) ? env.MEDIAMTX_HLS_URL : DEFAULT_MEDIAMTX_HLS_URL;
 
 /**
  * Runtime live-streaming settings. Mutable so tests can turn live on and
@@ -33,7 +34,7 @@ export const liveSettings = {
       rtmp: env.LIVE_RTMP_URL ?? `rtmp://${apiHost}:1935`,
       rtmps: env.LIVE_RTMPS_URL ?? null,
       srt: env.LIVE_SRT_URL ?? `srt://${apiHost}:8890`,
-      hlsUrl: env.MEDIAMTX_HLS_URL,
+      hlsUrl: mediaMtxHlsUrl,
     }),
   ],
   /** Encrypts simulcast targets' stream keys at rest (`SIMULCAST_ENCRYPTION_KEY`); null: simulcast is unavailable. */

@@ -108,6 +108,28 @@ describe("LIVE_INGEST_SERVERS", () => {
   });
 });
 
+describe("defaultIngestServer", () => {
+  it("falls back to the mediamtx service's HLS server when MEDIAMTX_HLS_URL is missing or does not parse", () => {
+    const addresses = {
+      apiUrl: "http://mediamtx:9997",
+      rtmp: "rtmp://live.example.com:1935",
+      rtmps: null,
+      srt: "srt://live.example.com:8890",
+    };
+    // The API reference export runs without validating the environment: the variable may be unset.
+    for (const hlsUrl of [undefined, "", "not a url"]) {
+      expect(defaultIngestServer({ ...addresses, hlsUrl }).hls, String(hlsUrl)).toEqual({
+        url: "http://mediamtx:8888",
+        port: 8888,
+      });
+    }
+    expect(defaultIngestServer({ ...addresses, hlsUrl: "http://hls.internal:18888" }).hls).toEqual({
+      url: "http://hls.internal:18888",
+      port: 18_888,
+    });
+  });
+});
+
 describe("chooseIngestServer", () => {
   it("picks the server with the fewest streams", () => {
     expect(

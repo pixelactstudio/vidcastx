@@ -93,16 +93,24 @@ export const IngestServersSchema = z
       }),
   );
 
-/** The single server of an install without `LIVE_INGEST_SERVERS`. */
+/** `MEDIAMTX_HLS_URL`'s default: the `mediamtx` service's Low-Latency HLS server. */
+export const DEFAULT_MEDIAMTX_HLS_URL = "http://mediamtx:8888";
+
+/**
+ * The single server of an install without `LIVE_INGEST_SERVERS`. An HLS URL that does not parse
+ * (the environment is not validated when the API reference is exported) falls back to the default.
+ */
 export function defaultIngestServer(addresses: {
   apiUrl: string;
   rtmp: string;
   rtmps: string | null;
   srt: string;
   /** `MEDIAMTX_HLS_URL`. */
-  hlsUrl: string;
+  hlsUrl: string | undefined;
 }): IngestServer {
-  const hls = new URL(addresses.hlsUrl);
+  const hlsUrl =
+    addresses.hlsUrl !== undefined && URL.canParse(addresses.hlsUrl) ? addresses.hlsUrl : DEFAULT_MEDIAMTX_HLS_URL;
+  const hls = new URL(hlsUrl);
   return {
     id: DEFAULT_INGEST_SERVER_ID,
     rtmp: trimSlash(addresses.rtmp),
@@ -110,7 +118,7 @@ export function defaultIngestServer(addresses: {
     srt: trimSlash(addresses.srt),
     apiUrl: trimSlash(addresses.apiUrl),
     rtsp: null,
-    hls: { url: trimSlash(addresses.hlsUrl), port: Number(hls.port || (hls.protocol === "https:" ? 443 : 80)) },
+    hls: { url: trimSlash(hlsUrl), port: Number(hls.port || (hls.protocol === "https:" ? 443 : 80)) },
     down: false,
   };
 }
