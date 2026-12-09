@@ -15,7 +15,7 @@ player ──► CDN   /api/v1/playback/pb_…/segments/public/<version>/0_segme
            CDN ──► API (on a cache miss) ──► storage
 ```
 
-- Playlists and metadata still come from the API (`API_PUBLIC_URL`). Only segment URLs, and the sprite sheets of the [storyboard](/docs/concepts/playback) (version `sb-…`), point at `PLAYBACK_CDN_URL`.
+- Playlists and metadata still come from the API (`API_PUBLIC_URL`). Only segment URLs, and the sprite sheets of the [storyboard](/docs/concepts/playback) (version `sb-…`), point at `PLAYBACK_CDN_URL`. [Live streams](/docs/concepts/live-streams#playback) use the same URLs, with the session ID as the version; the origin streams those segments from the live worker.
 - The CDN forwards `/api/v1/playback/*` to the API **unchanged**: same path, same query. `PLAYBACK_CDN_URL` is therefore a scheme and host only, such as `https://cdn.example.com`.
 - `<version>` changes when the video is transcoded again, so a cached segment never outlives the file it came from. The origin answers `404` for any other version.
 - The origin streams the file from storage. It supports `Range` and `HEAD`, and serves only plain segment files (`.ts`, `.m4s`, `.mp4`, `.aac`, `.m4a`) of the video's own folder, and storyboard sheets (`.jpg`, `.png`, `.webp`) of its storyboard folder.

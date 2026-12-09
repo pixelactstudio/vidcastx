@@ -16,7 +16,7 @@ export class AiStagesFailedError extends Error {
 }
 
 async function processJob(job: Job<VideoAiJobData>): Promise<string> {
-  const outcome = await processVideoAi(job.data.videoId);
+  const outcome = await processVideoAi(job.data.videoId, { scope: job.data.scope ?? "all" });
   if (outcome.status === "failed") throw new AiStagesFailedError(job.data.videoId, outcome.failedStages);
   return outcome.status;
 }

@@ -6,6 +6,7 @@ import { db } from "@vidcastx/database/client";
 import { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream-schema";
 
 import type { LiveStreamEventType } from "./events";
+import { invalidatePlayable } from "../modules/v1/playback/cache";
 import { emitLiveSessionEnded, emitLiveStreamEvent } from "./events";
 import { signalLiveEndedBestEffort } from "./signals";
 import { SimulcastService } from "./simulcast";
@@ -24,7 +25,13 @@ const STATUS_EVENTS: Record<LiveStreamStatus, LiveStreamEventType> = {
 };
 
 export type MoveResult =
-  | { ok: true; previous: LiveStreamStatus; openedSession: LiveSession | null; endedSession: LiveSession | null }
+  | {
+      ok: true;
+      previous: LiveStreamStatus;
+      playbackId: string;
+      openedSession: LiveSession | null;
+      endedSession: LiveSession | null;
+    }
   | { ok: false; reason: "not_found" }
   | { ok: false; reason: "invalid_transition"; current: LiveStreamStatus };
 
@@ -51,7 +58,7 @@ async function applyMove(
   return db.transaction(async (tx) => {
     // Lock the row: concurrent ingest events and API calls apply one at a time, in order.
     const [current] = await tx
-      .select({ status: liveStreams.status, orgId: liveStreams.orgId })
+      .select({ status: liveStreams.status, orgId: liveStreams.orgId, playbackId: liveStreams.playbackId })
       .from(liveStreams)
       .where(and(eq(liveStreams.id, liveStreamId), orgId === undefined ? undefined : eq(liveStreams.orgId, orgId)))
       .for("update");
@@ -71,7 +78,7 @@ async function applyMove(
     } else if (effect === "close") {
       endedSession = await closeOpenSession(tx, liveStreamId, endReason);
     }
-    return { ok: true as const, previous: current.status, openedSession, endedSession };
+    return { ok: true as const, previous: current.status, playbackId: current.playbackId, openedSession, endedSession };
   });
 }
 
@@ -92,6 +99,9 @@ export async function moveLiveStream(
 ): Promise<MoveResult> {
   const result = await applyMove(liveStreamId, to, options.endReason ?? "disconnected", options.orgId);
   if (!result.ok) return result;
+
+  // Viewers see the new status (and the playback URL appear or go) at once, not after the cache expires.
+  await invalidatePlayable(result.playbackId);
 
   // The session's end first, then the status it left the stream in (as on delete: ended, then deleted).
   if (result.endedSession) {

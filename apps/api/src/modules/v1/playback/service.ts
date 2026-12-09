@@ -1,6 +1,7 @@
 import type { AssetType, PlaybackPolicy } from "@vidcastx/database/schema/video-schema";
 import type { ObjectInfo, ObjectStreamResult } from "@vidcastx/storage";
 import { objectStorage } from "@server/lib/object-storage";
+import { liveSettings } from "@server/live/settings";
 
 import { and, asc, eq, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -8,9 +9,11 @@ import { videos } from "@vidcastx/database/schema/video-schema";
 import { redis } from "@vidcastx/redis";
 
 import type { PlaybackGrant, SegmentCredentials } from "./delivery";
+import type { LivePlayable } from "./live";
 import type { SegmentAccess } from "./urls";
-import { cachedPlayable, cachedPlaylist } from "./cache";
-import { cdnFileUrl, checkFileCredentials, deliversThroughCdn } from "./delivery";
+import { cachedLivePlayable, cachedPlayable, cachedPlaylist, peekLivePlayable } from "./cache";
+import { cdnFileUrl, checkFileCredentials, deliversThroughCdn, IMMUTABLE, signedCacheControl } from "./delivery";
+import { isPlaying, loadLivePlayable } from "./live";
 import {
   addSubtitleRenditions,
   isRenditionPlaylistName,
@@ -20,7 +23,7 @@ import {
   subtitleMediaPlaylist,
 } from "./playlist";
 import { rewriteStoryboardSheets, storyboardSheetUris } from "./storyboard";
-import { playbackTokenExpiry } from "./token";
+import { playbackTokenExpiry, signPlaybackToken } from "./token";
 import {
   captionsUrl,
   masterPlaylistUrl,
@@ -65,7 +68,9 @@ const STORYBOARD_VERSION_PREFIX = "sb-";
 /** A viewer is counted once per video within this window. */
 export const VIEW_DEDUPE_WINDOW_SECONDS = 30 * 60;
 
-export interface Playable {
+/** A ready video, as playback sees it. */
+export interface VideoPlayable {
+  kind: "video";
   playbackId: string;
   policy: PlaybackPolicy;
   storageKeys: Map<AssetType, string>;
@@ -90,6 +95,9 @@ interface PlayableCaption {
   label: string;
   storageKey: string;
 }
+
+/** What a playback ID names: a ready video or a live stream (with live streaming on). */
+export type Playable = VideoPlayable | LivePlayable;
 
 /** One chapter marker on the watch page. Filled in by the AI phase. */
 export interface PlaybackChapter {
@@ -122,6 +130,16 @@ export interface PlaybackMetadata {
   createdAt: Date;
   chapters: PlaybackChapter[];
   captions: PlaybackCaption[];
+  /** True for a live stream. */
+  live: boolean;
+  /** The live stream's status; null for a video. */
+  liveStatus: LivePlayable["status"] | null;
+  /** ISO time the stream's most recent session ended; null if never, while a session is open, or for a video. */
+  lastSessionEndedAt: string | null;
+  /** The playback ID of the most recent ended session's recording once it is ready; else null. */
+  recordingPlaybackId: string | null;
+  /** A playback token for a `signed` recording, minted only for a viewer holding a valid stream token; else null. */
+  recordingToken: string | null;
 }
 
 export type PlaybackAccess =
@@ -150,11 +168,8 @@ export type SegmentAccessResult =
   | { ok: true; segment: ServableSegment }
   | { ok: false; code: 401 | 403 | 404; error: string };
 
-/** A year: segments never change under their URL (the URL carries the playlist version). */
-const IMMUTABLE = "public, max-age=31536000, immutable";
-
 /** A ready, non-trashed video for this playback ID, with its asset keys, from the database. */
-async function loadPlayable(playbackId: string): Promise<Playable | null> {
+async function loadPlayable(playbackId: string): Promise<VideoPlayable | null> {
   const video = await db.query.videos.findFirst({
     columns: {
       playbackId: true,
@@ -184,6 +199,7 @@ async function loadPlayable(playbackId: string): Promise<Playable | null> {
   const playlist = video.assets.find((a) => a.type === "hls_playlist");
   const storyboard = video.assets.find((a) => a.type === "storyboard");
   return {
+    kind: "video",
     playbackId: video.playbackId,
     policy: video.playbackPolicy,
     storageKeys: new Map(video.assets.map((a) => [a.type, a.storageKey])),
@@ -201,13 +217,23 @@ async function loadPlayable(playbackId: string): Promise<Playable | null> {
   };
 }
 
-/** `loadPlayable`, cached in Redis for a short while (see `cache.ts`). */
-function findPlayable(playbackId: string): Promise<Playable | null> {
-  return cachedPlayable(playbackId, loadPlayable);
+/**
+ * The video or live stream behind `playbackId`, cached in Redis (see
+ * `cache.ts`). Live streams only resolve while live streaming is on; a cached
+ * live lookup is checked first so a live viewer never queries the videos.
+ */
+async function findPlayable(playbackId: string): Promise<Playable | null> {
+  if (liveSettings.enabled) {
+    const live = await peekLivePlayable(playbackId);
+    if (live) return live;
+  }
+  const video = await cachedPlayable(playbackId, loadPlayable);
+  if (video || !liveSettings.enabled) return video;
+  return cachedLivePlayable(playbackId, loadLivePlayable);
 }
 
 /** A playlist file of `playable`, cached by key and playlist version. */
-function readPlaylist(playable: Playable, key: string): Promise<string | null> {
+function readPlaylist(playable: VideoPlayable, key: string): Promise<string | null> {
   const version = playable.playlistVersion;
   if (version === null) return objectStorage().readText(key);
   return cachedPlaylist(key, version, (k) => objectStorage().readText(k));
@@ -228,7 +254,7 @@ interface OriginFolder {
 }
 
 /** The folder a CDN URL `version` names for `playable`: its HLS files, or its storyboard sheets. */
-function originFolder(playable: Playable, version: string): OriginFolder | null {
+function originFolder(playable: VideoPlayable, version: string): OriginFolder | null {
   if (version.startsWith(STORYBOARD_VERSION_PREFIX)) {
     const key = playable.storageKeys.get("storyboard");
     const current = playable.storyboardVersion;
@@ -251,7 +277,7 @@ function fileType(file: string, types: Record<string, string>): string | undefin
  * is one the origin serves (see `cdnFileUrl`), else a presigned storage URL.
  */
 async function deliveredUrl(
-  playable: Playable,
+  playable: VideoPlayable,
   grant: PlaybackGrant | undefined,
   file: { uri: string; key: string; version: string | null; types: Record<string, string> },
 ): Promise<string> {
@@ -260,20 +286,60 @@ async function deliveredUrl(
   return stable ?? (await objectStorage().signedGetUrl(file.key, SEGMENT_URL_TTL_SECONDS));
 }
 
-/** Browser cache rules of a signed file: private, and never past the token's expiry. */
-function signedCacheControl(expiresAt: Date, now = new Date()): string {
-  const seconds = Math.max(0, Math.floor((expiresAt.getTime() - now.getTime()) / 1000));
-  return `private, max-age=${String(seconds)}`;
-}
-
 function isSegmentAccess(value: string): value is SegmentAccess {
   return value === "public" || value === "signed";
 }
 
+/**
+ * A token for the stream's `signed` recording, so a viewer of a signed stream can switch to it
+ * without asking the owner's server again. Only for a viewer the stream's own token admitted, and
+ * never valid longer than that token: the recording is no more open than the stream was.
+ */
+async function recordingToken(
+  live: LivePlayable,
+  grant: PlaybackGrant | undefined,
+  now: Date = new Date(),
+): Promise<string | null> {
+  if (live.recordingPlaybackId === null || live.recordingPolicy !== "signed" || !grant) return null;
+  const ttlSeconds = Math.floor((grant.expiresAt.getTime() - now.getTime()) / 1000);
+  if (ttlSeconds <= 0) return null;
+  const minted = await signPlaybackToken(live.recordingPlaybackId, ttlSeconds, now);
+  return minted.token;
+}
+
+/** Live metadata: playable while the stream is `active` or reconnecting; no duration, chapters or captions. */
+async function liveMetadata(live: LivePlayable, grant: PlaybackGrant | undefined): Promise<PlaybackMetadata> {
+  const token = grant?.token;
+  return {
+    playbackId: live.playbackId,
+    title: live.title,
+    description: null,
+    status: "ready",
+    duration: null,
+    resolution: null,
+    aspectRatio: null,
+    posterUrl: null,
+    previewUrl: null,
+    playbackUrl: isPlaying(live) ? masterPlaylistUrl(live.playbackId, token) : null,
+    storyboardUrl: null,
+    createdAt: live.createdAt,
+    chapters: [],
+    captions: [],
+    live: true,
+    liveStatus: live.status,
+    lastSessionEndedAt: live.lastSessionEndedAt?.toISOString() ?? null,
+    recordingPlaybackId: live.recordingPlaybackId,
+    recordingToken: await recordingToken(live, grant),
+  };
+}
+
 export const PlaybackService = {
+  /** The video or live stream behind `playbackId` (cached), with no access check. */
+  lookup: findPlayable,
+
   /**
    * Decide whether a request may play `playbackId`: 404 unless the video is
-   * ready and not trashed; `signed` videos also need a valid `token`.
+   * ready and not trashed (or a live stream, with live on); `signed` ones also need a valid `token`.
    */
   async authorize(playbackId: string, token: string | undefined): Promise<PlaybackAccess> {
     const playable = await findPlayable(playbackId);
@@ -286,8 +352,10 @@ export const PlaybackService = {
     return { ok: true, playable, token, grant: { token, expiresAt } };
   },
 
-  /** The public watch/embed metadata; every URL carries `token` for a `signed` video. */
-  metadata(playable: Playable, token: string | undefined): PlaybackMetadata {
+  /** The public watch/embed metadata; every URL carries the token of `grant` for a `signed` video or stream. */
+  async metadata(playable: Playable, grant: PlaybackGrant | undefined): Promise<PlaybackMetadata> {
+    if (playable.kind === "live") return liveMetadata(playable, grant);
+    const token = grant?.token;
     const { playbackId, storageKeys } = playable;
     return {
       playbackId,
@@ -308,11 +376,16 @@ export const PlaybackService = {
         label,
         url: captionsUrl(playbackId, language, token),
       })),
+      live: false,
+      liveStatus: null,
+      lastSessionEndedAt: null,
+      recordingPlaybackId: null,
+      recordingToken: null,
     };
   },
 
   /** The master playlist with each variant pointing back at this API (token carried along). */
-  async masterPlaylist(playable: Playable, token: string | undefined): Promise<string | null> {
+  async masterPlaylist(playable: VideoPlayable, token: string | undefined): Promise<string | null> {
     const masterKey = playable.storageKeys.get("hls_playlist");
     if (!masterKey) return null;
     const master = await readPlaylist(playable, masterKey);
@@ -338,6 +411,7 @@ export const PlaybackService = {
    * caption tracks by language (`en.vtt` or, for HLS, `en.m3u8`), else null.
    */
   async captionsFileUrl(playable: Playable, file: string, extension: "vtt" | "m3u8"): Promise<string | null> {
+    if (playable.kind === "live") return null;
     const track = playable.captions.find(({ language }) => file === `${language}.${extension}`);
     if (!track) return null;
     return objectStorage().signedGetUrl(track.storageKey, extension === "m3u8" ? SEGMENT_URL_TTL_SECONDS : undefined);
@@ -345,6 +419,7 @@ export const PlaybackService = {
 
   /** The HLS subtitle media playlist for the caption track named by `file` (`en.m3u8`). */
   async subtitlePlaylist(playable: Playable, file: string): Promise<string | null> {
+    if (playable.kind === "live") return null;
     const url = await PlaybackService.captionsFileUrl(playable, file, "m3u8");
     return url ? subtitleMediaPlaylist(url, playable.duration ?? 0) : null;
   },
@@ -361,7 +436,7 @@ export const PlaybackService = {
    * A variant playlist. Segments point at the CDN in CDN mode (see `cdnFileUrl`), else
    * they are presigned for `SEGMENT_URL_TTL_SECONDS`. `grant` is the verified token of a signed video.
    */
-  async renditionPlaylist(playable: Playable, name: string, grant?: PlaybackGrant): Promise<string | null> {
+  async renditionPlaylist(playable: VideoPlayable, name: string, grant?: PlaybackGrant): Promise<string | null> {
     const masterKey = playable.storageKeys.get("hls_playlist");
     if (!masterKey || !isRenditionPlaylistName(name)) return null;
     const dir = directoryOf(masterKey);
@@ -392,7 +467,9 @@ export const PlaybackService = {
     const check = await checkFileCredentials(request.playbackId, request.access, request.credentials);
     if (!check.ok) return check;
 
-    const playable = await findPlayable(request.playbackId);
+    const found = await findPlayable(request.playbackId);
+    // Live segments have their own route handling (`LivePlayback.segment`).
+    const playable = found?.kind === "video" ? found : null;
     const folder = playable ? originFolder(playable, request.version) : null;
     const contentType = folder ? fileType(request.file, folder.types) : undefined;
     if (!playable || !folder || !contentType) return notFound;
@@ -426,6 +503,7 @@ export const PlaybackService = {
    * anything else is left as written.
    */
   async storyboard(playable: Playable, grant?: PlaybackGrant): Promise<string | null> {
+    if (playable.kind === "live") return null;
     const key = playable.storageKeys.get("storyboard");
     if (!key) return null;
     const vtt = await objectStorage().readText(key);
@@ -447,6 +525,7 @@ export const PlaybackService = {
 
   /** Presigned URL of a still/preview asset, or null when the video has none. */
   async assetUrl(playable: Playable, type: "thumbnail" | "preview_gif"): Promise<string | null> {
+    if (playable.kind === "live") return null;
     const key = playable.storageKeys.get(type);
     return key ? objectStorage().signedGetUrl(key) : null;
   },
@@ -455,8 +534,10 @@ export const PlaybackService = {
    * Count one view unless `viewerId` already counted for this video in the
    * last 30 minutes. `SET NX EX` makes the claim atomic, so concurrent
    * requests of one viewer count once. Returns whether it was counted.
+   * Live streams have no view counts (per-viewer live analytics are out of scope).
    */
   async recordView(playable: Playable, viewerId: string): Promise<boolean> {
+    if (playable.kind === "live") return false;
     const key = viewKey(playable.playbackId, viewerId);
     const claimed = await redis.set(key, "1", "EX", VIEW_DEDUPE_WINDOW_SECONDS, "NX");
     if (claimed === null) return false;

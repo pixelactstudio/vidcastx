@@ -64,9 +64,11 @@ export function trashQueryOptions(orgId: string, page: number, limit: number) {
   });
 }
 
-export function captionsQueryOptions(orgId: string, videoId: string) {
+/** `poll` refreshes the list while translations are running, so each new track shows up. */
+export function captionsQueryOptions(orgId: string, videoId: string, poll = false) {
   return queryOptions({
     queryKey: [...queryKeys.videos(orgId), videoId, "captions"] as const,
     queryFn: async () => unwrap(await api.api.v1.videos({ id: videoId }).captions.get()),
+    refetchInterval: poll ? AI_POLL_INTERVAL_MS : false,
   });
 }

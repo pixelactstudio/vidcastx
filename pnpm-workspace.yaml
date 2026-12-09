@@ -64,6 +64,9 @@ overrides:
   "@opentelemetry/propagator-jaeger@<2.9.0": ^2.9.0
   "@opentelemetry/sdk-node@<0.217.0": ^0.217.0
   "@types/minimatch": 5.1.2
+  # Elysia 1.4.x is built for the exact-mirror 0.2 line. 1.x reads a different compiler option, so
+  # unions (every t.Nullable) go unstripped and undeclared fields leak into responses.
+  exact-mirror: ~0.2.7
   esbuild@<=0.24.2: 0.25.0
   esbuild@>=0.27.3 <0.28.1: ^0.28.1
   fast-xml-parser@<5.7.0: ^5.12.0
