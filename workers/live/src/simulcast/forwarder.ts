@@ -101,10 +101,10 @@ export class SimulcastForwarder {
         error === undefined ? undefined : this.redact(error),
       );
       this.reported = status;
-      if (result === "conflict") console.warn("%s the API refused \"%s\": the session has ended", this.tag, status);
+      if (result === "conflict") console.warn('%s the API refused "%s": the session has ended', this.tag, status);
     } catch (error_) {
       // A status report is information, not control: forwarding carries on without it.
-      console.error("%s could not report \"%s\"", this.tag, status, error_);
+      console.error('%s could not report "%s"', this.tag, status, error_);
     }
   }
 
