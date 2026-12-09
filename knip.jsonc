@@ -16,9 +16,12 @@
       "entry": ["scripts/playback-load.ts"],
     },
     "apps/system": {
-      // The fakes: a container runs them with plain Node (compose/system.yml).
-      // The playback load job, run by .github/workflows/playback-load.yml.
+      // The fakes: a container runs them with plain Node (compose/system.yml); the playback load job, run by
+      // .github/workflows/playback-load.yml.
       "entry": ["src/fakes/fake-services.ts", "src/load.ts"],
+      // The k6 scenarios run in k6's own JavaScript runtime (a container, src/nightly-load.ts), not in Node: their
+      // imports are k6 modules, which knip cannot resolve.
+      "ignore": ["load/**"],
     },
     "packages/auth": {
       // Read by `pnpm --filter @vidcastx/auth generate` (`@better-auth/cli --config script/auth-cli.ts`).

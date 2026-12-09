@@ -6,7 +6,7 @@
  *   node src/run.ts stack-up        # build and start the API/browser stack, and leave it running
  *   node src/run.ts stack-down      # stop it and delete its volumes
  *
- * The images are built once (`vidcastx/*:system`). The API and browser suites share one stack
+ * The images are built once (`ghcr.io/pixelactstudio/vidcastx-*:system`). The API and browser suites share one stack
  * (docker-compose.prod.yml plus compose/system.yml), started on empty volumes; the self-host suite
  * starts its own. Service logs land in artifacts/logs when a suite fails; Playwright keeps its
  * traces and screenshots in artifacts/playwright.
