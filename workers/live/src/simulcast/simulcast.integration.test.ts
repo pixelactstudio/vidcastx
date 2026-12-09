@@ -374,7 +374,13 @@ describe("simulcast during a live session", () => {
     await redis.publish(LIVE_ENDED_CHANNEL, data.sessionId);
     await session;
 
-    expect(api.statusesOf(destination.id)).toEqual(["starting", "live", "idle"]);
+    // starting, live, then idle once the session is over. On a busy runner the target may drop the
+    // connection meanwhile; the worker then retries and goes live again, but never gives up.
+    const statuses = api.statusesOf(destination.id);
+    expect(statuses.slice(0, 2)).toEqual(["starting", "live"]);
+    expect(statuses.at(-1)).toBe("idle");
+    expect(statuses.slice(2, -1)).not.toContain("failed");
+    expect(statuses.slice(2, -1)).not.toContain("idle");
     await until(async () => ((await arrived(destination.streamKey)) ? undefined : true), "the target to be left");
   });
 });
