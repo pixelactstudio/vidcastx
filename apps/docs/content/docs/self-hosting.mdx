@@ -3,11 +3,12 @@ title: Self-hosting
 description: Run VidcastX with Docker Compose, and what every environment variable does.
 ---
 
-`docker-compose.prod.yml` runs the whole stack from one file: the API, the web app, the transcoder worker, PostgreSQL with pgvector, Redis and MinIO. Its configuration lives in one env file, `prod.env`, which you create from `prod.env.example`.
+`docker-compose.prod.yml` runs the whole stack from one file: the API, the web app, the transcoder worker, PostgreSQL with pgvector, Redis and MinIO. Its configuration lives in one env file, `prod.env`, which you create from `prod.env.example`. The VidcastX images are published for every release to the GitHub Container Registry (`ghcr.io/pixelactstudio/vidcastx-api`, `vidcastx-app` and `vidcastx-transcoder`) for `amd64` and `arm64`, so nothing is built on your machine.
 
 ## Requirements
 
 - Docker with Docker Compose v2 and `openssl` for generating secrets
+- A machine with an `amd64` or `arm64` (Apple silicon, Graviton, Raspberry Pi 5) processor
 - A machine with enough CPU for transcoding. The worker encodes on the CPU by default, and transcoding speed depends mostly on cores.
 - Disk for the `postgres_data`, `minio_data` and `transcoder_tmp` volumes. Videos and every rendition of them live in MinIO, and the worker writes scratch files to `transcoder_tmp`.
 
@@ -45,10 +46,10 @@ Paste the lines into `prod.env`. Use hex for the three passwords: they end up in
 </Step>
 <Step>
 
-### Build and start
+### Pull and start
 
 ```bash
-docker compose -f docker-compose.prod.yml --env-file prod.env up -d --build
+docker compose -f docker-compose.prod.yml --env-file prod.env up -d
 ```
 
 With the defaults, the web app is at `http://localhost:4000` and the API at `http://localhost:4001`. Sign up, create an organization and upload a video.
@@ -56,7 +57,7 @@ With the defaults, the web app is at `http://localhost:4000` and the API at `htt
 </Step>
 </Steps>
 
-The first build compiles all three images and takes a few minutes. The stack starts in this order: PostgreSQL and Redis become healthy, the `migrate` job and the bucket setup finish, the API becomes healthy, then the app and the worker start.
+The first start pulls the images, which takes a minute or two. The stack starts in this order: PostgreSQL and Redis become healthy, the `migrate` job and the bucket setup finish, the API becomes healthy, then the app and the worker start.
 
 ## Public addresses and S3_PUBLIC_ENDPOINT
 
@@ -78,10 +79,7 @@ API_PUBLIC_URL=https://api.video.example.com
 S3_PUBLIC_ENDPOINT=https://media.video.example.com   # proxies to the minio service, port 9000
 ```
 
-<Callout type="warn" title="APP_URL and API_PUBLIC_URL are baked into the web app">
-  The web app image inlines both addresses into its browser bundle at build time. After changing them, rebuild with `up
-  -d --build`, not just `up -d`.
-</Callout>
+The web app image has no address built in: it reads `APP_URL`, `API_PUBLIC_URL` and `DOCS_URL` when the container starts. After changing them, `up -d` recreates the app container and nothing needs rebuilding.
 
 Also set `TRUST_PROXY=true` when you run behind a proxy you control, so the rate limiter reads the client address from `X-Forwarded-For`.
 
@@ -144,8 +142,20 @@ Everything below is set in `prod.env`. Variables marked **required** have no def
 | `INGEST_TIMEOUT_SECONDS`         | `3600`        | Seconds for a whole download from a source URL.                                                                                                                                                |
 | `INGEST_ALLOW_PRIVATE_URLS`      | `false`       | Allow source URLs on loopback and private networks. Keep `false` on a public instance: it is the SSRF guard.                                                                                   |
 | `MAX_TRANSCODES_PER_ORG`         | `2`           | Videos one organization may have transcoding at once. Workers still cap the total with `CONCURRENT_JOBS`. See [Transcoding](/docs/architecture/transcoding#how-many-videos-transcode-at-once). |
-| `LIVE_ENABLED`                   | `false`       | Turn on the [live streams](/docs/concepts/live-streams) API. Off, `/api/v1/live-streams` answers 404.                                                                                          |
+| `LIVE_ENABLED`                   | `false`       | Turn on [live streaming](/docs/configuration/live) (with the `live` compose profile). Off, `/api/v1/live-streams` answers 404 and encoders are refused.                                        |
 | `LIVE_MAX_STREAMS_PER_ORG`       | `10`          | Live streams one organization may have. Creating one more answers 409.                                                                                                                         |
+| `LIVE_READ_SECRET`               | empty         | Password the live worker reads streams with. See [Live streaming](/docs/configuration/live) for this and the other ingest settings, the `live` profile and the ports to open.                  |
+
+### Video delivery (optional)
+
+| Variable                       | Default     | Notes                                                                                                                                      |
+| ------------------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `PLAYBACK_DELIVERY`            | `presigned` | `presigned`: players fetch segments from `S3_PUBLIC_ENDPOINT` with short-lived URLs. `cdn`: stable segment URLs on `PLAYBACK_CDN_URL`.     |
+| `PLAYBACK_CDN_URL`             |             | The CDN's scheme and host (no path). It forwards `/api/v1/playback/*` to `API_PUBLIC_URL`. Required with `cdn`.                            |
+| `PLAYBACK_CDN_EDGE_AUTH`       | `none`      | Signed videos in `cdn` mode: `none` keeps them presigned and uncached, `token` means the edge checks `?token=`, `bunny` uses Bunny tokens. |
+| `PLAYBACK_CDN_BUNNY_TOKEN_KEY` |             | The Bunny pull zone's token authentication key. Required with `bunny`.                                                                     |
+
+See [Serving video through a CDN](/docs/configuration/cdn).
 
 ### Email (optional)
 
@@ -179,11 +189,12 @@ Leave all of these empty and AI stays off. See [AI setup](/docs/configuration/ai
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`, `AI_LLM_PROVIDER`, `AI_LLM_BASE_URL`, `AI_LLM_API_KEY`, `AI_LLM_MODEL` | Chapters and summary, with Claude or an OpenAI-compatible server. |
 | `AI_EMBEDDINGS_BASE_URL`, `AI_EMBEDDINGS_API_KEY`, `AI_EMBEDDINGS_MODEL`                                          | Embeddings for semantic search, 1536 dimensions.                  |
 
-### Image tag
+### Images
 
-| Variable       | Default | Notes                                                                                         |
-| -------------- | ------- | --------------------------------------------------------------------------------------------- |
-| `VIDCASTX_TAG` | `local` | Tag of the `vidcastx/api`, `vidcastx/app` and `vidcastx/transcoder` images the build creates. |
+| Variable            | Default                  | Notes                                                                                                                                                                    |
+| ------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `VIDCASTX_TAG`      | `latest`                 | The release to run: `1.2.3`, `1.2` (the newest `1.2.x`), `1` (the newest `1.x`) or `latest`. `local` runs images you built.                                              |
+| `VIDCASTX_REGISTRY` | `ghcr.io/pixelactstudio` | Where the `vidcastx-api`, `vidcastx-app` and `vidcastx-transcoder` images come from. Point it at a mirror or a fork. Not in `prod.env.example`: add it when you need it. |
 
 ### Job reaper and AI worker
 
@@ -206,14 +217,34 @@ The compose file uses these for its own container health checks. Point your load
 
 ## Upgrades and migrations
 
+Pin `VIDCASTX_TAG` to a release in `prod.env` (`VIDCASTX_TAG=1.2.3`) so an install only changes when you decide. To upgrade, read the [release notes](https://github.com/pixelactstudio/vidcastx/releases), [back up](#backups), set the new version and pull:
+
 ```bash
-git pull
+# in prod.env: VIDCASTX_TAG=1.3.0
+docker compose -f docker-compose.prod.yml --env-file prod.env pull
+docker compose -f docker-compose.prod.yml --env-file prod.env up -d
+```
+
+With `VIDCASTX_TAG=latest`, `pull` fetches the newest release instead. Without it, `up -d` keeps the `latest` image already on the machine.
+
+The `migrate` job runs on every `up`, applies any pending database migrations and exits. The API starts only after it succeeds, so a new version never runs against an old schema. Migrations only move forward; take a [backup](#backups) before upgrading, and to go back to an older release, restore the backup taken before the upgrade.
+
+Compare `prod.env.example` with your `prod.env` after an upgrade: new releases can add variables.
+
+## Building the images yourself
+
+To run a change you made, or a commit that is not released, build the images from a checkout instead of pulling them:
+
+```bash
+# in prod.env: VIDCASTX_TAG=local
 docker compose -f docker-compose.prod.yml --env-file prod.env up -d --build
 ```
 
-The `migrate` job runs on every `up`, applies any pending database migrations and exits. The API starts only after it succeeds, so a new version never runs against an old schema. Migrations only move forward; take a [backup](#backups) before upgrading.
+The tag keeps a local build from being mistaken for a release. Each image has a Dockerfile (`apps/api/Dockerfile`, `apps/app/Dockerfile`, `workers/transcoder/Dockerfile`) built from the repository root. None of them has your addresses built in: the web app reads `APP_URL` and `API_PUBLIC_URL` when it starts, so the same image serves every install.
 
-Compare `prod.env.example` with your `prod.env` after an upgrade: new releases can add variables.
+## Release images
+
+Every release publishes `vidcastx-api`, `vidcastx-app` and `vidcastx-transcoder` for `linux/amd64` and `linux/arm64`, each with an SBOM and a provenance attestation. Inspect them with `docker buildx imagetools inspect ghcr.io/pixelactstudio/vidcastx-api:1.2.3`. After publishing, the workflow pulls the images on a clean machine of each architecture, without logging in, and runs the stack and the API system tests from them.
 
 ## Backups
 

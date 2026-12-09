@@ -1,11 +1,13 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import type { VideoStatus } from "#app/features/videos/utils/video-status";
-import { PLAYBACK_TOKEN_TTL_SECONDS } from "#app/features/player";
 import { pollWhileProcessing } from "#app/features/videos/utils/video-status";
 import { api } from "#app/lib/api";
 import { unwrap } from "#app/lib/api-error";
 import { queryKeys } from "#app/lib/query-keys";
+
+/** How long to ask a playback token to live: long enough for a viewing session. */
+const PLAYBACK_TOKEN_TTL_SECONDS = 4 * 60 * 60;
 
 const AI_POLL_INTERVAL_MS = 4000;
 

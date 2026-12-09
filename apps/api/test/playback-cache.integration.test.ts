@@ -226,6 +226,7 @@ function playable(title: string): Playable {
     policy: "public",
     storageKeys: new Map([["hls_playlist", "processed/org/vid/master.m3u8"]]),
     playlistVersion: "1",
+    storyboardVersion: null,
     title,
     description: null,
     duration: 10,
@@ -260,6 +261,7 @@ describe("cachedPlayable", () => {
         ["hls_playlist", "processed/org/vid/master.m3u8"],
         ["storyboard", "storyboards/org/vid/storyboard.vtt"],
       ]),
+      storyboardVersion: "1765000000000",
       captions: [{ language: "en", label: "English", storageKey: "captions/org/vid/en.generated.vtt" }],
     };
     await cachedPlayable(playbackId, () => Promise.resolve(original));

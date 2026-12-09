@@ -42,6 +42,8 @@ The API serves playlists itself and rewrites them on the way out. The master pla
 
 Responses for `signed` videos are never cached. Public master playlists may be cached briefly; anything holding presigned URLs is marked private.
 
+With `PLAYBACK_DELIVERY=cdn`, segments get stable URLs on a CDN instead, and the API serves them as the CDN's origin (`GET /segments/…`). The bucket stays private either way. See [Serving video through a CDN](/docs/configuration/cdn).
+
 ### Server-side caching
 
 The API keeps two caches in Redis so that a busy video does not hit the database and storage on every request:
@@ -89,7 +91,14 @@ The web app serves two public pages for every playback ID:
 ></iframe>
 ```
 
-Both accept `?t=` to start part way in (seconds) and `?token=` for a `signed` video. The video page of the dashboard builds these links for you.
+Both accept `?t=` to start part way in (seconds) and `?token=` for a `signed` video. Both pages, and the video page of the dashboard, play through [`@vidcastx/player`](/docs/player).
+
+The share card on the dashboard's video page (and on the watch page of a `public` video) builds these links for you. Next to the `<iframe>` code it offers the web-component snippet, which puts the player straight into the page instead of a frame:
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/@vidcastx/player@0/dist/cdn/vidcastx-player.js"></script>
+<vidcastx-player playback-id="pb_abc123" api-url="https://api.example.com"></vidcastx-player>
+```
 
 ## Link cards
 
