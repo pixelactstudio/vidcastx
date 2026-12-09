@@ -268,8 +268,21 @@ describe("POST /internal/live/events", () => {
       mode: "passthrough",
       // A single-server install: the worker reads from its own MEDIAMTX_HOST.
       ingest: { serverId: "default" },
+      dvrWindowSeconds: 0,
     });
     expect((await eventsSentTo(endpoint)).map((e) => e.type)).toEqual(["live_stream.connected"]);
+  });
+
+  it("queues the stream's DVR window with the job", async () => {
+    const orgId = await createOrganization();
+    const { stream } = await streamWithKey(orgId, { dvrWindowSeconds: 7200 });
+    mediaMtx.publish(stream.id);
+
+    await event(`live/${stream.id}`, "online");
+
+    const session = await openSession(stream.id);
+    const job = await liveQueue.getJob(liveJobId(session?.id ?? "", 1));
+    expect(job?.data).toMatchObject({ streamId: stream.id, mode: "standard", dvrWindowSeconds: 7200 });
   });
 
   it("ignores a repeated online event but keeps the job queued", async () => {

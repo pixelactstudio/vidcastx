@@ -51,6 +51,7 @@ export function liveStream(overrides: Partial<LiveStream> = {}): LiveStream {
       serverId: "default",
     },
     reconnectWindowSeconds: 60,
+    dvrWindowSeconds: 0,
     recordingEnabled: true,
     externalId: null,
     passthrough: null,

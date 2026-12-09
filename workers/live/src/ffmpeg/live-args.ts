@@ -7,13 +7,19 @@ import { buildStreamVariants } from "@vidcastx/worker-kit/ffmpeg/variants";
 
 /** Live segment length: one GOP (`GOP_SECONDS`), so every segment starts on a keyframe in standard mode. */
 export const LIVE_SEGMENT_SECONDS = 2;
-/** Segments each live playlist lists: a 12 s sliding window. */
+/** Segments each live playlist lists without DVR: a 12 s sliding window. */
 export const LIVE_PLAYLIST_SEGMENTS = 6;
+/**
+ * The longest DVR window the worker honours, whatever a job asks for. The API
+ * caps streams lower (`LIVE_DVR_MAX_SECONDS`, 4 h by default); this only keeps
+ * a bad job from filling the disk.
+ */
+export const MAX_DVR_WINDOW_SECONDS = 24 * 3600;
 /**
  * Segments kept on disk after they leave the playlist, so a viewer that read
  * the playlist just before can still fetch them.
  */
-const DELETE_THRESHOLD_SEGMENTS = 3;
+export const DELETE_THRESHOLD_SEGMENTS = 3;
 /** The master playlist every live output has, standard or passthrough. */
 export const MASTER_PLAYLIST = "index.m3u8";
 /** The one rendition of a passthrough stream. */
@@ -49,6 +55,20 @@ export interface LiveArgsOptions {
   sessionId: string;
   /** FFmpeg video encoder for standard mode, e.g. `libx264`. */
   encoder: string;
+  /** Segments each playlist lists (`liveWindowSegments`); the 12 s window when absent. */
+  playlistSegments?: number;
+}
+
+/**
+ * Segments each playlist lists for a DVR window of `dvrWindowSeconds`: enough
+ * whole segments to cover it, never fewer than the plain live window, never
+ * more than `MAX_DVR_WINDOW_SECONDS` worth.
+ */
+export function liveWindowSegments(dvrWindowSeconds = 0): number {
+  const seconds = Number.isFinite(dvrWindowSeconds)
+    ? Math.min(Math.max(dvrWindowSeconds, 0), MAX_DVR_WINDOW_SECONDS)
+    : 0;
+  return Math.max(LIVE_PLAYLIST_SEGMENTS, Math.ceil(seconds / LIVE_SEGMENT_SECONDS));
 }
 
 /** The live input's frame rate as the ladder uses it: whole, at least 1, at most 60. */
@@ -67,19 +87,19 @@ function inputArgs(inputUrl: string): string[] {
 }
 
 /**
- * HLS muxer options shared by both modes: 2 s segments in a sliding window,
- * old segments deleted. `append_list` makes a restarted FFmpeg continue the
- * playlists (and their sequence numbers) after a crash instead of starting
- * them over.
+ * HLS muxer options shared by both modes: 2 s segments in a sliding window of
+ * `playlistSegments` (the DVR window, or 12 s), old segments deleted.
+ * `append_list` makes a restarted FFmpeg continue the playlists (and their
+ * sequence numbers) after a crash instead of starting them over.
  */
-function hlsArgs(flags: string[]): string[] {
+function hlsArgs(playlistSegments: number, flags: string[]): string[] {
   return [
     "-f",
     "hls",
     "-hls_time",
     String(LIVE_SEGMENT_SECONDS),
     "-hls_list_size",
-    String(LIVE_PLAYLIST_SEGMENTS),
+    String(playlistSegments),
     "-hls_delete_threshold",
     String(DELETE_THRESHOLD_SEGMENTS),
     "-hls_flags",
@@ -102,7 +122,7 @@ export function buildStandardLiveArgs(
   return [
     ...inputArgs(inputUrl),
     ...variants.flatMap((variant, idx) => variantEncodeArgs(variant, idx, encode)),
-    ...hlsArgs(["independent_segments"]),
+    ...hlsArgs(options.playlistSegments ?? LIVE_PLAYLIST_SEGMENTS, ["independent_segments"]),
     "-hls_segment_filename",
     path.join(outputDir, `${sessionId}_%v_%05d.ts`),
     "-master_pl_name",
@@ -128,7 +148,7 @@ export function buildPassthroughLiveArgs(options: LiveArgsOptions): string[] {
     "0:a:0?",
     "-c",
     "copy",
-    ...hlsArgs([]),
+    ...hlsArgs(options.playlistSegments ?? LIVE_PLAYLIST_SEGMENTS, []),
     "-hls_segment_filename",
     path.join(outputDir, `${sessionId}_${PASSTHROUGH_RENDITION}_%05d.ts`),
     path.join(outputDir, `${PASSTHROUGH_RENDITION}.m3u8`),

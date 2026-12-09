@@ -24,6 +24,7 @@ import {
   LiveSessionListResponse,
   LiveStreamHealthResponse,
   LiveStreamIdParam,
+  LiveStreamLimitsResponse,
   LiveStreamListResponse,
   LiveStreamResponse,
   LiveStreamWithKeyResponse,
@@ -102,7 +103,7 @@ const liveStreamItemController = new Elysia({
     {
       detail: operation("Live Streams", "Update a live stream", {
         description:
-          "Change the name, folder, visibility, mode, reconnect window, recording, `externalId` or `passthrough`. Mode and recording changes apply from the next session. Sends `live_stream.updated`.",
+          "Change the name, folder, visibility, mode, reconnect window, DVR window, recording, `externalId` or `passthrough`. Mode, DVR and recording changes apply from the next session. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`. Sends `live_stream.updated`.",
       }),
       body: UpdateLiveStreamBody,
       response: { 200: LiveStreamResponse, 400: ErrorResponse, 404: ErrorResponse },
@@ -293,6 +294,19 @@ export const liveStreamController = new Elysia({
     },
   )
 
+  .get(
+    "/limits",
+    function getLiveStreamLimits() {
+      return { dvrMaxSeconds: liveSettings.dvrMaxSeconds };
+    },
+    {
+      detail: operation("Live Streams", "Get the live stream limits", {
+        description: "This server's limits on live stream settings: the longest DVR window a stream may set.",
+      }),
+      response: { 200: LiveStreamLimitsResponse },
+    },
+  )
+
   .post(
     "/",
     async function createLiveStream({ body, principal, status }) {
@@ -304,7 +318,7 @@ export const liveStreamController = new Elysia({
     {
       detail: operation("Live Streams", "Create a live stream", {
         description:
-          "Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 409 when the organization already has `LIVE_MAX_STREAMS_PER_ORG` streams.",
+          "Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`; 409 when the organization already has `LIVE_MAX_STREAMS_PER_ORG` streams.",
       }),
       body: CreateLiveStreamBody,
       response: { 200: LiveStreamWithKeyResponse, 400: ErrorResponse, 409: ErrorResponse },

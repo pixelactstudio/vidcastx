@@ -46,6 +46,7 @@ Change the host ports with `LIVE_RTMP_PORT`, `LIVE_SRT_PORT` and `LIVE_RTMPS_POR
 | `LIVE_CERTS_DIRECTORY`         | `./mediamtx-certs`       | Holds `server.key` and `server.crt` for RTMPS.                                                                                                                                                                                            |
 | `SIMULCAST_ENCRYPTION_KEY`     | empty                    | 32 bytes as 64 hex characters (`openssl rand -hex 32`) that encrypt [simulcast](/docs/concepts/live-streams#simulcast) stream keys. Empty, simulcast targets cannot be added. Changing it makes stored keys unreadable: enter them again. |
 | `SIMULCAST_ALLOW_PRIVATE_URLS` | `false`                  | Allow simulcast servers on loopback and private networks. Keep `false` on a public instance: it is the SSRF guard.                                                                                                                        |
+| `LIVE_DVR_MAX_SECONDS`         | `14400`                  | The longest [DVR window](/docs/concepts/live-streams#dvr) a stream may set (4 hours). `0` turns DVR off. See the disk space below.                                                                                                        |
 | `MEDIAMTX_API_URL`             | `http://mediamtx:9997`   | MediaMTX's control API, as the API reaches it. Set by the compose file.                                                                                                                                                                   |
 | `LIVE_INGEST_SERVERS`          | empty                    | More than one ingest server, as a JSON array. Empty: the one MediaMTX above. See [Live on several servers](/docs/configuration/live-servers).                                                                                             |
 | `LIVE_INGEST_SERVER_ID`        | empty                    | The ID of the main machine's MediaMTX in `LIVE_INGEST_SERVERS`. Empty with one server.                                                                                                                                                    |
@@ -58,6 +59,17 @@ Change the host ports with `LIVE_RTMP_PORT`, `LIVE_SRT_PORT` and `LIVE_RTMPS_POR
 MediaMTX records each live stream whose session has recording on to the `live_recordings` volume, which it shares with the live worker; a session with recording off writes nothing. When a session ends, the worker joins its segments, uploads them as the session's recording video and deletes them. Size the volume for your longest streams and for the streams that run at once: a recording stays on it until it is uploaded, roughly the stream's bitrate times its length (a 6 Mbit/s stream takes about 2.7 GB an hour).
 
 The live worker checks the volume every 10 seconds. While less than `LIVE_RECORDING_MIN_FREE_MB` is free, new sessions are refused (OBS shows a failed connection; the API logs "Recording storage is nearly full"); an encoder reconnecting within its window still gets back in. A recording that could not be saved leaves its segments on the volume, and MediaMTX deletes them after a week.
+
+## Disk space for DVR
+
+The live worker writes each stream's playlists and segments to the `live_hls` volume. Without DVR that is a few megabytes per stream. With a DVR window, the worker keeps the whole window on disk, roughly the stream's bitrate times the window:
+
+| Stream                                                              | 30 minutes | 4 hours |
+| ------------------------------------------------------------------- | ---------- | ------- |
+| Passthrough at 6 Mb/s                                               | 1.4 GB     | 11 GB   |
+| Standard from 1080p (1080p, 720p and 480p, about 9.6 Mb/s together) | 2.2 GB     | 17 GB   |
+
+Size the volume for the streams you expect to run at once, or lower `LIVE_DVR_MAX_SECONDS`. FFmpeg deletes segments as they leave the window. Every 10 seconds the worker also deletes any segment FFmpeg left behind, for example after a crash, so the disk holds the window and a few segments more. A session's folder is removed 30 seconds after it ends.
 
 ## RTMPS
 

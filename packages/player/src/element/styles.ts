@@ -173,6 +173,109 @@ button:focus-visible {
 }
 `;
 
+/**
+ * Styles inside the DVR bar's shadow root: a slider across the video above
+ * the skin's control bar, filled up to the playhead, with how far behind
+ * live it is. It shows and hides with the controls, like the chapters menu.
+ */
+export const DVR_BAR_CSS = `
+:host {
+  position: absolute;
+  left: 0.75rem;
+  right: 0.75rem;
+  bottom: var(--vidcastx-dvr-bottom, 3.75rem);
+  z-index: 2;
+  display: none;
+  align-items: center;
+  gap: 0.75rem;
+  font-family: var(--media-font-family, system-ui, sans-serif);
+  font-size: 0.8125rem;
+  line-height: 1;
+  color: #fff;
+  transition: opacity 0.2s ease;
+}
+
+:host([data-active]) {
+  display: flex;
+}
+
+:host([data-hidden]:not(:focus-within)) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.slider {
+  flex: 1;
+  min-width: 0;
+  height: 1.25rem;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+}
+
+.slider:focus-visible {
+  outline: 2px solid var(--media-accent-color, #3b82f6);
+  outline-offset: 2px;
+  border-radius: 999px;
+}
+
+.slider::-webkit-slider-runnable-track {
+  height: 0.25rem;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--media-accent-color, #3b82f6) var(--vidcastx-dvr-progress, 100%),
+    rgb(255 255 255 / 0.35) var(--vidcastx-dvr-progress, 100%)
+  );
+}
+
+.slider::-moz-range-track {
+  height: 0.25rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.35);
+}
+
+.slider::-moz-range-progress {
+  height: 0.25rem;
+  border-radius: 999px;
+  background: var(--media-accent-color, #3b82f6);
+}
+
+.slider::-webkit-slider-thumb {
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-top: -0.3125rem;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  appearance: none;
+}
+
+.slider::-moz-range-thumb {
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.behind {
+  flex: none;
+  min-width: 3.5rem;
+  padding: 0.25rem 0.5rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  background: rgb(0 0 0 / 0.6);
+  border-radius: 999px;
+}
+
+:host([data-at-live]) .behind {
+  color: var(--media-accent-color, #3b82f6);
+  font-weight: 600;
+}
+`;
+
 const adopted = new WeakMap<Document | ShadowRoot, Set<string>>();
 
 /**

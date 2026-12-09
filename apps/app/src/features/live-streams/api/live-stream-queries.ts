@@ -35,6 +35,16 @@ export function liveStreamsQueryOptions(orgId: string) {
   });
 }
 
+/** This server's limits on stream settings (the longest DVR window); they change only with a restart. */
+export function liveLimitsQueryOptions(orgId: string, enabled: boolean) {
+  return queryOptions({
+    queryKey: [...queryKeys.liveStreams(orgId), "limits"] as const,
+    queryFn: async () => unwrap(await liveStreams.limits.get()),
+    enabled,
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+}
+
 export function liveStreamQueryOptions(orgId: string, liveStreamId: string) {
   return queryOptions({
     queryKey: [...queryKeys.liveStreams(orgId), liveStreamId, "detail"] as const,

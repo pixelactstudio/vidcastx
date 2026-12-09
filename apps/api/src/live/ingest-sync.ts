@@ -44,6 +44,7 @@ const STREAM_COLUMNS = {
   status: liveStreams.status,
   mode: liveStreams.mode,
   reconnectWindowSeconds: liveStreams.reconnectWindowSeconds,
+  dvrWindowSeconds: liveStreams.dvrWindowSeconds,
   updatedAt: liveStreams.updatedAt,
   ingestServerId: liveStreams.ingestServerId,
 };
@@ -54,6 +55,7 @@ interface SyncedStream {
   status: LiveStreamStatus;
   mode: "standard" | "passthrough";
   reconnectWindowSeconds: number;
+  dvrWindowSeconds: number;
   updatedAt: Date;
   ingestServerId: string | null;
 }
@@ -96,6 +98,7 @@ async function queueSession(stream: SyncedStream, server: IngestServer, session:
     orgId: stream.orgId,
     mode: stream.mode,
     ingest: ingestOfJob(server),
+    dvrWindowSeconds: stream.dvrWindowSeconds,
   });
 }
 

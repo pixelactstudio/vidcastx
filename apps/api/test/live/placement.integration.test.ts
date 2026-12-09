@@ -314,8 +314,8 @@ describe("ingest auth on several servers", () => {
 });
 
 describe("ingest events on several servers", () => {
-  it("connects the stream from its own server and queues a job that names that server", async () => {
-    const { stream } = await placedStream("b", { mode: "passthrough" });
+  it("connects the stream from its own server and queues a job that names that server and carries its DVR window", async () => {
+    const { stream } = await placedStream("b", { mode: "passthrough", dvrWindowSeconds: 1800 });
     fake("b").publish(stream.id);
 
     const { data } = await eventFrom("b", `live/${stream.id}`, "online");
@@ -323,6 +323,7 @@ describe("ingest events on several servers", () => {
     expect(data).toEqual({ outcome: "connected" });
     const job = await liveQueue.getJob(liveJobId((await openSessionId(stream.id)) ?? "", 1));
     expect(job?.data.ingest).toEqual({ serverId: "b", host: "mediamtx-b", rtspPort: 8554 });
+    expect(job?.data.dvrWindowSeconds).toBe(1800);
   });
 
   it("asks the stream's own server even when the hook does not say which one called", async () => {

@@ -18,6 +18,8 @@ export const liveSettings = {
   /** With live off, every `/v1/live-streams` route answers 404 and ingest refuses encoders. */
   enabled: env.LIVE_ENABLED,
   maxStreamsPerOrg: env.LIVE_MAX_STREAMS_PER_ORG,
+  /** The longest DVR window (seconds) a stream may set; 0 means DVR is off on this install. */
+  dvrMaxSeconds: env.LIVE_DVR_MAX_SECONDS,
   /** Password of the `live-worker` reader (RTSP); unset, nobody may read a stream. */
   readSecret: env.LIVE_READ_SECRET,
   /**

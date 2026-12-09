@@ -6824,6 +6824,7 @@
                     "createdAt",
                     "live",
                     "liveStatus",
+                    "dvrWindowSeconds",
                     "lastSessionEndedAt",
                     "recordingPlaybackId",
                     "recordingToken"
@@ -6971,6 +6972,30 @@
                         "active",
                         "disconnected",
                         "disabled"
+                      ]
+                    },
+                    "dvrWindowSeconds": {
+                      "nullable": true,
+                      "anyOf": [
+                        {
+                          "minimum": 0,
+                          "description": "Seconds a viewer can seek back while the stream is live (DVR); 0 when the stream has no DVR window. Null for a video.",
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "minimum": 0,
+                              "description": "Seconds a viewer can seek back while the stream is live (DVR); 0 when the stream has no DVR window. Null for a video.",
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     },
                     "lastSessionEndedAt": {
@@ -8268,6 +8293,7 @@
                           "playbackId",
                           "playbackPolicy",
                           "reconnectWindowSeconds",
+                          "dvrWindowSeconds",
                           "recordingEnabled",
                           "externalId",
                           "passthrough",
@@ -8324,6 +8350,9 @@
                             ]
                           },
                           "reconnectWindowSeconds": {
+                            "type": "number"
+                          },
+                          "dvrWindowSeconds": {
                             "type": "number"
                           },
                           "recordingEnabled": {
@@ -8416,7 +8445,7 @@
           "Live Streams"
         ],
         "summary": "Create a live stream",
-        "description": "Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 409 when the organization already has `LIVE_MAX_STREAMS_PER_ORG` streams.",
+        "description": "Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`; 409 when the organization already has `LIVE_MAX_STREAMS_PER_ORG` streams.",
         "security": [
           {
             "apiKey": []
@@ -8477,6 +8506,22 @@
                         "minimum": 0,
                         "maximum": 1800,
                         "description": "Seconds an encoder may be gone before the session ends. Default 60.",
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "dvrWindowSeconds": {
+                    "minimum": 0,
+                    "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
                         "type": "integer"
                       }
                     ]
@@ -8559,6 +8604,22 @@
                       }
                     ]
                   },
+                  "dvrWindowSeconds": {
+                    "minimum": 0,
+                    "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
+                        "type": "integer"
+                      }
+                    ]
+                  },
                   "recordingEnabled": {
                     "type": "boolean"
                   },
@@ -8637,6 +8698,22 @@
                       }
                     ]
                   },
+                  "dvrWindowSeconds": {
+                    "minimum": 0,
+                    "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
+                        "type": "integer"
+                      }
+                    ]
+                  },
                   "recordingEnabled": {
                     "type": "boolean"
                   },
@@ -8681,6 +8758,7 @@
                     "playbackId",
                     "playbackPolicy",
                     "reconnectWindowSeconds",
+                    "dvrWindowSeconds",
                     "recordingEnabled",
                     "externalId",
                     "passthrough",
@@ -8739,6 +8817,9 @@
                       ]
                     },
                     "reconnectWindowSeconds": {
+                      "type": "number"
+                    },
+                    "dvrWindowSeconds": {
                       "type": "number"
                     },
                     "recordingEnabled": {
@@ -8876,6 +8957,57 @@
           }
         },
         "operationId": "postApiV1Live-streams"
+      }
+    },
+    "/api/v1/live-streams/limits": {
+      "get": {
+        "tags": [
+          "Live Streams"
+        ],
+        "summary": "Get the live stream limits",
+        "description": "This server's limits on live stream settings: the longest DVR window a stream may set.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "dvrMaxSeconds"
+                  ],
+                  "properties": {
+                    "dvrMaxSeconds": {
+                      "minimum": 0,
+                      "description": "The longest `dvrWindowSeconds` a stream may set on this server (`LIVE_DVR_MAX_SECONDS`); 0: DVR is off.",
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "minimum": 0,
+                          "description": "The longest `dvrWindowSeconds` a stream may set on this server (`LIVE_DVR_MAX_SECONDS`); 0: DVR is off.",
+                          "type": "integer"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1Live-streamsLimits"
       }
     },
     "/api/v1/live-streams/{id}/simulcast-targets": {
@@ -9840,6 +9972,7 @@
                     "playbackId",
                     "playbackPolicy",
                     "reconnectWindowSeconds",
+                    "dvrWindowSeconds",
                     "recordingEnabled",
                     "externalId",
                     "passthrough",
@@ -9896,6 +10029,9 @@
                       ]
                     },
                     "reconnectWindowSeconds": {
+                      "type": "number"
+                    },
+                    "dvrWindowSeconds": {
                       "type": "number"
                     },
                     "recordingEnabled": {
@@ -9985,7 +10121,7 @@
           "Live Streams"
         ],
         "summary": "Update a live stream",
-        "description": "Change the name, folder, visibility, mode, reconnect window, recording, `externalId` or `passthrough`. Mode and recording changes apply from the next session. Sends `live_stream.updated`.",
+        "description": "Change the name, folder, visibility, mode, reconnect window, DVR window, recording, `externalId` or `passthrough`. Mode, DVR and recording changes apply from the next session. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`. Sends `live_stream.updated`.",
         "security": [
           {
             "apiKey": []
@@ -10054,6 +10190,22 @@
                         "minimum": 0,
                         "maximum": 1800,
                         "description": "Seconds an encoder may be gone before the session ends. Default 60.",
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "dvrWindowSeconds": {
+                    "minimum": 0,
+                    "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
                         "type": "integer"
                       }
                     ]
@@ -10133,6 +10285,22 @@
                       }
                     ]
                   },
+                  "dvrWindowSeconds": {
+                    "minimum": 0,
+                    "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
+                        "type": "integer"
+                      }
+                    ]
+                  },
                   "recordingEnabled": {
                     "type": "boolean"
                   },
@@ -10208,6 +10376,22 @@
                       }
                     ]
                   },
+                  "dvrWindowSeconds": {
+                    "minimum": 0,
+                    "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
+                        "type": "integer"
+                      }
+                    ]
+                  },
                   "recordingEnabled": {
                     "type": "boolean"
                   },
@@ -10252,6 +10436,7 @@
                     "playbackId",
                     "playbackPolicy",
                     "reconnectWindowSeconds",
+                    "dvrWindowSeconds",
                     "recordingEnabled",
                     "externalId",
                     "passthrough",
@@ -10308,6 +10493,9 @@
                       ]
                     },
                     "reconnectWindowSeconds": {
+                      "type": "number"
+                    },
+                    "dvrWindowSeconds": {
                       "type": "number"
                     },
                     "recordingEnabled": {
@@ -10873,6 +11061,7 @@
                     "playbackId",
                     "playbackPolicy",
                     "reconnectWindowSeconds",
+                    "dvrWindowSeconds",
                     "recordingEnabled",
                     "externalId",
                     "passthrough",
@@ -10931,6 +11120,9 @@
                       ]
                     },
                     "reconnectWindowSeconds": {
+                      "type": "number"
+                    },
+                    "dvrWindowSeconds": {
                       "type": "number"
                     },
                     "recordingEnabled": {
@@ -11113,6 +11305,7 @@
                     "playbackId",
                     "playbackPolicy",
                     "reconnectWindowSeconds",
+                    "dvrWindowSeconds",
                     "recordingEnabled",
                     "externalId",
                     "passthrough",
@@ -11169,6 +11362,9 @@
                       ]
                     },
                     "reconnectWindowSeconds": {
+                      "type": "number"
+                    },
+                    "dvrWindowSeconds": {
                       "type": "number"
                     },
                     "recordingEnabled": {
@@ -11333,6 +11529,7 @@
                     "playbackId",
                     "playbackPolicy",
                     "reconnectWindowSeconds",
+                    "dvrWindowSeconds",
                     "recordingEnabled",
                     "externalId",
                     "passthrough",
@@ -11389,6 +11586,9 @@
                       ]
                     },
                     "reconnectWindowSeconds": {
+                      "type": "number"
+                    },
+                    "dvrWindowSeconds": {
                       "type": "number"
                     },
                     "recordingEnabled": {
@@ -11553,6 +11753,7 @@
                     "playbackId",
                     "playbackPolicy",
                     "reconnectWindowSeconds",
+                    "dvrWindowSeconds",
                     "recordingEnabled",
                     "externalId",
                     "passthrough",
@@ -11609,6 +11810,9 @@
                       ]
                     },
                     "reconnectWindowSeconds": {
+                      "type": "number"
+                    },
+                    "dvrWindowSeconds": {
                       "type": "number"
                     },
                     "recordingEnabled": {
