@@ -1,7 +1,8 @@
 /**
- * An upgrade: the previous release's images (SYSTEM_PREVIOUS_REF, else the newest tag, else
- * origin/main) run on fresh volumes and get a ready video; then the current build starts on the
- * same volumes. Its migrations must run and the video must still play.
+ * An upgrade: the previous release (SYSTEM_PREVIOUS_REF, else the newest tag, else origin/main) runs
+ * on fresh volumes and gets a ready video; then the current build starts on the same volumes. A release
+ * tag that published its images (its compose file has VIDCASTX_REGISTRY) starts from those, pulled as a self-hoster would; any other
+ * ref is built from its checkout. Its migrations must run and the video must still play.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -11,12 +12,13 @@ import type { Checkout } from "../src/previous-release.ts";
 import { urls } from "../src/config.ts";
 import { newTenant, signIn, signUp } from "../src/lib/api-client.ts";
 import { firstUri, parseJson } from "../src/lib/http.ts";
-import { checkOut, isSelfHostable, previousRef } from "../src/previous-release.ts";
+import { checkOut, isSelfHostable, previousRef, publishedImageTag } from "../src/previous-release.ts";
 import { journalMigrations, Stack } from "../src/stack.ts";
 
 const PROJECT = "vidcastx-upgrade";
 const ref = await previousRef();
 const selfHostable = await isSelfHostable(ref);
+const publishedTag = selfHostable ? await publishedImageTag(ref) : null;
 if (!selfHostable) {
   console.warn(
     `upgrade suite skipped: ${ref} has no docker-compose.prod.yml, so it cannot be self-hosted. ` +
@@ -30,12 +32,13 @@ const current = new Stack({ project: PROJECT });
 let tenant: Tenant;
 let video: Video & { playbackId: string };
 
-describe.skipIf(!selfHostable)(`upgrade from ${ref}`, () => {
+describe.skipIf(!selfHostable)(`upgrade from ${ref}${publishedTag ? " (published images)" : ""}`, () => {
   beforeAll(async () => {
     checkout = await checkOut(ref);
-    previous = new Stack({ project: PROJECT, checkout: checkout.directory, tag: "previous" });
+    previous = new Stack({ project: PROJECT, checkout: checkout.directory, tag: publishedTag ?? "previous" });
     await previous.writeSettings();
-    await previous.build();
+    // Published images are pulled by `up`, the way a self-hoster gets them; anything else is built here.
+    if (!publishedTag) await previous.build();
     await previous.destroy();
     await previous.up();
   });
