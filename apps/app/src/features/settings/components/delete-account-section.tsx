@@ -22,24 +22,24 @@ export function DeleteAccountSection({ userId }: { userId: string }) {
   return (
     <>
       <SettingsSection
-      danger
-      title="Delete account"
-      description="Signs you out everywhere and removes your account after 30 days."
-      footer={
-        <>
-          <SectionHint>This cannot be undone once the 30 days are over.</SectionHint>
-          <Button
-            variant="destructive"
-            size="sm"
-            onClick={() => {
-              setOpen(true);
-            }}
-          >
-            Delete account
-          </Button>
-        </>
-      }
-    />
+        danger
+        title="Delete account"
+        description="Signs you out everywhere and removes your account after 30 days."
+        footer={
+          <>
+            <SectionHint>This cannot be undone once the 30 days are over.</SectionHint>
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={() => {
+                setOpen(true);
+              }}
+            >
+              Delete account
+            </Button>
+          </>
+        }
+      />
       <TypeToConfirmDialog
         open={open}
         onOpenChange={(next) => {

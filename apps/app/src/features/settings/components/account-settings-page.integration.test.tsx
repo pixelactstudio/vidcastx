@@ -46,7 +46,12 @@ function accountRow(providerId: string) {
 }
 
 const CURRENT: SessionFixture = { id: "ses_here", token: "tok_here", userAgent: CHROME_MAC, ipAddress: "10.0.0.2" };
-const LAPTOP: SessionFixture = { id: "ses_laptop", token: "tok_laptop", userAgent: FIREFOX_WINDOWS, ipAddress: "10.0.0.9" };
+const LAPTOP: SessionFixture = {
+  id: "ses_laptop",
+  token: "tok_laptop",
+  userAgent: FIREFOX_WINDOWS,
+  ipAddress: "10.0.0.9",
+};
 
 /** A fake auth API whose sessions and linked accounts change as the page edits them. */
 function fakeAccountServer({ providers = ["credential"] }: { providers?: string[] } = {}) {

@@ -45,7 +45,9 @@ export function LiveStreamFields({ form, dvrMaxMinutes, idPrefix, developerOpen 
   return (
     <div className="flex flex-col gap-6">
       <Section title="Basics">
-        <form.AppField name="name">{(field) => <field.TextField label="Name" placeholder="Weekly town hall" />}</form.AppField>
+        <form.AppField name="name">
+          {(field) => <field.TextField label="Name" placeholder="Weekly town hall" />}
+        </form.AppField>
 
         <form.Field name="folderId">
           {(field) => (
@@ -146,8 +148,8 @@ export function LiveStreamFields({ form, dvrMaxMinutes, idPrefix, developerOpen 
               <FieldContent>
                 <FieldLabel htmlFor={id("webrtc")}>Sub-second playback over WebRTC</FieldLabel>
                 <FieldDescription>
-                  Next to HLS, for small audiences: not cached by a CDN and in the encoder's one quality. Needs WebRTC set
-                  up on this install.
+                  Next to HLS, for small audiences: not cached by a CDN and in the encoder's one quality. Needs WebRTC
+                  set up on this install.
                 </FieldDescription>
               </FieldContent>
             </Field>

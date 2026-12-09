@@ -15,7 +15,14 @@ interface SettingsSectionProps {
 }
 
 /** One block of a settings page: a card with a title, its fields and a footer with the action. */
-export function SettingsSection({ title, description, children, footer, onSubmit, danger = false }: SettingsSectionProps) {
+export function SettingsSection({
+  title,
+  description,
+  children,
+  footer,
+  onSubmit,
+  danger = false,
+}: SettingsSectionProps) {
   const body = (
     <>
       {children ? <CardContent className="flex flex-col gap-4">{children}</CardContent> : null}

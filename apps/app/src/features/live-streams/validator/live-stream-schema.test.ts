@@ -97,8 +97,8 @@ describe("toUpdateBody", () => {
   });
 
   it("turns captions on with their language", () => {
-    expect(
-      toUpdateBody(STREAM, { ...formFromStream(STREAM), liveCaptions: true, liveCaptionsLanguage: "de" }),
-    ).toEqual({ liveCaptions: true, liveCaptionsLanguage: "de" });
+    expect(toUpdateBody(STREAM, { ...formFromStream(STREAM), liveCaptions: true, liveCaptionsLanguage: "de" })).toEqual(
+      { liveCaptions: true, liveCaptionsLanguage: "de" },
+    );
   });
 });

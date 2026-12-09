@@ -29,7 +29,9 @@ export function SessionsSection({ userId, currentSessionId }: { userId: string; 
       footer={
         <>
           <SectionHint>
-            {others === 0 ? "No other device is signed in." : `${String(others)} other ${others === 1 ? "device" : "devices"} signed in.`}
+            {others === 0
+              ? "No other device is signed in."
+              : `${String(others)} other ${others === 1 ? "device" : "devices"} signed in.`}
           </SectionHint>
           <Button
             variant="outline"

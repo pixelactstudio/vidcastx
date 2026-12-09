@@ -25,13 +25,7 @@ export function MoveVideoButton({ videoId, title, folderId }: MoveVideoButtonPro
         <FolderInput />
         Move
       </Button>
-      <MoveVideoDialog
-        open={open}
-        onOpenChange={setOpen}
-        videoId={videoId}
-        title={title}
-        currentFolderId={folderId}
-      />
+      <MoveVideoDialog open={open} onOpenChange={setOpen} videoId={videoId} title={title} currentFolderId={folderId} />
     </>
   );
 }

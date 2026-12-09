@@ -9,7 +9,11 @@ export function BrandMark({ className, iconOnly = false }: { className?: string;
           <path d="M4 2.5v11a.5.5 0 0 0 .77.42l8.5-5.5a.5.5 0 0 0 0-.84l-8.5-5.5A.5.5 0 0 0 4 2.5Z" />
         </svg>
       </span>
-      {iconOnly ? <span className="sr-only">VidcastX</span> : <span className="text-sm font-semibold tracking-tight">VidcastX</span>}
+      {iconOnly ? (
+        <span className="sr-only">VidcastX</span>
+      ) : (
+        <span className="text-sm font-semibold tracking-tight">VidcastX</span>
+      )}
     </span>
   );
 }

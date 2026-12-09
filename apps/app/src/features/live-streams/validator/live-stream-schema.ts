@@ -159,7 +159,8 @@ export function toUpdateBody(stream: LiveStreamSettings, form: LiveStreamForm): 
     patch.reconnectWindowSeconds = next.reconnectWindowSeconds;
   }
   // The form edits whole minutes: an untouched odd-second window from the API stays as it is.
-  if (form.dvrWindowMinutes !== Math.floor(stream.dvrWindowSeconds / 60)) patch.dvrWindowSeconds = next.dvrWindowSeconds;
+  if (form.dvrWindowMinutes !== Math.floor(stream.dvrWindowSeconds / 60))
+    patch.dvrWindowSeconds = next.dvrWindowSeconds;
   if (next.recordingEnabled !== stream.recordingEnabled) patch.recordingEnabled = next.recordingEnabled;
   if (next.liveCaptions !== stream.liveCaptions) patch.liveCaptions = next.liveCaptions;
   if (form.liveCaptions && form.liveCaptionsLanguage !== stream.liveCaptionsLanguage) {

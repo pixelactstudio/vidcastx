@@ -63,7 +63,10 @@ describe("buildVideoPatch", () => {
 
   it("sends null to clear the developer fields", () => {
     expect(
-      buildVideoPatch({ ...video, externalId: "post-9", passthrough: "x" }, { ...values, externalId: "", passthrough: "" }),
+      buildVideoPatch(
+        { ...video, externalId: "post-9", passthrough: "x" },
+        { ...values, externalId: "", passthrough: "" },
+      ),
     ).toEqual({ externalId: null, passthrough: null });
   });
 });

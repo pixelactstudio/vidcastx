@@ -26,7 +26,10 @@ function LibraryRoute() {
       view={view ?? "grid"}
       sort={sort ?? "newest"}
       onViewChange={(next) => {
-        void navigate({ search: (previous) => ({ ...previous, view: next === "grid" ? undefined : next }), replace: true });
+        void navigate({
+          search: (previous) => ({ ...previous, view: next === "grid" ? undefined : next }),
+          replace: true,
+        });
       }}
       onSortChange={(next) => {
         void navigate({

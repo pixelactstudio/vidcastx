@@ -24,12 +24,7 @@ import { UploadDialog } from "#app/features/library/components/upload-dialog";
 import { VideoActionsMenu } from "#app/features/library/components/video-actions-menu";
 import { useSelection } from "#app/features/library/hooks/use-selection";
 import { countLabel, ROOT_LABEL } from "#app/features/library/utils/browse";
-import {
-  matchesQuery,
-  matchesStatus,
-  sortFolders,
-  sortVideos,
-} from "#app/features/library/utils/library-view";
+import { matchesQuery, matchesStatus, sortFolders, sortVideos } from "#app/features/library/utils/library-view";
 import { useActiveOrg, useCanManage } from "#app/features/organizations";
 import { ACCEPT_ATTRIBUTE, startUpload, titleFromFilename, validateUploadFile } from "#app/features/uploads";
 import { VideoCard } from "#app/features/videos";
@@ -262,7 +257,9 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
       />
       <NewFolderDialog open={creating} onOpenChange={setCreating} parentId={folderId} />
       <UploadDialog open={uploading} onOpenChange={setUploading} folderId={folderId} defaultVisibility={visibility} />
-      {folder ? <FolderSettingsDialog open={editingFolder} onOpenChange={setEditingFolder} folderId={folder.id} /> : null}
+      {folder ? (
+        <FolderSettingsDialog open={editingFolder} onOpenChange={setEditingFolder} folderId={folder.id} />
+      ) : null}
     </div>
   );
 }

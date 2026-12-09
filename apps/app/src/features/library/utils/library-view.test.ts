@@ -1,15 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  createdAfterFor,
-  matchesQuery,
-  matchesStatus,
-  pageRangeLabel,
-  sortFolders,
-  sortVideos,
-} from "./library-view";
+import { createdAfterFor, matchesQuery, matchesStatus, pageRangeLabel, sortFolders, sortVideos } from "./library-view";
 
-const video = (title: string, overrides: Partial<{ createdAt: string; views: number; duration: number | null; pinned: boolean }> = {}) => ({
+const video = (
+  title: string,
+  overrides: Partial<{ createdAt: string; views: number; duration: number | null; pinned: boolean }> = {},
+) => ({
   title,
   createdAt: "2026-12-01T10:00:00Z",
   views: 0,

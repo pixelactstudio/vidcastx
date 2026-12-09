@@ -47,7 +47,7 @@ function ColorSwatches({ value, onChange }: { value: string; onChange: (color: s
             }}
             className={cn(
               "focus-visible:ring-ring size-7 border-2 border-transparent outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
-              checked && "ring-foreground ring-2 ring-offset-2 ring-offset-background",
+              checked && "ring-foreground ring-offset-background ring-2 ring-offset-2",
             )}
             style={{ backgroundColor: color.value }}
           />

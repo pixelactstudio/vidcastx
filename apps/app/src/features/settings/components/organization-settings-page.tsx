@@ -6,8 +6,8 @@ import { Button } from "@vidcastx/ui/components/button";
 
 import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { CopyField } from "#app/components/copy-field";
-import { PageHeader } from "#app/components/page-header";
 import { useAppForm } from "#app/components/form/use-app-form";
+import { PageHeader } from "#app/components/page-header";
 import { useActiveOrg, useCanManage } from "#app/features/organizations";
 import {
   useDeleteOrganization,
@@ -73,7 +73,10 @@ function GeneralSection({ name, slug, canEdit }: { name: string; slug: string; c
           <form.AppField name="name">{(field) => <field.TextField label="Organization name" />}</form.AppField>
           <form.AppField name="slug">
             {(field) => (
-              <field.TextField label="Slug" description="Lowercase letters, digits and dashes, unique across this install." />
+              <field.TextField
+                label="Slug"
+                description="Lowercase letters, digits and dashes, unique across this install."
+              />
             )}
           </form.AppField>
         </>

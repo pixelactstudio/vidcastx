@@ -23,7 +23,11 @@ export function LiveNowCard({ streams, pending }: LiveNowCardProps) {
         <CardTitle>Live now</CardTitle>
         <CardDescription>Streams with an encoder connected.</CardDescription>
         <CardAction>
-          <Link to="/live/streams" aria-label="All live streams" className={buttonVariants({ variant: "ghost", size: "icon-sm" })}>
+          <Link
+            to="/live/streams"
+            aria-label="All live streams"
+            className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+          >
             <ArrowRight />
           </Link>
         </CardAction>

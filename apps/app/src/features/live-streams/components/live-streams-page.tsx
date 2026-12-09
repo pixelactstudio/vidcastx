@@ -33,59 +33,59 @@ const FILTER_OPTIONS = LIVE_FILTERS.map((value) => ({ value, label: LIVE_FILTER_
 function StreamsTable({ streams }: { streams: LiveStream[] }) {
   return (
     <div className="border">
-    <Table>
-      <TableHeader className="bg-muted/40">
-        <TableRow>
-          <TableHead>Name</TableHead>
-          <TableHead>Status</TableHead>
-          <TableHead>Mode</TableHead>
-          <TableHead>Visibility</TableHead>
-          <TableHead>Created</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {streams.map((stream) => (
-          <TableRow key={stream.id}>
-            <TableCell className="font-medium">
-              <Link
-                to="/live/$liveStreamId"
-                params={{ liveStreamId: stream.id }}
-                className="underline-offset-4 hover:underline"
-              >
-                {stream.name}
-              </Link>
-            </TableCell>
-            <TableCell>
-              <LiveStatusBadge status={stream.status} />
-            </TableCell>
-            <TableCell>
-              <span className="flex items-center gap-1.5">
-                {MODE_LABELS[stream.mode]}
-                {stream.latency === "low" ? (
-                  <Badge variant="secondary" title="Low-Latency HLS">
-                    LL-HLS
-                  </Badge>
-                ) : null}
-                {stream.liveCaptions ? (
-                  <Badge variant="secondary" title="Live captions">
-                    CC
-                  </Badge>
-                ) : null}
-                {stream.webrtcPlayback ? (
-                  <Badge variant="secondary" title="WebRTC playback">
-                    WebRTC
-                  </Badge>
-                ) : null}
-              </span>
-            </TableCell>
-            <TableCell>
-              <Badge variant="outline">{stream.visibility}</Badge>
-            </TableCell>
-            <TableCell className="text-muted-foreground">{formatDate(stream.createdAt)}</TableCell>
+      <Table>
+        <TableHeader className="bg-muted/40">
+          <TableRow>
+            <TableHead>Name</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead>Mode</TableHead>
+            <TableHead>Visibility</TableHead>
+            <TableHead>Created</TableHead>
           </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+        </TableHeader>
+        <TableBody>
+          {streams.map((stream) => (
+            <TableRow key={stream.id}>
+              <TableCell className="font-medium">
+                <Link
+                  to="/live/$liveStreamId"
+                  params={{ liveStreamId: stream.id }}
+                  className="underline-offset-4 hover:underline"
+                >
+                  {stream.name}
+                </Link>
+              </TableCell>
+              <TableCell>
+                <LiveStatusBadge status={stream.status} />
+              </TableCell>
+              <TableCell>
+                <span className="flex items-center gap-1.5">
+                  {MODE_LABELS[stream.mode]}
+                  {stream.latency === "low" ? (
+                    <Badge variant="secondary" title="Low-Latency HLS">
+                      LL-HLS
+                    </Badge>
+                  ) : null}
+                  {stream.liveCaptions ? (
+                    <Badge variant="secondary" title="Live captions">
+                      CC
+                    </Badge>
+                  ) : null}
+                  {stream.webrtcPlayback ? (
+                    <Badge variant="secondary" title="WebRTC playback">
+                      WebRTC
+                    </Badge>
+                  ) : null}
+                </span>
+              </TableCell>
+              <TableCell>
+                <Badge variant="outline">{stream.visibility}</Badge>
+              </TableCell>
+              <TableCell className="text-muted-foreground">{formatDate(stream.createdAt)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
     </div>
   );
 }

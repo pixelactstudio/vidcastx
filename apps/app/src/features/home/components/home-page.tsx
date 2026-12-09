@@ -2,7 +2,18 @@ import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, BookOpen, CircleAlert, Clapperboard, KeyRound, Link2, LoaderCircle, Radio, Upload, Webhook } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpen,
+  CircleAlert,
+  Clapperboard,
+  KeyRound,
+  Link2,
+  LoaderCircle,
+  Radio,
+  Upload,
+  Webhook,
+} from "lucide-react";
 
 import { Button } from "@vidcastx/ui/components/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
@@ -62,7 +73,9 @@ function StatTile({ label, icon: Icon, value, hint, to, tone = "default" }: Stat
 const TILE_LINK = "text-muted-foreground hover:text-foreground after:absolute after:inset-0";
 
 function sumCounts(...values: (number | undefined)[]): number | undefined {
-  return values.some((value) => value === undefined) ? undefined : values.reduce<number>((sum, value) => sum + (value ?? 0), 0);
+  return values.some((value) => value === undefined)
+    ? undefined
+    : values.reduce<number>((sum, value) => sum + (value ?? 0), 0);
 }
 
 interface QuickLinkProps {
@@ -193,7 +206,7 @@ export function HomePage({ userName }: { userName: string }) {
               <CardTitle>Build with the API</CardTitle>
               <CardDescription>Upload, play and search from your own app with an API key and webhooks.</CardDescription>
             </CardHeader>
-            <CardContent className="grid gap-px border bg-border p-0 sm:grid-cols-3 [&>*]:bg-card">
+            <CardContent className="bg-border [&>*]:bg-card grid gap-px border p-0 sm:grid-cols-3">
               <QuickLink icon={KeyRound} description="Authenticate your servers">
                 <Link to="/developers/api-keys" className="after:absolute after:inset-0">
                   API keys
@@ -217,7 +230,12 @@ export function HomePage({ userName }: { userName: string }) {
           </Card>
         </div>
         <div className="flex min-w-0 flex-col gap-6">
-          <GettingStartedCard videos={total.data ?? null} canManage={canManage} liveOff={liveOff} streams={streams?.length ?? null} />
+          <GettingStartedCard
+            videos={total.data ?? null}
+            canManage={canManage}
+            liveOff={liveOff}
+            streams={streams?.length ?? null}
+          />
           {liveOff ? null : <LiveNowCard streams={streams} pending={live.isPending} />}
         </div>
       </div>

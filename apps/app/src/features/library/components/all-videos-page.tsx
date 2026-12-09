@@ -8,11 +8,7 @@ import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { SegmentedControl } from "@vidcastx/ui/sdk/segmented-control";
 
-import type {
-  AllVideosFilters,
-  CreatedRange,
-  PageSize,
-} from "#app/features/library/utils/library-view";
+import type { AllVideosFilters, CreatedRange, PageSize } from "#app/features/library/utils/library-view";
 import type { VideoStatus } from "#app/features/videos";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
@@ -54,7 +50,13 @@ function isPageSize(value: number): value is PageSize {
   return (PAGE_SIZES as readonly number[]).includes(value);
 }
 
-function ExternalIdFilter({ value, onApply }: { value: string | undefined; onApply: (value: string | undefined) => void }) {
+function ExternalIdFilter({
+  value,
+  onApply,
+}: {
+  value: string | undefined;
+  onApply: (value: string | undefined) => void;
+}) {
   const [draft, setDraft] = useState(value ?? "");
   return (
     <form

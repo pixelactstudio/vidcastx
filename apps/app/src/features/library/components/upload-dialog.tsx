@@ -415,9 +415,7 @@ export function UploadDialog({
               }
             </form.Subscribe>
 
-            <form.Subscribe
-              selector={(state) => state.values.source === "url" || state.values.files.length === 1}
-            >
+            <form.Subscribe selector={(state) => state.values.source === "url" || state.values.files.length === 1}>
               {(single) =>
                 single ? (
                   <>
@@ -432,11 +430,7 @@ export function UploadDialog({
                       <CollapsibleContent className="flex flex-col gap-4 pt-4">
                         <form.AppField name="description">
                           {(field) => (
-                            <field.TextField
-                              label="Description"
-                              multiline
-                              placeholder="What is this video about?"
-                            />
+                            <field.TextField label="Description" multiline placeholder="What is this video about?" />
                           )}
                         </form.AppField>
                         <form.AppField name="externalId">
@@ -496,9 +490,7 @@ export function UploadDialog({
             <FormError message={submitError} />
             <DialogFooter>
               <form.AppForm>
-                <form.Subscribe
-                  selector={(state) => submitLabel(state.values.source, state.values.files.length)}
-                >
+                <form.Subscribe selector={(state) => submitLabel(state.values.source, state.values.files.length)}>
                   {(label) => <form.SubmitButton pendingLabel="Starting...">{label}</form.SubmitButton>}
                 </form.Subscribe>
               </form.AppForm>

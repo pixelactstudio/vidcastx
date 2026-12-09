@@ -47,7 +47,11 @@ export function CommandPalette({ open, onOpenChange, actions }: CommandPalettePr
       className="sm:max-w-lg"
     >
       <Command>
-        <CommandInput placeholder="Search pages and actions, or type to search videos…" value={query} onValueChange={setQuery} />
+        <CommandInput
+          placeholder="Search pages and actions, or type to search videos…"
+          value={query}
+          onValueChange={setQuery}
+        />
         <CommandList className="max-h-96">
           <CommandEmpty>Nothing matches.</CommandEmpty>
           {trimmed ? (

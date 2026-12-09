@@ -73,7 +73,10 @@ async function trashedVideoIds(): Promise<string[]> {
   }
 }
 
-function useBulkMutation<TInput>(run: (input: TInput) => Promise<BulkOutcome>, kind: (input: TInput) => BulkAction["kind"]) {
+function useBulkMutation<TInput>(
+  run: (input: TInput) => Promise<BulkOutcome>,
+  kind: (input: TInput) => BulkAction["kind"],
+) {
   const queryClient = useQueryClient();
   const { id: orgId } = useActiveOrg();
   return useMutation({

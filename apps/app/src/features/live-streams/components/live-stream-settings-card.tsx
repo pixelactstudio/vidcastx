@@ -142,7 +142,12 @@ export function LiveStreamSettingsCard({ stream, canManage }: { stream: LiveStre
       </CardContent>
       {canManage ? (
         // A new form each time it opens, from the stream as it is then; the poll's refreshes leave edits alone.
-        <EditSettingsDialog key={editing ? "open" : "closed"} stream={stream} open={editing} onOpenChange={setEditing} />
+        <EditSettingsDialog
+          key={editing ? "open" : "closed"}
+          stream={stream}
+          open={editing}
+          onOpenChange={setEditing}
+        />
       ) : null}
     </Card>
   );

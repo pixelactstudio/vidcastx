@@ -5,10 +5,10 @@ import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
+import type { SocialProviderId } from "#app/features/settings/validator/settings-schema";
 import { ErrorState } from "#app/components/error-state";
 import { useLinkSocial, useUnlinkAccount } from "#app/features/settings/api/account-mutations";
 import { accountsQueryOptions } from "#app/features/settings/api/account-queries";
-import type { SocialProviderId } from "#app/features/settings/validator/settings-schema";
 import { SettingsSection } from "#app/features/settings/components/settings-section";
 import { formatDate } from "#app/lib/format";
 

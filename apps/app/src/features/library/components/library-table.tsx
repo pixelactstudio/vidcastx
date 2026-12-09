@@ -88,7 +88,9 @@ export function LibraryTable({ folders = [], videos, selection }: LibraryTablePr
               <TableCell className="hidden sm:table-cell">
                 <VisibilityCell visibility={folder.visibility} />
               </TableCell>
-              <TableCell className="text-muted-foreground hidden sm:table-cell">{formatDate(folder.createdAt)}</TableCell>
+              <TableCell className="text-muted-foreground hidden sm:table-cell">
+                {formatDate(folder.createdAt)}
+              </TableCell>
               <TableCell>
                 <FolderActionsMenu folder={folder} />
               </TableCell>
@@ -115,7 +117,9 @@ export function LibraryTable({ folders = [], videos, selection }: LibraryTablePr
                   >
                     <VideoThumbnail url={video.thumbnailUrl} className="w-16" />
                     <span className="flex min-w-0 items-center gap-1.5">
-                      {video.pinned ? <Pin className="text-muted-foreground size-3 shrink-0" aria-label="Pinned" /> : null}
+                      {video.pinned ? (
+                        <Pin className="text-muted-foreground size-3 shrink-0" aria-label="Pinned" />
+                      ) : null}
                       <span className="truncate hover:underline">{video.title}</span>
                     </span>
                   </Link>
@@ -132,7 +136,9 @@ export function LibraryTable({ folders = [], videos, selection }: LibraryTablePr
                 <TableCell className="hidden sm:table-cell">
                   <VisibilityCell visibility={video.visibility} />
                 </TableCell>
-                <TableCell className="text-muted-foreground hidden sm:table-cell">{formatDate(video.createdAt)}</TableCell>
+                <TableCell className="text-muted-foreground hidden sm:table-cell">
+                  {formatDate(video.createdAt)}
+                </TableCell>
                 <TableCell>
                   <VideoActionsMenu video={video} alwaysVisible />
                 </TableCell>
