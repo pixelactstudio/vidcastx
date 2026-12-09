@@ -50,7 +50,9 @@ function fakeStreamServer(initial: Partial<LiveStream> = {}, sessions: LiveSessi
     .on("GET", `${ITEM}/sessions`, () => reply({ nextCursor: null, sessions }))
     .on("GET", `${ITEM}/health`, () => reply({ status: stream.status, health: HEALTH }))
     .on("POST", `${ITEM}/playback-token`, reply({ token: "jwt.preview", expiresAt: "2026-12-09T14:00:00.000Z" }))
-    .on("GET", "/api/v1/live-streams", () => reply({ page: 1, limit: 100, total: 1, nextCursor: null, liveStreams: [stream] }))
+    .on("GET", "/api/v1/live-streams", () =>
+      reply({ page: 1, limit: 100, total: 1, nextCursor: null, liveStreams: [stream] }),
+    )
     .on("POST", `${ITEM}/reset-stream-key`, () => reply(liveStreamWithKey(initial, NEW_KEY)))
     .on("POST", `${ITEM}/disable`, () => {
       stream = { ...stream, status: "disabled" };
@@ -184,7 +186,13 @@ describe("Live stream page", () => {
 
   test("lists the sessions, linking each recording to its video", async () => {
     fakeStreamServer({ status: "active" }, [
-      session({ id: "lss_now", startedAt: new Date("2026-12-09T09:00:00Z"), endedAt: null, endReason: null, recordingVideoId: null }),
+      session({
+        id: "lss_now",
+        startedAt: new Date("2026-12-09T09:00:00Z"),
+        endedAt: null,
+        endReason: null,
+        recordingVideoId: null,
+      }),
       session(),
       session({ id: "lss_failed", endReason: "error", recordingVideoId: null }),
     ]);

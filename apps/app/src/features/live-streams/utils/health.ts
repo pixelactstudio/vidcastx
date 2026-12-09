@@ -32,8 +32,7 @@ export function healthRows(health: HealthSample): HealthRow[] {
   return [
     {
       label: "Bitrate",
-      value:
-        health.videoBitrateKbps === null ? "—" : `${health.videoBitrateKbps.toLocaleString("en-US")} kbps (video)`,
+      value: health.videoBitrateKbps === null ? "—" : `${health.videoBitrateKbps.toLocaleString("en-US")} kbps (video)`,
     },
     { label: "Frame rate", value: frameRateText(health.frameRate) },
     {

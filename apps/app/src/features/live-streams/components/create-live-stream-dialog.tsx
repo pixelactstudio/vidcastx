@@ -15,12 +15,12 @@ import { Switch } from "@vidcastx/ui/components/switch";
 
 import type { CreateLiveStreamBody } from "#app/features/live-streams/validator/live-stream-schema";
 import { useAppForm } from "#app/components/form/use-app-form";
+import { FolderPicker } from "#app/features/library";
 import {
   DEFAULT_LIVE_STREAM_FORM,
   LiveStreamFormSchema,
   toCreateBody,
 } from "#app/features/live-streams/validator/live-stream-schema";
-import { FolderPicker } from "#app/features/library";
 
 interface CreateLiveStreamDialogProps {
   open: boolean;
