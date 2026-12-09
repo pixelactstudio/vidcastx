@@ -71,6 +71,7 @@ const CachedLivePlayable = z.object({
   sessionId: z.string().nullable(),
   lastSessionEndedAt: z.iso.datetime().nullable(),
   recordingPlaybackId: z.string().nullable(),
+  recordingPolicy: z.enum(PLAYBACK_POLICIES).nullable(),
 });
 
 function serialize(playable: VideoPlayable): string {
