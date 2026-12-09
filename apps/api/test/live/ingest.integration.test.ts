@@ -6,7 +6,7 @@ import { setMediaMtxClient } from "@server/live/mediamtx";
 import { signPublishToken } from "@server/live/publish-token";
 import { liveSettings } from "@server/live/settings";
 import { generateStreamKey } from "@server/live/stream-key";
-import { reconcileLiveOnce } from "@server/modules/internal/cron";
+import { dispatcherCronPlugin, reconcileLiveOnce } from "@server/modules/internal/cron";
 import { liveAuthRateLimiter } from "@server/modules/internal/rate-limiter";
 import { signPlaybackToken } from "@server/modules/v1/playback/token";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -35,6 +35,8 @@ const subscriber = redis.duplicate();
 const endedMessages: string[] = [];
 
 beforeAll(async () => {
+  // The schedules start with the import: a real reconciler tick would take the lock, or write during a reset.
+  for (const job of Object.values(dispatcherCronPlugin.store.cron)) job.stop();
   await subscriber.subscribe(LIVE_ENDED_CHANNEL);
   subscriber.on("message", (_channel: string, message: string) => {
     endedMessages.push(message);
