@@ -226,7 +226,7 @@ Things to check when you choose models:
 
 Hosted AI calls go to paid APIs and are billed by the provider, not by VidcastX; local servers cost only their hardware. Rough shape of the cost with hosted providers:
 
-- **Speech-to-text** is billed per minute of audio. The worker sends a compressed mono speech track, not the video.
+- **Speech-to-text** is billed per minute of audio. The worker sends a compressed mono speech track, not the video. [Live captions](/docs/concepts/live-captions), when a stream turns them on, are billed for every minute the stream is live.
 - **Chapters and summary** are billed per token of transcript sent and text returned.
 - **Caption translation** is billed the same way, once per language: every cue's text goes out and comes back translated.
 - **Embeddings** are billed per token of transcript.

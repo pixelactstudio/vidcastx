@@ -1,5 +1,5 @@
 import type { LiveStreamStatus } from "@vidcastx/database/schema/live-stream-schema";
-import type { LiveJobIngest } from "@vidcastx/queue/types";
+import type { LiveJobData, LiveJobIngest } from "@vidcastx/queue/types";
 
 import { and, eq, inArray, isNull, or } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -7,6 +7,7 @@ import { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream
 
 import type { IngestServer } from "./ingest-servers";
 import type { IngestPath, MediaMtxClient } from "./mediamtx";
+import { aiCapabilities, aiConfig } from "../ai/config";
 import { tryCatch } from "../utils/try-catch";
 import { liveStreamIdFromPath, livePath } from "./ingest";
 import { moveLiveStream } from "./lifecycle";
@@ -44,6 +45,8 @@ const STREAM_COLUMNS = {
   status: liveStreams.status,
   mode: liveStreams.mode,
   reconnectWindowSeconds: liveStreams.reconnectWindowSeconds,
+  liveCaptions: liveStreams.liveCaptions,
+  liveCaptionsLanguage: liveStreams.liveCaptionsLanguage,
   dvrWindowSeconds: liveStreams.dvrWindowSeconds,
   updatedAt: liveStreams.updatedAt,
   ingestServerId: liveStreams.ingestServerId,
@@ -55,6 +58,8 @@ interface SyncedStream {
   status: LiveStreamStatus;
   mode: "standard" | "passthrough";
   reconnectWindowSeconds: number;
+  liveCaptions: boolean;
+  liveCaptionsLanguage: string;
   dvrWindowSeconds: number;
   updatedAt: Date;
   ingestServerId: string | null;
@@ -89,9 +94,19 @@ function ingestOfJob(server: IngestServer): LiveJobIngest {
     : { serverId: server.id, host: server.rtsp.host, rtspPort: server.rtsp.port };
 }
 
-/** Queue the job of the session's current connection, with the ingest server the worker pulls it from. */
-async function queueSession(stream: SyncedStream, server: IngestServer, session: OpenSession): Promise<void> {
-  await ensureLiveJob({
+/**
+ * The live worker's job for the session's current connection, with the ingest
+ * server the worker pulls it from. Live captions ride along when the stream
+ * has them on and speech-to-text is still configured (it may have been
+ * removed since they were turned on).
+ */
+export function liveJobData(
+  stream: SyncedStream,
+  server: IngestServer,
+  session: Pick<OpenSession, "id" | "connections">,
+  transcription: boolean,
+): LiveJobData {
+  const data: LiveJobData = {
     streamId: stream.id,
     sessionId: session.id,
     connection: session.connections,
@@ -99,7 +114,14 @@ async function queueSession(stream: SyncedStream, server: IngestServer, session:
     mode: stream.mode,
     ingest: ingestOfJob(server),
     dvrWindowSeconds: stream.dvrWindowSeconds,
-  });
+  };
+  if (stream.liveCaptions && transcription) data.captions = { language: stream.liveCaptionsLanguage };
+  return data;
+}
+
+/** Queue the job of the session's current connection. */
+async function queueSession(stream: SyncedStream, server: IngestServer, session: OpenSession): Promise<void> {
+  await ensureLiveJob(liveJobData(stream, server, session, aiCapabilities(aiConfig()).transcription));
 }
 
 /**

@@ -7674,7 +7674,7 @@
           "Playback"
         ],
         "summary": "Get a subtitle playlist",
-        "description": "The HLS subtitles rendition of a caption track (e.g. `en.m3u8`), pointing at its presigned WebVTT file.",
+        "description": "The HLS subtitles rendition of a caption track (e.g. `en.m3u8`), pointing at its presigned WebVTT file. For a live stream with live captions: the worker's sliding window of WebVTT segments, cached for a second, each served through the segment route (or the CDN); 404 while the stream is not live, 503 (with `Retry-After`) while its worker is briefly unavailable.",
         "security": [],
         "parameters": [
           {
@@ -7752,6 +7752,24 @@
           },
           "404": {
             "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Response for status 503",
             "content": {
               "application/json": {
                 "schema": {
@@ -8407,6 +8425,8 @@
                           "reconnectWindowSeconds",
                           "dvrWindowSeconds",
                           "recordingEnabled",
+                          "liveCaptions",
+                          "liveCaptionsLanguage",
                           "webrtcPlayback",
                           "externalId",
                           "passthrough",
@@ -8470,6 +8490,12 @@
                           },
                           "recordingEnabled": {
                             "type": "boolean"
+                          },
+                          "liveCaptions": {
+                            "type": "boolean"
+                          },
+                          "liveCaptionsLanguage": {
+                            "type": "string"
                           },
                           "webrtcPlayback": {
                             "type": "boolean"
@@ -8561,7 +8587,7 @@
           "Live Streams"
         ],
         "summary": "Create a live stream",
-        "description": "Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`; 409 when the organization already has `LIVE_MAX_STREAMS_PER_ORG` streams.",
+        "description": "Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`, or when `liveCaptions` is on and no speech-to-text provider is configured; 409 when the organization already has `LIVE_MAX_STREAMS_PER_ORG` streams.",
         "security": [
           {
             "apiKey": []
@@ -8644,6 +8670,15 @@
                   },
                   "recordingEnabled": {
                     "type": "boolean"
+                  },
+                  "liveCaptions": {
+                    "description": "Live captions: speech-to-text a few seconds behind live, as a WebVTT subtitles track. Billed by the speech-to-text provider per minute of stream, so off by default; refused (400) when no provider is configured. Applies from the next session.",
+                    "type": "boolean"
+                  },
+                  "liveCaptionsLanguage": {
+                    "pattern": "^[a-z]{2}$",
+                    "description": "ISO 639-1 code of the spoken language live captions transcribe. Default `en`.",
+                    "type": "string"
                   },
                   "webrtcPlayback": {
                     "description": "Also offer sub-second playback over WebRTC (WHEP) while live, next to HLS. Not cached by a CDN and in the encoder's one quality, so it suits small audiences; needs WebRTC set up on the install. Default false.",
@@ -8743,6 +8778,15 @@
                   "recordingEnabled": {
                     "type": "boolean"
                   },
+                  "liveCaptions": {
+                    "description": "Live captions: speech-to-text a few seconds behind live, as a WebVTT subtitles track. Billed by the speech-to-text provider per minute of stream, so off by default; refused (400) when no provider is configured. Applies from the next session.",
+                    "type": "boolean"
+                  },
+                  "liveCaptionsLanguage": {
+                    "pattern": "^[a-z]{2}$",
+                    "description": "ISO 639-1 code of the spoken language live captions transcribe. Default `en`.",
+                    "type": "string"
+                  },
                   "webrtcPlayback": {
                     "description": "Also offer sub-second playback over WebRTC (WHEP) while live, next to HLS. Not cached by a CDN and in the encoder's one quality, so it suits small audiences; needs WebRTC set up on the install. Default false.",
                     "type": "boolean"
@@ -8841,6 +8885,15 @@
                   "recordingEnabled": {
                     "type": "boolean"
                   },
+                  "liveCaptions": {
+                    "description": "Live captions: speech-to-text a few seconds behind live, as a WebVTT subtitles track. Billed by the speech-to-text provider per minute of stream, so off by default; refused (400) when no provider is configured. Applies from the next session.",
+                    "type": "boolean"
+                  },
+                  "liveCaptionsLanguage": {
+                    "pattern": "^[a-z]{2}$",
+                    "description": "ISO 639-1 code of the spoken language live captions transcribe. Default `en`.",
+                    "type": "string"
+                  },
                   "webrtcPlayback": {
                     "description": "Also offer sub-second playback over WebRTC (WHEP) while live, next to HLS. Not cached by a CDN and in the encoder's one quality, so it suits small audiences; needs WebRTC set up on the install. Default false.",
                     "type": "boolean"
@@ -8888,6 +8941,8 @@
                     "reconnectWindowSeconds",
                     "dvrWindowSeconds",
                     "recordingEnabled",
+                    "liveCaptions",
+                    "liveCaptionsLanguage",
                     "webrtcPlayback",
                     "externalId",
                     "passthrough",
@@ -8953,6 +9008,12 @@
                     },
                     "recordingEnabled": {
                       "type": "boolean"
+                    },
+                    "liveCaptions": {
+                      "type": "boolean"
+                    },
+                    "liveCaptionsLanguage": {
+                      "type": "string"
                     },
                     "webrtcPlayback": {
                       "type": "boolean"
@@ -10106,6 +10167,8 @@
                     "reconnectWindowSeconds",
                     "dvrWindowSeconds",
                     "recordingEnabled",
+                    "liveCaptions",
+                    "liveCaptionsLanguage",
                     "webrtcPlayback",
                     "externalId",
                     "passthrough",
@@ -10169,6 +10232,12 @@
                     },
                     "recordingEnabled": {
                       "type": "boolean"
+                    },
+                    "liveCaptions": {
+                      "type": "boolean"
+                    },
+                    "liveCaptionsLanguage": {
+                      "type": "string"
                     },
                     "webrtcPlayback": {
                       "type": "boolean"
@@ -10257,7 +10326,7 @@
           "Live Streams"
         ],
         "summary": "Update a live stream",
-        "description": "Change the name, folder, visibility, mode, reconnect window, DVR window, recording, WebRTC playback, `externalId` or `passthrough`. Mode, DVR and recording changes apply from the next session; WebRTC playback from the next viewer. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`. Sends `live_stream.updated`.",
+        "description": "Change the name, folder, visibility, mode, reconnect window, DVR window, recording, live captions, WebRTC playback, `externalId` or `passthrough`. Mode, DVR, recording and live caption changes apply from the next session; WebRTC playback from the next viewer. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`, or when turning live captions on without a speech-to-text provider. Sends `live_stream.updated`.",
         "security": [
           {
             "apiKey": []
@@ -10348,6 +10417,15 @@
                   },
                   "recordingEnabled": {
                     "type": "boolean"
+                  },
+                  "liveCaptions": {
+                    "description": "Live captions: speech-to-text a few seconds behind live, as a WebVTT subtitles track. Billed by the speech-to-text provider per minute of stream, so off by default; refused (400) when no provider is configured. Applies from the next session.",
+                    "type": "boolean"
+                  },
+                  "liveCaptionsLanguage": {
+                    "pattern": "^[a-z]{2}$",
+                    "description": "ISO 639-1 code of the spoken language live captions transcribe. Default `en`.",
+                    "type": "string"
                   },
                   "webrtcPlayback": {
                     "description": "Also offer sub-second playback over WebRTC (WHEP) while live, next to HLS. Not cached by a CDN and in the encoder's one quality, so it suits small audiences; needs WebRTC set up on the install. Default false.",
@@ -10444,6 +10522,15 @@
                   "recordingEnabled": {
                     "type": "boolean"
                   },
+                  "liveCaptions": {
+                    "description": "Live captions: speech-to-text a few seconds behind live, as a WebVTT subtitles track. Billed by the speech-to-text provider per minute of stream, so off by default; refused (400) when no provider is configured. Applies from the next session.",
+                    "type": "boolean"
+                  },
+                  "liveCaptionsLanguage": {
+                    "pattern": "^[a-z]{2}$",
+                    "description": "ISO 639-1 code of the spoken language live captions transcribe. Default `en`.",
+                    "type": "string"
+                  },
                   "webrtcPlayback": {
                     "description": "Also offer sub-second playback over WebRTC (WHEP) while live, next to HLS. Not cached by a CDN and in the encoder's one quality, so it suits small audiences; needs WebRTC set up on the install. Default false.",
                     "type": "boolean"
@@ -10539,6 +10626,15 @@
                   "recordingEnabled": {
                     "type": "boolean"
                   },
+                  "liveCaptions": {
+                    "description": "Live captions: speech-to-text a few seconds behind live, as a WebVTT subtitles track. Billed by the speech-to-text provider per minute of stream, so off by default; refused (400) when no provider is configured. Applies from the next session.",
+                    "type": "boolean"
+                  },
+                  "liveCaptionsLanguage": {
+                    "pattern": "^[a-z]{2}$",
+                    "description": "ISO 639-1 code of the spoken language live captions transcribe. Default `en`.",
+                    "type": "string"
+                  },
                   "webrtcPlayback": {
                     "description": "Also offer sub-second playback over WebRTC (WHEP) while live, next to HLS. Not cached by a CDN and in the encoder's one quality, so it suits small audiences; needs WebRTC set up on the install. Default false.",
                     "type": "boolean"
@@ -10586,6 +10682,8 @@
                     "reconnectWindowSeconds",
                     "dvrWindowSeconds",
                     "recordingEnabled",
+                    "liveCaptions",
+                    "liveCaptionsLanguage",
                     "webrtcPlayback",
                     "externalId",
                     "passthrough",
@@ -10649,6 +10747,12 @@
                     },
                     "recordingEnabled": {
                       "type": "boolean"
+                    },
+                    "liveCaptions": {
+                      "type": "boolean"
+                    },
+                    "liveCaptionsLanguage": {
+                      "type": "string"
                     },
                     "webrtcPlayback": {
                       "type": "boolean"
@@ -11215,6 +11319,8 @@
                     "reconnectWindowSeconds",
                     "dvrWindowSeconds",
                     "recordingEnabled",
+                    "liveCaptions",
+                    "liveCaptionsLanguage",
                     "webrtcPlayback",
                     "externalId",
                     "passthrough",
@@ -11280,6 +11386,12 @@
                     },
                     "recordingEnabled": {
                       "type": "boolean"
+                    },
+                    "liveCaptions": {
+                      "type": "boolean"
+                    },
+                    "liveCaptionsLanguage": {
+                      "type": "string"
                     },
                     "webrtcPlayback": {
                       "type": "boolean"
@@ -11463,6 +11575,8 @@
                     "reconnectWindowSeconds",
                     "dvrWindowSeconds",
                     "recordingEnabled",
+                    "liveCaptions",
+                    "liveCaptionsLanguage",
                     "webrtcPlayback",
                     "externalId",
                     "passthrough",
@@ -11526,6 +11640,12 @@
                     },
                     "recordingEnabled": {
                       "type": "boolean"
+                    },
+                    "liveCaptions": {
+                      "type": "boolean"
+                    },
+                    "liveCaptionsLanguage": {
+                      "type": "string"
                     },
                     "webrtcPlayback": {
                       "type": "boolean"
@@ -11691,6 +11811,8 @@
                     "reconnectWindowSeconds",
                     "dvrWindowSeconds",
                     "recordingEnabled",
+                    "liveCaptions",
+                    "liveCaptionsLanguage",
                     "webrtcPlayback",
                     "externalId",
                     "passthrough",
@@ -11754,6 +11876,12 @@
                     },
                     "recordingEnabled": {
                       "type": "boolean"
+                    },
+                    "liveCaptions": {
+                      "type": "boolean"
+                    },
+                    "liveCaptionsLanguage": {
+                      "type": "string"
                     },
                     "webrtcPlayback": {
                       "type": "boolean"
@@ -11919,6 +12047,8 @@
                     "reconnectWindowSeconds",
                     "dvrWindowSeconds",
                     "recordingEnabled",
+                    "liveCaptions",
+                    "liveCaptionsLanguage",
                     "webrtcPlayback",
                     "externalId",
                     "passthrough",
@@ -11982,6 +12112,12 @@
                     },
                     "recordingEnabled": {
                       "type": "boolean"
+                    },
+                    "liveCaptions": {
+                      "type": "boolean"
+                    },
+                    "liveCaptionsLanguage": {
+                      "type": "string"
                     },
                     "webrtcPlayback": {
                       "type": "boolean"
