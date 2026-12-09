@@ -96,7 +96,9 @@ export async function processRecording(data: LiveRecordingJobData, deps: Recordi
 }
 
 /** The BullMQ processor of the `live-recording` queue. */
-export function createRecordingProcessor(deps: RecordingDeps): (job: Job<LiveRecordingJobData>) => Promise<RecordingOutcome> {
+export function createRecordingProcessor(
+  deps: RecordingDeps,
+): (job: Job<LiveRecordingJobData>) => Promise<RecordingOutcome> {
   return (job) => processRecording(job.data, deps);
 }
 

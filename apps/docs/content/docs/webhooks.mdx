@@ -27,16 +27,16 @@ Webhook endpoints belong to an organization. Manage them in the dashboard under 
 
 [Live streams](/docs/concepts/live-streams) send their own events, when live streaming is turned on:
 
-| Event                      | Sent when                                                                                                       |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `live_stream.created`      | A live stream was created with `POST /api/v1/live-streams`.                                                     |
-| `live_stream.updated`      | A live stream's settings were changed with `PATCH /api/v1/live-streams/{id}`.                                   |
-| `live_stream.connected`    | An encoder connected: a new session started, or a dropped encoder came back within the reconnect window.        |
-| `live_stream.active`       | The stream can be watched.                                                                                      |
-| `live_stream.disconnected` | The encoder dropped. The session stays open for the reconnect window.                                           |
-| `live_stream.idle`         | The stream is idle again: its session ended, or it was enabled after being disabled.                            |
-| `live_stream.disabled`     | The stream was disabled and refuses encoders.                                                                   |
-| `live_stream.deleted`      | The stream was deleted.                                                                                         |
+| Event                      | Sent when                                                                                                                |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `live_stream.created`      | A live stream was created with `POST /api/v1/live-streams`.                                                              |
+| `live_stream.updated`      | A live stream's settings were changed with `PATCH /api/v1/live-streams/{id}`.                                            |
+| `live_stream.connected`    | An encoder connected: a new session started, or a dropped encoder came back within the reconnect window.                 |
+| `live_stream.active`       | The stream can be watched.                                                                                               |
+| `live_stream.disconnected` | The encoder dropped. The session stays open for the reconnect window.                                                    |
+| `live_stream.idle`         | The stream is idle again: its session ended, or it was enabled after being disabled.                                     |
+| `live_stream.disabled`     | The stream was disabled and refuses encoders.                                                                            |
+| `live_stream.deleted`      | The stream was deleted.                                                                                                  |
 | `live_session.ended`       | A session ended. `data` is the session (with its `endReason` and `recordingVideoId`) and its stream, under `liveStream`. |
 
 An endpoint can subscribe to a subset. With no filter it receives every event except `webhook.test`.

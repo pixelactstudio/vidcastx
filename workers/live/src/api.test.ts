@@ -62,6 +62,8 @@ describe("createLiveApi", () => {
       expect(await createLiveApi(client).reportRecording("lss_1", "vid_1", { outcome: "uploaded" })).toBe("gone");
     }
     const failing = clientAnswering(() => Promise.reject(new MachineApiError("/x", 503, "down")));
-    await expect(createLiveApi(failing).reportRecording("lss_1", "vid_1", { outcome: "uploaded" })).rejects.toThrow("503");
+    await expect(createLiveApi(failing).reportRecording("lss_1", "vid_1", { outcome: "uploaded" })).rejects.toThrow(
+      "503",
+    );
   });
 });

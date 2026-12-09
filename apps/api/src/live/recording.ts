@@ -226,4 +226,3 @@ export async function recordingStorageFull(): Promise<boolean> {
     return false;
   }
 }
-

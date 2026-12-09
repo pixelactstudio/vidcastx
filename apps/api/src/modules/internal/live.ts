@@ -1,8 +1,8 @@
 import { Elysia, t } from "elysia";
 
 import { env } from "../../env";
-import { authorizeIngest } from "../../live/ingest-auth";
 import { liveStreamIdFromPath } from "../../live/ingest";
+import { authorizeIngest } from "../../live/ingest-auth";
 import { syncLiveStream } from "../../live/ingest-sync";
 import { MediaMtxError, mediaMtx } from "../../live/mediamtx";
 import { liveSettings } from "../../live/settings";
@@ -79,7 +79,12 @@ export const internalLiveController = new Elysia({ prefix: "/live", name: "inter
     },
     {
       body: LiveAuthBody,
-      response: { 200: t.Object({ allowed: t.Literal(true) }), 401: ErrorResponse, 403: ErrorResponse, 429: ErrorResponse },
+      response: {
+        200: t.Object({ allowed: t.Literal(true) }),
+        401: ErrorResponse,
+        403: ErrorResponse,
+        429: ErrorResponse,
+      },
     },
   )
 

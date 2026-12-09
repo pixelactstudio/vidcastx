@@ -122,7 +122,14 @@ async function play(playbackId: string): Promise<z.infer<typeof PlaybackSchema>>
 /** The recorded segments left on the live worker's volume for a stream. */
 async function segmentsLeft(streamId: string): Promise<string[]> {
   const output = await Stack.system().compose(
-    ["exec", "-T", "live-worker", "sh", "-c", `ls -1 /var/lib/vidcastx-recordings/live/${streamId} 2>/dev/null || true`],
+    [
+      "exec",
+      "-T",
+      "live-worker",
+      "sh",
+      "-c",
+      `ls -1 /var/lib/vidcastx-recordings/live/${streamId} 2>/dev/null || true`,
+    ],
     { capture: true },
   );
   return output.split("\n").filter((line) => line.endsWith(".mp4"));

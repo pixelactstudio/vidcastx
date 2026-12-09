@@ -37,9 +37,9 @@ describe("reportIfOutOfAttempts", () => {
   it("waits while attempts are left, and never reports a recording without a video", async () => {
     const api = fakeApi();
 
-    expect(await reportIfOutOfAttempts({ data: DATA, attemptsMade: 2, opts: { attempts: 5 } }, new Error("x"), api)).toBe(
-      false,
-    );
+    expect(
+      await reportIfOutOfAttempts({ data: DATA, attemptsMade: 2, opts: { attempts: 5 } }, new Error("x"), api),
+    ).toBe(false);
     expect(
       await reportIfOutOfAttempts(
         { data: { ...DATA, videoId: null, uploadKey: null }, attemptsMade: 5, opts: { attempts: 5 } },

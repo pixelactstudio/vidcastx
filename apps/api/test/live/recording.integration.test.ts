@@ -3,8 +3,8 @@ import { env } from "@server/env";
 import { moveLiveStream } from "@server/live/lifecycle";
 import { RECORDING_STALL_MS, requeueStalledRecordings } from "@server/live/recording";
 import { generateStreamKey } from "@server/live/stream-key";
-import { signM2MToken } from "@server/modules/internal/token";
 import { liveAuthRateLimiter } from "@server/modules/internal/rate-limiter";
+import { signM2MToken } from "@server/modules/internal/token";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { eq, sql } from "@vidcastx/database";
@@ -206,7 +206,9 @@ describe("POST /api/internal/live/sessions/:sessionId/recording", () => {
     await api.internal.live.sessions({ sessionId }).recording.post({ videoId, outcome: "uploaded" }, auth());
     await db.update(videos).set({ status: "processing" }).where(eq(videos.id, videoId));
 
-    const uploaded = await api.internal.live.sessions({ sessionId }).recording.post({ videoId, outcome: "uploaded" }, auth());
+    const uploaded = await api.internal.live
+      .sessions({ sessionId })
+      .recording.post({ videoId, outcome: "uploaded" }, auth());
     const failed = await api.internal.live
       .sessions({ sessionId })
       .recording.post({ videoId, outcome: "failed", reason: "late" }, auth());
@@ -220,7 +222,10 @@ describe("POST /api/internal/live/sessions/:sessionId/recording", () => {
 
     const { status } = await api.internal.live
       .sessions({ sessionId })
-      .recording.post({ videoId, outcome: "failed", reason: "ffmpeg: /var/lib/vidcastx-recordings/… Invalid data" }, auth());
+      .recording.post(
+        { videoId, outcome: "failed", reason: "ffmpeg: /var/lib/vidcastx-recordings/… Invalid data" },
+        auth(),
+      );
 
     expect(status).toBe(200);
     expect(await videoRow(videoId)).toMatchObject({
