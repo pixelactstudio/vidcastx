@@ -43,6 +43,7 @@ Newest first. Filter by `status`, `folderId`, `externalId`, `createdAfter` and `
 | `liveStreams[].visibility`             | `"public" \| "private"`                                             |                                                                                                                     |
 | `liveStreams[].status`                 | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |                                                                                                                     |
 | `liveStreams[].mode`                   | `"standard" \| "passthrough"`                                       |                                                                                                                     |
+| `liveStreams[].latency`                | `"standard" \| "low"`                                               |                                                                                                                     |
 | `liveStreams[].playbackId`             | `string`                                                            |                                                                                                                     |
 | `liveStreams[].playbackPolicy`         | `"public" \| "signed"`                                              |                                                                                                                     |
 | `liveStreams[].reconnectWindowSeconds` | `number`                                                            |                                                                                                                     |
@@ -91,6 +92,7 @@ JSON.
 | `folderId`               | `string \| null`              | no       | Folder the recordings are saved in.. pattern `^fld_`                                                                                                                                                                 |
 | `visibility`             | `"private" \| "public"`       | no       |                                                                                                                                                                                                                      |
 | `mode`                   | `"standard" \| "passthrough"` | no       |                                                                                                                                                                                                                      |
+| `latency`                | `"standard" \| "low"`         | no       |                                                                                                                                                                                                                      |
 | `reconnectWindowSeconds` | `integer`                     | no       | Seconds an encoder may be gone before the session ends. Default 60.. 0 to 1800                                                                                                                                       |
 | `dvrWindowSeconds`       | `integer`                     | no       | Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.. min 0 |
 | `recordingEnabled`       | `boolean`                     | no       |                                                                                                                                                                                                                      |
@@ -108,6 +110,7 @@ JSON.
 | `visibility`              | `"public" \| "private"`                                             |                                                                                                                     |
 | `status`                  | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |                                                                                                                     |
 | `mode`                    | `"standard" \| "passthrough"`                                       |                                                                                                                     |
+| `latency`                 | `"standard" \| "low"`                                               |                                                                                                                     |
 | `playbackId`              | `string`                                                            |                                                                                                                     |
 | `playbackPolicy`          | `"public" \| "signed"`                                              |                                                                                                                     |
 | `reconnectWindowSeconds`  | `number`                                                            |                                                                                                                     |
@@ -436,6 +439,7 @@ The stream's settings and status. The stream key is never returned here.
 | `visibility`             | `"public" \| "private"`                                             |                                                                                                                     |
 | `status`                 | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |                                                                                                                     |
 | `mode`                   | `"standard" \| "passthrough"`                                       |                                                                                                                     |
+| `latency`                | `"standard" \| "low"`                                               |                                                                                                                     |
 | `playbackId`             | `string`                                                            |                                                                                                                     |
 | `playbackPolicy`         | `"public" \| "signed"`                                              |                                                                                                                     |
 | `reconnectWindowSeconds` | `number`                                                            |                                                                                                                     |
@@ -470,7 +474,7 @@ curl "$VIDCASTX_URL/api/v1/live-streams/ls_abc123" \
 
 `PATCH` `/api/v1/live-streams/{id}`
 
-Change the name, folder, visibility, mode, reconnect window, DVR window, recording, WebRTC playback, `externalId` or `passthrough`. Mode, DVR and recording changes apply from the next session; WebRTC playback from the next viewer. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`. Sends `live_stream.updated`.
+Change the name, folder, visibility, mode, latency, reconnect window, DVR window, recording, WebRTC playback, `externalId` or `passthrough`. Mode, latency, DVR and recording changes apply from the next session; WebRTC playback from the next viewer. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`. Sends `live_stream.updated`.
 
 **Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
 
@@ -490,6 +494,7 @@ JSON.
 | `folderId`               | `string \| null`              | no       | Folder the recordings are saved in.. pattern `^fld_`                                                                                                                                                                 |
 | `visibility`             | `"private" \| "public"`       | no       |                                                                                                                                                                                                                      |
 | `mode`                   | `"standard" \| "passthrough"` | no       |                                                                                                                                                                                                                      |
+| `latency`                | `"standard" \| "low"`         | no       |                                                                                                                                                                                                                      |
 | `reconnectWindowSeconds` | `integer`                     | no       | Seconds an encoder may be gone before the session ends. Default 60.. 0 to 1800                                                                                                                                       |
 | `dvrWindowSeconds`       | `integer`                     | no       | Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.. min 0 |
 | `recordingEnabled`       | `boolean`                     | no       |                                                                                                                                                                                                                      |
@@ -507,6 +512,7 @@ JSON.
 | `visibility`             | `"public" \| "private"`                                             |                                                                                                                     |
 | `status`                 | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |                                                                                                                     |
 | `mode`                   | `"standard" \| "passthrough"`                                       |                                                                                                                     |
+| `latency`                | `"standard" \| "low"`                                               |                                                                                                                     |
 | `playbackId`             | `string`                                                            |                                                                                                                     |
 | `playbackPolicy`         | `"public" \| "signed"`                                              |                                                                                                                     |
 | `reconnectWindowSeconds` | `number`                                                            |                                                                                                                     |
@@ -685,6 +691,7 @@ Replaces the stream key and returns the new one, once. The old key stops working
 | `visibility`              | `"public" \| "private"`                                             |                                                                                                                     |
 | `status`                  | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |                                                                                                                     |
 | `mode`                    | `"standard" \| "passthrough"`                                       |                                                                                                                     |
+| `latency`                 | `"standard" \| "low"`                                               |                                                                                                                     |
 | `playbackId`              | `string`                                                            |                                                                                                                     |
 | `playbackPolicy`          | `"public" \| "signed"`                                              |                                                                                                                     |
 | `reconnectWindowSeconds`  | `number`                                                            |                                                                                                                     |
@@ -746,6 +753,7 @@ The stream refuses encoders until it is enabled. A live session is ended (`live_
 | `visibility`             | `"public" \| "private"`                                             |                                                                                                                     |
 | `status`                 | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |                                                                                                                     |
 | `mode`                   | `"standard" \| "passthrough"`                                       |                                                                                                                     |
+| `latency`                | `"standard" \| "low"`                                               |                                                                                                                     |
 | `playbackId`             | `string`                                                            |                                                                                                                     |
 | `playbackPolicy`         | `"public" \| "signed"`                                              |                                                                                                                     |
 | `reconnectWindowSeconds` | `number`                                                            |                                                                                                                     |
@@ -802,6 +810,7 @@ A disabled stream becomes `idle` and accepts encoders again. Sends `live_stream.
 | `visibility`             | `"public" \| "private"`                                             |                                                                                                                     |
 | `status`                 | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |                                                                                                                     |
 | `mode`                   | `"standard" \| "passthrough"`                                       |                                                                                                                     |
+| `latency`                | `"standard" \| "low"`                                               |                                                                                                                     |
 | `playbackId`             | `string`                                                            |                                                                                                                     |
 | `playbackPolicy`         | `"public" \| "signed"`                                              |                                                                                                                     |
 | `reconnectWindowSeconds` | `number`                                                            |                                                                                                                     |
@@ -858,6 +867,7 @@ Ends the live session now, without waiting for the encoder or the reconnect wind
 | `visibility`             | `"public" \| "private"`                                             |                                                                                                                     |
 | `status`                 | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |                                                                                                                     |
 | `mode`                   | `"standard" \| "passthrough"`                                       |                                                                                                                     |
+| `latency`                | `"standard" \| "low"`                                               |                                                                                                                     |
 | `playbackId`             | `string`                                                            |                                                                                                                     |
 | `playbackPolicy`         | `"public" \| "signed"`                                              |                                                                                                                     |
 | `reconnectWindowSeconds` | `number`                                                            |                                                                                                                     |
@@ -922,6 +932,7 @@ Each time the stream went live, newest first: when it started and ended, why it 
 | `sessions[].startedAt`        | `string (date-time)`                                                  |                                                            |
 | `sessions[].endedAt`          | `string (date-time) \| null`                                          |                                                            |
 | `sessions[].endReason`        | `"disconnected" \| "completed" \| "disabled" \| "deleted" \| "error"` |                                                            |
+| `sessions[].latency`          | `"standard" \| "low"`                                                 |                                                            |
 | `sessions[].recordingVideoId` | `string \| null`                                                      |                                                            |
 
 ### Errors
