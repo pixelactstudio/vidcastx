@@ -380,6 +380,58 @@ curl -X POST "$VIDCASTX_URL/api/v1/live-streams/ls_abc123/playback-token" \
   -d '{"ttlSeconds":60}'
 ```
 
+## Create a publish token
+
+`POST` `/api/v1/live-streams/{id}/publish-token`
+
+Mint a short-lived JWT for going live over WebRTC (WHIP) without the stream key, from a browser or any WHIP client. POST the SDP offer to `whipUrl` with `Authorization: Bearer <token>` and `Content-Type: application/sdp`; the answer comes back as `201` with the session URL in `Location` (send `DELETE` there to stop). The token only publishes to this stream, only over WebRTC, and only starts sessions until it expires (default 5 minutes); resetting the stream key voids it. RTMP and SRT keep using the stream key. Only `standard` streams take WebRTC: browsers send Opus audio (and maybe VP8 video), which the quality ladder re-encodes but passthrough cannot copy into HLS. 409 when the stream is disabled or in passthrough mode. Needs an owner or admin role (API keys qualify).
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Path parameters
+
+| Name | Type     | Required | Description    |
+| ---- | -------- | -------- | -------------- |
+| `id` | `string` | yes      | pattern `^ls_` |
+
+### Request body
+
+JSON.
+
+| Field        | Type      | Required | Description                                                                                          |
+| ------------ | --------- | -------- | ---------------------------------------------------------------------------------------------------- |
+| `ttlSeconds` | `integer` | no       | How long the token can start a session, in seconds (default 300). A session outlives it.. 30 to 3600 |
+
+### Response 200
+
+| Field                     | Type                 | Description                                                                                                                 |
+| ------------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `token`                   | `string`             | Send as `Authorization: Bearer <token>` with the WHIP request.                                                              |
+| `expiresAt`               | `string (date-time)` |                                                                                                                             |
+| `whipUrl`                 | `string`             | POST the SDP offer here (`Content-Type: application/sdp`).                                                                  |
+| `iceServers`              | `array<object>`      | Pass as `RTCConfiguration.iceServers`. Empty unless the install runs a TURN or STUN server; TURN credentials last 12 hours. |
+| `iceServers[].urls`       | `array<string>`      |                                                                                                                             |
+| `iceServers[].username`   | `string`             |                                                                                                                             |
+| `iceServers[].credential` | `string`             |                                                                                                                             |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `400` Bad request
+- `403` Forbidden
+- `404` Not found
+- `409` Conflict
+
+### Example
+
+```bash
+curl -X POST "$VIDCASTX_URL/api/v1/live-streams/ls_abc123/publish-token" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"ttlSeconds":30}'
+```
+
 ## Reset the stream key
 
 `POST` `/api/v1/live-streams/{id}/reset-stream-key`
