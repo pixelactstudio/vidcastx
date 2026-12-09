@@ -76,6 +76,9 @@ class FakeMediaMtx {
   }
 }
 
+/** MediaMTX without the path: every request is a 404. */
+const nothingFetched: typeof fetch = () => Promise.resolve(new Response(null, { status: 404 }));
+
 function archiveOf(mediaMtx: FakeMediaMtx, windowSeconds: number): LowLatencyArchive {
   return new LowLatencyArchive([{ rendition: "720p", mtxPath: MTX_PATH }], {
     hls: HLS,
@@ -163,12 +166,11 @@ describe("LowLatencyArchive", () => {
   });
 
   it("writes nothing while MediaMTX has no output for the path", async () => {
-    const missing: typeof fetch = () => Promise.resolve(new Response(null, { status: 404 }));
     const empty = new LowLatencyArchive([{ rendition: "720p", mtxPath: MTX_PATH }], {
       hls: HLS,
       directory,
       windowSeconds: 60,
-      fetchImpl: missing,
+      fetchImpl: nothingFetched,
     });
 
     await empty.poll();

@@ -531,7 +531,7 @@ describe("a standard live session at low latency with a DVR window", () => {
       return text && edge && mediaSequence(text) < mediaSequence(edge) ? text : undefined;
     }, "the DVR window to reach past MediaMTX's");
 
-    const segments = index.split("\n").filter((line) => line.endsWith(".mp4") && !line.startsWith("#"));
+    const oldestSegment = index.split("\n").find((line) => line.endsWith(".mp4") && !line.startsWith("#"));
     const seconds = index
       .split("\n")
       .filter((line) => line.startsWith("#EXTINF:"))
@@ -540,7 +540,7 @@ describe("a standard live session at low latency with a DVR window", () => {
     expect(index).toContain("#EXT-X-MAP:URI=");
     expect(index).toContain("#EXT-X-PROGRAM-DATE-TIME:");
     // The oldest segment of the window is on the worker, under its playback name.
-    const oldest = await fetch(`${baseUrl}/live/${data.streamId}/720p-${segments[0] ?? ""}`);
+    const oldest = await fetch(`${baseUrl}/live/${data.streamId}/720p-${oldestSegment ?? ""}`);
     expect(oldest.status).toBe(200);
     expect(oldest.headers.get("content-type")).toBe("video/mp4");
     await oldest.body?.cancel();
