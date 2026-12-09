@@ -69,7 +69,14 @@ The web app serves two public pages for every playback ID:
 ></iframe>
 ```
 
-Both accept `?t=` to start part way in (seconds) and `?token=` for a `signed` video. The video page of the dashboard builds these links for you.
+Both accept `?t=` to start part way in (seconds) and `?token=` for a `signed` video. Both pages, and the video page of the dashboard, play through [`@vidcastx/player`](/docs/player).
+
+The share card on the dashboard's video page (and on the watch page of a `public` video) builds these links for you. Next to the `<iframe>` code it offers the web-component snippet, which puts the player straight into the page instead of a frame:
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/@vidcastx/player@0/dist/cdn/vidcastx-player.js"></script>
+<vidcastx-player playback-id="pb_abc123" api-url="https://api.example.com"></vidcastx-player>
+```
 
 ## Link cards
 
