@@ -32,6 +32,10 @@
       // CI lints new migrations with its `squawk` binary from this folder (.github/workflows/ci.yml).
       "ignoreDependencies": ["squawk-cli"],
     },
+    "packages/player": {
+      // The test page's script, loaded by src/test-page/index.html under `vite` (dev).
+      "entry": ["src/test-page/main.ts"],
+    },
     "packages/ui": {
       // Only named in a JSDoc type annotation in postcss.config.mjs.
       "ignoreDependencies": ["postcss-load-config"],

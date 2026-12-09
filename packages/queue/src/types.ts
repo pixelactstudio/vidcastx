@@ -7,6 +7,13 @@ export const QUEUES = {
 
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 
+/**
+ * What a transcode job does: `transcode` (the default when absent) runs the
+ * whole pipeline and moves the video to ready; `storyboard` only renders the
+ * scrub-preview storyboard of an already ready video from its kept source.
+ */
+export type TranscodeJobKind = "transcode" | "storyboard";
+
 // Define specific job payloads
 export interface TranscodeJobData {
   videoId: string;
@@ -14,6 +21,8 @@ export interface TranscodeJobData {
   s3InputKey: string;
   /** Who uploaded it; null when an API key created the video. */
   userId: string | null;
+  /** Absent on jobs queued before storyboards existed, which are full transcodes. */
+  kind?: TranscodeJobKind;
 }
 
 /** Run the AI stages (transcript, captions, chapters, summary, embeddings) planned for a video. */

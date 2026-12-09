@@ -16,6 +16,12 @@ export const env = createEnv({
     TRANSCODER_SECRET: z.string(),
     // Public base URL of this API (no trailing slash), used to build playback URLs.
     API_PUBLIC_URL: z.url().transform((url) => url.replace(/\/+$/, "")),
+    // Public base URL of the web app (no trailing slash), used for watch links handed out by the MCP server.
+    // Defaults to the first of TRUSTED_ORIGINS.
+    APP_URL: z
+      .url()
+      .transform((url) => url.replace(/\/+$/, ""))
+      .optional(),
     // HMAC secret for signed-playback JWTs (`?token=` on /v1/playback).
     PLAYBACK_SIGNING_SECRET: z.string().min(32),
     // Set to true only behind a reverse proxy you control: the rate limiter then
@@ -27,6 +33,10 @@ export const env = createEnv({
     STALE_JOB_MAX_REQUEUES: z.coerce.number().int().min(0).default(2),
     // Transcodes one organization may have active (dispatched or processing) at once. Workers still cap the total.
     MAX_TRANSCODES_PER_ORG: z.coerce.number().int().min(1).default(2),
+    // Live streaming (off by default): with it off, /v1/live-streams answers 404.
+    LIVE_ENABLED: z.stringbool().default(false),
+    // Live streams one organization may have (idle or live).
+    LIVE_MAX_STREAMS_PER_ORG: z.coerce.number().int().min(1).default(10),
     // SSRF guard off-switch: allow webhook URLs on loopback/private networks (local dev only).
     WEBHOOKS_ALLOW_PRIVATE_URLS: z.stringbool().default(false),
     // Upload from a URL (`POST /v1/videos` with `input.url`): largest source file, counted while streaming (default 10 GiB).

@@ -63,6 +63,31 @@ describe("upload, transcode and play", () => {
     expect(image.headers.get("content-type")).toContain("image/");
   });
 
+  it("has a storyboard for scrub previews whose sheets load from storage", async () => {
+    const metadata = await parseJson(
+      await fetch(`${urls.api}/api/v1/playback/${playbackId}`),
+      z.object({ storyboardUrl: z.string() }),
+      "playback metadata with a storyboard",
+    );
+    expect(new URL(metadata.storyboardUrl).pathname).toBe(`/api/v1/playback/${playbackId}/storyboard.vtt`);
+
+    const storyboard = await fetch(metadata.storyboardUrl);
+    expect(storyboard.status).toBe(200);
+    expect(storyboard.headers.get("content-type")).toContain("text/vtt");
+    const vtt = await storyboard.text();
+    expect(vtt.startsWith("WEBVTT")).toBe(true);
+
+    // Every cue points at a region of a presigned sheet: `…sheet-0.jpg?…#xywh=x,y,w,h`.
+    const targets = vtt.split("\n").filter((line) => line.includes("#xywh="));
+    expect(targets.length).toBeGreaterThan(2);
+    const sheetUrl = new URL(targets[0] ?? "");
+    expect(sheetUrl.origin).toBe(urls.storage);
+    expect(sheetUrl.hash).toMatch(/^#xywh=0,0,160,\d+$/);
+    const sheet = await fetch(sheetUrl);
+    expect(sheet.status).toBe(200);
+    expect(sheet.headers.get("content-type")).toContain("image/jpeg");
+  });
+
   it("lists the video in the organization's library", async () => {
     const list = await parseJson(
       await tenant.api.request("GET", "/api/v1/videos"),

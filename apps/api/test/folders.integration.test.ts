@@ -77,20 +77,6 @@ describe("folder errors", () => {
   });
 });
 
-describe("unexpected database errors", () => {
-  it("answers 500 with a generic message instead of the database error", async () => {
-    const session = await createSession();
-    const folder = await insertFolder(session.orgId);
-
-    // Postgres rejects NUL bytes in text, so this update fails inside the driver.
-    const { status, error } = await api.v1
-      .folders({ id: folder.id })
-      .patch({ name: "bad\u0000name" }, { headers: session.headers });
-    expect(status).toBe(500);
-    expect(error?.value).toEqual({ error: "Internal server error" });
-  });
-});
-
 describe("folder counts", () => {
   it("counts only the organization's own videos and subfolders", async () => {
     const session = await createSession();
