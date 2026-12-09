@@ -5,7 +5,7 @@ description: Live streams an encoder publishes to, their stream keys, statuses, 
 
 A **live stream** is a long-lived ingest point. You create it once, give its stream key to an encoder such as OBS or FFmpeg, and every time the encoder goes live, viewers watch through the stream's playback ID, with the same URLs and player as an on-demand video. When a broadcast ends, its recording becomes a normal video.
 
-Live streaming is **off by default**. Set `LIVE_ENABLED=true` on the API to turn it on (see [Self-hosting](/docs/self-hosting#api-behavior)); while it is off, every `/api/v1/live-streams` route answers `404`. Ingest also needs MediaMTX: see [Live streaming](/docs/configuration/live). Encoders connect as described in [Going live](/docs/concepts/going-live); live playback and recordings arrive in the next releases, built on the contracts below.
+Live streaming is **off by default**. Set `LIVE_ENABLED=true` on the API to turn it on (see [Self-hosting](/docs/self-hosting#api-behavior)); while it is off, every `/api/v1/live-streams` route answers `404`. Ingest also needs MediaMTX: see [Live streaming](/docs/configuration/live). Encoders connect as described in [Going live](/docs/concepts/going-live), and viewers watch as described in [Playback](#playback) below; recordings arrive in a later release, built on the contracts below.
 
 Manage streams with the [Live Streams API](/docs/api-reference/live-streams). Every route takes an API key or a signed-in session, like the videos API.
 
@@ -91,7 +91,29 @@ A stream has at most one open session at a time.
 
 ## Playback
 
-A stream has its own `playbackId` and `playbackUrl`, shaped like a video's (`/api/v1/playback/{playbackId}/master.m3u8`). The `playbackPolicy` follows `visibility` exactly as for videos. Live playback through that URL arrives in a later release.
+A stream has its own `playbackId` and `playbackUrl`, shaped like a video's (`/api/v1/playback/{playbackId}/master.m3u8`), so any HLS player plays it with nothing new. The `playbackPolicy` follows `visibility` exactly as for videos: a `private` stream needs a [playback token](/docs/concepts/signed-playback), minted with `POST /api/v1/live-streams/{id}/playback-token` and passed as `?token=` on every playback URL.
+
+The metadata route, `GET /api/v1/playback/{playbackId}`, answers for a live stream with the same shape as for a video, plus four fields (videos have them too, as `false` and `null`):
+
+| Field                 | Meaning                                                                                                                       |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `live`                | `true` for a live stream.                                                                                                     |
+| `liveStatus`          | The stream's status: `idle`, `connected`, `active`, `disconnected` or `disabled`.                                             |
+| `lastSessionEndedAt`  | When the most recent session ended; `null` if the stream never went live, or while a session is open.                         |
+| `recordingPlaybackId` | The playback ID of the most recent ended session's recording, once that video is `ready`; else `null`.                        |
+
+`playbackUrl` is set while the stream is `active`, and stays set while it is `disconnected` (the encoder may come back within the reconnect window). It is `null` otherwise. `duration` is `null`, and `chapters` and `captions` are empty. A player treats `idle` with a `lastSessionEndedAt` as "the broadcast has ended" and polls the metadata to notice the next one.
+
+While a stream has nothing to play, its playlists answer `404` with the reason: `The live stream is not live` (never went live), `The live stream is starting` (`connected`), `The live stream has ended` or `The live stream is disabled`. If the live worker is briefly away, for example while FFmpeg restarts, they answer `503` with `Retry-After: 1`.
+
+How it is served:
+
+- The API proxies the playlists and segments from the [live worker](/docs/architecture/live-worker) that runs the stream; viewers never reach a worker. Variants in the master playlist point back at `/api/v1/playback/{playbackId}/{rendition}.m3u8`, and segments at `/api/v1/playback/{playbackId}/segments/{public|signed}/{sessionId}/{file}.ts`.
+- Live playlists are cached for one second, in Redis and (for public streams) by browsers and shared caches: the worker gets at most one request per playlist per second, however many viewers there are.
+- Segment names carry the session, so a segment never changes: public segments are sent with `Cache-Control: public, max-age=31536000, immutable`, signed ones with `private`.
+- Responses for signed streams carry the token in every URL and are never stored by shared caches.
+- The stream's lookup is cached for one second, apart from the long-lived video cache, and every status change clears it at once.
+- Live streams have no view counts: `POST /views` answers `{ "counted": false }`.
 
 ## Webhooks
 
