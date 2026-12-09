@@ -1,0 +1,138 @@
+# @vidcastx/player
+
+The video player of [VidcastX](https://github.com/pixelactstudio/vidcastx), the self-hostable video platform. Give it a playback ID and your API's URL; it loads the video's playback metadata and plays the HLS stream.
+
+- A web component, `<vidcastx-player>`, and a React wrapper, `@vidcastx/player/react`
+- HLS through hls.js wherever Media Source Extensions work, the browser's own HLS elsewhere (iOS)
+- Chapters marked on the timeline and listed in a menu
+- Storyboard thumbnails while scrubbing
+- Settings menu with captions (every track of the stream), quality and playback speed
+- Keyboard shortcuts, picture-in-picture, fullscreen
+- Theming with CSS variables
+- Counts one view per page load when playback starts
+- Built on [Video.js v10](https://videojs.org) (Apache-2.0); every control is reachable by keyboard and labelled
+
+## Install
+
+```sh
+npm install @vidcastx/player
+```
+
+```js
+import "@vidcastx/player";
+```
+
+```html
+<vidcastx-player playback-id="pb_abc123" api-url="https://api.example.com"></vidcastx-player>
+```
+
+Or without a bundler, from one script tag (pin the version you tested):
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/@vidcastx/player@0.1.0/dist/cdn/vidcastx-player.js"></script>
+<vidcastx-player playback-id="pb_abc123" api-url="https://api.example.com"></vidcastx-player>
+```
+
+The CDN file registers the element and exposes the module as the global `VidcastxPlayer`.
+
+## Attributes
+
+| Attribute     | Description                                                                                         |
+| ------------- | --------------------------------------------------------------------------------------------------- |
+| `playback-id` | The video's playback ID (`pb_…`). Required.                                                         |
+| `api-url`     | Your VidcastX API, such as `https://api.example.com`. Required.                                     |
+| `token`       | The playback token of a signed (private) video, from `POST /api/v1/videos/{id}/playback-token`.     |
+| `start-time`  | Where to start: seconds (`90`), a clock (`1:30`) or units (`1m30s`).                                |
+| `autoplay`    | Start playing once loaded. Browsers allow it only when `muted` is set too, or after an interaction. |
+| `muted`       | Start muted.                                                                                        |
+| `loop`        | Play again from the start at the end.                                                               |
+| `poster`      | An image URL that replaces the video's poster.                                                      |
+
+Each attribute has a matching property (`playbackId`, `apiUrl`, `token`, `startTime`, `autoplay`, `muted`, `loop`, `poster`). Changing `playback-id`, `api-url` or `token` loads the video again.
+
+## Properties and methods
+
+| Member                      | Description                                                     |
+| --------------------------- | --------------------------------------------------------------- |
+| `play()`, `pause()`         | Start and pause playback.                                       |
+| `seekTo(seconds, { play })` | Jump to a time; starts playing unless `play: false`.            |
+| `currentTime`               | The playhead in seconds. Setting it seeks.                      |
+| `duration`, `paused`        | Read-only playback state.                                       |
+| `metadata`                  | The loaded playback metadata, or `null`.                        |
+| `chapters`                  | The chapters, in order: `{ index, startTime, endTime, title }`. |
+| `reload()`                  | Load the video again, for example after its token was renewed.  |
+
+## Events
+
+| Event           | Description                                                                                                                                                                                   |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `play`          | Playback started.                                                                                                                                                                             |
+| `pause`         | Playback paused.                                                                                                                                                                              |
+| `ended`         | Playback reached the end.                                                                                                                                                                     |
+| `timeupdate`    | The playhead moved. `event.currentTime` and `event.duration` (seconds).                                                                                                                       |
+| `chapterchange` | Playback entered another chapter. `event.chapter` is the chapter, or `null` before the first one.                                                                                             |
+| `error`         | Nothing can be played. `event.code` (`not-found`, `needs-token`, `bad-token`, `not-ready`, `unavailable`, `invalid-attributes`, `playback`) and `event.message`, which the player also shows. |
+
+The events are `VidcastxTimeUpdateEvent`, `VidcastxChapterChangeEvent` and `VidcastxErrorEvent`, all exported.
+
+## React
+
+```tsx
+import { useRef } from "react";
+
+import { VidcastxPlayer, type VidcastxPlayerHandle } from "@vidcastx/player/react";
+
+export function Watch({ token }: { token?: string }) {
+  const player = useRef<VidcastxPlayerHandle>(null);
+  return (
+    <VidcastxPlayer
+      ref={player}
+      playbackId="pb_abc123"
+      apiUrl="https://api.example.com"
+      token={token}
+      onChapterChange={(chapter) => console.log(chapter?.title)}
+    />
+  );
+}
+```
+
+The component is safe to render on the server: it loads the player code on the client, after hydration. Its `ref` gives `seekTo`, `play`, `pause` and the `element`.
+
+## Theming
+
+Set the Video.js skin variables on the element or any ancestor. The chapters menu and the player's messages use them too.
+
+| Variable                    | Changes                                                                |
+| --------------------------- | ---------------------------------------------------------------------- |
+| `--media-accent-color`      | Slider fills, highlighted controls and menu items, the current chapter |
+| `--media-accent-text-color` | Text on the accent color                                               |
+| `--media-border-radius`     | The player's corners                                                   |
+| `--media-font-family`       | The interface font                                                     |
+| `--media-focus-ring-color`  | The keyboard focus ring                                                |
+| `--media-object-fit`        | How the video fills the player (`contain`, `cover`)                    |
+| `--vidcastx-aspect-ratio`   | The player's aspect ratio; the video's own ratio by default            |
+| `--vidcastx-background`     | Behind the video and messages; black by default                        |
+
+The player is as wide as its container and as tall as the aspect ratio makes it. Give it a height to fill a box instead.
+
+## Keyboard
+
+With the player focused: Space or `k` play and pause, `m` mutes, `f` fullscreen, `c` captions, `i` picture-in-picture, Left and Right (or `j` and `l`) seek 10 seconds, Up and Down change the volume, `0`–`9` jump to a tenth of the video, `<` and `>` change the speed.
+
+## Content Security Policy
+
+Allow your API in `connect-src` and `media-src`, your storage (where segments, posters and storyboards are presigned) in `connect-src`, `media-src` and `img-src`, plus `media-src blob:` and `worker-src blob:` for hls.js.
+
+## Develop
+
+```sh
+pnpm --filter @vidcastx/player dev    # the test page on http://localhost:4003
+pnpm --filter @vidcastx/player build  # dist/ (npm) and dist/cdn/ (script tag)
+pnpm --filter @vidcastx/player test
+```
+
+The test page plays a public and a signed video from a running API: fill in the API URL, the playback IDs and a token, or pass them in the query string (`?api=…&public=pb_…&signed=pb_…&token=…`).
+
+## License
+
+MIT

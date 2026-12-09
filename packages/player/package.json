@@ -1,0 +1,81 @@
+{
+  "name": "@vidcastx/player",
+  "version": "0.0.0",
+  "description": "The VidcastX video player: a web component and a React wrapper on Video.js v10, with chapters, storyboard previews, captions and quality menus.",
+  "keywords": [
+    "vidcastx",
+    "video",
+    "player",
+    "hls",
+    "web-component",
+    "react"
+  ],
+  "homepage": "https://github.com/pixelactstudio/vidcastx/tree/main/packages/player#readme",
+  "bugs": "https://github.com/pixelactstudio/vidcastx/issues",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pixelactstudio/vidcastx.git",
+    "directory": "packages/player"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "type": "module",
+  "sideEffects": [
+    "./src/index.ts",
+    "./dist/index.js",
+    "./dist/cdn/*"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./react": "./src/react.ts"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/types/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./react": {
+        "types": "./dist/types/react.d.ts",
+        "default": "./dist/react.js"
+      },
+      "./cdn": "./dist/cdn/vidcastx-player.js"
+    }
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && vite build --mode cdn && tsc -p tsconfig.build.json",
+    "check-types": "tsc --noEmit --emitDeclarationOnly false",
+    "clean": "git clean -xdf .cache .turbo dist node_modules",
+    "test": "vitest run --coverage",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration"
+  },
+  "dependencies": {
+    "@videojs/hlsjs-video": "10.8.0",
+    "@videojs/html": "10.8.0"
+  },
+  "devDependencies": {
+    "@types/node": "^25.3.3",
+    "@types/react": "^19.2.14",
+    "@vidcastx/testing": "workspace:*",
+    "@vidcastx/typescript-config": "workspace:*",
+    "@vitest/coverage-v8": "^5.1.2",
+    "react": "19.2.4",
+    "typescript": "^6.0.2",
+    "vite": "^7.3.6",
+    "vitest": "^5.1.2"
+  },
+  "peerDependencies": {
+    "react": "^18.0.0 || ^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  }
+}
