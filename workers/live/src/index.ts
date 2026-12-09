@@ -49,7 +49,7 @@ const liveWorker = new Worker<LiveJobData>(
 );
 
 liveWorker.on("failed", (job, error) => {
-  console.error(`[live] Session job ${String(job?.id)} failed`, error);
+  console.error("[live] Session job %s failed", String(job?.id), error);
 });
 
 // Ended sessions' recordings: MediaMTX's segments on the shared volume, joined and uploaded to `raw/`.
@@ -88,7 +88,7 @@ process.once("exit", killAllFfmpeg);
 
 announcements.start().then(
   () => {
-    console.log(`[live] Listening for live sessions (up to ${String(env.LIVE_MAX_STREAMS_PER_WORKER)} at once)`);
+    console.log("[live] Listening for live sessions (up to %s at once)", String(env.LIVE_MAX_STREAMS_PER_WORKER));
   },
   (error: unknown) => {
     console.error("[live] Could not subscribe to session ends", error);
@@ -98,10 +98,10 @@ announcements.start().then(
 
 startHealthServer(liveWorker, env.LIVE_HTTP_PORT, files.serve).then(
   () => {
-    console.log(`[live] Health and live files on :${String(env.LIVE_HTTP_PORT)} (${internalBaseUrl()})`);
+    console.log("[live] Health and live files on :%s (%s)", String(env.LIVE_HTTP_PORT), internalBaseUrl());
   },
   (error: unknown) => {
-    console.error(`[live] Could not listen on :${String(env.LIVE_HTTP_PORT)}`, error);
+    console.error("[live] Could not listen on :%s", String(env.LIVE_HTTP_PORT), error);
     process.exit(1);
   },
 );
