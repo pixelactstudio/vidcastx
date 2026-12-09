@@ -6618,7 +6618,8 @@
                     "liveStatus",
                     "lastSessionEndedAt",
                     "recordingPlaybackId",
-                    "recordingToken"
+                    "recordingToken",
+                    "webrtcUrl"
                   ],
                   "properties": {
                     "playbackId": {
@@ -6785,6 +6786,14 @@
                     "recordingToken": {
                       "nullable": true,
                       "description": "Playback token for a signed recording, pass it as `?token=`. Set only when this request carried a valid token for the signed stream, and expires no later than that token; null otherwise (public recordings need none)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "webrtcUrl": {
+                      "nullable": true,
+                      "description": "WHEP endpoint for sub-second WebRTC playback (carries the token for signed streams). Set only while the live stream plays, when it has `webrtcPlayback` on and the install offers WebRTC; null otherwise. Players that cannot connect over WebRTC use `playbackUrl` (HLS).",
                       "type": [
                         "string",
                         "null"
@@ -7023,6 +7032,109 @@
           }
         },
         "operationId": "postApiV1PlaybackByPlaybackIdViews"
+      }
+    },
+    "/api/v1/playback/{playbackId}/whep": {
+      "post": {
+        "tags": [
+          "Playback"
+        ],
+        "summary": "Start WebRTC playback (WHEP)",
+        "description": "Sub-second playback of a live stream over WebRTC (WHEP, RFC 9725), for streams with `webrtcPlayback` on while they play: post an SDP offer (`Content-Type: application/sdp`) with its ICE candidates gathered, get the SDP answer and, in `Location`, the session URL to `DELETE` when done. Use `webrtcUrl` from the playback metadata, which carries the token of a signed stream. Trickle ICE (`PATCH`) is not supported. Media flows over UDP straight from the live server, never through a CDN, in the encoder's one quality; fall back to `playbackUrl` (HLS) when WebRTC cannot connect.",
+        "security": [],
+        "responses": {
+          "201": {
+            "description": "The SDP answer (`application/sdp`); `Location` names the session"
+          },
+          "400": {
+            "description": "Invalid SDP offer"
+          },
+          "401": {
+            "description": "Signed stream and no token"
+          },
+          "403": {
+            "description": "Invalid or expired token"
+          },
+          "404": {
+            "description": "Unknown stream, not live, or WebRTC playback not enabled for it (or the install)"
+          },
+          "503": {
+            "description": "The live server could not be reached; retry, or play over HLS"
+          }
+        },
+        "parameters": [
+          {
+            "name": "playbackId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^pb_[A-Za-z0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The SDP offer (`application/sdp`)",
+          "content": {
+            "text/plain": {
+              "schema": {
+                "minLength": 1,
+                "maxLength": 65536,
+                "description": "The SDP offer (`application/sdp`)",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "operationId": "postApiV1PlaybackByPlaybackIdWhep"
+      }
+    },
+    "/api/v1/playback/{playbackId}/whep/{sessionId}": {
+      "delete": {
+        "tags": [
+          "Playback"
+        ],
+        "summary": "End WebRTC playback",
+        "description": "Ends a WebRTC session started with `POST /api/v1/playback/{playbackId}/whep`: the URL is that response's `Location`. Sessions also end by themselves when the viewer's connection goes away.",
+        "security": [],
+        "responses": {
+          "204": {
+            "description": "The session ended"
+          },
+          "404": {
+            "description": "Unknown or already ended session"
+          }
+        },
+        "parameters": [
+          {
+            "name": "playbackId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^pb_[A-Za-z0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "operationId": "deleteApiV1PlaybackByPlaybackIdWhepBySessionId"
       }
     },
     "/api/v1/playback/{playbackId}/master.m3u8": {
@@ -8061,6 +8173,7 @@
                           "playbackPolicy",
                           "reconnectWindowSeconds",
                           "recordingEnabled",
+                          "webrtcPlayback",
                           "externalId",
                           "passthrough",
                           "createdAt",
@@ -8119,6 +8232,9 @@
                             "type": "number"
                           },
                           "recordingEnabled": {
+                            "type": "boolean"
+                          },
+                          "webrtcPlayback": {
                             "type": "boolean"
                           },
                           "externalId": {
@@ -8271,6 +8387,10 @@
                   "recordingEnabled": {
                     "type": "boolean"
                   },
+                  "webrtcPlayback": {
+                    "description": "Also offer sub-second playback over WebRTC (WHEP) while live, next to HLS. Not cached by a CDN and in the encoder's one quality, so it suits small audiences; needs WebRTC set up on the install. Default false.",
+                    "type": "boolean"
+                  },
                   "externalId": {
                     "nullable": true,
                     "minLength": 1,
@@ -8347,6 +8467,10 @@
                     ]
                   },
                   "recordingEnabled": {
+                    "type": "boolean"
+                  },
+                  "webrtcPlayback": {
+                    "description": "Also offer sub-second playback over WebRTC (WHEP) while live, next to HLS. Not cached by a CDN and in the encoder's one quality, so it suits small audiences; needs WebRTC set up on the install. Default false.",
                     "type": "boolean"
                   },
                   "externalId": {
@@ -8427,6 +8551,10 @@
                   "recordingEnabled": {
                     "type": "boolean"
                   },
+                  "webrtcPlayback": {
+                    "description": "Also offer sub-second playback over WebRTC (WHEP) while live, next to HLS. Not cached by a CDN and in the encoder's one quality, so it suits small audiences; needs WebRTC set up on the install. Default false.",
+                    "type": "boolean"
+                  },
                   "externalId": {
                     "nullable": true,
                     "minLength": 1,
@@ -8469,6 +8597,7 @@
                     "playbackPolicy",
                     "reconnectWindowSeconds",
                     "recordingEnabled",
+                    "webrtcPlayback",
                     "externalId",
                     "passthrough",
                     "createdAt",
@@ -8529,6 +8658,9 @@
                       "type": "number"
                     },
                     "recordingEnabled": {
+                      "type": "boolean"
+                    },
+                    "webrtcPlayback": {
                       "type": "boolean"
                     },
                     "externalId": {
@@ -8704,6 +8836,7 @@
                     "playbackPolicy",
                     "reconnectWindowSeconds",
                     "recordingEnabled",
+                    "webrtcPlayback",
                     "externalId",
                     "passthrough",
                     "createdAt",
@@ -8762,6 +8895,9 @@
                       "type": "number"
                     },
                     "recordingEnabled": {
+                      "type": "boolean"
+                    },
+                    "webrtcPlayback": {
                       "type": "boolean"
                     },
                     "externalId": {
@@ -8843,7 +8979,7 @@
           "Live Streams"
         ],
         "summary": "Update a live stream",
-        "description": "Change the name, folder, visibility, mode, reconnect window, recording, `externalId` or `passthrough`. Mode and recording changes apply from the next session. Sends `live_stream.updated`.",
+        "description": "Change the name, folder, visibility, mode, reconnect window, recording, WebRTC playback, `externalId` or `passthrough`. Mode and recording changes apply from the next session; WebRTC playback from the next viewer. Sends `live_stream.updated`.",
         "security": [
           {
             "apiKey": []
@@ -8917,6 +9053,10 @@
                     ]
                   },
                   "recordingEnabled": {
+                    "type": "boolean"
+                  },
+                  "webrtcPlayback": {
+                    "description": "Also offer sub-second playback over WebRTC (WHEP) while live, next to HLS. Not cached by a CDN and in the encoder's one quality, so it suits small audiences; needs WebRTC set up on the install. Default false.",
                     "type": "boolean"
                   },
                   "externalId": {
@@ -8994,6 +9134,10 @@
                   "recordingEnabled": {
                     "type": "boolean"
                   },
+                  "webrtcPlayback": {
+                    "description": "Also offer sub-second playback over WebRTC (WHEP) while live, next to HLS. Not cached by a CDN and in the encoder's one quality, so it suits small audiences; needs WebRTC set up on the install. Default false.",
+                    "type": "boolean"
+                  },
                   "externalId": {
                     "nullable": true,
                     "minLength": 1,
@@ -9069,6 +9213,10 @@
                   "recordingEnabled": {
                     "type": "boolean"
                   },
+                  "webrtcPlayback": {
+                    "description": "Also offer sub-second playback over WebRTC (WHEP) while live, next to HLS. Not cached by a CDN and in the encoder's one quality, so it suits small audiences; needs WebRTC set up on the install. Default false.",
+                    "type": "boolean"
+                  },
                   "externalId": {
                     "nullable": true,
                     "minLength": 1,
@@ -9111,6 +9259,7 @@
                     "playbackPolicy",
                     "reconnectWindowSeconds",
                     "recordingEnabled",
+                    "webrtcPlayback",
                     "externalId",
                     "passthrough",
                     "createdAt",
@@ -9169,6 +9318,9 @@
                       "type": "number"
                     },
                     "recordingEnabled": {
+                      "type": "boolean"
+                    },
+                    "webrtcPlayback": {
                       "type": "boolean"
                     },
                     "externalId": {
@@ -9560,6 +9712,7 @@
                     "playbackPolicy",
                     "reconnectWindowSeconds",
                     "recordingEnabled",
+                    "webrtcPlayback",
                     "externalId",
                     "passthrough",
                     "createdAt",
@@ -9620,6 +9773,9 @@
                       "type": "number"
                     },
                     "recordingEnabled": {
+                      "type": "boolean"
+                    },
+                    "webrtcPlayback": {
                       "type": "boolean"
                     },
                     "externalId": {
@@ -9795,6 +9951,7 @@
                     "playbackPolicy",
                     "reconnectWindowSeconds",
                     "recordingEnabled",
+                    "webrtcPlayback",
                     "externalId",
                     "passthrough",
                     "createdAt",
@@ -9853,6 +10010,9 @@
                       "type": "number"
                     },
                     "recordingEnabled": {
+                      "type": "boolean"
+                    },
+                    "webrtcPlayback": {
                       "type": "boolean"
                     },
                     "externalId": {
@@ -10010,6 +10170,7 @@
                     "playbackPolicy",
                     "reconnectWindowSeconds",
                     "recordingEnabled",
+                    "webrtcPlayback",
                     "externalId",
                     "passthrough",
                     "createdAt",
@@ -10068,6 +10229,9 @@
                       "type": "number"
                     },
                     "recordingEnabled": {
+                      "type": "boolean"
+                    },
+                    "webrtcPlayback": {
                       "type": "boolean"
                     },
                     "externalId": {
@@ -10225,6 +10389,7 @@
                     "playbackPolicy",
                     "reconnectWindowSeconds",
                     "recordingEnabled",
+                    "webrtcPlayback",
                     "externalId",
                     "passthrough",
                     "createdAt",
@@ -10283,6 +10448,9 @@
                       "type": "number"
                     },
                     "recordingEnabled": {
+                      "type": "boolean"
+                    },
+                    "webrtcPlayback": {
                       "type": "boolean"
                     },
                     "externalId": {
