@@ -1,8 +1,7 @@
+import type { VidcastxPlayerHandle } from "@vidcastx/player/react";
 import { useRef, useState } from "react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
-
-import type { VidcastxPlayerHandle } from "@vidcastx/player/react";
 
 import type { PlaybackLoad } from "#app/features/watch/api/playback.functions";
 import { ChaptersList } from "#app/components/chapters-list";

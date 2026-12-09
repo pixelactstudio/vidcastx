@@ -1,11 +1,10 @@
+import type { VidcastxPlayerHandle } from "@vidcastx/player/react";
 import type { Ref } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Film } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@vidcastx/ui/components/alert";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
-
-import type { VidcastxPlayerHandle } from "@vidcastx/player/react";
 
 import type { VideoDetail } from "#app/features/videos/types";
 import { AppPlayer } from "#app/components/app-player";
@@ -77,12 +76,5 @@ export function VideoPlayerPanel(props: VideoPlayerPanelProps) {
   const { video, handle, onTimeUpdate, startAt } = props;
   if (video.status !== "ready" || !video.playbackUrl) return <NotPlayable video={video} />;
   if (video.playbackPolicy === "signed") return <SignedPlayer {...props} />;
-  return (
-    <AppPlayer
-      playbackId={video.playbackId}
-      handle={handle}
-      onTimeUpdate={onTimeUpdate}
-      startAt={startAt}
-    />
-  );
+  return <AppPlayer playbackId={video.playbackId} handle={handle} onTimeUpdate={onTimeUpdate} startAt={startAt} />;
 }

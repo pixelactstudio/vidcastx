@@ -1,6 +1,6 @@
+import type { VidcastxPlayerHandle } from "@vidcastx/player/react";
 import type { Ref } from "react";
 
-import type { VidcastxPlayerHandle } from "@vidcastx/player/react";
 import { VidcastxPlayer } from "@vidcastx/player/react";
 import { cn } from "@vidcastx/ui/lib/utils";
 

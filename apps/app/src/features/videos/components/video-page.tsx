@@ -1,3 +1,4 @@
+import type { VidcastxPlayerHandle } from "@vidcastx/player/react";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
@@ -5,8 +6,6 @@ import { useRouter } from "@tanstack/react-router";
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
-
-import type { VidcastxPlayerHandle } from "@vidcastx/player/react";
 
 import type { VideoDetail } from "#app/features/videos/types";
 import { ErrorState } from "#app/components/error-state";

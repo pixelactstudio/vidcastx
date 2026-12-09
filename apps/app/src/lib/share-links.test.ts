@@ -30,6 +30,8 @@ describe("buildPlayerSnippet", () => {
   });
 
   it("loads the CDN build of @vidcastx/player", () => {
-    expect(PLAYER_SCRIPT_URL).toMatch(/^https:\/\/cdn\.jsdelivr\.net\/npm\/@vidcastx\/player@\d+\/dist\/cdn\/vidcastx-player\.js$/);
+    expect(PLAYER_SCRIPT_URL).toMatch(
+      /^https:\/\/cdn\.jsdelivr\.net\/npm\/@vidcastx\/player@\d+\/dist\/cdn\/vidcastx-player\.js$/,
+    );
   });
 });

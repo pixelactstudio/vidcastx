@@ -1,6 +1,5 @@
-import type { Ref } from "react";
-
 import type { VidcastxPlayerHandle } from "@vidcastx/player/react";
+import type { Ref } from "react";
 
 import type { PlaybackInfo } from "#app/features/watch/api/playback.functions";
 import { AppPlayer } from "#app/components/app-player";

@@ -5,7 +5,17 @@ import { CopyButton } from "#app/components/copy-button";
 import { env } from "#app/env";
 import { buildPlayerSnippet, buildShareLinks } from "#app/lib/share-links";
 
-function SnippetField({ id, label, value, copyLabel }: { id: string; label: string; value: string; copyLabel: string }) {
+function SnippetField({
+  id,
+  label,
+  value,
+  copyLabel,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  copyLabel: string;
+}) {
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={id}>{label}</Label>
