@@ -142,6 +142,27 @@ curl -X POST "$VIDCASTX_URL/api/v1/live-streams" \
   -d '{"name":"Production"}'
 ```
 
+## Get the live stream limits
+
+`GET` `/api/v1/live-streams/limits`
+
+This server's limits on live stream settings: the longest DVR window a stream may set.
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Response 200
+
+| Field           | Type      | Description                                                                                                    |
+| --------------- | --------- | -------------------------------------------------------------------------------------------------------------- |
+| `dvrMaxSeconds` | `integer` | The longest `dvrWindowSeconds` a stream may set on this server (`LIVE_DVR_MAX_SECONDS`); 0: DVR is off.. min 0 |
+
+### Example
+
+```bash
+curl "$VIDCASTX_URL/api/v1/live-streams/limits" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
 ## Get a live stream
 
 `GET` `/api/v1/live-streams/{id}`

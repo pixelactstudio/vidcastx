@@ -8949,6 +8949,57 @@
         "operationId": "postApiV1Live-streams"
       }
     },
+    "/api/v1/live-streams/limits": {
+      "get": {
+        "tags": [
+          "Live Streams"
+        ],
+        "summary": "Get the live stream limits",
+        "description": "This server's limits on live stream settings: the longest DVR window a stream may set.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "dvrMaxSeconds"
+                  ],
+                  "properties": {
+                    "dvrMaxSeconds": {
+                      "minimum": 0,
+                      "description": "The longest `dvrWindowSeconds` a stream may set on this server (`LIVE_DVR_MAX_SECONDS`); 0: DVR is off.",
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "minimum": 0,
+                          "description": "The longest `dvrWindowSeconds` a stream may set on this server (`LIVE_DVR_MAX_SECONDS`); 0: DVR is off.",
+                          "type": "integer"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1Live-streamsLimits"
+      }
+    },
     "/api/v1/live-streams/{id}": {
       "get": {
         "tags": [
