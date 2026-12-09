@@ -247,7 +247,7 @@ The base-lyra components stay as they are, since they are vendored. The look com
 - [x] Upload: drop zone, several files, import from a URL, description, your own ID and passthrough data
 - [x] Video page: pin, move, details with developer fields (external ID, passthrough), storyboard rebuild, signed share links with a TTL, processing steps, captions with a drop zone
 - [x] Trash: select, restore all, empty trash
-- [x] Live: create and edit every setting (latency, live captions, WebRTC playback, IDs, recording, windows), list filters and paging, more sessions
+- [x] Live: create and edit every setting (latency, live captions, WebRTC playback, IDs, recording, windows), status and name filters on the list (up to 100 streams; `LIVE_MAX_STREAMS_PER_ORG` defaults to 10), older sessions on request (up to 100)
 - [x] Settings: account (profile, password, connected accounts, sessions, delete account), organization (name, slug, leave, delete), members under settings
 - [x] Developers: webhook delivery payloads and older deliveries, framed tables for keys and members
 - [x] Search: each hit's length and upload date, more results on request
