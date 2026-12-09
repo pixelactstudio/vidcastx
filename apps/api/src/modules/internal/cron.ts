@@ -69,7 +69,7 @@ export async function requeueRecordingsOnce(): Promise<void> {
   if (!liveSettings.enabled) return;
   await runExclusive("live-recording-sweeper:lock", 60, async () => {
     const queued = await requeueStalledRecordings();
-    if (queued > 0) console.warn(`[live] Queued ${String(queued)} stalled recording(s) again`);
+    if (queued > 0) console.warn("[live] Queued %s stalled recording(s) again", String(queued));
   });
 }
 

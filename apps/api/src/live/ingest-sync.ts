@@ -90,7 +90,7 @@ async function applyRecording(client: MediaMtxClient, liveStreamId: string, sess
   const [, error] = await tryCatch(
     session.recordingEnabled ? client.startRecording(name) : client.stopRecording(name),
   );
-  if (error) console.error(`[live] Could not set recording for ${name} in MediaMTX`, error);
+  if (error) console.error("[live] Could not set recording for %s in MediaMTX", name, error);
 }
 
 /**
@@ -273,6 +273,6 @@ async function dropStaleRecordings(client: MediaMtxClient): Promise<void> {
   for (const [liveStreamId, name] of byStream) {
     if (keep.has(liveStreamId)) continue;
     const [, error] = await tryCatch(client.stopRecording(name));
-    if (error) console.error(`[live] Could not stop recording ${name} in MediaMTX`, error);
+    if (error) console.error("[live] Could not stop recording %s in MediaMTX", name, error);
   }
 }

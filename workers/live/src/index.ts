@@ -69,9 +69,9 @@ const recordingWorker = new Worker<LiveRecordingJobData>(
 );
 
 recordingWorker.on("failed", (job, error) => {
-  console.error(`[live] Recording job ${String(job?.id)} failed`, error);
+  console.error("[live] Recording job %s failed", String(job?.id), error);
   reportIfOutOfAttempts(job, error, api).catch((reportError: unknown) => {
-    console.error(`[live] Could not report the failed recording ${String(job?.id)}`, reportError);
+    console.error("[live] Could not report the failed recording %s", String(job?.id), reportError);
   });
 });
 

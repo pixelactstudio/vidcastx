@@ -129,7 +129,7 @@ export async function ensureRecordingJob(data: LiveRecordingJobData): Promise<"q
 export async function queueRecordingBestEffort(session: LiveSession, options: { withVideo: boolean }): Promise<void> {
   const data = recordingJobData(session, options);
   const [, error] = await tryCatch(ensureRecordingJob(data));
-  if (error) console.error(`[live] Could not queue the recording of session ${session.id}`, error);
+  if (error) console.error("[live] Could not queue the recording of session %s", session.id, error);
   if (data.videoId !== null) await emitVideoEvent("video.created", data.videoId);
 }
 
@@ -165,7 +165,7 @@ export async function discardRecordingVideo(videoId: string): Promise<boolean> {
   if (!video) return false;
   if (video.masterAccessUrl) {
     const [, error] = await tryCatch(objectStorage().deleteObject(video.masterAccessUrl));
-    if (error) console.error(`[live] Could not delete the uploaded recording of video ${videoId}`, error);
+    if (error) console.error("[live] Could not delete the uploaded recording of video %s", videoId, error);
   }
   await emitVideoDeleted(video);
   return true;
@@ -175,7 +175,7 @@ export async function discardRecordingVideo(videoId: string): Promise<boolean> {
 export async function discardRecordingVideos(videoIds: readonly string[]): Promise<void> {
   for (const videoId of videoIds) {
     const [, error] = await tryCatch(discardRecordingVideo(videoId));
-    if (error) console.error(`[live] Could not discard the recording video ${videoId}`, error);
+    if (error) console.error("[live] Could not discard the recording video %s", videoId, error);
   }
 }
 
@@ -200,7 +200,7 @@ export async function reportRecording(
   });
   if (!session) {
     if (await discardRecordingVideo(videoId)) {
-      console.warn(`[live] Recording of deleted session ${sessionId} discarded with its draft video ${videoId}`);
+      console.warn("[live] Recording of deleted session %s discarded with its draft video %s", sessionId, videoId);
     }
     return { ok: false, code: 404, error: "Live session not found" };
   }
@@ -211,11 +211,11 @@ export async function reportRecording(
   if (!video) return { ok: false, code: 404, error: "Recording video not found" };
 
   if (report.outcome === "failed") {
-    console.error(`[live] Recording of session ${sessionId} failed in the live worker: ${report.reason}`);
+    console.error("[live] Recording of session %s failed in the live worker: %s", sessionId, report.reason);
     return { ok: true, changed: await markRecordingFailed(videoId) };
   }
   const queued = await markQueued(videoId);
-  if (queued) console.warn(`[live] Recording of session ${sessionId} uploaded, video ${videoId} queued for dispatch`);
+  if (queued) console.warn("[live] Recording of session %s uploaded, video %s queued for dispatch", sessionId, videoId);
   return { ok: true, changed: queued };
 }
 
@@ -264,7 +264,7 @@ export async function recordingStorageFull(): Promise<boolean> {
     return isDiskReport(parsed) && parsed.full;
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error;
-    console.error(`[live] Unreadable recording disk report in ${LIVE_RECORDING_DISK_KEY}`, error);
+    console.error("[live] Unreadable recording disk report in %s", LIVE_RECORDING_DISK_KEY, error);
     return false;
   }
 }

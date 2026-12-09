@@ -64,11 +64,11 @@ export async function processRecording(data: LiveRecordingJobData, deps: Recordi
 
   if (data.videoId === null || data.uploadKey === null) {
     await deleteFiles(files);
-    console.log(`${tag} not kept as a video; deleted ${String(files.length)} segment(s)`);
+    console.log("%s not kept as a video; deleted %s segment(s)", tag, String(files.length));
     return "discarded";
   }
   if (files.length === 0) {
-    console.error(`${tag} no recorded segments found`);
+    console.error("%s no recorded segments found", tag);
     await deps.api.reportRecording(data.sessionId, data.videoId, {
       outcome: "failed",
       reason: "No recorded segments found",
@@ -81,7 +81,7 @@ export async function processRecording(data: LiveRecordingJobData, deps: Recordi
     maxWaitMs: deps.maxSettleMs ?? DEFAULT_MAX_SETTLE_MS,
     pollMs: deps.settlePollMs,
   });
-  if (!settled) console.warn(`${tag} segments still being written; joining what is there`);
+  if (!settled) console.warn("%s segments still being written; joining what is there", tag);
 
   await mkdir(joinedDir(deps.recordingsDir), { recursive: true });
   const output = path.join(joinedDir(deps.recordingsDir), `${data.sessionId}.mp4`);
@@ -96,7 +96,7 @@ export async function processRecording(data: LiveRecordingJobData, deps: Recordi
   // The recording went with its deleted session: the API discarded the video, so nothing keeps the file.
   if (reported === "gone") await deps.remove(data.uploadKey);
   await deleteFiles(files);
-  console.log(`${tag} joined ${String(files.length)} segment(s) into ${data.uploadKey} (${reported})`);
+  console.log("%s joined %s segment(s) into %s (%s)", tag, String(files.length), data.uploadKey, reported);
   return reported === "gone" ? "gone" : "uploaded";
 }
 
