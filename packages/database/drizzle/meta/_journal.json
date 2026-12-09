@@ -92,6 +92,13 @@
       "when": 1796761105457,
       "tag": "0012_add_video_external_id_and_passthrough",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796774793743,
+      "tag": "0013_live_worker",
+      "breakpoints": true
     }
   ]
 }
