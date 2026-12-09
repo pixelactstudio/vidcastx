@@ -99,11 +99,11 @@ Browsers send Opus audio, and may send VP8 instead of H.264 video. The [quality 
 
 ## When it does not connect
 
-| Symptom                                    | Cause and fix                                                                                                                                                                 |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `401` from `whipUrl`                       | The token expired, was made before a key reset, or is for another stream; or the stream is already live. Ask for a new token.                                                 |
-| `403` from `whipUrl`                       | The stream is disabled, in passthrough mode, or live streaming is off.                                                                                                        |
-| `404` from `whipUrl`                       | The stream's server has no WebRTC set up. See [the server setup](/docs/configuration/live#webrtc).                                                                           |
-| `503` from `whipUrl`                       | The API cannot reach MediaMTX's WebRTC listener. Check `MEDIAMTX_WEBRTC_URL` (or the server's `webrtcPort`) and that MediaMTX runs.                                         |
-| `201`, but the connection never gets going | The media port (`8189/udp`) is blocked, or the server advertises a private address. Set `LIVE_WEBRTC_HOSTS`, open the port, or add TURN.                           |
-| The camera cannot be opened                | The page is not secure (`https` or `localhost`), or the user refused the permission.                                                                                          |
+| Symptom                                    | Cause and fix                                                                                                                            |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `401` from `whipUrl`                       | The token expired, was made before a key reset, or is for another stream; or the stream is already live. Ask for a new token.            |
+| `403` from `whipUrl`                       | The stream is disabled, in passthrough mode, or live streaming is off.                                                                   |
+| `404` from `whipUrl`                       | The stream's server has no WebRTC set up. See [the server setup](/docs/configuration/live#webrtc).                                       |
+| `503` from `whipUrl`                       | The API cannot reach MediaMTX's WebRTC listener. Check `MEDIAMTX_WEBRTC_URL` (or the server's `webrtcPort`) and that MediaMTX runs.      |
+| `201`, but the connection never gets going | The media port (`8189/udp`) is blocked, or the server advertises a private address. Set `LIVE_WEBRTC_HOSTS`, open the port, or add TURN. |
+| The camera cannot be opened                | The page is not secure (`https` or `localhost`), or the user refused the permission.                                                     |

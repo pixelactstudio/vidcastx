@@ -34,17 +34,17 @@ LIVE_INGEST_SERVERS=[{"id":"main","internalHost":"mediamtx","rtmpUrl":"rtmp://li
 LIVE_INGEST_SERVER_ID=main
 ```
 
-| Field          | Required | Notes                                                                                                                                                                                                                    |
-| -------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `id`           | yes      | Lowercase letters, digits and dashes, at most 32. The server uses the same ID as its `LIVE_INGEST_SERVER_ID`.                                                                                                            |
-| `internalHost` | yes      | Where the API reaches the control API (`apiPort`) and the live workers read streams (`rtspPort`). The main machine's own MediaMTX is `mediamtx`.                                                                         |
-| `rtmpUrl`      | yes      | The RTMP address encoders use, for example `rtmp://live2.example.com:1935`.                                                                                                                                              |
-| `srtUrl`       | yes      | The SRT address encoders use.                                                                                                                                                                                            |
-| `rtmpsUrl`     | no       | The RTMPS address, when that server has a certificate.                                                                                                                                                                   |
-| `rtspPort`     | no       | Default `8554`.                                                                                                                                                                                                          |
-| `apiPort`      | no       | Default `9997`.                                                                                                                                                                                                          |
+| Field          | Required | Notes                                                                                                                                                                                                                        |
+| -------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`           | yes      | Lowercase letters, digits and dashes, at most 32. The server uses the same ID as its `LIVE_INGEST_SERVER_ID`.                                                                                                                |
+| `internalHost` | yes      | Where the API reaches the control API (`apiPort`) and the live workers read streams (`rtspPort`). The main machine's own MediaMTX is `mediamtx`.                                                                             |
+| `rtmpUrl`      | yes      | The RTMP address encoders use, for example `rtmp://live2.example.com:1935`.                                                                                                                                                  |
+| `srtUrl`       | yes      | The SRT address encoders use.                                                                                                                                                                                                |
+| `rtmpsUrl`     | no       | The RTMPS address, when that server has a certificate.                                                                                                                                                                       |
+| `rtspPort`     | no       | Default `8554`.                                                                                                                                                                                                              |
+| `apiPort`      | no       | Default `9997`.                                                                                                                                                                                                              |
 | `webrtcPort`   | no       | MediaMTX's [WebRTC](/docs/configuration/live#webrtc) port (WHIP and WHEP), `8889`. Set it to let browsers go live and viewers watch over WebRTC on this server; unset, its streams take RTMP and SRT and play over HLS only. |
-| `down`         | no       | `true` takes the server out of placement and moves its idle streams off it.                                                                                                                                              |
+| `down`         | no       | `true` takes the server out of placement and moves its idle streams off it.                                                                                                                                                  |
 
 With `LIVE_INGEST_SERVERS` set, `LIVE_RTMP_URL`, `LIVE_SRT_URL`, `LIVE_RTMPS_URL`, `MEDIAMTX_API_URL` and `MEDIAMTX_WEBRTC_URL` are not used. A publish token's `whipUrl` stays the API's; the API forwards the offer to the stream's own server. `LIVE_INGEST_SERVER_ID` names the main machine's `mediamtx` (the `live` profile). Restart the API and MediaMTX after a change:
 
@@ -90,17 +90,17 @@ Add its entry to `LIVE_INGEST_SERVERS` on the main machine, with `internalHost` 
 
 The machines need a private network between them (a VPC, WireGuard, Tailscale). Only the ingest ports face the internet.
 
-| From             | To                 | Port                                      | What for                                                              |
-| ---------------- | ------------------ | ----------------------------------------- | --------------------------------------------------------------------- |
-| Encoders         | each ingest server | `1935/tcp`, `8890/udp` (`1936/tcp` RTMPS) | Publishing. Open these to the internet.                               |
-| Each MediaMTX    | the API            | `4001/tcp`                                | Key checks and online/offline hooks.                                  |
-| The API          | each MediaMTX      | `9997/tcp`, private only                  | The control API: stream state, reconciliation, disconnects.           |
-| The API          | each MediaMTX      | `8889/tcp`, private only                  | WebRTC: browsers' WHIP and viewers' WHEP offers, proxied by the API.  |
-| Browsers         | each ingest server | `8189/udp`                                | WebRTC media, going live and watching. Open to the internet.          |
-| Each live worker | each MediaMTX      | `8554/tcp`, private only                  | Reading streams over RTSP. Any worker may read any server.            |
-| The API          | each live worker   | `4200/tcp`, private only                  | Proxying playlists and segments to viewers.                           |
-| Each live worker | Redis and the API  | `6379/tcp`, `4001/tcp`                    | The queue, the stream registry and session reports.                   |
-| Each live worker | the bucket         | `9000/tcp` (MinIO) or your S3 provider    | Uploading recordings.                                                 |
+| From             | To                 | Port                                      | What for                                                             |
+| ---------------- | ------------------ | ----------------------------------------- | -------------------------------------------------------------------- |
+| Encoders         | each ingest server | `1935/tcp`, `8890/udp` (`1936/tcp` RTMPS) | Publishing. Open these to the internet.                              |
+| Each MediaMTX    | the API            | `4001/tcp`                                | Key checks and online/offline hooks.                                 |
+| The API          | each MediaMTX      | `9997/tcp`, private only                  | The control API: stream state, reconciliation, disconnects.          |
+| The API          | each MediaMTX      | `8889/tcp`, private only                  | WebRTC: browsers' WHIP and viewers' WHEP offers, proxied by the API. |
+| Browsers         | each ingest server | `8189/udp`                                | WebRTC media, going live and watching. Open to the internet.         |
+| Each live worker | each MediaMTX      | `8554/tcp`, private only                  | Reading streams over RTSP. Any worker may read any server.           |
+| The API          | each live worker   | `4200/tcp`, private only                  | Proxying playlists and segments to viewers.                          |
+| Each live worker | Redis and the API  | `6379/tcp`, `4001/tcp`                    | The queue, the stream registry and session reports.                  |
+| Each live worker | the bucket         | `9000/tcp` (MinIO) or your S3 provider    | Uploading recordings.                                                |
 
 `docker-compose.prod.yml` keeps Redis off the host network. To let live workers on other machines in, publish it on the main machine's private address only, with a `docker-compose.override.yml` next to it:
 

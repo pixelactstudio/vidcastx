@@ -34,7 +34,11 @@ export type WhipOfferResult =
   | { ok: true; answer: string; sessionId: string }
   | { ok: false; code: 400 | 403 | 503; error: string };
 
-const UNAVAILABLE = { ok: false as const, code: 503 as const, error: "The live server could not be reached; try again" };
+const UNAVAILABLE = {
+  ok: false as const,
+  code: 503 as const,
+  error: "The live server could not be reached; try again",
+};
 
 /** Map MediaMTX's refusal to what the publisher is told (the API's own checks ran first). */
 function refusal(status: number): WhipOfferResult {

@@ -54,7 +54,6 @@ export const WEBRTC_NEEDS_STANDARD = {
 } as const;
 const NOT_ALLOWED = { allowed: false, status: 401, error: "Not allowed" } as const;
 
-
 async function findStream(liveStreamId: string) {
   const [stream] = await db
     .select({

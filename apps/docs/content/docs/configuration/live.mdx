@@ -20,15 +20,15 @@ To turn it off again, set `LIVE_ENABLED=false` and stop the `mediamtx` service (
 
 ## Ports
 
-| Port       | Protocol | Open to                  | What for                                                                                                                                   |
-| ---------- | -------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `1935/tcp` | RTMP     | Encoders (the internet)  | OBS and FFmpeg over RTMP.                                                                                                                  |
-| `8890/udp` | SRT      | Encoders (the internet)  | SRT, better than RTMP on lossy networks.                                                                                                   |
-| `1936/tcp` | RTMPS    | Encoders, only with TLS  | RTMP over TLS, once a certificate is configured (below).                                                                                   |
-| `8189/udp` | WebRTC   | Browsers (the internet)  | The [WebRTC](#webrtc) media: browsers going live and viewers watching. Same number inside and outside (it is advertised to browsers).      |
-| `8554/tcp` | RTSP     | Nothing: never published | The live worker reads streams here, inside the network.                                                                                    |
-| `9997/tcp` | HTTP     | Nothing: never published | MediaMTX's control API, which the API reads.                                                                                               |
-| `8889/tcp` | HTTP     | Nothing: never published | MediaMTX's WHIP and WHEP endpoints, which the API proxies.                                                                                 |
+| Port       | Protocol | Open to                  | What for                                                                                                                              |
+| ---------- | -------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `1935/tcp` | RTMP     | Encoders (the internet)  | OBS and FFmpeg over RTMP.                                                                                                             |
+| `8890/udp` | SRT      | Encoders (the internet)  | SRT, better than RTMP on lossy networks.                                                                                              |
+| `1936/tcp` | RTMPS    | Encoders, only with TLS  | RTMP over TLS, once a certificate is configured (below).                                                                              |
+| `8189/udp` | WebRTC   | Browsers (the internet)  | The [WebRTC](#webrtc) media: browsers going live and viewers watching. Same number inside and outside (it is advertised to browsers). |
+| `8554/tcp` | RTSP     | Nothing: never published | The live worker reads streams here, inside the network.                                                                               |
+| `9997/tcp` | HTTP     | Nothing: never published | MediaMTX's control API, which the API reads.                                                                                          |
+| `8889/tcp` | HTTP     | Nothing: never published | MediaMTX's WHIP and WHEP endpoints, which the API proxies.                                                                            |
 
 Change the host ports with `LIVE_RTMP_PORT`, `LIVE_SRT_PORT`, `LIVE_RTMPS_PORT` and `LIVE_WEBRTC_UDP_PORT`. SRT and the WebRTC media are UDP: a firewall rule for TCP alone does not let them through.
 
@@ -50,9 +50,9 @@ Change the host ports with `LIVE_RTMP_PORT`, `LIVE_SRT_PORT`, `LIVE_RTMPS_PORT` 
 | `SIMULCAST_ALLOW_PRIVATE_URLS` | `false`                  | Allow simulcast servers on loopback and private networks. Keep `false` on a public instance: it is the SSRF guard.                                                                                                                        |
 | `LIVE_DVR_MAX_SECONDS`         | `14400`                  | The longest [DVR window](/docs/concepts/live-streams#dvr) a stream may set (4 hours). `0` turns DVR off. See the disk space below.                                                                                                        |
 | `MEDIAMTX_API_URL`             | `http://mediamtx:9997`   | MediaMTX's control API, as the API reaches it. Set by the compose file.                                                                                                                                                                   |
-| `MEDIAMTX_WEBRTC_URL` | empty | MediaMTX's [WebRTC](#webrtc) server (WHIP and WHEP), as the API reaches it: `http://mediamtx:8889`. Empty, browsers cannot go live and no stream plays over WebRTC. With `LIVE_INGEST_SERVERS`, each server's `webrtcPort` replaces it. |
-| `LIVE_WEBRTC_UDP_PORT`         | `8189`                   | Host and container port for WebRTC media (UDP). The two must match: MediaMTX announces this port to browsers.                                                                                                                              |
-| `LIVE_WEBRTC_HOSTS`            | empty                    | Public IP addresses or host names MediaMTX announces to browsers, comma separated. Set it when the server is behind NAT.                                                                                                                   |
+| `MEDIAMTX_WEBRTC_URL`          | empty                    | MediaMTX's [WebRTC](#webrtc) server (WHIP and WHEP), as the API reaches it: `http://mediamtx:8889`. Empty, browsers cannot go live and no stream plays over WebRTC. With `LIVE_INGEST_SERVERS`, each server's `webrtcPort` replaces it.   |
+| `LIVE_WEBRTC_UDP_PORT`         | `8189`                   | Host and container port for WebRTC media (UDP). The two must match: MediaMTX announces this port to browsers.                                                                                                                             |
+| `LIVE_WEBRTC_HOSTS`            | empty                    | Public IP addresses or host names MediaMTX announces to browsers, comma separated. Set it when the server is behind NAT.                                                                                                                  |
 | `LIVE_TURN_URLS`               | empty                    | TURN (or STUN) servers handed to browsers, comma-separated, e.g. `turn:turn.example.com:3478?transport=udp`. See TURN below.                                                                                                              |
 | `LIVE_TURN_SECRET`             | empty                    | coturn's shared secret. Each browser then gets its own TURN credentials, valid for 12 hours.                                                                                                                                              |
 | `LIVE_INGEST_SERVERS`          | empty                    | More than one ingest server, as a JSON array. Empty: the one MediaMTX above. See [Live on several servers](/docs/configuration/live-servers).                                                                                             |
