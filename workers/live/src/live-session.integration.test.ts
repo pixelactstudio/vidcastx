@@ -112,6 +112,8 @@ class FakeApi {
   private async handle(request: Request): Promise<Response> {
     const { pathname } = new URL(request.url);
     if (pathname === "/api/internal/token") return Response.json({ access_token: ACCESS_TOKEN, expires_in: 3600 });
+    // No simulcast here (simulcast.integration.test.ts covers it).
+    if (pathname.endsWith("/simulcast-targets")) return Response.json({ ended: false, targets: [] });
     const match = /^\/api\/internal\/live\/sessions\/([^/]+)\/(active|errored)$/.exec(pathname);
     const [, sessionId, kind] = match ?? [];
     if (request.method !== "POST" || sessionId === undefined || (kind !== "active" && kind !== "errored")) {

@@ -140,6 +140,60 @@ export const liveSessions = pgTable(
   ],
 );
 
+/**
+ * Where a simulcast target is, as the live worker last reported it:
+ * - `idle` — not forwarding: the stream is not live, or the target is disabled.
+ * - `starting` — the worker is connecting to the target.
+ * - `live` — the stream is being forwarded to the target.
+ * - `retrying` — the connection dropped; the worker tries again after a backoff.
+ * - `failed` — the worker gave up after repeated failures (until the target changes or the next session).
+ */
+export const SIMULCAST_TARGET_STATUSES = ["idle", "starting", "live", "retrying", "failed"] as const;
+export type SimulcastTargetStatus = (typeof SIMULCAST_TARGET_STATUSES)[number];
+
+export const simulcastTargetStatusEnum = pgEnum("simulcast_target_status", SIMULCAST_TARGET_STATUSES);
+
+/**
+ * Another platform (YouTube, Twitch, any RTMP or RTMPS server) a live stream
+ * is forwarded to while it is live, without re-encoding.
+ */
+export const simulcastTargets = pgTable(
+  "simulcast_target",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => generateId("sct")),
+    liveStreamId: text("live_stream_id")
+      .notNull()
+      .references(() => liveStreams.id, { onDelete: "cascade" }),
+    orgId: text("org_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    /** A label such as "YouTube". */
+    name: text("name").notNull(),
+    /** The platform's server, `rtmp://…` or `rtmps://…`, without the stream key. */
+    url: text("url").notNull(),
+    /**
+     * The platform's stream key, AES-256-GCM encrypted with `SIMULCAST_ENCRYPTION_KEY`
+     * (`apps/api/src/live/simulcast-crypto.ts`). Never returned; only the live worker gets it in clear.
+     */
+    streamKeyEncrypted: text("stream_key_encrypted").notNull(),
+    /** The key's last characters, shown masked so people can tell keys apart. */
+    streamKeyHint: text("stream_key_hint").notNull(),
+    enabled: boolean("enabled").notNull().default(true),
+    status: simulcastTargetStatusEnum("status").default("idle").notNull(),
+    /** Why the last attempt failed (secrets removed), while `retrying` or `failed`. */
+    lastError: text("last_error"),
+    statusChangedAt: timestamp("status_changed_at").defaultNow().notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [index("simulcast_target_liveStreamId_createdAt_idx").on(table.liveStreamId, table.createdAt)],
+);
+
 export const liveStreamsRelations = relations(liveStreams, ({ one, many }) => ({
   organization: one(organization, {
     fields: [liveStreams.orgId],
@@ -154,6 +208,7 @@ export const liveStreamsRelations = relations(liveStreams, ({ one, many }) => ({
     references: [folders.id],
   }),
   sessions: many(liveSessions),
+  simulcastTargets: many(simulcastTargets),
 }));
 
 export const liveSessionsRelations = relations(liveSessions, ({ one }) => ({
@@ -168,5 +223,16 @@ export const liveSessionsRelations = relations(liveSessions, ({ one }) => ({
   recordingVideo: one(videos, {
     fields: [liveSessions.recordingVideoId],
     references: [videos.id],
+  }),
+}));
+
+export const simulcastTargetsRelations = relations(simulcastTargets, ({ one }) => ({
+  liveStream: one(liveStreams, {
+    fields: [simulcastTargets.liveStreamId],
+    references: [liveStreams.id],
+  }),
+  organization: one(organization, {
+    fields: [simulcastTargets.orgId],
+    references: [organization.id],
   }),
 }));

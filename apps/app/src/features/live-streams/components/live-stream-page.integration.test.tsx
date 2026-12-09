@@ -48,6 +48,7 @@ function fakeStreamServer(initial: Partial<LiveStream> = {}, sessions: LiveSessi
   const api = installFakeApi()
     .on("GET", ITEM, () => reply(stream))
     .on("GET", `${ITEM}/sessions`, () => reply({ nextCursor: null, sessions }))
+    .on("GET", `${ITEM}/simulcast-targets`, reply({ simulcastTargets: [] }))
     .on("GET", `${ITEM}/health`, () => reply({ status: stream.status, health: HEALTH }))
     .on("POST", `${ITEM}/playback-token`, reply({ token: "jwt.preview", expiresAt: "2026-12-09T14:00:00.000Z" }))
     .on("GET", "/api/v1/live-streams", () =>
