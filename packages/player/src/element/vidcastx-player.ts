@@ -317,6 +317,11 @@ export class VidcastxPlayerElement extends HTMLElement {
     const skin = document.createElement(kind === "live" ? "live-video-skin" : "video-skin");
     const media = document.createElement("hlsjs-video");
     media.setAttribute("playsinline", "");
+    // A live stream buffers in full: with the default `metadata`, hls.js stops after its first
+    // segment and waits for `play()`, while the player waits for `canplay` to call it. When that
+    // segment does not cover the start position, neither comes, and on a DVR window, which keeps
+    // the stream's first segment listed, the window never slides hls.js on to the live edge.
+    if (kind === "live") media.setAttribute("preload", "auto");
     const menu = document.createElement("vidcastx-chapters");
     // Only the live preset gets the DVR bar; it stays hidden unless the stream has a DVR window.
     const dvr = kind === "live" ? document.createElement("vidcastx-dvr-bar") : null;
