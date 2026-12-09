@@ -51,7 +51,10 @@ export async function mediaMtxIsPlayable(
 ): Promise<boolean> {
   const answers = await Promise.all(
     paths.map(async (mtxPath) => {
-      const encoded = mtxPath.split("/").map((segment) => encodeURIComponent(segment)).join("/");
+      const encoded = mtxPath
+        .split("/")
+        .map((segment) => encodeURIComponent(segment))
+        .join("/");
       const response = await fetchImpl(`${hls.url}/${encoded}/index.m3u8`, {
         headers: { authorization: `Bearer ${hls.secret}` },
         signal: AbortSignal.timeout(MEDIAMTX_CHECK_TIMEOUT_MS),
