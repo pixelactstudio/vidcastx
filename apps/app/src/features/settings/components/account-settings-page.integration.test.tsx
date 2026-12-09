@@ -77,8 +77,8 @@ function fakeAccountServer({ providers = ["credential"] }: { providers?: string[
       return reply({ status: true });
     })
     .on("POST", `${AUTH}/unlink-account`, ({ body }) => {
-      const { providerId } = z.object({ providerId: z.string() }).parse(body);
-      const index = accounts.indexOf(providerId);
+      const { accountId } = z.object({ accountId: z.string() }).parse(body);
+      const index = accounts.findIndex((providerId) => accountRow(providerId).id === accountId);
       if (index !== -1) accounts.splice(index, 1);
       return reply({ status: true });
     });
@@ -179,7 +179,7 @@ describe("Account settings page", () => {
 
     expect(await methods.findByRole("button", { name: "Connect GitHub" })).toBeVisible();
     expect(api.requestsTo("POST", `${AUTH}/unlink-account`).map((request) => request.body)).toEqual([
-      { providerId: "github" },
+      { accountId: "acc_github" },
     ]);
   });
 

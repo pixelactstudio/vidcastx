@@ -86,7 +86,7 @@ export function ConnectedAccountsSection({ userId, providers }: ConnectedAccount
                     disabled={!canUnlink || unlink.isPending}
                     title={canUnlink ? undefined : "Your only way to sign in cannot be removed"}
                     onClick={() => {
-                      unlink.mutate(provider);
+                      unlink.mutate(account.id);
                     }}
                   >
                     Disconnect

@@ -82,7 +82,8 @@ export function useLinkSocial() {
 export function useUnlinkAccount(userId: string) {
   const refresh = useRefreshAccount(userId);
   return useMutation({
-    mutationFn: async (providerId: string) => unwrapAuth(await auth.unlinkAccount({ providerId })),
+    /** `accountId` is the account's own id from `listAccounts`, not the provider's id for the user. */
+    mutationFn: async (accountId: string) => unwrapAuth(await auth.unlinkAccount({ accountId })),
     onSuccess: async () => {
       toast.success("Account disconnected");
       await refresh();
