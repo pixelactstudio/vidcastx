@@ -300,24 +300,24 @@ const auth = (body: { action: string; path: string; user?: string; password?: st
     server === undefined ? {} : { query: { server } },
   );
 
-describe("a stream on a non-default ingest server", () => {
-  /** Two servers: `default` and `eu-2`, each with its own MediaMTX and WHEP listener. */
-  function useTwoServers(eu2WebrtcUrl: string | null = secondMediaMtx.baseUrl): void {
-    const [first] = liveSettings.ingestServers;
-    if (!first) throw new Error("the install has no ingest server");
-    const second: IngestServer = {
-      id: "eu-2",
-      rtmp: "rtmp://eu-2.live.example.com:1935",
-      rtmps: null,
-      srt: "srt://eu-2.live.example.com:8890",
-      apiUrl: "http://mediamtx-eu-2:9997",
-      rtsp: { host: "mediamtx-eu-2", port: 8554 },
-      webrtcUrl: eu2WebrtcUrl,
-      down: false,
-    };
-    liveSettings.ingestServers = [first, second];
-  }
+/** Two servers: `default` and `eu-2`, each with its own MediaMTX and WHEP listener. */
+function useTwoServers(eu2WebrtcUrl: string | null = secondMediaMtx.baseUrl): void {
+  const [first] = liveSettings.ingestServers;
+  if (!first) throw new Error("the install has no ingest server");
+  const second: IngestServer = {
+    id: "eu-2",
+    rtmp: "rtmp://eu-2.live.example.com:1935",
+    rtmps: null,
+    srt: "srt://eu-2.live.example.com:8890",
+    apiUrl: "http://mediamtx-eu-2:9997",
+    rtsp: { host: "mediamtx-eu-2", port: 8554 },
+    webrtcUrl: eu2WebrtcUrl,
+    down: false,
+  };
+  liveSettings.ingestServers = [first, second];
+}
 
+describe("a stream on a non-default ingest server", () => {
   it("sends the offer and the session's end to the stream's own server's MediaMTX", async () => {
     useTwoServers();
     const { stream } = await playingStream({ ingestServerId: "eu-2" });
