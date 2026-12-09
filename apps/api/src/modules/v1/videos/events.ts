@@ -1,3 +1,4 @@
+import type { CaptionTrackEvent } from "@server/webhooks/events";
 import { tryCatch } from "@server/utils/try-catch";
 import { emitEvent } from "@server/webhooks/emit";
 
@@ -18,6 +19,17 @@ async function bestEffort(label: string, task: Promise<unknown>): Promise<void> 
   if (error) console.error(`[webhooks] Could not emit ${label}`, error);
 }
 
+/** The video's current public shape and its org, or null when it is gone. */
+async function presentedVideo(videoId: string) {
+  const video = await db.query.videos.findFirst({
+    where: eq(videos.id, videoId),
+    with: { assets: { columns: { type: true, storageKey: true } } },
+  });
+  if (!video) return null;
+  const { assets, ...row } = video;
+  return { orgId: row.orgId, video: await presentVideo(row, assets) };
+}
+
 /** Emit a video event with the video's current public shape. */
 export async function emitVideoEvent(
   type:
@@ -33,13 +45,19 @@ export async function emitVideoEvent(
   await bestEffort(
     `${type} for ${videoId}`,
     (async () => {
-      const video = await db.query.videos.findFirst({
-        where: eq(videos.id, videoId),
-        with: { assets: { columns: { type: true, storageKey: true } } },
-      });
-      if (!video) return;
-      const { assets, ...row } = video;
-      await emitEvent(row.orgId, type, await presentVideo(row, assets));
+      const presented = await presentedVideo(videoId);
+      if (presented) await emitEvent(presented.orgId, type, presented.video);
+    })(),
+  );
+}
+
+/** Emit `video.captions.ready` for a caption track that was just stored. */
+export async function emitCaptionsReady(videoId: string, track: CaptionTrackEvent): Promise<void> {
+  await bestEffort(
+    `video.captions.ready for ${videoId}`,
+    (async () => {
+      const presented = await presentedVideo(videoId);
+      if (presented) await emitEvent(presented.orgId, "video.captions.ready", { video: presented.video, track });
     })(),
   );
 }
