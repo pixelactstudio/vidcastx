@@ -121,7 +121,8 @@ export function liveJobData(
     ingest: ingestOfJob(server),
     dvrWindowSeconds: stream.dvrWindowSeconds,
   };
-  if (stream.liveCaptions && transcription && session.latency !== "low") data.captions = { language: stream.liveCaptionsLanguage };
+  if (stream.liveCaptions && transcription && session.latency !== "low")
+    data.captions = { language: stream.liveCaptionsLanguage };
   return data;
 }
 

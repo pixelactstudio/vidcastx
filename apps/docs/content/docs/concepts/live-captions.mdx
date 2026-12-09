@@ -20,10 +20,10 @@ curl -X PATCH "$VIDCASTX_URL/api/v1/live-streams/ls_abc123" \
   -d '{ "liveCaptions": true, "liveCaptionsLanguage": "en" }'
 ```
 
-| Field                  | Default | Notes                                                                                   |
-| ---------------------- | ------- | --------------------------------------------------------------------------------------- |
+| Field                  | Default | Notes                                                                                                                                                                 |
+| ---------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `liveCaptions`         | `false` | Refused with `400` when no speech-to-text provider is configured, and with `latency: low` ([why](/docs/concepts/low-latency#with-webrtc-playback-and-live-captions)). |
-| `liveCaptionsLanguage` | `en`    | ISO 639-1 code of the spoken language. The provider transcribes in it; players show it. |
+| `liveCaptionsLanguage` | `en`    | ISO 639-1 code of the spoken language. The provider transcribes in it; players show it.                                                                               |
 
 Like the mode and recording settings, the change applies from the **next session**. A session that is already live keeps going without captions.
 
