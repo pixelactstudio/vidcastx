@@ -7,6 +7,7 @@ import { operation } from "@server/openapi/operation";
 import { Elysia } from "elysia";
 
 import { signPlaybackToken } from "../playback/token";
+import { captionsController } from "./captions";
 import { emitVideoEvent } from "./events";
 import { decodeListCursor } from "./list-cursor";
 import {
@@ -408,4 +409,7 @@ export const videoController = new Elysia({
 
   // Single-video operations (mounted as a separate plugin to avoid
   // Elysia v1.4 bug where .resolve() inside .group() callbacks is skipped)
-  .use(videoItemController);
+  .use(videoItemController)
+
+  // Caption tracks: /:id/captions and /:id/captions/:language
+  .use(captionsController);
