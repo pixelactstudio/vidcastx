@@ -98,7 +98,7 @@ const liveStreamItemController = new Elysia({
     {
       detail: operation("Live Streams", "Update a live stream", {
         description:
-          "Change the name, folder, visibility, mode, reconnect window, recording, `externalId` or `passthrough`. Mode and recording changes apply from the next session. Sends `live_stream.updated`.",
+          "Change the name, folder, visibility, mode, reconnect window, recording, WebRTC playback, `externalId` or `passthrough`. Mode and recording changes apply from the next session; WebRTC playback from the next viewer. Sends `live_stream.updated`.",
       }),
       body: UpdateLiveStreamBody,
       response: { 200: LiveStreamResponse, 400: ErrorResponse, 404: ErrorResponse },

@@ -2,6 +2,8 @@ import type { OriginResult } from "@server/live/origin";
 import type { LiveStreamStatus } from "@vidcastx/database/schema/live-stream-schema";
 import type { PlaybackPolicy } from "@vidcastx/database/schema/video-schema";
 import { LIVE_MASTER_PLAYLIST, openLiveSegment, readLivePlaylist } from "@server/live/origin";
+import { liveSettings } from "@server/live/settings";
+import { endWhepSession, sendWhepOffer } from "@server/live/whep";
 
 import { desc, eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -12,7 +14,7 @@ import type { SegmentAccess } from "./urls";
 import { cdnFileUrl, checkFileCredentials, deliversThroughCdn, IMMUTABLE, signedCacheControl } from "./delivery";
 import { isRenditionPlaylistName, rewritePlaylistUris } from "./playlist";
 import { playbackTokenExpiry } from "./token";
-import { liveSegmentUrl, playbackBaseUrl, tokenQuery } from "./urls";
+import { liveSegmentUrl, playbackBaseUrl, tokenQuery, whepUrl } from "./urls";
 
 /**
  * A live stream as playback sees it. Its status and sessions change while
@@ -35,10 +37,12 @@ export interface LivePlayable {
   recordingPlaybackId: string | null;
   /** That recording's playback policy: a `signed` one needs its own token (`recordingToken`). */
   recordingPolicy: PlaybackPolicy | null;
+  /** Whether the stream opted in to WebRTC playback (WHEP). */
+  webrtc: boolean;
 }
 
 /** What the playback routes answer for a live stream when there is nothing to serve. */
-export type LiveOutcome<T> = { ok: true; value: T } | { ok: false; code: 401 | 403 | 404 | 503; error: string };
+export type LiveOutcome<T> = { ok: true; value: T } | { ok: false; code: 400 | 401 | 403 | 404 | 503; error: string };
 
 /** A live segment, streamed from the worker, with the cache rules for it. */
 export interface LiveSegment {
@@ -65,7 +69,15 @@ const LIVE_SEGMENT_NAME = /^[\w-]+\.ts$/;
 /** Load the live stream behind `playbackId`, with its latest sessions, from the database. */
 export async function loadLivePlayable(playbackId: string): Promise<LivePlayable | null> {
   const stream = await db.query.liveStreams.findFirst({
-    columns: { id: true, playbackId: true, playbackPolicy: true, name: true, status: true, createdAt: true },
+    columns: {
+      id: true,
+      playbackId: true,
+      playbackPolicy: true,
+      name: true,
+      status: true,
+      createdAt: true,
+      webrtcPlayback: true,
+    },
     where: eq(liveStreams.playbackId, playbackId),
     with: {
       // At most one session is open, and it is the newest: two rows hold the open one and the last ended one.
@@ -98,6 +110,7 @@ export async function loadLivePlayable(playbackId: string): Promise<LivePlayable
     lastSessionEndedAt: open ? null : (lastEnded?.endedAt ?? null),
     recordingPlaybackId: recording?.playbackId ?? null,
     recordingPolicy: recording?.playbackPolicy ?? null,
+    webrtc: stream.webrtcPlayback,
   };
 }
 
@@ -192,7 +205,47 @@ function isSessionSegment(file: string, sessionId: string): boolean {
   return LIVE_SEGMENT_NAME.test(file) && file.startsWith(`${sessionId}_`);
 }
 
+/** Why WebRTC playback is not offered, when it is not (`null` when it is). */
+function webrtcRefusal(live: LivePlayable): { ok: false; code: 404; error: string } | null {
+  if (liveSettings.webrtcUrl === undefined || !live.webrtc) {
+    return { ok: false, code: 404, error: "WebRTC playback is not enabled for this stream" };
+  }
+  return isPlaying(live) ? null : notPlaying(live);
+}
+
+/**
+ * The WHEP URL players post their offer to, while the stream plays and has WebRTC playback
+ * (the install's and its own); null otherwise, and players use `playbackUrl` (HLS).
+ */
+export function liveWebrtcUrl(live: LivePlayable, token: string | undefined): string | null {
+  return webrtcRefusal(live) === null ? whepUrl(live.playbackId, token) : null;
+}
+
 export const LivePlayback = {
+  /**
+   * Hands a viewer's SDP offer to MediaMTX (WHEP) and returns its answer and the session ID that
+   * ends the session. The caller has checked the playback token; MediaMTX checks it again.
+   */
+  async whepOffer(
+    live: LivePlayable,
+    sdp: string,
+    token: string | undefined,
+  ): Promise<LiveOutcome<{ answer: string; sessionId: string }>> {
+    const refused = webrtcRefusal(live);
+    const baseUrl = liveSettings.webrtcUrl;
+    if (refused !== null || baseUrl === undefined) return refused ?? UNAVAILABLE;
+    const result = await sendWhepOffer({ baseUrl, streamId: live.streamId, playbackId: live.playbackId, token, sdp });
+    if (!result.ok) return result;
+    return { ok: true, value: { answer: result.answer, sessionId: result.sessionId } };
+  },
+
+  /** Ends a viewer's WebRTC session; false when MediaMTX did not know it. */
+  async endWhep(live: LivePlayable, sessionId: string): Promise<boolean> {
+    const baseUrl = liveSettings.webrtcUrl;
+    if (baseUrl === undefined) return false;
+    return endWhepSession(baseUrl, live.streamId, sessionId);
+  },
+
   /** The master playlist, its variants pointing back at this API (token carried along). */
   async masterPlaylist(live: LivePlayable, token: string | undefined): Promise<LiveOutcome<string>> {
     if (!isPlaying(live)) return notPlaying(live);

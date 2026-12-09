@@ -49,6 +49,11 @@ export interface PlaybackMetadata {
   recordingPlaybackId: string | null;
   /** The signed recording's playback token, when the request carried a valid stream token; null for a public recording. */
   recordingToken: string | null;
+  /**
+   * The WHEP endpoint for sub-second WebRTC playback, while a live stream plays and offers it;
+   * null otherwise (and always for videos). The player falls back to `playbackUrl` when it fails.
+   */
+  webrtcUrl: string | null;
 }
 
 /** Why the player has nothing to play. */
@@ -137,9 +142,19 @@ function readCaptions(value: unknown): PlaybackCaption[] {
  */
 function readLive(
   body: JsonObject,
-): Pick<PlaybackMetadata, "live" | "liveStatus" | "lastSessionEndedAt" | "recordingPlaybackId" | "recordingToken"> {
+): Pick<
+  PlaybackMetadata,
+  "live" | "liveStatus" | "lastSessionEndedAt" | "recordingPlaybackId" | "recordingToken" | "webrtcUrl"
+> {
   if (body.live !== true) {
-    return { live: false, liveStatus: null, lastSessionEndedAt: null, recordingPlaybackId: null, recordingToken: null };
+    return {
+      live: false,
+      liveStatus: null,
+      lastSessionEndedAt: null,
+      recordingPlaybackId: null,
+      recordingToken: null,
+      webrtcUrl: null,
+    };
   }
   const recordingPlaybackId = optionalString(body, "recordingPlaybackId");
   const recording = recordingPlaybackId && PLAYBACK_ID_PATTERN.test(recordingPlaybackId) ? recordingPlaybackId : null;
@@ -149,6 +164,7 @@ function readLive(
     lastSessionEndedAt: optionalString(body, "lastSessionEndedAt"),
     recordingPlaybackId: recording,
     recordingToken: recording ? optionalString(body, "recordingToken") : null,
+    webrtcUrl: optionalString(body, "webrtcUrl"),
   };
 }
 

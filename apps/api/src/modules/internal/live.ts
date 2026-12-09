@@ -2,7 +2,7 @@ import { Elysia, t } from "elysia";
 
 import { env } from "../../env";
 import { liveStreamIdFromPath } from "../../live/ingest";
-import { authorizeIngest } from "../../live/ingest-auth";
+import { authorizeIngest, countsTowardRateLimit } from "../../live/ingest-auth";
 import { syncLiveStream } from "../../live/ingest-sync";
 import { MediaMtxError, mediaMtx } from "../../live/mediamtx";
 import { liveSettings } from "../../live/settings";
@@ -72,7 +72,8 @@ export const internalLiveController = new Elysia({ prefix: "/live", name: "inter
 
       // Count refusals that presented credentials. MediaMTX first asks without any (RTSP readers),
       // which is the protocol's normal challenge, not a guess.
-      if (user !== "" || password !== "") liveAuthRateLimiter.record(limitKey);
+      // A WebRTC viewer's refused read does not count: every viewer comes through the API's address.
+      if ((user !== "" || password !== "") && countsTowardRateLimit(body.path)) liveAuthRateLimiter.record(limitKey);
       console.warn(`[live] Refused ${body.action} on ${body.path} from ${body.ip ?? "unknown"}: ${decision.error}`);
       const refusal = { error: decision.error };
       return decision.status === 401 ? status(401, refusal) : status(403, refusal);

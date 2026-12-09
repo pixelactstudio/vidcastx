@@ -9,6 +9,7 @@
 # - Every publish and read is checked by the API (POST /api/internal/live/auth).
 # - RTSP (8554) is for the live worker only: it stays on the internal network, never published.
 # - The control API (9997) is how the API checks hook events and reconciles; internal only.
+# - WebRTC playback (WHEP): see the WebRTC block below.
 # - The hooks tell the API when a stream goes online and offline. They run wget, which is why the
 #   image is the `-ffmpeg` variant (Alpine): the plain image has no shell tools at all.
 
@@ -41,7 +42,8 @@ pprof: false
 playback: false
 
 ###############################################
-# Protocols: RTMP and SRT for encoders, RTSP for the live worker. Everything else is off.
+# Protocols: RTMP and SRT for encoders, RTSP for the live worker, WebRTC for viewers. Everything
+# else is off.
 
 rtsp: true
 rtspTransports: [tcp]
@@ -60,8 +62,24 @@ srt: true
 srtAddress: :8890
 
 hls: false
-webrtc: false
 moq: false
+
+###############################################
+# WebRTC (WHEP playback for live streams that opt in). Viewers' offers reach MediaMTX through the
+# API (POST /api/v1/playback/<playback id>/whep), so the HTTP listener (8889) stays on the internal
+# network; only the media leaves it, over the UDP port (8189), which viewers must reach. The compose
+# files set MTX_WEBRTCLOCALUDPADDRESS and MTX_WEBRTCADDITIONALHOSTS (the public address viewers
+# reach this server on) from LIVE_WEBRTC_UDP_PORT and LIVE_WEBRTC_HOSTS.
+
+webrtc: true
+webrtcAddress: :8889
+webrtcEncryption: false
+webrtcLocalUDPAddress: :8189
+webrtcLocalTCPAddress: ""
+webrtcIPsFromInterfaces: true
+webrtcAdditionalHosts: []
+webrtcICEServers2: []
+# --- end of WebRTC ---
 
 ###############################################
 # Paths: only live/<live stream id>. Any other path is refused.
@@ -81,3 +99,17 @@ paths:
     runOnOffline: >-
       wget -q -O /dev/null -T 10 --header "Content-Type: application/json"
       --post-data '{"event":"offline","path":"$MTX_PATH"}' $VIDCASTX_API_URL/api/internal/live/events
+
+  # WebRTC playback of live/<id>. WebRTC cannot carry AAC, the audio of RTMP and most encoders, so
+  # while at least one viewer watches, FFmpeg relays the stream here with the video copied (the
+  # encoder's one quality) and the audio as Opus. It reads and publishes as `live-relay` with
+  # LIVE_READ_SECRET; viewers read with their playback ID and token, both checked by the API.
+  "~^webrtc/(ls_[0-9A-Za-z]{21})$":
+    runOnDemand: >-
+      ffmpeg -hide_banner -loglevel warning -fflags nobuffer -rtsp_transport tcp
+      -i rtsp://live-relay:$LIVE_READ_SECRET@localhost:$RTSP_PORT/live/$G1
+      -map 0:v -map 0:a? -c:v copy -c:a libopus -ar 48000 -ac 2 -b:a 128k
+      -f rtsp -rtsp_transport tcp rtsp://live-relay:$LIVE_READ_SECRET@localhost:$RTSP_PORT/$MTX_PATH
+    runOnDemandRestart: true
+    runOnDemandStartTimeout: 10s
+    runOnDemandCloseAfter: 10s

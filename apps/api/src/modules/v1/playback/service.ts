@@ -13,7 +13,7 @@ import type { LivePlayable } from "./live";
 import type { SegmentAccess } from "./urls";
 import { cachedLivePlayable, cachedPlayable, cachedPlaylist, peekLivePlayable } from "./cache";
 import { cdnFileUrl, checkFileCredentials, deliversThroughCdn, IMMUTABLE, signedCacheControl } from "./delivery";
-import { isPlaying, loadLivePlayable } from "./live";
+import { isPlaying, liveWebrtcUrl, loadLivePlayable } from "./live";
 import {
   addSubtitleRendition,
   isRenditionPlaylistName,
@@ -133,6 +133,8 @@ export interface PlaybackMetadata {
   recordingPlaybackId: string | null;
   /** A playback token for a `signed` recording, minted only for a viewer holding a valid stream token; else null. */
   recordingToken: string | null;
+  /** The WHEP endpoint while the live stream plays and offers WebRTC playback; else null (HLS only). */
+  webrtcUrl: string | null;
 }
 
 export type PlaybackAccess =
@@ -320,6 +322,7 @@ async function liveMetadata(live: LivePlayable, grant: PlaybackGrant | undefined
     lastSessionEndedAt: live.lastSessionEndedAt?.toISOString() ?? null,
     recordingPlaybackId: live.recordingPlaybackId,
     recordingToken: await recordingToken(live, grant),
+    webrtcUrl: liveWebrtcUrl(live, token),
   };
 }
 
@@ -369,6 +372,7 @@ export const PlaybackService = {
       lastSessionEndedAt: null,
       recordingPlaybackId: null,
       recordingToken: null,
+      webrtcUrl: null,
     };
   },
 

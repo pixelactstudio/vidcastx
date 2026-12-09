@@ -16,6 +16,8 @@ export const liveSettings = {
   maxStreamsPerOrg: env.LIVE_MAX_STREAMS_PER_ORG,
   /** Password of the `live-worker` reader (RTSP); unset, nobody may read a stream. */
   readSecret: env.LIVE_READ_SECRET,
+  /** MediaMTX's internal WHEP address (no trailing slash); unset, WebRTC playback is off for every stream. */
+  webrtcUrl: env.MEDIAMTX_WEBRTC_URL,
   /** Ingest servers shown to encoders (no trailing slash). `rtmps` is null until RTMPS is configured. */
   ingest: {
     rtmp: (env.LIVE_RTMP_URL ?? `rtmp://${apiHost}:1935`).replace(/\/+$/, ""),

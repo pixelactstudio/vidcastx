@@ -3,13 +3,21 @@ import { db } from "@vidcastx/database/client";
 import { liveStreams } from "@vidcastx/database/schema/live-stream-schema";
 
 import { safeEqual } from "../modules/internal/credentials";
-import { liveStreamIdFromPath } from "./ingest";
+import { verifyPlaybackToken } from "../modules/v1/playback/token";
+import { liveStreamIdFromPath, liveStreamIdFromWebrtcPath } from "./ingest";
 import { liveSettings } from "./settings";
 import { parseStreamKey, verifyStreamSecret } from "./stream-key";
 import { isLive } from "./transitions";
 
 /** The user name the live worker reads streams with (RTSP), with `LIVE_READ_SECRET` as its password. */
 export const LIVE_READER_USER = "live-worker";
+
+/**
+ * The user name of MediaMTX's own WebRTC relay (`runOnDemand` in `mediamtx.yml`), with
+ * `LIVE_READ_SECRET` as its password: it reads `live/<id>` and publishes `webrtc/<id>` (the same
+ * stream with Opus audio) while WebRTC viewers watch.
+ */
+export const LIVE_RELAY_USER = "live-relay";
 
 /** What MediaMTX asks `POST /internal/live/auth`, reduced to what the decision needs. */
 export interface IngestAuthRequest {
@@ -51,21 +59,81 @@ async function authorizePublish(path: string, password: string): Promise<IngestA
   return { allowed: true, liveStreamId };
 }
 
-/** Only the live worker reads, and only live stream paths. */
-function authorizeRead(path: string, user: string, password: string): IngestAuthDecision {
-  const liveStreamId = liveStreamIdFromPath(path);
+/** Whether `user` and `password` are one of the internal readers (`users`) with the read secret. */
+function isInternal(users: readonly string[], user: string, password: string): boolean {
   const secret = liveSettings.readSecret;
   // Compare even when the user is wrong, so timing does not tell which part failed.
   const passwordMatches = safeEqual(password, secret ?? "");
-  if (liveStreamId === null || secret === undefined || user !== LIVE_READER_USER || !passwordMatches) {
+  return secret !== undefined && users.includes(user) && passwordMatches;
+}
+
+/** The live worker and the WebRTC relay read the ingest path, with the read secret. */
+function authorizeIngestRead(liveStreamId: string, user: string, password: string): IngestAuthDecision {
+  if (!isInternal([LIVE_READER_USER, LIVE_RELAY_USER], user, password)) return NOT_ALLOWED;
+  return { allowed: true, liveStreamId };
+}
+
+/**
+ * A WebRTC viewer reads `webrtc/<id>` (through the API's WHEP route, `whep.ts`): the user is the
+ * stream's playback ID and the password its playback token (empty for a public stream). Allowed
+ * only while live and WebRTC playback are on, the stream opted in, and it is playing.
+ */
+async function authorizeWebrtcRead(liveStreamId: string, user: string, password: string): Promise<IngestAuthDecision> {
+  if (!liveSettings.enabled || liveSettings.webrtcUrl === undefined) return NOT_ALLOWED;
+  const [stream] = await db
+    .select({
+      playbackId: liveStreams.playbackId,
+      policy: liveStreams.playbackPolicy,
+      status: liveStreams.status,
+      webrtcPlayback: liveStreams.webrtcPlayback,
+    })
+    .from(liveStreams)
+    .where(eq(liveStreams.id, liveStreamId));
+  if (!stream || user !== stream.playbackId || !stream.webrtcPlayback) return NOT_ALLOWED;
+  if (stream.status !== "active" && stream.status !== "disconnected") {
+    return { allowed: false, status: 403, error: "The live stream is not playing" };
+  }
+  if (stream.policy === "signed" && !(password !== "" && (await verifyPlaybackToken(password, stream.playbackId)))) {
     return NOT_ALLOWED;
   }
   return { allowed: true, liveStreamId };
 }
 
+/** Reads: the ingest path by the internal readers, the WebRTC path by viewers. Nothing else. */
+async function authorizeRead(path: string, user: string, password: string): Promise<IngestAuthDecision> {
+  const ingestId = liveStreamIdFromPath(path);
+  if (ingestId !== null) return authorizeIngestRead(ingestId, user, password);
+  const webrtcId = liveStreamIdFromWebrtcPath(path);
+  if (webrtcId !== null) return authorizeWebrtcRead(webrtcId, user, password);
+  return NOT_ALLOWED;
+}
+
+/** Only the WebRTC relay publishes the WebRTC path (of a stream that exists). */
+async function authorizeRelayPublish(liveStreamId: string, user: string, password: string): Promise<IngestAuthDecision> {
+  if (!isInternal([LIVE_RELAY_USER], user, password)) return NOT_ALLOWED;
+  const [stream] = await db
+    .select({ id: liveStreams.id })
+    .from(liveStreams)
+    .where(eq(liveStreams.id, liveStreamId));
+  return stream ? { allowed: true, liveStreamId } : NOT_ALLOWED;
+}
+
+/**
+ * Whether a refused request may have been a guess at a stream key or secret, and so counts toward
+ * the rate limit. A WebRTC viewer's read is not: MediaMTX makes it on behalf of the API, so every
+ * viewer shares the API's address, and the API checked the playback token first.
+ */
+export function countsTowardRateLimit(path: string): boolean {
+  return liveStreamIdFromWebrtcPath(path) === null;
+}
+
 /** Decide one MediaMTX authentication request. Everything but publish and read is refused. */
 export async function authorizeIngest(request: IngestAuthRequest): Promise<IngestAuthDecision> {
-  if (request.action === "publish") return authorizePublish(request.path, request.password);
+  if (request.action === "publish") {
+    const relayed = liveStreamIdFromWebrtcPath(request.path);
+    if (relayed !== null) return authorizeRelayPublish(relayed, request.user, request.password);
+    return authorizePublish(request.path, request.password);
+  }
   if (request.action === "read") return authorizeRead(request.path, request.user, request.password);
   return NOT_ALLOWED;
 }

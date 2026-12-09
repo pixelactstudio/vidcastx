@@ -11,6 +11,7 @@ import type { LiveRecording, LiveView } from "../core/live";
 import type { PlaybackFailure, PlaybackMetadata } from "../core/metadata";
 import type { PlaybackEndpoints } from "../core/playback-api";
 import type { ChapterCue } from "../core/tracks";
+import type { WhepSession } from "../core/whep";
 import type { VidcastxChaptersElement } from "./chapters-menu";
 import type { PlayerChapter, PlayerErrorCode, PlayerLiveState } from "./events";
 import type { PlayerStore, TextTrackHandle } from "./player-store";
@@ -36,6 +37,7 @@ import { parseStartTime } from "../core/start-time";
 import { chapterIndexAt, playerTracks } from "../core/tracks";
 import { createViewBeacon } from "../core/view-beacon";
 import { browserViewerId } from "../core/viewer-id";
+import { startWhep, supportsWebRtc, WhepError } from "../core/whep";
 import {
   VidcastxChapterChangeEvent,
   VidcastxErrorEvent,
@@ -66,6 +68,14 @@ function chapterOf(chapters: readonly ChapterCue[], index: number): PlayerChapte
   return cue ? { index, startTime: cue.startTime, endTime: cue.endTime ?? null, title: cue.text } : null;
 }
 
+/** How a live stream reaches the viewer: WebRTC (sub-second) or HLS. */
+type LiveTransport = "webrtc" | "hls";
+
+/** The media element's own `<video>` (in its shadow root), which a WebRTC stream plays in. */
+function nativeVideo(media: HTMLElement): HTMLVideoElement | null {
+  return media.shadowRoot?.querySelector("video") ?? media.querySelector("video");
+}
+
 /** Whether a failed fetch was this element cancelling it (a newer load, or the element leaving the page). */
 function isAbort(error: unknown): boolean {
   return error instanceof DOMException && error.name === "AbortError";
@@ -86,7 +96,9 @@ function isAbort(error: unknown): boolean {
  * starts (it then plays by itself), reconnection after a drop, an ended
  * screen that switches to the recording once it is ready, and a disabled
  * screen. The element's `data-live-state` attribute and its
- * `livestatechange` event follow the state.
+ * `livestatechange` event follow the state. A stream that offers WebRTC
+ * (`webrtcUrl`) plays over it, sub-second, and over HLS when WebRTC cannot
+ * connect; `data-transport` (`webrtc` or `hls`) says which.
  *
  * Attributes: `playback-id`, `api-url`, `token` (signed videos),
  * `start-time` (`90`, `1:30`, `1m30s`), `autoplay`, `muted`, `loop`,
@@ -139,6 +151,12 @@ export class VidcastxPlayerElement extends HTMLElement {
   #viewerWasPlaying = false;
   /** Cancels a pending "start once the live stream can play". */
   #startWhenReady: AbortController | null = null;
+  /** The WebRTC session the live stream plays from; null over HLS. */
+  #whep: WhepSession<MediaStream> | null = null;
+  /** Cancels a WebRTC start in progress. */
+  #whepStarting: AbortController | null = null;
+  /** WebRTC could not start for this stream: it plays over HLS until it loads again. */
+  #webrtcFailed = false;
 
   connectedCallback(): void {
     const root = this.getRootNode();
@@ -274,6 +292,12 @@ export class VidcastxPlayerElement extends HTMLElement {
     return this.#liveState;
   }
 
+  /** How the live stream plays right now: `webrtc`, `hls`, or null when it does not (and for a video). */
+  get transport(): LiveTransport | null {
+    const value = this.dataset.transport;
+    return value === "webrtc" || value === "hls" ? value : null;
+  }
+
   async play(): Promise<void> {
     await this.#media?.play();
   }
@@ -402,6 +426,7 @@ export class VidcastxPlayerElement extends HTMLElement {
 
   /** Removes the rendered player, its listeners and its store subscriptions. */
   #unbuild(): void {
+    this.#closeWebRtc();
     this.#startWhenReady?.abort();
     this.#startWhenReady = null;
     this.#releaseControls?.();
@@ -549,12 +574,12 @@ export class VidcastxPlayerElement extends HTMLElement {
 
     switch (view.kind) {
       case "live": {
-        if (needsLiveReload(previous, reconnect) || !media.source) this.#playLive(view.playbackUrl, start);
+        if (needsLiveReload(previous, reconnect) || !this.#hasLiveMedia()) this.#playLive(view, start);
         break;
       }
       case "reconnecting": {
         // Opened during a drop: try what the API still serves; a failure lands in the reconnect loop.
-        if (view.playbackUrl && !media.source) this.#playLive(view.playbackUrl, start);
+        if (view.playbackUrl && !this.#hasLiveMedia()) this.#playHls(view.playbackUrl, start);
         break;
       }
       case "ended": {
@@ -576,13 +601,111 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#scheduleLive(livePollDelay(view), false);
   }
 
-  /** Loads the live stream and, when `start`, plays it as soon as it can. */
-  #playLive(playbackUrl: string, start: boolean): void {
+  /** Whether the live stream is loaded, or loading, over either transport. */
+  #hasLiveMedia(): boolean {
+    return Boolean(this.#media?.source) || this.#whep !== null || this.#whepStarting !== null;
+  }
+
+  /** Plays the live stream over WebRTC when it is offered and has not failed here, else over HLS. */
+  #playLive(view: { playbackUrl: string; webrtcUrl: string | null }, start: boolean): void {
+    if (view.webrtcUrl !== null && !this.#webrtcFailed && supportsWebRtc()) {
+      this.#playWebRtc(view.webrtcUrl, view.playbackUrl, start);
+    } else {
+      this.#playHls(view.playbackUrl, start);
+    }
+  }
+
+  /**
+   * Starts WebRTC playback. When it cannot start (blocked, refused, no connection in time), the
+   * stream plays over HLS from `fallbackUrl` instead, and keeps doing so until it loads again.
+   */
+  #playWebRtc(url: string, fallbackUrl: string, start: boolean): void {
     const media = this.#media;
     if (!media) return;
     this.#startWhenReady?.abort();
     this.#startWhenReady = null;
     this.#store?.dismissError();
+    this.#closeWebRtc();
+    if (media.source) media.source = null;
+    const starting = new AbortController();
+    this.#whepStarting = starting;
+    startWhep(url, {
+      signal: starting.signal,
+      createStream: () => new MediaStream(),
+      onDisconnect: () => {
+        this.#onWebRtcDisconnect();
+      },
+    })
+      .then((session) => {
+        if (starting.signal.aborted) {
+          session.close();
+          return;
+        }
+        this.#whepStarting = null;
+        this.#attachWebRtc(session, start);
+      })
+      .catch((error: unknown) => {
+        // Cancelled by a newer load or a stop: whatever replaced it is already playing.
+        if (starting.signal.aborted) return;
+        this.#whepStarting = null;
+        console.warn("vidcastx-player: WebRTC playback failed, playing over HLS", error);
+        this.#webrtcFailed = true;
+        this.#playHls(fallbackUrl, start);
+      });
+  }
+
+  /** Plays a started WebRTC session in the media element's own video. */
+  #attachWebRtc(session: WhepSession<MediaStream>, start: boolean): void {
+    const media = this.#media;
+    const video = media ? nativeVideo(media) : null;
+    if (!media || !video) {
+      session.close();
+      throw new WhepError("unsupported", "the player has no video element to play WebRTC in");
+    }
+    this.#whep = session;
+    video.srcObject = session.stream;
+    this.#setTransport("webrtc");
+    if (!start) return;
+    media.play().catch((error: unknown) => {
+      // The browser's autoplay policy: the viewer starts it with the play button instead.
+      console.warn("vidcastx-player: could not start the live stream", error);
+    });
+  }
+
+  /** An established WebRTC connection broke: reconnect, which tries WebRTC again. */
+  #onWebRtcDisconnect(): void {
+    if (!this.#whep) return;
+    console.warn("vidcastx-player: the WebRTC connection was lost");
+    this.#closeWebRtc();
+    if (this.#isLive()) this.#reconnectLive();
+  }
+
+  /** Ends the WebRTC session (or its start) and takes its stream off the video. */
+  #closeWebRtc(): void {
+    this.#whepStarting?.abort();
+    this.#whepStarting = null;
+    const session = this.#whep;
+    if (!session) return;
+    this.#whep = null;
+    const video = this.#media ? nativeVideo(this.#media) : null;
+    if (video?.srcObject === session.stream) video.srcObject = null;
+    session.close();
+  }
+
+  #setTransport(transport: LiveTransport | null): void {
+    if (transport === null) delete this.dataset.transport;
+    else this.dataset.transport = transport;
+  }
+
+  /** Loads the live stream over HLS and, when `start`, plays it as soon as it can. */
+  #playHls(playbackUrl: string, start: boolean): void {
+    const media = this.#media;
+    if (!media) return;
+    this.#startWhenReady?.abort();
+    this.#startWhenReady = null;
+    this.#store?.dismissError();
+    this.#closeWebRtc();
+    this.#setTransport("hls");
     // Through null first: the media element ignores a source equal to the one it has, and a
     // reconnect must load the same playlist afresh.
     if (media.source) media.source = null;
@@ -607,6 +730,8 @@ export class VidcastxPlayerElement extends HTMLElement {
   #stopLiveMedia(): void {
     this.#startWhenReady?.abort();
     this.#startWhenReady = null;
+    this.#closeWebRtc();
+    this.#setTransport(null);
     const media = this.#media;
     if (media?.source) media.source = null;
   }
@@ -737,6 +862,7 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#endpoints = null;
     this.#reconnects = 0;
     this.#viewerWasPlaying = false;
+    this.#webrtcFailed = false;
     this.#stopLive();
     this.#menu?.setChapters([]);
     if (this.#media?.source) this.#media.source = null;

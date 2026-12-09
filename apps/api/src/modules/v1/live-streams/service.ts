@@ -23,6 +23,7 @@ export interface LiveStreamSettings {
   mode: LiveStreamMode;
   reconnectWindowSeconds: number;
   recordingEnabled: boolean;
+  webrtcPlayback: boolean;
   externalId: string | null;
   passthrough: string | null;
 }
@@ -86,6 +87,7 @@ export const LiveStreamService = {
           mode: data.mode ?? "standard",
           reconnectWindowSeconds: data.reconnectWindowSeconds ?? 60,
           recordingEnabled: data.recordingEnabled ?? true,
+          webrtcPlayback: data.webrtcPlayback ?? false,
           externalId: data.externalId ?? null,
           passthrough: data.passthrough ?? null,
           streamKeyHash: hash,

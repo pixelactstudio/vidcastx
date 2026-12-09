@@ -19,6 +19,16 @@ export function masterPlaylistUrl(playbackId: string, token?: string): string {
   return `${playbackBaseUrl(playbackId)}/master.m3u8${tokenQuery(token)}`;
 }
 
+/** The WHEP endpoint of a live stream (WebRTC playback): players post their SDP offer to it. */
+export function whepUrl(playbackId: string, token?: string): string {
+  return `${playbackBaseUrl(playbackId)}/whep${tokenQuery(token)}`;
+}
+
+/** One WebRTC session of a viewer, as `Location` names it: `DELETE` ends it. */
+export function whepSessionUrl(playbackId: string, sessionId: string): string {
+  return `${playbackBaseUrl(playbackId)}/whep/${encodeURIComponent(sessionId)}`;
+}
+
 /** The poster image route (redirects to the stored thumbnail). */
 export function posterUrl(playbackId: string, token?: string): string {
   return `${playbackBaseUrl(playbackId)}/thumbnail.jpg${tokenQuery(token)}`;
