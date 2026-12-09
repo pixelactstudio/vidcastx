@@ -23,6 +23,11 @@ const PLAYBACK: PlaybackInfo = {
   playbackUrl: "https://api.example.com/api/v1/playback/pb_abc/master.m3u8",
   storyboardUrl: null,
   createdAt: new Date("2026-01-01"),
+  live: false,
+  liveStatus: null,
+  lastSessionEndedAt: null,
+  recordingPlaybackId: null,
+  recordingToken: null,
 };
 
 async function bodyOf(response: Response): Promise<Record<string, unknown>> {
