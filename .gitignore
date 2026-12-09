@@ -61,3 +61,6 @@ prod.env
 
 # Vitest blob and JSON reports (CI merges them into one coverage report)
 .vitest-reports
+
+# RTMPS certificate for MediaMTX (docker-compose.prod.yml, profile live)
+/mediamtx-certs/
