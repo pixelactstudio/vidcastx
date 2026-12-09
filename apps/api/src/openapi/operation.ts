@@ -3,6 +3,10 @@ import type { DocumentDecoration } from "elysia/types";
 /** The tags of the public API reference, in the order the docs list them. */
 export const API_TAGS = [
   { name: "Videos", description: "Create, upload, update, trash and delete videos." },
+  {
+    name: "Uploads",
+    description: "Direct uploads: a URL your server creates so a browser uploads a video without any key.",
+  },
   { name: "Folders", description: "Organise videos into folders and browse the library." },
   { name: "Search", description: "Find moments across the library by meaning or by text." },
   { name: "Playback", description: "Public playback: metadata, HLS playlists, poster, preview and view counting." },

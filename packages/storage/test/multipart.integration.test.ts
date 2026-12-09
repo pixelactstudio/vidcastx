@@ -14,9 +14,15 @@ import {
 /** S3 refuses parts under 5 MiB except the last one. */
 const MIN_PART_BYTES = 5 * 1024 * 1024;
 
-/** Upload one part the way a browser does: PUT to the signed URL, read the ETag header. */
+const CONTENT_TYPE = "video/mp4";
+
+/** Upload one part the way a browser does: PUT to the signed URL with the signed content type, read the ETag header. */
 async function uploadPart(key: string, uploadId: string, partNumber: number, body: Uint8Array): Promise<string> {
-  const response = await fetch(await signMultipartPart(key, uploadId, partNumber), { method: "PUT", body });
+  const response = await fetch(await signMultipartPart(key, uploadId, partNumber, CONTENT_TYPE), {
+    method: "PUT",
+    headers: { "Content-Type": CONTENT_TYPE },
+    body,
+  });
   expect(response.status).toBe(200);
   const etag = response.headers.get("etag");
   if (!etag) throw new Error("the storage server returned no ETag for the part");
@@ -80,12 +86,31 @@ describe("multipart upload", () => {
   });
 
   it("rejects a part URL for a session that does not exist", async () => {
-    const response = await fetch(await signMultipartPart("raw/org/ghost.mp4", "no-such-session", 1), {
+    const response = await fetch(await signMultipartPart("raw/org/ghost.mp4", "no-such-session", 1, CONTENT_TYPE), {
       method: "PUT",
+      headers: { "Content-Type": CONTENT_TYPE },
       body: randomBytes(10),
     });
 
     expect(response.status).toBe(404);
+  });
+
+  it("refuses a part sent with another content type than the signed one", async () => {
+    const key = "raw/org/typed/original.mp4";
+    const uploadId = await initMultipartUpload(key, CONTENT_TYPE);
+    const url = await signMultipartPart(key, uploadId, 1, CONTENT_TYPE);
+
+    const wrongType = await fetch(url, {
+      method: "PUT",
+      headers: { "Content-Type": "text/html" },
+      body: randomBytes(10),
+    });
+    const noType = await fetch(url, { method: "PUT", body: randomBytes(10) });
+
+    expect(wrongType.status).toBe(403);
+    // A missing signed header is a 400 on MinIO and a 403 on S3: either way, refused.
+    expect(noType.ok).toBe(false);
+    expect(await listParts(key, uploadId)).toEqual([]);
   });
 
   it("refuses to complete when a part is smaller than the minimum and not the last", async () => {

@@ -46,11 +46,12 @@ Nothing runs on your machine except the app itself (`docker compose up -d`, `pnp
 
 CI's **Autofix** job fixes what it can instead of failing, one commit each on your branch, and then starts CI again on the new head:
 
-| Commit                          | When                                                                                                                              |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `build: update lockfile`        | A `package.json` changed and `pnpm-lock.yaml` did not follow. Add a dependency by editing `package.json` with an exact version.   |
-| `build(db): generate migration` | The schema changed without a migration. drizzle-kit names it after the branch: `feat/live-streams` gives `NNNN_live_streams.sql`. |
-| `style: format`                 | `vp fmt` changes anything.                                                                                                        |
+| Commit                               | When                                                                                                                              |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `build: update lockfile`             | A `package.json` changed and `pnpm-lock.yaml` did not follow. Add a dependency by editing `package.json` with an exact version.   |
+| `build(db): generate migration`      | The schema changed without a migration. drizzle-kit names it after the branch: `feat/live-streams` gives `NNNN_live_streams.sql`. |
+| `docs: regenerate the API reference` | A route's schema, summary or tags changed: `openapi.json` and the generated API reference pages are rebuilt.                      |
+| `style: format`                      | `vp fmt` changes anything.                                                                                                        |
 
 Pull (`git pull --ff-only`) before you commit again. Autofix cannot push to a fork: there it fails and attaches the fixes as an `autofix-patch` artifact, which you apply with `git am` and push. It also fails, with a message, when drizzle-kit would need to ask whether a change is a rename. Split such a change so there is nothing to ask.
 

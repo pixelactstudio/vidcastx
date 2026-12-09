@@ -5,6 +5,7 @@ import Elysia from "elysia";
 import { redis } from "@vidcastx/redis";
 
 import { env } from "../../env";
+import { UploadService } from "../v1/uploads/service";
 import { purgeExpiredTrash } from "../v1/videos/trash";
 import { dispatchFairly } from "./dispatcher";
 import { reapStaleVideos } from "./reaper";
@@ -38,6 +39,14 @@ async function reapStaleOnce(): Promise<void> {
   });
 }
 
+/** Time out direct uploads past their expiry, guarded by a Redis lock. */
+async function timeOutUploadsOnce(): Promise<void> {
+  await runExclusive("upload-timeout:lock", 120, async () => {
+    const timedOut = await UploadService.timeOutExpired(new Date());
+    if (timedOut > 0) console.warn(`[Uploads] Timed out ${String(timedOut)} direct upload(s)`);
+  });
+}
+
 export const dispatcherCronPlugin = new Elysia()
   .use(
     cron({
@@ -66,6 +75,16 @@ export const dispatcherCronPlugin = new Elysia()
       async run() {
         const [, err] = await tryCatch(reapStaleOnce());
         if (err) console.error("[CRON ERROR] Failed to reap stale jobs:", err);
+      },
+    }),
+  )
+  .use(
+    cron({
+      name: "upload-timeout",
+      pattern: "45 * * * * *", // every minute
+      async run() {
+        const [, err] = await tryCatch(timeOutUploadsOnce());
+        if (err) console.error("[CRON ERROR] Failed to time out direct uploads:", err);
       },
     }),
   );

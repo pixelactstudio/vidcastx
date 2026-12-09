@@ -22,15 +22,16 @@ A request for a video that does not exist, is not `ready`, or is in the trash an
 
 All of them live under `/api/v1/playback/{playbackId}` on your API:
 
-| Route                  | Returns                                                                                        |
-| ---------------------- | ---------------------------------------------------------------------------------------------- |
-| `GET /`                | Metadata for a watch page: title, duration, poster, preview, playback URL, chapters, captions. |
-| `GET /master.m3u8`     | The HLS master playlist. Give this URL to any HLS player.                                      |
-| `GET /{rendition}`     | A rendition playlist, such as `1080p_playlist.m3u8`. The master playlist links to these.       |
-| `GET /thumbnail.jpg`   | The poster image (a redirect to a short-lived presigned URL).                                  |
-| `GET /preview.webm`    | The six-second hover preview (a redirect).                                                     |
-| `GET /captions/en.vtt` | The WebVTT captions, when AI produced them (a redirect).                                       |
-| `POST /views`          | Counts a view.                                                                                 |
+| Route                  | Returns                                                                                                        |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `GET /`                | Metadata for a watch page: title, duration, poster, preview, playback URL, storyboard URL, chapters, captions. |
+| `GET /master.m3u8`     | The HLS master playlist. Give this URL to any HLS player.                                                      |
+| `GET /{rendition}`     | A rendition playlist, such as `1080p_playlist.m3u8`. The master playlist links to these.                       |
+| `GET /thumbnail.jpg`   | The poster image (a redirect to a short-lived presigned URL).                                                  |
+| `GET /preview.webm`    | The six-second hover preview (a redirect).                                                                     |
+| `GET /storyboard.vtt`  | Scrub previews: WebVTT cues pointing at regions of presigned sprite sheets.                                    |
+| `GET /captions/en.vtt` | The WebVTT captions, when AI produced them (a redirect).                                                       |
+| `POST /views`          | Counts a view.                                                                                                 |
 
 For a `signed` video every one of these takes `?token=…`, and the URLs inside the responses already carry it.
 
@@ -50,6 +51,24 @@ The API keeps two caches in Redis so that a busy video does not hit the database
 The token check itself is never cached: a `signed` video verifies its token on every request.
 
 These routes allow requests from any origin, so a player on another site can call them.
+
+## Storyboards
+
+A storyboard is a strip of small frames a player shows above the timeline while the viewer scrubs. The transcoder makes one for every video: a 160 pixel wide frame every 2 seconds, spaced further apart for videos longer than about 6½ minutes so no video needs more than 200 frames. The frames are tiled into JPEG sprite sheets of up to 10 by 10, and a WebVTT file maps each time range to one tile:
+
+```text
+WEBVTT
+
+00:00:00.000 --> 00:00:02.000
+https://storage.example.com/…/sheet-0.jpg?X-Amz-…#xywh=0,0,160,90
+
+00:00:02.000 --> 00:00:04.000
+https://storage.example.com/…/sheet-0.jpg?X-Amz-…#xywh=160,0,160,90
+```
+
+`GET /storyboard.vtt` serves that file with every sheet presigned for two hours, and the playback metadata's `storyboardUrl` points at it (with the token for a `signed` video), or is `null` when the video has none. Players that read WebVTT thumbnail tracks (Video.js, Media Chrome, Vidstack, JW Player) take it as is.
+
+A storyboard is best effort, like the poster: if it fails, the video still becomes `ready` without one. Videos transcoded before storyboards existed have none; `POST /api/v1/videos/{id}/storyboard` (owner or admin, API keys qualify) renders one from the kept source file without touching the video, which stays playable meanwhile.
 
 ## Watch page and embed
 

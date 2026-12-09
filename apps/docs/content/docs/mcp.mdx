@@ -1,0 +1,113 @@
+---
+title: MCP server
+description: Let AI agents such as Claude Code, Claude Desktop and Cursor search your library, read transcripts and link to exact moments.
+---
+
+VidcastX has a built-in [Model Context Protocol](https://modelcontextprotocol.io) server. Connect an MCP client to it and an agent can search your videos by what is said in them, read transcripts, summaries and chapters, hand out links that start at the right second, add videos from a URL and edit their details.
+
+The server is part of the API, at `/mcp` on your API address (for example `https://api.video.example.com/mcp`). There is nothing to install or run. It speaks Streamable HTTP, so any client that supports remote MCP servers can use it.
+
+## Authentication
+
+The MCP server takes the same credentials as the API:
+
+- An **API key**, sent as `Authorization: Bearer vcx_live_…`. Create one in the dashboard under **Developers → API keys**, or with the [API](/docs/api-reference/api-keys). This is what you give an agent.
+- A **signed-in session** (the dashboard's cookie), for a page served from one of your `TRUSTED_ORIGINS`.
+
+Every tool acts for the key's organization with the key's rights, exactly as the `/v1` API does: an agent sees only that organization's videos, and another organization's video is reported as not found. Treat the key like a password; revoke it in the dashboard to cut the agent off.
+
+Requests without valid credentials get `401` with a `WWW-Authenticate: Bearer` challenge. Each client address may send 120 requests a minute; beyond that the server answers `429`.
+
+## Tools
+
+| Tool                    | Arguments                                                                                                     | Returns                                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `search_videos`         | `query`, `limit` (1 to 50, default 10)                                                                        | Matching moments: video, title, `startSeconds`, `endSeconds` and the matching transcript text |
+| `list_videos`           | `status`, `folderId`, `externalId`, `createdAfter`, `createdBefore`, `limit` (1 to 100, default 20), `cursor` | A page of videos, newest first, with `total` and `nextCursor`                                 |
+| `get_video`             | `videoId`                                                                                                     | The video's details, as `GET /api/v1/videos/{id}` returns them                                |
+| `get_transcript`        | `videoId`, `from`, `to` (seconds, both optional)                                                              | The transcript text and its timed segments, or only those spoken between `from` and `to`      |
+| `get_insights`          | `videoId`                                                                                                     | AI status, summary with key points, topics and chapters                                       |
+| `get_watch_link`        | `videoId`, `atSeconds` (default 0)                                                                            | A watch page URL that starts at that second                                                   |
+| `create_video_from_url` | `url`, `title`                                                                                                | The new video, a draft until the file is fetched                                              |
+| `update_video`          | `videoId`, `title`, `description`, `visibility`                                                               | The updated video                                                                             |
+
+Nothing is destructive: the server cannot move videos to the trash or delete them.
+
+`search_videos` ranks transcript passages by meaning when embeddings are configured, and matches titles and transcripts as text otherwise. Transcripts, summaries and chapters come from the [AI pipeline](/docs/configuration/ai); without it those tools report that there is nothing yet.
+
+`get_watch_link` links to the public watch page (`/v/{playbackId}?t=…`) on the web app, at `APP_URL` (by default the first of `TRUSTED_ORIGINS`). A public video's link never expires. A private video's link carries a [playback token](/docs/concepts/signed-playback) that expires after 24 hours, so anyone with the link can watch until then.
+
+`create_video_from_url` works like `POST /api/v1/videos` with `input.url`: the API fetches the file, and the video becomes `ready` or `failed` like an upload. Videos created this way start private, and the usual `video.created` webhook is sent; `update_video` sends `video.updated`.
+
+## Connecting a client
+
+In each example, replace the address with your API's and the key with yours.
+
+### Claude Code
+
+```bash
+claude mcp add --transport http vidcastx https://api.video.example.com/mcp \
+  --header "Authorization: Bearer vcx_live_…"
+```
+
+Run `/mcp` inside Claude Code to check the connection.
+
+### Cursor
+
+In `~/.cursor/mcp.json` (every project) or `.cursor/mcp.json` (one project):
+
+```json
+{
+  "mcpServers": {
+    "vidcastx": {
+      "url": "https://api.video.example.com/mcp",
+      "headers": { "Authorization": "Bearer vcx_live_…" }
+    }
+  }
+}
+```
+
+### VS Code
+
+In `.vscode/mcp.json`:
+
+```json
+{
+  "servers": {
+    "vidcastx": {
+      "type": "http",
+      "url": "https://api.video.example.com/mcp",
+      "headers": { "Authorization": "Bearer vcx_live_…" }
+    }
+  }
+}
+```
+
+### Claude Desktop
+
+Claude Desktop's custom connectors sign in with OAuth, which VidcastX does not offer. Connect through the `mcp-remote` bridge instead, which runs with Node.js. In `claude_desktop_config.json` (**Settings → Developer → Edit config**):
+
+```json
+{
+  "mcpServers": {
+    "vidcastx": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://api.video.example.com/mcp", "--header", "Authorization:${VIDCASTX_AUTH}"],
+      "env": { "VIDCASTX_AUTH": "Bearer vcx_live_…" }
+    }
+  }
+}
+```
+
+Restart Claude Desktop afterwards.
+
+### Other clients
+
+Point any MCP client that supports Streamable HTTP at `https://<your API>/mcp` and have it send the `Authorization` header. Clients that only run local (stdio) servers can use `mcp-remote` as shown for Claude Desktop.
+
+## Protocol details
+
+- Transport: Streamable HTTP, stateless. Every message is a `POST` to `/mcp` and gets a JSON response. There is no session and no server-sent event stream: `GET` and `DELETE` answer `405`.
+- Capabilities: tools only.
+- Tool errors (a video that does not exist, an argument out of range) come back as results with `isError: true` and a message the agent can read. Server faults are logged and reported without internal detail.
+- Tool results contain the same fields as the API's responses: no storage keys or internal fields.

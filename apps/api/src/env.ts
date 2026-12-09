@@ -16,6 +16,12 @@ export const env = createEnv({
     TRANSCODER_SECRET: z.string(),
     // Public base URL of this API (no trailing slash), used to build playback URLs.
     API_PUBLIC_URL: z.url().transform((url) => url.replace(/\/+$/, "")),
+    // Public base URL of the web app (no trailing slash), used for watch links handed out by the MCP server.
+    // Defaults to the first of TRUSTED_ORIGINS.
+    APP_URL: z
+      .url()
+      .transform((url) => url.replace(/\/+$/, ""))
+      .optional(),
     // HMAC secret for signed-playback JWTs (`?token=` on /v1/playback).
     PLAYBACK_SIGNING_SECRET: z.string().min(32),
     // Set to true only behind a reverse proxy you control: the rate limiter then

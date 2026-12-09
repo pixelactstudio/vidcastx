@@ -39,7 +39,7 @@ Use Conventional Commits:
 
 Nothing. No check runs locally: no format, lint, type check, test, build or migration generation. CI is the gate. Commit, push, and read the pull request's checks (`gh pr checks <n>`, `gh run view <id> --log-failed`).
 
-CI's Autofix job commits on your branch when it fixes something (`build: update lockfile`, `build(db): generate migration`, `style: format`) and starts CI on the new head. **Pull (`git pull --ff-only`) before your next commit**, or your push is rejected.
+CI's Autofix job commits on your branch when it fixes something (`build: update lockfile`, `build(db): generate migration`, `docs: regenerate the API reference`, `style: format`) and starts CI on the new head. **Pull (`git pull --ff-only`) before your next commit**, or your push is rejected.
 
 Don't make formatting-only commits by hand, and don't hand-align code to please the formatter: Autofix formats.
 
