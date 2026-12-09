@@ -6,6 +6,8 @@ import { defaultIngestServer } from "./ingest-servers";
  * configured. Guarded because builds and the OpenAPI export skip validation.
  */
 const apiHost = URL.canParse(env.API_PUBLIC_URL) ? new URL(env.API_PUBLIC_URL).hostname : "localhost";
+/** MediaMTX's control API, guarded the same way (its default only applies when validation runs). */
+const mediaMtxApiUrl = URL.canParse(env.MEDIAMTX_API_URL) ? env.MEDIAMTX_API_URL : "http://mediamtx:9997";
 
 /**
  * Runtime live-streaming settings. Mutable so tests can turn live on and
@@ -24,7 +26,7 @@ export const liveSettings = {
    */
   ingestServers: env.LIVE_INGEST_SERVERS ?? [
     defaultIngestServer({
-      apiUrl: env.MEDIAMTX_API_URL,
+      apiUrl: mediaMtxApiUrl,
       rtmp: env.LIVE_RTMP_URL ?? `rtmp://${apiHost}:1935`,
       rtmps: env.LIVE_RTMPS_URL ?? null,
       srt: env.LIVE_SRT_URL ?? `srt://${apiHost}:8890`,
