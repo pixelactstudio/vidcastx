@@ -49,9 +49,9 @@
   <body>
     <h1>@vidcastx/player</h1>
     <p>
-      Plays a public and a signed video from a running VidcastX API. The fields fill from the query string
-      (<code>?api=…&amp;public=pb_…&amp;signed=pb_…&amp;token=…</code>) and are kept there, so a filled-in page can be
-      reloaded or shared.
+      Plays a public and a signed video, and a public live stream, from a running VidcastX API. The fields fill from the
+      query string (<code>?api=…&amp;public=pb_…&amp;signed=pb_…&amp;token=…&amp;live=pb_…</code>) and are kept there, so
+      a filled-in page can be reloaded or shared.
     </p>
 
     <form id="settings">
@@ -59,6 +59,7 @@
       <label>Public playback ID <input name="public" placeholder="pb_…" /></label>
       <label>Signed playback ID <input name="signed" placeholder="pb_…" /></label>
       <label>Playback token <input name="token" placeholder="eyJ…" /></label>
+      <label>Live stream playback ID <input name="live" placeholder="pb_…" /></label>
       <button type="submit">Load</button>
     </form>
 
@@ -72,6 +73,12 @@
       <h2>Signed video, themed, starting at 0:05</h2>
       <vidcastx-player id="signed-player" class="themed" start-time="0:05" muted></vidcastx-player>
       <ol class="log" id="signed-log"></ol>
+    </section>
+
+    <section>
+      <h2>Live stream, muted so it starts by itself when the stream does</h2>
+      <vidcastx-player id="live-player" muted></vidcastx-player>
+      <ol class="log" id="live-log"></ol>
     </section>
 
     <script type="module" src="./main.ts"></script>
