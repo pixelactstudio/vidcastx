@@ -1,6 +1,6 @@
 ---
 title: Live streaming
-description: Turn on live ingest with MediaMTX, open its ports, and add RTMPS.
+description: Turn on live ingest with MediaMTX, open its ports, add RTMPS, and go live from the browser over WebRTC.
 ---
 
 Live streaming is off by default and runs nothing extra until you turn it on. Encoders (OBS, FFmpeg, hardware encoders) publish to [MediaMTX](https://github.com/bluenviron/mediamtx) (MIT), which the compose file runs in its `live` profile. MediaMTX only receives streams; the API decides who may publish and keeps every stream's status. How encoders connect is in [Going live](/docs/concepts/going-live).
@@ -25,10 +25,12 @@ To turn it off again, set `LIVE_ENABLED=false` and stop the `mediamtx` service (
 | `1935/tcp` | RTMP     | Encoders (the internet)  | OBS and FFmpeg over RTMP.                                |
 | `8890/udp` | SRT      | Encoders (the internet)  | SRT, better than RTMP on lossy networks.                 |
 | `1936/tcp` | RTMPS    | Encoders, only with TLS  | RTMP over TLS, once a certificate is configured (below). |
+| `8889/tcp` | HTTP     | Browsers (the internet)  | WHIP: browsers [go live](/docs/concepts/going-live-from-the-browser) over WebRTC. |
+| `8189/udp` | WebRTC   | Browsers (the internet)  | The WebRTC media. Same number inside and outside (it is advertised to browsers). |
 | `8554/tcp` | RTSP     | Nothing: never published | The live worker reads streams here, inside the network.  |
 | `9997/tcp` | HTTP     | Nothing: never published | MediaMTX's control API, which the API reads.             |
 
-Change the host ports with `LIVE_RTMP_PORT`, `LIVE_SRT_PORT` and `LIVE_RTMPS_PORT`. SRT is UDP: a firewall rule for TCP alone does not let it through.
+Change the host ports with `LIVE_RTMP_PORT`, `LIVE_SRT_PORT`, `LIVE_RTMPS_PORT`, `LIVE_WEBRTC_PORT` and `LIVE_WEBRTC_UDP_PORT`. SRT and the WebRTC media are UDP: a firewall rule for TCP alone does not let them through.
 
 ## Variables
 
@@ -44,6 +46,12 @@ Change the host ports with `LIVE_RTMP_PORT`, `LIVE_SRT_PORT` and `LIVE_RTMPS_POR
 | `LIVE_RTMPS_PORT`      | `1936`                   | Host port for RTMPS.                                                                                                                |
 | `LIVE_RTMP_ENCRYPTION` | `no`                     | `optional` serves RTMP and RTMPS, `strict` RTMPS only. Both need a certificate.                                                     |
 | `LIVE_CERTS_DIRECTORY` | `./mediamtx-certs`       | Holds `server.key` and `server.crt` for RTMPS.                                                                                      |
+| `LIVE_WEBRTC_URL`      | `http://<API host>:8889` | MediaMTX's WebRTC (WHIP) server as browsers reach it, returned with every publish token. Browsers need `https` outside localhost.   |
+| `LIVE_WEBRTC_ADDITIONAL_HOSTS` | empty            | The server's public IPs or host names, comma-separated, advertised to browsers for the media. Needed behind NAT and in Docker.      |
+| `LIVE_WEBRTC_PORT`     | `8889`                   | Host port for WHIP (TCP).                                                                                                           |
+| `LIVE_WEBRTC_UDP_PORT` | `8189`                   | Port for the WebRTC media (UDP), the same inside the container and on the host.                                                     |
+| `LIVE_TURN_URLS`       | empty                    | TURN (or STUN) servers handed to browsers, comma-separated, e.g. `turn:turn.example.com:3478?transport=udp`. See TURN below.       |
+| `LIVE_TURN_SECRET`     | empty                    | coturn's shared secret. Each browser then gets its own TURN credentials, valid for 12 hours.                                       |
 | `MEDIAMTX_API_URL`     | `http://mediamtx:9997`   | MediaMTX's control API, as the API reaches it. Set by the compose file.                                                             |
 
 `<API host>` is the host name of `API_PUBLIC_URL`.
@@ -56,9 +64,27 @@ Change the host ports with `LIVE_RTMP_PORT`, `LIVE_SRT_PORT` and `LIVE_RTMPS_POR
 
 Streams then show an `rtmpsUrl`, and create and reset return an `rtmpsPublishUrl`.
 
+## Going live from the browser (WebRTC)
+
+The dashboard's **Go live from the browser** page, and any [WHIP client](/docs/concepts/going-live-from-the-browser), publish to MediaMTX's WebRTC server. The `live` profile turns it on; to make it reachable:
+
+1. Open `8889/tcp` and `8189/udp` (above).
+2. Set `LIVE_WEBRTC_ADDITIONAL_HOSTS` to the server's public IP or host name: MediaMTX runs inside Docker, so the addresses it sees itself are private.
+3. Browsers only allow the camera and WebRTC on secure pages, and refuse to call plain `http` from an `https` dashboard. Put an HTTPS reverse proxy in front of port `8889` (Caddy, nginx, Traefik; it only carries the short WHIP requests, the media goes over UDP) and set `LIVE_WEBRTC_URL` to it, for example `https://live.example.com`.
+
+### TURN for strict networks
+
+A browser behind a strict NAT, or a network that blocks UDP, cannot reach `8189/udp`. A TURN server relays its media. The compose file runs [coturn](https://github.com/coturn/coturn) in an opt-in `turn` profile, on the host network:
+
+1. In `prod.env`, set `LIVE_TURN_SECRET` (`openssl rand -hex 32`) and `LIVE_TURN_URLS`, for example `turn:turn.example.com:3478?transport=udp,turn:turn.example.com:3478?transport=tcp`. Set `LIVE_WEBRTC_ADDITIONAL_HOSTS` too: coturn refuses to relay to private addresses, so it reaches MediaMTX on the public one.
+2. Start it: `docker compose -f docker-compose.prod.yml --env-file prod.env --profile live --profile turn up -d`.
+3. Open `3478` (TCP and UDP) and the relay range `49160-49200/udp` (`LIVE_TURN_MIN_PORT`, `LIVE_TURN_MAX_PORT`).
+
+Each publish token comes with the TURN servers and credentials made for that browser from the shared secret (coturn's `use-auth-secret`), so nothing is stored and a leaked credential expires by itself. Viewers watching over WebRTC will use the same servers.
+
 ## How it works
 
-- **Who may publish.** MediaMTX asks `POST /api/internal/live/auth` before every publish and read. A publish needs the stream's key, live streaming on, and a stream that is neither disabled nor already live; a stream inside its reconnect window takes its encoder back. Only the live worker may read. Ten refused attempts in a minute from one encoder address block it for the rest of that minute.
+- **Who may publish.** MediaMTX asks `POST /api/internal/live/auth` before every publish and read. A publish over RTMP or SRT needs the stream's key; over WebRTC, a publish token for that stream (never the key). Either way it needs live streaming on, and a stream that is neither disabled nor already live; a stream inside its reconnect window takes its encoder back. Only the live worker may read. Ten refused attempts in a minute from one encoder address block it for the rest of that minute.
 - **Online and offline.** When a stream starts or stops arriving, MediaMTX calls `POST /api/internal/live/events`. The API does not take the call's word for it: it reads the stream's state from MediaMTX's control API, then moves the stream (`connected`, or `disconnected` for the reconnect window, then `idle`). Going online also queues the session for the live worker.
 - **Reconciliation.** Every 5 seconds the API compares MediaMTX's streams with its own. It ends sessions whose `offline` call was lost and closes reconnect windows that ran out. It disconnects a publisher it does not expect (a disabled or deleted stream, or one ended with `complete` while the encoder kept sending); a well-behaved encoder reconnects, and that goes through the key check again. While MediaMTX cannot be reached, it changes nothing.
 - **Secrets.** The stream key travels as the connection's password, never in a path, so it is not in MediaMTX's logs, its control API's path names or any file name.

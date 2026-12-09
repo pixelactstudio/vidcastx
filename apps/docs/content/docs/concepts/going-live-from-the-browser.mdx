@@ -1,0 +1,108 @@
+---
+title: Going live from the browser
+description: Stream a camera or a screen over WebRTC (WHIP) with a short-lived publish token instead of the stream key.
+---
+
+A live stream can take its picture from a browser instead of an encoder. The dashboard does this on a stream's **Go live from the browser** page, and your own app can do the same with any [WHIP](https://www.rfc-editor.org/rfc/rfc9725) client. Viewers watch through the usual [playback URL](/docs/concepts/live-streams), a few seconds behind, like any other stream.
+
+The browser never sees the stream key. It gets a **publish token**: a JWT that lets it go live on that one stream, over WebRTC only, for a few minutes. RTMP and SRT keep using the [stream key](/docs/concepts/going-live).
+
+## The flow
+
+1. **Your server asks for a publish token** with its API key (or the dashboard with the signed-in owner or admin):
+
+   ```bash
+   curl -X POST "$API_URL/api/v1/live-streams/$LIVE_STREAM_ID/publish-token" \
+     -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+     -H "Content-Type: application/json" \
+     -d '{"ttlSeconds": 300}'
+   ```
+
+   ```json
+   {
+     "token": "eyJhbGciOiJIUzI1NiJ9…",
+     "expiresAt": "2026-12-09T12:05:00.000Z",
+     "whipUrl": "https://live.example.com/live/ls_V1StGXR8Z5jdHi6BmyT2a/whip",
+     "iceServers": [
+       {
+         "urls": ["turn:turn.example.com:3478?transport=udp"],
+         "username": "1765324800:ls_V1StGXR8Z5jdHi6BmyT2a",
+         "credential": "…"
+       }
+     ]
+   }
+   ```
+
+   `ttlSeconds` is optional (30 to 3600, default 300). It only bounds when the session may **start**: a broadcast that started in time runs as long as it likes. `iceServers` is empty unless the install runs a [TURN server](/docs/configuration/live#turn-for-strict-networks).
+
+2. **Hand the token, `whipUrl` and `iceServers` to the browser**, never the API key.
+
+3. **The browser publishes**: it creates an `RTCPeerConnection` with `iceServers`, adds its camera and microphone tracks (send only), and POSTs the SDP offer to `whipUrl`:
+
+   ```http
+   POST /live/ls_V1StGXR8Z5jdHi6BmyT2a/whip
+   Authorization: Bearer <token>
+   Content-Type: application/sdp
+
+   v=0 …
+   ```
+
+   The server answers `201 Created` with the SDP answer as the body and the session's URL in `Location`. Set the answer as the remote description, and the stream turns `connected`, then `active` once viewers can watch (with the same webhooks as an encoder).
+
+4. **To stop**, close the connection and send `DELETE` to the `Location` URL. Closing the tab works too: the server notices within seconds.
+
+A minimal client, in the browser's own APIs:
+
+```ts
+async function goLive(target: { whipUrl: string; token: string; iceServers: RTCIceServer[] }) {
+  const media = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+  const pc = new RTCPeerConnection({ iceServers: target.iceServers });
+  for (const track of media.getTracks()) pc.addTransceiver(track, { direction: "sendonly", streams: [media] });
+
+  await pc.setLocalDescription(await pc.createOffer());
+  // Send the offer once its ICE candidates are in (no trickle ICE needed).
+  await new Promise<void>((resolve) => {
+    if (pc.iceGatheringState === "complete") resolve();
+    else pc.addEventListener("icegatheringstatechange", () => pc.iceGatheringState === "complete" && resolve());
+  });
+
+  const response = await fetch(target.whipUrl, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${target.token}`, "Content-Type": "application/sdp" },
+    body: pc.localDescription?.sdp,
+  });
+  if (response.status !== 201) throw new Error(`WHIP refused: ${response.status}`);
+  await pc.setRemoteDescription({ type: "answer", sdp: await response.text() });
+
+  const session = new URL(response.headers.get("Location") ?? "", target.whipUrl);
+  return async function stop() {
+    pc.close();
+    for (const track of media.getTracks()) track.stop();
+    await fetch(session, { method: "DELETE" });
+  };
+}
+```
+
+For a screen, use `navigator.mediaDevices.getDisplayMedia({ video: true })` instead. OBS (30 and later) and other WHIP encoders work the same way: WHIP server `whipUrl`, bearer token `token`, requested shortly before going live.
+
+## What a publish token allows
+
+- Publishing to its own stream, over WebRTC only. It cannot publish over RTMP or SRT, read a stream, or call the API.
+- Starting a session until it expires. Ask for a new one each time you go live.
+- Only while the stream's key stays the same: [resetting the key](/docs/concepts/live-streams#stream-keys) voids every publish token handed out before.
+
+As with the key, a stream takes one publisher at a time: while it is live (`connected` or `active`), another publish is refused. Getting a token needs an owner or admin role; API keys qualify.
+
+## Standard mode only
+
+Browsers send Opus audio, and may send VP8 instead of H.264 video. The [quality ladder](/docs/architecture/transcoding) of a `standard` stream re-encodes both into H.264 and AAC; a `passthrough` stream copies what it receives, and HLS players cannot play Opus. So the API refuses publish tokens for `passthrough` streams (`409`), and MediaMTX refuses a WebRTC publish to a stream switched to `passthrough` after its token was made. The dashboard asks the browser for H.264 first, which the ladder decodes most cheaply.
+
+## When it does not connect
+
+| Symptom                                       | Cause and fix                                                                                                                                                      |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `401` from `whipUrl`                          | The token expired, was made before a key reset, or is for another stream; or the stream is already live. Ask for a new token.                                     |
+| `403` from `whipUrl`                          | The stream is disabled, in passthrough mode, or live streaming is off.                                                                                            |
+| The request fails before any answer           | `whipUrl` is not reachable from the browser, or it is plain `http` from an `https` page. See [the server setup](/docs/configuration/live#going-live-from-the-browser-webrtc). |
+| `201`, but the connection never gets going    | The media port (`8189/udp`) is blocked, or the server advertises a private address. Set `LIVE_WEBRTC_ADDITIONAL_HOSTS`, open the port, or add TURN.               |
+| The camera cannot be opened                   | The page is not secure (`https` or `localhost`), or the user refused the permission.                                                                               |
