@@ -1,7 +1,18 @@
-import { VidcastxChapterChangeEvent, VidcastxErrorEvent, VidcastxPlayerElement } from "../index";
+import {
+  VidcastxChapterChangeEvent,
+  VidcastxErrorEvent,
+  VidcastxLiveStateEvent,
+  VidcastxPlayerElement,
+} from "../index";
 
-const FIELDS = ["api", "public", "signed", "token"] as const;
-const LOGGED_EVENTS = ["play", "pause", "ended", "chapterchange", "error"] as const;
+const FIELDS = ["api", "public", "signed", "token", "live"] as const;
+const LOGGED_EVENTS = ["play", "pause", "ended", "chapterchange", "livestatechange", "error"] as const;
+
+interface Players {
+  public: VidcastxPlayerElement;
+  signed: VidcastxPlayerElement;
+  live: VidcastxPlayerElement;
+}
 
 function byId<T extends Element>(id: string, type: new () => T): T {
   const element = document.querySelector(`#${id}`);
@@ -17,13 +28,14 @@ function logEvents(player: VidcastxPlayerElement, log: HTMLOListElement): void {
       let detail = "";
       if (event instanceof VidcastxChapterChangeEvent) detail = event.chapter?.title ?? "(no chapter)";
       if (event instanceof VidcastxErrorEvent) detail = `${event.code}: ${event.message}`;
+      if (event instanceof VidcastxLiveStateEvent) detail = event.state;
       line.textContent = `${new Date().toLocaleTimeString()} ${type} ${detail}`;
       log.prepend(line);
     });
   }
 }
 
-function load(form: HTMLFormElement, publicPlayer: VidcastxPlayerElement, signedPlayer: VidcastxPlayerElement): void {
+function load(form: HTMLFormElement, players: Players): void {
   const data = new FormData(form);
   const value = (name: string): string | null => {
     const entry = data.get(name);
@@ -37,17 +49,22 @@ function load(form: HTMLFormElement, publicPlayer: VidcastxPlayerElement, signed
   }
   history.replaceState(null, "", `?${query.toString()}`);
 
-  publicPlayer.apiUrl = value("api");
-  publicPlayer.playbackId = value("public");
-  signedPlayer.apiUrl = value("api");
-  signedPlayer.token = value("token");
-  signedPlayer.playbackId = value("signed");
+  players.public.apiUrl = value("api");
+  players.public.playbackId = value("public");
+  players.signed.apiUrl = value("api");
+  players.signed.token = value("token");
+  players.signed.playbackId = value("signed");
+  players.live.apiUrl = value("api");
+  players.live.playbackId = value("live");
 }
 
 function main(): void {
   const form = byId("settings", HTMLFormElement);
-  const publicPlayer = byId("public-player", VidcastxPlayerElement);
-  const signedPlayer = byId("signed-player", VidcastxPlayerElement);
+  const players: Players = {
+    public: byId("public-player", VidcastxPlayerElement),
+    signed: byId("signed-player", VidcastxPlayerElement),
+    live: byId("live-player", VidcastxPlayerElement),
+  };
 
   const params = new URLSearchParams(location.search);
   for (const field of FIELDS) {
@@ -55,13 +72,14 @@ function main(): void {
     if (input instanceof HTMLInputElement) input.value = params.get(field) ?? "";
   }
 
-  logEvents(publicPlayer, byId("public-log", HTMLOListElement));
-  logEvents(signedPlayer, byId("signed-log", HTMLOListElement));
+  logEvents(players.public, byId("public-log", HTMLOListElement));
+  logEvents(players.signed, byId("signed-log", HTMLOListElement));
+  logEvents(players.live, byId("live-log", HTMLOListElement));
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    load(form, publicPlayer, signedPlayer);
+    load(form, players);
   });
-  if (params.has("api")) load(form, publicPlayer, signedPlayer);
+  if (params.has("api")) load(form, players);
 }
 
 main();

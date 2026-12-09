@@ -1,9 +1,14 @@
 import type { CSSProperties, Ref } from "react";
 import { createElement, useEffect, useImperativeHandle, useRef } from "react";
 
-import type { PlayerChapter, PlayerErrorCode } from "./element/events";
+import type { PlayerChapter, PlayerErrorCode, PlayerLiveState } from "./element/events";
 import type { VidcastxPlayerElement } from "./element/vidcastx-player";
-import { VidcastxChapterChangeEvent, VidcastxErrorEvent, VidcastxTimeUpdateEvent } from "./element/events";
+import {
+  VidcastxChapterChangeEvent,
+  VidcastxErrorEvent,
+  VidcastxLiveStateEvent,
+  VidcastxTimeUpdateEvent,
+} from "./element/events";
 
 const TAG = "vidcastx-player";
 
@@ -40,12 +45,14 @@ export interface VidcastxPlayerProps {
   onTimeUpdate?: (currentTime: number, duration: number) => void;
   onChapterChange?: (chapter: PlayerChapter | null) => void;
   onError?: (error: { code: PlayerErrorCode; message: string }) => void;
+  /** A live stream moved to another state (waiting, live, reconnecting, ended, disabled, recording). */
+  onLiveStateChange?: (state: PlayerLiveState) => void;
   ref?: Ref<VidcastxPlayerHandle>;
 }
 
 type Handlers = Pick<
   VidcastxPlayerProps,
-  "onPlay" | "onPause" | "onEnded" | "onTimeUpdate" | "onChapterChange" | "onError"
+  "onPlay" | "onPause" | "onEnded" | "onTimeUpdate" | "onChapterChange" | "onError" | "onLiveStateChange"
 >;
 
 /** The element once its class is registered (before that it is a plain, method-less element). */
@@ -96,6 +103,13 @@ function listen(element: VidcastxPlayerElement, handlers: { current: Handlers })
     "error",
     (event) => {
       if (event instanceof VidcastxErrorEvent) handlers.current.onError?.({ code: event.code, message: event.message });
+    },
+    { signal },
+  );
+  element.addEventListener(
+    "livestatechange",
+    (event) => {
+      if (event instanceof VidcastxLiveStateEvent) handlers.current.onLiveStateChange?.(event.state);
     },
     { signal },
   );
@@ -172,5 +186,5 @@ export function VidcastxPlayer({
   });
 }
 
-export type { PlayerChapter, PlayerErrorCode } from "./element/events";
+export type { PlayerChapter, PlayerErrorCode, PlayerLiveState } from "./element/events";
 export type { VidcastxPlayerElement } from "./element/vidcastx-player";
