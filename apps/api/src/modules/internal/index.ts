@@ -26,6 +26,7 @@ const VALID_WORKERS: Readonly<Record<string, string>> = {
  * - POST /internal/token — OAuth2 Client Credentials (rate-limited per socket IP)
  * - POST /internal/live/auth, /internal/live/events — MediaMTX ingest (./live.ts)
  * - PATCH /internal/videos/:id/status — Status updates (requires M2M bearer token)
+ * - PUT /internal/videos/:id/storyboard — Storyboard of a ready video (requires M2M bearer token)
  */
 export default new Elysia({
   prefix: "/internal",
@@ -106,6 +107,7 @@ export default new Elysia({
           previewKey: body.previewKey,
           playbackKey: body.playbackKey,
           audioKey: body.audioKey,
+          storyboardKey: body.storyboardKey,
         },
       });
       if (!result.ok) return status(result.code, { error: result.error });
@@ -128,6 +130,28 @@ export default new Elysia({
       body: InternalModel.updateProcessingStatus,
       response: {
         200: UpdateStatusResponse,
+        401: ErrorResponse,
+        403: ErrorResponse,
+        404: ErrorResponse,
+        409: ErrorResponse,
+      },
+    },
+  )
+
+  // PUT /internal/videos/:id/storyboard — a storyboard-only job finished; the status stays as it is
+  .put(
+    "/videos/:id/storyboard",
+    async function recordVideoStoryboard({ params, body, machine, status }) {
+      console.warn(`[M2M] Storyboard from ${machine} for video ${params.id}`);
+      const result = await VideoService.recordStoryboard(params.id, body.storyboardKey);
+      if (!result.ok) return status(result.code, { error: result.error });
+      return { success: true };
+    },
+    {
+      body: InternalModel.recordStoryboard,
+      response: {
+        200: UpdateStatusResponse,
+        400: ErrorResponse,
         401: ErrorResponse,
         403: ErrorResponse,
         404: ErrorResponse,

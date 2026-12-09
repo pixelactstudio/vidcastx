@@ -3,6 +3,12 @@ description: >-
   Install pnpm (package.json#packageManager), Node.js (.node-version), Bun (.bun-version) and the locked
   dependencies, and restore this job's Turbo cache.
 
+inputs:
+  install:
+    description: Install the locked dependencies. CI's autofix job installs them itself, to update an out-of-date lockfile.
+    required: false
+    default: "true"
+
 runs:
   using: composite
   steps:
@@ -29,5 +35,6 @@ runs:
           turbo-${{ runner.os }}-${{ github.job }}-
 
     - name: Install dependencies
+      if: inputs.install == 'true'
       shell: bash
       run: pnpm install --frozen-lockfile

@@ -1,4 +1,6 @@
 import type { SubscribableEventType } from "@server/webhooks/events";
+import { app } from "@server/app";
+import { dispatcherCronPlugin } from "@server/modules/internal/cron";
 import { signM2MToken } from "@server/modules/internal/token";
 import { setWebhookEnqueuer } from "@server/webhooks/emit";
 import { webhookSettings } from "@server/webhooks/settings";
@@ -7,7 +9,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { organization } from "@vidcastx/database/schema/auth-schema";
+import { uploads } from "@vidcastx/database/schema/upload-schema";
 import { webhookDeliveries } from "@vidcastx/database/schema/webhook-schema";
+import { redis } from "@vidcastx/redis";
 import { insertAsset, insertFolder, insertVideo } from "@vidcastx/testing/fixtures";
 
 import { api, useTestApp } from "../helpers/app";
@@ -93,6 +97,15 @@ describe("webhook endpoint CRUD", () => {
     });
     expect(data?.secret).toMatch(/^whsec_/);
     expect(data?.secret).not.toBe(created.secret);
+  });
+
+  it("accepts the upload events", async () => {
+    const owner = await createSession();
+    const events = ["upload.created", "upload.completed", "upload.cancelled", "upload.timed_out"] as const;
+
+    const created = await createEndpoint(owner.headers, { events: [...events] });
+
+    expect(created.events).toEqual(events);
   });
 
   it("accepts the video.created, video.updated and video.processing events", async () => {
@@ -371,5 +384,103 @@ describe("event fan-out", () => {
     const deliveries = await deliveriesOf(endpoint.id);
     expect(deliveries.map((d) => d.eventType)).toEqual(["video.deleted"]);
     expect(deliveries[0]?.payload).toMatchObject({ data: { id: video.id } });
+  });
+});
+
+describe("upload events", () => {
+  const ORIGIN = "https://customer.example";
+  const jobs = dispatcherCronPlugin.store.cron;
+
+  beforeAll(() => {
+    // The schedules start with the import; the timeout job is run by hand.
+    for (const job of Object.values(jobs)) job.stop();
+  });
+  beforeEach(async () => {
+    await redis.del("upload-timeout:lock");
+  });
+
+  async function createUpload(headers: { cookie: string }) {
+    const { data } = await api.v1.uploads.post(
+      { corsOrigin: ORIGIN, video: { title: "From the browser", externalId: "rec_9" } },
+      { headers },
+    );
+    if (!data) throw new Error("could not create an upload");
+    return data;
+  }
+
+  /** A browser request to the upload URL, authorized by its token alone. */
+  async function browser(url: string, path: string, method: string, body: unknown): Promise<Record<string, unknown>> {
+    const response = await app.handle(
+      new Request(`${url}${path}`, {
+        method,
+        headers: { origin: ORIGIN, "content-type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+    );
+    expect(response.status).toBe(200);
+    const parsed: unknown = await response.json();
+    return typeof parsed === "object" && parsed !== null ? Object.fromEntries(Object.entries(parsed)) : {};
+  }
+
+  it("sends upload.created with the upload, never its URL or token", async () => {
+    const owner = await createSession();
+    const endpoint = await createEndpoint(owner.headers, { events: ["upload.created"] });
+
+    const created = await createUpload(owner.headers);
+
+    const deliveries = await deliveriesOf(endpoint.id);
+    expect(deliveries.map((d) => d.eventType)).toEqual(["upload.created"]);
+    expect(deliveries[0]?.payload).toMatchObject({
+      type: "upload.created",
+      data: { id: created.id, videoId: created.videoId, status: "waiting", corsOrigin: ORIGIN },
+    });
+    expect(JSON.stringify(deliveries[0]?.payload)).not.toContain(created.url.split("/").at(-1));
+  });
+
+  it("sends upload.completed when the browser completes the upload", async () => {
+    const owner = await createSession();
+    const endpoint = await createEndpoint(owner.headers, { events: ["upload.completed"] });
+    const created = await createUpload(owner.headers);
+    const { uploadId } = await browser(created.url, "/multipart/init", "POST", { contentType: "video/mp4" });
+
+    await browser(created.url, "/multipart/complete", "POST", {
+      uploadId,
+      parts: [{ ETag: "etag-1", PartNumber: 1 }],
+    });
+
+    const deliveries = await deliveriesOf(endpoint.id);
+    expect(deliveries.map((d) => d.eventType)).toEqual(["upload.completed"]);
+    expect(deliveries[0]?.payload).toMatchObject({
+      data: { id: created.id, videoId: created.videoId, status: "completed" },
+    });
+  });
+
+  it("sends upload.cancelled when the upload is cancelled, and only once", async () => {
+    const owner = await createSession();
+    const endpoint = await createEndpoint(owner.headers, { events: ["upload.cancelled"] });
+    const created = await createUpload(owner.headers);
+
+    await api.v1.uploads({ id: created.id }).cancel.post({}, { headers: owner.headers });
+    await api.v1.uploads({ id: created.id }).cancel.post({}, { headers: owner.headers });
+
+    const deliveries = await deliveriesOf(endpoint.id);
+    expect(deliveries.map((d) => d.eventType)).toEqual(["upload.cancelled"]);
+    expect(deliveries[0]?.payload).toMatchObject({ data: { id: created.id, status: "cancelled" } });
+  });
+
+  it("sends upload.timed_out when the timeout job closes an expired upload", async () => {
+    const owner = await createSession();
+    const endpoint = await createEndpoint(owner.headers, { events: ["upload.timed_out"] });
+    const created = await createUpload(owner.headers);
+    await db
+      .update(uploads)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(uploads.id, created.id));
+
+    await jobs["upload-timeout"].trigger();
+
+    const deliveries = await deliveriesOf(endpoint.id);
+    expect(deliveries.map((d) => d.eventType)).toEqual(["upload.timed_out"]);
+    expect(deliveries[0]?.payload).toMatchObject({ data: { id: created.id, status: "timed_out" } });
   });
 });

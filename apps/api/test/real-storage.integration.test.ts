@@ -45,7 +45,8 @@ describe("uploading a video from the browser", () => {
       query: { uploadId, partNumber: 1 },
       headers: session.headers,
     });
-    const put = await fetch(signed?.url ?? "", { method: "PUT", body: bytes });
+    expect(signed?.headers).toEqual({ "Content-Type": "video/mp4" });
+    const put = await fetch(signed?.url ?? "", { method: "PUT", headers: signed?.headers, body: bytes });
     const etag = put.headers.get("etag") ?? "";
     const { data: listed } = await upload["list-parts"].get({ query: { uploadId }, headers: session.headers });
     const { status } = await upload.complete.post(

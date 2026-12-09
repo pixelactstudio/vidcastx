@@ -3,6 +3,7 @@
   "pages": [
     "index",
     "videos",
+    "uploads",
     "folders",
     "search",
     "playback",

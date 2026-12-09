@@ -8,6 +8,7 @@ import { env } from "../../env";
 import { reconcileLiveStreams } from "../../live/ingest-sync";
 import { MediaMtxError, mediaMtx } from "../../live/mediamtx";
 import { liveSettings } from "../../live/settings";
+import { UploadService } from "../v1/uploads/service";
 import { purgeExpiredTrash } from "../v1/videos/trash";
 import { dispatchFairly } from "./dispatcher";
 import { reapStaleVideos } from "./reaper";
@@ -62,6 +63,14 @@ export async function reconcileLiveOnce(): Promise<void> {
   });
 }
 
+/** Time out direct uploads past their expiry, guarded by a Redis lock. */
+async function timeOutUploadsOnce(): Promise<void> {
+  await runExclusive("upload-timeout:lock", 120, async () => {
+    const timedOut = await UploadService.timeOutExpired(new Date());
+    if (timedOut > 0) console.warn(`[Uploads] Timed out ${String(timedOut)} direct upload(s)`);
+  });
+}
+
 export const dispatcherCronPlugin = new Elysia()
   .use(
     cron({
@@ -100,6 +109,16 @@ export const dispatcherCronPlugin = new Elysia()
       async run() {
         const [, err] = await tryCatch(reconcileLiveOnce());
         if (err) console.error("[CRON ERROR] Failed to reconcile live streams:", err);
+      },
+    }),
+  )
+  .use(
+    cron({
+      name: "upload-timeout",
+      pattern: "45 * * * * *", // every minute
+      async run() {
+        const [, err] = await tryCatch(timeOutUploadsOnce());
+        if (err) console.error("[CRON ERROR] Failed to time out direct uploads:", err);
       },
     }),
   );

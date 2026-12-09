@@ -62,11 +62,11 @@ The first build compiles all three images and takes a few minutes. The stack sta
 
 Three addresses must be what a **browser** can reach:
 
-| Variable             | Default                 | What it is                                                            |
-| -------------------- | ----------------------- | --------------------------------------------------------------------- |
-| `APP_URL`            | `http://localhost:4000` | The web app. Also the origin the API allows for CORS and invitations. |
-| `API_PUBLIC_URL`     | `http://localhost:4001` | The API. Playback URLs handed to players point here.                  |
-| `S3_PUBLIC_ENDPOINT` | `http://localhost:9000` | MinIO, as seen by browsers. Presigned upload and segment URLs use it. |
+| Variable             | Default                 | What it is                                                                                             |
+| -------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------ |
+| `APP_URL`            | `http://localhost:4000` | The web app. Also the origin the API allows for CORS and invitations, and where MCP watch links point. |
+| `API_PUBLIC_URL`     | `http://localhost:4001` | The API. Playback URLs handed to players point here.                                                   |
+| `S3_PUBLIC_ENDPOINT` | `http://localhost:9000` | MinIO, as seen by browsers. Presigned upload and segment URLs use it.                                  |
 
 The bucket is private. Uploads and video segments move between the browser and MinIO through presigned URLs, and a presigned URL is signed for one specific host. Inside the Docker network the API reaches MinIO at `http://minio:9000`, but that address means nothing to a viewer, so `S3_PUBLIC_ENDPOINT` tells the API which host to sign for. If it is wrong, uploads and playback fail in the browser even though the API is healthy.
 

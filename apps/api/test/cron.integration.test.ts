@@ -1,20 +1,22 @@
+import { app } from "@server/app";
 import { dispatcherCronPlugin } from "@server/modules/internal/cron";
 import { dispatchFairly } from "@server/modules/internal/dispatcher";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
+import { uploads } from "@vidcastx/database/schema/upload-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
 import { transcodeQueue } from "@vidcastx/queue";
 import { redis } from "@vidcastx/redis";
 import { daysAgo, insertVideo } from "@vidcastx/testing/fixtures";
 
-import { useTestApp } from "./helpers/app";
+import { api, useTestApp } from "./helpers/app";
 import { createOrganization, createSession } from "./helpers/auth";
 
 const { storage } = useTestApp();
 
-const LOCKS = ["dispatcher:lock", "trash-purge:lock", "stale-reaper:lock", "live-reconciler:lock"];
+const LOCKS = ["dispatcher:lock", "trash-purge:lock", "stale-reaper:lock", "live-reconciler:lock", "upload-timeout:lock"];
 const HOUR = 60 * 60 * 1000;
 
 const jobs = dispatcherCronPlugin.store.cron;
@@ -95,19 +97,21 @@ describe("dispatchFairly", () => {
 });
 
 describe("the scheduled jobs", () => {
-  it("are the dispatcher, the live reconciler, the trash purge and the stale-job reaper", () => {
+  it("are the dispatcher, the live reconciler, the trash purge, the stale-job reaper and the upload timeout", () => {
     expect(Object.keys(jobs).toSorted()).toEqual([
       "fairness-dispatcher",
       "live-reconciler",
       "stale-job-reaper",
       "trash-purge",
+      "upload-timeout",
     ]);
   });
 
-  it("run the dispatcher and the live reconciler every 5 seconds, the reaper every minute and the trash purge once an hour", () => {
+  it("run the dispatcher and the live reconciler every 5 seconds, the reaper and the upload timeout every minute and the trash purge once an hour", () => {
     expect(gap("fairness-dispatcher")).toBe(5000);
     expect(gap("live-reconciler")).toBe(5000);
     expect(gap("stale-job-reaper")).toBe(60_000);
+    expect(gap("upload-timeout")).toBe(60_000);
     expect(gap("trash-purge")).toBe(HOUR);
   });
 });
@@ -187,5 +191,87 @@ describe("the stale-job-reaper job", () => {
     await jobs["stale-job-reaper"].trigger();
 
     expect(await statusOf(stuck.id)).toBe("processing");
+  });
+});
+
+async function expire(uploadId: string): Promise<void> {
+  await db
+    .update(uploads)
+    .set({ expiresAt: new Date(Date.now() - 1000) })
+    .where(eq(uploads.id, uploadId));
+}
+
+async function uploadStatus(uploadId: string): Promise<string | undefined> {
+  const [row] = await db.select({ status: uploads.status }).from(uploads).where(eq(uploads.id, uploadId));
+  return row?.status;
+}
+
+describe("the upload-timeout job", () => {
+  const ORIGIN = "https://customer.example";
+
+  /** A direct upload whose browser started its multipart session; returns it with its raw key. */
+  async function startedUpload(timeoutSeconds = 3600) {
+    const session = await createSession();
+    const { data: created } = await api.v1.uploads.post(
+      { corsOrigin: ORIGIN, timeoutSeconds },
+      { headers: session.headers },
+    );
+    if (!created) throw new Error("could not create an upload");
+    const init = await app.handle(
+      new Request(`${created.url}/multipart/init`, {
+        method: "POST",
+        headers: { origin: ORIGIN, "content-type": "application/json" },
+        body: JSON.stringify({ contentType: "video/mp4" }),
+      }),
+    );
+    expect(init.status).toBe(200);
+    return { session, created, key: `raw/${session.orgId}/${created.videoId ?? ""}` };
+  }
+
+  it("times out an expired upload: aborts its multipart upload and deletes its draft", async () => {
+    const { created, key } = await startedUpload();
+    await expire(created.id);
+
+    await jobs["upload-timeout"].trigger();
+
+    expect(await uploadStatus(created.id)).toBe("timed_out");
+    expect(storage().abortedUploads).toEqual([key]);
+    expect(await videoExists(created.videoId ?? "")).toBe(false);
+  });
+
+  it("leaves uploads that have not expired, and finished ones", async () => {
+    const live = await startedUpload();
+    const finished = await startedUpload();
+    await db.update(uploads).set({ status: "completed" }).where(eq(uploads.id, finished.created.id));
+    await expire(finished.created.id);
+
+    await jobs["upload-timeout"].trigger();
+
+    expect(await uploadStatus(live.created.id)).toBe("waiting");
+    expect(await uploadStatus(finished.created.id)).toBe("completed");
+    expect(storage().abortedUploads).toEqual([]);
+    expect(await videoExists(live.created.videoId ?? "")).toBe(true);
+  });
+
+  it("makes the upload URL answer 410 afterwards", async () => {
+    const { created } = await startedUpload();
+    await expire(created.id);
+    await jobs["upload-timeout"].trigger();
+
+    const response = await app.handle(
+      new Request(`${created.url}/multipart/list-parts?uploadId=x`, { headers: { origin: ORIGIN } }),
+    );
+
+    expect(response.status).toBe(410);
+  });
+
+  it("does nothing while another API instance is timing out uploads", async () => {
+    const { created } = await startedUpload();
+    await expire(created.id);
+    await redis.set("upload-timeout:lock", "locked", "EX", 120);
+
+    await jobs["upload-timeout"].trigger();
+
+    expect(await uploadStatus(created.id)).toBe("waiting");
   });
 });

@@ -3,7 +3,13 @@ title: Commands
 description: The pnpm scripts defined in the root package.json.
 ---
 
-Run these from the repository root. Most scripts hand off to Turbo, which runs the script of the same name in every workspace that defines one, in dependency order.
+These are the scripts in the root `package.json`. Most hand off to Turbo, which runs the script of the same name in every workspace that defines one, in dependency order.
+
+<Callout title="Only the app runs locally">
+  Locally you run the app: `pnpm dev` and its variants, `pnpm db:migrate` and `pnpm db:studio` against your local
+  database, and `pnpm worktree:new`. Everything under [Build and verify](#build-and-verify), `pnpm db:generate` and the
+  tests run in CI on the pull request; see [Checks](/docs/contributing#checks).
+</Callout>
 
 ## Develop
 
@@ -40,22 +46,21 @@ Lint, format and knip run once at the repository root, configured by the root `v
 
 These scripts go through `apps/studio`, which runs `drizzle-kit` inside `packages/database` with the root `.env` loaded.
 
-| Command            | What it runs           | Notes                                          |
-| ------------------ | ---------------------- | ---------------------------------------------- |
-| `pnpm db:generate` | `drizzle-kit generate` | Generates a SQL migration from schema changes. |
-| `pnpm db:migrate`  | `drizzle-kit migrate`  | Applies pending migrations to `DATABASE_URL`.  |
-| `pnpm db:studio`   | `drizzle-kit studio`   | Opens Drizzle Studio to browse the database.   |
-| `pnpm db:push`     | `drizzle-kit push`     | Syncs the schema without a migration file.     |
+| Command            | What it runs           | Notes                                                   |
+| ------------------ | ---------------------- | ------------------------------------------------------- |
+| `pnpm db:generate` | `drizzle-kit generate` | CI only: generates a SQL migration from schema changes. |
+| `pnpm db:migrate`  | `drizzle-kit migrate`  | Applies pending migrations to `DATABASE_URL`.           |
+| `pnpm db:studio`   | `drizzle-kit studio`   | Opens Drizzle Studio to browse the database.            |
+| `pnpm db:push`     | `drizzle-kit push`     | Syncs the schema without a migration file.              |
 
 <Callout type="warn" title="Don't use db:push">
   `db:push` skips migration history, and environments drift apart as a result. The repository rules forbid it. Change
-  the schema, generate a migration with `pnpm db:generate`, and commit the migration in the same commit as the schema
-  change. The pre-commit hook blocks commits that stage schema files without a migration.
+  the schema, commit and push: CI's Autofix job generates the migration and commits it on your branch.
 </Callout>
 
 ## API reference
 
-The [API reference](/docs/api-reference) is generated from the API's routes. Run both after you change a route's schema, summary or tags, and commit the output.
+The [API reference](/docs/api-reference) is generated from the API's routes, in CI: when a route's schema, summary or tags change, CI's Autofix job runs both commands below and commits the result as `docs: regenerate the API reference` (see [Checks](/docs/contributing#checks)). Never edit `openapi.json` or the generated pages by hand, and don't run the commands locally.
 
 | Command                            | What it does                                                                                                    |
 | ---------------------------------- | --------------------------------------------------------------------------------------------------------------- |
