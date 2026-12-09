@@ -6,6 +6,8 @@
 #
 # - Encoders publish over RTMP (1935/tcp), SRT (8890/udp) or, with a certificate, RTMPS (1936/tcp),
 #   to the path live/<live stream id>, with the stream key as the connection's password.
+# - Browsers publish over WebRTC (WHIP: HTTP 8889/tcp, media 8189/udp) with a short-lived publish
+#   token from the API instead of the key.
 # - Every publish and read is checked by the API (POST /api/internal/live/auth).
 # - RTSP (8554) is for the live worker only: it stays on the internal network, never published.
 # - The control API (9997) is how the API checks hook events and reconciles; internal only.
@@ -41,7 +43,8 @@ pprof: false
 playback: false
 
 ###############################################
-# Protocols: RTMP and SRT for encoders, RTSP for the live worker. Everything else is off.
+# Protocols: RTMP and SRT for encoders, RTSP for the live worker, WebRTC (below) for browsers.
+# Everything else is off.
 
 rtsp: true
 rtspTransports: [tcp]
@@ -60,8 +63,25 @@ srt: true
 srtAddress: :8890
 
 hls: false
-webrtc: false
 moq: false
+
+###############################################
+# WebRTC (WHIP publishing from browsers; WHEP playback reuses these listeners).
+# Compose overrides the addresses and hosts with MTX_WEBRTC* variables; see docker-compose.prod.yml.
+
+webrtc: true
+# WHIP/WHEP over HTTP. Put it behind an HTTPS proxy (or set webrtcEncryption) when browsers are not on localhost.
+webrtcAddress: :8889
+webrtcEncryption: false
+# Publish tokens travel in the Authorization header, never in cookies, so any origin may call it.
+webrtcAllowOrigins: ["*"]
+# Media over UDP. The port must be published unchanged (same number on the host), since it is advertised.
+webrtcLocalUDPAddress: :8189
+webrtcLocalTCPAddress: ""
+# Public IPs or host names of this server, advertised to browsers (MTX_WEBRTCADDITIONALHOSTS).
+webrtcAdditionalHosts: []
+# Browsers get their ICE servers (TURN) from the API with the publish token, not from MediaMTX.
+webrtcICEServers2: []
 
 ###############################################
 # Paths: only live/<live stream id>. Any other path is refused.

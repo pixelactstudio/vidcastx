@@ -104,6 +104,9 @@ services:
     environment:
       VIDCASTX_API_URL: http://host.docker.internal:4001
       MTX_AUTHHTTPADDRESS: http://host.docker.internal:4001/api/internal/live/auth
+      # WebRTC (WHIP): advertise localhost so the browser on this machine reaches the media port
+      # (container addresses are not reachable from the host on Docker Desktop).
+      MTX_WEBRTCADDITIONALHOSTS: 127.0.0.1
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
@@ -113,6 +116,9 @@ services:
       - "8890:8890/udp" # SRT
       - "127.0.0.1:8554:8554" # RTSP, for the live worker
       - "127.0.0.1:9997:9997" # control API, for the API
+      # --- WebRTC (WHIP publish from the browser) ---
+      - "8889:8889" # WHIP/WHEP over HTTP
+      - "8189:8189/udp" # WebRTC media (same port inside and out: it is advertised)
     networks:
       - vidcastx_net
 
