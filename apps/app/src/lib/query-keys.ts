@@ -12,6 +12,8 @@ export const queryKeys = {
   search: (orgId: string) => ["org", orgId, "search"] as const,
   /** API keys and webhooks. */
   developers: (orgId: string) => ["org", orgId, "developers"] as const,
+  /** Live streams and their simulcast targets. */
+  live: (orgId: string) => ["org", orgId, "live"] as const,
   /** Members and invitations. */
   members: (orgId: string) => ["org", orgId, "members"] as const,
 };

@@ -28,6 +28,7 @@ import { Route as AuthenticatedAppSearchRouteImport } from './routes/_authentica
 import { Route as AuthenticatedAppTrashRouteImport } from './routes/_authenticated/_app/trash'
 import { Route as AuthenticatedAppDevelopersApiKeysRouteImport } from './routes/_authenticated/_app/developers/api-keys'
 import { Route as AuthenticatedAppDevelopersWebhooksRouteImport } from './routes/_authenticated/_app/developers/webhooks'
+import { Route as AuthenticatedAppLiveLiveStreamIdRouteImport } from './routes/_authenticated/_app/live/$liveStreamId'
 import { Route as AuthenticatedAppVideosVideoIdRouteImport } from './routes/_authenticated/_app/videos/$videoId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -126,6 +127,12 @@ const AuthenticatedAppDevelopersWebhooksRoute =
     path: '/developers/webhooks',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
+const AuthenticatedAppLiveLiveStreamIdRoute =
+  AuthenticatedAppLiveLiveStreamIdRouteImport.update({
+    id: '/live/$liveStreamId',
+    path: '/live/$liveStreamId',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
 const AuthenticatedAppVideosVideoIdRoute =
   AuthenticatedAppVideosVideoIdRouteImport.update({
     id: '/videos/$videoId',
@@ -150,6 +157,7 @@ export interface FileRoutesByFullPath {
   '/trash': typeof AuthenticatedAppTrashRoute
   '/developers/api-keys': typeof AuthenticatedAppDevelopersApiKeysRoute
   '/developers/webhooks': typeof AuthenticatedAppDevelopersWebhooksRoute
+  '/live/$liveStreamId': typeof AuthenticatedAppLiveLiveStreamIdRoute
   '/videos/$videoId': typeof AuthenticatedAppVideosVideoIdRoute
 }
 export interface FileRoutesByTo {
@@ -169,6 +177,7 @@ export interface FileRoutesByTo {
   '/trash': typeof AuthenticatedAppTrashRoute
   '/developers/api-keys': typeof AuthenticatedAppDevelopersApiKeysRoute
   '/developers/webhooks': typeof AuthenticatedAppDevelopersWebhooksRoute
+  '/live/$liveStreamId': typeof AuthenticatedAppLiveLiveStreamIdRoute
   '/videos/$videoId': typeof AuthenticatedAppVideosVideoIdRoute
 }
 export interface FileRoutesById {
@@ -192,6 +201,7 @@ export interface FileRoutesById {
   '/_authenticated/_app/trash': typeof AuthenticatedAppTrashRoute
   '/_authenticated/_app/developers/api-keys': typeof AuthenticatedAppDevelopersApiKeysRoute
   '/_authenticated/_app/developers/webhooks': typeof AuthenticatedAppDevelopersWebhooksRoute
+  '/_authenticated/_app/live/$liveStreamId': typeof AuthenticatedAppLiveLiveStreamIdRoute
   '/_authenticated/_app/videos/$videoId': typeof AuthenticatedAppVideosVideoIdRoute
 }
 export interface FileRouteTypes {
@@ -213,6 +223,7 @@ export interface FileRouteTypes {
     | '/trash'
     | '/developers/api-keys'
     | '/developers/webhooks'
+    | '/live/$liveStreamId'
     | '/videos/$videoId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -232,6 +243,7 @@ export interface FileRouteTypes {
     | '/trash'
     | '/developers/api-keys'
     | '/developers/webhooks'
+    | '/live/$liveStreamId'
     | '/videos/$videoId'
   id:
     | '__root__'
@@ -254,6 +266,7 @@ export interface FileRouteTypes {
     | '/_authenticated/_app/trash'
     | '/_authenticated/_app/developers/api-keys'
     | '/_authenticated/_app/developers/webhooks'
+    | '/_authenticated/_app/live/$liveStreamId'
     | '/_authenticated/_app/videos/$videoId'
   fileRoutesById: FileRoutesById
 }
@@ -403,6 +416,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppDevelopersWebhooksRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
+    '/_authenticated/_app/live/$liveStreamId': {
+      id: '/_authenticated/_app/live/$liveStreamId'
+      path: '/live/$liveStreamId'
+      fullPath: '/live/$liveStreamId'
+      preLoaderRoute: typeof AuthenticatedAppLiveLiveStreamIdRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
     '/_authenticated/_app/videos/$videoId': {
       id: '/_authenticated/_app/videos/$videoId'
       path: '/videos/$videoId'
@@ -420,6 +440,7 @@ interface AuthenticatedAppRouteChildren {
   AuthenticatedAppTrashRoute: typeof AuthenticatedAppTrashRoute
   AuthenticatedAppDevelopersApiKeysRoute: typeof AuthenticatedAppDevelopersApiKeysRoute
   AuthenticatedAppDevelopersWebhooksRoute: typeof AuthenticatedAppDevelopersWebhooksRoute
+  AuthenticatedAppLiveLiveStreamIdRoute: typeof AuthenticatedAppLiveLiveStreamIdRoute
   AuthenticatedAppVideosVideoIdRoute: typeof AuthenticatedAppVideosVideoIdRoute
 }
 
@@ -432,6 +453,7 @@ const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
     AuthenticatedAppDevelopersApiKeysRoute,
   AuthenticatedAppDevelopersWebhooksRoute:
     AuthenticatedAppDevelopersWebhooksRoute,
+  AuthenticatedAppLiveLiveStreamIdRoute: AuthenticatedAppLiveLiveStreamIdRoute,
   AuthenticatedAppVideosVideoIdRoute: AuthenticatedAppVideosVideoIdRoute,
 }
 
