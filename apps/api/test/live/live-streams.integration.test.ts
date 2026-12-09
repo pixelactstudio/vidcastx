@@ -60,8 +60,9 @@ describe("LIVE_ENABLED", () => {
       item.enable.post(undefined, { headers }).then((r) => r.status),
       item.complete.post(undefined, { headers }).then((r) => r.status),
       item.sessions.get({ query: {}, headers }).then((r) => r.status),
+      item.health.get({ headers }).then((r) => r.status),
     ]);
-    expect(statuses).toEqual(Array.from({ length: 10 }, () => 404));
+    expect(statuses).toEqual(Array.from({ length: 11 }, () => 404));
     expect(await db.select().from(liveStreams)).toHaveLength(1);
   });
 

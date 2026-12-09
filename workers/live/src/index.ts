@@ -11,19 +11,39 @@ import { startHealthServer } from "@vidcastx/worker-kit/health";
 
 import { createLiveApi } from "./api";
 import { env, internalBaseUrl } from "./env";
-import { ingestHostOf, liveInputUrl } from "./ffmpeg/live-args";
+import { ingestHostOf, liveInputUrl, redactSecret } from "./ffmpeg/live-args";
 import { killAllFfmpeg } from "./ffmpeg/process";
 import { LiveFiles } from "./live-files";
 import { createLiveProcessor } from "./live-session";
 import { startDiskReporter } from "./recording/disk";
 import { startRecordingWorker } from "./recording/recording-worker";
 import { EndAnnouncements } from "./session-end";
+import { StreamHealthMonitor } from "./stream-health";
 
 const files = new LiveFiles();
 const announcements = new EndAnnouncements(redis.duplicate());
 const api = createLiveApi(
   new MachineClient({ apiUrl: env.API_URL, clientId: env.LIVE_WORKER_ID, clientSecret: env.LIVE_WORKER_SECRET }),
 );
+
+// The ingest server of each stream this worker has run, as its latest job named it.
+const ingestOfStream = new Map<string, LiveJobData["ingest"]>();
+
+// Each job names the ingest server its stream is on; MEDIAMTX_HOST serves jobs that name none.
+function inputUrl(streamId: string): string {
+  return liveInputUrl({
+    ...ingestHostOf(ingestOfStream.get(streamId), { host: env.MEDIAMTX_HOST, port: env.MEDIAMTX_RTSP_PORT }),
+    readSecret: env.LIVE_READ_SECRET,
+    streamId,
+  });
+}
+
+// The dashboard's input health (bitrate, frame rate, resolution, keyframes), sampled while someone looks.
+const health = new StreamHealthMonitor({
+  files,
+  inputUrl,
+  redact: (text) => redactSecret(redactSecret(text, env.LIVE_READ_SECRET), encodeURIComponent(env.LIVE_READ_SECRET)),
+});
 
 const liveWorker = new Worker<LiveJobData>(
   QUEUES.LIVE,
@@ -34,13 +54,10 @@ const liveWorker = new Worker<LiveJobData>(
     files,
     outputRoot: env.LIVE_OUTPUT_DIR,
     baseUrl: internalBaseUrl(),
-    // Each job names the ingest server its stream is on; MEDIAMTX_HOST serves jobs that name none.
-    inputUrl: ({ streamId, ingest }) =>
-      liveInputUrl({
-        ...ingestHostOf(ingest, { host: env.MEDIAMTX_HOST, port: env.MEDIAMTX_RTSP_PORT }),
-        readSecret: env.LIVE_READ_SECRET,
-        streamId,
-      }),
+    inputUrl: ({ streamId, ingest }) => {
+      ingestOfStream.set(streamId, ingest);
+      return inputUrl(streamId);
+    },
     readSecret: env.LIVE_READ_SECRET,
     encoder: env.HW_ENCODER,
   }),
@@ -94,7 +111,11 @@ announcements.start().then(
   },
 );
 
-startHealthServer(liveWorker, env.LIVE_HTTP_PORT, files.serve).then(
+startHealthServer(
+  liveWorker,
+  env.LIVE_HTTP_PORT,
+  async (req, res) => (await health.serve(req, res)) || files.serve(req, res),
+).then(
   () => {
     console.log("[live] Health and live files on :%s (%s)", String(env.LIVE_HTTP_PORT), internalBaseUrl());
   },
