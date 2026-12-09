@@ -120,6 +120,70 @@ describe("replaying the migrations on an empty database", () => {
   });
 });
 
+/** Index in the journal of the migration that creates `caption_track` and moves the old captions assets into it. */
+async function captionTrackMigrationIndex(): Promise<number> {
+  const journal = await readJournal();
+  for (const [index, entry] of journal.entries.entries()) {
+    const sql = await readFile(path.join(MIGRATIONS, `${entry.tag}.sql`), "utf8");
+    if (sql.includes('CREATE TABLE "caption_track"')) return index;
+  }
+  throw new Error("No migration creates caption_track");
+}
+
+describe("the caption track migration", () => {
+  it("moves every old captions asset into a caption track", async () => {
+    const { pool, db } = connect(await createEmptyDatabase());
+    await migrate(db, { migrationsFolder: await firstMigrations(await captionTrackMigrationIndex()) });
+
+    await pool.query(
+      `INSERT INTO organization (id, name, slug, created_at) VALUES ('org_old', 'Old', 'old', now())`,
+    );
+    await pool.query(
+      `INSERT INTO video (id, org_id, playback_id) VALUES ('vid_one', 'org_old', 'pb_one'), ('vid_two', 'org_old', 'pb_two')`,
+    );
+    await pool.query(
+      `INSERT INTO asset (id, video_id, type, storage_key, byte_size, language, label) VALUES
+        ('ast_cap1', 'vid_one', 'captions', 'captions/org_old/vid_one/en.vtt', 120, 'en', 'English'),
+        ('ast_cap2', 'vid_two', 'captions', 'captions/org_old/vid_two/de.vtt', 80, 'de', NULL),
+        ('ast_hls', 'vid_one', 'hls_playlist', 'processed/org_old/vid_one/master.m3u8', 10, 'en', NULL)`,
+    );
+
+    await migrate(db, { migrationsFolder: MIGRATIONS });
+
+    const tracks = await pool.query<{
+      id: string;
+      video_id: string;
+      language: string;
+      label: string;
+      source: string;
+      storage_key: string;
+      byte_size: string;
+    }>("SELECT id, video_id, language, label, source, storage_key, byte_size FROM caption_track ORDER BY video_id");
+    expect(tracks.rows).toEqual([
+      {
+        id: expect.stringMatching(/^cap_/) as string,
+        video_id: "vid_one",
+        language: "en",
+        label: "English",
+        source: "generated",
+        storage_key: "captions/org_old/vid_one/en.vtt",
+        byte_size: "120",
+      },
+      {
+        id: expect.stringMatching(/^cap_/) as string,
+        video_id: "vid_two",
+        language: "de",
+        label: "Captions",
+        source: "generated",
+        storage_key: "captions/org_old/vid_two/de.vtt",
+        byte_size: "80",
+      },
+    ]);
+    const assets = await pool.query<{ type: string }>("SELECT type FROM asset ORDER BY type");
+    expect(assets.rows.map((row) => row.type)).toEqual(["hls_playlist"]);
+  });
+});
+
 describe("the schema after the migrations", () => {
   it("is the current schema: the database needs no change to match the code", async () => {
     const { db } = connect(await createEmptyDatabase());
