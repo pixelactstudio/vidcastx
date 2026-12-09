@@ -343,7 +343,8 @@ services:
   live-worker:
     <<: *restart
     profiles: [live]
-    image: vidcastx/live-worker:${VIDCASTX_TAG:-local}
+    image: ${VIDCASTX_REGISTRY:-ghcr.io/pixelactstudio}/vidcastx-live-worker:${VIDCASTX_TAG:-latest}
+    pull_policy: missing
     build:
       context: .
       dockerfile: workers/live/Dockerfile

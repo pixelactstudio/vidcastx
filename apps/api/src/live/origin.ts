@@ -1,3 +1,4 @@
+import { liveOwnerKey } from "@vidcastx/queue/types";
 import { redis } from "@vidcastx/redis";
 
 /**
@@ -20,11 +21,6 @@ export const LIVE_ORIGIN_TIMEOUT_MS = 5000;
  * 1 s, so any number of viewers cost the worker one request per playlist per second.
  */
 export const LIVE_PLAYLIST_TTL_MS = 1000;
-
-/** The Redis key the owning worker registers under (`workers/live/src/ownership.ts`). */
-export function liveOwnerKey(streamId: string): string {
-  return `live:owner:${streamId}`;
-}
 
 function playlistCacheKey(streamId: string, file: string): string {
   return `playback:live-playlist:${streamId}:${file}`;

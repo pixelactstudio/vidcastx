@@ -86,6 +86,12 @@ const PlaybackMetadataResponse = t.Object({
   recordingPlaybackId: t.Nullable(
     t.String({ description: "Playback ID of the most recent ended session's recording, once it is ready" }),
   ),
+  recordingToken: t.Nullable(
+    t.String({
+      description:
+        "Playback token for a signed recording, pass it as `?token=`. Set only when this request carried a valid token for the signed stream, and expires no later than that token; null otherwise (public recordings need none)",
+    }),
+  ),
 });
 
 type HeaderMap = Record<string, string | number>;
@@ -268,14 +274,15 @@ export async function answerSegmentHead({ request }: { request: Request }): Prom
   const url = new URL(request.url);
   const params = decodedSegment(url.pathname);
   if (!params) return undefined;
-  const access = await PlaybackService.authorizeSegment({
-    ...params,
-    credentials: {
-      token: url.searchParams.get("token") ?? undefined,
-      expires: url.searchParams.get("expires") ?? undefined,
-      tokenPath: url.searchParams.get("token_path") ?? undefined,
-    },
-  });
+  const query: SegmentQueryParams = {
+    token: url.searchParams.get("token") ?? undefined,
+    expires: url.searchParams.get("expires") ?? undefined,
+    token_path: url.searchParams.get("token_path") ?? undefined,
+  };
+  const target = await PlaybackService.lookup(params.playbackId);
+  // A live segment's headers come from the worker without its body.
+  if (target?.kind === "live") return serveLiveSegment(target, params, query, "HEAD");
+  const access = await PlaybackService.authorizeSegment(segmentRequest(params, query));
   if (!access.ok) return errorResponse(access.code, access.error);
   return segmentHead(access.segment);
 }
@@ -318,7 +325,7 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
         access.playable.kind === "live"
           ? liveCacheControl(access.playable)
           : cacheControl(access.playable, "presigned");
-      return PlaybackService.metadata(access.playable, access.token);
+      return PlaybackService.metadata(access.playable, access.grant);
     },
     {
       params: PlaybackParams,
@@ -528,7 +535,7 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
   .get(
     "/:playbackId/segments/:access/:version/:file",
     async function getSegment({ params, query, request }) {
-      const target = await PlaybackService.find(params.playbackId);
+      const target = await PlaybackService.lookup(params.playbackId);
       if (target?.kind === "live") return serveLiveSegment(target, params, query, request.method);
 
       const access = await PlaybackService.authorizeSegment(segmentRequest(params, query));

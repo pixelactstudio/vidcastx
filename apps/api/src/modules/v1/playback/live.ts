@@ -33,6 +33,8 @@ export interface LivePlayable {
   lastSessionEndedAt: Date | null;
   /** The playback ID of the most recent ended session's recording, once that video is ready (L7). */
   recordingPlaybackId: string | null;
+  /** That recording's playback policy: a `signed` one needs its own token (`recordingToken`). */
+  recordingPolicy: PlaybackPolicy | null;
 }
 
 /** What the playback routes answer for a live stream when there is nothing to serve. */
@@ -71,7 +73,9 @@ export async function loadLivePlayable(playbackId: string): Promise<LivePlayable
         columns: { id: true, endedAt: true },
         orderBy: (session) => [desc(session.startedAt), desc(session.id)],
         limit: 2,
-        with: { recordingVideo: { columns: { playbackId: true, status: true, deletedAt: true } } },
+        with: {
+          recordingVideo: { columns: { playbackId: true, playbackPolicy: true, status: true, deletedAt: true } },
+        },
       },
     },
   });
@@ -80,7 +84,8 @@ export async function loadLivePlayable(playbackId: string): Promise<LivePlayable
   const [latest] = stream.sessions;
   const open = latest?.endedAt === null ? latest : undefined;
   const lastEnded = stream.sessions.find((session) => session.endedAt !== null);
-  const recording = lastEnded?.recordingVideo;
+  const candidate = lastEnded?.recordingVideo;
+  const recording = candidate && candidate.status === "ready" && candidate.deletedAt === null ? candidate : null;
   return {
     kind: "live",
     playbackId: stream.playbackId,
@@ -91,8 +96,8 @@ export async function loadLivePlayable(playbackId: string): Promise<LivePlayable
     status: stream.status,
     sessionId: open?.id ?? null,
     lastSessionEndedAt: open ? null : (lastEnded?.endedAt ?? null),
-    recordingPlaybackId:
-      recording && recording.status === "ready" && recording.deletedAt === null ? recording.playbackId : null,
+    recordingPlaybackId: recording?.playbackId ?? null,
+    recordingPolicy: recording?.playbackPolicy ?? null,
   };
 }
 
@@ -220,10 +225,10 @@ export const LivePlayback = {
   async segment(live: LivePlayable, request: LiveSegmentRequest): Promise<LiveOutcome<LiveSegment>> {
     const notFound = { ok: false as const, code: 404 as const, error: "Segment not found" };
     if (!isSegmentAccess(request.access)) return notFound;
-    const check = await checkLiveCredentials(live, request.access, request.credentials);
-    if (!check.ok) return check;
     // A stream made private stops being served under its public URLs at once.
     if (request.access !== live.policy) return notFound;
+    const check = await checkLiveCredentials(live, request.access, request.credentials);
+    if (!check.ok) return check;
     if (!isPlaying(live)) return notPlaying(live);
     if (request.version !== live.sessionId || !isSessionSegment(request.file, live.sessionId)) return notFound;
 
