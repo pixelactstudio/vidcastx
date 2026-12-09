@@ -15,6 +15,10 @@ export const env = createEnv({
     SYSTEM_FAKES_PORT: z.coerce.number().int().min(1).max(65_535).default(18_080),
     // The caching proxy of the playback load job (compose/cdn.yml).
     SYSTEM_CDN_PORT: z.coerce.number().int().min(1).max(65_535).default(18_081),
+    // Live ingest (MediaMTX): RTMP and RTMPS over TCP, SRT over UDP.
+    SYSTEM_RTMP_PORT: z.coerce.number().int().min(1).max(65_535).default(11_935),
+    SYSTEM_RTMPS_PORT: z.coerce.number().int().min(1).max(65_535).default(11_936),
+    SYSTEM_SRT_PORT: z.coerce.number().int().min(1).max(65_535).default(18_890),
     // The release the upgrade suite starts from: a tag, branch or commit. Default: the latest
     // tag, or origin/main when there is none.
     SYSTEM_PREVIOUS_REF: z.string().min(1).optional(),

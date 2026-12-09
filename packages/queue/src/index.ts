@@ -3,7 +3,13 @@ import { Queue } from "bullmq";
 
 import { redis } from "@vidcastx/redis";
 
-import type { TranscodeJobData, VideoAiJobData, VideoIngestJobData, WebhookDeliveryJobData } from "./types";
+import type {
+  LiveJobData,
+  TranscodeJobData,
+  VideoAiJobData,
+  VideoIngestJobData,
+  WebhookDeliveryJobData,
+} from "./types";
 import { QUEUES } from "./types";
 import { WEBHOOK_JOB_OPTIONS } from "./webhooks";
 
@@ -52,6 +58,21 @@ export const videoIngestQueue = new Queue<VideoIngestJobData>(QUEUES.VIDEO_INGES
     attempts: 1,
     removeOnComplete: true,
     removeOnFail: { age: 24 * 60 * 60 },
+  },
+});
+
+/**
+ * One job per live session (job id = session id), running while the encoder
+ * publishes. Not retried: the API enqueues a session again when its encoder
+ * reconnects, and the reconciliation cron re-adds a job that went missing.
+ * Finished jobs are removed so the same session can be queued again.
+ */
+export const liveQueue = new Queue<LiveJobData>(QUEUES.LIVE, {
+  connection: redis,
+  defaultJobOptions: {
+    attempts: 1,
+    removeOnComplete: true,
+    removeOnFail: true,
   },
 });
 

@@ -4,6 +4,7 @@ import { emitLiveSessionEnded, emitLiveStreamDeleted, emitLiveStreamEvent } from
 import { moveLiveStream } from "@server/live/lifecycle";
 import { presentLiveStream } from "@server/live/presenter";
 import { liveSettings } from "@server/live/settings";
+import { signalLiveEndedBestEffort } from "@server/live/signals";
 import { isLive } from "@server/live/transitions";
 import { decodeListCursor } from "@server/modules/v1/videos/list-cursor";
 import { operation } from "@server/openapi/operation";
@@ -101,7 +102,10 @@ const liveStreamItemController = new Elysia({
     async function deleteLiveStream({ liveStream, status }) {
       const result = await LiveStreamService.delete(liveStream);
       if (!result) return status(404, { error: "Live stream not found" });
-      if (result.endedSession) await emitLiveSessionEnded(result.endedSession, result.deleted);
+      if (result.endedSession) {
+        await signalLiveEndedBestEffort(result.endedSession.id);
+        await emitLiveSessionEnded(result.endedSession, result.deleted);
+      }
       await emitLiveStreamDeleted(result.deleted);
       return { status: "deleted" as const, id: liveStream.id };
     },

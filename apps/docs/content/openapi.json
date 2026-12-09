@@ -7484,7 +7484,8 @@
                           "passthrough",
                           "createdAt",
                           "updatedAt",
-                          "playbackUrl"
+                          "playbackUrl",
+                          "ingest"
                         ],
                         "properties": {
                           "id": {
@@ -7559,6 +7560,33 @@
                           },
                           "playbackUrl": {
                             "type": "string"
+                          },
+                          "ingest": {
+                            "description": "Where encoders connect. The stream key is passed as the connection's password.",
+                            "type": "object",
+                            "required": [
+                              "rtmpUrl",
+                              "rtmpsUrl",
+                              "srtUrl"
+                            ],
+                            "properties": {
+                              "rtmpUrl": {
+                                "description": "RTMP server: OBS's \"Server\" field.",
+                                "type": "string"
+                              },
+                              "rtmpsUrl": {
+                                "nullable": true,
+                                "description": "RTMPS server; null when the install has no certificate.",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "srtUrl": {
+                                "description": "SRT server.",
+                                "type": "string"
+                              }
+                            }
                           }
                         }
                       }
@@ -7865,7 +7893,9 @@
                     "createdAt",
                     "updatedAt",
                     "playbackUrl",
-                    "streamKey"
+                    "ingest",
+                    "streamKey",
+                    "publish"
                   ],
                   "properties": {
                     "id": {
@@ -7941,9 +7971,68 @@
                     "playbackUrl": {
                       "type": "string"
                     },
+                    "ingest": {
+                      "description": "Where encoders connect. The stream key is passed as the connection's password.",
+                      "type": "object",
+                      "required": [
+                        "rtmpUrl",
+                        "rtmpsUrl",
+                        "srtUrl"
+                      ],
+                      "properties": {
+                        "rtmpUrl": {
+                          "description": "RTMP server: OBS's \"Server\" field.",
+                          "type": "string"
+                        },
+                        "rtmpsUrl": {
+                          "nullable": true,
+                          "description": "RTMPS server; null when the install has no certificate.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "srtUrl": {
+                          "description": "SRT server.",
+                          "type": "string"
+                        }
+                      }
+                    },
                     "streamKey": {
                       "description": "`<live stream id>_<secret>`. Shown only now; reset it to get a new one.",
                       "type": "string"
+                    },
+                    "publish": {
+                      "description": "Ready-made publish settings with the stream key in them. Shown only now.",
+                      "type": "object",
+                      "required": [
+                        "obsStreamKey",
+                        "rtmpPublishUrl",
+                        "rtmpsPublishUrl",
+                        "srtPublishUrl"
+                      ],
+                      "properties": {
+                        "obsStreamKey": {
+                          "description": "OBS's \"Stream Key\" field, with `ingest.rtmpUrl` as the server.",
+                          "type": "string"
+                        },
+                        "rtmpPublishUrl": {
+                          "description": "Full RTMP URL for FFmpeg and other tools.",
+                          "type": "string"
+                        },
+                        "rtmpsPublishUrl": {
+                          "nullable": true,
+                          "description": "Full RTMPS URL; null without a certificate.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "srtPublishUrl": {
+                          "description": "Full SRT URL (stream ID included).",
+                          "type": "string"
+                        }
+                      }
                     }
                   }
                 }
@@ -8038,7 +8127,8 @@
                     "passthrough",
                     "createdAt",
                     "updatedAt",
-                    "playbackUrl"
+                    "playbackUrl",
+                    "ingest"
                   ],
                   "properties": {
                     "id": {
@@ -8113,6 +8203,33 @@
                     },
                     "playbackUrl": {
                       "type": "string"
+                    },
+                    "ingest": {
+                      "description": "Where encoders connect. The stream key is passed as the connection's password.",
+                      "type": "object",
+                      "required": [
+                        "rtmpUrl",
+                        "rtmpsUrl",
+                        "srtUrl"
+                      ],
+                      "properties": {
+                        "rtmpUrl": {
+                          "description": "RTMP server: OBS's \"Server\" field.",
+                          "type": "string"
+                        },
+                        "rtmpsUrl": {
+                          "nullable": true,
+                          "description": "RTMPS server; null when the install has no certificate.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "srtUrl": {
+                          "description": "SRT server.",
+                          "type": "string"
+                        }
+                      }
                     }
                   }
                 }
@@ -8417,7 +8534,8 @@
                     "passthrough",
                     "createdAt",
                     "updatedAt",
-                    "playbackUrl"
+                    "playbackUrl",
+                    "ingest"
                   ],
                   "properties": {
                     "id": {
@@ -8492,6 +8610,33 @@
                     },
                     "playbackUrl": {
                       "type": "string"
+                    },
+                    "ingest": {
+                      "description": "Where encoders connect. The stream key is passed as the connection's password.",
+                      "type": "object",
+                      "required": [
+                        "rtmpUrl",
+                        "rtmpsUrl",
+                        "srtUrl"
+                      ],
+                      "properties": {
+                        "rtmpUrl": {
+                          "description": "RTMP server: OBS's \"Server\" field.",
+                          "type": "string"
+                        },
+                        "rtmpsUrl": {
+                          "nullable": true,
+                          "description": "RTMPS server; null when the install has no certificate.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "srtUrl": {
+                          "description": "SRT server.",
+                          "type": "string"
+                        }
+                      }
                     }
                   }
                 }
@@ -8675,7 +8820,9 @@
                     "createdAt",
                     "updatedAt",
                     "playbackUrl",
-                    "streamKey"
+                    "ingest",
+                    "streamKey",
+                    "publish"
                   ],
                   "properties": {
                     "id": {
@@ -8751,9 +8898,68 @@
                     "playbackUrl": {
                       "type": "string"
                     },
+                    "ingest": {
+                      "description": "Where encoders connect. The stream key is passed as the connection's password.",
+                      "type": "object",
+                      "required": [
+                        "rtmpUrl",
+                        "rtmpsUrl",
+                        "srtUrl"
+                      ],
+                      "properties": {
+                        "rtmpUrl": {
+                          "description": "RTMP server: OBS's \"Server\" field.",
+                          "type": "string"
+                        },
+                        "rtmpsUrl": {
+                          "nullable": true,
+                          "description": "RTMPS server; null when the install has no certificate.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "srtUrl": {
+                          "description": "SRT server.",
+                          "type": "string"
+                        }
+                      }
+                    },
                     "streamKey": {
                       "description": "`<live stream id>_<secret>`. Shown only now; reset it to get a new one.",
                       "type": "string"
+                    },
+                    "publish": {
+                      "description": "Ready-made publish settings with the stream key in them. Shown only now.",
+                      "type": "object",
+                      "required": [
+                        "obsStreamKey",
+                        "rtmpPublishUrl",
+                        "rtmpsPublishUrl",
+                        "srtPublishUrl"
+                      ],
+                      "properties": {
+                        "obsStreamKey": {
+                          "description": "OBS's \"Stream Key\" field, with `ingest.rtmpUrl` as the server.",
+                          "type": "string"
+                        },
+                        "rtmpPublishUrl": {
+                          "description": "Full RTMP URL for FFmpeg and other tools.",
+                          "type": "string"
+                        },
+                        "rtmpsPublishUrl": {
+                          "nullable": true,
+                          "description": "Full RTMPS URL; null without a certificate.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "srtPublishUrl": {
+                          "description": "Full SRT URL (stream ID included).",
+                          "type": "string"
+                        }
+                      }
                     }
                   }
                 }
@@ -8848,7 +9054,8 @@
                     "passthrough",
                     "createdAt",
                     "updatedAt",
-                    "playbackUrl"
+                    "playbackUrl",
+                    "ingest"
                   ],
                   "properties": {
                     "id": {
@@ -8923,6 +9130,33 @@
                     },
                     "playbackUrl": {
                       "type": "string"
+                    },
+                    "ingest": {
+                      "description": "Where encoders connect. The stream key is passed as the connection's password.",
+                      "type": "object",
+                      "required": [
+                        "rtmpUrl",
+                        "rtmpsUrl",
+                        "srtUrl"
+                      ],
+                      "properties": {
+                        "rtmpUrl": {
+                          "description": "RTMP server: OBS's \"Server\" field.",
+                          "type": "string"
+                        },
+                        "rtmpsUrl": {
+                          "nullable": true,
+                          "description": "RTMPS server; null when the install has no certificate.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "srtUrl": {
+                          "description": "SRT server.",
+                          "type": "string"
+                        }
+                      }
                     }
                   }
                 }
@@ -9035,7 +9269,8 @@
                     "passthrough",
                     "createdAt",
                     "updatedAt",
-                    "playbackUrl"
+                    "playbackUrl",
+                    "ingest"
                   ],
                   "properties": {
                     "id": {
@@ -9110,6 +9345,33 @@
                     },
                     "playbackUrl": {
                       "type": "string"
+                    },
+                    "ingest": {
+                      "description": "Where encoders connect. The stream key is passed as the connection's password.",
+                      "type": "object",
+                      "required": [
+                        "rtmpUrl",
+                        "rtmpsUrl",
+                        "srtUrl"
+                      ],
+                      "properties": {
+                        "rtmpUrl": {
+                          "description": "RTMP server: OBS's \"Server\" field.",
+                          "type": "string"
+                        },
+                        "rtmpsUrl": {
+                          "nullable": true,
+                          "description": "RTMPS server; null when the install has no certificate.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "srtUrl": {
+                          "description": "SRT server.",
+                          "type": "string"
+                        }
+                      }
                     }
                   }
                 }
@@ -9222,7 +9484,8 @@
                     "passthrough",
                     "createdAt",
                     "updatedAt",
-                    "playbackUrl"
+                    "playbackUrl",
+                    "ingest"
                   ],
                   "properties": {
                     "id": {
@@ -9297,6 +9560,33 @@
                     },
                     "playbackUrl": {
                       "type": "string"
+                    },
+                    "ingest": {
+                      "description": "Where encoders connect. The stream key is passed as the connection's password.",
+                      "type": "object",
+                      "required": [
+                        "rtmpUrl",
+                        "rtmpsUrl",
+                        "srtUrl"
+                      ],
+                      "properties": {
+                        "rtmpUrl": {
+                          "description": "RTMP server: OBS's \"Server\" field.",
+                          "type": "string"
+                        },
+                        "rtmpsUrl": {
+                          "nullable": true,
+                          "description": "RTMPS server; null when the install has no certificate.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "srtUrl": {
+                          "description": "SRT server.",
+                          "type": "string"
+                        }
+                      }
                     }
                   }
                 }
