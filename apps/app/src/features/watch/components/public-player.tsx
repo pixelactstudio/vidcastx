@@ -14,9 +14,13 @@ interface PublicPlayerProps {
   fill?: boolean;
 }
 
-/** The player of a public page. The player counts the view itself when playback starts. */
+/**
+ * The player of a public page. The player counts the view itself when playback starts.
+ * A live stream always gets the player: it shows the waiting, ended and disabled screens
+ * itself while the stream has no playback URL.
+ */
 export function PublicPlayer({ playback, token, startAt, handle, onTimeUpdate, fill }: PublicPlayerProps) {
-  if (!playback.playbackUrl) {
+  if (!playback.playbackUrl && !playback.live) {
     return (
       <div className="bg-muted text-muted-foreground flex aspect-video size-full items-center justify-center p-4 text-center text-sm">
         This video is not ready to play yet.

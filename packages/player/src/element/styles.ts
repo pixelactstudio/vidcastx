@@ -20,7 +20,8 @@ vidcastx-player {
   isolation: isolate;
 }
 
-vidcastx-player > video-player > video-skin {
+vidcastx-player > video-player > video-skin,
+vidcastx-player > live-video-player > live-video-skin {
   display: block;
   width: 100%;
   height: 100%;
@@ -44,6 +45,34 @@ vidcastx-player > .vidcastx-message {
 }
 
 vidcastx-player > .vidcastx-message[hidden] {
+  display: none;
+}
+
+/* A live stream's waiting, ended and disabled screens cover the player; while it reconnects, the
+   last frame stays visible behind the notice. */
+vidcastx-player > .vidcastx-live-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  text-align: center;
+  font-family: var(--media-font-family, system-ui, sans-serif);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  color: #fff;
+  background: var(--vidcastx-background, #000);
+  border-radius: inherit;
+}
+
+vidcastx-player[data-live-state="reconnecting"] > .vidcastx-live-screen {
+  background: rgb(0 0 0 / 0.55);
+  pointer-events: none;
+}
+
+vidcastx-player > .vidcastx-live-screen[hidden] {
   display: none;
 }
 `;
