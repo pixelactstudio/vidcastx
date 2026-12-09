@@ -56,7 +56,8 @@ ${sessionId}_720p_00008.ts
 `;
 }
 
-const SEGMENT_BYTES = Buffer.from([0x47, 0x40, 0x00, 0x10, 0x00, 0x00, 0xb0, 0x0d]);
+// The start of an MPEG-TS packet (sync byte 0x47), in decimal: the formatter and the linter disagree on hex case.
+const SEGMENT_BYTES = Buffer.from([71, 64, 0, 16, 0, 0, 176, 13]);
 
 const MetadataKeys = [
   "playbackId",

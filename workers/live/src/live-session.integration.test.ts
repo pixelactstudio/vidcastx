@@ -483,7 +483,7 @@ describe("a DVR window", () => {
     const onDisk = await segmentNumbersOnDisk(data, "source");
     expect(onDisk.length).toBeLessThanOrEqual(10 + PRUNE_MARGIN_SEGMENTS + 1);
     expect(onDisk[0]).toBeGreaterThanOrEqual(oldest - PRUNE_MARGIN_SEGMENTS);
-    expect(onDisk).toEqual(expect.arrayContaining(listed.map(segmentNumber)));
+    expect(onDisk).toEqual(expect.arrayContaining(listed.map((segment) => segmentNumber(segment))));
 
     await endSession(publisher, data.sessionId);
     expect(await result).toEqual({ outcome: "ended", restarts: 0 });
