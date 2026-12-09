@@ -9,6 +9,7 @@ import { reconcileLiveStreams } from "../../live/ingest-sync";
 import { MediaMtxError, mediaMtx } from "../../live/mediamtx";
 import { requeueStalledRecordings } from "../../live/recording";
 import { liveSettings } from "../../live/settings";
+import { UploadService } from "../v1/uploads/service";
 import { purgeExpiredTrash } from "../v1/videos/trash";
 import { dispatchFairly } from "./dispatcher";
 import { reapStaleVideos } from "./reaper";
@@ -72,6 +73,14 @@ export async function requeueRecordingsOnce(): Promise<void> {
   });
 }
 
+/** Time out direct uploads past their expiry, guarded by a Redis lock. */
+async function timeOutUploadsOnce(): Promise<void> {
+  await runExclusive("upload-timeout:lock", 120, async () => {
+    const timedOut = await UploadService.timeOutExpired(new Date());
+    if (timedOut > 0) console.warn(`[Uploads] Timed out ${String(timedOut)} direct upload(s)`);
+  });
+}
+
 export const dispatcherCronPlugin = new Elysia()
   .use(
     cron({
@@ -116,10 +125,20 @@ export const dispatcherCronPlugin = new Elysia()
   .use(
     cron({
       name: "live-recording-sweeper",
-      pattern: "45 * * * * *", // every minute
+      pattern: "50 * * * * *", // every minute
       async run() {
         const [, err] = await tryCatch(requeueRecordingsOnce());
         if (err) console.error("[CRON ERROR] Failed to queue stalled live recordings:", err);
+      },
+    }),
+  )
+  .use(
+    cron({
+      name: "upload-timeout",
+      pattern: "45 * * * * *", // every minute
+      async run() {
+        const [, err] = await tryCatch(timeOutUploadsOnce());
+        if (err) console.error("[CRON ERROR] Failed to time out direct uploads:", err);
       },
     }),
   );

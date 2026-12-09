@@ -3,6 +3,9 @@
 #
 #   build: update lockfile          when a package.json changed and pnpm-lock.yaml did not follow
 #   build(db): generate migration   when the Drizzle schema changed without a migration (drizzle-kit generate)
+#   docs: regenerate the API reference
+#                                   when the routes changed and apps/docs/content/openapi.json or the generated
+#                                   pages under apps/docs/content/docs/api-reference/ did not follow
 #   style: format                   when `vp fmt` changes anything
 #
 # Nothing runs on a developer's machine: these fixes happen here and the job pushes them (see ci.yml). This
@@ -86,6 +89,43 @@ generate_migration() {
   fi
 }
 
+# The OpenAPI export builds the API in-process and opens no connection, but importing it reads the API's env.ts:
+# give it the placeholders the API's unit tests use (apps/api/test/setup/env.ts), so the document never depends on
+# the runner's environment.
+regenerate_api_reference() {
+  echo "::group::pnpm --filter api openapi:export && pnpm --filter docs api-reference"
+  env \
+    NODE_ENV=test \
+    DATABASE_URL=postgresql://test:test@127.0.0.1:5432/vidcastx_test \
+    REDIS_HOST=127.0.0.1 \
+    REDIS_PORT=6379 \
+    S3_ENDPOINT=http://127.0.0.1:9000 \
+    S3_REGION=us-east-1 \
+    S3_ACCESS_KEY_ID=test \
+    S3_SECRET_ACCESS_KEY=test-secret \
+    S3_BUCKET_NAME=vidcastx-test \
+    JWT_SECRET=test-jwt-secret-for-testing-only-32chars! \
+    TRANSCODER_SECRET=test-transcoder-secret \
+    BETTER_AUTH_SECRET=test-better-auth-secret-at-least-32-characters \
+    BETTER_AUTH_URL=http://localhost:4001 \
+    TRUSTED_ORIGINS=http://localhost:4000 \
+    API_PUBLIC_URL=http://localhost:4001 \
+    PLAYBACK_SIGNING_SECRET=test-playback-signing-secret-at-least-32-chars \
+    timeout 300 pnpm --filter api openapi:export </dev/null
+  pnpm --filter docs api-reference
+  echo "::endgroup::"
+  reference="apps/docs/content/openapi.json apps/docs/content/docs/api-reference"
+  # Word splitting of $reference is intended: two fixed paths without spaces.
+  # shellcheck disable=SC2086
+  if [ -n "$(git status --porcelain -- $reference)" ]; then
+    # shellcheck disable=SC2086
+    git add -- $reference
+    commit "docs: regenerate the API reference"
+  else
+    echo "The API reference matches the routes."
+  fi
+}
+
 format() {
   echo "::group::vp fmt . --write"
   pnpm format:fix
@@ -117,6 +157,7 @@ refuse() {
 main() {
   install_dependencies
   generate_migration
+  regenerate_api_reference
   format
 
   if [ "$(git rev-parse HEAD)" = "$start" ]; then
