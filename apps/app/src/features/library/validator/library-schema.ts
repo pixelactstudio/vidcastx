@@ -32,15 +32,14 @@ function checkFiles(files: File[], context: z.RefinementCtx) {
   }
 }
 
+function urlProblem(link: string): string | null {
+  if (link === "") return "Paste the link to a video file";
+  if (link.length > 2048) return "Use a link of at most 2048 characters";
+  return isHttpUrl(link) ? null : "Use a link that starts with http:// or https://";
+}
+
 function checkUrl(url: string, context: z.RefinementCtx) {
-  const link = url.trim();
-  const message = !link
-    ? "Paste the link to a video file"
-    : link.length > 2048
-      ? "Use a link of at most 2048 characters"
-      : isHttpUrl(link)
-        ? null
-        : "Use a link that starts with http:// or https://";
+  const message = urlProblem(url.trim());
   if (message) context.addIssue({ code: "custom", path: ["url"], message });
 }
 

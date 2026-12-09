@@ -1,4 +1,4 @@
-import type { FormEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 import { cn } from "@vidcastx/ui/lib/utils";
@@ -44,7 +44,7 @@ export function SettingsSection({
         <form
           className="contents"
           noValidate
-          onSubmit={(event: FormEvent) => {
+          onSubmit={(event) => {
             event.preventDefault();
             onSubmit();
           }}

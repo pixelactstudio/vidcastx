@@ -14,6 +14,14 @@ const video = (
   ...overrides,
 });
 
+function titles(sorted: { title: string }[]) {
+  return sorted.map((item) => item.title);
+}
+
+function names(sorted: { name: string }[]) {
+  return sorted.map((item) => item.name);
+}
+
 describe("sortVideos", () => {
   const videos = [
     video("b roll", { createdAt: "2026-12-02T10:00:00Z", views: 5, duration: 30 }),
@@ -21,7 +29,6 @@ describe("sortVideos", () => {
     video("Clip 10", { createdAt: "2026-12-01T10:00:00Z", views: 9, duration: 600 }),
     video("Clip 9", { createdAt: "2026-11-30T10:00:00Z", views: 0, duration: 90 }),
   ];
-  const titles = (sorted: { title: string }[]) => sorted.map((item) => item.title);
 
   it("orders by date either way", () => {
     expect(titles(sortVideos(videos, "newest"))).toEqual(["Alpha", "b roll", "Clip 10", "Clip 9"]);
@@ -55,7 +62,6 @@ describe("sortFolders", () => {
     { name: "archive", createdAt: "2026-12-03T10:00:00Z", pinned: false },
     { name: "Sales", createdAt: "2026-12-02T10:00:00Z", pinned: true },
   ];
-  const names = (sorted: { name: string }[]) => sorted.map((item) => item.name);
 
   it("sorts by name for orders folders have no data for", () => {
     expect(names(sortFolders(folders, "views"))).toEqual(["Sales", "archive", "Marketing"]);

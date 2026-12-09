@@ -10,6 +10,11 @@ import { renderInApp } from "#app/test/render";
 
 const TOKEN_PATH = "/api/v1/videos/:id/playback-token";
 
+/** Which state the timeline put a step in. */
+function state(step: HTMLElement) {
+  return ["complete", "current", "upcoming"].find((name) => step.hasAttribute(`data-${name}`));
+}
+
 describe("Share card", () => {
   test("creates a signed link for a private video, with the chosen lifetime", async () => {
     const api = installFakeApi().on(
@@ -59,8 +64,6 @@ describe("Processing card", () => {
     await renderInApp(<ProcessingCard status="processing" failureReason={null} />);
 
     const steps = within(screen.getByRole("list", { name: "Processing steps" })).getAllByRole("listitem");
-    const state = (step: HTMLElement) =>
-      ["complete", "current", "upcoming"].find((name) => step.hasAttribute(`data-${name}`));
     expect(steps.map((step) => state(step))).toEqual(["complete", "complete", "current", "upcoming"]);
     expect(steps.map((step) => step.textContent)).toEqual([
       expect.stringContaining("Upload"),

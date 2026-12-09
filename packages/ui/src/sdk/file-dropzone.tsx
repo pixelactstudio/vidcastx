@@ -6,7 +6,7 @@ import { FileInput, FileInputDropzone, FileInputTrigger } from "@ui-sdk/react/fi
 
 import { cn } from "@vidcastx/ui/lib/utils";
 
-export type { FileRejection };
+export type { FileRejection } from "@ui-sdk/react/file-input";
 
 interface FileDropzoneProps {
   /** Called with the files that passed `accept` and `maxSize`; the zone keeps none of them. */
