@@ -56,10 +56,10 @@ The p95 must stay under 5 seconds.
 
 Measured in CI (GitHub's hosted runners, everything on one machine, `mediamtx.yml` as shipped), 45 seconds each, 226 blocking reloads per option:
 
-| Option                  | p50      | p95      | max      | Capture → `PROGRAM-DATE-TIME` | Failed reloads | Reloads without their part | Rendition edges apart |
-| ----------------------- | -------- | -------- | -------- | ----------------------------- | -------------- | -------------------------- | --------------------- |
+| Option                      | p50    | p95    | max    | Capture → `PROGRAM-DATE-TIME` | Failed reloads | Reloads without their part | Rendition edges apart |
+| --------------------------- | ------ | ------ | ------ | ----------------------------- | -------------- | -------------------------- | --------------------- |
 | A: `standard`, 2 renditions | 1.13 s | 1.15 s | 1.17 s | 621 ms (worker encode)        | 0              | 0                          | 1 ms                  |
-| B: `passthrough`        | 0.51 s   | 0.51 s   | 0.52 s   | 4 ms                          | 0              | 0                          | (one rendition)       |
+| B: `passthrough`            | 0.51 s | 0.51 s | 0.52 s | 4 ms                          | 0              | 0                          | (one rendition)       |
 
 A blocking reload came back after a median 200 ms, one part, in both. `PART-HOLD-BACK` was 0.5 s, and it is included in every number above.
 
