@@ -104,7 +104,12 @@ describe("the recording worker", () => {
   it("takes only its ingest server's recordings: they are on its own volume", async () => {
     const reportRecording = vi.fn<ReportRecording>(() => Promise.resolve("reported"));
     const worker = startRecordingWorker(
-      { api: { reportRecording }, recordingsDir: root, upload: () => Promise.resolve(), remove: () => Promise.resolve() },
+      {
+        api: { reportRecording },
+        recordingsDir: root,
+        upload: () => Promise.resolve(),
+        remove: () => Promise.resolve(),
+      },
       { connection: redis, concurrency: 1, queue: liveRecordingQueueName("b") },
     );
     try {
