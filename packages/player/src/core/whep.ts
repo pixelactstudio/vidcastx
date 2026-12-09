@@ -25,17 +25,17 @@ export interface WhepPeerConnection extends EventTarget {
   readonly connectionState: RTCPeerConnectionState;
   readonly iceGatheringState: RTCIceGatheringState;
   readonly localDescription: RTCSessionDescriptionInit | null;
-  addTransceiver(kind: "audio" | "video", init: RTCRtpTransceiverInit): unknown;
-  createOffer(): Promise<RTCSessionDescriptionInit>;
-  setLocalDescription(description: RTCSessionDescriptionInit): Promise<void>;
-  setRemoteDescription(description: RTCSessionDescriptionInit): Promise<void>;
-  close(): void;
+  addTransceiver: (kind: "audio" | "video", init: RTCRtpTransceiverInit) => unknown;
+  createOffer: () => Promise<RTCSessionDescriptionInit>;
+  setLocalDescription: (description: RTCSessionDescriptionInit) => Promise<void>;
+  setRemoteDescription: (description: RTCSessionDescriptionInit) => Promise<void>;
+  close: () => void;
 }
 
 /** Where received tracks go: a `MediaStream` in browsers. */
 export interface WhepMediaStream {
-  addTrack(track: MediaStreamTrack): void;
-  getTracks(): MediaStreamTrack[];
+  addTrack: (track: MediaStreamTrack) => void;
+  getTracks: () => MediaStreamTrack[];
 }
 
 export interface WhepOptions<S extends WhepMediaStream> {
@@ -59,7 +59,7 @@ export interface WhepOptions<S extends WhepMediaStream> {
 export interface WhepSession<S extends WhepMediaStream> {
   readonly stream: S;
   /** Ends the session: closes the connection and tells the server (best effort). */
-  close(): void;
+  close: () => void;
 }
 
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -99,7 +99,7 @@ async function connected(connection: WhepPeerConnection, signal: AbortSignal): P
   signal.throwIfAborted();
   if (connection.connectionState === "connected") return;
   await new Promise<void>((resolve, reject) => {
-    const settle = (error: unknown) => {
+    const settle = (error: Error | null) => {
       connection.removeEventListener("connectionstatechange", onChange);
       signal.removeEventListener("abort", onAbort);
       if (error === null) resolve();
@@ -112,10 +112,13 @@ async function connected(connection: WhepPeerConnection, signal: AbortSignal): P
         settle(new WhepError("failed", `the WebRTC connection ${state}`));
     };
     const onAbort = () => {
-      settle(signal.reason);
+      const reason: unknown = signal.reason;
+      settle(reason instanceof Error ? reason : new WhepError("failed", "WebRTC playback was cancelled", { cause: reason }));
     };
     connection.addEventListener("connectionstatechange", onChange);
     signal.addEventListener("abort", onAbort, { once: true });
+    // The state may have moved between applying the answer and listening.
+    onChange();
   });
 }
 
