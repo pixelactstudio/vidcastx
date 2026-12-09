@@ -11,12 +11,15 @@ import type { LiveApi } from "./api";
 import type { LiveSource } from "./ffmpeg/live-args";
 import type { SpawnFfmpeg } from "./ffmpeg/process";
 import type { LiveFiles } from "./live-files";
+import type { MediaMtxHls } from "./readiness";
 import type { RestartPolicy } from "./restart-policy";
 import type { EndAnnouncements } from "./session-end";
 import {
+  buildLowLatencyLiveArgs,
   buildPassthroughLiveArgs,
   buildStandardLiveArgs,
   liveVariants,
+  lowLatencyMaster,
   MASTER_PLAYLIST,
   PASSTHROUGH_RENDITION,
   passthroughMaster,
@@ -25,7 +28,7 @@ import {
 } from "./ffmpeg/live-args";
 import { startFfmpeg } from "./ffmpeg/process";
 import { claimStream, OWNER_REFRESH_MS, OWNER_TTL_SECONDS, releaseStream } from "./ownership";
-import { outputIsPlayable } from "./readiness";
+import { mediaMtxIsPlayable, outputIsPlayable } from "./readiness";
 import { DEFAULT_RESTART_POLICY, failuresAfterRun, restartDelayMs } from "./restart-policy";
 import { SessionEnd } from "./session-end";
 
@@ -45,6 +48,15 @@ export interface LiveWorkerDeps {
   readSecret: string;
   /** FFmpeg video encoder for standard mode. */
   encoder: string;
+  /**
+   * Low-Latency HLS (L9): where a rendition is published back into MediaMTX
+   * (`rtsp://…/live/<id>/<rendition>`, with the worker's credentials), and MediaMTX's HLS server.
+   * Without it, `low` sessions run like `standard` ones.
+   */
+  lowLatency?: {
+    publishUrl: (streamId: string, rendition: string) => string;
+    hls: MediaMtxHls;
+  };
   /** Reads the live input's height, frame rate and audio (standard mode). */
   probe?: (inputUrl: string) => Promise<LiveSource>;
   spawn?: SpawnFfmpeg;
@@ -75,10 +87,10 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** What one session needs to run FFmpeg: its arguments and the renditions it will write. */
+/** What one session needs to run FFmpeg: its arguments, and how to tell viewers can watch. */
 interface Output {
   args: string[];
-  renditions: string[];
+  isPlayable: () => Promise<boolean>;
 }
 
 /** One live session on this worker: the state the parts below share. */
@@ -114,30 +126,48 @@ class LiveSession {
       sessionId: this.data.sessionId,
       encoder: this.deps.encoder,
     };
+    const lowLatency = this.data.latency === "low" ? this.deps.lowLatency : undefined;
     if (this.data.mode === "passthrough") {
       await writeFile(path.join(this.directory, MASTER_PLAYLIST), passthroughMaster());
-      this.output = { args: buildPassthroughLiveArgs(options), renditions: [PASSTHROUGH_RENDITION] };
-    } else {
-      const source = await (this.deps.probe ?? defaultProbe)(options.inputUrl);
-      const variants = liveVariants(source);
-      console.log(
-        "%s %sp input, renditions %s",
-        this.tag,
-        String(source.height),
-        variants.map((v) => v.name).join(", "),
-      );
-      this.output = {
-        args: buildStandardLiveArgs(options, variants, source.hasAudio),
-        renditions: variants.map((variant) => variant.name),
-      };
+      const onDisk = () => outputIsPlayable(this.directory, [PASSTHROUGH_RENDITION]);
+      // Low latency (option B): MediaMTX packages the encoder's own stream; the worker's copy stays
+      // (recording and standard playback read it), and the stream is active once both play.
+      const ingestPath = `live/${this.data.streamId}`;
+      const isPlayable = lowLatency
+        ? async () => (await onDisk()) && (await mediaMtxIsPlayable(lowLatency.hls, [ingestPath]))
+        : onDisk;
+      this.output = { args: buildPassthroughLiveArgs(options), isPlayable };
+      return this.output;
     }
+
+    const source = await (this.deps.probe ?? defaultProbe)(options.inputUrl);
+    const variants = liveVariants(source);
+    const renditions = variants.map((variant) => variant.name);
+    console.log("%s %sp input, renditions %s", this.tag, String(source.height), renditions.join(", "));
+    if (lowLatency) {
+      // Low latency (option A): the ladder goes back into MediaMTX, which packages LL-HLS; the
+      // master playlist on disk only tells the API which renditions there are.
+      await writeFile(path.join(this.directory, MASTER_PLAYLIST), lowLatencyMaster(variants, source.hasAudio));
+      const paths = renditions.map((name) => `live/${this.data.streamId}/${name}`);
+      this.output = {
+        args: buildLowLatencyLiveArgs(options, variants, source.hasAudio, (name) =>
+          lowLatency.publishUrl(this.data.streamId, name),
+        ),
+        isPlayable: () => mediaMtxIsPlayable(lowLatency.hls, paths),
+      };
+      return this.output;
+    }
+    this.output = {
+      args: buildStandardLiveArgs(options, variants, source.hasAudio),
+      isPlayable: () => outputIsPlayable(this.directory, renditions),
+    };
     return this.output;
   }
 
   /** Check the folder once; the first time it is playable, tell the API the stream is active. */
   async checkReadiness(): Promise<void> {
     if (!this.output || this.activeReported) return;
-    if (!this.playable) this.playable = await outputIsPlayable(this.directory, this.output.renditions);
+    if (!this.playable) this.playable = await this.output.isPlayable();
     if (!this.playable) return;
     const result = await this.deps.api.markActive(this.data.sessionId);
     this.activeReported = true;
@@ -263,7 +293,7 @@ export async function runLiveSession(data: LiveJobData, deps: LiveWorkerDeps): P
     deps.ownerRefreshMs ?? OWNER_REFRESH_MS,
   );
   const stopReadiness = watchReadiness(session);
-  console.log("%s started (%s)", session.tag, data.mode);
+  console.log("%s started (%s, %s latency)", session.tag, data.mode, data.latency ?? "standard");
 
   try {
     const result = await supervise(session);

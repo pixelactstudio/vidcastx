@@ -134,6 +134,53 @@ export function buildPassthroughLiveArgs(options: LiveArgsOptions): string[] {
   ];
 }
 
+/**
+ * `standard` mode at `low` latency (decision Q6, option A): the same ladder, each rendition
+ * published back into MediaMTX over RTSP (`publishUrl(rendition)`), which packages it as
+ * Low-Latency HLS. One output per rendition, so each has its own video and audio track. libx264
+ * runs with `zerolatency` (no lookahead, no B-frames): a frame leaves the encoder as soon as it
+ * is in. Keyframes stay every 2 s in every rendition, so the renditions' segments line up.
+ */
+export function buildLowLatencyLiveArgs(
+  options: Pick<LiveArgsOptions, "inputUrl" | "encoder">,
+  variants: StreamVariant[],
+  hasAudio: boolean,
+  publishUrl: (rendition: string) => string,
+): string[] {
+  const { inputUrl, encoder } = options;
+  const encode = { encoder, hasAudio, preset: LIVE_PRESET, constantQuality: false };
+  return [
+    ...inputArgs(inputUrl),
+    ...variants.flatMap((variant) => [
+      ...variantEncodeArgs(variant, 0, encode),
+      ...(encoder === "libx264" ? ["-tune:v:0", "zerolatency"] : []),
+      "-f",
+      "rtsp",
+      "-rtsp_transport",
+      "tcp",
+      publishUrl(variant.name),
+    ]),
+  ];
+}
+
+/**
+ * The master playlist a low-latency standard session writes next to its (empty) output folder:
+ * which renditions it publishes and their nominal bandwidth. The API reads it to build the
+ * session's LL-HLS master from MediaMTX's playlists.
+ */
+export function lowLatencyMaster(variants: StreamVariant[], hasAudio: boolean): string {
+  const audioBitrate = hasAudio ? 128 : 0;
+  return [
+    "#EXTM3U",
+    "#EXT-X-VERSION:3",
+    ...variants.flatMap((variant) => [
+      `#EXT-X-STREAM-INF:BANDWIDTH=${String((variant.bitrate + audioBitrate) * 1000)},FRAME-RATE=${String(variant.fps)}`,
+      `${variant.name}.m3u8`,
+    ]),
+    "",
+  ].join("\n");
+}
+
 /** The master playlist of a passthrough stream: one rendition, the encoder's own. */
 export function passthroughMaster(): string {
   return [
@@ -148,6 +195,22 @@ export function passthroughMaster(): string {
 /** Hide the read secret wherever it appears (FFmpeg's errors repeat the input URL). */
 export function redactSecret(text: string, secret: string): string {
   return secret === "" ? text : text.split(secret).join("***");
+}
+
+/**
+ * Where a low-latency rendition is published on MediaMTX (`live/<id>/<rendition>`), with the
+ * worker's credentials: the API lets only the live worker publish there.
+ */
+export function liveRenditionUrl(input: {
+  host: string;
+  port: number;
+  readSecret: string;
+  streamId: string;
+  rendition: string;
+}): string {
+  const secret = encodeURIComponent(input.readSecret);
+  const path = `live/${encodeURIComponent(input.streamId)}/${encodeURIComponent(input.rendition)}`;
+  return `rtsp://live-worker:${secret}@${input.host}:${String(input.port)}/${path}`;
 }
 
 /** The stream's address on MediaMTX, with the worker's read credentials. */

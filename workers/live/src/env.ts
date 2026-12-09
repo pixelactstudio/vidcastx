@@ -15,6 +15,8 @@ export const env = createEnv({
     LIVE_READ_SECRET: z.string().min(1),
     MEDIAMTX_HOST: z.string().min(1),
     MEDIAMTX_RTSP_PORT: port.default(8554),
+    // MediaMTX's HLS server: low-latency sessions check their LL-HLS there (with LIVE_READ_SECRET).
+    MEDIAMTX_HLS_PORT: port.default(8888),
     // Live sessions this worker runs at once (each one is an FFmpeg process).
     LIVE_MAX_STREAMS_PER_WORKER: z.coerce.number().int().min(1).default(4),
     // FFmpeg video encoder for standard mode: libx264 (CPU), or h264_nvenc, h264_vaapi, h264_qsv…

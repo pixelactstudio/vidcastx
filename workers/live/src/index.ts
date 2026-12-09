@@ -9,7 +9,7 @@ import { startHealthServer } from "@vidcastx/worker-kit/health";
 
 import { createLiveApi } from "./api";
 import { env, internalBaseUrl } from "./env";
-import { liveInputUrl } from "./ffmpeg/live-args";
+import { liveInputUrl, liveRenditionUrl } from "./ffmpeg/live-args";
 import { killAllFfmpeg } from "./ffmpeg/process";
 import { LiveFiles } from "./live-files";
 import { createLiveProcessor } from "./live-session";
@@ -39,6 +39,17 @@ const liveWorker = new Worker<LiveJobData>(
       }),
     readSecret: env.LIVE_READ_SECRET,
     encoder: env.HW_ENCODER,
+    lowLatency: {
+      publishUrl: (streamId, rendition) =>
+        liveRenditionUrl({
+          host: env.MEDIAMTX_HOST,
+          port: env.MEDIAMTX_RTSP_PORT,
+          readSecret: env.LIVE_READ_SECRET,
+          streamId,
+          rendition,
+        }),
+      hls: { url: `http://${env.MEDIAMTX_HOST}:${String(env.MEDIAMTX_HLS_PORT)}`, secret: env.LIVE_READ_SECRET },
+    },
   }),
   // A session runs for hours: concurrency is the number of streams, not throughput.
   { connection: redis, concurrency: env.LIVE_MAX_STREAMS_PER_WORKER },

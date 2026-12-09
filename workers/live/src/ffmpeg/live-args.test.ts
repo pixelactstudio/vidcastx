@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  buildLowLatencyLiveArgs,
   buildPassthroughLiveArgs,
   buildStandardLiveArgs,
   liveInputUrl,
+  liveRenditionUrl,
+  lowLatencyMaster,
   liveSourceFps,
   liveVariants,
   passthroughMaster,
@@ -185,5 +188,79 @@ describe("redactSecret", () => {
 
   it("leaves text alone when there is no secret", () => {
     expect(redactSecret("abc", "")).toBe("abc");
+  });
+});
+
+describe("buildLowLatencyLiveArgs", () => {
+  const variants = liveVariants({ height: 720, fps: 30, hasAudio: true });
+  const publish = (rendition: string) => `rtsp://live-worker:s3cret@mediamtx:8554/live/ls_1/${rendition}`;
+
+  /** The arguments of each output: from after the previous output URL up to its own. */
+  function outputs(args: string[]): string[][] {
+    const groups: string[][] = [];
+    let current: string[] = [];
+    for (const arg of args.slice(args.indexOf("-i") + 2)) {
+      current.push(arg);
+      if (arg.startsWith("rtsp://")) {
+        groups.push(current);
+        current = [];
+      }
+    }
+    return groups;
+  }
+
+  it("publishes every rendition back into MediaMTX over RTSP on TCP, one output each", () => {
+    const args = buildLowLatencyLiveArgs(OPTIONS, variants, true, publish);
+    const groups = outputs(args);
+
+    expect(groups.map((group) => group.at(-1))).toEqual([publish("720p"), publish("480p")]);
+    for (const group of groups) {
+      expect(valueAfter(group, "-f")).toBe("rtsp");
+      expect(valueAfter(group, "-rtsp_transport")).toBe("tcp");
+      expect(valuesAfter(group, "-map")).toEqual(["0:v:0", "0:a:0"]);
+      expect(valueAfter(group, "-c:a:0")).toBe("aac");
+    }
+    expect(args).not.toContain("hls");
+  });
+
+  it("keeps 2 s keyframes in every rendition and turns off the encoder's lookahead", () => {
+    const groups = outputs(buildLowLatencyLiveArgs(OPTIONS, variants, true, publish));
+
+    expect(groups.map((group) => valueAfter(group, "-g:v:0"))).toEqual(["60", "60"]);
+    expect(groups.map((group) => valueAfter(group, "-filter:v:0"))).toEqual(["scale=-2:720", "scale=-2:480"]);
+    expect(groups.map((group) => valueAfter(group, "-tune:v:0"))).toEqual(["zerolatency", "zerolatency"]);
+  });
+
+  it("leaves the tune out for hardware encoders, and audio out for a silent input", () => {
+    const args = buildLowLatencyLiveArgs({ ...OPTIONS, encoder: "h264_nvenc" }, variants, false, publish);
+
+    expect(args).not.toContain("-tune:v:0");
+    expect(valuesAfter(args, "-map")).toEqual(["0:v:0", "0:v:0"]);
+  });
+});
+
+describe("lowLatencyMaster", () => {
+  it("lists the renditions with their nominal bandwidth, for the API to build the LL-HLS master", () => {
+    const master = lowLatencyMaster(liveVariants({ height: 720, fps: 30, hasAudio: true }), true);
+
+    expect(master).toBe(
+      [
+        "#EXTM3U",
+        "#EXT-X-VERSION:3",
+        "#EXT-X-STREAM-INF:BANDWIDTH=2928000,FRAME-RATE=30",
+        "720p.m3u8",
+        "#EXT-X-STREAM-INF:BANDWIDTH=1528000,FRAME-RATE=30",
+        "480p.m3u8",
+        "",
+      ].join("\n"),
+    );
+  });
+});
+
+describe("liveRenditionUrl", () => {
+  it("publishes to live/<id>/<rendition> with the worker's credentials", () => {
+    expect(
+      liveRenditionUrl({ host: "mediamtx", port: 8554, readSecret: "a/b", streamId: "ls_1", rendition: "720p" }),
+    ).toBe("rtsp://live-worker:a%2Fb@mediamtx:8554/live/ls_1/720p");
   });
 });
