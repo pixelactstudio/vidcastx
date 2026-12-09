@@ -7,19 +7,19 @@ import { Button } from "@vidcastx/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
-import type { SimulcastTarget } from "#app/features/live/api/live-queries";
+import type { SimulcastTarget } from "#app/features/live-streams/api/simulcast-queries";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
-import { simulcastTargetsQueryOptions } from "#app/features/live/api/live-queries";
+import { simulcastTargetsQueryOptions } from "#app/features/live-streams/api/simulcast-queries";
 import {
   useCreateSimulcastTarget,
   useDeleteSimulcastTarget,
   useUpdateSimulcastTarget,
-} from "#app/features/live/api/simulcast-mutations";
-import { SimulcastTargetDialog } from "#app/features/live/components/simulcast-target-dialog";
-import { toSimulcastBody, toSimulcastPatch } from "#app/features/live/utils/simulcast-form";
-import { SIMULCAST_STATUS_LABELS, simulcastBadgeVariant } from "#app/features/live/utils/status";
+} from "#app/features/live-streams/api/simulcast-mutations";
+import { SimulcastTargetDialog } from "#app/features/live-streams/components/simulcast-target-dialog";
+import { toSimulcastBody, toSimulcastPatch } from "#app/features/live-streams/utils/simulcast-form";
+import { SIMULCAST_STATUS_LABELS, simulcastBadgeVariant } from "#app/features/live-streams/utils/simulcast-status";
 import { useActiveOrg, useCanManage } from "#app/features/organizations";
 
 function TargetRow({

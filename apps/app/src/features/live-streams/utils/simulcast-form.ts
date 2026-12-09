@@ -1,5 +1,5 @@
-import type { SimulcastTarget } from "#app/features/live/api/live-queries";
-import type { SimulcastTargetFormValues } from "#app/features/live/validator/simulcast-schema";
+import type { SimulcastTarget } from "#app/features/live-streams/api/simulcast-queries";
+import type { SimulcastTargetFormValues } from "#app/features/live-streams/validator/simulcast-schema";
 
 /** The body `POST /v1/live-streams/:id/simulcast-targets` accepts. */
 export interface SimulcastTargetBody {

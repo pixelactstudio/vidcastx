@@ -3,36 +3,14 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
 
-import type { LiveStream, SimulcastTarget } from "#app/features/live/api/live-queries";
-import { LiveStreamPage } from "#app/features/live/components/live-stream-page";
+import type { SimulcastTarget } from "#app/features/live-streams/api/simulcast-queries";
+import { SimulcastTargetsSection } from "#app/features/live-streams/components/simulcast-targets-section";
 import { failure, installFakeApi, reply } from "#app/test/fake-api";
 import { renderInApp } from "#app/test/render";
 
 const STREAM_ID = "ls_keynote";
 const STREAM_KEY = "abcd-efgh-ijkl-mnop-qrst";
 const BASE = `/api/v1/live-streams/${STREAM_ID}`;
-
-function liveStream(overrides: Partial<LiveStream> = {}): LiveStream {
-  return {
-    id: STREAM_ID,
-    name: "Keynote",
-    folderId: null,
-    visibility: "public",
-    status: "active",
-    mode: "standard",
-    playbackId: "pb_keynote",
-    playbackPolicy: "public",
-    playbackUrl: "http://localhost:4001/api/v1/playback/pb_keynote/master.m3u8",
-    ingest: { rtmpUrl: "rtmp://localhost:1935", rtmpsUrl: null, srtUrl: "srt://localhost:8890" },
-    reconnectWindowSeconds: 60,
-    recordingEnabled: true,
-    externalId: null,
-    passthrough: null,
-    createdAt: new Date("2026-12-09T10:00:00Z"),
-    updatedAt: new Date("2026-12-09T10:00:00Z"),
-    ...overrides,
-  };
-}
 
 function target(overrides: Partial<SimulcastTarget> = {}): SimulcastTarget {
   return {
@@ -53,11 +31,10 @@ function target(overrides: Partial<SimulcastTarget> = {}): SimulcastTarget {
 
 const CreateBodySchema = z.object({ name: z.string(), url: z.string(), streamKey: z.string(), enabled: z.boolean() });
 
-/** A fake API whose targets change as the page edits them, like the real one. */
+/** A fake API whose targets change as the section edits them, like the real one. */
 function fakeLiveServer(initial: SimulcastTarget[]) {
   const targets = [...initial];
   const api = installFakeApi()
-    .on("GET", BASE, () => reply(liveStream()))
     .on("GET", `${BASE}/simulcast-targets`, () => reply({ simulcastTargets: targets }))
     .on("POST", `${BASE}/simulcast-targets`, ({ body }) => {
       const { name, url, enabled } = CreateBodySchema.parse(body);
@@ -88,7 +65,7 @@ function rowOf(name: string) {
   return within(row);
 }
 
-describe("Live stream page: simulcast", () => {
+describe("Simulcast targets", () => {
   test("lists the targets with their status, masked key and last error", async () => {
     fakeLiveServer([
       target(),
@@ -101,9 +78,8 @@ describe("Live stream page: simulcast", () => {
         lastError: "FFmpeg exited with code 1: Connection reset by peer",
       }),
     ]);
-    await renderInApp(<LiveStreamPage liveStreamId={STREAM_ID} />);
+    await renderInApp(<SimulcastTargetsSection liveStreamId={STREAM_ID} />);
 
-    expect(await screen.findByRole("heading", { name: "Keynote" })).toBeVisible();
     await screen.findByText("YouTube");
     expect(rowOf("YouTube").getByText("Live")).toBeVisible();
     expect(rowOf("YouTube").getByText(/key ••••qrst/)).toBeVisible();
@@ -113,7 +89,7 @@ describe("Live stream page: simulcast", () => {
 
   test("adds a target and never shows its key again", async () => {
     const { api } = fakeLiveServer([]);
-    const { user } = await renderInApp(<LiveStreamPage liveStreamId={STREAM_ID} />);
+    const { user } = await renderInApp(<SimulcastTargetsSection liveStreamId={STREAM_ID} />);
     await screen.findByText("No simulcast targets");
 
     await user.click(screen.getByRole("button", { name: "Add target" }));
@@ -135,7 +111,7 @@ describe("Live stream page: simulcast", () => {
 
   test("refuses a server that is not RTMP before asking the API", async () => {
     const { api } = fakeLiveServer([]);
-    const { user } = await renderInApp(<LiveStreamPage liveStreamId={STREAM_ID} />);
+    const { user } = await renderInApp(<SimulcastTargetsSection liveStreamId={STREAM_ID} />);
     await screen.findByText("No simulcast targets");
 
     await user.click(screen.getByRole("button", { name: "Add target" }));
@@ -151,7 +127,7 @@ describe("Live stream page: simulcast", () => {
 
   test("edits a target without sending its key unless a new one is typed", async () => {
     const { api } = fakeLiveServer([target()]);
-    const { user } = await renderInApp(<LiveStreamPage liveStreamId={STREAM_ID} />);
+    const { user } = await renderInApp(<SimulcastTargetsSection liveStreamId={STREAM_ID} />);
     await screen.findByText("YouTube");
 
     await user.click(screen.getByRole("button", { name: "Edit YouTube" }));
@@ -176,7 +152,7 @@ describe("Live stream page: simulcast", () => {
 
   test("removes a target after confirming", async () => {
     const { api } = fakeLiveServer([target()]);
-    const { user } = await renderInApp(<LiveStreamPage liveStreamId={STREAM_ID} />);
+    const { user } = await renderInApp(<SimulcastTargetsSection liveStreamId={STREAM_ID} />);
     await screen.findByText("YouTube");
 
     await user.click(screen.getByRole("button", { name: "Remove YouTube" }));
@@ -189,7 +165,7 @@ describe("Live stream page: simulcast", () => {
 
   test("shows members the targets without the controls to change them", async () => {
     fakeLiveServer([target()]);
-    await renderInApp(<LiveStreamPage liveStreamId={STREAM_ID} />, { role: "member" });
+    await renderInApp(<SimulcastTargetsSection liveStreamId={STREAM_ID} />, { role: "member" });
     await screen.findByText("YouTube");
 
     expect(screen.queryByRole("button", { name: "Add target" })).not.toBeInTheDocument();

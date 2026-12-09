@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import type { SimulcastTarget } from "#app/features/live/api/live-queries";
+import type { SimulcastTarget } from "#app/features/live-streams/api/simulcast-queries";
 import {
   emptySimulcastForm,
   simulcastFormFromTarget,
   toSimulcastBody,
   toSimulcastPatch,
-} from "#app/features/live/utils/simulcast-form";
-import { SimulcastTargetFormSchema } from "#app/features/live/validator/simulcast-schema";
+} from "#app/features/live-streams/utils/simulcast-form";
+import { SimulcastTargetFormSchema } from "#app/features/live-streams/validator/simulcast-schema";
 
 const TARGET: SimulcastTarget = {
   id: "sct_1",

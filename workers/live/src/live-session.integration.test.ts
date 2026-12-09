@@ -29,6 +29,7 @@ import { spawnFfmpeg } from "./ffmpeg/process";
 import { LiveFiles } from "./live-files";
 import { createLiveProcessor, runLiveSession } from "./live-session";
 import { EndAnnouncements } from "./session-end";
+import { sampleHealth, StreamHealthMonitor } from "./stream-health";
 
 const run = promisify(execFile);
 
@@ -475,5 +476,47 @@ describe("the output folder", () => {
       "the session folder to go",
     );
     await expect(readFile(path.join(outputRoot, data.streamId, data.sessionId, "index.m3u8"))).rejects.toThrow();
+  });
+});
+
+describe("the input's health", () => {
+  it("measures the encoder's resolution, frame rate, bitrate and keyframe interval, and serves it", async () => {
+    const data = newSession("passthrough");
+    publish(data.streamId);
+    await waitUntilReadable(data.streamId);
+    const inputUrl = deps().inputUrl(data.streamId);
+
+    // The publisher sends 1280x720 at 15 fps with a keyframe every 30 frames (2 s).
+    const health = await sampleHealth(inputUrl);
+    expect(health).toMatchObject({ width: 1280, height: 720, sampleSeconds: 6 });
+    expect(health.frameRate).toBeGreaterThan(13);
+    expect(health.frameRate).toBeLessThan(17);
+    expect(health.keyframeIntervalSeconds).toBeGreaterThan(1.8);
+    expect(health.keyframeIntervalSeconds).toBeLessThan(2.2);
+    expect(health.videoBitrateKbps).toBeGreaterThan(0);
+
+    // Over the worker's internal HTTP server, for a stream it runs.
+    const monitor = new StreamHealthMonitor({ files, inputUrl: () => inputUrl, redact: (text) => text });
+    const server = await startHealthServer({ isRunning: () => true }, 0, monitor.serve);
+    const statsBase = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`;
+    try {
+      expect((await fetch(`${statsBase}/stats/${data.streamId}`)).status).toBe(404);
+      files.publish(data.streamId, data.sessionId, outputRoot);
+      const served = await until(async () => {
+        const response = await fetch(`${statsBase}/stats/${data.streamId}`);
+        expect(response.status).toBe(200);
+        expect(response.headers.get("cache-control")).toBe("no-store");
+        const body = z.object({ health: z.object({ width: z.number() }).nullable() }).parse(await response.json());
+        return body.health ?? undefined;
+      }, "a served sample");
+      expect(served.width).toBe(1280);
+    } finally {
+      files.withdraw(data.streamId, data.sessionId);
+      await new Promise<void>((resolve) => {
+        server.close(() => {
+          resolve();
+        });
+      });
+    }
   });
 });

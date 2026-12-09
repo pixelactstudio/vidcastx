@@ -11,11 +11,11 @@ import {
 import { Field, FieldLabel } from "@vidcastx/ui/components/field";
 import { Switch } from "@vidcastx/ui/components/switch";
 
-import type { SimulcastTarget } from "#app/features/live/api/live-queries";
-import type { SimulcastTargetFormValues } from "#app/features/live/validator/simulcast-schema";
+import type { SimulcastTarget } from "#app/features/live-streams/api/simulcast-queries";
+import type { SimulcastTargetFormValues } from "#app/features/live-streams/validator/simulcast-schema";
 import { useAppForm } from "#app/components/form/use-app-form";
-import { emptySimulcastForm, simulcastFormFromTarget } from "#app/features/live/utils/simulcast-form";
-import { SimulcastTargetFormSchema } from "#app/features/live/validator/simulcast-schema";
+import { emptySimulcastForm, simulcastFormFromTarget } from "#app/features/live-streams/utils/simulcast-form";
+import { SimulcastTargetFormSchema } from "#app/features/live-streams/validator/simulcast-schema";
 
 interface SimulcastTargetDialogProps {
   open: boolean;

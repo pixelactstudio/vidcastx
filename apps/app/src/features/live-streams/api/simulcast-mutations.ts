@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
-import type { SimulcastTargetBody, SimulcastTargetPatch } from "#app/features/live/utils/simulcast-form";
-import { simulcastTargetsQueryOptions } from "#app/features/live/api/live-queries";
+import type { SimulcastTargetBody, SimulcastTargetPatch } from "#app/features/live-streams/utils/simulcast-form";
+import { simulcastTargetsQueryOptions } from "#app/features/live-streams/api/simulcast-queries";
 import { useActiveOrg } from "#app/features/organizations";
 import { api } from "#app/lib/api";
 import { errorMessage, unwrap } from "#app/lib/api-error";

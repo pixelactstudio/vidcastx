@@ -72,9 +72,14 @@ The base URL is `LIVE_INTERNAL_URL` (`http://live-worker:4200` in compose). On t
 | `GET <base>/live/<stream id>/index.m3u8`       | The master playlist (`Cache-Control: no-cache`).   |
 | `GET <base>/live/<stream id>/<rendition>.m3u8` | A rendition's live playlist (`no-cache`).          |
 | `GET <base>/live/<stream id>/<segment>.ts`     | A segment (`public, max-age=31536000, immutable`). |
+| `GET <base>/stats/<stream id>`                 | The input's health (below), as JSON (`no-store`).  |
 | `GET <base>/health`                            | `200` while the worker runs, `503` otherwise.      |
 
 Anything else answers `404`. The registration expires on its own if the worker dies; when a session ends the worker removes it (only if it still names this worker).
+
+## Input health
+
+`GET <base>/stats/<stream id>` answers `{ "health": … }` for a stream the worker runs: the encoder's resolution, frame rate, video bitrate and keyframe interval, which the API returns from [`GET /api/v1/live-streams/{id}/health`](/docs/concepts/live-streams#health) and the dashboard shows. The worker measures them with `ffprobe` reading 6 seconds of the input's video packets from MediaMTX (no decoding), only while someone asks: at most one sample at a time per stream and one every 10 seconds. The first request of a session answers `null` and starts the first sample.
 
 ## Status reports
 
