@@ -6981,21 +6981,27 @@
         "tags": [
           "Playback"
         ],
-        "summary": "Get a live segment",
-        "description": "A live stream's rendition playlists point here: the segment is streamed from the live worker that runs the stream. Segment names carry the session, so public segments are cached for a year (`immutable`). Signed streams need `?token=`.",
+        "summary": "Get a segment",
+        "description": "Live streams: their rendition playlists always point here (on the CDN when `PLAYBACK_DELIVERY=cdn`), and the segment is streamed from the live worker that runs the stream; the version is the session ID. Videos: with `PLAYBACK_DELIVERY=cdn`, rendition playlists (media segments) and storyboards (sprite sheets, version `sb-…`) point at these URLs on the CDN, and the CDN fetches them here. Public files are cached for a year (`immutable`), signed ones only behind the edge's token check (`?token=`, or Bunny's `token`, `expires` and `token_path`); without a CDN, a signed live stream's segments take `?token=`. Videos support `Range`; both support `HEAD`.",
         "security": [],
         "responses": {
           "200": {
             "description": "The segment's bytes"
           },
+          "206": {
+            "description": "One byte range of a video segment"
+          },
           "401": {
-            "description": "Signed stream and no token"
+            "description": "Signed video or stream and no token"
           },
           "403": {
             "description": "Invalid or expired token"
           },
           "404": {
-            "description": "Unknown stream, not live, another session's segment or not a segment file"
+            "description": "Unknown video or stream, CDN delivery off (videos), outdated version, another session's segment, the stream not live, or not a segment file"
+          },
+          "416": {
+            "description": "The range starts past the end of the segment"
           },
           "503": {
             "description": "The live worker is unavailable for a moment; retry"
@@ -7042,6 +7048,22 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "expires",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token_path",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "operationId": "getApiV1PlaybackByPlaybackIdSegmentsByAccessByVersionByFile"
@@ -7053,7 +7075,7 @@
           "Playback"
         ],
         "summary": "Get a rendition playlist",
-        "description": "A variant playlist whose segment URLs are presigned for two hours. For a live stream: the worker's sliding window, cached for a second, with segments served through this API.",
+        "description": "A variant playlist. Segment URLs are presigned for two hours, or point at the CDN when `PLAYBACK_DELIVERY=cdn`. For a live stream: the worker's sliding window, cached for a second, with segments served through this API (or the CDN).",
         "security": [],
         "parameters": [
           {
