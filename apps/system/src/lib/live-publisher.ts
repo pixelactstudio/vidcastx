@@ -118,3 +118,29 @@ export async function tryPublish(url: string, protocol: IngestProtocol, timeoutM
     await publisher.stop();
   }
 }
+
+/**
+ * Watches an HLS URL the way a viewer's player does, for `seconds` of the stream: FFmpeg reads the
+ * master playlist, a rendition and its segments, and decodes every frame. Throws (`CommandError`)
+ * when FFmpeg cannot play it.
+ */
+export async function watchLive(url: string, seconds = 6): Promise<void> {
+  await docker([
+    "run",
+    "--rm",
+    "--network",
+    "host",
+    FFMPEG_IMAGE,
+    "-hide_banner",
+    "-loglevel",
+    "error",
+    "-xerror",
+    "-i",
+    url,
+    "-t",
+    String(seconds),
+    "-f",
+    "null",
+    "-",
+  ]);
+}

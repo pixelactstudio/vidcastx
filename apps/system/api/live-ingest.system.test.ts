@@ -3,6 +3,10 @@
  * over RTMP (FFmpeg), RTMP the way OBS joins its "Server" and "Stream Key" fields, and SRT. A valid
  * key connects the stream, a wrong key is refused, and the stream goes back to idle once the encoder
  * stops (after the reconnect window, when it has one).
+ *
+ * Live playback (L4): once the live worker turns a stream active, FFmpeg plays it as a viewer through
+ * the API's playback URLs, public and signed, in both modes; after the stream the URLs answer that it
+ * has ended.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -11,7 +15,7 @@ import type { Tenant } from "../src/lib/api-client.ts";
 import { urls } from "../src/config.ts";
 import { newTenant } from "../src/lib/api-client.ts";
 import { parseJson, waitFor } from "../src/lib/http.ts";
-import { LivePublisher, tryPublish } from "../src/lib/live-publisher.ts";
+import { LivePublisher, tryPublish, watchLive } from "../src/lib/live-publisher.ts";
 import { Stack } from "../src/stack.ts";
 
 const STATUS_TIMEOUT_MS = 60_000;
@@ -20,6 +24,7 @@ const CreatedStreamSchema = z.object({
   id: z.string(),
   status: z.string(),
   streamKey: z.string(),
+  playbackId: z.string(),
   ingest: z.object({ rtmpUrl: z.string(), rtmpsUrl: z.string().nullable(), srtUrl: z.string() }),
   publish: z.object({
     obsStreamKey: z.string(),
@@ -29,6 +34,16 @@ const CreatedStreamSchema = z.object({
   }),
 });
 type CreatedStream = z.infer<typeof CreatedStreamSchema>;
+
+const PlaybackSchema = z.object({
+  live: z.boolean(),
+  liveStatus: z.string().nullable(),
+  playbackUrl: z.string().nullable(),
+  duration: z.number().nullable(),
+  lastSessionEndedAt: z.string().nullable(),
+});
+
+const TokenSchema = z.object({ token: z.string() });
 
 const SessionsSchema = z.object({
   sessions: z.array(z.object({ id: z.string(), endedAt: z.string().nullable(), endReason: z.string().nullable() })),
@@ -42,9 +57,13 @@ beforeAll(async () => {
   tenant = await newTenant("live");
 });
 
-async function createStream(name: string, reconnectWindowSeconds: number): Promise<CreatedStream> {
+async function createStream(
+  name: string,
+  reconnectWindowSeconds: number,
+  settings: { visibility?: "public" | "private"; mode?: "standard" | "passthrough" } = {},
+): Promise<CreatedStream> {
   const stream = await parseJson(
-    await tenant.api.request("POST", "/api/v1/live-streams", { name, reconnectWindowSeconds }),
+    await tenant.api.request("POST", "/api/v1/live-streams", { name, reconnectWindowSeconds, ...settings }),
     CreatedStreamSchema,
     "create a live stream",
   );
@@ -77,6 +96,16 @@ async function sessionsOf(id: string) {
     "list the sessions",
   );
   return list.sessions;
+}
+
+/** What a viewer's player reads first: the public playback metadata (no API key). */
+async function playbackOf(playbackId: string, token?: string) {
+  const query = token ? `?token=${encodeURIComponent(token)}` : "";
+  return parseJson(
+    await fetch(`${urls.api}/api/v1/playback/${playbackId}${query}`),
+    PlaybackSchema,
+    "get the playback metadata",
+  );
 }
 
 /** The stream key with its secret replaced: the right stream, the wrong secret. */
@@ -160,6 +189,55 @@ describe("live ingest", () => {
     }
     await waitForStatus(stream.id, "idle");
     expect(await sessionsOf(stream.id)).toHaveLength(1);
+  });
+});
+
+
+describe("live playback", () => {
+  it("a public standard stream plays through the API while active, then reads as ended", async () => {
+    const stream = await createStream("Public playback", 0, { visibility: "public", mode: "standard" });
+
+    const publisher = await LivePublisher.start(stream.publish.rtmpPublishUrl, "rtmp");
+    try {
+      await waitForStatus(stream.id, "active");
+      const playback = await playbackOf(stream.playbackId);
+      expect(playback).toMatchObject({ live: true, liveStatus: "active", duration: null, lastSessionEndedAt: null });
+      expect(playback.playbackUrl).toBe(`${urls.api}/api/v1/playback/${stream.playbackId}/master.m3u8`);
+
+      await watchLive(playback.playbackUrl ?? "");
+    } finally {
+      await publisher.stop();
+    }
+
+    await waitForStatus(stream.id, "idle");
+    const ended = await playbackOf(stream.playbackId);
+    expect(ended).toMatchObject({ liveStatus: "idle", playbackUrl: null });
+    expect(ended.lastSessionEndedAt).not.toBeNull();
+    const master = await fetch(`${urls.api}/api/v1/playback/${stream.playbackId}/master.m3u8`);
+    expect(master.status).toBe(404);
+  });
+
+  it("a signed passthrough stream plays only with a playback token", async () => {
+    const stream = await createStream("Signed playback", 0, { visibility: "private", mode: "passthrough" });
+    const { token } = await parseJson(
+      await tenant.api.request("POST", `/api/v1/live-streams/${stream.id}/playback-token`, {}),
+      TokenSchema,
+      "mint a playback token",
+    );
+
+    const publisher = await LivePublisher.start(stream.publish.rtmpPublishUrl, "rtmp");
+    try {
+      await waitForStatus(stream.id, "active");
+      const master = `${urls.api}/api/v1/playback/${stream.playbackId}/master.m3u8`;
+      expect((await fetch(master)).status).toBe(401);
+
+      const playback = await playbackOf(stream.playbackId, token);
+      expect(playback.playbackUrl).toBe(`${master}?token=${encodeURIComponent(token)}`);
+      await watchLive(playback.playbackUrl ?? "");
+    } finally {
+      await publisher.stop();
+    }
+    await waitForStatus(stream.id, "idle");
   });
 });
 
