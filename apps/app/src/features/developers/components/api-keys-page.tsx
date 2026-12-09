@@ -105,7 +105,7 @@ function ApiKeysContent() {
       />
       <DocsNote />
 
-      {keys.isPending ? <Skeleton className="h-32 w-full max-w-3xl" /> : null}
+      {keys.isPending ? <Skeleton className="h-32 w-full" /> : null}
       {keys.isError ? (
         <ErrorState
           title="Could not load the API keys"
