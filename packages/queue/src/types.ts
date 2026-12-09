@@ -66,6 +66,11 @@ export interface LiveJobData {
   connection: number;
   orgId: string;
   mode: "standard" | "passthrough";
+  /**
+   * Seconds of the stream the playlists keep for viewers to seek back to (DVR); 0 for the short
+   * default window. Absent on jobs queued before DVR existed: treated as 0.
+   */
+  dvrWindowSeconds?: number;
 }
 
 /**

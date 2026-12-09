@@ -46,6 +46,7 @@ Newest first. Filter by `status`, `folderId`, `externalId`, `createdAfter` and `
 | `liveStreams[].playbackId`             | `string`                                                            |                                                                                |
 | `liveStreams[].playbackPolicy`         | `"public" \| "signed"`                                              |                                                                                |
 | `liveStreams[].reconnectWindowSeconds` | `number`                                                            |                                                                                |
+| `liveStreams[].dvrWindowSeconds`       | `number`                                                            |                                                                                |
 | `liveStreams[].recordingEnabled`       | `boolean`                                                           |                                                                                |
 | `liveStreams[].externalId`             | `string \| null`                                                    |                                                                                |
 | `liveStreams[].passthrough`            | `string \| null`                                                    |                                                                                |
@@ -74,7 +75,7 @@ curl "$VIDCASTX_URL/api/v1/live-streams" \
 
 `POST` `/api/v1/live-streams`
 
-Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 409 when the organization already has `LIVE_MAX_STREAMS_PER_ORG` streams.
+Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`; 409 when the organization already has `LIVE_MAX_STREAMS_PER_ORG` streams.
 
 **Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
 
@@ -82,16 +83,17 @@ Creates an `idle` stream and returns its stream key, once. Sends `live_stream.cr
 
 JSON.
 
-| Field                    | Type                          | Required | Description                                                                                   |
-| ------------------------ | ----------------------------- | -------- | --------------------------------------------------------------------------------------------- |
-| `name`                   | `string`                      | yes      | max 200 characters                                                                            |
-| `folderId`               | `string \| null`              | no       | Folder the recordings are saved in.. pattern `^fld_`                                          |
-| `visibility`             | `"private" \| "public"`       | no       |                                                                                               |
-| `mode`                   | `"standard" \| "passthrough"` | no       |                                                                                               |
-| `reconnectWindowSeconds` | `integer`                     | no       | Seconds an encoder may be gone before the session ends. Default 60.. 0 to 1800                |
-| `recordingEnabled`       | `boolean`                     | no       |                                                                                               |
-| `externalId`             | `string \| null`              | no       | Your own ID for this stream, such as a record ID in your app. Not unique.. max 128 characters |
-| `passthrough`            | `string \| null`              | no       | Up to 1,000 characters of your own data, stored and returned untouched.. max 1000 characters  |
+| Field                    | Type                          | Required | Description                                                                                                                                                                                                          |
+| ------------------------ | ----------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                   | `string`                      | yes      | max 200 characters                                                                                                                                                                                                   |
+| `folderId`               | `string \| null`              | no       | Folder the recordings are saved in.. pattern `^fld_`                                                                                                                                                                 |
+| `visibility`             | `"private" \| "public"`       | no       |                                                                                                                                                                                                                      |
+| `mode`                   | `"standard" \| "passthrough"` | no       |                                                                                                                                                                                                                      |
+| `reconnectWindowSeconds` | `integer`                     | no       | Seconds an encoder may be gone before the session ends. Default 60.. 0 to 1800                                                                                                                                       |
+| `dvrWindowSeconds`       | `integer`                     | no       | Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.. min 0 |
+| `recordingEnabled`       | `boolean`                     | no       |                                                                                                                                                                                                                      |
+| `externalId`             | `string \| null`              | no       | Your own ID for this stream, such as a record ID in your app. Not unique.. max 128 characters                                                                                                                        |
+| `passthrough`            | `string \| null`              | no       | Up to 1,000 characters of your own data, stored and returned untouched.. max 1000 characters                                                                                                                         |
 
 ### Response 200
 
@@ -106,6 +108,7 @@ JSON.
 | `playbackId`              | `string`                                                            |                                                                                |
 | `playbackPolicy`          | `"public" \| "signed"`                                              |                                                                                |
 | `reconnectWindowSeconds`  | `number`                                                            |                                                                                |
+| `dvrWindowSeconds`        | `number`                                                            |                                                                                |
 | `recordingEnabled`        | `boolean`                                                           |                                                                                |
 | `externalId`              | `string \| null`                                                    |                                                                                |
 | `passthrough`             | `string \| null`                                                    |                                                                                |
@@ -137,6 +140,27 @@ curl -X POST "$VIDCASTX_URL/api/v1/live-streams" \
   -H "Authorization: Bearer $VIDCASTX_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"name":"Production"}'
+```
+
+## Get the live stream limits
+
+`GET` `/api/v1/live-streams/limits`
+
+This server's limits on live stream settings: the longest DVR window a stream may set.
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Response 200
+
+| Field           | Type      | Description                                                                                                    |
+| --------------- | --------- | -------------------------------------------------------------------------------------------------------------- |
+| `dvrMaxSeconds` | `integer` | The longest `dvrWindowSeconds` a stream may set on this server (`LIVE_DVR_MAX_SECONDS`); 0: DVR is off.. min 0 |
+
+### Example
+
+```bash
+curl "$VIDCASTX_URL/api/v1/live-streams/limits" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
 ```
 
 ## List a live stream's simulcast targets
@@ -410,6 +434,7 @@ The stream's settings and status. The stream key is never returned here.
 | `playbackId`             | `string`                                                            |                                                                                |
 | `playbackPolicy`         | `"public" \| "signed"`                                              |                                                                                |
 | `reconnectWindowSeconds` | `number`                                                            |                                                                                |
+| `dvrWindowSeconds`       | `number`                                                            |                                                                                |
 | `recordingEnabled`       | `boolean`                                                           |                                                                                |
 | `externalId`             | `string \| null`                                                    |                                                                                |
 | `passthrough`            | `string \| null`                                                    |                                                                                |
@@ -438,7 +463,7 @@ curl "$VIDCASTX_URL/api/v1/live-streams/ls_abc123" \
 
 `PATCH` `/api/v1/live-streams/{id}`
 
-Change the name, folder, visibility, mode, reconnect window, recording, `externalId` or `passthrough`. Mode and recording changes apply from the next session. Sends `live_stream.updated`.
+Change the name, folder, visibility, mode, reconnect window, DVR window, recording, `externalId` or `passthrough`. Mode, DVR and recording changes apply from the next session. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`. Sends `live_stream.updated`.
 
 **Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
 
@@ -452,16 +477,17 @@ Change the name, folder, visibility, mode, reconnect window, recording, `externa
 
 JSON.
 
-| Field                    | Type                          | Required | Description                                                                                   |
-| ------------------------ | ----------------------------- | -------- | --------------------------------------------------------------------------------------------- |
-| `name`                   | `string`                      | no       | max 200 characters                                                                            |
-| `folderId`               | `string \| null`              | no       | Folder the recordings are saved in.. pattern `^fld_`                                          |
-| `visibility`             | `"private" \| "public"`       | no       |                                                                                               |
-| `mode`                   | `"standard" \| "passthrough"` | no       |                                                                                               |
-| `reconnectWindowSeconds` | `integer`                     | no       | Seconds an encoder may be gone before the session ends. Default 60.. 0 to 1800                |
-| `recordingEnabled`       | `boolean`                     | no       |                                                                                               |
-| `externalId`             | `string \| null`              | no       | Your own ID for this stream, such as a record ID in your app. Not unique.. max 128 characters |
-| `passthrough`            | `string \| null`              | no       | Up to 1,000 characters of your own data, stored and returned untouched.. max 1000 characters  |
+| Field                    | Type                          | Required | Description                                                                                                                                                                                                          |
+| ------------------------ | ----------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                   | `string`                      | no       | max 200 characters                                                                                                                                                                                                   |
+| `folderId`               | `string \| null`              | no       | Folder the recordings are saved in.. pattern `^fld_`                                                                                                                                                                 |
+| `visibility`             | `"private" \| "public"`       | no       |                                                                                                                                                                                                                      |
+| `mode`                   | `"standard" \| "passthrough"` | no       |                                                                                                                                                                                                                      |
+| `reconnectWindowSeconds` | `integer`                     | no       | Seconds an encoder may be gone before the session ends. Default 60.. 0 to 1800                                                                                                                                       |
+| `dvrWindowSeconds`       | `integer`                     | no       | Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.. min 0 |
+| `recordingEnabled`       | `boolean`                     | no       |                                                                                                                                                                                                                      |
+| `externalId`             | `string \| null`              | no       | Your own ID for this stream, such as a record ID in your app. Not unique.. max 128 characters                                                                                                                        |
+| `passthrough`            | `string \| null`              | no       | Up to 1,000 characters of your own data, stored and returned untouched.. max 1000 characters                                                                                                                         |
 
 ### Response 200
 
@@ -476,6 +502,7 @@ JSON.
 | `playbackId`             | `string`                                                            |                                                                                |
 | `playbackPolicy`         | `"public" \| "signed"`                                              |                                                                                |
 | `reconnectWindowSeconds` | `number`                                                            |                                                                                |
+| `dvrWindowSeconds`       | `number`                                                            |                                                                                |
 | `recordingEnabled`       | `boolean`                                                           |                                                                                |
 | `externalId`             | `string \| null`                                                    |                                                                                |
 | `passthrough`            | `string \| null`                                                    |                                                                                |
@@ -651,6 +678,7 @@ Replaces the stream key and returns the new one, once. The old key stops working
 | `playbackId`              | `string`                                                            |                                                                                |
 | `playbackPolicy`          | `"public" \| "signed"`                                              |                                                                                |
 | `reconnectWindowSeconds`  | `number`                                                            |                                                                                |
+| `dvrWindowSeconds`        | `number`                                                            |                                                                                |
 | `recordingEnabled`        | `boolean`                                                           |                                                                                |
 | `externalId`              | `string \| null`                                                    |                                                                                |
 | `passthrough`             | `string \| null`                                                    |                                                                                |
@@ -709,6 +737,7 @@ The stream refuses encoders until it is enabled. A live session is ended (`live_
 | `playbackId`             | `string`                                                            |                                                                                |
 | `playbackPolicy`         | `"public" \| "signed"`                                              |                                                                                |
 | `reconnectWindowSeconds` | `number`                                                            |                                                                                |
+| `dvrWindowSeconds`       | `number`                                                            |                                                                                |
 | `recordingEnabled`       | `boolean`                                                           |                                                                                |
 | `externalId`             | `string \| null`                                                    |                                                                                |
 | `passthrough`            | `string \| null`                                                    |                                                                                |
@@ -762,6 +791,7 @@ A disabled stream becomes `idle` and accepts encoders again. Sends `live_stream.
 | `playbackId`             | `string`                                                            |                                                                                |
 | `playbackPolicy`         | `"public" \| "signed"`                                              |                                                                                |
 | `reconnectWindowSeconds` | `number`                                                            |                                                                                |
+| `dvrWindowSeconds`       | `number`                                                            |                                                                                |
 | `recordingEnabled`       | `boolean`                                                           |                                                                                |
 | `externalId`             | `string \| null`                                                    |                                                                                |
 | `passthrough`            | `string \| null`                                                    |                                                                                |
@@ -815,6 +845,7 @@ Ends the live session now, without waiting for the encoder or the reconnect wind
 | `playbackId`             | `string`                                                            |                                                                                |
 | `playbackPolicy`         | `"public" \| "signed"`                                              |                                                                                |
 | `reconnectWindowSeconds` | `number`                                                            |                                                                                |
+| `dvrWindowSeconds`       | `number`                                                            |                                                                                |
 | `recordingEnabled`       | `boolean`                                                           |                                                                                |
 | `externalId`             | `string \| null`                                                    |                                                                                |
 | `passthrough`            | `string \| null`                                                    |                                                                                |

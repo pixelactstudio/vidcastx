@@ -26,6 +26,7 @@ export function presentLiveStream(stream: LiveStream) {
     // Where encoders connect (no key in it): OBS's "Server", and the RTMPS and SRT addresses.
     ingest: ingestEndpoints(liveSettings.ingest),
     reconnectWindowSeconds: stream.reconnectWindowSeconds,
+    dvrWindowSeconds: stream.dvrWindowSeconds,
     recordingEnabled: stream.recordingEnabled,
     externalId: stream.externalId,
     passthrough: stream.passthrough,
