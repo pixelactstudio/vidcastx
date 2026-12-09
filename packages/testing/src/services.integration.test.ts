@@ -3,6 +3,7 @@ import { HeadBucketCommand } from "@aws-sdk/client-s3";
 import { Redis } from "ioredis";
 import { Pool } from "pg";
 import { afterAll, describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import { truncateAllTables } from "./database";
 import { FakeAiProviders } from "./fake-ai";
@@ -108,6 +109,36 @@ describe("FakeAiProviders", () => {
 
       expect(response.status).toBe(200);
       expect(providers.requestsTo("/v1/embeddings")).toHaveLength(1);
+    } finally {
+      await providers.stop();
+    }
+  });
+
+  it("translates captions over both LLM APIs, scripted replies first", async () => {
+    const providers = new FakeAiProviders();
+    await providers.start();
+    try {
+      const prompt = JSON.stringify({ source_language: "en", target_language: "fr", cues: [{ id: 1, text: "Hi" }] });
+      const post = async (path: string) => {
+        const response = await fetch(`${providers.baseUrl}${path}`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ messages: [{ role: "user", content: prompt }] }),
+        });
+        return z.record(z.string(), z.unknown()).parse(await response.json());
+      };
+      providers.translationReplies.push(() => ({ cues: [] }));
+
+      const claude = JSON.stringify(await post("/v1/messages"));
+      const openAi = JSON.stringify(await post("/v1/chat/completions"));
+
+      expect(claude).toContain(JSON.stringify(JSON.stringify({ cues: [] })));
+      expect(openAi).toContain(JSON.stringify(JSON.stringify({ cues: [{ id: 1, text: "[fr] Hi" }] })));
+      expect(providers.translationRequests().map((r) => r.targetLanguage)).toEqual(["fr", "fr"]);
+
+      providers.reset();
+      expect(providers.translationReplies).toEqual([]);
+      expect(providers.requests).toEqual([]);
     } finally {
       await providers.stop();
     }

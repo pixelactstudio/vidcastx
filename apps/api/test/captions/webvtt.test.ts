@@ -1,4 +1,11 @@
-import { byteLength, checkWebVtt, isLanguageTag, languageLabel } from "@server/captions/webvtt";
+import {
+  buildWebVttFromCues,
+  byteLength,
+  checkWebVtt,
+  isLanguageTag,
+  languageLabel,
+  parseWebVttCues,
+} from "@server/captions/webvtt";
 import { describe, expect, it } from "vitest";
 
 const VALID = `WEBVTT
@@ -80,5 +87,59 @@ describe("byteLength", () => {
   it("counts UTF-8 bytes, not characters", () => {
     expect(byteLength("abc")).toBe(3);
     expect(byteLength("é")).toBe(2);
+  });
+});
+
+describe("parseWebVttCues", () => {
+  it("keeps each timing line verbatim, cue settings included, and the text without identifiers", () => {
+    expect(parseWebVttCues(VALID)).toEqual([
+      { timing: "00:00:00.000 --> 00:00:02.500", text: "Hello there." },
+      { timing: "00:02.500 --> 00:05.000 align:start line:0", text: "General Kenobi!" },
+    ]);
+  });
+
+  it("skips the header, NOTE and STYLE blocks and cues without text, and keeps multi-line text", () => {
+    const vtt = [
+      "WEBVTT - Studio tour",
+      "",
+      "NOTE written by hand",
+      "",
+      "STYLE",
+      "::cue { color: yellow }",
+      "",
+      "00:00.000 --> 00:01.000",
+      "<i>First line</i>",
+      "second line",
+      "",
+      "00:01.000 --> 00:02.000",
+      "   ",
+      "00:02.000 --> 00:03.000",
+      "",
+      "",
+    ].join("\n");
+
+    expect(parseWebVttCues(vtt)).toEqual([
+      { timing: "00:00.000 --> 00:01.000", text: "<i>First line</i>\nsecond line" },
+    ]);
+  });
+});
+
+describe("buildWebVttFromCues", () => {
+  it("numbers the cues and keeps their timing lines", () => {
+    expect(
+      buildWebVttFromCues([
+        { timing: "00:00:00.000 --> 00:00:02.500", text: "Hola." },
+        { timing: "00:02.500 --> 00:05.000 align:start", text: "¡General Kenobi!" },
+      ]),
+    ).toBe(
+      "WEBVTT\n\n1\n00:00:00.000 --> 00:00:02.500\nHola.\n\n2\n00:02.500 --> 00:05.000 align:start\n¡General Kenobi!\n",
+    );
+  });
+
+  it("keeps a model's text from ending a cue early or reading as a timing line", () => {
+    const vtt = buildWebVttFromCues([{ timing: "00:00.000 --> 00:01.000", text: "a\n\n b --> c " }]);
+
+    expect(vtt).toBe("WEBVTT\n\n1\n00:00.000 --> 00:01.000\na\nb -> c\n");
+    expect(checkWebVtt(vtt)).toEqual({ ok: true, vtt, cueCount: 1 });
   });
 });
