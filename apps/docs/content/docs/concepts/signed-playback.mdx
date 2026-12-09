@@ -88,6 +88,6 @@ Because tokens are verified with a shared secret, anyone holding `PLAYBACK_SIGNI
 
 ## Choosing a lifetime
 
-The token is checked every time a playlist is requested: the page or embed load, the master playlist and each rendition playlist. The segments themselves are fetched through presigned URLs that stay valid for two hours, independent of the token. So the token must still be valid when the player starts and when it loads each playlist, such as after a quality switch or a seek into a part it has not loaded.
+The token is checked every time a playlist is requested: the page or embed load, the master playlist and each rendition playlist. By default the segments themselves are fetched through presigned URLs that stay valid for two hours, independent of the token. Behind a CDN that checks tokens (`PLAYBACK_CDN_EDGE_AUTH`), segment URLs carry the token instead and stop working when it expires; see [Serving video through a CDN](/docs/configuration/cdn#signed-videos). So the token must still be valid when the player starts and when it loads each playlist, such as after a quality switch or a seek into a part it has not loaded.
 
 Tokens are not single-use: anyone who obtains one can use it until it expires. Keep the lifetime short, and mint tokens only from a page or endpoint behind your own access check. A fresh token on every page load, valid for an hour or so, suits most cases.

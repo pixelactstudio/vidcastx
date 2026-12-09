@@ -76,14 +76,15 @@ describe("health endpoint", () => {
   });
 });
 
-describe("extra routes", () => {
-  const files: ExtraRoutes = (req, res) => {
-    if (req.url !== "/live/ls_1/index.m3u8") return Promise.resolve(false);
-    res.writeHead(200, { "content-type": "application/vnd.apple.mpegurl" });
-    res.end("#EXTM3U\n");
-    return Promise.resolve(true);
-  };
+/** Serves one playlist, like the live worker's file routes. */
+const files: ExtraRoutes = (req, res) => {
+  if (req.url !== "/live/ls_1/index.m3u8") return Promise.resolve(false);
+  res.writeHead(200, { "content-type": "application/vnd.apple.mpegurl" });
+  res.end("#EXTM3U\n");
+  return Promise.resolve(true);
+};
 
+describe("extra routes", () => {
   it("serves what the extra routes answer, next to /health", async () => {
     const base = await listen({ isRunning: () => true }, files);
 

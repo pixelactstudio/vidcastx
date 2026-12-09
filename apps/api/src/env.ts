@@ -26,6 +26,17 @@ export const env = createEnv({
       .optional(),
     // HMAC secret for signed-playback JWTs (`?token=` on /v1/playback).
     PLAYBACK_SIGNING_SECRET: z.string().min(32),
+    // How players get video segments. `presigned` (default): short-lived storage URLs, nothing to set up.
+    // `cdn`: stable URLs on PLAYBACK_CDN_URL, a CDN whose origin is this API (see the CDN docs page).
+    PLAYBACK_DELIVERY: z.enum(["presigned", "cdn"]).default("presigned"),
+    // The CDN's address (scheme and host only); it forwards /api/v1/playback/* to API_PUBLIC_URL unchanged.
+    PLAYBACK_CDN_URL: z.url().optional(),
+    // How the CDN checks access to signed videos' segments. `none` (default): signed videos keep presigned
+    // segments and are never cached. `token`: the edge verifies the playback token (Cloudflare Worker,
+    // nginx auth_request). `bunny`: Bunny token authentication with PLAYBACK_CDN_BUNNY_TOKEN_KEY.
+    PLAYBACK_CDN_EDGE_AUTH: z.enum(["none", "token", "bunny"]).default("none"),
+    // The pull zone's token authentication key (Bunny: Security → Token authentication).
+    PLAYBACK_CDN_BUNNY_TOKEN_KEY: z.string().min(16).optional(),
     // Set to true only behind a reverse proxy you control: the rate limiter then
     // trusts the proxy's X-Forwarded-For instead of the socket address.
     TRUST_PROXY: z.stringbool().default(false),
