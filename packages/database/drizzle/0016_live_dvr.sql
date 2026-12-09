@@ -1,1 +1,0 @@
-ALTER TABLE "live_stream" ADD COLUMN "dvr_window_seconds" integer DEFAULT 0 NOT NULL;

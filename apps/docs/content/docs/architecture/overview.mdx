@@ -102,15 +102,15 @@ IDs are nanoids with a type prefix (`vid_`, `ast_`, `fld_`, `key_`, `wh_`, `whd_
 
 One bucket, `S3_BUCKET_NAME`, namespaced by organization:
 
-| Key                                         | Written by     | Contents                                                        |
-| ------------------------------------------- | -------------- | --------------------------------------------------------------- |
-| `raw/{orgId}/{videoId}.{ext}`               | The browser    | The original upload (multipart)                                 |
-| `processed/{orgId}/{videoId}/*`             | The transcoder | `master.m3u8`, a playlist per rendition, and the `.ts` segments |
-| `thumbnails/{orgId}/{videoId}.jpg`          | The transcoder | The poster                                                      |
-| `previews/{orgId}/{videoId}.webm`           | The transcoder | The six-second hover preview                                    |
-| `audio/{orgId}/{videoId}.mp3`               | The transcoder | The 16 kHz mono speech track, input to transcription            |
-| `storyboards/{orgId}/{videoId}/*`           | The transcoder | `storyboard.vtt` and the JPEG sprite sheets it points at        |
-| `captions/{orgId}/{videoId}/{language}.vtt` | The API        | WebVTT captions from the AI pipeline                            |
+| Key                                                  | Written by     | Contents                                                                    |
+| ---------------------------------------------------- | -------------- | --------------------------------------------------------------------------- |
+| `raw/{orgId}/{videoId}.{ext}`                        | The browser    | The original upload (multipart)                                             |
+| `processed/{orgId}/{videoId}/*`                      | The transcoder | `master.m3u8`, a playlist per rendition, and the `.ts` segments             |
+| `thumbnails/{orgId}/{videoId}.jpg`                   | The transcoder | The poster                                                                  |
+| `previews/{orgId}/{videoId}.webm`                    | The transcoder | The six-second hover preview                                                |
+| `audio/{orgId}/{videoId}.mp3`                        | The transcoder | The 16 kHz mono speech track, input to transcription                        |
+| `storyboards/{orgId}/{videoId}/*`                    | The transcoder | `storyboard.vtt` and the JPEG sprite sheets it points at                    |
+| `captions/{orgId}/{videoId}/{language}.{source}.vtt` | The API        | One WebVTT file per caption track (`generated`, `translated` or `uploaded`) |
 
 The bucket has no public access. Reads go through presigned URLs, and the API signs them for `S3_PUBLIC_ENDPOINT` when that differs from its internal endpoint ([why](/docs/self-hosting#public-addresses-and-s3_public_endpoint)).
 

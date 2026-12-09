@@ -1,5 +1,5 @@
 {
-  "id": "c6248f3b-3eb4-47d9-baf9-4eb6dcc6d467",
+  "id": "d198f0c5-2fe1-4a59-b897-fb03830418a0",
   "prevId": "62ccabf0-5505-4c3f-89e1-03754c8995ba",
   "version": "7",
   "dialect": "postgresql",
@@ -1135,6 +1135,109 @@
           "columns": ["playback_id"]
         }
       },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.caption_track": {
+      "name": "caption_track",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "video_id": {
+          "name": "video_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "language": {
+          "name": "language",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "caption_source",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "storage_key": {
+          "name": "storage_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "byte_size": {
+          "name": "byte_size",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "caption_track_videoId_language_uidx": {
+          "name": "caption_track_videoId_language_uidx",
+          "columns": [
+            {
+              "expression": "video_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "language",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "caption_track_video_id_video_id_fk": {
+          "name": "caption_track_video_id_video_id_fk",
+          "tableFrom": "caption_track",
+          "tableTo": "video",
+          "columnsFrom": ["video_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -2781,13 +2884,6 @@
           "notNull": true,
           "default": 60
         },
-        "dvr_window_seconds": {
-          "name": "dvr_window_seconds",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
         "recording_enabled": {
           "name": "recording_enabled",
           "type": "boolean",
@@ -2969,6 +3065,11 @@
       "name": "visibility",
       "schema": "public",
       "values": ["public", "private"]
+    },
+    "public.caption_source": {
+      "name": "caption_source",
+      "schema": "public",
+      "values": ["generated", "translated", "uploaded"]
     },
     "public.ai_job_status": {
       "name": "ai_job_status",
