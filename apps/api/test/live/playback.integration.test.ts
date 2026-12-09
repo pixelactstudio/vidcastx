@@ -56,7 +56,7 @@ ${sessionId}_720p_00008.ts
 `;
 }
 
-const SEGMENT_BYTES = Buffer.from([0x47, 0x40, 0x00, 0x10, 0x00, 0x00, 0xb0, 0x0d]);
+const SEGMENT_BYTES = Buffer.from([0x47, 0x40, 0x00, 0x10, 0x00, 0x00, 0xB0, 0x0D]);
 
 const MetadataKeys = [
   "playbackId",
@@ -482,19 +482,19 @@ describe("signed live streams", () => {
   });
 });
 
-describe("the recording token", () => {
-  /** End the stream's session and link it to a ready recording of the given visibility, as L7 does. */
-  async function endWithRecording(
-    stream: { id: string; orgId: string; playbackId: string },
-    visibility: "public" | "private",
-  ) {
-    const ended = await endSession(stream.id);
-    const recording = await insertVideo(stream.orgId, { status: "ready", visibility });
-    await db.update(liveSessions).set({ recordingVideoId: recording.id }).where(eq(liveSessions.id, ended.id));
-    await invalidatePlayable(stream.playbackId);
-    return recording;
-  }
+/** End the stream's session and link it to a ready recording of the given visibility, as L7 does. */
+async function endWithRecording(
+  stream: { id: string; orgId: string; playbackId: string },
+  visibility: "public" | "private",
+) {
+  const ended = await endSession(stream.id);
+  const recording = await insertVideo(stream.orgId, { status: "ready", visibility });
+  await db.update(liveSessions).set({ recordingVideoId: recording.id }).where(eq(liveSessions.id, ended.id));
+  await invalidatePlayable(stream.playbackId);
+  return recording;
+}
 
+describe("the recording token", () => {
   it("mints a token for a signed recording, for a holder of the stream's token, expiring no later", async () => {
     const { stream, playbackId } = await activeStream("private");
     const recording = await endWithRecording(stream, "private");
@@ -507,7 +507,7 @@ describe("the recording token", () => {
     const body = await json(res);
     expect(body.recordingPlaybackId).toBe(recording.playbackId);
     const recordingToken = body.recordingToken;
-    if (typeof recordingToken !== "string") throw new Error("expected a recording token");
+    if (typeof recordingToken !== "string") throw new TypeError("expected a recording token");
 
     const expiresAt = await playbackTokenExpiry(recordingToken, recording.playbackId);
     expect(expiresAt).not.toBeNull();

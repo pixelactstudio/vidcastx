@@ -562,6 +562,7 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
   .get(
     "/:playbackId/segments/:access/:version/:file",
     async function getSegment({ params, query, request }) {
+      // oxlint-disable-next-line unicorn/no-array-callback-reference -- PlaybackService.find is a lookup, not Array#find
       const target = await PlaybackService.find(params.playbackId);
       if (target?.kind === "live") return serveLiveSegment(target, params, query, request.method);
 

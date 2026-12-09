@@ -181,7 +181,7 @@ describe("low-latency master playlist", () => {
 
   it("carries a signed stream's token on every playlist, never cached", async () => {
     const { playbackId } = await activeStream({ visibility: "private" });
-    const token = await signPlaybackToken(playbackId, 600);
+    const { token } = await signPlaybackToken(playbackId, 600);
     const query = `?token=${encodeURIComponent(token)}`;
 
     const res = await get(`${playbackId}/master.m3u8${query}`);
@@ -266,7 +266,7 @@ describe("low-latency media playlists", () => {
 
   it("carries a signed stream's token on every file, never cached", async () => {
     const { playbackId, sessionId } = await activeStream({ visibility: "private" });
-    const token = await signPlaybackToken(playbackId, 600);
+    const { token } = await signPlaybackToken(playbackId, 600);
     const query = `?token=${encodeURIComponent(token)}`;
 
     const res = await get(`${playbackId}/ll/720p/video1_stream.m3u8${query}&_HLS_msn=12&_HLS_part=1`);

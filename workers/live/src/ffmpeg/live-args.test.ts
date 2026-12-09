@@ -191,23 +191,24 @@ describe("redactSecret", () => {
   });
 });
 
+const publish = (rendition: string) => `rtsp://live-worker:s3cret@mediamtx:8554/live/ls_1/${rendition}`;
+
+/** The arguments of each output: from after the previous output URL up to its own. */
+function outputs(args: string[]): string[][] {
+  const groups: string[][] = [];
+  let current: string[] = [];
+  for (const arg of args.slice(args.indexOf("-i") + 2)) {
+    current.push(arg);
+    if (arg.startsWith("rtsp://")) {
+      groups.push(current);
+      current = [];
+    }
+  }
+  return groups;
+}
+
 describe("buildLowLatencyLiveArgs", () => {
   const variants = liveVariants({ height: 720, fps: 30, hasAudio: true });
-  const publish = (rendition: string) => `rtsp://live-worker:s3cret@mediamtx:8554/live/ls_1/${rendition}`;
-
-  /** The arguments of each output: from after the previous output URL up to its own. */
-  function outputs(args: string[]): string[][] {
-    const groups: string[][] = [];
-    let current: string[] = [];
-    for (const arg of args.slice(args.indexOf("-i") + 2)) {
-      current.push(arg);
-      if (arg.startsWith("rtsp://")) {
-        groups.push(current);
-        current = [];
-      }
-    }
-    return groups;
-  }
 
   it("publishes every rendition back into MediaMTX over RTSP on TCP, one output each", () => {
     const args = buildLowLatencyLiveArgs(OPTIONS, variants, true, publish);

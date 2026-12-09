@@ -66,7 +66,7 @@ async function fetchFromMediaMtx(
   const secret = liveSettings.readSecret;
   if (secret === undefined) return { kind: "unavailable" };
   const query = options.query && options.query.size > 0 ? `?${options.query.toString()}` : "";
-  const encodedPath = path.split("/").map(encodeURIComponent).join("/");
+  const encodedPath = path.split("/").map((segment) => encodeURIComponent(segment)).join("/");
   const url = `${baseUrl}/${encodedPath}/${encodeURIComponent(file)}${query}`;
 
   let response: Response;

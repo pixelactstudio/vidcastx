@@ -113,7 +113,7 @@ export function mediaPlaylistsOf(master: string, masterUrl: string): { variants:
   const lines = master.split("\n").map((line) => line.trim());
   const variants: { uri: string; bandwidth: number }[] = [];
   const renditions: string[] = [];
-  lines.forEach((line, index) => {
+  for (const [index, line] of lines.entries()) {
     if (line.startsWith("#EXT-X-STREAM-INF:")) {
       const uri = lines[index + 1];
       if (uri)
@@ -122,7 +122,7 @@ export function mediaPlaylistsOf(master: string, masterUrl: string): { variants:
       const uri = attribute(line, "URI");
       if (uri !== null) renditions.push(new URL(uri, masterUrl).toString());
     }
-  });
+  }
   return {
     variants: variants.toSorted((a, b) => b.bandwidth - a.bandwidth).map((variant) => variant.uri),
     renditions,
