@@ -12,6 +12,7 @@ import type { LiveApi } from "./api";
 import type { LiveSource } from "./ffmpeg/live-args";
 import type { SpawnFfmpeg } from "./ffmpeg/process";
 import type { LiveFiles } from "./live-files";
+import type { ArchivedPath } from "./low-latency-archive";
 import type { MediaMtxHls } from "./readiness";
 import type { RestartPolicy } from "./restart-policy";
 import type { EndAnnouncements } from "./session-end";
@@ -29,9 +30,8 @@ import {
   RTSP_INPUT_OPTIONS,
 } from "./ffmpeg/live-args";
 import { startFfmpeg } from "./ffmpeg/process";
-import { claimStream, OWNER_REFRESH_MS, OWNER_TTL_SECONDS, releaseStream } from "./ownership";
-import type { ArchivedPath } from "./low-latency-archive";
 import { LowLatencyArchive } from "./low-latency-archive";
+import { claimStream, OWNER_REFRESH_MS, OWNER_TTL_SECONDS, releaseStream } from "./ownership";
 import { mediaMtxIsPlayable, outputIsPlayable } from "./readiness";
 import { DEFAULT_RESTART_POLICY, failuresAfterRun, restartDelayMs } from "./restart-policy";
 import { pruneSegments } from "./segment-pruner";
@@ -184,7 +184,10 @@ class LiveSession {
       // Low latency (option A): the ladder goes back into MediaMTX, which packages LL-HLS; the
       // master playlist on disk only tells the API which renditions there are.
       await writeFile(path.join(this.directory, MASTER_PLAYLIST), lowLatencyMaster(variants, source.hasAudio));
-      const archived = renditions.map((rendition) => ({ rendition, mtxPath: `live/${this.data.streamId}/${rendition}` }));
+      const archived = renditions.map((rendition) => ({
+        rendition,
+        mtxPath: `live/${this.data.streamId}/${rendition}`,
+      }));
       const paths = archived.map((entry) => entry.mtxPath);
       this.output = {
         args: buildLowLatencyLiveArgs(options, variants, source.hasAudio, (name) =>

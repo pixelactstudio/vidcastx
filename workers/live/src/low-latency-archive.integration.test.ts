@@ -32,7 +32,11 @@ class FakeMediaMtx {
   readonly requests: { url: string; authorization: string | null }[] = [];
 
   media(): string {
-    const lines = ["#EXTM3U", `#EXT-X-MEDIA-SEQUENCE:${String(this.first)}`, `#EXT-X-MAP:URI="${this.prefix}_video1_init.mp4"`];
+    const lines = [
+      "#EXTM3U",
+      `#EXT-X-MEDIA-SEQUENCE:${String(this.first)}`,
+      `#EXT-X-MAP:URI="${this.prefix}_video1_init.mp4"`,
+    ];
     for (let msn = this.first; msn <= this.last; msn++) {
       lines.push(
         `#EXT-X-PROGRAM-DATE-TIME:${new Date(Date.UTC(2026, 11, 9, 10, 0, msn)).toISOString()}`,
@@ -60,7 +64,9 @@ class FakeMediaMtx {
     const headers = new Headers(init?.headers);
     this.requests.push({ url, authorization: headers.get("authorization") });
     const prefix = `${HLS.url}/${MTX_PATH}/`;
-    return Promise.resolve(url.startsWith(prefix) ? this.answer(url.slice(prefix.length)) : new Response(null, { status: 404 }));
+    return Promise.resolve(
+      url.startsWith(prefix) ? this.answer(url.slice(prefix.length)) : new Response(null, { status: 404 }),
+    );
   };
 
   /** MediaMTX completed segments up to `last`, keeping 7. */

@@ -135,7 +135,11 @@ const EDGE = [
 function index(init = "0a1b_video1_init.mp4", first = 16, last = 21): string {
   const lines = ["#EXTM3U", `#EXT-X-MEDIA-SEQUENCE:${String(first)}`, `#EXT-X-MAP:URI="${init}"`];
   for (let msn = first; msn <= last; msn++) {
-    lines.push(`#EXT-X-PROGRAM-DATE-TIME:2026-12-09T10:00:${String(msn)}.000Z`, "#EXTINF:1.00000,", `0a1b_video1_seg${String(msn)}.mp4`);
+    lines.push(
+      `#EXT-X-PROGRAM-DATE-TIME:2026-12-09T10:00:${String(msn)}.000Z`,
+      "#EXTINF:1.00000,",
+      `0a1b_video1_seg${String(msn)}.mp4`,
+    );
   }
   return `${lines.join("\n")}\n`;
 }
@@ -171,15 +175,16 @@ describe("spliceArchive", () => {
   });
 
   it("does not splice into a delta update", () => {
-    const delta = EDGE.replace("#EXT-X-PROGRAM-DATE-TIME:2026-12-09T10:00:20.000Z\n", "#EXT-X-SKIP:SKIPPED-SEGMENTS=1\n");
+    const delta = EDGE.replace(
+      "#EXT-X-PROGRAM-DATE-TIME:2026-12-09T10:00:20.000Z\n",
+      "#EXT-X-SKIP:SKIPPED-SEGMENTS=1\n",
+    );
     expect(spliceArchive(delta, index(), 30)).toBe(delta);
   });
 });
 
 describe("withoutDeltaUpdates", () => {
   it("drops CAN-SKIP-UNTIL and keeps the rest of the server control", () => {
-    expect(withoutDeltaUpdates(EDGE)).toContain(
-      "#EXT-X-SERVER-CONTROL:CAN-BLOCK-RELOAD=YES,PART-HOLD-BACK=0.50000\n",
-    );
+    expect(withoutDeltaUpdates(EDGE)).toContain("#EXT-X-SERVER-CONTROL:CAN-BLOCK-RELOAD=YES,PART-HOLD-BACK=0.50000\n");
   });
 });

@@ -235,7 +235,10 @@ class PlaylistArchive {
       // A gap: MediaMTX dropped segments this archive never saw. The window restarts after it.
       if (last !== undefined && segment.msn !== last.msn + 1 && !(await this.#reset(playlist.init))) return;
       if (!(await this.#download(segment.uri))) break;
-      this.#kept.push({ ...segment, programDateTime: segment.programDateTime ?? programDateTimeAfter(this.#kept.at(-1)) });
+      this.#kept.push({
+        ...segment,
+        programDateTime: segment.programDateTime ?? programDateTimeAfter(this.#kept.at(-1)),
+      });
     }
     await this.#trim();
   }

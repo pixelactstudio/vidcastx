@@ -410,7 +410,9 @@ export const LivePlayback = {
     const result = fromOrigin(await readLowLatencyPlaylist(path, request.file, query), "Rendition not found");
     if (!result.ok) return result;
     const playlist =
-      live.dvrWindowSeconds > 0 ? await withDvrWindow(live, request.rendition, request.file, result.value) : result.value;
+      live.dvrWindowSeconds > 0
+        ? await withDvrWindow(live, request.rendition, request.file, result.value)
+        : result.value;
     const body = rewriteLowLatencyMedia(playlist, request.rendition, (name) => sessionFileUrl(live, name, grant));
     return { ok: true, value: { body, blocking: query.has("_HLS_msn") } };
   },

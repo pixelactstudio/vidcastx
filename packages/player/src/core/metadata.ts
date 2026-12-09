@@ -143,7 +143,13 @@ function readLive(
   body: JsonObject,
 ): Pick<
   PlaybackMetadata,
-  "live" | "liveStatus" | "liveLatency" | "dvrWindowSeconds" | "lastSessionEndedAt" | "recordingPlaybackId" | "recordingToken"
+  | "live"
+  | "liveStatus"
+  | "liveLatency"
+  | "dvrWindowSeconds"
+  | "lastSessionEndedAt"
+  | "recordingPlaybackId"
+  | "recordingToken"
 > {
   if (body.live !== true) {
     return {
