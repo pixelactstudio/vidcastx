@@ -128,7 +128,12 @@ class LiveSession {
     } else {
       const source = await (this.deps.probe ?? defaultProbe)(options.inputUrl);
       const variants = liveVariants(source);
-      console.log(`${this.tag} ${String(source.height)}p input, renditions ${variants.map((v) => v.name).join(", ")}`);
+      console.log(
+        "%s %sp input, renditions %s",
+        this.tag,
+        String(source.height),
+        variants.map((v) => v.name).join(", "),
+      );
       this.output = {
         args: buildStandardLiveArgs(options, variants, source.hasAudio),
         renditions: variants.map((variant) => variant.name),
@@ -144,15 +149,15 @@ class LiveSession {
     if (!this.playable) return;
     const result = await this.deps.api.markActive(this.data.sessionId);
     this.activeReported = true;
-    if (result === "conflict") console.warn(`${this.tag} the API would not mark the stream active; it has moved on`);
-    else console.log(`${this.tag} active`);
+    if (result === "conflict") console.warn("%s the API would not mark the stream active; it has moved on", this.tag);
+    else console.log("%s active", this.tag);
   }
 
   /** Delete the segments that left the window and that FFmpeg did not (nothing before FFmpeg's first run). */
   async prune(): Promise<void> {
     if (!this.output) return;
     const deleted = await pruneSegments(this.directory, this.data.sessionId, this.output.renditions);
-    if (deleted > 0) console.log(`${this.tag} removed ${String(deleted)} segments behind the window`);
+    if (deleted > 0) console.log("%s removed %d segments behind the window", this.tag, deleted);
   }
 
   /** Run FFmpeg once, until it exits. */
@@ -161,7 +166,7 @@ class LiveSession {
     try {
       output = await this.prepareOutput();
     } catch (error) {
-      console.error(`${this.tag} could not read the input`, error);
+      console.error("%s could not read the input", this.tag, error);
       return { ranMs: 0, reason: `Could not read the input: ${this.redact(errorMessage(error))}` };
     }
     const ffmpeg = startFfmpeg(output.args, { spawn: this.deps.spawn, redact: this.redact });
@@ -203,7 +208,7 @@ async function supervise(session: LiveSession): Promise<LiveJobResult> {
     if (await session.end.hasEnded(session.playable)) return { outcome: "ended", restarts };
 
     failures = failuresAfterRun(failures, run.ranMs, policy);
-    console.warn(`${session.tag} ${run.reason} (failure ${String(failures)} of ${String(policy.maxFailures)})`);
+    console.warn("%s %s (failure %s of %s)", session.tag, run.reason, String(failures), String(policy.maxFailures));
     if (failures >= policy.maxFailures) {
       return { outcome: "errored", restarts, reason: `${String(failures)} failures in a row; last: ${run.reason}` };
     }
@@ -223,7 +228,7 @@ function watchReadiness(session: LiveSession): () => void {
     session
       .checkReadiness()
       .catch((error: unknown) => {
-        console.error(`${session.tag} could not report the stream active; retrying`, error);
+        console.error("%s could not report the stream active; retrying", session.tag, error);
       })
       .finally(() => {
         checking = false;
@@ -243,7 +248,7 @@ function watchDisk(session: LiveSession): () => void {
     session
       .prune()
       .catch((error: unknown) => {
-        console.error(`${session.tag} could not remove old segments; retrying`, error);
+        console.error("%s could not remove old segments; retrying", session.tag, error);
       })
       .finally(() => {
         pruning = false;
@@ -266,7 +271,7 @@ function scheduleCleanup(session: LiveSession): void {
         }
         await rm(directory, { recursive: true, force: true });
       } catch (error) {
-        console.error(`${session.tag} could not clean up after the session`, error);
+        console.error("%s could not clean up after the session", session.tag, error);
       }
     })();
   }, deps.lingerMs ?? DEFAULT_LINGER_MS);
@@ -294,16 +299,15 @@ export async function runLiveSession(data: LiveJobData, deps: LiveWorkerDeps): P
   );
   const stopReadiness = watchReadiness(session);
   const stopPruning = watchDisk(session);
-  const dvr = data.dvrWindowSeconds ? `, DVR ${String(data.dvrWindowSeconds)} s` : "";
-  console.log(`${session.tag} started (${data.mode}${dvr})`);
+  console.log("%s started (%s, DVR window %d s)", session.tag, data.mode, data.dvrWindowSeconds ?? 0);
 
   try {
     const result = await supervise(session);
     if (result.outcome === "errored") {
-      console.error(`${session.tag} giving up: ${result.reason}`);
+      console.error("%s giving up: %s", session.tag, result.reason);
       await deps.api.markErrored(data.sessionId, result.reason);
     } else {
-      console.log(`${session.tag} ended after ${String(result.restarts)} restarts`);
+      console.log("%s ended after %s restarts", session.tag, String(result.restarts));
     }
     return result;
   } finally {
