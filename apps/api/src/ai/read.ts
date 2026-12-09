@@ -1,10 +1,10 @@
+import { listCaptionTracks } from "@server/captions/store";
 import { objectStorage } from "@server/lib/object-storage";
 
 import { and, asc, eq, isNull } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { aiJobs } from "@vidcastx/database/schema/ai-schema";
 import { videoChapters, videoSummaries } from "@vidcastx/database/schema/transcript-schema";
-import { assets } from "@vidcastx/database/schema/video-schema";
 
 import { aiCapabilities, aiConfig } from "./config";
 import { AI_STAGES, isAiStage } from "./stages";
@@ -29,10 +29,10 @@ async function stagesOf(videoId: string) {
 /**
  * Everything the AI pipeline produced for a video, for the studio: run
  * status per stage, transcript language, summary, chapters and a presigned
- * captions URL. Error logs and storage keys stay internal.
+ * URL per caption track. Error logs and storage keys stay internal.
  */
 export async function videoInsights(videoId: string) {
-  const [stages, transcript, chapterRows, [summary], [captionsAsset]] = await Promise.all([
+  const [stages, transcript, chapterRows, [summary], captionTracks] = await Promise.all([
     stagesOf(videoId),
     findTranscript(videoId),
     db
@@ -50,11 +50,7 @@ export async function videoInsights(videoId: string) {
       .from(videoSummaries)
       .where(eq(videoSummaries.videoId, videoId))
       .limit(1),
-    db
-      .select({ storageKey: assets.storageKey, language: assets.language, label: assets.label })
-      .from(assets)
-      .where(and(eq(assets.videoId, videoId), eq(assets.type, "captions")))
-      .limit(1),
+    listCaptionTracks(videoId),
   ]);
 
   return {
@@ -73,15 +69,13 @@ export async function videoInsights(videoId: string) {
         }
       : null,
     chapters: chapterRows,
-    captions: captionsAsset
-      ? [
-          {
-            language: captionsAsset.language ?? "en",
-            label: captionsAsset.label ?? "Captions",
-            url: await objectStorage().signedGetUrl(captionsAsset.storageKey),
-          },
-        ]
-      : [],
+    captions: await Promise.all(
+      captionTracks.map(async (track) => ({
+        language: track.language,
+        label: track.label,
+        url: await objectStorage().signedGetUrl(track.storageKey),
+      })),
+    ),
   };
 }
 
