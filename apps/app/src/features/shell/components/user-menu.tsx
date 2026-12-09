@@ -19,7 +19,7 @@ import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@vidcastx/ui/co
 
 import type { ThemeMode } from "#app/lib/use-theme";
 import { signOut } from "#app/features/auth";
-import { initialsOf } from "#app/features/shell/utils/initials";
+import { initialsOf } from "#app/lib/initials";
 import { useTheme } from "#app/lib/use-theme";
 
 interface UserMenuProps {
