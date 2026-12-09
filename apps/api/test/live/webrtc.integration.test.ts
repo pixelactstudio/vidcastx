@@ -324,6 +324,7 @@ function useTwoServers(eu2WebrtcUrl: string | null = secondMediaMtx.baseUrl): vo
     srt: "srt://eu-2.live.example.com:8890",
     apiUrl: "http://mediamtx-eu-2:9997",
     rtsp: { host: "mediamtx-eu-2", port: 8554 },
+    hls: { url: "http://mediamtx-eu-2:8888", port: 8888 },
     webrtcUrl: eu2WebrtcUrl,
     down: false,
   };

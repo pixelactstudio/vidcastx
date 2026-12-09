@@ -433,6 +433,7 @@ function ingestServer(id: string, hlsUrl: string): IngestServer {
     apiUrl: `http://${id}:9997`,
     rtsp: { host: id, port: 8554 },
     hls: { url: hlsUrl, port: Number(port) },
+    webrtcUrl: null,
     down: false,
   };
 }
