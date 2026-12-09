@@ -64,6 +64,7 @@ describe("GET /api/v1/playback/:playbackId", () => {
       live: false,
       liveStatus: null,
       liveLatency: null,
+      dvrWindowSeconds: null,
       lastSessionEndedAt: null,
       recordingPlaybackId: null,
       recordingToken: null,

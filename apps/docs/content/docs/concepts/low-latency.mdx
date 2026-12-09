@@ -34,6 +34,17 @@ Both modes are packaged by [MediaMTX](/docs/configuration/live#low-latency-hls)'
 - **Caching.** A blocking reload names the part it waits for, so it is `public, max-age=6`: a CDN can share it among viewers, but not hold it longer than the segment window. A non-blocking reload is `no-cache`. A signed stream's playlists are `private, no-store`. Parts and segments never change, so they are cached for an hour, like standard live segments.
 - **Ready.** A low stream turns `active` once MediaMTX answers for every rendition (or for the passthrough stream).
 
+## With a DVR window
+
+Low latency and [DVR](/docs/concepts/live-streams#dvr) work together: the live edge has its parts and preload hints, and the DVR window lies behind it in the same playlist.
+
+MediaMTX keeps only the last 7 segments of each stream in memory, the same number for every stream. So for a low-latency session with `dvrWindowSeconds` set, the live worker copies every segment MediaMTX completes to the session's folder, once a second, and keeps the window of them there. It keeps the segments' bytes, MediaMTX's file names and its numbering. It writes an index of the window next to them, and deletes what leaves the window, a few segments' margin aside.
+
+When a player reloads a media playlist, the API reads MediaMTX's playlist and the worker's index, and lists the copied segments in front of MediaMTX's own. It keeps the whole list within `dvrWindowSeconds`. A segment keeps its URL as it moves from MediaMTX to the copy: the segment route asks MediaMTX first, then the worker. These playlists are always served whole. Delta updates (`CAN-SKIP-UNTIL`, `_HLS_skip`) are off for them, since a skipped playlist could not carry the window. The [player](/docs/player)'s seek bar covers the whole window, as it does at standard latency.
+
+- At the start of a session, and after a restart of the worker's encoder (MediaMTX then numbers the segments from 0 again), the window holds only what came since, then grows back to its full length.
+- Disk use is the same as standard DVR: the stream's bitrate times the window ([Disk space for DVR](/docs/configuration/live#disk-space-for-dvr)). A `passthrough` stream at low latency also keeps the worker's own copy of the window, which standard playback and recording use, so it needs twice that.
+
 ## How it was chosen (decision Q6)
 
 Two designs were prototyped and measured in CI before choosing:

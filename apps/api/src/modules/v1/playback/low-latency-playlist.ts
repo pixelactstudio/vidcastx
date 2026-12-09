@@ -147,3 +147,98 @@ export function rewriteLowLatencyMedia(playlist: string, rendition: string, file
     return name === null ? null : fileUrl(name);
   });
 }
+
+/**
+ * The DVR window of a low-latency session (L9 with L8): MediaMTX keeps a few seconds, so the live
+ * worker copies each segment MediaMTX completes to the session folder and writes an index of the
+ * window there (`ll-<rendition>-<media playlist>`, in MediaMTX's numbering). The playback API
+ * lists those segments in front of MediaMTX's own: the edge keeps its parts and preload hints,
+ * and the window behind it plays from the worker.
+ */
+export const ARCHIVE_INDEX_PREFIX = "ll-";
+
+/** The worker's index of the DVR window of one low-latency media playlist. */
+export function archiveIndexName(rendition: string, playlist: string): string {
+  return `${ARCHIVE_INDEX_PREFIX}${rendition}-${playlist}`;
+}
+
+const MEDIA_SEQUENCE_TAG = "#EXT-X-MEDIA-SEQUENCE:";
+
+/** One segment of the index (`MEDIA_FILE`), in MediaMTX's numbering. */
+interface IndexedSegment {
+  msn: number;
+  duration: number;
+  /** Its `#EXT-X-PROGRAM-DATE-TIME:` line, when the index has one. */
+  programDateTime: string | null;
+  uri: string;
+}
+
+/** The media sequence, init section and complete segments of a media playlist (MediaMTX's, or the worker's index). */
+function readMediaPlaylist(text: string): { mediaSequence: number; init: string | null; segments: IndexedSegment[] } {
+  let mediaSequence = 0;
+  let init: string | null = null;
+  let duration: number | null = null;
+  let programDateTime: string | null = null;
+  const segments: IndexedSegment[] = [];
+  for (const raw of text.split("\n")) {
+    const line = raw.replace(/\r$/, "").trim();
+    if (line.startsWith(MEDIA_SEQUENCE_TAG)) mediaSequence = Number(line.slice(MEDIA_SEQUENCE_TAG.length));
+    else if (line.startsWith("#EXT-X-MAP:")) init = URI_ATTRIBUTE.exec(line)?.[1] ?? null;
+    else if (line.startsWith("#EXT-X-PROGRAM-DATE-TIME:")) programDateTime = line;
+    else if (line.startsWith("#EXTINF:")) duration = Number.parseFloat(line.slice("#EXTINF:".length));
+    else if (line !== "" && !line.startsWith("#") && duration !== null) {
+      segments.push({ msn: mediaSequence + segments.length, duration, programDateTime, uri: line });
+      duration = null;
+      programDateTime = null;
+    }
+  }
+  return { mediaSequence, init, segments };
+}
+
+/** Tags that start a segment's (or a part's) lines in a media playlist: the end of its header. */
+const SEGMENT_TAGS = ["#EXT-X-PROGRAM-DATE-TIME:", "#EXTINF:", "#EXT-X-PART:", "#EXT-X-DISCONTINUITY", "#EXT-X-GAP"];
+
+/**
+ * Turn off delta updates (`CAN-SKIP-UNTIL`): a playlist with the DVR window in front is always
+ * served whole, so a player must not ask for `_HLS_skip`.
+ */
+export function withoutDeltaUpdates(playlist: string): string {
+  return playlist.replaceAll(/,CAN-SKIP-(?:UNTIL|DATERANGES)=[^,\n]*/g, "");
+}
+
+/**
+ * MediaMTX's media playlist with the DVR window in front: the index's segments that come right
+ * before MediaMTX's first one (same init section, no gap), as many as fit in `windowSeconds` with
+ * MediaMTX's own. Anything else (another muxer, a gap, an empty index) leaves the playlist as it is:
+ * the window is then MediaMTX's few seconds until the worker's copy catches up.
+ */
+export function spliceArchive(playlist: string, index: string, windowSeconds: number): string {
+  const live = readMediaPlaylist(playlist);
+  const archive = readMediaPlaylist(index);
+  if (live.init === null || archive.init !== live.init || playlist.includes("#EXT-X-SKIP:")) return playlist;
+
+  let total = live.segments.reduce((sum, segment) => sum + segment.duration, 0);
+  const before: IndexedSegment[] = [];
+  let expected = live.mediaSequence - 1;
+  for (const segment of archive.segments.toReversed()) {
+    if (segment.msn > expected) continue;
+    if (segment.msn < expected || total + segment.duration > windowSeconds) break;
+    before.unshift(segment);
+    total += segment.duration;
+    expected--;
+  }
+  const first = before[0];
+  if (first === undefined) return playlist;
+
+  const lines = playlist.split("\n");
+  const start = lines.findIndex((line) => SEGMENT_TAGS.some((tag) => line.startsWith(tag)));
+  const at = start === -1 ? lines.length : start;
+  const inserted = before.flatMap((segment) => [
+    ...(segment.programDateTime === null ? [] : [segment.programDateTime]),
+    `#EXTINF:${segment.duration.toFixed(5)},`,
+    segment.uri,
+  ]);
+  return [...lines.slice(0, at), ...inserted, ...lines.slice(at)]
+    .map((line) => (line.startsWith(MEDIA_SEQUENCE_TAG) ? `${MEDIA_SEQUENCE_TAG}${String(first.msn)}` : line))
+    .join("\n");
+}

@@ -1,13 +1,17 @@
 import { VidcastxChaptersElement } from "./element/chapters-menu";
+import { VidcastxDvrBarElement } from "./element/dvr-bar";
 import { VidcastxPlayerElement } from "./element/vidcastx-player";
 
 /**
- * Registers `<vidcastx-player>` (and the chapters menu it renders). Safe to
+ * Registers `<vidcastx-player>` (and the chapters menu and DVR bar it renders). Safe to
  * call more than once, and when another copy of the package already did.
  */
 export function definePlayer(registry: CustomElementRegistry = customElements): void {
   if (!registry.get(VidcastxChaptersElement.tagName)) {
     registry.define(VidcastxChaptersElement.tagName, VidcastxChaptersElement);
+  }
+  if (!registry.get(VidcastxDvrBarElement.tagName)) {
+    registry.define(VidcastxDvrBarElement.tagName, VidcastxDvrBarElement);
   }
   if (!registry.get(VidcastxPlayerElement.tagName)) {
     registry.define(VidcastxPlayerElement.tagName, VidcastxPlayerElement);

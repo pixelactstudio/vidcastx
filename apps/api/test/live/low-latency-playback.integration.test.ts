@@ -88,10 +88,17 @@ async function activeStream(options: {
   latency?: "standard" | "low";
   mode?: "standard" | "passthrough";
   visibility?: "public" | "private";
+  dvrWindowSeconds?: number;
 }) {
-  const { latency = "low", mode = "standard", visibility = "public" } = options;
+  const { latency = "low", mode = "standard", visibility = "public", dvrWindowSeconds = 0 } = options;
   const session = await createSession();
-  const stream = await insertLiveStream(session.orgId, { visibility, mode, latency, name: "Launch day" });
+  const stream = await insertLiveStream(session.orgId, {
+    visibility,
+    mode,
+    latency,
+    dvrWindowSeconds,
+    name: "Launch day",
+  });
   const connected = await moveLiveStream(stream.id, "connected");
   if (!connected.ok || !connected.openedSession) throw new Error("the fixture stream did not connect");
   const active = await moveLiveStream(stream.id, "active");
@@ -314,5 +321,97 @@ describe("low-latency files", () => {
     const res = await get(`${playbackId}/segments/public/${sessionId}/720p-${PREFIX}_video1_part61.mp4`);
 
     expect(res.status).toBe(503);
+  });
+});
+
+/** The live worker's copy of the DVR window of 720p's video: segments 8 to 11 (11 is also on MediaMTX). */
+const ARCHIVE_INDEX = `#EXTM3U
+#EXT-X-MEDIA-SEQUENCE:8
+#EXT-X-MAP:URI="${PREFIX}_video1_init.mp4"
+#EXT-X-PROGRAM-DATE-TIME:2026-12-09T10:00:04.000Z
+#EXTINF:2.00000,
+${PREFIX}_video1_seg8.mp4
+#EXT-X-PROGRAM-DATE-TIME:2026-12-09T10:00:06.000Z
+#EXTINF:2.00000,
+${PREFIX}_video1_seg9.mp4
+#EXT-X-PROGRAM-DATE-TIME:2026-12-09T10:00:08.000Z
+#EXTINF:2.00000,
+${PREFIX}_video1_seg10.mp4
+#EXT-X-PROGRAM-DATE-TIME:2026-12-09T10:00:10.000Z
+#EXTINF:2.00000,
+${PREFIX}_video1_seg11.mp4
+`;
+
+describe("low latency with a DVR window", () => {
+  it("lists the worker's copy of the window behind MediaMTX's live edge, served whole", async () => {
+    const { stream, playbackId, sessionId } = await activeStream({ dvrWindowSeconds: 60 });
+    worker.playlist(stream.id, "ll-720p-video1_stream.m3u8", ARCHIVE_INDEX);
+
+    const res = await get(`${playbackId}/ll/720p/video1_stream.m3u8?_HLS_msn=12&_HLS_part=1&_HLS_skip=YES`);
+
+    expect(res.status).toBe(200);
+    const body = await res.text();
+    const url = (name: string) => `${API}/${playbackId}/segments/public/${sessionId}/720p-${PREFIX}_video1_${name}.mp4`;
+    const lines = body.split("\n");
+    expect(lines).toContain("#EXT-X-MEDIA-SEQUENCE:8");
+    // The window, oldest first, then MediaMTX's edge with its parts and preload hint.
+    expect(lines.filter((line) => line.startsWith("http"))).toEqual(["seg8", "seg9", "seg10", "seg11"].map(url));
+    expect(body).toContain("#EXT-X-PROGRAM-DATE-TIME:2026-12-09T10:00:04.000Z");
+    expect(body).toContain(`#EXT-X-PRELOAD-HINT:TYPE=PART,URI="${url("part62")}"`);
+    // A skipped playlist could not carry the window: delta updates are off, and never asked of MediaMTX.
+    expect(body).toContain("#EXT-X-SERVER-CONTROL:CAN-BLOCK-RELOAD=YES,PART-HOLD-BACK=0.50000\n");
+    const [request] = mediaMtx.requestsFor(`live/${stream.id}/720p`, "video1_stream.m3u8").slice(-1);
+    expect(request?.query.get("_HLS_msn")).toBe("12");
+    expect(request?.query.has("_HLS_skip")).toBe(false);
+  });
+
+  it("keeps the list within the stream's window", async () => {
+    const { stream, playbackId } = await activeStream({ dvrWindowSeconds: 6 });
+    worker.playlist(stream.id, "ll-720p-video1_stream.m3u8", ARCHIVE_INDEX);
+
+    const body = await (await get(`${playbackId}/ll/720p/video1_stream.m3u8`)).text();
+
+    // MediaMTX's 2 s and two of the worker's segments: 6 s.
+    expect(body).toContain("#EXT-X-MEDIA-SEQUENCE:9");
+    expect(body).not.toContain("_seg8.mp4");
+  });
+
+  it("serves MediaMTX's playlist alone until the worker has a copy", async () => {
+    const { playbackId } = await activeStream({ dvrWindowSeconds: 60 });
+
+    const body = await (await get(`${playbackId}/ll/720p/video1_stream.m3u8`)).text();
+
+    expect(body).toContain("#EXT-X-MEDIA-SEQUENCE:11");
+    expect(body).not.toContain("CAN-SKIP-UNTIL");
+  });
+
+  it("serves a segment MediaMTX no longer holds from the worker's copy, under the same URL", async () => {
+    const { stream, playbackId, sessionId } = await activeStream({ dvrWindowSeconds: 60 });
+    const bytes = Buffer.from("moof-mdat-of-segment-8");
+    worker.segment(stream.id, `720p-${PREFIX}_video1_seg8.mp4`, bytes);
+
+    const res = await get(`${playbackId}/segments/public/${sessionId}/720p-${PREFIX}_video1_seg8.mp4`);
+
+    expect(res.status).toBe(200);
+    expect(Buffer.from(await res.arrayBuffer())).toEqual(bytes);
+    expect(res.headers.get("cache-control")).toContain("immutable");
+    // MediaMTX was asked first.
+    expect(mediaMtx.requestsFor(`live/${stream.id}/720p`, `${PREFIX}_video1_seg8.mp4`)).toHaveLength(1);
+  });
+
+  it("does not look for a copy without a DVR window", async () => {
+    const { stream, playbackId, sessionId } = await activeStream({});
+    worker.segment(stream.id, `720p-${PREFIX}_video1_seg8.mp4`, Buffer.from("old"));
+
+    const res = await get(`${playbackId}/segments/public/${sessionId}/720p-${PREFIX}_video1_seg8.mp4`);
+
+    expect(res.status).toBe(404);
+  });
+
+  it("does not serve the worker's index as a rendition playlist", async () => {
+    const { stream, playbackId } = await activeStream({ dvrWindowSeconds: 60 });
+    worker.playlist(stream.id, "ll-720p-video1_stream.m3u8", ARCHIVE_INDEX);
+
+    expect((await get(`${playbackId}/ll-720p-video1_stream.m3u8`)).status).toBe(404);
   });
 });

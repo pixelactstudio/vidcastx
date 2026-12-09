@@ -6824,7 +6824,7 @@
                     "createdAt",
                     "live",
                     "liveStatus",
-                    "liveLatency",
+                    "dvrWindowSeconds",
                     "lastSessionEndedAt",
                     "recordingPlaybackId",
                     "recordingToken"
@@ -6974,15 +6974,28 @@
                         "disabled"
                       ]
                     },
-                    "liveLatency": {
+                    "dvrWindowSeconds": {
                       "nullable": true,
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "enum": [
-                        "standard",
-                        "low"
+                      "anyOf": [
+                        {
+                          "minimum": 0,
+                          "description": "Seconds a viewer can seek back while the stream is live (DVR); 0 when the stream has no DVR window. Null for a video.",
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "minimum": 0,
+                              "description": "Seconds a viewer can seek back while the stream is live (DVR); 0 when the stream has no DVR window. Null for a video.",
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     },
                     "lastSessionEndedAt": {
@@ -7792,183 +7805,6 @@
         "operationId": "getApiV1PlaybackByPlaybackIdSegmentsByAccessByVersionByFile"
       }
     },
-    "/api/v1/playback/{playbackId}/ll/{rendition}/{file}": {
-      "get": {
-        "tags": [
-          "Playback"
-        ],
-        "summary": "Get a low-latency media playlist",
-        "description": "A media playlist of a live stream with `latency: low` (Low-Latency HLS, packaged by MediaMTX). Supports blocking reloads (`_HLS_msn`, `_HLS_part`: the answer waits until that part exists) and delta updates (`_HLS_skip`). Init sections, segments, parts and preload hints point at the segment route (or the CDN). 400 when a blocking reload asks for a part too far ahead; 503 (with `Retry-After`) while the stream's packager is briefly unavailable.",
-        "security": [],
-        "parameters": [
-          {
-            "name": "playbackId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "pattern": "^pb_[A-Za-z0-9]+$",
-              "type": "string"
-            }
-          },
-          {
-            "name": "rendition",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "description": "A rendition of the session, e.g. `720p`, or `source` in passthrough mode",
-              "type": "string"
-            }
-          },
-          {
-            "name": "file",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "description": "A media playlist of the rendition, e.g. `video1_stream.m3u8`",
-              "type": "string"
-            }
-          },
-          {
-            "name": "token",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "_HLS_msn",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "description": "Answer once this media sequence number exists",
-              "type": "string"
-            }
-          },
-          {
-            "name": "_HLS_part",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "description": "…and this part of it (with `_HLS_msn`)",
-              "type": "string"
-            }
-          },
-          {
-            "name": "_HLS_skip",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "description": "`YES` or `v2`: a delta update that skips old segments",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Response for status 200",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Response for status 400",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Response for status 401",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Response for status 403",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Response for status 404",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Response for status 503",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "operationId": "getApiV1PlaybackByPlaybackIdLlByRenditionByFile"
-      }
-    },
     "/api/v1/playback/{playbackId}/{rendition}": {
       "get": {
         "tags": [
@@ -8454,10 +8290,10 @@
                           "visibility",
                           "status",
                           "mode",
-                          "latency",
                           "playbackId",
                           "playbackPolicy",
                           "reconnectWindowSeconds",
+                          "dvrWindowSeconds",
                           "recordingEnabled",
                           "externalId",
                           "passthrough",
@@ -8503,13 +8339,6 @@
                               "passthrough"
                             ]
                           },
-                          "latency": {
-                            "type": "string",
-                            "enum": [
-                              "standard",
-                              "low"
-                            ]
-                          },
                           "playbackId": {
                             "type": "string"
                           },
@@ -8521,6 +8350,9 @@
                             ]
                           },
                           "reconnectWindowSeconds": {
+                            "type": "number"
+                          },
+                          "dvrWindowSeconds": {
                             "type": "number"
                           },
                           "recordingEnabled": {
@@ -8608,7 +8440,7 @@
           "Live Streams"
         ],
         "summary": "Create a live stream",
-        "description": "Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 409 when the organization already has `LIVE_MAX_STREAMS_PER_ORG` streams.",
+        "description": "Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`; 409 when the organization already has `LIVE_MAX_STREAMS_PER_ORG` streams.",
         "security": [
           {
             "apiKey": []
@@ -8655,13 +8487,6 @@
                       "passthrough"
                     ]
                   },
-                  "latency": {
-                    "type": "string",
-                    "enum": [
-                      "standard",
-                      "low"
-                    ]
-                  },
                   "reconnectWindowSeconds": {
                     "minimum": 0,
                     "maximum": 1800,
@@ -8676,6 +8501,22 @@
                         "minimum": 0,
                         "maximum": 1800,
                         "description": "Seconds an encoder may be gone before the session ends. Default 60.",
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "dvrWindowSeconds": {
+                    "minimum": 0,
+                    "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
                         "type": "integer"
                       }
                     ]
@@ -8740,13 +8581,6 @@
                       "passthrough"
                     ]
                   },
-                  "latency": {
-                    "type": "string",
-                    "enum": [
-                      "standard",
-                      "low"
-                    ]
-                  },
                   "reconnectWindowSeconds": {
                     "minimum": 0,
                     "maximum": 1800,
@@ -8761,6 +8595,22 @@
                         "minimum": 0,
                         "maximum": 1800,
                         "description": "Seconds an encoder may be gone before the session ends. Default 60.",
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "dvrWindowSeconds": {
+                    "minimum": 0,
+                    "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
                         "type": "integer"
                       }
                     ]
@@ -8825,13 +8675,6 @@
                       "passthrough"
                     ]
                   },
-                  "latency": {
-                    "type": "string",
-                    "enum": [
-                      "standard",
-                      "low"
-                    ]
-                  },
                   "reconnectWindowSeconds": {
                     "minimum": 0,
                     "maximum": 1800,
@@ -8846,6 +8689,22 @@
                         "minimum": 0,
                         "maximum": 1800,
                         "description": "Seconds an encoder may be gone before the session ends. Default 60.",
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "dvrWindowSeconds": {
+                    "minimum": 0,
+                    "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
                         "type": "integer"
                       }
                     ]
@@ -8891,10 +8750,10 @@
                     "visibility",
                     "status",
                     "mode",
-                    "latency",
                     "playbackId",
                     "playbackPolicy",
                     "reconnectWindowSeconds",
+                    "dvrWindowSeconds",
                     "recordingEnabled",
                     "externalId",
                     "passthrough",
@@ -8942,13 +8801,6 @@
                         "passthrough"
                       ]
                     },
-                    "latency": {
-                      "type": "string",
-                      "enum": [
-                        "standard",
-                        "low"
-                      ]
-                    },
                     "playbackId": {
                       "type": "string"
                     },
@@ -8960,6 +8812,9 @@
                       ]
                     },
                     "reconnectWindowSeconds": {
+                      "type": "number"
+                    },
+                    "dvrWindowSeconds": {
                       "type": "number"
                     },
                     "recordingEnabled": {
@@ -9092,6 +8947,57 @@
           }
         },
         "operationId": "postApiV1Live-streams"
+      }
+    },
+    "/api/v1/live-streams/limits": {
+      "get": {
+        "tags": [
+          "Live Streams"
+        ],
+        "summary": "Get the live stream limits",
+        "description": "This server's limits on live stream settings: the longest DVR window a stream may set.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "dvrMaxSeconds"
+                  ],
+                  "properties": {
+                    "dvrMaxSeconds": {
+                      "minimum": 0,
+                      "description": "The longest `dvrWindowSeconds` a stream may set on this server (`LIVE_DVR_MAX_SECONDS`); 0: DVR is off.",
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "minimum": 0,
+                          "description": "The longest `dvrWindowSeconds` a stream may set on this server (`LIVE_DVR_MAX_SECONDS`); 0: DVR is off.",
+                          "type": "integer"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1Live-streamsLimits"
       }
     },
     "/api/v1/live-streams/{id}/simulcast-targets": {
@@ -10053,10 +9959,10 @@
                     "visibility",
                     "status",
                     "mode",
-                    "latency",
                     "playbackId",
                     "playbackPolicy",
                     "reconnectWindowSeconds",
+                    "dvrWindowSeconds",
                     "recordingEnabled",
                     "externalId",
                     "passthrough",
@@ -10102,13 +10008,6 @@
                         "passthrough"
                       ]
                     },
-                    "latency": {
-                      "type": "string",
-                      "enum": [
-                        "standard",
-                        "low"
-                      ]
-                    },
                     "playbackId": {
                       "type": "string"
                     },
@@ -10120,6 +10019,9 @@
                       ]
                     },
                     "reconnectWindowSeconds": {
+                      "type": "number"
+                    },
+                    "dvrWindowSeconds": {
                       "type": "number"
                     },
                     "recordingEnabled": {
@@ -10204,7 +10106,7 @@
           "Live Streams"
         ],
         "summary": "Update a live stream",
-        "description": "Change the name, folder, visibility, mode, latency, reconnect window, recording, `externalId` or `passthrough`. Mode, latency and recording changes apply from the next session. Sends `live_stream.updated`.",
+        "description": "Change the name, folder, visibility, mode, reconnect window, DVR window, recording, `externalId` or `passthrough`. Mode, DVR and recording changes apply from the next session. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`. Sends `live_stream.updated`.",
         "security": [
           {
             "apiKey": []
@@ -10259,13 +10161,6 @@
                       "passthrough"
                     ]
                   },
-                  "latency": {
-                    "type": "string",
-                    "enum": [
-                      "standard",
-                      "low"
-                    ]
-                  },
                   "reconnectWindowSeconds": {
                     "minimum": 0,
                     "maximum": 1800,
@@ -10280,6 +10175,22 @@
                         "minimum": 0,
                         "maximum": 1800,
                         "description": "Seconds an encoder may be gone before the session ends. Default 60.",
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "dvrWindowSeconds": {
+                    "minimum": 0,
+                    "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
                         "type": "integer"
                       }
                     ]
@@ -10341,13 +10252,6 @@
                       "passthrough"
                     ]
                   },
-                  "latency": {
-                    "type": "string",
-                    "enum": [
-                      "standard",
-                      "low"
-                    ]
-                  },
                   "reconnectWindowSeconds": {
                     "minimum": 0,
                     "maximum": 1800,
@@ -10362,6 +10266,22 @@
                         "minimum": 0,
                         "maximum": 1800,
                         "description": "Seconds an encoder may be gone before the session ends. Default 60.",
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "dvrWindowSeconds": {
+                    "minimum": 0,
+                    "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
                         "type": "integer"
                       }
                     ]
@@ -10423,13 +10343,6 @@
                       "passthrough"
                     ]
                   },
-                  "latency": {
-                    "type": "string",
-                    "enum": [
-                      "standard",
-                      "low"
-                    ]
-                  },
                   "reconnectWindowSeconds": {
                     "minimum": 0,
                     "maximum": 1800,
@@ -10444,6 +10357,22 @@
                         "minimum": 0,
                         "maximum": 1800,
                         "description": "Seconds an encoder may be gone before the session ends. Default 60.",
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "dvrWindowSeconds": {
+                    "minimum": 0,
+                    "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
                         "type": "integer"
                       }
                     ]
@@ -10489,10 +10418,10 @@
                     "visibility",
                     "status",
                     "mode",
-                    "latency",
                     "playbackId",
                     "playbackPolicy",
                     "reconnectWindowSeconds",
+                    "dvrWindowSeconds",
                     "recordingEnabled",
                     "externalId",
                     "passthrough",
@@ -10538,13 +10467,6 @@
                         "passthrough"
                       ]
                     },
-                    "latency": {
-                      "type": "string",
-                      "enum": [
-                        "standard",
-                        "low"
-                      ]
-                    },
                     "playbackId": {
                       "type": "string"
                     },
@@ -10556,6 +10478,9 @@
                       ]
                     },
                     "reconnectWindowSeconds": {
+                      "type": "number"
+                    },
+                    "dvrWindowSeconds": {
                       "type": "number"
                     },
                     "recordingEnabled": {
@@ -11113,10 +11038,10 @@
                     "visibility",
                     "status",
                     "mode",
-                    "latency",
                     "playbackId",
                     "playbackPolicy",
                     "reconnectWindowSeconds",
+                    "dvrWindowSeconds",
                     "recordingEnabled",
                     "externalId",
                     "passthrough",
@@ -11164,13 +11089,6 @@
                         "passthrough"
                       ]
                     },
-                    "latency": {
-                      "type": "string",
-                      "enum": [
-                        "standard",
-                        "low"
-                      ]
-                    },
                     "playbackId": {
                       "type": "string"
                     },
@@ -11182,6 +11100,9 @@
                       ]
                     },
                     "reconnectWindowSeconds": {
+                      "type": "number"
+                    },
+                    "dvrWindowSeconds": {
                       "type": "number"
                     },
                     "recordingEnabled": {
@@ -11356,10 +11277,10 @@
                     "visibility",
                     "status",
                     "mode",
-                    "latency",
                     "playbackId",
                     "playbackPolicy",
                     "reconnectWindowSeconds",
+                    "dvrWindowSeconds",
                     "recordingEnabled",
                     "externalId",
                     "passthrough",
@@ -11405,13 +11326,6 @@
                         "passthrough"
                       ]
                     },
-                    "latency": {
-                      "type": "string",
-                      "enum": [
-                        "standard",
-                        "low"
-                      ]
-                    },
                     "playbackId": {
                       "type": "string"
                     },
@@ -11423,6 +11337,9 @@
                       ]
                     },
                     "reconnectWindowSeconds": {
+                      "type": "number"
+                    },
+                    "dvrWindowSeconds": {
                       "type": "number"
                     },
                     "recordingEnabled": {
@@ -11579,10 +11496,10 @@
                     "visibility",
                     "status",
                     "mode",
-                    "latency",
                     "playbackId",
                     "playbackPolicy",
                     "reconnectWindowSeconds",
+                    "dvrWindowSeconds",
                     "recordingEnabled",
                     "externalId",
                     "passthrough",
@@ -11628,13 +11545,6 @@
                         "passthrough"
                       ]
                     },
-                    "latency": {
-                      "type": "string",
-                      "enum": [
-                        "standard",
-                        "low"
-                      ]
-                    },
                     "playbackId": {
                       "type": "string"
                     },
@@ -11646,6 +11556,9 @@
                       ]
                     },
                     "reconnectWindowSeconds": {
+                      "type": "number"
+                    },
+                    "dvrWindowSeconds": {
                       "type": "number"
                     },
                     "recordingEnabled": {
@@ -11802,10 +11715,10 @@
                     "visibility",
                     "status",
                     "mode",
-                    "latency",
                     "playbackId",
                     "playbackPolicy",
                     "reconnectWindowSeconds",
+                    "dvrWindowSeconds",
                     "recordingEnabled",
                     "externalId",
                     "passthrough",
@@ -11851,13 +11764,6 @@
                         "passthrough"
                       ]
                     },
-                    "latency": {
-                      "type": "string",
-                      "enum": [
-                        "standard",
-                        "low"
-                      ]
-                    },
                     "playbackId": {
                       "type": "string"
                     },
@@ -11869,6 +11775,9 @@
                       ]
                     },
                     "reconnectWindowSeconds": {
+                      "type": "number"
+                    },
+                    "dvrWindowSeconds": {
                       "type": "number"
                     },
                     "recordingEnabled": {
@@ -12074,7 +11983,6 @@
                           "startedAt",
                           "endedAt",
                           "endReason",
-                          "latency",
                           "recordingVideoId"
                         ],
                         "properties": {
@@ -12105,13 +12013,6 @@
                               "disabled",
                               "deleted",
                               "error"
-                            ]
-                          },
-                          "latency": {
-                            "type": "string",
-                            "enum": [
-                              "standard",
-                              "low"
                             ]
                           },
                           "recordingVideoId": {

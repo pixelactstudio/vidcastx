@@ -21,6 +21,7 @@ const metadata: PlaybackMetadata = {
   live: false,
   liveStatus: null,
   liveLatency: null,
+  dvrWindowSeconds: 0,
   lastSessionEndedAt: null,
   recordingPlaybackId: null,
   recordingToken: null,

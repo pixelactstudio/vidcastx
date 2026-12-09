@@ -28,7 +28,8 @@ export const env = createEnv({
       .url()
       .transform((url) => url.replace(/\/+$/, ""))
       .optional(),
-    // Where the live HLS windows are written (a few MB per stream).
+    // Where the live HLS windows are written: a few MB per stream, or bitrate x window for a DVR stream
+    // (a 6 Mb/s stream with a 4 h DVR window keeps about 11 GB).
     LIVE_OUTPUT_DIR: z.string().min(1).default(path.join(tmpdir(), "vidcastx-live")),
     // Where MediaMTX records live streams (fMP4 segments): a volume shared with MediaMTX.
     // Joined recordings wait here for their upload too.

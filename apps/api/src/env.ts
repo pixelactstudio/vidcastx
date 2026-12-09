@@ -48,6 +48,14 @@ export const env = createEnv({
     LIVE_ENABLED: z.stringbool().default(false),
     // Live streams one organization may have (idle or live).
     LIVE_MAX_STREAMS_PER_ORG: z.coerce.number().int().min(1).default(10),
+    // Longest DVR window a live stream may ask for, in seconds (default 4 h). 0 turns DVR off for every stream.
+    // The live worker keeps that much of each stream on disk: plan for its bitrate times this.
+    LIVE_DVR_MAX_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(24 * 3600)
+      .default(4 * 3600),
     // MediaMTX's control API (internal network only): the API checks hook events against it and reconciles.
     MEDIAMTX_API_URL: z
       .url()

@@ -48,6 +48,7 @@ describe("parsePlaybackMetadata", () => {
       live: false,
       liveStatus: null,
       liveLatency: null,
+      dvrWindowSeconds: 0,
       lastSessionEndedAt: null,
       recordingPlaybackId: null,
       recordingToken: null,
@@ -78,6 +79,7 @@ describe("parsePlaybackMetadata", () => {
       live: false,
       liveStatus: null,
       liveLatency: null,
+      dvrWindowSeconds: 0,
       lastSessionEndedAt: null,
       recordingPlaybackId: null,
       recordingToken: null,
@@ -126,6 +128,7 @@ const liveResponse = {
   live: true,
   liveStatus: "active",
   liveLatency: "standard",
+  dvrWindowSeconds: 0,
   lastSessionEndedAt: null,
   recordingPlaybackId: null,
   recordingToken: null,
@@ -160,6 +163,14 @@ describe("parsePlaybackMetadata for live streams", () => {
       lastSessionEndedAt: "2026-12-09T10:00:00.000Z",
       recordingPlaybackId: "pb_rec1",
     });
+  });
+
+  it("reads the DVR window, and treats a missing or broken one as none", () => {
+    expect(parsePlaybackMetadata({ ...liveResponse, dvrWindowSeconds: 1800 }).dvrWindowSeconds).toBe(1800);
+    const { dvrWindowSeconds: _omitted, ...beforeDvr } = liveResponse;
+    expect(parsePlaybackMetadata(beforeDvr).dvrWindowSeconds).toBe(0);
+    expect(parsePlaybackMetadata({ ...liveResponse, dvrWindowSeconds: "600" }).dvrWindowSeconds).toBe(0);
+    expect(parsePlaybackMetadata({ ...liveResponse, dvrWindowSeconds: -5 }).dvrWindowSeconds).toBe(0);
   });
 
   it("reads the signed recording's token", () => {
@@ -210,6 +221,7 @@ describe("parsePlaybackMetadata for live streams", () => {
         live: false,
         liveStatus: null,
         liveLatency: null,
+        dvrWindowSeconds: 0,
         lastSessionEndedAt: null,
         recordingPlaybackId: null,
         recordingToken: null,

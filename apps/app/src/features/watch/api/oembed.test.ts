@@ -26,6 +26,7 @@ const PLAYBACK: PlaybackInfo = {
   live: false,
   liveStatus: null,
   liveLatency: null,
+  dvrWindowSeconds: null,
   lastSessionEndedAt: null,
   recordingPlaybackId: null,
   recordingToken: null,

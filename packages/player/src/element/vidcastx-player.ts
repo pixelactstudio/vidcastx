@@ -12,8 +12,10 @@ import type { PlaybackFailure, PlaybackMetadata } from "../core/metadata";
 import type { PlaybackEndpoints } from "../core/playback-api";
 import type { ChapterCue } from "../core/tracks";
 import type { VidcastxChaptersElement } from "./chapters-menu";
+import type { VidcastxDvrBarElement } from "./dvr-bar";
 import type { PlayerChapter, PlayerErrorCode, PlayerLiveState } from "./events";
 import type { PlayerStore, TextTrackHandle } from "./player-store";
+import { dvrBar, seekWindow } from "../core/dvr";
 import { fatalErrorAction, hlsErrorType } from "../core/hls-errors";
 import {
   LIVE_MESSAGES,
@@ -43,7 +45,7 @@ import {
   VidcastxLiveStateEvent,
   VidcastxTimeUpdateEvent,
 } from "./events";
-import { playerStore } from "./player-store";
+import { liveEdgeStart, playerStore, seekableRanges } from "./player-store";
 import { adoptStyles, PLAYER_CSS } from "./styles";
 
 const HLS_MIME_TYPE = "application/vnd.apple.mpegurl";
@@ -87,7 +89,9 @@ function isAbort(error: unknown): boolean {
  * starts (it then plays by itself), reconnection after a drop, an ended
  * screen that switches to the recording once it is ready, and a disabled
  * screen. The element's `data-live-state` attribute and its
- * `livestatechange` event follow the state.
+ * `livestatechange` event follow the state. A stream with a DVR window also
+ * gets a seek bar over the part of the stream the viewer can go back to;
+ * the live badge returns to live.
  *
  * Attributes: `playback-id`, `api-url`, `token` (signed videos),
  * `start-time` (`90`, `1:30`, `1m30s`), `autoplay`, `muted`, `loop`,
@@ -110,6 +114,8 @@ export class VidcastxPlayerElement extends HTMLElement {
   #menu: VidcastxChaptersElement | null = null;
   #message: HTMLElement | null = null;
   #liveScreen: HTMLElement | null = null;
+  /** The DVR seek bar (live streams only). */
+  #dvr: VidcastxDvrBarElement | null = null;
   /** Removes every listener and store subscription of the current build. */
   #built: AbortController | null = null;
   /** Cancels the metadata request of the current load. */
@@ -312,8 +318,13 @@ export class VidcastxPlayerElement extends HTMLElement {
     const skin = document.createElement(kind === "live" ? "live-video-skin" : "video-skin");
     const media = document.createElement("hlsjs-video");
     media.setAttribute("playsinline", "");
+    // A live stream buffers in full from the start: with the default `metadata`, hls.js loads one
+    // segment and then waits for `play()` (see `#playLive` for when the player calls it).
+    if (kind === "live") media.setAttribute("preload", "auto");
     const menu = document.createElement("vidcastx-chapters");
-    skin.append(media, menu);
+    // Only the live preset gets the DVR bar; it stays hidden unless the stream has a DVR window.
+    const dvr = kind === "live" ? document.createElement("vidcastx-dvr-bar") : null;
+    skin.append(media, menu, ...(dvr ? [dvr] : []));
     player.append(skin);
 
     const message = document.createElement("div");
@@ -331,6 +342,7 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#menu = menu;
     this.#message = message;
     this.#liveScreen = liveScreen;
+    this.#dvr = dvr;
     for (const flag of MEDIA_FLAGS) this.#syncMediaFlag(flag);
 
     const on = (target: EventTarget, type: string, listener: (event: Event) => void) => {
@@ -353,6 +365,7 @@ export class VidcastxPlayerElement extends HTMLElement {
     });
     on(media, "timeupdate", () => {
       this.#onTimeUpdate();
+      this.#syncDvr();
     });
     on(media, "loadedmetadata", () => {
       this.#applyStartTime();
@@ -364,6 +377,13 @@ export class VidcastxPlayerElement extends HTMLElement {
       "vidcastx-chapter-select",
       (event) => {
         this.seekTo(event.detail.startTime);
+      },
+      { signal },
+    );
+    dvr?.addEventListener(
+      "vidcastx-dvr-seek",
+      (event) => {
+        media.currentTime = event.detail.time;
       },
       { signal },
     );
@@ -382,9 +402,13 @@ export class VidcastxPlayerElement extends HTMLElement {
       this.#releaseControls = open ? store.requestControlsLock() : null;
       syncMenuVisibility();
     };
-    const unsubscribe = store.subscribe(syncMenuVisibility);
+    const unsubscribe = store.subscribe(() => {
+      syncMenuVisibility();
+      this.#syncDvr();
+    });
     signal.addEventListener("abort", unsubscribe, { once: true });
     syncMenuVisibility();
+    this.#syncDvr();
   }
 
   #teardown(): void {
@@ -419,6 +443,7 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#menu = null;
     this.#message = null;
     this.#liveScreen = null;
+    this.#dvr = null;
   }
 
   // ─── Loading ────────────────────────────────────────────────────────
@@ -595,10 +620,13 @@ export class VidcastxPlayerElement extends HTMLElement {
     media.source = { src: playbackUrl, type: HLS_MIME_TYPE, engine };
     if (!start) return;
     // Not play() right away: setting the source restarts the media element, which would reject it.
+    // Nor on `canplay`: a stream opened in its first seconds starts at the window's first segment,
+    // whose media can begin just after the start position. Nothing is playable there, so `canplay`
+    // never comes; once playing, hls.js steps over that gap. A DVR window keeps that segment listed.
     const ready = new AbortController();
     this.#startWhenReady = ready;
     media.addEventListener(
-      "canplay",
+      "loadedmetadata",
       () => {
         ready.abort();
         media.play().catch((error: unknown) => {
@@ -712,6 +740,22 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#setLiveState(null);
   }
 
+  /**
+   * Shows the DVR bar over the stream's seekable window while a stream with DVR plays (live or
+   * reconnecting), with the controls; hides it otherwise.
+   */
+  #syncDvr(): void {
+    const dvr = this.#dvr;
+    const media = this.#media;
+    const store = this.#store;
+    if (!dvr || !media) return;
+    if (store) dvr.toggleAttribute("data-hidden", !store.controlsVisible);
+    const playing = (this.#liveState === "live" || this.#liveState === "reconnecting") && Boolean(media.source);
+    const range = playing && store ? seekWindow(seekableRanges(store)) : null;
+    const edge = store ? liveEdgeStart(store) : Number.NaN;
+    dvr.update(dvrBar(this.#metadata?.dvrWindowSeconds ?? 0, range, media.currentTime, edge), edge);
+  }
+
   /** Moves to `state`: the attribute, the screen and the `livestatechange` event. */
   #setLiveState(state: PlayerLiveState | null): void {
     const screen = this.#liveScreen;
@@ -720,6 +764,7 @@ export class VidcastxPlayerElement extends HTMLElement {
       screen.hidden = message === null;
       screen.textContent = message ?? "";
     }
+    this.#syncDvr();
     if (this.#liveState === state) return;
     this.#liveState = state;
     if (state === null) {

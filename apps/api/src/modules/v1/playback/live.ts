@@ -20,6 +20,8 @@ import type { LowLatencyRendition } from "./low-latency-playlist";
 import type { SegmentAccess } from "./urls";
 import { cdnFileUrl, checkFileCredentials, deliversThroughCdn, IMMUTABLE, signedCacheControl } from "./delivery";
 import {
+  ARCHIVE_INDEX_PREFIX,
+  archiveIndexName,
   composeLowLatencyMaster,
   isMediaMtxPlaylist,
   isRenditionName,
@@ -27,6 +29,8 @@ import {
   parseMediaMtxMultivariant,
   rewriteLowLatencyMaster,
   rewriteLowLatencyMedia,
+  spliceArchive,
+  withoutDeltaUpdates,
   workerRenditions,
 } from "./low-latency-playlist";
 import { isRenditionPlaylistName, rewritePlaylistUris } from "./playlist";
@@ -46,6 +50,8 @@ export interface LivePlayable {
   title: string;
   createdAt: Date;
   status: LiveStreamStatus;
+  /** Seconds viewers can seek back while live (DVR); 0 when off. */
+  dvrWindowSeconds: number;
   /** The open session, while the stream is live (its ID prefixes every segment name). */
   sessionId: string | null;
   /** The open session's latency (`standard` when none is open): `low` plays Low-Latency HLS from MediaMTX. */
@@ -99,7 +105,15 @@ const LIVE_SEGMENT_NAME = /^[\w-]+\.ts$/;
 /** Load the live stream behind `playbackId`, with its latest sessions, from the database. */
 export async function loadLivePlayable(playbackId: string): Promise<LivePlayable | null> {
   const stream = await db.query.liveStreams.findFirst({
-    columns: { id: true, playbackId: true, playbackPolicy: true, name: true, status: true, createdAt: true },
+    columns: {
+      id: true,
+      playbackId: true,
+      playbackPolicy: true,
+      name: true,
+      status: true,
+      dvrWindowSeconds: true,
+      createdAt: true,
+    },
     where: eq(liveStreams.playbackId, playbackId),
     with: {
       // At most one session is open, and it is the newest: two rows hold the open one and the last ended one.
@@ -128,6 +142,7 @@ export async function loadLivePlayable(playbackId: string): Promise<LivePlayable
     title: stream.name,
     createdAt: stream.createdAt,
     status: stream.status,
+    dvrWindowSeconds: stream.dvrWindowSeconds,
     sessionId: open?.id ?? null,
     latency: open?.latency ?? "standard",
     lastSessionEndedAt: open ? null : (lastEnded?.endedAt ?? null),
@@ -300,6 +315,40 @@ function sessionFileUrl(
   );
 }
 
+/**
+ * A low-latency media playlist of MediaMTX with the DVR window in front of it: the worker's copy
+ * of the segments MediaMTX no longer holds (`spliceArchive`). Delta updates are off, since a
+ * skipped playlist could not take the window. Without the worker's index (yet), MediaMTX's alone.
+ */
+async function withDvrWindow(
+  live: LivePlayable & { sessionId: string },
+  rendition: string,
+  file: string,
+  playlist: string,
+): Promise<string> {
+  const whole = withoutDeltaUpdates(playlist);
+  const index = await readLivePlaylist(live.streamId, archiveIndexName(rendition, file));
+  return index.kind === "ok" ? spliceArchive(whole, index.value, live.dvrWindowSeconds) : whole;
+}
+
+/**
+ * A low-latency file: from MediaMTX while it holds it, then (with a DVR window) from the worker's
+ * copy of it, under the same name, so a segment keeps its URL as it moves behind the live edge.
+ */
+async function openLowLatencyFileOrCopy(
+  live: LivePlayable,
+  file: { rendition: string; file: string },
+  request: LiveSegmentRequest,
+): Promise<LowLatencyResult<Response>> {
+  const fromMediaMtx = await openLowLatencyFile(
+    mediaMtxRenditionPath(live.streamId, file.rendition),
+    file.file,
+    request.method,
+  );
+  if (fromMediaMtx.kind !== "missing" || live.dvrWindowSeconds <= 0) return fromMediaMtx;
+  return openLiveSegment(live.streamId, request.file, request.method);
+}
+
 export const LivePlayback = {
   /** The master playlist, its variants pointing back at this API (token carried along). */
   async masterPlaylist(live: LivePlayable, token: string | undefined): Promise<LiveOutcome<string>> {
@@ -329,7 +378,8 @@ export const LivePlayback = {
     grant: PlaybackGrant | undefined,
   ): Promise<LiveOutcome<string>> {
     if (!isPlaying(live)) return notPlaying(live);
-    if (name === LIVE_MASTER_PLAYLIST || !isRenditionPlaylistName(name)) {
+    // The worker's indexes of a low-latency DVR window are read through `lowLatencyPlaylist` only.
+    if (name === LIVE_MASTER_PLAYLIST || !isRenditionPlaylistName(name) || name.startsWith(ARCHIVE_INDEX_PREFIX)) {
       return { ok: false, code: 404, error: "Rendition not found" };
     }
     const playlist = fromOrigin(await readLivePlaylist(live.streamId, name), "Rendition not found");
@@ -353,11 +403,15 @@ export const LivePlayback = {
     }
     const query = blockingReloadQuery(request.reload);
     if (query === null) return { ok: false, code: 400, error: "Invalid _HLS_msn, _HLS_part or _HLS_skip" };
+    // With a DVR window the playlist is served whole (see `withDvrWindow`).
+    if (live.dvrWindowSeconds > 0) query.delete("_HLS_skip");
 
     const path = mediaMtxRenditionPath(live.streamId, request.rendition);
     const result = fromOrigin(await readLowLatencyPlaylist(path, request.file, query), "Rendition not found");
     if (!result.ok) return result;
-    const body = rewriteLowLatencyMedia(result.value, request.rendition, (name) => sessionFileUrl(live, name, grant));
+    const playlist =
+      live.dvrWindowSeconds > 0 ? await withDvrWindow(live, request.rendition, request.file, result.value) : result.value;
+    const body = rewriteLowLatencyMedia(playlist, request.rendition, (name) => sessionFileUrl(live, name, grant));
     return { ok: true, value: { body, blocking: query.has("_HLS_msn") } };
   },
 
@@ -379,11 +433,7 @@ export const LivePlayback = {
     const lowLatency = live.latency === "low" ? parseLowLatencyFileName(request.file) : null;
     if (lowLatency === null && !isSessionSegment(request.file, live.sessionId)) return notFound;
     const opened = lowLatency
-      ? await openLowLatencyFile(
-          mediaMtxRenditionPath(live.streamId, lowLatency.rendition),
-          lowLatency.file,
-          request.method,
-        )
+      ? await openLowLatencyFileOrCopy(live, lowLatency, request)
       : await openLiveSegment(live.streamId, request.file, request.method);
 
     const result = fromOrigin(opened, "Segment not found");

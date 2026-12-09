@@ -28,6 +28,7 @@ import { liveInputUrl, liveRenditionUrl } from "./ffmpeg/live-args";
 import { spawnFfmpeg } from "./ffmpeg/process";
 import { LiveFiles } from "./live-files";
 import { createLiveProcessor, runLiveSession } from "./live-session";
+import { PRUNE_MARGIN_SEGMENTS } from "./segment-pruner";
 import { EndAnnouncements } from "./session-end";
 import { sampleHealth, StreamHealthMonitor } from "./stream-health";
 
@@ -291,6 +292,7 @@ function deps(overrides: Partial<LiveWorkerDeps> = {}): LiveWorkerDeps {
     ownerRefreshMs: 1000,
     readinessPollMs: 200,
     endGraceMs: 500,
+    pruneIntervalMs: 500,
     ...overrides,
   };
 }
@@ -324,9 +326,9 @@ async function lowLatencyPlaylist(mtxPath: string): Promise<string | undefined> 
   return media.ok ? media.text() : undefined;
 }
 
-function newSession(mode: LiveJobData["mode"]): LiveJobData {
+function newSession(mode: LiveJobData["mode"], dvrWindowSeconds?: number): LiveJobData {
   const id = randomUUID().replaceAll("-", "").slice(0, 12);
-  return { streamId: `ls_${id}`, sessionId: `lss_${id}`, connection: 1, orgId: "org_test", mode };
+  return { streamId: `ls_${id}`, sessionId: `lss_${id}`, connection: 1, orgId: "org_test", mode, dvrWindowSeconds };
 }
 
 async function until<T>(read: () => Promise<T | undefined> | T | undefined, what: string, ms = 90_000): Promise<T> {
@@ -506,6 +508,43 @@ describe("a standard live session at low latency (Q6 option A)", () => {
   });
 });
 
+describe("a standard live session at low latency with a DVR window", () => {
+  it("keeps the window MediaMTX no longer holds on disk, indexed in MediaMTX's numbering", async () => {
+    // 24 s of DVR against MediaMTX's 7 segments (2 s each: the ladder's keyframe interval).
+    const data = { ...newSession("standard", 24), latency: "low" as const };
+    const publisher = publish(data.streamId);
+    await waitUntilReadable(data.streamId);
+
+    const result = runLiveSession(data, deps({ lowLatency: lowLatencyDeps() }));
+
+    // Until the copy reaches further back than MediaMTX's own window.
+    const index = await until(async () => {
+      const [text, edge] = await Promise.all([
+        servedText(data.streamId, "ll-720p-video1_stream.m3u8"),
+        lowLatencyPlaylist(`live/${data.streamId}/720p`),
+      ]);
+      return text && edge && mediaSequence(text) < mediaSequence(edge) ? text : undefined;
+    }, "the DVR window to reach past MediaMTX's");
+
+    const segments = index.split("\n").filter((line) => line.endsWith(".mp4") && !line.startsWith("#"));
+    const seconds = index
+      .split("\n")
+      .filter((line) => line.startsWith("#EXTINF:"))
+      .reduce((total, line) => total + Number.parseFloat(line.slice("#EXTINF:".length)), 0);
+    expect(seconds).toBeLessThanOrEqual(24);
+    expect(index).toContain("#EXT-X-MAP:URI=");
+    expect(index).toContain("#EXT-X-PROGRAM-DATE-TIME:");
+    // The oldest segment of the window is on the worker, under its playback name.
+    const oldest = await fetch(`${baseUrl}/live/${data.streamId}/720p-${segments[0] ?? ""}`);
+    expect(oldest.status).toBe(200);
+    expect(oldest.headers.get("content-type")).toBe("video/mp4");
+    await oldest.body?.cancel();
+
+    await endSession(publisher, data.sessionId);
+    expect(await result).toEqual({ outcome: "ended", restarts: 0 });
+  });
+});
+
 describe("a passthrough live session at low latency (Q6 option B)", () => {
   it("keeps its own copy and goes active once MediaMTX packages the encoder's stream", async () => {
     const data = { ...newSession("passthrough"), latency: "low" as const };
@@ -521,6 +560,76 @@ describe("a passthrough live session at low latency (Q6 option B)", () => {
 
     await endSession(publisher, data.sessionId);
 
+    expect(await result).toEqual({ outcome: "ended", restarts: 0 });
+  });
+});
+
+/** The segment numbers of one rendition that are on disk now, oldest first. */
+async function segmentNumbersOnDisk(data: LiveJobData, rendition: string): Promise<number[]> {
+  const names = await readdir(path.join(outputRoot, data.streamId, liveJobId(data.sessionId, data.connection)));
+  const pattern = new RegExp(`^${data.sessionId}_${rendition}_(\\d+)\\.ts$`);
+  return names
+    .flatMap((name) => {
+      const number = pattern.exec(name)?.[1];
+      return number === undefined ? [] : [Number(number)];
+    })
+    .toSorted((a, b) => a - b);
+}
+
+function segmentNumber(segment: string): number {
+  return Number(/_(\d+)\.ts$/.exec(segment)?.[1] ?? Number.NaN);
+}
+
+describe("a DVR window", () => {
+  it("lists the whole window in the playlist and keeps only that (and a small margin) on disk", async () => {
+    // 20 s of DVR: 10 segments of 2 s, against the plain window's 6.
+    const data = newSession("passthrough", 20);
+    const publisher = publish(data.streamId);
+    await waitUntilReadable(data.streamId);
+
+    const result = runLiveSession(data, deps());
+
+    // Until the window is full and has slid well past its start.
+    const playlist = await until(async () => {
+      const text = await servedText(data.streamId, "source.m3u8");
+      return text && mediaSequence(text) >= 8 ? text : undefined;
+    }, "the DVR window to fill and slide");
+
+    const listed = segmentsOf(playlist);
+    expect(listed).toHaveLength(10);
+    expect(playlist).not.toContain("#EXT-X-ENDLIST");
+    expect(playlist).not.toContain("#EXT-X-PLAYLIST-TYPE");
+    // Every listed segment is there to seek back to, the oldest included.
+    const oldest = segmentNumber(listed[0] ?? "");
+    for (const segment of [listed[0], listed.at(-1)]) {
+      expect((await fetch(`${baseUrl}/live/${data.streamId}/${segment ?? ""}`)).status).toBe(200);
+    }
+
+    // On disk: the window, FFmpeg's few segments behind it and the one being written; nothing older.
+    const onDisk = await segmentNumbersOnDisk(data, "source");
+    expect(onDisk.length).toBeLessThanOrEqual(10 + PRUNE_MARGIN_SEGMENTS + 1);
+    expect(onDisk[0]).toBeGreaterThanOrEqual(oldest - PRUNE_MARGIN_SEGMENTS);
+    expect(onDisk).toEqual(expect.arrayContaining(listed.map((segment) => segmentNumber(segment))));
+
+    await endSession(publisher, data.sessionId);
+    expect(await result).toEqual({ outcome: "ended", restarts: 0 });
+  });
+
+  it("keeps the plain 12 s window when the stream has no DVR", async () => {
+    const data = newSession("passthrough", 0);
+    const publisher = publish(data.streamId);
+    await waitUntilReadable(data.streamId);
+
+    const result = runLiveSession(data, deps());
+
+    const playlist = await until(async () => {
+      const text = await servedText(data.streamId, "source.m3u8");
+      return text && mediaSequence(text) >= 2 ? text : undefined;
+    }, "the window to slide");
+    expect(segmentsOf(playlist)).toHaveLength(6);
+    expect((await segmentNumbersOnDisk(data, "source")).length).toBeLessThanOrEqual(6 + PRUNE_MARGIN_SEGMENTS + 1);
+
+    await endSession(publisher, data.sessionId);
     expect(await result).toEqual({ outcome: "ended", restarts: 0 });
   });
 });

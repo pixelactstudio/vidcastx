@@ -2,31 +2,40 @@ import { readFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 
-/** `/live/<stream id>/<file>`: a playlist or a segment, never a path. */
-const LIVE_PATH = /^\/live\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+\.(m3u8|ts))$/;
+/**
+ * `/live/<stream id>/<file>`: a playlist or a segment, never a path. `mp4`: the Low-Latency HLS
+ * segments a DVR window keeps on disk (`low-latency-archive.ts`).
+ */
+const LIVE_PATH = /^\/live\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+\.(m3u8|ts|mp4))$/;
 
 const CONTENT_TYPES = {
   m3u8: "application/vnd.apple.mpegurl",
   ts: "video/mp2t",
+  mp4: "video/mp4",
 } as const;
 
-/** Playlists change every segment; segment names carry the session, so a segment never changes. */
+/** Playlists change every segment; segment names carry the session (or MediaMTX's muxer), so a segment never changes. */
 const CACHE_CONTROL = {
   m3u8: "no-cache",
   ts: "public, max-age=31536000, immutable",
+  mp4: "public, max-age=31536000, immutable",
 } as const;
 
 export interface LiveFileRequest {
   streamId: string;
   file: string;
-  kind: "m3u8" | "ts";
+  kind: keyof typeof CONTENT_TYPES;
+}
+
+function isFileKind(kind: string | undefined): kind is LiveFileRequest["kind"] {
+  return kind === "m3u8" || kind === "ts" || kind === "mp4";
 }
 
 /** Parse `/live/<stream id>/<file>`; null for any other path (or one that tries to leave the folder). */
 export function parseLivePath(pathname: string): LiveFileRequest | null {
   const match = LIVE_PATH.exec(pathname);
   const [, streamId, file, kind] = match ?? [];
-  if (streamId === undefined || file === undefined || (kind !== "m3u8" && kind !== "ts")) return null;
+  if (streamId === undefined || file === undefined || !isFileKind(kind)) return null;
   return { streamId, file, kind };
 }
 
