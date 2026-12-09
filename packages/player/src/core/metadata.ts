@@ -144,7 +144,8 @@ function readLive(
     live: true,
     liveStatus: isLiveStatus(body.liveStatus) ? body.liveStatus : null,
     lastSessionEndedAt: optionalString(body, "lastSessionEndedAt"),
-    recordingPlaybackId: recordingPlaybackId && PLAYBACK_ID_PATTERN.test(recordingPlaybackId) ? recordingPlaybackId : null,
+    recordingPlaybackId:
+      recordingPlaybackId && PLAYBACK_ID_PATTERN.test(recordingPlaybackId) ? recordingPlaybackId : null,
   };
 }
 

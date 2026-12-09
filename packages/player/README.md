@@ -66,15 +66,15 @@ Each attribute has a matching property (`playbackId`, `apiUrl`, `token`, `startT
 
 ## Events
 
-| Event           | Description                                                                                                                                                                                   |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `play`          | Playback started.                                                                                                                                                                             |
-| `pause`         | Playback paused.                                                                                                                                                                              |
-| `ended`         | Playback reached the end.                                                                                                                                                                     |
-| `timeupdate`    | The playhead moved. `event.currentTime` and `event.duration` (seconds).                                                                                                                       |
-| `chapterchange` | Playback entered another chapter. `event.chapter` is the chapter, or `null` before the first one.                                                                                             |
-| `livestatechange` | A live stream changed state: `event.state`. |
-| `error`         | Nothing can be played. `event.code` (`not-found`, `needs-token`, `bad-token`, `not-ready`, `unavailable`, `invalid-attributes`, `playback`) and `event.message`, which the player also shows. |
+| Event             | Description                                                                                                                                                                                   |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `play`            | Playback started.                                                                                                                                                                             |
+| `pause`           | Playback paused.                                                                                                                                                                              |
+| `ended`           | Playback reached the end.                                                                                                                                                                     |
+| `timeupdate`      | The playhead moved. `event.currentTime` and `event.duration` (seconds).                                                                                                                       |
+| `chapterchange`   | Playback entered another chapter. `event.chapter` is the chapter, or `null` before the first one.                                                                                             |
+| `livestatechange` | A live stream changed state: `event.state`.                                                                                                                                                   |
+| `error`           | Nothing can be played. `event.code` (`not-found`, `needs-token`, `bad-token`, `not-ready`, `unavailable`, `invalid-attributes`, `playback`) and `event.message`, which the player also shows. |
 
 The events are `VidcastxTimeUpdateEvent`, `VidcastxChapterChangeEvent`, `VidcastxLiveStateEvent` and `VidcastxErrorEvent`, all exported.
 

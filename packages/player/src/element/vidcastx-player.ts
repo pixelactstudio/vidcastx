@@ -36,7 +36,12 @@ import { parseStartTime } from "../core/start-time";
 import { chapterIndexAt, playerTracks } from "../core/tracks";
 import { createViewBeacon } from "../core/view-beacon";
 import { browserViewerId } from "../core/viewer-id";
-import { VidcastxChapterChangeEvent, VidcastxErrorEvent, VidcastxLiveStateEvent, VidcastxTimeUpdateEvent } from "./events";
+import {
+  VidcastxChapterChangeEvent,
+  VidcastxErrorEvent,
+  VidcastxLiveStateEvent,
+  VidcastxTimeUpdateEvent,
+} from "./events";
 import { playerStore } from "./player-store";
 import { adoptStyles, PLAYER_CSS } from "./styles";
 
@@ -760,7 +765,8 @@ export class VidcastxPlayerElement extends HTMLElement {
   /** Parks the playhead at `start-time` once the stream knows its duration. */
   #applyStartTime(): void {
     const media = this.#media;
-    if (!media || this.#isLive() || this.#pendingStart === null || media.readyState < HTMLMediaElement.HAVE_METADATA) return;
+    if (!media || this.#isLive() || this.#pendingStart === null || media.readyState < HTMLMediaElement.HAVE_METADATA)
+      return;
     media.currentTime = this.#pendingStart;
     this.#pendingStart = null;
   }

@@ -1,4 +1,9 @@
-import { VidcastxChapterChangeEvent, VidcastxErrorEvent, VidcastxLiveStateEvent, VidcastxPlayerElement } from "../index";
+import {
+  VidcastxChapterChangeEvent,
+  VidcastxErrorEvent,
+  VidcastxLiveStateEvent,
+  VidcastxPlayerElement,
+} from "../index";
 
 const FIELDS = ["api", "public", "signed", "token", "live"] as const;
 const LOGGED_EVENTS = ["play", "pause", "ended", "chapterchange", "livestatechange", "error"] as const;

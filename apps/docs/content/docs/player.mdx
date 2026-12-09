@@ -79,15 +79,15 @@ Every attribute has a matching property: `playbackId`, `apiUrl`, `token`, `start
 
 ## Events
 
-| Event           | Fired when                                                                                       |
-| --------------- | ------------------------------------------------------------------------------------------------ |
-| `play`          | Playback starts.                                                                                 |
-| `pause`         | Playback pauses.                                                                                 |
-| `ended`         | Playback reaches the end.                                                                        |
-| `timeupdate`    | The playhead moves. Read `event.currentTime` and `event.duration`, in seconds.                   |
-| `chapterchange` | Playback enters another chapter. `event.chapter` is the chapter, or `null` before the first one. |
-| `error`         | Nothing can be played. `event.code` says why and `event.message` is the text the player shows.   |
-| `livestatechange` | A live stream changed state. `event.state` is the new one (see Live streams).                  |
+| Event             | Fired when                                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------------ |
+| `play`            | Playback starts.                                                                                 |
+| `pause`           | Playback pauses.                                                                                 |
+| `ended`           | Playback reaches the end.                                                                        |
+| `timeupdate`      | The playhead moves. Read `event.currentTime` and `event.duration`, in seconds.                   |
+| `chapterchange`   | Playback enters another chapter. `event.chapter` is the chapter, or `null` before the first one. |
+| `error`           | Nothing can be played. `event.code` says why and `event.message` is the text the player shows.   |
+| `livestatechange` | A live stream changed state. `event.state` is the new one (see Live streams).                    |
 
 ```js
 const player = document.querySelector("vidcastx-player");
