@@ -26,7 +26,7 @@ The response is the stream plus its `streamKey` and a `publish` object with read
 | `folderId`               | none       | The folder its recordings are saved in.                                                                                                          |
 | `visibility`             | `private`  | `public` plays with the playback ID alone; `private` has the `signed` policy and needs a [playback token](/docs/concepts/signed-playback).       |
 | `mode`                   | `standard` | `standard` transcodes to the same quality ladder as on-demand video. `passthrough` sends the encoder's stream as it is: cheapest, one quality.   |
-| `latency`                | `standard` | `low` serves [Low-Latency HLS](/docs/concepts/low-latency): a few seconds behind the encoder instead of about fifteen.                         |
+| `latency`                | `standard` | `low` serves [Low-Latency HLS](/docs/concepts/low-latency): a few seconds behind the encoder instead of about fifteen.                           |
 | `reconnectWindowSeconds` | `60`       | How long an encoder may be gone (0 to 1800 seconds) before the session ends. A reconnect within it continues the same session and recording.     |
 | `dvrWindowSeconds`       | `0`        | How far back viewers can seek while the stream is live ([DVR](#dvr)). `0` is off; at most the server's `LIVE_DVR_MAX_SECONDS` (4 hours).         |
 | `recordingEnabled`       | `true`     | Whether each session's recording becomes a video.                                                                                                |

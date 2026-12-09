@@ -43,7 +43,7 @@ LIVE_INGEST_SERVER_ID=main
 | `rtmpsUrl`     | no       | The RTMPS address, when that server has a certificate.                                                                                                                    |
 | `rtspPort`     | no       | Default `8554`.                                                                                                                                                           |
 | `apiPort`      | no       | Default `9997`.                                                                                                                                                           |
-| `hlsPort`      | no       | Default `8888`. MediaMTX's [Low-Latency HLS](/docs/concepts/low-latency) server, which the API and the live workers read for `latency: low` streams. |
+| `hlsPort`      | no       | Default `8888`. MediaMTX's [Low-Latency HLS](/docs/concepts/low-latency) server, which the API and the live workers read for `latency: low` streams.                      |
 | `webrtcPort`   | no       | MediaMTX's WebRTC (WHEP) port, `8889`. Set it to offer [WebRTC playback](/docs/configuration/live#webrtc-playback) on this server; unset, its streams play over HLS only. |
 | `down`         | no       | `true` takes the server out of placement and moves its idle streams off it.                                                                                               |
 
@@ -91,18 +91,18 @@ Add its entry to `LIVE_INGEST_SERVERS` on the main machine, with `internalHost` 
 
 The machines need a private network between them (a VPC, WireGuard, Tailscale). Only the ingest ports face the internet.
 
-| From             | To                 | Port                                      | What for                                                     |
-| ---------------- | ------------------ | ----------------------------------------- | ------------------------------------------------------------ |
-| Encoders         | each ingest server | `1935/tcp`, `8890/udp` (`1936/tcp` RTMPS) | Publishing. Open these to the internet.                      |
-| Each MediaMTX    | the API            | `4001/tcp`                                | Key checks and online/offline hooks.                         |
-| The API          | each MediaMTX      | `9997/tcp`, private only                  | The control API: stream state, reconciliation, disconnects.  |
-| The API          | each MediaMTX      | `8889/tcp`, private only                  | WebRTC playback: viewers' WHEP offers, proxied by the API.   |
-| Viewers          | each ingest server | `8189/udp`                                | WebRTC media, with WebRTC playback on. Open to the internet. |
-| Each live worker | each MediaMTX      | `8554/tcp`, private only                  | Reading streams over RTSP. Any worker may read any server.   |
-| The API and each live worker | each MediaMTX | `8888/tcp`, private only | Low-Latency HLS of `latency: low` streams. |
-| The API          | each live worker   | `4200/tcp`, private only                  | Proxying playlists and segments to viewers.                  |
-| Each live worker | Redis and the API  | `6379/tcp`, `4001/tcp`                    | The queue, the stream registry and session reports.          |
-| Each live worker | the bucket         | `9000/tcp` (MinIO) or your S3 provider    | Uploading recordings.                                        |
+| From                         | To                 | Port                                      | What for                                                     |
+| ---------------------------- | ------------------ | ----------------------------------------- | ------------------------------------------------------------ |
+| Encoders                     | each ingest server | `1935/tcp`, `8890/udp` (`1936/tcp` RTMPS) | Publishing. Open these to the internet.                      |
+| Each MediaMTX                | the API            | `4001/tcp`                                | Key checks and online/offline hooks.                         |
+| The API                      | each MediaMTX      | `9997/tcp`, private only                  | The control API: stream state, reconciliation, disconnects.  |
+| The API                      | each MediaMTX      | `8889/tcp`, private only                  | WebRTC playback: viewers' WHEP offers, proxied by the API.   |
+| Viewers                      | each ingest server | `8189/udp`                                | WebRTC media, with WebRTC playback on. Open to the internet. |
+| Each live worker             | each MediaMTX      | `8554/tcp`, private only                  | Reading streams over RTSP. Any worker may read any server.   |
+| The API and each live worker | each MediaMTX      | `8888/tcp`, private only                  | Low-Latency HLS of `latency: low` streams.                   |
+| The API                      | each live worker   | `4200/tcp`, private only                  | Proxying playlists and segments to viewers.                  |
+| Each live worker             | Redis and the API  | `6379/tcp`, `4001/tcp`                    | The queue, the stream registry and session reports.          |
+| Each live worker             | the bucket         | `9000/tcp` (MinIO) or your S3 provider    | Uploading recordings.                                        |
 
 `docker-compose.prod.yml` keeps Redis off the host network. To let live workers on other machines in, publish it on the main machine's private address only, with a `docker-compose.override.yml` next to it:
 

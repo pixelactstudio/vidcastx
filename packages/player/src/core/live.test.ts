@@ -244,7 +244,10 @@ describe("a low-latency stream with WebRTC playback and a DVR window", () => {
   });
 
   it("plays a standard-latency stream's fallback with hls.js's live defaults", () => {
-    expect(liveHlsSource(MASTER, "standard").engine.hlsJs).toEqual({ lowLatencyMode: true, maxLiveSyncPlaybackRate: 1 });
+    expect(liveHlsSource(MASTER, "standard").engine.hlsJs).toEqual({
+      lowLatencyMode: true,
+      maxLiveSyncPlaybackRate: 1,
+    });
     expect(liveTransport({ webrtcUrl: null }, true)).toBe("hls");
   });
 });
