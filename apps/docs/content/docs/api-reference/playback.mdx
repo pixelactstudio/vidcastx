@@ -281,7 +281,7 @@ curl "$VIDCASTX_URL/api/v1/playback/pb_abc123/storyboard.vtt"
 
 `GET` `/api/v1/playback/{playbackId}/subtitles/{file}`
 
-The HLS subtitles rendition of a caption track (e.g. `en.m3u8`), pointing at its presigned WebVTT file.
+The HLS subtitles rendition of a caption track (e.g. `en.m3u8`), pointing at its presigned WebVTT file. For a live stream with live captions: the worker's sliding window of WebVTT segments, cached for a second, each served through the segment route (or the CDN); 404 while the stream is not live, 503 (with `Retry-After`) while its worker is briefly unavailable.
 
 **Authentication.** None. Videos with a `signed` playback policy need a `token` query parameter (see [Create a playback token](/docs/api-reference/videos#create-a-playback-token)).
 
@@ -309,6 +309,7 @@ Errors are JSON, `{ "error": "message" }`.
 - `401` Unauthorized
 - `403` Forbidden
 - `404` Not found
+- `503` Error
 
 ### Example
 
