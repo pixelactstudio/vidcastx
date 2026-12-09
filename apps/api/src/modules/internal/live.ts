@@ -4,7 +4,8 @@ import { env } from "../../env";
 import { liveStreamIdFromPath } from "../../live/ingest";
 import { authorizeIngest } from "../../live/ingest-auth";
 import { syncLiveStream } from "../../live/ingest-sync";
-import { MediaMtxError, mediaMtx } from "../../live/mediamtx";
+import { MediaMtxError } from "../../live/mediamtx";
+import { findIngestServer } from "../../live/placement";
 import { liveSettings } from "../../live/settings";
 import { resolveClientIp } from "./client-ip";
 import { ErrorResponse } from "./model";
@@ -30,8 +31,22 @@ const LiveAuthBody = t.Object({
 /** What MediaMTX's `runOnOnline` / `runOnOffline` hooks send. */
 const LiveEventBody = t.Object({
   path: t.String({ minLength: 1 }),
+  /** The ingest server whose hook calls (`$VIDCASTX_INGEST_SERVER`); empty when MediaMTX has none set. */
+  server: t.Optional(t.String()),
   event: t.Optional(t.Union([t.Literal("online"), t.Literal("offline")])),
 });
+
+/** `?server=<id>`: which ingest server MediaMTX's `authHTTPAddress` names. */
+const IngestServerQuery = t.Object({ server: t.Optional(t.String()) });
+
+/**
+ * The ingest server a call names. Empty or missing: the server did not say
+ * (a single-server install). Null: an ID this install does not configure.
+ */
+function namedServer(id: string | undefined): { serverId: string | undefined } | null {
+  if (id === undefined || id === "") return { serverId: undefined };
+  return findIngestServer(id) === null ? null : { serverId: id };
+}
 
 const LiveEventResponse = t.Object({
   outcome: t.Union([
@@ -53,7 +68,7 @@ export const internalLiveController = new Elysia({ prefix: "/live", name: "inter
   // POST /internal/live/auth — may this encoder (stream key) or WHIP client (publish token) publish, or this reader read?
   .post(
     "/auth",
-    async function authorizeLiveIngest({ body, status, request, server }) {
+    async function authorizeLiveIngest({ body, query, status, request, server }) {
       const clientIp = resolveClientIp({
         socketIp: server?.requestIP(request)?.address,
         forwardedFor: request.headers.get("x-forwarded-for"),
@@ -69,6 +84,11 @@ export const internalLiveController = new Elysia({ prefix: "/live", name: "inter
 
       const user = body.user ?? "";
       const password = body.password ?? "";
+      const named = namedServer(query.server);
+      if (named === null) {
+        console.error(`[live] Refused ${body.action} on ${body.path}: unknown ingest server "${query.server ?? ""}"`);
+        return status(403, { error: "Unknown ingest server" });
+      }
       const token = body.token ?? "";
       const decision = await authorizeIngest({
         action: body.action,
@@ -77,6 +97,7 @@ export const internalLiveController = new Elysia({ prefix: "/live", name: "inter
         password,
         token,
         protocol: body.protocol ?? "",
+        serverId: named.serverId,
       });
       if (decision.allowed) return { allowed: true as const };
 
@@ -89,6 +110,7 @@ export const internalLiveController = new Elysia({ prefix: "/live", name: "inter
     },
     {
       body: LiveAuthBody,
+      query: IngestServerQuery,
       response: {
         200: t.Object({ allowed: t.Literal(true) }),
         401: ErrorResponse,
@@ -105,9 +127,11 @@ export const internalLiveController = new Elysia({ prefix: "/live", name: "inter
       if (!liveSettings.enabled) return status(404, { error: "Not found" });
       const liveStreamId = liveStreamIdFromPath(body.path);
       if (liveStreamId === null) return status(400, { error: "Not a live stream path" });
+      const named = namedServer(body.server);
+      if (named === null) return status(400, { error: "Unknown ingest server" });
 
       try {
-        return { outcome: await syncLiveStream(liveStreamId, mediaMtx()) };
+        return { outcome: await syncLiveStream(liveStreamId, named.serverId) };
       } catch (error) {
         if (!(error instanceof MediaMtxError)) throw error;
         // The reconciliation cron catches up once MediaMTX answers again.

@@ -19,6 +19,7 @@ export const LiveStreamResponse = t.Composite([
     "playbackId",
     "playbackPolicy",
     "reconnectWindowSeconds",
+    "dvrWindowSeconds",
     "recordingEnabled",
     "externalId",
     "passthrough",
@@ -30,6 +31,10 @@ export const LiveStreamResponse = t.Composite([
     playbackUrl: t.String(),
     ingest: t.Object(
       {
+        serverId: t.String({
+          description:
+            "The ingest server the stream publishes to. Chosen when the stream is created and kept; one install may run several.",
+        }),
         rtmpUrl: t.String({ description: 'RTMP server: OBS\'s "Server" field.' }),
         rtmpsUrl: t.Nullable(t.String({ description: "RTMPS server; null when the install has no certificate." })),
         srtUrl: t.String({ description: "SRT server." }),
@@ -78,6 +83,12 @@ const ReconnectWindowSeconds = t.Integer({
   maximum: 1800,
   description: "Seconds an encoder may be gone before the session ends. Default 60.",
 });
+// The upper bound is the install's `LIVE_DVR_MAX_SECONDS`, checked by the service (it is runtime configuration).
+const DvrWindowSeconds = t.Integer({
+  minimum: 0,
+  description:
+    "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
+});
 const ExternalId = t.String({
   minLength: 1,
   maxLength: 128,
@@ -94,6 +105,7 @@ export const CreateLiveStreamBody = t.Object({
   visibility: t.Optional(Visibility),
   mode: t.Optional(Mode),
   reconnectWindowSeconds: t.Optional(ReconnectWindowSeconds),
+  dvrWindowSeconds: t.Optional(DvrWindowSeconds),
   recordingEnabled: t.Optional(t.Boolean()),
   externalId: t.Optional(t.Nullable(ExternalId)),
   passthrough: t.Optional(t.Nullable(Passthrough)),
@@ -213,6 +225,15 @@ export const PublishTokenResponse = t.Object({
         "Pass as `RTCConfiguration.iceServers`. Empty unless the install runs a TURN or STUN server; TURN credentials last 12 hours.",
     },
   ),
+});
+
+/** This server's live limits, for clients that offer the settings (the dashboard's create form). */
+export const LiveStreamLimitsResponse = t.Object({
+  dvrMaxSeconds: t.Integer({
+    minimum: 0,
+    description:
+      "The longest `dvrWindowSeconds` a stream may set on this server (`LIVE_DVR_MAX_SECONDS`); 0: DVR is off.",
+  }),
 });
 
 export const ErrorResponse = t.Object({ error: t.String() });

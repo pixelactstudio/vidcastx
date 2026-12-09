@@ -6,7 +6,9 @@ import { redis } from "@vidcastx/redis";
 
 import { env } from "../../env";
 import { reconcileLiveStreams } from "../../live/ingest-sync";
-import { MediaMtxError, mediaMtx } from "../../live/mediamtx";
+import { MediaMtxError } from "../../live/mediamtx";
+import { replaceStrandedStreams } from "../../live/placement";
+import { requeueStalledRecordings } from "../../live/recording";
 import { liveSettings } from "../../live/settings";
 import { UploadService } from "../v1/uploads/service";
 import { purgeExpiredTrash } from "../v1/videos/trash";
@@ -42,24 +44,51 @@ async function reapStaleOnce(): Promise<void> {
   });
 }
 
-/** Whether the last reconciliation could not reach MediaMTX: logged once per outage, not every 5 seconds. */
-let mediaMtxDown = false;
+/** Ingest servers the last reconciliation could not reach: logged once per outage, not every 5 seconds. */
+const unreachableServers = new Set<string>();
 
-/** Repair live statuses after lost MediaMTX hooks, guarded by a Redis lock. Does nothing with live off. */
+function noteReachability(unreachable: readonly string[]): void {
+  for (const id of unreachable) {
+    if (!unreachableServers.has(id)) console.error("[live] Ingest server %s (MediaMTX) is unreachable", id);
+  }
+  for (const id of unreachableServers) {
+    if (!unreachable.includes(id)) console.warn("[live] Ingest server %s (MediaMTX) is reachable again", id);
+  }
+  unreachableServers.clear();
+  for (const id of unreachable) unreachableServers.add(id);
+}
+
+/**
+ * Repair live statuses after lost MediaMTX hooks, and place streams that have
+ * no usable ingest server, guarded by a Redis lock. Does nothing with live off.
+ */
 export async function reconcileLiveOnce(): Promise<void> {
   if (!liveSettings.enabled) return;
   await runExclusive("live-reconciler:lock", 30, async () => {
-    const [counts, error] = await tryCatch(reconcileLiveStreams(mediaMtx()));
+    const servers = liveSettings.ingestServers;
+    const [report, error] = await tryCatch(reconcileLiveStreams(servers));
     if (error) {
       if (!(error instanceof MediaMtxError)) throw error;
-      if (!mediaMtxDown) console.error("[live] MediaMTX is unreachable; live statuses are not reconciled", error);
-      mediaMtxDown = true;
-      return;
+      if (unreachableServers.size < servers.length) {
+        console.error("[live] No ingest server (MediaMTX) is reachable; live statuses are not reconciled", error);
+      }
+      noteReachability(servers.map((server) => server.id));
+    } else {
+      noteReachability(report.unreachable);
+      const changed = Object.entries(report.counts).filter(([outcome]) => outcome !== "unchanged");
+      if (changed.length > 0) console.warn("[live] Reconciled live streams", Object.fromEntries(changed));
     }
-    if (mediaMtxDown) console.warn("[live] MediaMTX is reachable again");
-    mediaMtxDown = false;
-    const changed = Object.entries(counts).filter(([outcome]) => outcome !== "unchanged");
-    if (changed.length > 0) console.warn("[live] Reconciled live streams", Object.fromEntries(changed));
+    const moved = await replaceStrandedStreams(servers);
+    if (moved > 0) console.warn(`[live] Placed ${String(moved)} live stream(s) on an ingest server`);
+  });
+}
+
+/** Queue again live recordings left as drafts after their session ended, guarded by a Redis lock. */
+export async function requeueRecordingsOnce(): Promise<void> {
+  if (!liveSettings.enabled) return;
+  await runExclusive("live-recording-sweeper:lock", 60, async () => {
+    const queued = await requeueStalledRecordings();
+    if (queued > 0) console.warn("[live] Queued %s stalled recording(s) again", String(queued));
   });
 }
 
@@ -109,6 +138,16 @@ export const dispatcherCronPlugin = new Elysia()
       async run() {
         const [, err] = await tryCatch(reconcileLiveOnce());
         if (err) console.error("[CRON ERROR] Failed to reconcile live streams:", err);
+      },
+    }),
+  )
+  .use(
+    cron({
+      name: "live-recording-sweeper",
+      pattern: "50 * * * * *", // every minute
+      async run() {
+        const [, err] = await tryCatch(requeueRecordingsOnce());
+        if (err) console.error("[CRON ERROR] Failed to queue stalled live recordings:", err);
       },
     }),
   )

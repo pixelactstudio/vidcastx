@@ -25,7 +25,12 @@ const CreatedStreamSchema = z.object({
   status: z.string(),
   streamKey: z.string(),
   playbackId: z.string(),
-  ingest: z.object({ rtmpUrl: z.string(), rtmpsUrl: z.string().nullable(), srtUrl: z.string() }),
+  ingest: z.object({
+    serverId: z.string(),
+    rtmpUrl: z.string(),
+    rtmpsUrl: z.string().nullable(),
+    srtUrl: z.string(),
+  }),
   publish: z.object({
     obsStreamKey: z.string(),
     rtmpPublishUrl: z.string(),
@@ -89,6 +94,19 @@ async function waitForStatus(id: string, status: string): Promise<void> {
   );
 }
 
+/**
+ * Connected, or already active: the live worker turns a connected stream active as soon as its
+ * first segments exist, which can beat the poll.
+ */
+async function waitUntilLive(id: string): Promise<void> {
+  await waitFor(
+    `live stream ${id} to be live`,
+    STATUS_TIMEOUT_MS,
+    async () => (["connected", "active"].includes(await statusOf(id)) ? true : null),
+    500,
+  );
+}
+
 async function sessionsOf(id: string) {
   const list = await parseJson(
     await tenant.api.request("GET", `/api/v1/live-streams/${id}/sessions`),
@@ -114,11 +132,16 @@ function wrongKey(stream: CreatedStream): string {
 }
 
 describe("live ingest", () => {
-  it("advertises the stack's ingest addresses", async () => {
+  it("advertises the addresses of the ingest server the stream is placed on", async () => {
     const stream = await createStream("Addresses", 0);
 
     expect(stream.status).toBe("idle");
-    expect(stream.ingest).toEqual({ rtmpUrl: `${urls.rtmp}/live`, rtmpsUrl: null, srtUrl: urls.srt });
+    // The stack runs two ingest servers (compose/system.yml).
+    const expected = {
+      a: { serverId: "a", rtmpUrl: `${urls.rtmp}/live`, rtmpsUrl: null, srtUrl: urls.srt },
+      b: { serverId: "b", rtmpUrl: `${urls.rtmpB}/live`, rtmpsUrl: null, srtUrl: urls.srtB },
+    };
+    expect([expected.a, expected.b]).toContainEqual(stream.ingest);
   });
 
   it("FFmpeg over RTMP: a valid key connects, the stream goes idle when the encoder stops", async () => {
@@ -126,7 +149,7 @@ describe("live ingest", () => {
 
     const publisher = await LivePublisher.start(stream.publish.rtmpPublishUrl, "rtmp");
     try {
-      await waitForStatus(stream.id, "connected");
+      await waitUntilLive(stream.id);
     } finally {
       await publisher.stop();
     }
@@ -158,11 +181,11 @@ describe("live ingest", () => {
 
     const publisher = await LivePublisher.start(obsUrl, "rtmp");
     try {
-      await waitForStatus(stream.id, "connected");
+      await waitUntilLive(stream.id);
       // The stream is already live: a second encoder with the same key is turned away.
       const second = await tryPublish(obsUrl, "rtmp");
       expect(second).not.toBeNull();
-      expect(await statusOf(stream.id)).toBe("connected");
+      expect(["connected", "active"]).toContain(await statusOf(stream.id));
     } finally {
       await publisher.stop();
     }
@@ -183,7 +206,7 @@ describe("live ingest", () => {
 
     const publisher = await LivePublisher.start(stream.publish.srtPublishUrl, "srt");
     try {
-      await waitForStatus(stream.id, "connected");
+      await waitUntilLive(stream.id);
     } finally {
       await publisher.stop();
     }
@@ -242,7 +265,7 @@ describe("live playback", () => {
 
 afterAll(async () => {
   // The secret part of a stream key must never reach MediaMTX's or the API's logs.
-  const logs = await Stack.system().compose(["logs", "--no-color", "mediamtx", "api"], { capture: true });
+  const logs = await Stack.system().compose(["logs", "--no-color", "mediamtx", "mediamtx-b", "api"], { capture: true });
   for (const key of keys) {
     const secret = key.slice(key.lastIndexOf("_") + 1);
     expect(logs).not.toContain(secret);

@@ -25,7 +25,15 @@ test.use({
   permissions: ["camera", "microphone"],
 });
 
-const StreamSchema = z.object({ id: z.string(), playbackId: z.string(), playbackUrl: z.string() });
+const StreamSchema = z.object({
+  id: z.string(),
+  playbackId: z.string(),
+  playbackUrl: z.string(),
+  ingest: z.object({ serverId: z.string() }),
+});
+
+/** Each ingest server's WebRTC address (compose/live-servers.yml): the browser publishes to the stream's own. */
+const WEBRTC_OF_SERVER: Partial<Record<string, string>> = { a: urls.webrtc, b: urls.webrtcB };
 
 const PublishTokenSchema = z.object({
   token: z.string(),
@@ -68,7 +76,7 @@ test("an owner goes live from the browser with the fake camera, and the stream p
     PublishTokenSchema,
     "create a publish token",
   );
-  expect(target.whipUrl).toBe(`${urls.webrtc}/live/${stream.id}/whip`);
+  expect(target.whipUrl).toBe(`${WEBRTC_OF_SERVER[stream.ingest.serverId] ?? "?"}/live/${stream.id}/whip`);
 
   await signInAs(page, tenant);
   await page.goto(`/live/${stream.id}`);

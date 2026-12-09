@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   buildPassthroughLiveArgs,
   buildStandardLiveArgs,
+  ingestHostOf,
   liveInputUrl,
   liveSourceFps,
   liveVariants,
+  liveWindowSegments,
   passthroughMaster,
   redactSecret,
 } from "./live-args";
@@ -150,6 +152,52 @@ describe("buildStandardLiveArgs", () => {
   });
 });
 
+describe("liveWindowSegments", () => {
+  it("keeps the 6 segment (12 s) window without DVR", () => {
+    expect(liveWindowSegments()).toBe(6);
+    expect(liveWindowSegments(0)).toBe(6);
+  });
+
+  it("never lists fewer segments than the plain window", () => {
+    expect(liveWindowSegments(4)).toBe(6);
+    expect(liveWindowSegments(12)).toBe(6);
+  });
+
+  it("covers a DVR window with whole 2 s segments", () => {
+    expect(liveWindowSegments(60)).toBe(30);
+    expect(liveWindowSegments(61)).toBe(31);
+    expect(liveWindowSegments(4 * 3600)).toBe(7200);
+  });
+
+  it("caps a window over 24 hours and ignores nonsense", () => {
+    expect(liveWindowSegments(48 * 3600)).toBe(43_200);
+    expect(liveWindowSegments(-30)).toBe(6);
+    expect(liveWindowSegments(Number.NaN)).toBe(6);
+    expect(liveWindowSegments(Number.POSITIVE_INFINITY)).toBe(6);
+  });
+});
+
+describe("the DVR window in the HLS arguments", () => {
+  const variants = liveVariants({ height: 720, fps: 30, hasAudio: true });
+
+  it("lists the whole window in every standard rendition, still deleting what falls out of it", () => {
+    const args = buildStandardLiveArgs({ ...OPTIONS, playlistSegments: 1800 }, variants, true);
+
+    expect(valueAfter(args, "-hls_list_size")).toBe("1800");
+    expect(valueAfter(args, "-hls_delete_threshold")).toBe("3");
+    expect(valueAfter(args, "-hls_flags")?.split("+")).toContain("delete_segments");
+    // A sliding window, not an EVENT playlist: segments older than the window go.
+    expect(args).not.toContain("-hls_playlist_type");
+  });
+
+  it("lists the whole window in a passthrough stream", () => {
+    const args = buildPassthroughLiveArgs({ ...OPTIONS, playlistSegments: 300 });
+
+    expect(valueAfter(args, "-hls_list_size")).toBe("300");
+    expect(valueAfter(args, "-hls_flags")?.split("+")).toContain("delete_segments");
+  });
+});
+
 describe("buildPassthroughLiveArgs", () => {
   it("copies video and, when there is one, audio without re-encoding", () => {
     const args = buildPassthroughLiveArgs(OPTIONS);
@@ -193,6 +241,26 @@ describe("liveInputUrl", () => {
     expect(liveInputUrl({ host: "h", port: 1, readSecret: "a/b@c", streamId: "ls_1" })).toBe(
       "rtsp://live-worker:a%2Fb%40c@h:1/live/ls_1",
     );
+  });
+});
+
+describe("ingestHostOf", () => {
+  const OWN = { host: "mediamtx", port: 8554 };
+
+  it("reads from the ingest server the job names", () => {
+    expect(ingestHostOf({ serverId: "eu-2", host: "10.0.0.12", rtspPort: 18_554 }, OWN)).toEqual({
+      host: "10.0.0.12",
+      port: 18_554,
+    });
+  });
+
+  it("keeps the worker's RTSP port when the job names only a host", () => {
+    expect(ingestHostOf({ serverId: "eu-2", host: "mediamtx-b" }, OWN)).toEqual({ host: "mediamtx-b", port: 8554 });
+  });
+
+  it("falls back to the worker's own MediaMTX for a single-server install and for older jobs", () => {
+    expect(ingestHostOf({ serverId: "default" }, OWN)).toEqual(OWN);
+    expect(ingestHostOf(undefined, OWN)).toEqual(OWN);
   });
 });
 

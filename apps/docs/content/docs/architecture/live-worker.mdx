@@ -13,18 +13,22 @@ MediaMTX ──RTSP──▶ live worker: FFmpeg ──▶ <LIVE_OUTPUT_DIR>/<st
                        API ◀──────────── playback proxy (reads live:owner:<stream> from Redis)
 ```
 
-## One job per session
+## One job per connection
 
 When a stream goes online, ingest moves it to `connected` and the API puts one job on the BullMQ queue `live`:
 
 ```ts
 interface LiveJobData {
   streamId: string;
-  sessionId: string; // also the job ID
+  sessionId: string;
+  connection: number; // 1, then one more per reconnect within the window
   orgId: string;
   mode: "standard" | "passthrough";
 }
+// Job ID: `${sessionId}-${connection}`
 ```
+
+A reconnect within the window continues the session as its next connection, with a job of its own, so it starts at once even while the previous connection's job is still finishing. The end signals below stay keyed on the session.
 
 A worker runs up to `LIVE_MAX_STREAMS_PER_WORKER` sessions at once. The job runs as long as the stream does. A worker that dies mid-session leaves its job stalled, and BullMQ hands it to another worker, which continues the session.
 
@@ -33,6 +37,8 @@ The worker pulls the stream from MediaMTX over RTSP (TCP), as the user `live-wor
 ```text
 rtsp://live-worker:<LIVE_READ_SECRET>@<MEDIAMTX_HOST>:8554/live/<stream id>
 ```
+
+With several ingest servers, the job names the server its stream is on, and the worker reads from that server's `internalHost` and `rtspPort` instead of `MEDIAMTX_HOST` (see [Live on several servers](/docs/configuration/live-servers)). Any worker can run any server's streams.
 
 MediaMTX grants `read` to that user and secret only. The secret is removed from everything the worker logs or reports.
 
@@ -47,7 +53,7 @@ Both write 2 second segments. In standard mode every rendition has a keyframe ev
 
 ## Output on disk
 
-Each session writes to its own folder, `<LIVE_OUTPUT_DIR>/<stream id>/<session id>/` (a volume, `live_hls`, in compose):
+Each connection of a session writes to its own folder, `<LIVE_OUTPUT_DIR>/<stream id>/<session id>-<connection>/` (a volume, `live_hls`, in compose):
 
 | File                                | Contents                                                                                                      |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -88,6 +94,16 @@ The worker reports to the API's internal endpoints with an M2M token (client ID 
 - `POST /api/internal/live/sessions/{sessionId}/active` once the master playlist exists and every rendition lists a segment. The stream moves to `active` and `live_stream.active` is sent. Repeating it changes nothing; a session that has ended answers `409`.
 - `POST /api/internal/live/sessions/{sessionId}/errored` when FFmpeg cannot be kept running (below). The session ends with the reason `error` and the stream goes back to `idle`.
 
+## Simulcast
+
+Once a session is running, the worker asks `GET /api/internal/live/sessions/{sessionId}/simulcast-targets` for the stream's enabled [simulcast targets](/docs/concepts/live-streams#simulcast), and again every 10 seconds to pick up changes. The API decrypts each stream key and checks the URL against the SSRF guard again before handing out the publish URL.
+
+For each target the worker runs one more FFmpeg that reads the stream from MediaMTX over RTSP and copies it (`-c copy`, first video and first audio track) to the target as FLV over RTMP or RTMPS. Nothing is re-encoded, so a target costs little CPU.
+
+It reports every change with `POST /api/internal/live/sessions/{sessionId}/simulcast-targets/{targetId}/status`: `starting` when FFmpeg starts, `live` once it writes its first progress, `retrying` when it exits, `failed` when the worker gives up and `idle` when forwarding stops. Error messages are sent with the publish URL and stream key removed.
+
+A dropped target is retried after 2 seconds, doubling up to 60 seconds. A run that lasted 30 seconds resets the count; after 8 failures in a row the target is `failed` until the next session. A target removed or disabled during the session is stopped. When the session ends, every forwarder stops and the API puts the targets back to `idle`.
+
 ## Session end and crashes
 
 When the encoder goes offline, ingest sets `live:ended:<session id>` (for an hour) and publishes the session ID on the Redis channel `live:ended`. The worker subscribes to that channel:
@@ -95,19 +111,37 @@ When the encoder goes offline, ingest sets `live:ended:<session id>` (for an hou
 - **Session over.** On the message, the worker gives FFmpeg 5 seconds to finish reading, then stops it; FFmpeg closes the playlists with `#EXT-X-ENDLIST` and the job completes. An FFmpeg that exits on its own is also a clean end when the key appeared during the job (the message was missed), or when the key was already there and the job never had output (the stream was gone before the worker could read it).
 - **Crash.** Any other exit is a crash. FFmpeg restarts after 1, 2, 4, 8 and 15 seconds, continuing the same playlists (`append_list`), so viewers keep their place. A run that lasted 30 seconds resets the count. After 5 failures in a row, the worker reports the session as errored.
 
+## Recordings
+
+The worker also consumes the `live-recording` queue: one job per ended session, retried 5 times from 30 seconds apart. MediaMTX records the live streams whose session records to `<LIVE_RECORDINGS_DIR>/live/<stream id>/<start>.mp4`, a volume the two share. For a job, the worker:
+
+1. takes the segments MediaMTX started between the session's start (less 10 seconds: MediaMTX starts recording before it reports the stream online) and its end, so a reconnect within the window is part of the recording and the next session is not;
+2. waits until none of them has been written for 5 seconds (an encoder ended with `complete` keeps sending until ingest disconnects it), for at most 2 minutes;
+3. joins them into `<LIVE_RECORDINGS_DIR>/joined/<session id>.mp4` with FFmpeg's concat demuxer, copying every stream (`-c copy -movflags +faststart`);
+4. uploads the file to the video's `raw/` key, reports it to `POST /api/internal/live/sessions/<session id>/recording` (the API queues the video for the transcoder), then deletes the segments.
+
+A job without a video (the stream deleted, or recording off, which normally leaves no segments) only deletes the segments. A job out of attempts reports the recording as failed, and the video fails; its segments stay until MediaMTX's `recordDeleteAfter` (a week). The API queues again any recording still a draft 2 minutes after its session ended.
+
+Every 10 seconds the worker writes the volume's free space to `live:recordings:disk` in Redis (expiring after 30 seconds); ingest refuses new sessions while it says the volume is full.
+
 ## Configuration
 
-| Variable                      | Default                    | Notes                                                                       |
-| ----------------------------- | -------------------------- | --------------------------------------------------------------------------- |
-| `API_URL`                     | (required)                 | The API on the internal network.                                            |
-| `LIVE_WORKER_ID`              | `worker-live`              | M2M client ID.                                                              |
-| `LIVE_WORKER_SECRET`          | (required)                 | M2M secret: the API's `TRANSCODER_SECRET`.                                  |
-| `LIVE_READ_SECRET`            | (required)                 | MediaMTX read secret of the user `live-worker`.                             |
-| `MEDIAMTX_HOST`               | (required)                 | MediaMTX on the internal network (`mediamtx` in compose).                   |
-| `MEDIAMTX_RTSP_PORT`          | `8554`                     | MediaMTX's RTSP port.                                                       |
-| `LIVE_MAX_STREAMS_PER_WORKER` | `4`                        | Sessions one worker runs at once.                                           |
-| `HW_ENCODER`                  | `libx264`                  | Video encoder of standard mode.                                             |
-| `LIVE_HTTP_PORT`              | `4200`                     | Port of `/health` and `/live/…`.                                            |
-| `LIVE_INTERNAL_URL`           | `http://<hostname>:<port>` | The address registered in `live:owner:<stream id>`.                         |
-| `LIVE_OUTPUT_DIR`             | `/var/lib/vidcastx-live`   | Where sessions write their HLS (the image's default; a temp folder in dev). |
-| `SHUTDOWN_GRACE_SECONDS`      | `10`                       | How long a stopping worker waits before exiting.                            |
+| Variable                      | Default                        | Notes                                                                                                 |
+| ----------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `API_URL`                     | (required)                     | The API on the internal network.                                                                      |
+| `LIVE_WORKER_ID`              | `worker-live`                  | M2M client ID.                                                                                        |
+| `LIVE_WORKER_SECRET`          | (required)                     | M2M secret: the API's `TRANSCODER_SECRET`.                                                            |
+| `LIVE_READ_SECRET`            | (required)                     | MediaMTX read secret of the user `live-worker`.                                                       |
+| `MEDIAMTX_HOST`               | (required)                     | MediaMTX on the internal network (`mediamtx` in compose), for jobs that name no ingest server.        |
+| `MEDIAMTX_RTSP_PORT`          | `8554`                         | MediaMTX's RTSP port.                                                                                 |
+| `LIVE_MAX_STREAMS_PER_WORKER` | `4`                            | Sessions one worker runs at once.                                                                     |
+| `HW_ENCODER`                  | `libx264`                      | Video encoder of standard mode.                                                                       |
+| `LIVE_HTTP_PORT`              | `4200`                         | Port of `/health` and `/live/…`.                                                                      |
+| `LIVE_INTERNAL_URL`           | `http://<hostname>:<port>`     | The address registered in `live:owner:<stream id>`.                                                   |
+| `LIVE_OUTPUT_DIR`             | `/var/lib/vidcastx-live`       | Where sessions write their HLS (the image's default; a temp folder in dev).                           |
+| `SHUTDOWN_GRACE_SECONDS`      | `10`                           | How long a stopping worker waits before exiting.                                                      |
+| `LIVE_RECORDINGS_DIR`         | `/var/lib/vidcastx-recordings` | MediaMTX's recordings, a volume shared with it (a temp folder in dev).                                |
+| `LIVE_RECORDING_MIN_FREE_MB`  | `2048`                         | Below this much free space on the recordings volume, ingest refuses new sessions.                     |
+| `LIVE_RECORDING_CONCURRENCY`  | `2`                            | Recordings joined and uploaded at once.                                                               |
+| `LIVE_INGEST_SERVER_ID`       | empty (`default`)              | The ingest server whose recordings volume this worker shares: it saves that server's recordings only. |
+| `S3_*`                        | (required)                     | The bucket recordings are uploaded to, as for the transcoder.                                         |

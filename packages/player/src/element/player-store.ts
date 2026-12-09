@@ -43,3 +43,26 @@ export function playerStore(player: Element): PlayerStore | null {
   const store: unknown = Reflect.get(player, "store");
   return isPlayerStore(store) ? store : null;
 }
+
+function isTimeRange(value: unknown): value is readonly [number, number] {
+  if (!Array.isArray(value)) return false;
+  const times: unknown[] = value;
+  return times.length === 2 && times.every((time) => typeof time === "number");
+}
+
+/**
+ * The store's seekable ranges (the buffer feature's `seekable`, `[start, end]`
+ * pairs), read at runtime like the rest of the store; empty when it has none.
+ */
+export function seekableRanges(store: PlayerStore): (readonly [number, number])[] {
+  const seekable: unknown = Reflect.get(store, "seekable");
+  if (!Array.isArray(seekable)) return [];
+  const ranges: unknown[] = seekable;
+  return ranges.filter((range) => isTimeRange(range));
+}
+
+/** The live feature's `liveEdgeStart` (seconds), or `NaN` when the store has none. */
+export function liveEdgeStart(store: PlayerStore): number {
+  const value: unknown = Reflect.get(store, "liveEdgeStart");
+  return typeof value === "number" ? value : Number.NaN;
+}

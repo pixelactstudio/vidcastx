@@ -768,6 +768,9 @@ importers:
       '@vidcastx/redis':
         specifier: workspace:^
         version: link:../../packages/redis
+      '@vidcastx/storage':
+        specifier: workspace:^
+        version: link:../../packages/storage
       '@vidcastx/worker-kit':
         specifier: workspace:^
         version: link:../../packages/worker-kit

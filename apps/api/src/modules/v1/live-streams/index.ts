@@ -7,7 +7,9 @@ import { whipUrl } from "@server/live/ingest";
 import { WEBRTC_NEEDS_STANDARD } from "@server/live/ingest-auth";
 import { moveLiveStream } from "@server/live/lifecycle";
 import { presentLiveStream } from "@server/live/presenter";
+import { ingestServerOf } from "@server/live/placement";
 import { PUBLISH_TOKEN_DEFAULT_TTL_SECONDS, signPublishToken } from "@server/live/publish-token";
+import { discardRecordingVideos, queueRecordingBestEffort } from "@server/live/recording";
 import { liveSettings } from "@server/live/settings";
 import { signalLiveEndedBestEffort } from "@server/live/signals";
 import { isLive } from "@server/live/transitions";
@@ -27,6 +29,7 @@ import {
   LiveSessionListResponse,
   LiveStreamHealthResponse,
   LiveStreamIdParam,
+  LiveStreamLimitsResponse,
   LiveStreamListResponse,
   LiveStreamResponse,
   LiveStreamWithKeyResponse,
@@ -35,6 +38,7 @@ import {
   UpdateLiveStreamBody,
 } from "./model";
 import { LiveStreamService } from "./service";
+import { simulcastTargetController } from "./simulcast-targets";
 
 /** Default playback-token lifetime: one hour, as for videos. */
 const DEFAULT_TOKEN_TTL_SECONDS = 60 * 60;
@@ -112,7 +116,7 @@ const liveStreamItemController = new Elysia({
     {
       detail: operation("Live Streams", "Update a live stream", {
         description:
-          "Change the name, folder, visibility, mode, reconnect window, recording, `externalId` or `passthrough`. Mode and recording changes apply from the next session. Sends `live_stream.updated`.",
+          "Change the name, folder, visibility, mode, reconnect window, DVR window, recording, `externalId` or `passthrough`. Mode, DVR and recording changes apply from the next session. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`. Sends `live_stream.updated`.",
       }),
       body: UpdateLiveStreamBody,
       response: { 200: LiveStreamResponse, 400: ErrorResponse, 404: ErrorResponse },
@@ -127,15 +131,19 @@ const liveStreamItemController = new Elysia({
       await invalidatePlayable(result.deleted.playbackId);
       if (result.endedSession) {
         await signalLiveEndedBestEffort(result.endedSession.id);
+        // No video for a deleted stream's last session: the worker only deletes its recorded segments.
+        await queueRecordingBestEffort(result.endedSession, { withVideo: false });
         await emitLiveSessionEnded(result.endedSession, result.deleted);
       }
+      // Recordings not saved yet go with their sessions: no draft is left behind.
+      await discardRecordingVideos(result.unsavedRecordings);
       await emitLiveStreamDeleted(result.deleted);
       return { status: "deleted" as const, id: liveStream.id };
     },
     {
       detail: operation("Live Streams", "Delete a live stream", {
         description:
-          "Deletes the stream and its session history; recordings stay in the library as videos. A live session is ended first (`live_session.ended`, reason `deleted`). Sends `live_stream.deleted`. Needs an owner or admin role (API keys qualify).",
+          "Deletes the stream and its session history; saved recordings stay in the library as videos. A live session is ended first (`live_session.ended`, reason `deleted`) and its recording is discarded, as are recordings not saved yet (their draft videos are deleted, with `video.deleted`). Sends `live_stream.deleted`. Needs an owner or admin role (API keys qualify).",
       }),
       requireManager: true,
       response: { 200: DeleteLiveStreamResponse, 403: ErrorResponse, 404: ErrorResponse },
@@ -186,7 +194,8 @@ const liveStreamItemController = new Elysia({
       return {
         token,
         expiresAt: expiresAt.toISOString(),
-        whipUrl: whipUrl(liveSettings.webrtc.url, liveStream.id),
+        // The stream publishes to its own ingest server: the browser must reach that MediaMTX.
+        whipUrl: whipUrl(ingestServerOf(liveStream).webrtc, liveStream.id),
         iceServers: iceServersFor(liveSettings.webrtc.iceServers, liveStream.id, TURN_CREDENTIAL_TTL_SECONDS),
       };
     },
@@ -330,6 +339,19 @@ export const liveStreamController = new Elysia({
     },
   )
 
+  .get(
+    "/limits",
+    function getLiveStreamLimits() {
+      return { dvrMaxSeconds: liveSettings.dvrMaxSeconds };
+    },
+    {
+      detail: operation("Live Streams", "Get the live stream limits", {
+        description: "This server's limits on live stream settings: the longest DVR window a stream may set.",
+      }),
+      response: { 200: LiveStreamLimitsResponse },
+    },
+  )
+
   .post(
     "/",
     async function createLiveStream({ body, principal, status }) {
@@ -341,11 +363,13 @@ export const liveStreamController = new Elysia({
     {
       detail: operation("Live Streams", "Create a live stream", {
         description:
-          "Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 409 when the organization already has `LIVE_MAX_STREAMS_PER_ORG` streams.",
+          "Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`; 409 when the organization already has `LIVE_MAX_STREAMS_PER_ORG` streams.",
       }),
       body: CreateLiveStreamBody,
       response: { 200: LiveStreamWithKeyResponse, 400: ErrorResponse, 409: ErrorResponse },
     },
   )
 
+  // Before the item controller: `/:id/simulcast-targets/...` has its own routes and params.
+  .use(simulcastTargetController)
   .use(liveStreamItemController);

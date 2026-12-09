@@ -9,6 +9,8 @@ import { run } from "./lib/process.ts";
 
 const PROD_COMPOSE = "docker-compose.prod.yml";
 const SYSTEM_OVERLAY = path.join(SYSTEM_ROOT, "compose", "system.yml");
+/** Live on two ingest servers and two workers: the API and browser suites' stack only. */
+const LIVE_SERVERS_OVERLAY = path.join(SYSTEM_ROOT, "compose", "live-servers.yml");
 /** The caching proxy of the playback load job, in front of the API. */
 export const CDN_OVERLAY = path.join(SYSTEM_ROOT, "compose", "cdn.yml");
 /** The services built from source; the rest are pulled images. */
@@ -21,7 +23,7 @@ export interface StackOptions {
   project: string;
   /** Checkout whose `docker-compose.prod.yml` (and Dockerfiles) the stack runs from. */
   checkout?: string;
-  /** Layer the test-only overlay (fakes, Mailpit, private webhook URLs, live on) on top, with the `live` profile. */
+  /** Layer the test-only overlay (fakes, Mailpit, private webhook URLs, live on) on top, and turn the `live` profile on. */
   withOverlay?: boolean;
   /** Image tag (`VIDCASTX_TAG`). */
   tag?: string;
@@ -57,6 +59,7 @@ function envFileContents(tag: string): string {
     PLAYBACK_SIGNING_SECRET: secret(),
     TRANSCODER_SECRET: secret(),
     LIVE_READ_SECRET: secret(),
+    SIMULCAST_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
     // Live ingest on ports clear of a development MediaMTX, advertised to encoders as such.
     LIVE_RTMP_PORT: String(env.SYSTEM_RTMP_PORT),
     LIVE_RTMPS_PORT: String(env.SYSTEM_RTMPS_PORT),
@@ -68,6 +71,11 @@ function envFileContents(tag: string): string {
     LIVE_WEBRTC_UDP_PORT: String(env.SYSTEM_WEBRTC_UDP_PORT),
     LIVE_WEBRTC_URL: urls.webrtc,
     LIVE_WEBRTC_ADDITIONAL_HOSTS: "127.0.0.1",
+    // The system overlay's second ingest server.
+    SYSTEM_RTMP_B_PORT: String(env.SYSTEM_RTMP_B_PORT),
+    SYSTEM_SRT_B_PORT: String(env.SYSTEM_SRT_B_PORT),
+    SYSTEM_WEBRTC_B_PORT: String(env.SYSTEM_WEBRTC_B_PORT),
+    SYSTEM_WEBRTC_B_UDP_PORT: String(env.SYSTEM_WEBRTC_B_UDP_PORT),
     VIDCASTX_TAG: tag,
   };
   return `${Object.entries(values)
@@ -97,7 +105,7 @@ export class Stack {
 
   /** The API/browser suites' stack: the current build plus the test overlay. */
   static system(): Stack {
-    return new Stack({ project: "vidcastx-system", withOverlay: true });
+    return new Stack({ project: "vidcastx-system", withOverlay: true, overlays: [LIVE_SERVERS_OVERLAY] });
   }
 
   private composeArgs(): string[] {
@@ -115,7 +123,7 @@ export class Stack {
       "--env-file",
       this.envFile,
       ...files.flatMap((file) => ["-f", file]),
-      // The system stack runs live ingest (MediaMTX) too; the self-host stacks run the default install.
+      // The live services (MediaMTX and the live worker) ship in a profile, off by default; the system stack runs them.
       ...(this.withOverlay ? ["--profile", "live"] : []),
     ];
   }
