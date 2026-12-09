@@ -63,7 +63,8 @@ describe("isLanguageTag", () => {
   });
 
   it("refuses anything that could not name a track", () => {
-    for (const tag of ["", "e", "EN", "english", "en_US", "en-", "../en", "en.vtt"]) expect(isLanguageTag(tag)).toBe(false);
+    for (const tag of ["", "e", "EN", "english", "en_US", "en-", "../en", "en.vtt"])
+      expect(isLanguageTag(tag)).toBe(false);
   });
 });
 
@@ -130,7 +131,9 @@ describe("buildWebVttFromCues", () => {
         { timing: "00:00:00.000 --> 00:00:02.500", text: "Hola." },
         { timing: "00:02.500 --> 00:05.000 align:start", text: "¡General Kenobi!" },
       ]),
-    ).toBe("WEBVTT\n\n1\n00:00:00.000 --> 00:00:02.500\nHola.\n\n2\n00:02.500 --> 00:05.000 align:start\n¡General Kenobi!\n");
+    ).toBe(
+      "WEBVTT\n\n1\n00:00:00.000 --> 00:00:02.500\nHola.\n\n2\n00:02.500 --> 00:05.000 align:start\n¡General Kenobi!\n",
+    );
   });
 
   it("keeps a model's text from ending a cue early or reading as a timing line", () => {

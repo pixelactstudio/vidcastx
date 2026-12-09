@@ -113,7 +113,9 @@ async function translateBatch(provider: TranslationProvider, batch: TranslationB
     return { texts: parseTranslation(first.reply, ids), tokensUsed: first.tokensUsed };
   } catch (error) {
     if (!(error instanceof TranslationFormatError)) throw error;
-    console.warn(`[ai] ${provider.model} returned an unusable translation of cues ${range}, retrying: ${error.message}`);
+    console.warn(
+      `[ai] ${provider.model} returned an unusable translation of cues ${range}, retrying: ${error.message}`,
+    );
   }
 
   const second = await provider.translate(batch);

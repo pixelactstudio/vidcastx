@@ -9,18 +9,18 @@ Webhook endpoints belong to an organization. Manage them in the dashboard under 
 
 ## Events
 
-| Event              | Sent when                                                                                                           |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| `video.created`    | A video was created with `POST /api/v1/videos`, as a draft, before its file is uploaded.                            |
-| `video.updated`    | A video's details were changed with `PATCH /api/v1/videos/{id}`.                                                    |
-| `video.processing` | A transcoder started on the video. Sent once per processing run, not for each progress report.                      |
-| `video.ready`      | Transcoding finished and the video can play.                                                                        |
-| `video.failed`     | Processing failed for good, after the retries.                                                                      |
-| `video.trashed`    | The video was moved to the [trash](/docs/concepts/folders-and-trash).                                               |
-| `video.deleted`    | The video was permanently deleted, by you or when the trash was purged.                                             |
-| `video.ai.ready`   | Every [AI stage](/docs/configuration/ai) of a run completed: transcript, captions, chapters, summary, search index. |
-| `video.captions.ready` | A [caption track](/docs/concepts/captions) was added or replaced: generated, translated or uploaded.          |
-| `webhook.test`     | You asked for a test with `POST /api/v1/webhooks/{id}/test`. Always delivered, whatever the endpoint's filter.      |
+| Event                  | Sent when                                                                                                           |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `video.created`        | A video was created with `POST /api/v1/videos`, as a draft, before its file is uploaded.                            |
+| `video.updated`        | A video's details were changed with `PATCH /api/v1/videos/{id}`.                                                    |
+| `video.processing`     | A transcoder started on the video. Sent once per processing run, not for each progress report.                      |
+| `video.ready`          | Transcoding finished and the video can play.                                                                        |
+| `video.failed`         | Processing failed for good, after the retries.                                                                      |
+| `video.trashed`        | The video was moved to the [trash](/docs/concepts/folders-and-trash).                                               |
+| `video.deleted`        | The video was permanently deleted, by you or when the trash was purged.                                             |
+| `video.ai.ready`       | Every [AI stage](/docs/configuration/ai) of a run completed: transcript, captions, chapters, summary, search index. |
+| `video.captions.ready` | A [caption track](/docs/concepts/captions) was added or replaced: generated, translated or uploaded.                |
+| `webhook.test`         | You asked for a test with `POST /api/v1/webhooks/{id}/test`. Always delivered, whatever the endpoint's filter.      |
 
 An endpoint can subscribe to a subset. With no filter it receives every event except `webhook.test`.
 

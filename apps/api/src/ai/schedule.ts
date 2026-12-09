@@ -139,7 +139,13 @@ export async function scheduleCaptionTranslation(
       .from(aiJobs)
       .where(and(eq(aiJobs.videoId, videoId), eq(aiJobs.type, "translate")));
     const replaced = previous.filter((job) => targets.some((language) => isTranslationInto(job.params, language)));
-    if (replaced.length > 0) await tx.delete(aiJobs).where(inArray(aiJobs.id, replaced.map((job) => job.id)));
+    if (replaced.length > 0)
+      await tx.delete(aiJobs).where(
+        inArray(
+          aiJobs.id,
+          replaced.map((job) => job.id),
+        ),
+      );
     const inserted = await tx
       .insert(aiJobs)
       .values(

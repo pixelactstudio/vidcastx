@@ -26,7 +26,12 @@ const TEXTS = ["one", "two", "three", "four", "five"];
 
 describe("parseTranslation", () => {
   it("returns the texts in order when every id is there", () => {
-    const reply = JSON.stringify({ cues: [{ id: 3, text: "tres" }, { id: 4, text: "cuatro" }] });
+    const reply = JSON.stringify({
+      cues: [
+        { id: 3, text: "tres" },
+        { id: 4, text: "cuatro" },
+      ],
+    });
     expect(parseTranslation(reply, [3, 4])).toEqual(["tres", "cuatro"]);
   });
 
@@ -36,7 +41,12 @@ describe("parseTranslation", () => {
     expect(() => parseTranslation(JSON.stringify({ cues: [{ id: 1, text: "uno" }] }), [1, 2])).toThrow(
       "Expected 2 cues, got 1",
     );
-    const swapped = JSON.stringify({ cues: [{ id: 2, text: "dos" }, { id: 1, text: "uno" }] });
+    const swapped = JSON.stringify({
+      cues: [
+        { id: 2, text: "dos" },
+        { id: 1, text: "uno" },
+      ],
+    });
     expect(() => parseTranslation(swapped, [1, 2])).toThrow("Cue 1 of the reply has id 2, expected 1");
   });
 });
@@ -97,7 +107,14 @@ describe("translateCues", () => {
   });
 
   it("keeps the source text of a cue the model left empty", async () => {
-    const { provider } = scriptedProvider([() => ({ cues: [{ id: 1, text: "UNO" }, { id: 2, text: "  " }] })]);
+    const { provider } = scriptedProvider([
+      () => ({
+        cues: [
+          { id: 1, text: "UNO" },
+          { id: 2, text: "  " },
+        ],
+      }),
+    ]);
 
     const result = await translateCues(provider, { sourceLanguage: "en", targetLanguage: "es", texts: ["one", "♪"] });
 

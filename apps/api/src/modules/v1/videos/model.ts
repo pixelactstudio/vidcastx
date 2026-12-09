@@ -1,7 +1,6 @@
+import { LANGUAGE_PATTERN, MAX_CAPTIONS_BYTES } from "@server/captions/webvtt";
 import { createSelectSchema } from "drizzle-typebox";
 import { t } from "elysia";
-
-import { LANGUAGE_PATTERN, MAX_CAPTIONS_BYTES } from "@server/captions/webvtt";
 
 import { CAPTION_SOURCES } from "@vidcastx/database/schema/caption-schema";
 import { videos, videoStatusEnum } from "@vidcastx/database/schema/video-schema";

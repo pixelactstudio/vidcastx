@@ -114,7 +114,8 @@ describe("caption tracks", () => {
   it("refuses files that are not WebVTT, bad languages and files over 1 MB", async () => {
     const owner = await createSession();
     const video = await readyVideo(owner);
-    const post = (body: { language: string; vtt: string }) => captionsOf(video.id).post(body, { headers: owner.headers });
+    const post = (body: { language: string; vtt: string }) =>
+      captionsOf(video.id).post(body, { headers: owner.headers });
 
     const srt = await post({ language: "en", vtt: "1\n00:00:00,000 --> 00:00:01,000\nHi\n" });
     expect(srt.status).toBe(400);

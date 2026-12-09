@@ -14,11 +14,7 @@ import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { ErrorState } from "#app/components/error-state";
 import { FormError } from "#app/components/form/form-error";
 import { useAppForm } from "#app/components/form/use-app-form";
-import {
-  useDeleteCaptions,
-  useTranslateCaptions,
-  useUploadCaptions,
-} from "#app/features/videos/api/video-mutations";
+import { useDeleteCaptions, useTranslateCaptions, useUploadCaptions } from "#app/features/videos/api/video-mutations";
 import { captionsQueryOptions } from "#app/features/videos/api/video-queries";
 import {
   CaptionTranslateSchema,

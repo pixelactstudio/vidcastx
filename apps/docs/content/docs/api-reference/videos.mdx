@@ -395,9 +395,9 @@ Queues the transcript, captions, chapters, summary and search index again, repla
 
 ### Response 200
 
-| Field    | Type                                                    |
-| -------- | ------------------------------------------------------- |
-| `status` | `"queued"`                                              |
+| Field    | Type                                                                   |
+| -------- | ---------------------------------------------------------------------- |
+| `status` | `"queued"`                                                             |
 | `stages` | `array<"transcribe" \| "generate_metadata" \| "embed" \| "translate">` |
 
 ### Errors
@@ -796,15 +796,15 @@ Every caption track of the video, oldest first: generated from the transcript, t
 
 ### Response 200
 
-| Field                  | Type                                        | Description                                                                         |
-| ---------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `captions`             | `array<object>`                             |                                                                                     |
-| `captions[].language`  | `string`                                    | BCP 47 language tag, e.g. `en`                                                      |
-| `captions[].label`     | `string`                                    | What players show in their captions menu                                            |
-| `captions[].source`    | `"generated" \| "translated" \| "uploaded"` | `generated` from the transcript, `translated` from another track, or `uploaded`     |
-| `captions[].url`       | `string`                                    | Presigned WebVTT URL                                                                |
-| `captions[].createdAt` | `string (date-time)`                        |                                                                                     |
-| `captions[].updatedAt` | `string (date-time)`                        |                                                                                     |
+| Field                  | Type                                        | Description                                                                     |
+| ---------------------- | ------------------------------------------- | ------------------------------------------------------------------------------- |
+| `captions`             | `array<object>`                             |                                                                                 |
+| `captions[].language`  | `string`                                    | BCP 47 language tag, e.g. `en`                                                  |
+| `captions[].label`     | `string`                                    | What players show in their captions menu                                        |
+| `captions[].source`    | `"generated" \| "translated" \| "uploaded"` | `generated` from the transcript, `translated` from another track, or `uploaded` |
+| `captions[].url`       | `string`                                    | Presigned WebVTT URL                                                            |
+| `captions[].createdAt` | `string (date-time)`                        |                                                                                 |
+| `captions[].updatedAt` | `string (date-time)`                        |                                                                                 |
 
 ### Errors
 
@@ -837,11 +837,11 @@ Adds your own WebVTT captions (at most 1 MB) in a language, replacing the video'
 
 JSON.
 
-| Field      | Type     | Required | Description                                                                                                      |
-| ---------- | -------- | -------- | ---------------------------------------------------------------------------------------------------------------- |
-| `language` | `string` | yes      | BCP 47 language tag of the track, e.g. `en` or `pt-BR`. pattern `^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$`               |
+| Field      | Type     | Required | Description                                                                                                    |
+| ---------- | -------- | -------- | -------------------------------------------------------------------------------------------------------------- |
+| `language` | `string` | yes      | BCP 47 language tag of the track, e.g. `en` or `pt-BR`. pattern `^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$`             |
 | `label`    | `string` | no       | What players show in their captions menu. Defaults to the language's name, e.g. `English`. 1 to 100 characters |
-| `vtt`      | `string` | yes      | The WebVTT file's contents, at most 1 MB. 1 to 1000000 characters                                               |
+| `vtt`      | `string` | yes      | The WebVTT file's contents, at most 1 MB. 1 to 1000000 characters                                              |
 
 ### Response 200
 
@@ -890,15 +890,15 @@ Queues AI translations of the video's captions (the track in the transcript's la
 
 JSON.
 
-| Field       | Type            | Required | Description                                                     |
-| ----------- | --------------- | -------- | --------------------------------------------------------------- |
+| Field       | Type            | Required | Description                                                         |
+| ----------- | --------------- | -------- | ------------------------------------------------------------------- |
 | `languages` | `array<string>` | yes      | Languages to translate the captions into, at most 20. 1 to 20 items |
 
 ### Response 200
 
-| Field       | Type            | Description                                                                                                                        |
-| ----------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `status`    | `"queued"`      |                                                                                                                                    |
+| Field       | Type            | Description                                                                                                                    |
+| ----------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `status`    | `"queued"`      |                                                                                                                                |
 | `languages` | `array<string>` | The languages queued. Ones that need no translation (the source track's language, or one with uploaded captions) are left out. |
 
 ### Errors

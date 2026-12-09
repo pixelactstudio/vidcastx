@@ -9,11 +9,11 @@ AI is optional. VidcastX does not ship models: it calls hosted providers such as
 
 When a video finishes transcoding, VidcastX runs up to four stages, depending on what you configured:
 
-| Stage                | Needs                      | Produces                                                                                         |
-| -------------------- | -------------------------- | ------------------------------------------------------------------------------------------------ |
-| Transcribe           | Speech-to-text             | A timed transcript and a `generated` [caption track](/docs/concepts/captions) in its language   |
-| Chapters and summary | An LLM (and the above)     | A chapter list with start times, and a short summary                                             |
-| Embed                | Embeddings (and the first) | Vectors that power semantic search                                                               |
+| Stage                | Needs                      | Produces                                                                                               |
+| -------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Transcribe           | Speech-to-text             | A timed transcript and a `generated` [caption track](/docs/concepts/captions) in its language          |
+| Chapters and summary | An LLM (and the above)     | A chapter list with start times, and a short summary                                                   |
+| Embed                | Embeddings (and the first) | Vectors that power semantic search                                                                     |
 | Translate            | An LLM (and the first)     | A `translated` caption track per language in `AI_CAPTION_LANGUAGES`, see [below](#caption-translation) |
 
 Every stage starts from the transcript, so **speech-to-text is the switch**: without it nothing runs. Chapters and summary additionally need an LLM, and semantic search additionally needs an embeddings provider.
@@ -22,11 +22,11 @@ The `video.ai.ready` [webhook](/docs/webhooks) fires once every stage of a run h
 
 ## Providers
 
-| Job               | Provider                                             | Variables                                                                                                         |
-| ----------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Speech-to-text    | Any OpenAI-compatible `/audio/transcriptions`        | `AI_STT_BASE_URL`, `AI_STT_API_KEY`, `AI_STT_MODEL`                                                               |
+| Job                                    | Provider                                             | Variables                                                                                                         |
+| -------------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Speech-to-text                         | Any OpenAI-compatible `/audio/transcriptions`        | `AI_STT_BASE_URL`, `AI_STT_API_KEY`, `AI_STT_MODEL`                                                               |
 | Chapters, summary, caption translation | Claude, or any OpenAI-compatible `/chat/completions` | `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`, `AI_LLM_PROVIDER`, `AI_LLM_BASE_URL`, `AI_LLM_API_KEY`, `AI_LLM_MODEL` |
-| Embeddings        | Any OpenAI-compatible `/embeddings`                  | `AI_EMBEDDINGS_BASE_URL`, `AI_EMBEDDINGS_API_KEY`, `AI_EMBEDDINGS_MODEL`                                          |
+| Embeddings                             | Any OpenAI-compatible `/embeddings`                  | `AI_EMBEDDINGS_BASE_URL`, `AI_EMBEDDINGS_API_KEY`, `AI_EMBEDDINGS_MODEL`                                          |
 
 Set them on the API (`prod.env` when [self-hosting](/docs/self-hosting), `.env` in development).
 
@@ -44,7 +44,7 @@ Set them on the API (`prod.env` when [self-hosting](/docs/self-hosting), `.env` 
 | `AI_EMBEDDINGS_BASE_URL` | `https://api.openai.com/v1` | Where `/embeddings` lives.                                                                                  |
 | `AI_EMBEDDINGS_API_KEY`  | none                        | Embeddings are on when a key **or** a base URL is set.                                                      |
 | `AI_EMBEDDINGS_MODEL`    | `text-embedding-3-small`    | The model must return **1536-dimension** vectors, which is what the search index stores.                    |
-| `AI_CAPTION_LANGUAGES`   | none                        | Languages every transcript's captions are translated into, comma-separated: `es,fr,de`. Needs the LLM.       |
+| `AI_CAPTION_LANGUAGES`   | none                        | Languages every transcript's captions are translated into, comma-separated: `es,fr,de`. Needs the LLM.      |
 
 The simplest setup is an OpenAI key for speech-to-text and embeddings plus an Anthropic key:
 
@@ -88,14 +88,14 @@ A new transcript translates again only the languages in `AI_CAPTION_LANGUAGES`; 
 
 ## What happens when something is missing
 
-| Configured                     | Result                                       |
-| ------------------------------ | -------------------------------------------- |
-| Nothing                        | No AI. A video's AI status is `disabled`.    |
+| Configured                     | Result                                                                                      |
+| ------------------------------ | ------------------------------------------------------------------------------------------- |
+| Nothing                        | No AI. A video's AI status is `disabled`.                                                   |
 | Only an LLM or only embeddings | No run: both start from a transcript. An LLM alone can still translate captions you upload. |
-| Speech-to-text                 | Transcript and captions.                     |
-| Speech-to-text and an LLM      | Plus chapters and summary.                   |
-| Speech-to-text and embeddings  | Plus semantic search.                        |
-| All three                      | Everything.                                  |
+| Speech-to-text                 | Transcript and captions.                                                                    |
+| Speech-to-text and an LLM      | Plus chapters and summary.                                                                  |
+| Speech-to-text and embeddings  | Plus semantic search.                                                                       |
+| All three                      | Everything.                                                                                 |
 
 Search always works. With embeddings it is **semantic**: it ranks transcript passages by meaning and returns the second to jump to. Without them it falls back to **text**: it matches titles and transcripts as plain text. The response says which `mode` it used.
 
