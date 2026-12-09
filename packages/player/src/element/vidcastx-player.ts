@@ -564,7 +564,8 @@ export class VidcastxPlayerElement extends HTMLElement {
   #applyLive(view: LiveView, reconnect: boolean): void {
     const media = this.#media;
     if (!media) return;
-    const previous = this.#liveState;
+    // `recording` never precedes a live view: the recording is a video and ends live mode.
+    const previous = this.#liveState === "recording" ? null : this.#liveState;
     this.#liveView = view;
     const start = shouldStartLive({ previous, autoplay: this.autoplay, viewerWasPlaying: this.#viewerWasPlaying });
 
