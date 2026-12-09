@@ -72,8 +72,9 @@ export function usePinVideo() {
   return useMutation({
     mutationFn: async (input: { videoId: string; pinned: boolean }) =>
       unwrap(await api.api.v1.videos({ id: input.videoId }).patch({ pinned: input.pinned })),
-    onSuccess: async (video) => {
-      toast.success(video.pinned ? "Pinned to the top" : "Unpinned");
+    // The API answers with a status, not the video: the toast follows what was asked.
+    onSuccess: async (_result, input) => {
+      toast.success(input.pinned ? "Pinned to the top" : "Unpinned");
       await invalidate();
     },
     onError: reportFailure("Could not change the pin"),
