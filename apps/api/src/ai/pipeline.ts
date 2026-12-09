@@ -1,5 +1,6 @@
 import { removeGeneratedTracksExcept, saveCaptionTrack } from "@server/captions/store";
 import { objectStorage } from "@server/lib/object-storage";
+import { invalidatePlayable } from "@server/modules/v1/playback/cache";
 import { emitVideoEvent } from "@server/modules/v1/videos/events";
 
 import { eq } from "@vidcastx/database";
@@ -145,6 +146,8 @@ async function runInsights(video: Video, transcript: StoredTranscript, provider:
       tokensUsed,
     });
   });
+  // The watch page shows the new chapters.
+  await invalidatePlayable(video.playbackId);
   return { tokensUsed };
 }
 

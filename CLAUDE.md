@@ -10,67 +10,41 @@ VidcastX is open-source (MIT), self-hostable, Mux-shaped video infrastructure bu
 
 ## Commands
 
-All commands are run from the repository root unless noted.
+**Nothing runs locally except using the app.** No formatting, lint, type checks, tests, migration generation, lockfile updates or builds on this machine, for people and agents alike. Write the code, commit, push, and read the result in GitHub Actions (`gh pr checks <n>`, `gh run view <id> --log-failed`). CI's Autofix job formats, generates the migration and updates the lockfile, commits each fix on the branch and starts CI again; pull before you push more.
 
-### Development
-
-```bash
-pnpm dev                  # Run all apps in dev mode
-pnpm dev:app              # Run apps/app and its dependencies only
-pnpm dev:api              # Run apps/api and its dependencies only
-pnpm dev:docs             # Run the docs site (apps/docs, port 4002)
-```
-
-### Worktrees
+### Using the app (the only local commands)
 
 ```bash
+docker compose up -d         # Start PostgreSQL, Redis, MinIO and Mailpit (dev mail catcher)
+pnpm dev                     # Run all apps in dev mode
+pnpm dev:app                 # Run apps/app and its dependencies only
+pnpm dev:api                 # Run apps/api and its dependencies only
+pnpm dev:docs                # Run the docs site (apps/docs, port 4002)
+pnpm db:migrate              # Apply committed migrations to the local database
+pnpm db:studio               # Open Drizzle Studio
 pnpm worktree:new <branch>   # New worktree from origin/dev, env files copied, deps installed
 pnpm worktree:setup          # Prepare a worktree created by another tool
 ```
 
-### Build & Type Check
+### Run in CI (never locally)
 
-```bash
-pnpm build                # Build all packages/apps
-pnpm check-types          # TypeScript type checking across all workspaces
-```
+| What                 | Where in `.github/workflows/ci.yml`                                         | Script                                                                 |
+| -------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Format (Oxfmt)       | Autofix: `vp fmt . --write`, committed as `style: format`                   | `pnpm format:fix`                                                      |
+| Migration generation | Autofix: drizzle-kit generate, committed as `build(db): generate migration` | `pnpm --filter studio db:generate --name=<branch slug>`                |
+| API reference        | Autofix: committed as `docs: regenerate the API reference`                  | `pnpm --filter api openapi:export`, `pnpm --filter docs api-reference` |
+| Lockfile             | Autofix: committed as `build: update lockfile`                              | `pnpm install --lockfile-only`                                         |
+| Lint, knip, sherif   | Checks                                                                      | `pnpm lint`, `pnpm knip`, `pnpm lint:ws`                               |
+| Type check, builds   | Checks                                                                      | `pnpm check-types`, `pnpm build`                                       |
+| Migration checks     | Checks: unchanged and in order, Squawk, replay on an empty database         | `scripts/check-migrations.sh`                                          |
+| Unit, integration    | Tests (sharded), Test report (coverage floors)                              | `pnpm test:unit`, `pnpm test:integration`                              |
+| System suites        | Images, System                                                              | `pnpm test:system` (apps/system)                                       |
 
-### Linting & Formatting
-
-```bash
-pnpm lint                 # Lint the whole repo (vp lint: Oxlint, type-aware)
-pnpm lint:fix             # Auto-fix lint issues
-pnpm format               # Check formatting (vp fmt: Oxfmt)
-pnpm format:fix           # Auto-fix formatting
-pnpm lint:ws              # Check workspace consistency with sherif
-pnpm knip                 # Unused files, exports and dependencies (knip)
-```
-
-Lint, format and the staged-file checks are configured in the root `vite.config.ts` (Vite+), knip in `knip.jsonc`, TypeScript in `tooling/typescript-config/`. Before modifying any of those, read `.claude/rules/tooling.md` — several flags are explicitly off for documented reasons (e.g. `exactOptionalPropertyTypes`, `noPropertyAccessFromIndexSignature`).
-
-### Database
-
-```bash
-pnpm db:generate          # Generate Drizzle migration files from schema changes
-pnpm db:migrate           # Run pending migrations
-pnpm db:push              # Push schema directly (dev only, no migration file)
-pnpm db:studio            # Open Drizzle Studio
-```
+Lint and format are configured in the root `vite.config.ts` (Vite+), knip in `knip.jsonc`, TypeScript in `tooling/typescript-config/`. Before modifying any of those, read `.claude/rules/tooling.md` — several flags are explicitly off for documented reasons (e.g. `exactOptionalPropertyTypes`, `noPropertyAccessFromIndexSignature`). `pnpm db:push` is never used.
 
 ### Tests
 
-```bash
-pnpm test                 # unit + integration (Vitest in every workspace); coverage floors are checked in CI
-pnpm test:unit            # *.test.ts: pure logic, needs only Node
-pnpm test:integration     # *.integration.test.ts: real Postgres/Redis/MinIO via Testcontainers, needs only Docker
-pnpm test:system          # API, browser and self-host suites against the production images (apps/system), needs only Docker
-```
-
-### Local Infrastructure
-
-```bash
-docker compose up -d      # Start PostgreSQL, Redis, MinIO and Mailpit (dev mail catcher) locally
-```
+Tests are Vitest, in every workspace: `*.test.ts` (unit, pure logic) and `*.integration.test.ts` (real Postgres, Redis and MinIO via Testcontainers). The system suites in `apps/system` run against the production images. All of them run in CI only: write the test, push, and read the CI result.
 
 Self-hosting runs from `docker-compose.prod.yml` configured by `prod.env` (copy `prod.env.example`).
 
@@ -136,7 +110,7 @@ Each app uses `@t3-oss/env-core` for Zod-validated environment variables defined
 
 ## Code Style Guidelines
 
-Canonical style rules live in `.claude/rules/code-style.md` + `typesafety.md` + `error-handling.md`. Lint enforces most automatically (unused-import autofix, type-aware strict rules, `vp fmt` on commit).
+Canonical style rules live in `.claude/rules/code-style.md` + `typesafety.md` + `error-handling.md`. Lint enforces most of them in CI (type-aware strict rules), and CI's Autofix job formats.
 
 Quick reminders:
 
@@ -218,7 +192,7 @@ Recent improvements to `apps/api` aligned with Elysia skill best practices:
 - Never mark a task complete without proving it works.
 - Diff behavior between `main` and your changes when relevant.
 - Ask "would a staff engineer approve this?" before declaring done.
-- Run tests, check logs, demonstrate correctness — don't infer it.
+- Push and read CI: tests, logs and checks green on the head commit demonstrate correctness — don't infer it.
 
 ### 5. Demand Elegance (Balanced)
 

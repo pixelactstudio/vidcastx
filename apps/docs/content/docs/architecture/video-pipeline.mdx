@@ -63,8 +63,11 @@ The worker (`workers/transcoder/src/index.ts`) runs up to `CONCURRENT_JOBS` jobs
 4. Uploads every produced file to `processed/{orgId}/{videoId}/`.
 5. Makes the poster and the hover preview and uploads them to `thumbnails/` and `previews/`.
 6. If the source has audio, extracts a small speech track and uploads it to `audio/`.
-7. Reports `ready` with the storage keys, the duration in seconds and the source height (for example `1080p`).
-8. Deletes the temporary directory, whatever the outcome.
+7. Makes the scrub-preview storyboard (sprite sheets and a WebVTT file) and uploads it to `storyboards/{orgId}/{videoId}/`.
+8. Reports `ready` with the storage keys, the duration in seconds and the source height (for example `1080p`).
+9. Deletes the temporary directory, whatever the outcome.
+
+Steps 5 to 7 are best effort: a failure is logged and the video becomes `ready` without that asset. A storyboard-only job (queued by `POST /api/v1/videos/{id}/storyboard` for an older video) runs only step 7 from the kept source and reports through `PUT /api/internal/videos/{id}/storyboard`, which records the asset and leaves the status alone.
 
 A failing poster, preview or speech track is logged and skipped. The video still becomes `ready`. [Transcoding](/docs/architecture/transcoding) covers the FFmpeg steps in detail.
 
@@ -82,6 +85,7 @@ The worker calls `PATCH /api/internal/videos/{id}/status` with its machine-to-ma
   "thumbnailKey": "thumbnails/<orgId>/<videoId>.jpg",
   "previewKey": "previews/<orgId>/<videoId>.webm",
   "audioKey": "audio/<orgId>/<videoId>.mp3",
+  "storyboardKey": "storyboards/<orgId>/<videoId>/storyboard.vtt",
   "duration": 94,
   "resolution": "1080p"
 }

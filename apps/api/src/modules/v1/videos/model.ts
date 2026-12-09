@@ -47,20 +47,39 @@ export const VideoResponse = t.Composite([
   }),
 ]);
 
-const ExternalId = t.String({
+export const ExternalId = t.String({
   minLength: 1,
   maxLength: 128,
   description: "Your own ID for this video, such as a record ID in your app. Not unique.",
 });
-const Passthrough = t.String({
+export const Passthrough = t.String({
   maxLength: 1000,
   description: "Up to 1,000 characters of your own data, stored and returned untouched.",
 });
 
-// Create draft video — filename and contentType are API-only, not stored in DB
+// Create draft video — filename, contentType and input are API-only, not stored in DB.
+// Either `filename` (then upload with the multipart routes) or `input.url` (the API fetches it).
 export const CreateVideoBody = t.Object({
-  filename: t.String({ minLength: 1, maxLength: 255 }),
-  contentType: t.String({ pattern: "^video/" }),
+  filename: t.Optional(
+    t.String({
+      minLength: 1,
+      maxLength: 255,
+      description: "Name of the file you will upload; omit it when you send `input`",
+    }),
+  ),
+  contentType: t.Optional(t.String({ pattern: "^video/" })),
+  input: t.Optional(
+    t.Object(
+      {
+        url: t.String({
+          minLength: 1,
+          maxLength: 2048,
+          description: "Public http(s) URL of the video file",
+        }),
+      },
+      { description: "Fetch the file from a URL instead of uploading it; omit `filename` and `contentType`" },
+    ),
+  ),
   title: t.Optional(t.String({ minLength: 1, maxLength: 200 })),
   description: t.Optional(t.String({ maxLength: 5000 })),
   folderId: t.Optional(t.Nullable(t.String({ pattern: "^fld_" }))),
@@ -182,6 +201,10 @@ export const MultipartInitResponse = t.Object({
 // Multipart sign-part response
 export const MultipartSignResponse = t.Object({
   url: t.String(),
+  headers: t.Object(
+    { "Content-Type": t.String() },
+    { description: "Send these headers with the PUT; the URL is only valid with them." },
+  ),
 });
 
 // Multipart list-parts response
@@ -245,6 +268,10 @@ export const TranscriptResponse = t.Object({
   language: t.String(),
   text: t.String(),
   segments: t.Array(TranscriptSegmentSchema),
+});
+
+export const StoryboardBackfillResponse = t.Object({
+  status: t.Literal("queued"),
 });
 
 export const AiRerunResponse = t.Object({

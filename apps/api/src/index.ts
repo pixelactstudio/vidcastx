@@ -11,6 +11,7 @@ import { aiCapabilities, aiConfig } from "./ai/config";
 import { createAiWorker } from "./ai/worker";
 import { app } from "./app";
 import { env } from "./env";
+import { createIngestWorker } from "./ingest/worker";
 import { dispatcherCronPlugin } from "./modules/internal/cron";
 import { openApiOptions } from "./openapi/document";
 import { createWebhookWorker } from "./webhooks/worker";
@@ -26,14 +27,15 @@ const server = new Elysia({ name: "api-server" })
 
 console.warn(`🦊 API server is running at ${server.server?.hostname}:${server.server?.port}`);
 
-// Webhook deliveries (and AI runs, when configured) are processed in-process.
-const workers: Pick<Worker, "close">[] = [createWebhookWorker()];
+// Webhook deliveries, uploads from a URL (and AI runs, when configured) are processed in-process.
+const workers: Pick<Worker, "close">[] = [createWebhookWorker(), createIngestWorker()];
 if (env.AI_WORKER_ENABLED && aiCapabilities(aiConfig()).transcription) {
   workers.push(createAiWorker());
   console.warn("[ai] AI worker started");
 }
 
-// On SIGTERM every worker drains together: in-flight webhook POSTs (10s timeout) and AI stages finish first.
+// On SIGTERM every worker drains together: in-flight webhook POSTs (10s timeout), source fetches and AI stages
+// finish first; a fetch still running after the grace period is abandoned and its video stays a draft.
 registerWorkerShutdown(
   {
     name: "api-workers",

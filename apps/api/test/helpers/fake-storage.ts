@@ -1,3 +1,5 @@
+import type { Readable } from "node:stream";
+import { buffer } from "node:stream/consumers";
 import type { ObjectStorage, UploadedPart } from "@server/lib/object-storage";
 
 /**
@@ -50,13 +52,18 @@ export class FakeObjectStorage implements ObjectStorage {
     return Promise.resolve();
   }
 
+  async writeStream(key: string, body: Readable, contentType: string): Promise<void> {
+    await this.writeObject(key, new Uint8Array(await buffer(body)), contentType);
+  }
+
   initMultipartUpload(key: string): Promise<string> {
     this.initiatedUploads.push(key);
     return Promise.resolve(`upload-${key}`);
   }
 
-  signMultipartPart(key: string, uploadId: string, partNumber: number): Promise<string> {
-    return Promise.resolve(`https://storage.test/${key}?uploadId=${uploadId}&part=${String(partNumber)}`);
+  signMultipartPart(key: string, uploadId: string, partNumber: number, contentType: string): Promise<string> {
+    const query = new URLSearchParams({ uploadId, part: String(partNumber), type: contentType });
+    return Promise.resolve(`https://storage.test/${key}?${query.toString()}`);
   }
 
   completeMultipartUpload(key: string): Promise<void> {

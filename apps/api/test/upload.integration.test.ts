@@ -24,9 +24,37 @@ describe("multipart upload", () => {
       headers: session.headers,
     });
     expect(signed?.url).toContain("part=1");
+    expect(signed?.url).toContain("type=video%2Fmp4");
+    expect(signed?.headers).toEqual({ "Content-Type": "video/mp4" });
 
     const { data: listed } = await item["list-parts"].get({ query: { uploadId }, headers: session.headers });
     expect(listed).toEqual([{ PartNumber: 1, ETag: "etag-1", Size: 1024 }]);
+  });
+
+  it("signs parts for the content type the upload was started with", async () => {
+    const session = await createSession({ role: "member" });
+    const video = await insertVideo(session.orgId);
+    const item = api.v1.videos({ id: video.id }).multipart;
+
+    const { data: init } = await item.init.post({ contentType: "video/webm" }, { headers: session.headers });
+    const { data: signed } = await item["sign-part"].get({
+      query: { uploadId: init?.uploadId ?? "", partNumber: 2 },
+      headers: session.headers,
+    });
+
+    expect(signed?.headers).toEqual({ "Content-Type": "video/webm" });
+    expect(signed?.url).toContain("type=video%2Fwebm");
+  });
+
+  it("refuses to sign a part before the upload is started", async () => {
+    const session = await createSession({ role: "member" });
+    const video = await insertVideo(session.orgId);
+
+    const { status } = await api.v1
+      .videos({ id: video.id })
+      .multipart["sign-part"].get({ query: { uploadId: "u1", partNumber: 1 }, headers: session.headers });
+
+    expect(status).toBe(409);
   });
 
   it("queues a draft once the object is confirmed in storage", async () => {

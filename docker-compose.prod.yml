@@ -119,6 +119,7 @@ services:
       API_PUBLIC_URL: ${API_PUBLIC_URL:?set API_PUBLIC_URL}
       BETTER_AUTH_URL: ${API_PUBLIC_URL}
       TRUSTED_ORIGINS: ${APP_URL:?set APP_URL}
+      APP_URL: ${APP_URL}
       # Secrets
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}
@@ -126,11 +127,19 @@ services:
       TRANSCODER_SECRET: ${TRANSCODER_SECRET:?set TRANSCODER_SECRET}
       TRUST_PROXY: ${TRUST_PROXY:-false}
       WEBHOOKS_ALLOW_PRIVATE_URLS: ${WEBHOOKS_ALLOW_PRIVATE_URLS:-false}
+      # Upload from a URL: size limit (bytes), timeouts (seconds) and the SSRF guard off-switch
+      INGEST_MAX_BYTES: ${INGEST_MAX_BYTES:-10737418240}
+      INGEST_CONNECT_TIMEOUT_SECONDS: ${INGEST_CONNECT_TIMEOUT_SECONDS:-30}
+      INGEST_TIMEOUT_SECONDS: ${INGEST_TIMEOUT_SECONDS:-3600}
+      INGEST_ALLOW_PRIVATE_URLS: ${INGEST_ALLOW_PRIVATE_URLS:-false}
       # Stuck-job reaper: re-queue a video idle this long, at most this many times, then fail it
       STALE_JOB_TIMEOUT_MINUTES: ${STALE_JOB_TIMEOUT_MINUTES:-180}
       STALE_JOB_MAX_REQUEUES: ${STALE_JOB_MAX_REQUEUES:-2}
       # Transcodes one organization may have running at once; workers still cap the total (CONCURRENT_JOBS)
       MAX_TRANSCODES_PER_ORG: ${MAX_TRANSCODES_PER_ORG:-2}
+      # Live streaming (off by default) and the live streams one organization may have
+      LIVE_ENABLED: ${LIVE_ENABLED:-false}
+      LIVE_MAX_STREAMS_PER_ORG: ${LIVE_MAX_STREAMS_PER_ORG:-10}
       # Email (all optional; empty SMTP_HOST means emails are only logged and sign-up needs no verification)
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}

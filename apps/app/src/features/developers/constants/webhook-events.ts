@@ -18,6 +18,19 @@ const EVENT_DESCRIPTIONS: Record<WebhookEventType, string> = {
   "video.captions.ready": "A caption track was added or replaced.",
   "video.trashed": "A video was moved to the trash.",
   "video.deleted": "A video was deleted permanently.",
+  "upload.created": "A direct upload was created, with its draft video.",
+  "upload.completed": "A browser finished a direct upload and its video was queued.",
+  "upload.cancelled": "A direct upload was cancelled and its draft deleted.",
+  "upload.timed_out": "A direct upload expired before it was finished and its draft was deleted.",
+  "live_stream.created": "A live stream was created.",
+  "live_stream.updated": "A live stream's settings were changed.",
+  "live_stream.connected": "An encoder connected to a live stream.",
+  "live_stream.active": "A live stream can be watched.",
+  "live_stream.disconnected": "A live stream's encoder dropped; it may reconnect.",
+  "live_stream.idle": "A live stream is idle again.",
+  "live_stream.disabled": "A live stream was disabled.",
+  "live_stream.deleted": "A live stream was deleted.",
+  "live_session.ended": "A live session ended.",
 };
 
 /** The events an endpoint can subscribe to, in the order the form lists them. */
@@ -31,6 +44,19 @@ export const WEBHOOK_EVENT_TYPES = [
   "video.captions.ready",
   "video.trashed",
   "video.deleted",
+  "upload.created",
+  "upload.completed",
+  "upload.cancelled",
+  "upload.timed_out",
+  "live_stream.created",
+  "live_stream.updated",
+  "live_stream.connected",
+  "live_stream.active",
+  "live_stream.disconnected",
+  "live_stream.idle",
+  "live_stream.disabled",
+  "live_stream.deleted",
+  "live_session.ended",
 ] as const satisfies readonly WebhookEventType[];
 
 export const WEBHOOK_EVENTS = WEBHOOK_EVENT_TYPES.map((type) => ({ type, description: EVENT_DESCRIPTIONS[type] }));

@@ -1,6 +1,6 @@
 ---
 title: Contributing
-description: Branch model, commit format, and the checks a change must pass.
+description: Branch model, commit format, and how CI checks and fixes every change.
 ---
 
 Contributions go through pull requests. Set up a development environment with the [Quickstart](/docs/quickstart). The conventions below come from `CLAUDE.md` and `.claude/rules/` at the repository root, which hold the full rule set. See [Commands](/docs/contributing/commands) for the scripts and [Testing](/docs/contributing/testing) for the three test layers.
@@ -18,7 +18,7 @@ git pull --ff-only origin dev
 git switch -c feat/<short-name>
 ```
 
-On a branch that lives longer than a day, merge `origin/dev` in regularly. If the merge touches `packages/database/src/schema/`, apply the new migrations with `pnpm db:migrate`.
+On a branch that lives longer than a day, merge `origin/dev` in regularly. If the merge touches `packages/database/src/schema/`, apply the new migrations to your local database with `pnpm db:migrate` so the app you run keeps working.
 
 The `pre-push` hook refuses direct pushes to `main`, `dev`, `master` or `develop`, and it also refuses force-pushes. On your own branch, use `--force-with-lease`, never `--force`.
 
@@ -36,31 +36,34 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/):
 - **Scope**: the area touched, such as `api`, `app`, `db`, `ui`, `auth` or `docs`
 - **Summary**: imperative, lowercase, no trailing period, at most 72 characters. Example: `feat(videos): add resumable upload retry`.
 
-Keep one logical change per commit. Land a refactor separately from the behavior change it enables. A schema change and its generated migration (`pnpm db:generate`) go in the **same** commit, so every commit builds and runs.
+Keep one logical change per commit. Land a refactor separately from the behavior change it enables. Commit a schema change without a migration: CI generates the migration and commits it on your branch (see [Checks](#checks)).
 
 Never commit `.env` files, build output, or debug leftovers (`console.log`, `debugger`, commented-out code).
 
 ## Checks
 
-Run these before opening a PR. CI runs the type check, lint, format check, knip and tests, plus a full build, on every PR into `main` or `dev`, so they must pass there too. Every PR also runs the [system tests](/docs/contributing/testing#system-tests) against the production images.
+Nothing runs on your machine except the app itself (`docker compose up -d`, `pnpm dev`). Formatting, lint, type checks, tests, migration generation, lockfile updates and builds all run in GitHub Actions on every pull request into `main` or `dev`. Write the code, commit, push, and read the result on the pull request. The required check is `CI`. Every PR also runs the [system tests](/docs/contributing/testing#system-tests) against the production images.
 
-```bash
-pnpm check-types   # TypeScript, all workspaces
-pnpm lint          # vp lint (Oxlint, type-aware); zero warnings allowed
-pnpm format        # vp fmt check (fix with pnpm format:fix)
-pnpm knip          # unused files, exports and dependencies
-pnpm test          # unit + integration tests (Vitest; integration needs Docker)
-pnpm lint:ws       # sherif: consistent dependency versions across workspaces
-```
+CI's **Autofix** job fixes what it can instead of failing, one commit each on your branch, and then starts CI again on the new head:
 
-The git hooks (Vite+, scripts in `.vite-hooks/`) run part of this automatically:
+| Commit                               | When                                                                                                                              |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `build: update lockfile`             | A `package.json` changed and `pnpm-lock.yaml` did not follow. Add a dependency by editing `package.json` with an exact version.   |
+| `build(db): generate migration`      | The schema changed without a migration. drizzle-kit names it after the branch: `feat/live-streams` gives `NNNN_live_streams.sql`. |
+| `docs: regenerate the API reference` | A route's schema, summary or tags changed: `openapi.json` and the generated API reference pages are rebuilt.                      |
+| `style: format`                      | `vp fmt` changes anything.                                                                                                        |
 
-| Hook                          | What it does                                                                                                                      |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `pre-commit`                  | Runs `vp staged`: `vp lint --fix` and `vp fmt` on staged files. Blocks the commit if schema files are staged without a migration. |
-| `pre-push`                    | Refuses pushes to protected branches and force-pushes, then runs `pnpm check-types` and `pnpm lint`.                              |
-| `post-merge`, `post-checkout` | Reinstall dependencies if the lockfile changed, and warn if the database schema changed.                                          |
-| `pre-rebase`                  | Refuses to rebase `main` or `dev`.                                                                                                |
+Pull (`git pull --ff-only`) before you commit again. Autofix cannot push to a fork: there it fails and attaches the fixes as an `autofix-patch` artifact, which you apply with `git am` and push. It also fails, with a message, when drizzle-kit would need to ask whether a change is a rename. Split such a change so there is nothing to ask.
+
+The other jobs run the type check, lint, knip, sherif, the migration checks (unchanged and in order, Squawk, a replay on an empty database), the builds, the unit and integration tests and the system suites. Read a failure with `gh pr checks <number>` and `gh run view <run-id> --log-failed`.
+
+The git hooks (Vite+, scripts in `.vite-hooks/`) run git commands and print messages, nothing else:
+
+| Hook                          | What it does                                                                                                   |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `pre-push`                    | Refuses pushes to protected branches and force-pushes.                                                         |
+| `post-merge`, `post-checkout` | Remind you to run `pnpm install` if the lockfile changed and `pnpm db:migrate` if the database schema changed. |
+| `pre-rebase`                  | Refuses to rebase `main` or `dev`.                                                                             |
 
 Don't bypass a hook with `--no-verify`. If a hook fails, fix the cause.
 

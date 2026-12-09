@@ -1,10 +1,4 @@
 {
   "title": "Concepts",
-  "pages": [
-    "videos",
-    "playback",
-    "captions",
-    "signed-playback",
-    "folders-and-trash"
-  ]
+  "pages": ["videos", "playback", "captions", "signed-playback", "folders-and-trash", "live-streams"]
 }

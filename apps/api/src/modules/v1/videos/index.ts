@@ -2,6 +2,7 @@ import { videoInsights, videoTranscript } from "@server/ai/read";
 import { scheduleVideoAi } from "@server/ai/schedule";
 import { accessControl } from "@server/auth";
 import { canManage } from "@server/auth/principal";
+import { startIngest } from "@server/ingest/enqueue";
 import { operation } from "@server/openapi/operation";
 import { Elysia } from "elysia";
 
@@ -26,6 +27,7 @@ import {
   MultipartSignResponse,
   PlaybackTokenBody,
   PlaybackTokenResponse,
+  StoryboardBackfillResponse,
   SuccessResponse,
   TranscriptResponse,
   UpdateVideoBody,
@@ -35,6 +37,7 @@ import {
 } from "./model";
 import { presentVideo } from "./presenter";
 import { VideoService } from "./service";
+import { scheduleStoryboard } from "./storyboard";
 import { deleteVideoPermanently } from "./trash";
 
 /** Why an AI re-run was refused, as the client sees it. */
@@ -43,6 +46,13 @@ const RERUN_REFUSALS = {
   not_ready: "The video is not ready",
   no_audio: "The video has no audio track",
   running: "An AI run is already in progress",
+} as const;
+
+/** Why a storyboard backfill was refused, as the client sees it. */
+const STORYBOARD_REFUSALS = {
+  not_ready: "The video is not ready",
+  trashed: "The video is in the trash",
+  no_source: "The video's source file is no longer stored",
 } as const;
 
 /** An upload its uploader started and never finished (they may discard it without a manager role). */
@@ -125,6 +135,31 @@ const videoItemController = new Elysia({
       }),
       requireManager: true,
       response: { 200: AiRerunResponse, 403: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse },
+    },
+  )
+
+  // Backfill the scrub-preview storyboard of a video transcoded before storyboards existed
+  .post(
+    "/storyboard",
+    async function backfillStoryboard({ video, status }) {
+      const result = await scheduleStoryboard(video);
+      if (result.ok) return { status: "queued" as const };
+      if (result.reason === "unavailable") return status(503, { error: "Could not queue the storyboard" });
+      return status(409, { error: STORYBOARD_REFUSALS[result.reason] });
+    },
+    {
+      detail: operation("Videos", "Generate a storyboard", {
+        description:
+          "Queues a storyboard-only job that renders the scrub-preview storyboard from the kept source file, for videos transcoded before storyboards existed. The video stays ready and playable meanwhile; once done, playback metadata carries `storyboardUrl`. Needs an owner or admin role (API keys qualify).",
+      }),
+      requireManager: true,
+      response: {
+        200: StoryboardBackfillResponse,
+        403: ErrorResponse,
+        404: ErrorResponse,
+        409: ErrorResponse,
+        503: ErrorResponse,
+      },
     },
   )
 
@@ -246,14 +281,15 @@ const videoItemController = new Elysia({
       .get(
         "/sign-part",
         async function signUploadPart({ video, query, status }) {
-          const refusal = VideoService.requireDraft(video);
-          if (refusal) return status(refusal.code, { error: refusal.error });
-          if (!video.masterAccessUrl) throw new Error("Video has no access URL");
-          const url = await VideoService.signPart(video.masterAccessUrl, query.uploadId, query.partNumber);
-          return { url };
+          const signed = await VideoService.signPart(video, query.uploadId, query.partNumber);
+          if (!signed.ok) return status(signed.code, { error: signed.error });
+          return { url: signed.url, headers: signed.headers };
         },
         {
-          detail: operation("Videos", "Get a presigned URL for an upload part"),
+          detail: operation("Videos", "Get a presigned URL for an upload part", {
+            description:
+              "PUT the part's bytes to `url` with `headers`: storage refuses a part sent with another content type than the one `init` started the upload with.",
+          }),
           query: MultipartSignQuery,
           response: { 200: MultipartSignResponse, 400: ErrorResponse, 409: ErrorResponse },
         },
@@ -358,12 +394,13 @@ export const videoController = new Elysia({
       const result = await VideoService.createDraft(principal.userId, principal.orgId, body);
       if (!result.ok) return status(400, { error: result.error });
       await emitVideoEvent("video.created", result.video.id);
+      if (body.input) await startIngest({ videoId: result.video.id, orgId: principal.orgId, url: body.input.url });
       return { status: "created", data: result.video };
     },
     {
       detail: operation("Videos", "Create a video", {
         description:
-          "Creates a draft video and sends `video.created`. Upload the file with the multipart routes to start processing.",
+          'Creates a draft video and sends `video.created`. With `filename`, upload the file with the multipart routes to start processing. With `input.url` instead, the API fetches the file: the video stays `draft` while fetching, then is queued like an upload, or becomes `failed` with `failureReason` "Could not fetch the source URL" and sends `video.failed`.',
       }),
       body: CreateVideoBody,
       response: { 200: CreateVideoResponse, 400: ErrorResponse },

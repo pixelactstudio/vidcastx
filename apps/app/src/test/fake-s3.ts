@@ -4,6 +4,8 @@ import { vi } from "vitest";
 export interface UploadedPart {
   url: string;
   bytes: number;
+  /** Request headers sent with the PUT (presigned URLs sign some of them). */
+  headers: Record<string, string>;
 }
 
 interface FakeS3Options {
@@ -27,12 +29,15 @@ export function installFakeS3({ hold = false }: FakeS3Options = {}): { parts: Up
     readonly upload = new EventTarget();
     private readonly events = new EventTarget();
     private url = "";
+    private readonly headers: Record<string, string> = {};
 
     open(_method: string, url: string) {
       this.url = url;
     }
 
-    setRequestHeader = vi.fn();
+    setRequestHeader(name: string, value: string) {
+      this.headers[name] = value;
+    }
 
     addEventListener(type: string, listener: () => void) {
       this.events.addEventListener(type, listener);
@@ -45,7 +50,7 @@ export function installFakeS3({ hold = false }: FakeS3Options = {}): { parts: Up
     send(body: Blob) {
       if (hold) return;
       queueMicrotask(() => {
-        parts.push({ url: this.url, bytes: body.size });
+        parts.push({ url: this.url, bytes: body.size, headers: this.headers });
         this.status = 200;
         this.events.dispatchEvent(new Event("load"));
       });

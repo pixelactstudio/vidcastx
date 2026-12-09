@@ -1,4 +1,6 @@
 import type { CaptionSource } from "@vidcastx/database/schema/caption-schema";
+import type { PublicLiveSession, PublicLiveStream } from "@server/live/presenter";
+import type { PublicUpload } from "@server/modules/v1/uploads/presenter";
 import type { PublicVideo } from "@server/modules/v1/videos/presenter";
 
 /** The caption track a `video.captions.ready` event is about. */
@@ -10,8 +12,8 @@ export interface CaptionTrackEvent {
 }
 
 /**
- * Every event VidcastX sends, mapped to its `data`. Video events carry the
- * same public video shape the API returns.
+ * Every event VidcastX sends, mapped to its `data`. Video, upload and live
+ * stream events carry the same public shapes the API returns.
  */
 export interface WebhookEventData {
   /** A video was created (as a draft, before its file is uploaded). */
@@ -28,6 +30,31 @@ export interface WebhookEventData {
   "video.ai.ready": PublicVideo;
   /** A caption track was added or replaced (generated, translated or uploaded). */
   "video.captions.ready": { video: PublicVideo; track: CaptionTrackEvent };
+  /** A direct upload was created; its draft video exists and the URL is live. */
+  "upload.created": PublicUpload;
+  /** The browser finished a direct upload; its video is queued for processing. */
+  "upload.completed": PublicUpload;
+  /** The developer cancelled a direct upload; its draft was deleted. */
+  "upload.cancelled": PublicUpload;
+  /** A direct upload was not finished in time; its draft was deleted. */
+  "upload.timed_out": PublicUpload;
+  /** A live stream was created. */
+  "live_stream.created": PublicLiveStream;
+  /** A live stream's settings changed through `PATCH /v1/live-streams/:id`. */
+  "live_stream.updated": PublicLiveStream;
+  /** An encoder connected; no playable output yet. A new session started, or a dropped encoder came back. */
+  "live_stream.connected": PublicLiveStream;
+  /** The stream is playable. */
+  "live_stream.active": PublicLiveStream;
+  /** The encoder dropped; the session stays open for the reconnect window. */
+  "live_stream.disconnected": PublicLiveStream;
+  /** The stream is back to idle: its session ended, or it was enabled again. */
+  "live_stream.idle": PublicLiveStream;
+  /** The stream was disabled and refuses encoders. */
+  "live_stream.disabled": PublicLiveStream;
+  "live_stream.deleted": PublicLiveStream;
+  /** A live session ended, with the reason and (once recorded, L7) its recording's video ID. */
+  "live_session.ended": PublicLiveSession & { liveStream: PublicLiveStream };
   /** Sent on demand from `POST /v1/webhooks/:id/test`, ignoring the endpoint's filter. */
   "webhook.test": { message: string };
 }
@@ -45,6 +72,19 @@ export const SUBSCRIBABLE_EVENT_TYPES = [
   "video.deleted",
   "video.ai.ready",
   "video.captions.ready",
+  "upload.created",
+  "upload.completed",
+  "upload.cancelled",
+  "upload.timed_out",
+  "live_stream.created",
+  "live_stream.updated",
+  "live_stream.connected",
+  "live_stream.active",
+  "live_stream.disconnected",
+  "live_stream.idle",
+  "live_stream.disabled",
+  "live_stream.deleted",
+  "live_session.ended",
 ] as const satisfies readonly WebhookEventType[];
 
 export type SubscribableEventType = (typeof SUBSCRIBABLE_EVENT_TYPES)[number];

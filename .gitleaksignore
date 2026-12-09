@@ -5,3 +5,5 @@ c20611a91d158bd1baa54a602f690c9830d63c44:scripts/ci-plan.sh:generic-api-key:96
 42f33f64013d47f76ac3cc08117acf996960bc49:.gitleaksignore:generic-api-key:2
 # A deliberately forged playback token in the system suite (not signed by any key); built at runtime since.
 267a275534f6e50af742a78a939b42e420602a20:apps/system/api/signed-playback.system.test.ts:jwt:35
+# A made-up stream key secret in a unit test (no stream has it); built at runtime since.
+0bc447b35e085e629b49497a4d77f4762e76754d:apps/api/test/live/stream-key.test.ts:generic-api-key:11

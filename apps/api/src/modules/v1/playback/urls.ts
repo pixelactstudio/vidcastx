@@ -38,3 +38,8 @@ export function subtitlePlaylistUrl(playbackId: string, language: string, token?
 export function captionsUrl(playbackId: string, language: string, token?: string): string {
   return `${playbackBaseUrl(playbackId)}/captions/${encodeURIComponent(language)}.vtt${tokenQuery(token)}`;
 }
+
+/** The storyboard WebVTT route: scrub-preview cues pointing at presigned sprite sheets. */
+export function storyboardUrl(playbackId: string, token?: string): string {
+  return `${playbackBaseUrl(playbackId)}/storyboard.vtt${tokenQuery(token)}`;
+}

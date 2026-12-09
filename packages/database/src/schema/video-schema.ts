@@ -100,6 +100,8 @@ export const videos = pgTable(
       .notNull()
       .generatedAlwaysAs(sql`CASE WHEN "visibility" = 'public' THEN 'public' ELSE 'signed' END`),
     masterAccessUrl: text("master_access_url"), // The master access URL for the video
+    /** MIME type the source upload was started with; presigned part URLs require it. */
+    sourceContentType: text("source_content_type"),
     metadata: jsonb("metadata").default({}), // Metadata associated with the video
     createdAt: timestamp("created_at").defaultNow().notNull(), // The timestamp when the video was created
     updatedAt: timestamp("updated_at")
