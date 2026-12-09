@@ -39,8 +39,8 @@ export interface LiveWorkerDeps {
   outputRoot: string;
   /** This worker's internal base URL, registered as the owner of the streams it runs. */
   baseUrl: string;
-  /** `rtsp://…` of a stream on MediaMTX, with the read credentials. */
-  inputUrl: (streamId: string) => string;
+  /** `rtsp://…` of a session's stream on its MediaMTX (`data.ingest`), with the read credentials. */
+  inputUrl: (session: LiveJobData) => string;
   /** Scrubbed from everything the worker logs or reports. */
   readSecret: string;
   /** FFmpeg video encoder for standard mode. */
@@ -109,7 +109,7 @@ class LiveSession {
   private async prepareOutput(): Promise<Output> {
     if (this.output) return this.output;
     const options = {
-      inputUrl: this.deps.inputUrl(this.data.streamId),
+      inputUrl: this.deps.inputUrl(this.data),
       outputDir: this.directory,
       sessionId: this.data.sessionId,
       encoder: this.deps.encoder,

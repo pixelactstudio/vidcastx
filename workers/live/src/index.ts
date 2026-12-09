@@ -9,7 +9,7 @@ import { startHealthServer } from "@vidcastx/worker-kit/health";
 
 import { createLiveApi } from "./api";
 import { env, internalBaseUrl } from "./env";
-import { liveInputUrl } from "./ffmpeg/live-args";
+import { ingestHostOf, liveInputUrl } from "./ffmpeg/live-args";
 import { killAllFfmpeg } from "./ffmpeg/process";
 import { LiveFiles } from "./live-files";
 import { createLiveProcessor } from "./live-session";
@@ -30,10 +30,10 @@ const liveWorker = new Worker<LiveJobData>(
     files,
     outputRoot: env.LIVE_OUTPUT_DIR,
     baseUrl: internalBaseUrl(),
-    inputUrl: (streamId) =>
+    // Each job names the ingest server its stream is on; MEDIAMTX_HOST serves jobs that name none.
+    inputUrl: ({ streamId, ingest }) =>
       liveInputUrl({
-        host: env.MEDIAMTX_HOST,
-        port: env.MEDIAMTX_RTSP_PORT,
+        ...ingestHostOf(ingest, { host: env.MEDIAMTX_HOST, port: env.MEDIAMTX_RTSP_PORT }),
         readSecret: env.LIVE_READ_SECRET,
         streamId,
       }),

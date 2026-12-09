@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildPassthroughLiveArgs,
   buildStandardLiveArgs,
+  ingestHostOf,
   liveInputUrl,
   liveSourceFps,
   liveVariants,
@@ -173,6 +174,26 @@ describe("liveInputUrl", () => {
     expect(liveInputUrl({ host: "h", port: 1, readSecret: "a/b@c", streamId: "ls_1" })).toBe(
       "rtsp://live-worker:a%2Fb%40c@h:1/live/ls_1",
     );
+  });
+});
+
+describe("ingestHostOf", () => {
+  const OWN = { host: "mediamtx", port: 8554 };
+
+  it("reads from the ingest server the job names", () => {
+    expect(ingestHostOf({ serverId: "eu-2", host: "10.0.0.12", rtspPort: 18_554 }, OWN)).toEqual({
+      host: "10.0.0.12",
+      port: 18_554,
+    });
+  });
+
+  it("keeps the worker's RTSP port when the job names only a host", () => {
+    expect(ingestHostOf({ serverId: "eu-2", host: "mediamtx-b" }, OWN)).toEqual({ host: "mediamtx-b", port: 8554 });
+  });
+
+  it("falls back to the worker's own MediaMTX for a single-server install and for older jobs", () => {
+    expect(ingestHostOf({ serverId: "default" }, OWN)).toEqual(OWN);
+    expect(ingestHostOf(undefined, OWN)).toEqual(OWN);
   });
 });
 

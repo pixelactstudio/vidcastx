@@ -235,7 +235,7 @@ function deps(overrides: Partial<LiveWorkerDeps> = {}): LiveWorkerDeps {
     files,
     outputRoot,
     baseUrl,
-    inputUrl: (streamId) =>
+    inputUrl: ({ streamId }) =>
       liveInputUrl({
         host: mediamtx.getHost(),
         port: mediamtx.getMappedPort(RTSP_PORT),

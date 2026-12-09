@@ -55,4 +55,18 @@ export interface LiveJobData {
   sessionId: string;
   orgId: string;
   mode: "standard" | "passthrough";
+  /** The ingest server the stream publishes to. Absent on jobs queued before an install had placement. */
+  ingest?: LiveJobIngest;
+}
+
+/**
+ * Where the live worker pulls a session's stream from. Without `host` (an
+ * install with one, unnamed, ingest server) the worker reads from its own
+ * `MEDIAMTX_HOST` and `MEDIAMTX_RTSP_PORT`.
+ */
+export interface LiveJobIngest {
+  serverId: string;
+  /** The MediaMTX's host on the internal network. */
+  host?: string;
+  rtspPort?: number;
 }
