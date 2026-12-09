@@ -1,4 +1,4 @@
-import type { PublicLiveSession, PublicLiveStream } from "@server/live/presenter";
+import type { PublicLiveSession, PublicLiveStream, PublicSimulcastTarget } from "@server/live/presenter";
 import type { PublicVideo } from "@server/modules/v1/videos/presenter";
 
 /**
@@ -36,6 +36,21 @@ export interface WebhookEventData {
   "live_stream.deleted": PublicLiveStream;
   /** A live session ended, with the reason and (once recorded, L7) its recording's video ID. */
   "live_session.ended": PublicLiveSession & { liveStream: PublicLiveStream };
+  /** A simulcast target was added to a live stream. */
+  "simulcast_target.created": PublicSimulcastTarget;
+  /** A simulcast target's name, server, key or enabled flag changed. */
+  "simulcast_target.updated": PublicSimulcastTarget;
+  "simulcast_target.deleted": PublicSimulcastTarget;
+  /** The live worker is connecting to the target. */
+  "simulcast_target.starting": PublicSimulcastTarget;
+  /** The stream is being forwarded to the target. */
+  "simulcast_target.live": PublicSimulcastTarget;
+  /** The connection to the target dropped; the worker tries again after a backoff. `lastError` says why. */
+  "simulcast_target.retrying": PublicSimulcastTarget;
+  /** The worker gave up on the target after repeated failures. `lastError` says why. */
+  "simulcast_target.failed": PublicSimulcastTarget;
+  /** Forwarding stopped: the session ended or the target was disabled. */
+  "simulcast_target.idle": PublicSimulcastTarget;
   /** Sent on demand from `POST /v1/webhooks/:id/test`, ignoring the endpoint's filter. */
   "webhook.test": { message: string };
 }
@@ -61,6 +76,14 @@ export const SUBSCRIBABLE_EVENT_TYPES = [
   "live_stream.disabled",
   "live_stream.deleted",
   "live_session.ended",
+  "simulcast_target.created",
+  "simulcast_target.updated",
+  "simulcast_target.deleted",
+  "simulcast_target.starting",
+  "simulcast_target.live",
+  "simulcast_target.retrying",
+  "simulcast_target.failed",
+  "simulcast_target.idle",
 ] as const satisfies readonly WebhookEventType[];
 
 export type SubscribableEventType = (typeof SUBSCRIBABLE_EVENT_TYPES)[number];

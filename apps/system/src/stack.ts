@@ -50,6 +50,7 @@ function envFileContents(tag: string): string {
     PLAYBACK_SIGNING_SECRET: secret(),
     TRANSCODER_SECRET: secret(),
     LIVE_READ_SECRET: secret(),
+    SIMULCAST_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
     // Live ingest on ports clear of a development MediaMTX, advertised to encoders as such.
     LIVE_RTMP_PORT: String(env.SYSTEM_RTMP_PORT),
     LIVE_RTMPS_PORT: String(env.SYSTEM_RTMPS_PORT),

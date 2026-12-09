@@ -24,6 +24,7 @@ import {
   UpdateLiveStreamBody,
 } from "./model";
 import { LiveStreamService } from "./service";
+import { simulcastTargetController } from "./simulcast-targets";
 
 /** Responses of the routes that move a stream between statuses. */
 const MOVE_RESPONSES = { 200: LiveStreamResponse, 403: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse };
@@ -260,4 +261,6 @@ export const liveStreamController = new Elysia({
     },
   )
 
+  // Before the item controller: `/:id/simulcast-targets/...` has its own routes and params.
+  .use(simulcastTargetController)
   .use(liveStreamItemController);

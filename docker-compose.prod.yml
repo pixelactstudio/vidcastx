@@ -152,6 +152,8 @@ services:
       LIVE_RTMP_URL: ${LIVE_RTMP_URL:-}
       LIVE_RTMPS_URL: ${LIVE_RTMPS_URL:-}
       LIVE_SRT_URL: ${LIVE_SRT_URL:-}
+      # Encrypts simulcast targets' stream keys at rest (64 hex characters); empty: simulcast is unavailable
+      SIMULCAST_ENCRYPTION_KEY: ${SIMULCAST_ENCRYPTION_KEY:-}
       # Email (all optional; empty SMTP_HOST means emails are only logged and sign-up needs no verification)
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
