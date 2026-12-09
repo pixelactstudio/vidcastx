@@ -1,3 +1,7 @@
+import type { LiveStatus } from "./live";
+import { isLiveStatus } from "./live";
+import { PLAYBACK_ID_PATTERN } from "./playback-api";
+
 /** One chapter: where it starts (seconds) and its title. */
 export interface PlaybackChapter {
   start: number;
@@ -14,23 +18,35 @@ export interface PlaybackCaption {
 
 /**
  * What `GET /api/v1/playback/:playbackId` answers, as far as the player
- * uses it. Every URL already carries the token of a signed video.
+ * uses it, for a video or a live stream alike. Every URL already carries
+ * the token of a signed video or stream.
  */
 export interface PlaybackMetadata {
   playbackId: string;
   title: string;
   description: string | null;
-  /** Seconds, when known. */
+  /** Seconds, when known; always null for a live stream. */
   duration: number | null;
   /** Such as `16:9`, when known. */
   aspectRatio: string | null;
   posterUrl: string | null;
-  /** The HLS master playlist, or null while the video has no stream yet. */
+  /**
+   * The HLS master playlist, or null while the video has no stream yet. A live stream has one only
+   * while it is `active` or `disconnected`.
+   */
   playbackUrl: string | null;
   /** The storyboard WebVTT for scrub previews; absent for videos without one. */
   storyboardUrl: string | null;
   chapters: PlaybackChapter[];
   captions: PlaybackCaption[];
+  /** Whether this playback ID is a live stream (false for videos). */
+  live: boolean;
+  /** The live stream's status; null for videos. */
+  liveStatus: LiveStatus | null;
+  /** When the live stream's last session ended (ISO time); null if never, or while a session is open. */
+  lastSessionEndedAt: string | null;
+  /** The playback ID of the ended session's recording, once it is ready; else null. */
+  recordingPlaybackId: string | null;
 }
 
 /** Why the player has nothing to play. */
@@ -114,6 +130,25 @@ function readCaptions(value: unknown): PlaybackCaption[] {
 }
 
 /**
+ * The live fields. An API from before live streams sends none of them: that
+ * is a video. Only a live stream has a status, a last session or a recording.
+ */
+function readLive(
+  body: JsonObject,
+): Pick<PlaybackMetadata, "live" | "liveStatus" | "lastSessionEndedAt" | "recordingPlaybackId"> {
+  if (body.live !== true) {
+    return { live: false, liveStatus: null, lastSessionEndedAt: null, recordingPlaybackId: null };
+  }
+  const recordingPlaybackId = optionalString(body, "recordingPlaybackId");
+  return {
+    live: true,
+    liveStatus: isLiveStatus(body.liveStatus) ? body.liveStatus : null,
+    lastSessionEndedAt: optionalString(body, "lastSessionEndedAt"),
+    recordingPlaybackId: recordingPlaybackId && PLAYBACK_ID_PATTERN.test(recordingPlaybackId) ? recordingPlaybackId : null,
+  };
+}
+
+/**
  * Reads the playback metadata response. The identity fields must be there;
  * everything optional falls back to "none", and malformed chapters or
  * captions are skipped rather than failing the whole video.
@@ -131,6 +166,7 @@ export function parsePlaybackMetadata(body: unknown): PlaybackMetadata {
     storyboardUrl: optionalString(body, "storyboardUrl"),
     chapters: readChapters(body.chapters),
     captions: readCaptions(body.captions),
+    ...readLive(body),
   };
 }
 

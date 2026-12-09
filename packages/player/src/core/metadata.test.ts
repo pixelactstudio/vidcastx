@@ -45,6 +45,10 @@ describe("parsePlaybackMetadata", () => {
         { start: 42, title: "Revenue" },
       ],
       captions: [{ language: "en", label: "English", url: "https://api.example.com/captions/en.vtt?token=t" }],
+      live: false,
+      liveStatus: null,
+      lastSessionEndedAt: null,
+      recordingPlaybackId: null,
     });
   });
 
@@ -69,6 +73,10 @@ describe("parsePlaybackMetadata", () => {
       storyboardUrl: null,
       chapters: [],
       captions: [],
+      live: false,
+      liveStatus: null,
+      lastSessionEndedAt: null,
+      recordingPlaybackId: null,
     });
   });
 
@@ -96,6 +104,72 @@ describe("parsePlaybackMetadata", () => {
     expect(() => parsePlaybackMetadata([])).toThrow(PlaybackMetadataError);
     expect(() => parsePlaybackMetadata({ error: "Playback not found" })).toThrow(/"playbackId" must be a string/);
     expect(() => parsePlaybackMetadata({ playbackId: "pb_x" })).toThrow(/"title" must be a string/);
+  });
+});
+
+/** A response for a signed live stream, as L4 sends it: no duration, chapters or captions. */
+const liveResponse = {
+  playbackId: "pb_live1",
+  title: "Launch event",
+  description: null,
+  duration: null,
+  aspectRatio: "16:9",
+  posterUrl: null,
+  playbackUrl: "https://api.example.com/api/v1/playback/pb_live1/master.m3u8?token=t",
+  storyboardUrl: null,
+  chapters: [],
+  captions: [],
+  live: true,
+  liveStatus: "active",
+  lastSessionEndedAt: null,
+  recordingPlaybackId: null,
+};
+
+describe("parsePlaybackMetadata for live streams", () => {
+  it("reads the live fields", () => {
+    const metadata = parsePlaybackMetadata(liveResponse);
+    expect(metadata).toMatchObject({
+      live: true,
+      liveStatus: "active",
+      lastSessionEndedAt: null,
+      recordingPlaybackId: null,
+      duration: null,
+      playbackUrl: liveResponse.playbackUrl,
+    });
+  });
+
+  it("reads an ended stream with its recording", () => {
+    const metadata = parsePlaybackMetadata({
+      ...liveResponse,
+      liveStatus: "idle",
+      playbackUrl: null,
+      lastSessionEndedAt: "2026-12-09T10:00:00.000Z",
+      recordingPlaybackId: "pb_rec1",
+    });
+    expect(metadata).toMatchObject({
+      live: true,
+      liveStatus: "idle",
+      playbackUrl: null,
+      lastSessionEndedAt: "2026-12-09T10:00:00.000Z",
+      recordingPlaybackId: "pb_rec1",
+    });
+  });
+
+  it("drops an unknown status and a recording ID that is not a playback ID", () => {
+    const metadata = parsePlaybackMetadata({ ...liveResponse, liveStatus: "paused", recordingPlaybackId: "vid_x" });
+    expect(metadata.liveStatus).toBeNull();
+    expect(metadata.recordingPlaybackId).toBeNull();
+  });
+
+  it("treats anything but live: true as a video, whatever else is sent", () => {
+    for (const live of [false, "true", 1, null, undefined]) {
+      expect(parsePlaybackMetadata({ ...liveResponse, live })).toMatchObject({
+        live: false,
+        liveStatus: null,
+        lastSessionEndedAt: null,
+        recordingPlaybackId: null,
+      });
+    }
   });
 });
 

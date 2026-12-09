@@ -18,6 +18,10 @@ const metadata: PlaybackMetadata = {
     { start: 240, title: "Questions" },
   ],
   captions: [{ language: "en", label: "English", url: "https://api.example.com/captions/en.vtt" }],
+  live: false,
+  liveStatus: null,
+  lastSessionEndedAt: null,
+  recordingPlaybackId: null,
 };
 
 describe("chapterCues", () => {
