@@ -3,6 +3,7 @@
   "pages": [
     "videos",
     "playback",
+    "captions",
     "signed-playback",
     "folders-and-trash",
     "live-streams",

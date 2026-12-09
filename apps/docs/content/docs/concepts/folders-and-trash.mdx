@@ -28,6 +28,6 @@ Folders are organizational only. They do not affect who can play a video: that i
 
 A video stays in the trash for **30 days**. An hourly job in the API then deletes it permanently. You can also delete one yourself at any time with `DELETE /api/v1/videos/{id}/permanent`.
 
-A permanent delete removes the video's row and everything stored for it: the original upload, every HLS rendition, the poster, the preview, the speech track and the captions. It sends a `video.deleted` webhook. If removing the files fails, the row stays, so the delete can be retried.
+A permanent delete removes the video's row and everything stored for it: the original upload, every HLS rendition, the poster, the preview, the speech track and every caption track. It sends a `video.deleted` webhook. If removing the files fails, the row stays, so the delete can be retried.
 
 Trashing and permanently deleting a video, and deleting a folder, need an owner or admin role (API keys qualify). Any member can restore a video, and discard an upload they started and never finished.
