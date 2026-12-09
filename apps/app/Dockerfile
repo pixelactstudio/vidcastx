@@ -2,11 +2,11 @@
 #
 # VidcastX web app (TanStack Start): SSR on Node, served by apps/app/src/node-server.ts.
 # Build from the repository root:
-#   docker build -f apps/app/Dockerfile -t vidcastx-app \
-#     --build-arg VITE_APP_URL=https://app.example.com --build-arg VITE_API_URL=https://api.example.com .
+#   docker build -f apps/app/Dockerfile -t vidcastx-app .
 #
-# VITE_* values are inlined into the browser bundle at build time, so changing one means rebuilding
-# the image. Server-only settings (API_URL, PORT) are read at runtime.
+# One image fits every install: nothing instance-specific is baked in. The public addresses
+# (VITE_APP_URL, VITE_API_URL, VITE_DOCS_URL) and the server settings (API_URL, PORT) are read when the
+# container starts; the server hands the addresses to the browser in each page (src/env.ts).
 
 ARG NODE_IMAGE=node:24.21.0-bookworm-slim
 ARG PNPM_VERSION=11.15.0
@@ -39,11 +39,6 @@ COPY --from=pruner /repo/out/json/ .
 RUN npm pkg delete scripts.postinstall scripts.prepare
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --frozen-lockfile --store-dir=/pnpm/store
 COPY --from=pruner /repo/out/full/ .
-# Public URLs baked into the browser bundle.
-ARG VITE_APP_URL=http://localhost:4000
-ARG VITE_API_URL=http://localhost:4001
-ARG VITE_DOCS_URL=
-ENV VITE_APP_URL=${VITE_APP_URL} VITE_API_URL=${VITE_API_URL} VITE_DOCS_URL=${VITE_DOCS_URL}
 RUN pnpm exec turbo run build --filter=app
 
 # --- 4. runtime ------------------------------------------------------------------------------
