@@ -329,6 +329,7 @@ describe("POST /internal/live/events", () => {
     await expect.poll(() => endedMessages).toContain(session?.id);
     expect((await eventsSentTo(endpoint)).map((e) => e.type)).toEqual([
       "live_stream.connected",
+      "video.created",
       "live_session.ended",
       "live_stream.idle",
     ]);

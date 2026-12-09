@@ -6,6 +6,7 @@ import { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream
 
 import type { LiveStreamEventType } from "./events";
 import { emitLiveSessionEnded, emitLiveStreamEvent } from "./events";
+import { attachRecordingVideo, queueRecordingBestEffort } from "./recording";
 import { signalLiveEndedBestEffort } from "./signals";
 import { canTransition, sessionEffect } from "./transitions";
 
@@ -49,7 +50,15 @@ async function applyMove(
   return db.transaction(async (tx) => {
     // Lock the row: concurrent ingest events and API calls apply one at a time, in order.
     const [current] = await tx
-      .select({ status: liveStreams.status, orgId: liveStreams.orgId })
+      .select({
+        status: liveStreams.status,
+        orgId: liveStreams.orgId,
+        name: liveStreams.name,
+        folderId: liveStreams.folderId,
+        visibility: liveStreams.visibility,
+        createdBy: liveStreams.createdBy,
+        recordingEnabled: liveStreams.recordingEnabled,
+      })
       .from(liveStreams)
       .where(and(eq(liveStreams.id, liveStreamId), orgId === undefined ? undefined : eq(liveStreams.orgId, orgId)))
       .for("update");
@@ -64,10 +73,16 @@ async function applyMove(
     let openedSession: LiveSession | null = null;
     let endedSession: LiveSession | null = null;
     if (effect === "open") {
-      const [opened] = await tx.insert(liveSessions).values({ liveStreamId, orgId: current.orgId }).returning();
+      // The recording setting applies from the session that opens next: each session keeps its own.
+      const [opened] = await tx
+        .insert(liveSessions)
+        .values({ liveStreamId, orgId: current.orgId, recordingEnabled: current.recordingEnabled })
+        .returning();
       openedSession = opened ?? null;
     } else if (effect === "close") {
-      endedSession = await closeOpenSession(tx, liveStreamId, endReason);
+      const closed = await closeOpenSession(tx, liveStreamId, endReason);
+      // The recording's video exists before `live_session.ended` goes out, so the event carries its ID.
+      endedSession = closed ? await attachRecordingVideo(tx, closed, current) : null;
     }
     return { ok: true as const, previous: current.status, openedSession, endedSession };
   });
@@ -93,8 +108,9 @@ export async function moveLiveStream(
 
   // The session's end first, then the status it left the stream in (as on delete: ended, then deleted).
   if (result.endedSession) {
-    // The live worker stops producing output for a closed session (L3).
+    // The live worker stops producing output for a closed session (L3), then joins its recording (L7).
     await signalLiveEndedBestEffort(result.endedSession.id);
+    await queueRecordingBestEffort(result.endedSession, { withVideo: true });
     const stream = await db.query.liveStreams.findFirst({ where: eq(liveStreams.id, liveStreamId) });
     if (stream) await emitLiveSessionEnded(result.endedSession, stream);
   }

@@ -4,6 +4,7 @@ import { emitLiveSessionEnded, emitLiveStreamDeleted, emitLiveStreamEvent } from
 import { moveLiveStream } from "@server/live/lifecycle";
 import { presentLiveStream } from "@server/live/presenter";
 import { liveSettings } from "@server/live/settings";
+import { queueRecordingBestEffort } from "@server/live/recording";
 import { signalLiveEndedBestEffort } from "@server/live/signals";
 import { isLive } from "@server/live/transitions";
 import { decodeListCursor } from "@server/modules/v1/videos/list-cursor";
@@ -104,6 +105,8 @@ const liveStreamItemController = new Elysia({
       if (!result) return status(404, { error: "Live stream not found" });
       if (result.endedSession) {
         await signalLiveEndedBestEffort(result.endedSession.id);
+        // No video for a deleted stream's last session: the worker only deletes its recorded segments.
+        await queueRecordingBestEffort(result.endedSession, { withVideo: false });
         await emitLiveSessionEnded(result.endedSession, result.deleted);
       }
       await emitLiveStreamDeleted(result.deleted);
@@ -112,7 +115,7 @@ const liveStreamItemController = new Elysia({
     {
       detail: operation("Live Streams", "Delete a live stream", {
         description:
-          "Deletes the stream and its session history; recordings stay in the library as videos. A live session is ended first (`live_session.ended`, reason `deleted`). Sends `live_stream.deleted`. Needs an owner or admin role (API keys qualify).",
+          "Deletes the stream and its session history; recordings stay in the library as videos. A live session is ended first (`live_session.ended`, reason `deleted`) and its recording is discarded. Sends `live_stream.deleted`. Needs an owner or admin role (API keys qualify).",
       }),
       requireManager: true,
       response: { 200: DeleteLiveStreamResponse, 403: ErrorResponse, 404: ErrorResponse },

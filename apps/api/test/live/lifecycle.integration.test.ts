@@ -59,13 +59,20 @@ describe("moveLiveStream", () => {
       "live_stream.disconnected",
       "live_stream.connected",
       "live_stream.active",
+      "video.created",
       "live_session.ended",
       "live_stream.idle",
     ]);
     expect(events[1]?.payload).toMatchObject({ data: { id: stream.id, status: "active", passthrough: "p" } });
-    expect(events[5]?.payload).toMatchObject({
-      data: { id: sessions[0]?.id, liveStreamId: stream.id, endReason: "disconnected", recordingVideoId: null },
+    expect(events[6]?.payload).toMatchObject({
+      data: {
+        id: sessions[0]?.id,
+        liveStreamId: stream.id,
+        endReason: "disconnected",
+        recordingVideoId: sessions[0]?.recordingVideoId,
+      },
     });
+    expect(sessions[0]?.recordingVideoId).toMatch(/^vid_/);
     expect(JSON.stringify(events.map((e) => e.payload))).not.toContain(stream.streamKeyHash);
   });
 
