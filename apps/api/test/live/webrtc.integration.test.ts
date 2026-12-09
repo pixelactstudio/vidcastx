@@ -1,3 +1,4 @@
+import type { IngestServer } from "@server/live/ingest-servers";
 /**
  * WebRTC playback (WHEP, L13): the `webrtcUrl` in playback metadata, the API's WHEP proxy in front
  * of MediaMTX's WebRTC listener (a fake one here), and the read checks MediaMTX asks
@@ -6,7 +7,6 @@
 import { app } from "@server/app";
 import { LIVE_READER_USER, LIVE_RELAY_USER } from "@server/live/ingest-auth";
 import { moveLiveStream } from "@server/live/lifecycle";
-import type { IngestServer } from "@server/live/ingest-servers";
 import { liveSettings } from "@server/live/settings";
 import { generateStreamKey } from "@server/live/stream-key";
 import { liveAuthRateLimiter } from "@server/modules/internal/rate-limiter";

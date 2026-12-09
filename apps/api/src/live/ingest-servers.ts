@@ -69,8 +69,7 @@ const ServerSchema = z
     srt: trimSlash(server.srtUrl),
     apiUrl: `http://${server.internalHost}:${String(server.apiPort)}`,
     rtsp: { host: server.internalHost, port: server.rtspPort },
-    webrtcUrl:
-      server.webrtcPort === undefined ? null : `http://${server.internalHost}:${String(server.webrtcPort)}`,
+    webrtcUrl: server.webrtcPort === undefined ? null : `http://${server.internalHost}:${String(server.webrtcPort)}`,
     down: server.down,
   }));
 
