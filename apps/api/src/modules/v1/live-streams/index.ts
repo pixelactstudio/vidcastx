@@ -24,6 +24,7 @@ import {
   LiveSessionListResponse,
   LiveStreamHealthResponse,
   LiveStreamIdParam,
+  LiveStreamLimitsResponse,
   LiveStreamListResponse,
   LiveStreamResponse,
   LiveStreamWithKeyResponse,
@@ -289,6 +290,19 @@ export const liveStreamController = new Elysia({
       }),
       query: ListLiveStreamsQuery,
       response: { 200: LiveStreamListResponse, 400: ErrorResponse },
+    },
+  )
+
+  .get(
+    "/limits",
+    function getLiveStreamLimits() {
+      return { dvrMaxSeconds: liveSettings.dvrMaxSeconds };
+    },
+    {
+      detail: operation("Live Streams", "Get the live stream limits", {
+        description: "This server's limits on live stream settings: the longest DVR window a stream may set.",
+      }),
+      response: { 200: LiveStreamLimitsResponse },
     },
   )
 

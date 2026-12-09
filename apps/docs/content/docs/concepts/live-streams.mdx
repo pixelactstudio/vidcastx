@@ -170,7 +170,7 @@ curl -X PATCH https://api.example.com/api/v1/live-streams/ls_… \
   -d '{ "dvrWindowSeconds": 3600 }'
 ```
 
-- The window can be up to the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless the server sets it otherwise; `0` there turns DVR off). Create and update answer `400` above it.
+- The window can be up to the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless the server sets it otherwise; `0` there turns DVR off). Create and update answer `400` above it. `GET /api/v1/live-streams/limits` returns it as `dvrMaxSeconds`, and the dashboard's create form offers the window up to it.
 - A change applies from the next session, like `mode`: a stream that is live keeps the window it started with.
 - At the start of a session the window holds only what has been streamed so far, then grows to its full length.
 - The [player](/docs/player#live-streams) shows a seek bar over the window; the **Live** badge returns to live.

@@ -187,6 +187,20 @@ describe("POST /api/v1/live-streams", () => {
 });
 
 describe("LIVE_DVR_MAX_SECONDS", () => {
+  it("is served at /limits, as the server has it set", async () => {
+    const session = await createSession();
+    const defaults = await liveApi.limits.get({ headers: session.headers });
+    expect(defaults.status).toBe(200);
+    expect(defaults.data).toEqual({ dvrMaxSeconds: 14_400 });
+
+    liveSettings.dvrMaxSeconds = 0;
+    expect((await liveApi.limits.get({ headers: session.headers })).data).toEqual({ dvrMaxSeconds: 0 });
+    // Like every live route: signed in, and only while live is on.
+    expect((await liveApi.limits.get()).status).toBe(401);
+    liveSettings.enabled = false;
+    expect((await liveApi.limits.get({ headers: session.headers })).status).toBe(404);
+  });
+
   it("defaults to four hours: a stream may ask for exactly that, not a second more", async () => {
     const session = await createSession();
     expect(liveSettings.dvrMaxSeconds).toBe(14_400);
