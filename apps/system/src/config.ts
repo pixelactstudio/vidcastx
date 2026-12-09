@@ -24,6 +24,7 @@ export const urls = {
   cdn: `http://localhost:${String(env.SYSTEM_CDN_PORT)}`,
   rtmp: `rtmp://localhost:${String(env.SYSTEM_RTMP_PORT)}`,
   srt: `srt://localhost:${String(env.SYSTEM_SRT_PORT)}`,
+  webrtc: `http://localhost:${String(env.SYSTEM_WEBRTC_PORT)}`,
 } as const;
 
 /** The webhook receiver as the API container sees it. */

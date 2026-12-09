@@ -63,6 +63,11 @@ function envFileContents(tag: string): string {
     LIVE_SRT_PORT: String(env.SYSTEM_SRT_PORT),
     LIVE_RTMP_URL: urls.rtmp,
     LIVE_SRT_URL: urls.srt,
+    // WebRTC (WHIP): the browser runs on this machine, so the media is advertised on localhost.
+    LIVE_WEBRTC_PORT: String(env.SYSTEM_WEBRTC_PORT),
+    LIVE_WEBRTC_UDP_PORT: String(env.SYSTEM_WEBRTC_UDP_PORT),
+    LIVE_WEBRTC_URL: urls.webrtc,
+    LIVE_WEBRTC_ADDITIONAL_HOSTS: "127.0.0.1",
     VIDCASTX_TAG: tag,
   };
   return `${Object.entries(values)
