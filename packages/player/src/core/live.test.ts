@@ -4,6 +4,7 @@ import type { LiveMetadata, LiveView } from "./live";
 import {
   isLiveStatus,
   LIVE_MESSAGES,
+  liveEngineConfig,
   livePollDelay,
   liveView,
   MAX_RECONNECT_ATTEMPTS,
@@ -18,6 +19,7 @@ const MASTER = "https://api.example.com/api/v1/playback/pb_live1/master.m3u8";
 const neverLive: LiveMetadata = {
   live: true,
   liveStatus: "idle",
+  liveLatency: null,
   playbackUrl: null,
   lastSessionEndedAt: null,
   recordingPlaybackId: null,
@@ -178,5 +180,16 @@ describe("shouldStartLive", () => {
   it("follows autoplay when the page opens on a stream that is already live", () => {
     expect(shouldStartLive({ previous: null, autoplay: false, viewerWasPlaying: false })).toBe(false);
     expect(shouldStartLive({ previous: null, autoplay: true, viewerWasPlaying: false })).toBe(true);
+  });
+});
+
+describe("liveEngineConfig", () => {
+  it("tunes hls.js for Low-Latency HLS when the session is low latency", () => {
+    expect(liveEngineConfig("low")).toEqual({ lowLatencyMode: true, maxLiveSyncPlaybackRate: 1.25, backBufferLength: 4 });
+  });
+
+  it("keeps hls.js's live defaults otherwise", () => {
+    expect(liveEngineConfig("standard")).toEqual({ lowLatencyMode: true, maxLiveSyncPlaybackRate: 1 });
+    expect(liveEngineConfig(null)).toEqual({ lowLatencyMode: true, maxLiveSyncPlaybackRate: 1 });
   });
 });

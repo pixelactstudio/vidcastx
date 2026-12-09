@@ -47,6 +47,7 @@ describe("parsePlaybackMetadata", () => {
       captions: [{ language: "en", label: "English", url: "https://api.example.com/captions/en.vtt?token=t" }],
       live: false,
       liveStatus: null,
+      liveLatency: null,
       lastSessionEndedAt: null,
       recordingPlaybackId: null,
       recordingToken: null,
@@ -76,6 +77,7 @@ describe("parsePlaybackMetadata", () => {
       captions: [],
       live: false,
       liveStatus: null,
+      liveLatency: null,
       lastSessionEndedAt: null,
       recordingPlaybackId: null,
       recordingToken: null,
@@ -123,6 +125,7 @@ const liveResponse = {
   captions: [],
   live: true,
   liveStatus: "active",
+  liveLatency: "standard",
   lastSessionEndedAt: null,
   recordingPlaybackId: null,
   recordingToken: null,
@@ -189,6 +192,12 @@ describe("parsePlaybackMetadata for live streams", () => {
     ).toBeNull();
   });
 
+  it("reads the session's latency, and drops one it does not know", () => {
+    expect(parsePlaybackMetadata({ ...liveResponse, liveLatency: "low" }).liveLatency).toBe("low");
+    expect(parsePlaybackMetadata({ ...liveResponse, liveLatency: "ultra" }).liveLatency).toBeNull();
+    expect(parsePlaybackMetadata({ ...liveResponse, liveLatency: undefined }).liveLatency).toBeNull();
+  });
+
   it("drops an unknown status and a recording ID that is not a playback ID", () => {
     const metadata = parsePlaybackMetadata({ ...liveResponse, liveStatus: "paused", recordingPlaybackId: "vid_x" });
     expect(metadata.liveStatus).toBeNull();
@@ -200,6 +209,7 @@ describe("parsePlaybackMetadata for live streams", () => {
       expect(parsePlaybackMetadata({ ...liveResponse, live })).toMatchObject({
         live: false,
         liveStatus: null,
+        liveLatency: null,
         lastSessionEndedAt: null,
         recordingPlaybackId: null,
         recordingToken: null,

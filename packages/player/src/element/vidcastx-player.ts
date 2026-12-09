@@ -17,6 +17,7 @@ import type { PlayerStore, TextTrackHandle } from "./player-store";
 import { fatalErrorAction, hlsErrorType } from "../core/hls-errors";
 import {
   LIVE_MESSAGES,
+  liveEngineConfig,
   livePollDelay,
   liveView,
   MAX_RECONNECT_ATTEMPTS,
@@ -586,7 +587,10 @@ export class VidcastxPlayerElement extends HTMLElement {
     // Through null first: the media element ignores a source equal to the one it has, and a
     // reconnect must load the same playlist afresh.
     if (media.source) media.source = null;
-    media.source = { src: playbackUrl, type: HLS_MIME_TYPE };
+    // A low-latency session (LL-HLS) plays near the live edge and catches up after a stall. The
+    // metadata that led here was just presented, so it is the session being loaded.
+    const engine = { hlsJs: liveEngineConfig(this.#metadata?.liveLatency ?? null) };
+    media.source = { src: playbackUrl, type: HLS_MIME_TYPE, engine };
     if (!start) return;
     // Not play() right away: setting the source restarts the media element, which would reject it.
     const ready = new AbortController();
