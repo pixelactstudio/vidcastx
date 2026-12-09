@@ -71,6 +71,12 @@ export interface LiveJobData {
   /** The ingest server the stream publishes to. Absent on jobs queued before an install had placement. */
   ingest?: LiveJobIngest;
   /**
+   * The session's latency. `low`: the worker publishes its renditions back into MediaMTX, which
+   * packages Low-Latency HLS (a passthrough session needs nothing more: MediaMTX packages the
+   * encoder's own stream). Absent on jobs queued before it existed: `standard`.
+   */
+  latency?: "standard" | "low";
+  /**
    * Seconds of the stream the playlists keep for viewers to seek back to (DVR); 0 for the short
    * default window. Absent on jobs queued before DVR existed: treated as 0.
    */
@@ -87,6 +93,8 @@ export interface LiveJobIngest {
   /** The MediaMTX's host on the internal network. */
   host?: string;
   rtspPort?: number;
+  /** Its Low-Latency HLS port (L9), on `host`. */
+  hlsPort?: number;
 }
 
 /**

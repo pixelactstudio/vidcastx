@@ -6,10 +6,20 @@ export function isLiveStatus(value: unknown): value is LiveStatus {
   return LIVE_STATUSES.some((status) => status === value);
 }
 
+/** How far behind real time a live session is: `low` is Low-Latency HLS (partial segments). */
+export const LIVE_LATENCIES = ["standard", "low"] as const;
+export type LiveLatency = (typeof LIVE_LATENCIES)[number];
+
+export function isLiveLatency(value: unknown): value is LiveLatency {
+  return LIVE_LATENCIES.some((latency) => latency === value);
+}
+
 /** The live part of the playback metadata. */
 export interface LiveMetadata {
   live: boolean;
   liveStatus: LiveStatus | null;
+  /** The open session's latency while it plays; null for videos and while not live. */
+  liveLatency: LiveLatency | null;
   /** The HLS master playlist: there while the stream is `active` or `disconnected`. */
   playbackUrl: string | null;
   /** When the last session ended (ISO time); null if it never did, or while a session is open. */
@@ -97,6 +107,47 @@ export function livePollDelay(view: LiveView): number | null {
       return 30 * SECOND;
     }
   }
+}
+
+/**
+ * The hls.js settings a live session plays with (hls.js's own option names; Video.js passes them
+ * through as `source.engine.hlsJs`).
+ *
+ * - `low`: Low-Latency HLS. hls.js loads parts and uses blocking playlist reloads, and starts at the
+ *   playlist's `PART-HOLD-BACK` (MediaMTX sets 2.5 parts, about half a second). When playback falls
+ *   further behind (a stall, a slow start) it plays up to 1.25× until it is back at that distance,
+ *   rather than staying late for the rest of the broadcast; and it keeps only a few seconds behind
+ *   the playhead (a seek back into a DVR window loads its segments again).
+ * - `standard`: hls.js's defaults: three 2 s segments behind the live edge, no catch-up.
+ */
+export interface LiveEngineConfig {
+  lowLatencyMode: boolean;
+  maxLiveSyncPlaybackRate: number;
+  backBufferLength?: number;
+}
+
+export function liveEngineConfig(latency: LiveLatency | null): LiveEngineConfig {
+  if (latency === "low") return { lowLatencyMode: true, maxLiveSyncPlaybackRate: 1.25, backBufferLength: 4 };
+  return { lowLatencyMode: true, maxLiveSyncPlaybackRate: 1 };
+}
+
+/**
+ * How the `live` view plays: over WebRTC when it is offered and `webrtcUsable` (the browser can,
+ * and it has not failed here), else over HLS. HLS is also where WebRTC falls back to and where a
+ * seek back into the DVR window goes (WebRTC has no past).
+ */
+export function liveTransport(view: { webrtcUrl: string | null }, webrtcUsable: boolean): "webrtc" | "hls" {
+  return view.webrtcUrl !== null && webrtcUsable ? "webrtc" : "hls";
+}
+
+/** The HLS source of a live session: every HLS load (first, fallback, seek back) is tuned for its latency. */
+export interface LiveHlsSource {
+  src: string;
+  engine: { hlsJs: LiveEngineConfig };
+}
+
+export function liveHlsSource(playbackUrl: string, latency: LiveLatency | null): LiveHlsSource {
+  return { src: playbackUrl, engine: { hlsJs: liveEngineConfig(latency) } };
 }
 
 /** How many times in a row the player reloads a failing live stream before it gives up. */

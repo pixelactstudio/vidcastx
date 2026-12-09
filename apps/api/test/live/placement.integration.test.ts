@@ -6,9 +6,9 @@ import { setMediaMtxClient } from "@server/live/mediamtx";
 import { markIngestServerDown } from "@server/live/placement";
 import { liveSettings } from "@server/live/settings";
 import { generateStreamKey } from "@server/live/stream-key";
-import { reconcileLiveOnce } from "@server/modules/internal/cron";
+import { dispatcherCronPlugin, reconcileLiveOnce } from "@server/modules/internal/cron";
 import { liveAuthRateLimiter } from "@server/modules/internal/rate-limiter";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { and, eq, isNull } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -46,6 +46,7 @@ function server(id: string, overrides: Partial<IngestServer> = {}): IngestServer
     srt: `srt://${id}.live.example.com:8890`,
     apiUrl: `http://mediamtx-${id}:9997`,
     rtsp: { host: `mediamtx-${id}`, port: 8554 },
+    hls: { url: `http://mediamtx-${id}:8888`, port: 8888 },
     webrtcUrl: null,
     down: false,
     ...overrides,
@@ -67,6 +68,11 @@ function useServers(...servers: IngestServer[]): void {
   fakes = new Map(servers.map((each) => [each.id, new FakeMediaMtx()]));
   setMediaMtxClient((each) => fake(each.id));
 }
+
+beforeAll(() => {
+  // The schedules start with the import: a real reconciler tick would take the lock, or write during a reset.
+  for (const job of Object.values(dispatcherCronPlugin.store.cron)) job.stop();
+});
 
 beforeEach(async () => {
   useServers(server("a"), server("b"));
@@ -323,7 +329,7 @@ describe("ingest events on several servers", () => {
 
     expect(data).toEqual({ outcome: "connected" });
     const job = await liveQueue.getJob(liveJobId((await openSessionId(stream.id)) ?? "", 1));
-    expect(job?.data.ingest).toEqual({ serverId: "b", host: "mediamtx-b", rtspPort: 8554 });
+    expect(job?.data.ingest).toEqual({ serverId: "b", host: "mediamtx-b", rtspPort: 8554, hlsPort: 8888 });
     expect(job?.data.dvrWindowSeconds).toBe(1800);
   });
 

@@ -20,7 +20,9 @@ import { dvrBar, dvrSeekPosition, HlsResume, seekWindow, webrtcDvrBar, webrtcSee
 import { fatalErrorAction, hlsErrorType } from "../core/hls-errors";
 import {
   LIVE_MESSAGES,
+  liveHlsSource,
   livePollDelay,
+  liveTransport,
   liveView,
   MAX_RECONNECT_ATTEMPTS,
   needsLiveReload,
@@ -650,7 +652,7 @@ export class VidcastxPlayerElement extends HTMLElement {
 
   /** Plays the live stream over WebRTC when it is offered and has not failed here, else over HLS. */
   #playLive(view: { playbackUrl: string; webrtcUrl: string | null }, start: boolean): void {
-    if (view.webrtcUrl !== null && !this.#stayOnHls && supportsWebRtc()) {
+    if (view.webrtcUrl !== null && liveTransport(view, !this.#stayOnHls && supportsWebRtc()) === "webrtc") {
       this.#playWebRtc(view.webrtcUrl, view.playbackUrl, start);
     } else {
       this.#playHls(view.playbackUrl, start);
@@ -805,7 +807,10 @@ export class VidcastxPlayerElement extends HTMLElement {
     // Through null first: the media element ignores a source equal to the one it has, and a
     // reconnect must load the same playlist afresh.
     if (media.source) media.source = null;
-    media.source = { src: playbackUrl, type: HLS_MIME_TYPE };
+    // A low-latency session (LL-HLS) plays near the live edge and catches up after a stall, also
+    // when it falls back from WebRTC or seeks back from it. The metadata that led here was just
+    // presented, so it is the session being loaded.
+    media.source = { ...liveHlsSource(playbackUrl, this.#metadata?.liveLatency ?? null), type: HLS_MIME_TYPE };
     if (behind > 0) this.#resumeBehindLive(behind);
     if (!start) return;
     // Not play() right away: setting the source restarts the media element, which would reject it.

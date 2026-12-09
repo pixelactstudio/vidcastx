@@ -12,7 +12,7 @@ import { startHealthServer } from "@vidcastx/worker-kit/health";
 import { createLiveApi } from "./api";
 import { createTranscriber, resolveSttConfig } from "./captions/stt";
 import { env, internalBaseUrl } from "./env";
-import { ingestHostOf, liveInputUrl, redactSecret } from "./ffmpeg/live-args";
+import { ingestHlsUrlOf, ingestHostOf, liveInputUrl, liveRenditionUrl, redactSecret } from "./ffmpeg/live-args";
 import { killAllFfmpeg } from "./ffmpeg/process";
 import { LiveFiles } from "./live-files";
 import { createLiveProcessor } from "./live-session";
@@ -62,6 +62,21 @@ const liveWorker = new Worker<LiveJobData>(
     },
     readSecret: env.LIVE_READ_SECRET,
     encoder: env.HW_ENCODER,
+    // Low latency goes through the session's own ingest server too: its renditions are published
+    // back there, and its LL-HLS is read there.
+    lowLatency: {
+      publishUrl: ({ streamId, ingest }, rendition) =>
+        liveRenditionUrl({
+          ...ingestHostOf(ingest, { host: env.MEDIAMTX_HOST, port: env.MEDIAMTX_RTSP_PORT }),
+          readSecret: env.LIVE_READ_SECRET,
+          streamId,
+          rendition,
+        }),
+      hls: ({ ingest }) => ({
+        url: ingestHlsUrlOf(ingest, { host: env.MEDIAMTX_HOST, port: env.MEDIAMTX_HLS_PORT }),
+        secret: env.LIVE_READ_SECRET,
+      }),
+    },
     transcribe: stt ? createTranscriber(stt) : undefined,
   }),
   // A session runs for hours: concurrency is the number of streams, not throughput.

@@ -28,7 +28,7 @@ import type { LiveWorkerDeps } from "./live-session";
 import { createLiveApi } from "./api";
 import { CAPTIONS_PLAYLIST } from "./captions/live-captions";
 import { createTranscriber } from "./captions/stt";
-import { liveInputUrl } from "./ffmpeg/live-args";
+import { liveInputUrl, liveRenditionUrl } from "./ffmpeg/live-args";
 import { spawnFfmpeg } from "./ffmpeg/process";
 import { LiveFiles } from "./live-files";
 import { createLiveProcessor, runLiveSession } from "./live-session";
@@ -45,6 +45,7 @@ vi.setConfig({ testTimeout: 180_000 });
 const MEDIAMTX_IMAGE =
   "bluenviron/mediamtx:1.21.4-ffmpeg@sha256:1fa0abbefb6f181bf0da075c65a75505ee43bb9996e4a4b5fd30a4ab7dea01e6";
 const RTSP_PORT = 8554;
+const HLS_PORT = 8888;
 const READ_SECRET = "test-read-secret";
 const PUBLISH_SECRET = "test-publish-secret";
 const CLIENT_ID = "worker-live";
@@ -52,8 +53,9 @@ const CLIENT_SECRET = "test-live-worker-secret";
 const ACCESS_TOKEN = "test-access-token";
 
 /**
- * RTSP only, with two users: the publisher (standing in for OBS) and the
- * live worker, which may only read — the access ingest gives it.
+ * RTSP, with two users: the publisher (standing in for OBS) and the live worker, which may read
+ * and, for low latency, publish its renditions back (live/<id>/<rendition>) — the access ingest
+ * gives it. Low-Latency HLS as mediamtx.yml sets it up, read with the CDN secret.
  */
 const MEDIAMTX_CONFIG = `
 api: false
@@ -64,7 +66,14 @@ rtspTransports: [tcp]
 rtspEncryption: "no"
 rtspAuthMethods: [basic]
 rtmp: false
-hls: false
+hls: true
+hlsAddress: :${String(HLS_PORT)}
+hlsVariant: lowLatency
+hlsAlwaysRemux: false
+hlsPartDuration: 200ms
+hlsSegmentDuration: 1s
+hlsSegmentCount: 7
+hlsCDNSecret: ${READ_SECRET}
 webrtc: false
 srt: false
 authInternalUsers:
@@ -78,6 +87,8 @@ authInternalUsers:
     ips: []
     permissions:
       - action: read
+      - action: publish
+        path: "~^live/[^/]+/[0-9a-z]+$"
 paths:
   all_others:
 `;
@@ -152,7 +163,7 @@ beforeAll(async () => {
   [mediamtx] = await Promise.all([
     new GenericContainer(MEDIAMTX_IMAGE)
       .withCopyContentToContainer([{ content: MEDIAMTX_CONFIG, target: "/mediamtx.yml" }])
-      .withExposedPorts(RTSP_PORT)
+      .withExposedPorts(RTSP_PORT, HLS_PORT)
       .withWaitStrategy(Wait.forLogMessage(/\[RTSP\] started with listeners/))
       .start(),
     api.start(),
@@ -291,6 +302,40 @@ function deps(overrides: Partial<LiveWorkerDeps> = {}): LiveWorkerDeps {
     pruneIntervalMs: 500,
     ...overrides,
   };
+}
+
+/** The worker's low-latency wiring, as `index.ts` sets it up, against the test MediaMTX. */
+function lowLatencyDeps(): LiveWorkerDeps["lowLatency"] {
+  const server = started(mediamtx, "MediaMTX");
+  return {
+    publishUrl: ({ streamId }, rendition) =>
+      liveRenditionUrl({
+        host: server.getHost(),
+        port: server.getMappedPort(RTSP_PORT),
+        readSecret: READ_SECRET,
+        streamId,
+        rendition,
+      }),
+    hls: () => testHls(),
+  };
+}
+
+/** The test MediaMTX's HLS server, read as its CDN. */
+function testHls(): { url: string; secret: string } {
+  const server = started(mediamtx, "MediaMTX");
+  return { url: `http://${server.getHost()}:${String(server.getMappedPort(HLS_PORT))}`, secret: READ_SECRET };
+}
+
+/** MediaMTX's LL-HLS media playlist of a path's first variant, read as its CDN; undefined until it has one. */
+async function lowLatencyPlaylist(mtxPath: string): Promise<string | undefined> {
+  const hls = testHls();
+  const headers = { authorization: `Bearer ${hls.secret}` };
+  const master = await fetch(`${hls.url}/${mtxPath}/index.m3u8`, { headers });
+  if (!master.ok) return undefined;
+  const variant = (await master.text()).split("\n").find((line) => line.endsWith(".m3u8"));
+  if (variant === undefined) return undefined;
+  const media = await fetch(`${hls.url}/${mtxPath}/${variant}`, { headers });
+  return media.ok ? media.text() : undefined;
 }
 
 function newSession(mode: LiveJobData["mode"], dvrWindowSeconds?: number): LiveJobData {
@@ -445,6 +490,89 @@ describe("a passthrough live session", () => {
 
     expect(await result).toEqual({ outcome: "ended", restarts: 1 });
     expect(api.reportsFor(data.sessionId).map((r) => r.kind)).toEqual(["active"]);
+  });
+});
+
+describe("a standard live session at low latency (Q6 option A)", () => {
+  it("publishes every rendition back into MediaMTX and goes active once MediaMTX packages them", async () => {
+    const data = { ...newSession("standard"), latency: "low" as const };
+    const publisher = publish(data.streamId);
+    await waitUntilReadable(data.streamId);
+
+    const result = runLiveSession(data, deps({ lowLatency: lowLatencyDeps() }));
+
+    await until(() => api.reportsFor(data.sessionId).find((r) => r.kind === "active"), "the active report");
+    // The master on disk only names the renditions, for the API to compose the LL master from.
+    const master = await servedText(data.streamId, "index.m3u8");
+    expect(master?.split("\n").filter((line) => line.endsWith(".m3u8"))).toEqual(["720p.m3u8", "480p.m3u8"]);
+    for (const rendition of ["720p", "480p"]) {
+      const playlist = await until(
+        () => lowLatencyPlaylist(`live/${data.streamId}/${rendition}`),
+        `MediaMTX's ${rendition} playlist`,
+      );
+      expect(playlist).toContain("#EXT-X-PART:");
+      expect(playlist).toContain("CAN-BLOCK-RELOAD=YES");
+    }
+
+    await endSession(publisher, data.sessionId);
+
+    expect(await result).toEqual({ outcome: "ended", restarts: 0 });
+  });
+});
+
+describe("a standard live session at low latency with a DVR window", () => {
+  it("keeps the window MediaMTX no longer holds on disk, indexed in MediaMTX's numbering", async () => {
+    // 24 s of DVR against MediaMTX's 7 segments (2 s each: the ladder's keyframe interval).
+    const data = { ...newSession("standard", 24), latency: "low" as const };
+    const publisher = publish(data.streamId);
+    await waitUntilReadable(data.streamId);
+
+    const result = runLiveSession(data, deps({ lowLatency: lowLatencyDeps() }));
+
+    // Until the copy reaches further back than MediaMTX's own window.
+    const index = await until(async () => {
+      const [text, edge] = await Promise.all([
+        servedText(data.streamId, "ll-720p-video1_stream.m3u8"),
+        lowLatencyPlaylist(`live/${data.streamId}/720p`),
+      ]);
+      return text && edge && mediaSequence(text) < mediaSequence(edge) ? text : undefined;
+    }, "the DVR window to reach past MediaMTX's");
+
+    const oldestSegment = index.split("\n").find((line) => line.endsWith(".mp4") && !line.startsWith("#"));
+    const seconds = index
+      .split("\n")
+      .filter((line) => line.startsWith("#EXTINF:"))
+      .reduce((total, line) => total + Number.parseFloat(line.slice("#EXTINF:".length)), 0);
+    expect(seconds).toBeLessThanOrEqual(24);
+    expect(index).toContain("#EXT-X-MAP:URI=");
+    expect(index).toContain("#EXT-X-PROGRAM-DATE-TIME:");
+    // The oldest segment of the window is on the worker, under its playback name.
+    const oldest = await fetch(`${baseUrl}/live/${data.streamId}/720p-${oldestSegment ?? ""}`);
+    expect(oldest.status).toBe(200);
+    expect(oldest.headers.get("content-type")).toBe("video/mp4");
+    await oldest.body?.cancel();
+
+    await endSession(publisher, data.sessionId);
+    expect(await result).toEqual({ outcome: "ended", restarts: 0 });
+  });
+});
+
+describe("a passthrough live session at low latency (Q6 option B)", () => {
+  it("keeps its own copy and goes active once MediaMTX packages the encoder's stream", async () => {
+    const data = { ...newSession("passthrough"), latency: "low" as const };
+    const publisher = publish(data.streamId);
+    await waitUntilReadable(data.streamId);
+
+    const result = runLiveSession(data, deps({ lowLatency: lowLatencyDeps() }));
+
+    await until(() => api.reportsFor(data.sessionId).find((r) => r.kind === "active"), "the active report");
+    expect(await servedText(data.streamId, "source.m3u8")).toContain("#EXTINF:");
+    const playlist = await until(() => lowLatencyPlaylist(`live/${data.streamId}`), "MediaMTX's playlist");
+    expect(playlist).toContain("#EXT-X-PART:");
+
+    await endSession(publisher, data.sessionId);
+
+    expect(await result).toEqual({ outcome: "ended", restarts: 0 });
   });
 });
 
