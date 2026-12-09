@@ -10,6 +10,7 @@ import {
   CommandItem,
   CommandList,
   CommandSeparator,
+  CommandShortcut,
 } from "@vidcastx/ui/components/command";
 
 import type { CreateActions } from "#app/features/shell/context/create-actions-context";
@@ -94,7 +95,8 @@ export function CommandPalette({ open, onOpenChange, actions }: CommandPalettePr
               >
                 <item.icon />
                 <span>{item.label}</span>
-                <span className="text-muted-foreground ml-auto truncate text-[11px]">{item.description}</span>
+                {/* As a shortcut, the description takes the item's right edge; the item's check mark stays hidden. */}
+                <CommandShortcut className="truncate text-[11px] tracking-normal">{item.description}</CommandShortcut>
               </CommandItem>
             ))}
           </CommandGroup>
