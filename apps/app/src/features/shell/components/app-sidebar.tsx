@@ -9,37 +9,33 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
-  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@vidcastx/ui/components/sidebar";
 
 import type { NavItem } from "#app/features/shell/constants/nav-items";
+import { BrandMark } from "#app/components/brand-mark";
 import { OrganizationSwitcher } from "#app/features/organizations";
 import { UserMenu } from "#app/features/shell/components/user-menu";
 import { NAV_GROUPS } from "#app/features/shell/constants/nav-items";
-import { isNavActive } from "#app/features/shell/utils/nav-active";
+import { isNavItemActive } from "#app/features/shell/utils/nav-active";
 
 interface AppSidebarProps {
   user: { name: string; email: string };
 }
 
+const ACTIVE_MARK =
+  "relative data-active:before:absolute data-active:before:inset-y-1.5 data-active:before:left-0 data-active:before:w-0.5 data-active:before:bg-primary";
+
 function NavEntry({ item, pathname }: { item: NavItem; pathname: string }) {
   const Icon = item.icon;
-  if (item.to === null) {
-    return (
-      <SidebarMenuItem>
-        <SidebarMenuButton disabled aria-disabled>
-          <Icon />
-          <span>{item.label}</span>
-        </SidebarMenuButton>
-        <SidebarMenuBadge>Soon</SidebarMenuBadge>
-      </SidebarMenuItem>
-    );
-  }
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton isActive={isNavActive(pathname, item.to)} render={<Link to={item.to} />}>
+      <SidebarMenuButton
+        className={ACTIVE_MARK}
+        isActive={isNavItemActive(pathname, item)}
+        render={<Link to={item.to} />}
+      >
         <Icon />
         <span>{item.label}</span>
       </SidebarMenuButton>
@@ -52,13 +48,16 @@ export function AppSidebar({ user }: AppSidebarProps) {
 
   return (
     <Sidebar>
-      <SidebarHeader>
+      <SidebarHeader className="gap-3">
+        <Link to="/home" className="flex h-8 items-center px-2" aria-label="VidcastX home">
+          <BrandMark />
+        </Link>
         <OrganizationSwitcher />
       </SidebarHeader>
       <SidebarContent>
         {NAV_GROUPS.map((group) => (
-          <SidebarGroup key={group.label}>
-            <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+          <SidebarGroup key={group.label ?? "general"} className="py-1">
+            {group.label ? <SidebarGroupLabel>{group.label}</SidebarGroupLabel> : null}
             <SidebarGroupContent>
               <SidebarMenu>
                 {group.items.map((item) => (
@@ -69,7 +68,7 @@ export function AppSidebar({ user }: AppSidebarProps) {
           </SidebarGroup>
         ))}
       </SidebarContent>
-      <SidebarFooter>
+      <SidebarFooter className="border-t">
         <UserMenu name={user.name} email={user.email} />
       </SidebarFooter>
     </Sidebar>

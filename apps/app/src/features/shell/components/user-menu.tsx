@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "@tanstack/react-router";
-import { ChevronsUpDown, LogOut, Monitor, Moon, Sun } from "lucide-react";
+import { Link, useRouter } from "@tanstack/react-router";
+import { Building2, ChevronsUpDown, LogOut, Monitor, Moon, Sun, UserRound } from "lucide-react";
 import { toast } from "sonner";
 
 import { Avatar, AvatarFallback } from "@vidcastx/ui/components/avatar";
@@ -68,6 +68,21 @@ export function UserMenu({ name, email }: UserMenuProps) {
             <ChevronsUpDown className="ml-auto" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" side="top" className="min-w-56">
+            <DropdownMenuGroup>
+              <DropdownMenuLabel className="flex flex-col gap-0.5">
+                <span className="text-foreground truncate font-medium">{name}</span>
+                <span className="truncate font-normal">{email}</span>
+              </DropdownMenuLabel>
+              <DropdownMenuItem render={<Link to="/settings/account" />}>
+                <UserRound />
+                Account settings
+              </DropdownMenuItem>
+              <DropdownMenuItem render={<Link to="/settings/organization" />}>
+                <Building2 />
+                Organization settings
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
             <DropdownMenuGroup>
               <DropdownMenuLabel>Theme</DropdownMenuLabel>
               <DropdownMenuRadioGroup

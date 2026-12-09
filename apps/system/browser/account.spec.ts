@@ -18,7 +18,7 @@ test("a visitor signs up, creates an organization, then signs out and back in", 
   });
   await page.getByLabel("Organization name").fill(organization);
   await page.getByRole("button", { name: "Create organization" }).click();
-  await expect(page).toHaveURL(/\/library/);
+  await expect(page).toHaveURL(/\/home/);
   await expect(page.getByText(organization).first()).toBeVisible();
 
   await page.context().clearCookies();
@@ -28,7 +28,7 @@ test("a visitor signs up, creates an organization, then signs out and back in", 
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await submitPolitely(page, page.getByRole("button", { name: "Sign in" }), async () => {
-    await expect(page).toHaveURL(/\/library/, { timeout: 5000 });
+    await expect(page).toHaveURL(/\/home/, { timeout: 5000 });
   });
   await expect(page.getByText(organization).first()).toBeVisible();
 });

@@ -7,7 +7,7 @@ import { failure, installFakeApi, reply } from "#app/test/fake-api";
 import { renderInApp } from "#app/test/render";
 
 const AUTH = "/api/auth/organization";
-const ROUTES = ["/library", "/sign-in", "/sign-up"];
+const ROUTES = ["/home", "/library", "/sign-in", "/sign-up"];
 
 const INVITATION = {
   id: "inv_1",
@@ -46,7 +46,7 @@ describe("Accept invitation screen", () => {
     expect(screen.getByText("olivia@acme.test invited you to Acme as admin.")).toBeVisible();
   });
 
-  test("joins the organization and opens the library", async () => {
+  test("joins the organization and opens its home page", async () => {
     const api = installFakeApi()
       .on("GET", `${AUTH}/get-invitation`, reply(INVITATION))
       .on("POST", `${AUTH}/accept-invitation`, reply({ invitation: INVITATION, member: { id: "mem_1" } }));
@@ -57,14 +57,14 @@ describe("Accept invitation screen", () => {
     await user.click(await screen.findByRole("button", { name: "Accept invitation" }));
 
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe("/library");
+      expect(router.state.location.pathname).toBe("/home");
     });
     expect(api.requestsTo("POST", `${AUTH}/accept-invitation`).map((request) => request.body)).toEqual([
       { invitationId: "inv_1" },
     ]);
   });
 
-  test("declines the invitation and opens the library", async () => {
+  test("declines the invitation and goes home", async () => {
     const api = installFakeApi()
       .on("GET", `${AUTH}/get-invitation`, reply(INVITATION))
       .on("POST", `${AUTH}/reject-invitation`, reply({ invitation: INVITATION }));
@@ -75,7 +75,7 @@ describe("Accept invitation screen", () => {
     await user.click(await screen.findByRole("button", { name: "Decline" }));
 
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe("/library");
+      expect(router.state.location.pathname).toBe("/home");
     });
     expect(api.requestsTo("POST", `${AUTH}/reject-invitation`).map((request) => request.body)).toEqual([
       { invitationId: "inv_1" },

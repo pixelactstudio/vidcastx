@@ -2,11 +2,11 @@ import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 
 import { getSession } from "#app/lib/auth.functions";
 
-/** Layout for signed-out screens: signed-in visitors are sent to the library. */
+/** Layout for signed-out screens: signed-in visitors are sent home. */
 export const Route = createFileRoute("/_guest")({
   beforeLoad: async () => {
     const session = await getSession();
-    if (session) throw redirect({ to: "/library" });
+    if (session) throw redirect({ to: "/home" });
   },
   component: Outlet,
 });
