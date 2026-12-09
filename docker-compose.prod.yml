@@ -320,6 +320,8 @@ services:
       MTX_RTMPENCRYPTION: ${LIVE_RTMP_ENCRYPTION:-no}
       MTX_RTMPSERVERKEY: /certs/server.key
       MTX_RTMPSERVERCERT: /certs/server.crt
+      # Low-Latency HLS (L9): the API and the live worker read MediaMTX's HLS (8888, internal) with it.
+      MTX_HLSCDNSECRET: ${LIVE_READ_SECRET:-}
     volumes:
       - ./mediamtx.yml:/mediamtx.yml:ro
       - ${LIVE_CERTS_DIRECTORY:-./mediamtx-certs}:/certs:ro

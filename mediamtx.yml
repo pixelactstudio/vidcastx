@@ -9,6 +9,7 @@
 # - Every publish and read is checked by the API (POST /api/internal/live/auth).
 # - RTSP (8554) is for the live worker only: it stays on the internal network, never published.
 # - The control API (9997) is how the API checks hook events and reconciles; internal only.
+# - HLS (8888) is Low-Latency HLS for `latency: low` streams (L9), read by the API only (internal).
 # - The hooks tell the API when a stream goes online and offline. They run wget, which is why the
 #   image is the `-ffmpeg` variant (Alpine): the plain image has no shell tools at all.
 
@@ -59,12 +60,26 @@ rtmpsAddress: :1936
 srt: true
 srtAddress: :8890
 
-hls: false
+# Low-Latency HLS (L9): packages `latency: low` sessions, the live worker's renditions
+# (live/<id>/<rendition>) or a passthrough stream's own path. Only the API and the live worker read it,
+# as MediaMTX's "CDN": MTX_HLSCDNSECRET (the live read secret) in `Authorization: Bearer`, which skips
+# per-viewer sessions. Viewers reach it through the API's playback routes, never directly.
+hls: true
+hlsAddress: :8888
+hlsVariant: lowLatency
+# Muxers start when the worker first asks (before the stream turns active), not for every stream.
+hlsAlwaysRemux: false
+# Parts of ~200 ms; a segment closes on the first keyframe after 1 s, so every 2 s with our GOP.
+hlsPartDuration: 200ms
+hlsSegmentDuration: 1s
+hlsSegmentCount: 7
+hlsMuxerCloseAfter: 60s
 webrtc: false
 moq: false
 
 ###############################################
-# Paths: only live/<live stream id>. Any other path is refused.
+# Paths: only live/<live stream id> (encoders) and live/<live stream id>/<rendition> (the live
+# worker, low latency). Any other path is refused.
 
 pathDefaults:
   source: publisher
@@ -81,3 +96,9 @@ paths:
     runOnOffline: >-
       wget -q -O /dev/null -T 10 --header "Content-Type: application/json"
       --post-data '{"event":"offline","path":"$MTX_PATH"}' $VIDCASTX_API_URL/api/internal/live/events
+
+  # L9: the renditions the live worker publishes back for Low-Latency HLS (`latency: low`, standard
+  # mode). Only the worker may publish here (the API checks). No hooks: the stream's status follows
+  # the encoder's path above. A restarted worker FFmpeg takes its rendition back.
+  "~^live/ls_[0-9A-Za-z]{21}/[0-9a-z]{1,16}$":
+    overridePublisher: true

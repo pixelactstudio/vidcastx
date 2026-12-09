@@ -104,6 +104,8 @@ services:
     environment:
       VIDCASTX_API_URL: http://host.docker.internal:4001
       MTX_AUTHHTTPADDRESS: http://host.docker.internal:4001/api/internal/live/auth
+      # Low-Latency HLS (L9): the API and the live worker read it with LIVE_READ_SECRET from .env.
+      MTX_HLSCDNSECRET: ${LIVE_READ_SECRET:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
@@ -113,6 +115,7 @@ services:
       - "8890:8890/udp" # SRT
       - "127.0.0.1:8554:8554" # RTSP, for the live worker
       - "127.0.0.1:9997:9997" # control API, for the API
+      - "127.0.0.1:8888:8888" # Low-Latency HLS, for the API and the live worker
     networks:
       - vidcastx_net
 
