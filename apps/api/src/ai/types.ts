@@ -53,3 +53,23 @@ export interface EmbeddingsProvider {
   /** One vector per input, in order. */
   embed: (inputs: string[]) => Promise<{ vectors: number[][]; tokensUsed: number | null }>;
 }
+
+/** One caption cue sent for translation. `id` is its 1-based position in the track. */
+export interface TranslationCue {
+  id: number;
+  text: string;
+}
+
+/** One batch of cues to translate from `sourceLanguage` into `targetLanguage` (BCP 47 tags). */
+export interface TranslationBatch {
+  sourceLanguage: string;
+  targetLanguage: string;
+  cues: TranslationCue[];
+}
+
+export interface TranslationProvider {
+  readonly name: string;
+  readonly model: string;
+  /** The model's raw reply for one batch; `translateCues` checks it and retries. */
+  translate: (batch: TranslationBatch) => Promise<{ reply: string; tokensUsed: number | null }>;
+}

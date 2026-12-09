@@ -19,9 +19,10 @@ Languages are BCP 47 tags: `en`, `es`, `pt-BR`, `zh-Hant`.
 | ------------------------------------------------ | ------------------------------------------------------------ |
 | `GET /api/v1/videos/{id}/captions`               | Lists the tracks, oldest first, each with a presigned `url`. |
 | `POST /api/v1/videos/{id}/captions`              | Uploads a WebVTT file for a language.                        |
+| `POST /api/v1/videos/{id}/captions/translate`    | Queues AI translations into one or more languages.           |
 | `DELETE /api/v1/videos/{id}/captions/{language}` | Removes the track in that language and its file.             |
 
-Any member can list tracks. Uploading and deleting need an owner or admin role (API keys qualify).
+Any member can list tracks. Uploading, translating and deleting need an owner or admin role (API keys qualify).
 
 Upload the file's text as JSON. `label` is optional and defaults to the language's English name, such as `Spanish`:
 
@@ -34,9 +35,22 @@ curl -X POST "$VIDCASTX_URL/api/v1/videos/vid_abc123/captions" \
 
 The file must start with `WEBVTT`, hold at least one cue, give every cue a valid timing whose end is not before its start, and be at most **1 MB**. Anything else answers `400`. A video in the trash answers `409`.
 
+## Translating
+
+With an LLM configured (see [AI setup](/docs/configuration/ai#caption-translation)), VidcastX translates a video's captions into other languages, keeping every cue's timing:
+
+```bash
+curl -X POST "$VIDCASTX_URL/api/v1/videos/vid_abc123/captions/translate" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"languages": ["es", "fr"]}'
+```
+
+It answers `{ "status": "queued", "languages": [...] }` at once and works in the background; each language shows as a `translate` stage in `GET /api/v1/videos/{id}/insights`, and each finished one becomes a `translated` track and sends `video.captions.ready`. The source is the track in the transcript's language, else the oldest track that is not itself a translation, so captions you uploaded can be translated too. Languages that need no work, the source's own and any you uploaded captions in, are left out of the answer; when that leaves nothing, the answer is `400`. It answers `409` when AI translation is not configured, the video is not ready, it has no captions, or an AI run is already in progress. `AI_CAPTION_LANGUAGES` translates every new transcript automatically.
+
 ## Which track wins
 
-An upload in a language the video already has **replaces** that track, whatever its source. Machine-made tracks never replace an uploaded one: when the AI pipeline runs again, a track you uploaded in the transcript's language stays as it is. A new transcript in another language removes the previous `generated` track; tracks you uploaded and translated tracks stay.
+An upload in a language the video already has **replaces** that track, whatever its source. Machine-made tracks never replace an uploaded one: when the AI pipeline runs again, a track you uploaded in the transcript's language stays as it is. A new transcript in another language removes the previous `generated` track; tracks you uploaded and translated tracks stay. Asking for a language again replaces its `translated` track.
 
 Every time a track is added or replaced, VidcastX sends the `video.captions.ready` [webhook](/docs/webhooks) with the track's language, label and source.
 

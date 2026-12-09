@@ -1,3 +1,5 @@
+import { isLanguageTag } from "@server/captions/webvtt";
+
 import { env } from "../env";
 
 const OPENAI_BASE_URL = "https://api.openai.com/v1";
@@ -27,7 +29,7 @@ export interface OpenAiCompatibleLlmConfig extends OpenAiCompatibleConfig {
   provider: "openai-compatible";
 }
 
-/** The LLM behind chapters and summaries; `provider` is also the name recorded on its AI job. */
+/** The LLM behind chapters, summaries and caption translation; `provider` is also the name recorded on its AI jobs. */
 export type LlmConfig = AnthropicLlmConfig | OpenAiCompatibleLlmConfig;
 
 /** The APIs chapters and summaries can be generated with (`AI_LLM_PROVIDER`). */
@@ -38,6 +40,11 @@ export interface AiConfig {
   stt: OpenAiCompatibleConfig | null;
   llm: LlmConfig | null;
   embeddings: OpenAiCompatibleConfig | null;
+  /**
+   * Languages (BCP 47 tags) every transcript's captions are translated
+   * into (`AI_CAPTION_LANGUAGES`). Absent or empty means none.
+   */
+  captionLanguages?: string[];
 }
 
 /** The AI settings contradict each other or miss a value; the API refuses to start. */
@@ -52,6 +59,10 @@ export interface AiCapabilities {
   transcription: boolean;
   insights: boolean;
   embeddings: boolean;
+  /** Caption tracks can be translated on request (an LLM is configured). */
+  translation: boolean;
+  /** Every run translates the new captions into `captionLanguages`. */
+  autoTranslation: boolean;
 }
 
 /** The AI variables of `env.ts`, all optional. */
@@ -68,6 +79,7 @@ export interface AiEnv {
   AI_EMBEDDINGS_BASE_URL?: string;
   AI_EMBEDDINGS_API_KEY?: string;
   AI_EMBEDDINGS_MODEL?: string;
+  AI_CAPTION_LANGUAGES?: string;
 }
 
 function trimSlash(url: string): string {
@@ -138,6 +150,23 @@ function resolveLlm(source: AiEnv): LlmConfig | null {
   }
 }
 
+/** `AI_CAPTION_LANGUAGES` (`es, fr,de`) as distinct language tags, in order. */
+function captionLanguages(value: string | undefined): string[] {
+  const languages = [
+    ...new Set(
+      (value ?? "")
+        .split(",")
+        .map((language) => language.trim())
+        .filter(Boolean),
+    ),
+  ];
+  const invalid = languages.find((language) => !isLanguageTag(language));
+  if (invalid !== undefined) {
+    throw new AiConfigError(`AI_CAPTION_LANGUAGES: "${invalid}" is not a language tag such as es or pt-BR`);
+  }
+  return languages;
+}
+
 /** Turn the AI environment variables into provider configuration. */
 export function resolveAiConfig(source: AiEnv): AiConfig {
   return {
@@ -149,19 +178,24 @@ export function resolveAiConfig(source: AiEnv): AiConfig {
       source.AI_EMBEDDINGS_MODEL,
       DEFAULT_EMBEDDINGS_MODEL,
     ),
+    captionLanguages: captionLanguages(source.AI_CAPTION_LANGUAGES),
   };
 }
 
 /**
- * Which pipeline stages can run. Everything starts from a transcript, so
- * nothing runs without speech-to-text.
+ * Which pipeline stages can run. A run starts from a transcript, so nothing
+ * runs automatically without speech-to-text. Translating an existing
+ * caption track (an uploaded one, say) needs only the LLM.
  */
 export function aiCapabilities(config: AiConfig): AiCapabilities {
   const transcription = config.stt !== null;
+  const translation = config.llm !== null;
   return {
     transcription,
-    insights: transcription && config.llm !== null,
+    insights: transcription && translation,
     embeddings: transcription && config.embeddings !== null,
+    translation,
+    autoTranslation: transcription && translation && (config.captionLanguages?.length ?? 0) > 0,
   };
 }
 

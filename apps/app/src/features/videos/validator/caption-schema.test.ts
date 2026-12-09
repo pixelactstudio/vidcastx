@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CaptionUploadSchema, captionUploadBody } from "./caption-schema";
+import { CaptionTranslateSchema, CaptionUploadSchema, captionUploadBody, parseLanguageList } from "./caption-schema";
 
 describe("CaptionUploadSchema", () => {
   it("accepts language tags with subtags and an empty label", () => {
@@ -25,5 +25,25 @@ describe("captionUploadBody", () => {
       label: "Español",
       vtt: "WEBVTT",
     });
+  });
+});
+
+describe("parseLanguageList", () => {
+  it("splits on commas and spaces and keeps each language once", () => {
+    expect(parseLanguageList(" es, fr de,,es pt-BR ")).toEqual(["es", "fr", "de", "pt-BR"]);
+    expect(parseLanguageList("  ")).toEqual([]);
+  });
+});
+
+describe("CaptionTranslateSchema", () => {
+  it("accepts a list of language codes", () => {
+    expect(CaptionTranslateSchema.safeParse({ languages: "es, fr" }).success).toBe(true);
+  });
+
+  it("refuses an empty list, a language name or too many languages", () => {
+    expect(CaptionTranslateSchema.safeParse({ languages: " " }).success).toBe(false);
+    expect(CaptionTranslateSchema.safeParse({ languages: "es, Spanish" }).success).toBe(false);
+    const many = Array.from({ length: 21 }, (_, index) => `l${String.fromCodePoint(97 + index)}`).join(",");
+    expect(CaptionTranslateSchema.safeParse({ languages: many }).success).toBe(false);
   });
 });

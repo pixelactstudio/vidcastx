@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import type { AnthropicConfig } from "../config";
-import type { InsightsProvider } from "../types";
+import type { InsightsProvider, TranslationProvider } from "../types";
 import {
   INSIGHTS_JSON_SCHEMA,
   INSIGHTS_SYSTEM_PROMPT,
@@ -9,6 +9,7 @@ import {
   insightsUserPrompt,
   parseInsights,
 } from "../insights";
+import { TRANSLATION_JSON_SCHEMA, TRANSLATION_SYSTEM_PROMPT, translationUserPrompt } from "../translation";
 import { AiProviderError, describeErrorResponse } from "./errors";
 
 const PROVIDER = "anthropic";
@@ -47,52 +48,99 @@ const MessageResponse = z.object({
   usage: z.object({ input_tokens: z.number(), output_tokens: z.number() }),
 });
 
+interface StructuredRequest {
+  system: string;
+  user: string;
+  schema: Readonly<Record<string, unknown>>;
+}
+
+type ClaudeMessage = z.infer<typeof MessageResponse>;
+
+/** One Messages API call with structured JSON output (and refusal fallbacks where the model has them). */
+async function sendStructured(config: AnthropicConfig, request: StructuredRequest): Promise<ClaudeMessage> {
+  const fallbacks = FALLBACK_MODELS.has(config.model);
+  const response = await fetch(`${config.baseUrl}/v1/messages`, {
+    method: "POST",
+    headers: {
+      "x-api-key": config.apiKey,
+      "anthropic-version": API_VERSION,
+      "content-type": "application/json",
+      ...(fallbacks ? { "anthropic-beta": FALLBACK_BETA } : {}),
+    },
+    body: JSON.stringify({
+      model: config.model,
+      max_tokens: MAX_TOKENS,
+      system: request.system,
+      messages: [{ role: "user", content: request.user }],
+      output_config: { format: { type: "json_schema", schema: request.schema } },
+      ...(fallbacks ? { fallbacks: "default" } : {}),
+    }),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+  if (!response.ok) throw new AiProviderError(PROVIDER, response.status, await describeErrorResponse(response));
+
+  const parsed = MessageResponse.safeParse(await response.json());
+  if (!parsed.success) {
+    throw new AiProviderError(PROVIDER, response.status, `Unexpected response: ${parsed.error.message}`);
+  }
+  return parsed.data;
+}
+
+function replyText(message: ClaudeMessage): string {
+  return message.content
+    .filter((block) => block.type === "text")
+    .map((block) => block.text ?? "")
+    .join("");
+}
+
+function tokensOf(message: ClaudeMessage): number {
+  return message.usage.input_tokens + message.usage.output_tokens;
+}
+
 /** Chapters and summary in one Claude call with structured JSON output. */
 export function createClaudeInsights(config: AnthropicConfig): InsightsProvider {
-  const fallbacks = FALLBACK_MODELS.has(config.model);
-
   return {
     name: PROVIDER,
     model: config.model,
     async generate(input) {
-      const response = await fetch(`${config.baseUrl}/v1/messages`, {
-        method: "POST",
-        headers: {
-          "x-api-key": config.apiKey,
-          "anthropic-version": API_VERSION,
-          "content-type": "application/json",
-          ...(fallbacks ? { "anthropic-beta": FALLBACK_BETA } : {}),
-        },
-        body: JSON.stringify({
-          model: config.model,
-          max_tokens: MAX_TOKENS,
-          system: INSIGHTS_SYSTEM_PROMPT,
-          messages: [{ role: "user", content: insightsUserPrompt(input) }],
-          output_config: { format: { type: "json_schema", schema: INSIGHTS_JSON_SCHEMA } },
-          ...(fallbacks ? { fallbacks: "default" } : {}),
-        }),
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      const message = await sendStructured(config, {
+        system: INSIGHTS_SYSTEM_PROMPT,
+        user: insightsUserPrompt(input),
+        schema: INSIGHTS_JSON_SCHEMA,
       });
-      if (!response.ok) throw new AiProviderError(PROVIDER, response.status, await describeErrorResponse(response));
-
-      const parsed = MessageResponse.safeParse(await response.json());
-      if (!parsed.success) {
-        throw new AiProviderError(PROVIDER, response.status, `Unexpected response: ${parsed.error.message}`);
-      }
-      const message = parsed.data;
       if (message.stop_reason === "refusal") {
         throw new InsightsRefusedError(message.stop_details?.category ?? null);
       }
       if (message.stop_reason === "max_tokens") throw new InsightsFormatError("Insights reply was cut off");
+      return { insights: parseInsights(replyText(message), input.durationSeconds), tokensUsed: tokensOf(message) };
+    },
+  };
+}
 
-      const text = message.content
-        .filter((block) => block.type === "text")
-        .map((block) => block.text ?? "")
-        .join("");
-      return {
-        insights: parseInsights(text, input.durationSeconds),
-        tokensUsed: message.usage.input_tokens + message.usage.output_tokens,
-      };
+/**
+ * Caption translation, one Claude call per batch with structured JSON
+ * output. A reply cut off at the token limit is returned as it is: it is
+ * incomplete JSON, so the batch is retried.
+ */
+export function createClaudeTranslation(config: AnthropicConfig): TranslationProvider {
+  return {
+    name: PROVIDER,
+    model: config.model,
+    async translate(batch) {
+      const message = await sendStructured(config, {
+        system: TRANSLATION_SYSTEM_PROMPT,
+        user: translationUserPrompt(batch),
+        schema: TRANSLATION_JSON_SCHEMA,
+      });
+      if (message.stop_reason === "refusal") {
+        const category = message.stop_details?.category;
+        throw new AiProviderError(
+          PROVIDER,
+          200,
+          `Claude declined to translate the captions${category ? ` (${category})` : ""}`,
+        );
+      }
+      return { reply: replyText(message), tokensUsed: tokensOf(message) };
     },
   };
 }
