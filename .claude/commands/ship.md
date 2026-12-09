@@ -17,7 +17,7 @@ Run the full pre-PR audit. Nothing runs on this machine: CI does the checks. Wal
 
 3. **CI** (the quality gates)
    - `gh pr checks <n>`; wait for the run with `gh run watch <id> --exit-status` as a background command.
-   - If Autofix pushed commits (`style: format`, `build(db): generate migration`, `build: update lockfile`), it started a new run: read that one, and `git pull --ff-only`.
+   - If Autofix pushed commits (`style: format`, `build(db): generate migration`, `docs: regenerate the API reference`, `build: update lockfile`), it started a new run: read that one, and `git pull --ff-only`.
    - For failures, `gh run view <id> --log-failed | sed 's/\x1b\[[0-9;]*m//g'`.
 
 4. **Independent review**

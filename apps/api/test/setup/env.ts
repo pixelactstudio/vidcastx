@@ -26,6 +26,8 @@ applyTestEnv({
     BETTER_AUTH_URL: "http://localhost:4001",
     TRUSTED_ORIGINS: "http://localhost:4000",
     API_PUBLIC_URL: "http://localhost:4001",
+    // Watch links fall back to the first trusted origin.
+    APP_URL: "",
     PLAYBACK_SIGNING_SECRET: "test-playback-signing-secret-at-least-32-chars",
     GITHUB_CLIENT_ID: "test-github-client-id",
     GITHUB_CLIENT_SECRET: "test-github-client-secret",

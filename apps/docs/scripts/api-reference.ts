@@ -82,12 +82,21 @@ const STATUS_TEXT: Record<string, string> = {
   "403": "Forbidden",
   "404": "Not found",
   "409": "Conflict",
+  "410": "Gone",
   "429": "Too many requests",
 };
 
 const SECURITY_TEXT: Record<string, string> = {
   apiKey: "an API key (`Authorization: Bearer vcx_live_…`)",
   sessionCookie: "a signed-in session cookie",
+};
+
+/** Who may call a public operation, by tag: playback is the default. */
+const PLAYBACK_PUBLIC_TEXT =
+  "None. Videos with a `signed` playback policy need a `token` query parameter (see [Create a playback token](/docs/api-reference/videos#create-a-playback-token)).";
+const PUBLIC_TEXT_BY_TAG: Record<string, string> = {
+  Uploads:
+    "None: the upload token in the path authorizes the request (see [Create a direct upload](/docs/api-reference/uploads#create-a-direct-upload)). Browsers must call from the upload's `corsOrigin`.",
 };
 
 const EXAMPLE_BY_NAME: Record<string, string> = {
@@ -349,7 +358,7 @@ function curlExample(method: string, path: string, operation: Operation): string
 function authText(operation: Operation): string {
   const requirements = operation.security ?? [];
   if (requirements.length === 0) {
-    return "None. Videos with a `signed` playback policy need a `token` query parameter (see [Create a playback token](/docs/api-reference/videos#create-a-playback-token)).";
+    return PUBLIC_TEXT_BY_TAG[operation.tags?.[0] ?? ""] ?? PLAYBACK_PUBLIC_TEXT;
   }
   const names = requirements.flatMap((requirement) => Object.keys(requirement));
   const text = names.map((name) => SECURITY_TEXT[name] ?? name).join(" or ");
