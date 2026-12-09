@@ -349,11 +349,53 @@ curl "$VIDCASTX_URL/api/v1/playback/pb_abc123/captions/<file>" \
   -L
 ```
 
+## Get a video segment (CDN origin)
+
+`GET` `/api/v1/playback/{playbackId}/segments/{access}/{version}/{file}`
+
+With `PLAYBACK_DELIVERY=cdn`, rendition playlists (media segments) and storyboards (sprite sheets, version `sb-…`) point at these URLs on the CDN, and the CDN fetches them here: public files are cached for a year (`immutable`), signed ones only behind the edge's token check (`?token=`, or Bunny's `token`, `expires` and `token_path`). Supports `Range` and `HEAD`.
+
+**Authentication.** None. Videos with a `signed` playback policy need a `token` query parameter (see [Create a playback token](/docs/api-reference/videos#create-a-playback-token)).
+
+### Path parameters
+
+| Name         | Type     | Required | Description                 |
+| ------------ | -------- | -------- | --------------------------- |
+| `playbackId` | `string` | yes      | pattern `^pb_[A-Za-z0-9]+$` |
+| `access`     | `string` | yes      |                             |
+| `version`    | `string` | yes      |                             |
+| `file`       | `string` | yes      |                             |
+
+### Query parameters
+
+| Name         | Type     | Required |
+| ------------ | -------- | -------- |
+| `token`      | `string` | no       |
+| `expires`    | `string` | no       |
+| `token_path` | `string` | no       |
+
+### Response 200
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `401` Unauthorized: Signed video and no token
+- `403` Forbidden: Invalid or expired token
+- `404` Not found: CDN delivery off, unknown video, outdated version or not a segment file
+- `416` Error: The range starts past the end of the segment
+
+### Example
+
+```bash
+curl "$VIDCASTX_URL/api/v1/playback/pb_abc123/segments/<access>/<version>/<file>"
+```
+
 ## Get a rendition playlist
 
 `GET` `/api/v1/playback/{playbackId}/{rendition}`
 
-A variant playlist whose segment URLs are presigned for two hours.
+A variant playlist. Segment URLs are presigned for two hours, or point at the CDN when `PLAYBACK_DELIVERY=cdn`.
 
 **Authentication.** None. Videos with a `signed` playback policy need a `token` query parameter (see [Create a playback token](/docs/api-reference/videos#create-a-playback-token)).
 
