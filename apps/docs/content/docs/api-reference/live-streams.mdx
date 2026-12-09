@@ -48,6 +48,7 @@ Newest first. Filter by `status`, `folderId`, `externalId`, `createdAfter` and `
 | `liveStreams[].reconnectWindowSeconds` | `number`                                                            |                                                                                                                     |
 | `liveStreams[].dvrWindowSeconds`       | `number`                                                            |                                                                                                                     |
 | `liveStreams[].recordingEnabled`       | `boolean`                                                           |                                                                                                                     |
+| `liveStreams[].webrtcPlayback`         | `boolean`                                                           |                                                                                                                     |
 | `liveStreams[].externalId`             | `string \| null`                                                    |                                                                                                                     |
 | `liveStreams[].passthrough`            | `string \| null`                                                    |                                                                                                                     |
 | `liveStreams[].createdAt`              | `string (date-time)`                                                |                                                                                                                     |
@@ -93,6 +94,7 @@ JSON.
 | `reconnectWindowSeconds` | `integer`                     | no       | Seconds an encoder may be gone before the session ends. Default 60.. 0 to 1800                                                                                                                                       |
 | `dvrWindowSeconds`       | `integer`                     | no       | Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.. min 0 |
 | `recordingEnabled`       | `boolean`                     | no       |                                                                                                                                                                                                                      |
+| `webrtcPlayback`         | `boolean`                     | no       | Also offer sub-second playback over WebRTC (WHEP) while live, next to HLS. Not cached by a CDN and in the encoder's one quality, so it suits small audiences; needs WebRTC set up on the install. Default false.     |
 | `externalId`             | `string \| null`              | no       | Your own ID for this stream, such as a record ID in your app. Not unique.. max 128 characters                                                                                                                        |
 | `passthrough`            | `string \| null`              | no       | Up to 1,000 characters of your own data, stored and returned untouched.. max 1000 characters                                                                                                                         |
 
@@ -111,6 +113,7 @@ JSON.
 | `reconnectWindowSeconds`  | `number`                                                            |                                                                                                                     |
 | `dvrWindowSeconds`        | `number`                                                            |                                                                                                                     |
 | `recordingEnabled`        | `boolean`                                                           |                                                                                                                     |
+| `webrtcPlayback`          | `boolean`                                                           |                                                                                                                     |
 | `externalId`              | `string \| null`                                                    |                                                                                                                     |
 | `passthrough`             | `string \| null`                                                    |                                                                                                                     |
 | `createdAt`               | `string (date-time)`                                                |                                                                                                                     |
@@ -438,6 +441,7 @@ The stream's settings and status. The stream key is never returned here.
 | `reconnectWindowSeconds` | `number`                                                            |                                                                                                                     |
 | `dvrWindowSeconds`       | `number`                                                            |                                                                                                                     |
 | `recordingEnabled`       | `boolean`                                                           |                                                                                                                     |
+| `webrtcPlayback`         | `boolean`                                                           |                                                                                                                     |
 | `externalId`             | `string \| null`                                                    |                                                                                                                     |
 | `passthrough`            | `string \| null`                                                    |                                                                                                                     |
 | `createdAt`              | `string (date-time)`                                                |                                                                                                                     |
@@ -466,7 +470,7 @@ curl "$VIDCASTX_URL/api/v1/live-streams/ls_abc123" \
 
 `PATCH` `/api/v1/live-streams/{id}`
 
-Change the name, folder, visibility, mode, reconnect window, DVR window, recording, `externalId` or `passthrough`. Mode, DVR and recording changes apply from the next session. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`. Sends `live_stream.updated`.
+Change the name, folder, visibility, mode, reconnect window, DVR window, recording, WebRTC playback, `externalId` or `passthrough`. Mode, DVR and recording changes apply from the next session; WebRTC playback from the next viewer. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`. Sends `live_stream.updated`.
 
 **Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
 
@@ -489,6 +493,7 @@ JSON.
 | `reconnectWindowSeconds` | `integer`                     | no       | Seconds an encoder may be gone before the session ends. Default 60.. 0 to 1800                                                                                                                                       |
 | `dvrWindowSeconds`       | `integer`                     | no       | Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.. min 0 |
 | `recordingEnabled`       | `boolean`                     | no       |                                                                                                                                                                                                                      |
+| `webrtcPlayback`         | `boolean`                     | no       | Also offer sub-second playback over WebRTC (WHEP) while live, next to HLS. Not cached by a CDN and in the encoder's one quality, so it suits small audiences; needs WebRTC set up on the install. Default false.     |
 | `externalId`             | `string \| null`              | no       | Your own ID for this stream, such as a record ID in your app. Not unique.. max 128 characters                                                                                                                        |
 | `passthrough`            | `string \| null`              | no       | Up to 1,000 characters of your own data, stored and returned untouched.. max 1000 characters                                                                                                                         |
 
@@ -507,6 +512,7 @@ JSON.
 | `reconnectWindowSeconds` | `number`                                                            |                                                                                                                     |
 | `dvrWindowSeconds`       | `number`                                                            |                                                                                                                     |
 | `recordingEnabled`       | `boolean`                                                           |                                                                                                                     |
+| `webrtcPlayback`         | `boolean`                                                           |                                                                                                                     |
 | `externalId`             | `string \| null`                                                    |                                                                                                                     |
 | `passthrough`            | `string \| null`                                                    |                                                                                                                     |
 | `createdAt`              | `string (date-time)`                                                |                                                                                                                     |
@@ -736,6 +742,7 @@ Replaces the stream key and returns the new one, once. The old key stops working
 | `reconnectWindowSeconds`  | `number`                                                            |                                                                                                                     |
 | `dvrWindowSeconds`        | `number`                                                            |                                                                                                                     |
 | `recordingEnabled`        | `boolean`                                                           |                                                                                                                     |
+| `webrtcPlayback`          | `boolean`                                                           |                                                                                                                     |
 | `externalId`              | `string \| null`                                                    |                                                                                                                     |
 | `passthrough`             | `string \| null`                                                    |                                                                                                                     |
 | `createdAt`               | `string (date-time)`                                                |                                                                                                                     |
@@ -796,6 +803,7 @@ The stream refuses encoders until it is enabled. A live session is ended (`live_
 | `reconnectWindowSeconds` | `number`                                                            |                                                                                                                     |
 | `dvrWindowSeconds`       | `number`                                                            |                                                                                                                     |
 | `recordingEnabled`       | `boolean`                                                           |                                                                                                                     |
+| `webrtcPlayback`         | `boolean`                                                           |                                                                                                                     |
 | `externalId`             | `string \| null`                                                    |                                                                                                                     |
 | `passthrough`            | `string \| null`                                                    |                                                                                                                     |
 | `createdAt`              | `string (date-time)`                                                |                                                                                                                     |
@@ -851,6 +859,7 @@ A disabled stream becomes `idle` and accepts encoders again. Sends `live_stream.
 | `reconnectWindowSeconds` | `number`                                                            |                                                                                                                     |
 | `dvrWindowSeconds`       | `number`                                                            |                                                                                                                     |
 | `recordingEnabled`       | `boolean`                                                           |                                                                                                                     |
+| `webrtcPlayback`         | `boolean`                                                           |                                                                                                                     |
 | `externalId`             | `string \| null`                                                    |                                                                                                                     |
 | `passthrough`            | `string \| null`                                                    |                                                                                                                     |
 | `createdAt`              | `string (date-time)`                                                |                                                                                                                     |
@@ -906,6 +915,7 @@ Ends the live session now, without waiting for the encoder or the reconnect wind
 | `reconnectWindowSeconds` | `number`                                                            |                                                                                                                     |
 | `dvrWindowSeconds`       | `number`                                                            |                                                                                                                     |
 | `recordingEnabled`       | `boolean`                                                           |                                                                                                                     |
+| `webrtcPlayback`         | `boolean`                                                           |                                                                                                                     |
 | `externalId`             | `string \| null`                                                    |                                                                                                                     |
 | `passthrough`            | `string \| null`                                                    |                                                                                                                     |
 | `createdAt`              | `string (date-time)`                                                |                                                                                                                     |

@@ -24,6 +24,7 @@ const metadata: PlaybackMetadata = {
   lastSessionEndedAt: null,
   recordingPlaybackId: null,
   recordingToken: null,
+  webrtcUrl: null,
 };
 
 describe("chapterCues", () => {

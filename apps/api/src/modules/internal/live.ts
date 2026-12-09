@@ -2,7 +2,7 @@ import { Elysia, t } from "elysia";
 
 import { env } from "../../env";
 import { liveStreamIdFromPath } from "../../live/ingest";
-import { authorizeIngest } from "../../live/ingest-auth";
+import { authorizeIngest, countsTowardRateLimit } from "../../live/ingest-auth";
 import { syncLiveStream } from "../../live/ingest-sync";
 import { MediaMtxError } from "../../live/mediamtx";
 import { findIngestServer } from "../../live/placement";
@@ -90,7 +90,7 @@ export const internalLiveController = new Elysia({ prefix: "/live", name: "inter
         return status(403, { error: "Unknown ingest server" });
       }
       const token = body.token ?? "";
-      const decision = await authorizeIngest({
+      const request = {
         action: body.action,
         path: body.path,
         user,
@@ -98,12 +98,14 @@ export const internalLiveController = new Elysia({ prefix: "/live", name: "inter
         token,
         protocol: body.protocol ?? "",
         serverId: named.serverId,
-      });
+      };
+      const decision = await authorizeIngest(request);
       if (decision.allowed) return { allowed: true as const };
 
       // Count refusals that presented credentials. MediaMTX first asks without any (RTSP readers),
       // which is the protocol's normal challenge, not a guess.
-      if (user !== "" || password !== "" || token !== "") liveAuthRateLimiter.record(limitKey);
+      const presented = user !== "" || password !== "" || token !== "";
+      if (presented && countsTowardRateLimit(request)) liveAuthRateLimiter.record(limitKey);
       console.warn(`[live] Refused ${body.action} on ${body.path} from ${body.ip ?? "unknown"}: ${decision.error}`);
       const refusal = { error: decision.error };
       return decision.status === 401 ? status(401, refusal) : status(403, refusal);

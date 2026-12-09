@@ -14,12 +14,13 @@
 #
 # Live streaming is off by default. To turn it on, set LIVE_ENABLED=true and LIVE_READ_SECRET in
 # prod.env and start the `live` profile, which adds MediaMTX (ingest) and opens RTMP 1935/tcp,
-# SRT 8890/udp, WebRTC 8889/tcp (WHIP) and 8189/udp (media) and, with a certificate, RTMPS 1936/tcp:
+# SRT 8890/udp, WebRTC media 8189/udp (used only with MEDIAMTX_WEBRTC_URL set) and, with a
+# certificate, RTMPS 1936/tcp:
 #
 #   docker compose -f docker-compose.prod.yml --env-file prod.env --profile live up -d --build
 #
-# Browsers behind a strict NAT need a TURN server: add `--profile turn` (coturn) and set the LIVE_TURN_*
-# settings in prod.env.
+# Browsers going live from behind a strict NAT need a TURN server: add `--profile turn` (coturn) and set
+# the LIVE_TURN_* settings in prod.env.
 #
 # Start order: postgres/redis healthy -> migrate + bucket init finish -> api healthy -> app + worker.
 
@@ -172,8 +173,10 @@ services:
       LIVE_RTMP_URL: ${LIVE_RTMP_URL:-}
       LIVE_RTMPS_URL: ${LIVE_RTMPS_URL:-}
       LIVE_SRT_URL: ${LIVE_SRT_URL:-}
-      # WebRTC (WHIP): MediaMTX's WebRTC server as browsers reach it, and optional TURN for strict NATs
-      LIVE_WEBRTC_URL: ${LIVE_WEBRTC_URL:-}
+      # WebRTC playback (WHEP) for streams that opt in: MediaMTX's WebRTC listener, http://mediamtx:8889.
+      # Empty: every stream plays over HLS only.
+      MEDIAMTX_WEBRTC_URL: ${MEDIAMTX_WEBRTC_URL:-}
+      # Optional TURN servers handed to browsers going live (WHIP), with coturn's shared secret.
       LIVE_TURN_URLS: ${LIVE_TURN_URLS:-}
       LIVE_TURN_SECRET: ${LIVE_TURN_SECRET:-}
       # More than one ingest server (JSON, see prod.env.example). Empty: the one `mediamtx` below.
@@ -321,9 +324,10 @@ services:
   # ----------------------------------------------------------------------------------------
 
   # Ingest: encoders publish here; every publish and read is checked by the API, and MediaMTX tells
-  # the API when a stream goes online or offline (mediamtx.yml). RTSP (8554, for the live worker)
-  # and the control API (9997, for the API) stay inside the compose network. It records every stream
-  # to the live_recordings volume, which the live worker turns into videos.
+  # the API when a stream goes online or offline (mediamtx.yml). RTSP (8554, for the live worker),
+  # the control API (9997, for the API) and WebRTC's HTTP listener (8889, for the API's WHEP route)
+  # stay inside the compose network; WebRTC media goes to viewers over LIVE_WEBRTC_UDP_PORT. It records
+  # every stream to the live_recordings volume, which the live worker turns into videos.
   mediamtx:
     <<: *restart
     profiles: ["live"]
@@ -341,12 +345,14 @@ services:
       MTX_RTMPENCRYPTION: ${LIVE_RTMP_ENCRYPTION:-no}
       MTX_RTMPSERVERKEY: /certs/server.key
       MTX_RTMPSERVERCERT: /certs/server.crt
-      # --- WebRTC (WHIP publish; WHEP playback uses the same listeners) ---
-      # The public IPs or host names browsers reach this server on, comma-separated.
-      MTX_WEBRTCADDITIONALHOSTS: ${LIVE_WEBRTC_ADDITIONAL_HOSTS:-}
-      # The media port is advertised to browsers, so it is the same number inside and out.
+      # --- WebRTC playback (WHEP) ---
+      # The WebRTC relay (mediamtx.yml) reads and publishes with the live read secret.
+      LIVE_READ_SECRET: ${LIVE_READ_SECRET:-}
+      # The UDP port viewers get media on (the same inside and out), and the public IP addresses or
+      # host names they reach this server on (comma-separated; empty: the container's own addresses).
       MTX_WEBRTCLOCALUDPADDRESS: :${LIVE_WEBRTC_UDP_PORT:-8189}
-      # --- end WebRTC ---
+      MTX_WEBRTCADDITIONALHOSTS: ${LIVE_WEBRTC_HOSTS:-}
+      # --- end of WebRTC ---
     volumes:
       - ./mediamtx.yml:/mediamtx.yml:ro
       - ${LIVE_CERTS_DIRECTORY:-./mediamtx-certs}:/certs:ro
@@ -355,10 +361,7 @@ services:
       - "${LIVE_RTMP_PORT:-1935}:1935"
       - "${LIVE_RTMPS_PORT:-1936}:1936"
       - "${LIVE_SRT_PORT:-8890}:8890/udp"
-      # --- WebRTC ---
-      - "${LIVE_WEBRTC_PORT:-8889}:8889"
-      - "${LIVE_WEBRTC_UDP_PORT:-8189}:${LIVE_WEBRTC_UDP_PORT:-8189}/udp"
-      # --- end WebRTC ---
+      - "${LIVE_WEBRTC_UDP_PORT:-8189}:${LIVE_WEBRTC_UDP_PORT:-8189}/udp" # WebRTC media
     depends_on:
       api:
         condition: service_healthy
@@ -372,11 +375,11 @@ services:
       retries: 6
       start_period: 5s
 
-  # Optional TURN server (`--profile turn`) for WebRTC publishers and viewers behind a strict NAT or a
+  # Optional TURN server (`--profile turn`) for browsers going live from behind a strict NAT or a
   # UDP-blocking firewall. Host networking: it relays on a range of UDP ports, and publishing that
   # range through Docker is slow. Each browser gets its own expiring credentials from the API
   # (LIVE_TURN_SECRET is coturn's static-auth-secret). Relaying to private addresses is refused, so it
-  # reaches MediaMTX only on the public address in LIVE_WEBRTC_ADDITIONAL_HOSTS.
+  # reaches MediaMTX only on the public address in LIVE_WEBRTC_HOSTS.
   coturn:
     <<: *restart
     profiles: ["turn"]

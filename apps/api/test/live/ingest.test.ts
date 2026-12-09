@@ -1,4 +1,4 @@
-import { ingestEndpoints, livePath, liveStreamIdFromPath, publishSettings, whipUrl } from "@server/live/ingest";
+import { ingestEndpoints, livePath, liveStreamIdFromPath, publishSettings } from "@server/live/ingest";
 import { describe, expect, it } from "vitest";
 
 const STREAM_ID = "ls_V1StGXR8Z5jdHi6BmyT2a";
@@ -64,14 +64,6 @@ describe("publish settings", () => {
     const withRtmps = publishSettings({ ...SERVERS, rtmps: "rtmps://live.example.com:1936" }, STREAM_ID, STREAM_KEY);
     expect(withRtmps.rtmpsPublishUrl).toBe(
       `rtmps://live.example.com:1936/live/ls_V1StGXR8Z5jdHi6BmyT2a?pass=${STREAM_KEY}`,
-    );
-  });
-});
-
-describe("whipUrl", () => {
-  it("is the stream's path on the WebRTC server, with /whip", () => {
-    expect(whipUrl("https://live.example.com:8889", STREAM_ID)).toBe(
-      `https://live.example.com:8889/live/${STREAM_ID}/whip`,
     );
   });
 });

@@ -64,6 +64,12 @@ export const env = createEnv({
       .url()
       .default("http://mediamtx:9997")
       .transform((url) => url.replace(/\/+$/, "")),
+    // MediaMTX's WebRTC (WHEP) listener on the internal network, e.g. http://mediamtx:8889. Set it to offer
+    // WebRTC playback to streams that opt in (the API proxies WHEP to it); unset, every stream plays over HLS only.
+    MEDIAMTX_WEBRTC_URL: z
+      .url({ protocol: /^https?$/ })
+      .optional()
+      .transform((url) => url?.replace(/\/+$/, "")),
     // Password of the `live-worker` user, the only one allowed to read streams from MediaMTX (RTSP).
     // Unset: nobody may read.
     LIVE_READ_SECRET: z.string().min(32).optional(),
@@ -72,10 +78,7 @@ export const env = createEnv({
     // Set only when MediaMTX has a certificate (RTMPS on); unset, no RTMPS address is shown.
     LIVE_RTMPS_URL: z.url({ protocol: /^rtmps$/ }).optional(),
     LIVE_SRT_URL: z.url({ protocol: /^srt$/ }).optional(),
-    // MediaMTX's WebRTC (WHIP) server as browsers reach it, e.g. https://live.example.com:8889.
-    // Default: the API's host on 8889 over http (fine on localhost; browsers need https elsewhere).
-    LIVE_WEBRTC_URL: z.url({ protocol: /^https?$/ }).optional(),
-    // Optional TURN/STUN servers for WebRTC clients behind strict NAT, comma-separated
+    // Optional TURN/STUN servers for browsers going live (WHIP) behind strict NAT, comma-separated
     // (turn:turn.example.com:3478?transport=udp,turns:turn.example.com:5349).
     LIVE_TURN_URLS: z
       .string()
@@ -86,8 +89,7 @@ export const env = createEnv({
     // coturn's static-auth-secret: each client then gets its own credentials that expire. Unset: none are sent.
     LIVE_TURN_SECRET: z.string().min(16).optional(),
     // More than one ingest server (MediaMTX): a JSON array of {id, internalHost, rtmpUrl, srtUrl, rtmpsUrl?,
-    // webrtcUrl?, rtspPort?, apiPort?, down?}. Unset: one server from MEDIAMTX_API_URL and the LIVE_*_URL
-    // addresses above. A server without webrtcUrl takes WHIP on http, port 8889, at its rtmpUrl's host.
+    // rtspPort?, apiPort?, webrtcPort?, down?}. Unset: one server from MEDIAMTX_API_URL and the LIVE_*_URL addresses above.
     LIVE_INGEST_SERVERS: IngestServersSchema.optional(),
     // Encrypts simulcast targets' stream keys at rest: 32 random bytes as 64 hex characters (openssl rand -hex 32).
     // Unset: simulcast targets cannot be added. Changing it makes the stored keys unreadable (re-enter them).

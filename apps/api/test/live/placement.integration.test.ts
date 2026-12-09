@@ -23,6 +23,7 @@ import { api, useTestApp } from "../helpers/app";
 import { createOrganization, createSession } from "../helpers/auth";
 import { FakeLiveWorker } from "./fake-live-worker";
 import { FakeMediaMtx } from "./fake-mediamtx";
+import { FAKE_ANSWER, FAKE_SESSION_ID, FakeWhepServer } from "./fake-whep";
 import { insertLiveStream, useLiveEnabled } from "./helpers";
 
 useTestApp();
@@ -45,9 +46,9 @@ function server(id: string, overrides: Partial<IngestServer> = {}): IngestServer
     rtmp: `rtmp://${id}.live.example.com:1935`,
     rtmps: null,
     srt: `srt://${id}.live.example.com:8890`,
-    webrtc: `https://${id}.live.example.com:8889`,
     apiUrl: `http://mediamtx-${id}:9997`,
     rtsp: { host: `mediamtx-${id}`, port: 8554 },
+    webrtcUrl: null,
     down: false,
     ...overrides,
   };
@@ -321,16 +322,46 @@ describe("ingest auth on several servers", () => {
 });
 
 describe("WebRTC on several servers", () => {
-  it("gives the browser the WHIP URL of the stream's own server", async () => {
+  /** Each server's WebRTC listener (internal network), where the API's WHIP route sends offers. */
+  const webrtcA = new FakeWhepServer();
+  const webrtcB = new FakeWhepServer();
+
+  beforeAll(async () => {
+    await webrtcA.start();
+    await webrtcB.start();
+  });
+  afterAll(async () => {
+    await webrtcA.stop();
+    await webrtcB.stop();
+  });
+  beforeEach(() => {
+    webrtcA.reset();
+    webrtcB.reset();
+    useServers(server("a", { webrtcUrl: webrtcA.baseUrl }), server("b", { webrtcUrl: webrtcB.baseUrl }));
+  });
+
+  it("sends a browser's offer to the WebRTC listener of the stream's own server", async () => {
     const session = await createSession();
     const stream = await insertLiveStream(session.orgId, { ingestServerId: "b" });
+    const { data } = await liveApi({ id: stream.id })["publish-token"].post(undefined, { headers: session.headers });
+    // The same WHIP URL whatever the server: the API's, which knows where the stream publishes.
+    expect(data?.whipUrl).toBe(`http://localhost:4001/api/v1/whip/${stream.id}`);
 
-    const { data, status } = await liveApi({ id: stream.id })["publish-token"].post(undefined, {
-      headers: session.headers,
-    });
+    const response = await app.handle(
+      new Request(data?.whipUrl ?? "", {
+        method: "POST",
+        headers: { "content-type": "application/sdp", authorization: `Bearer ${data?.token ?? ""}` },
+        body: "v=0\r\n",
+      }),
+    );
 
-    expect(status).toBe(200);
-    expect(data?.whipUrl).toBe(`https://b.live.example.com:8889/live/${stream.id}/whip`);
+    expect(response.status).toBe(201);
+    expect(await response.text()).toBe(FAKE_ANSWER);
+    expect(response.headers.get("location")).toBe(`http://localhost:4001/api/v1/whip/${stream.id}/${FAKE_SESSION_ID}`);
+    expect(webrtcA.requests).toHaveLength(0);
+    expect(webrtcB.requests.map((each) => [each.method, each.path, each.authorization])).toEqual([
+      ["POST", `/live/${stream.id}/whip`, `Bearer ${data?.token ?? ""}`],
+    ]);
   });
 
   it("takes a publish token only on the stream's server, and the worker reads it from there as WebRTC", async () => {

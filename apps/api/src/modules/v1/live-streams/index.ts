@@ -3,7 +3,6 @@ import { accessControl } from "@server/auth";
 import { emitLiveSessionEnded, emitLiveStreamDeleted, emitLiveStreamEvent } from "@server/live/events";
 import { readLiveStreamHealth } from "@server/live/health";
 import { iceServersFor } from "@server/live/ice-servers";
-import { whipUrl } from "@server/live/ingest";
 import { WEBRTC_NEEDS_STANDARD } from "@server/live/ingest-auth";
 import { moveLiveStream } from "@server/live/lifecycle";
 import { ingestServerOf } from "@server/live/placement";
@@ -17,6 +16,7 @@ import { invalidatePlayable } from "@server/modules/v1/playback/cache";
 import { signPlaybackToken } from "@server/modules/v1/playback/token";
 import { decodeListCursor } from "@server/modules/v1/videos/list-cursor";
 import { PlaybackTokenBody, PlaybackTokenResponse } from "@server/modules/v1/videos/model";
+import { whipUrl } from "@server/modules/v1/whip";
 import { operation } from "@server/openapi/operation";
 import { Elysia } from "elysia";
 
@@ -116,7 +116,7 @@ const liveStreamItemController = new Elysia({
     {
       detail: operation("Live Streams", "Update a live stream", {
         description:
-          "Change the name, folder, visibility, mode, reconnect window, DVR window, recording, `externalId` or `passthrough`. Mode, DVR and recording changes apply from the next session. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`. Sends `live_stream.updated`.",
+          "Change the name, folder, visibility, mode, reconnect window, DVR window, recording, WebRTC playback, `externalId` or `passthrough`. Mode, DVR and recording changes apply from the next session; WebRTC playback from the next viewer. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`. Sends `live_stream.updated`.",
       }),
       body: UpdateLiveStreamBody,
       response: { 200: LiveStreamResponse, 400: ErrorResponse, 404: ErrorResponse },
@@ -189,20 +189,24 @@ const liveStreamItemController = new Elysia({
     async function createLiveStreamPublishToken({ liveStream, body, status }) {
       if (liveStream.status === "disabled") return status(409, { error: "The live stream is disabled" });
       if (liveStream.mode === "passthrough") return status(409, { error: WEBRTC_NEEDS_STANDARD.error });
+      // The offer goes to the stream's own ingest server, through the API: that server needs WebRTC.
+      if (ingestServerOf(liveStream).webrtcUrl === null) {
+        return status(409, { error: "This server does not take WebRTC publishing" });
+      }
       const ttlSeconds = body?.ttlSeconds ?? PUBLISH_TOKEN_DEFAULT_TTL_SECONDS;
       const { token, expiresAt } = await signPublishToken(liveStream.id, liveStream.streamKeyHash, ttlSeconds);
       return {
         token,
         expiresAt: expiresAt.toISOString(),
-        // The stream publishes to its own ingest server: the browser must reach that MediaMTX.
-        whipUrl: whipUrl(ingestServerOf(liveStream).webrtc, liveStream.id),
+        // The API's WHIP route, which forwards the offer to the stream's own ingest server.
+        whipUrl: whipUrl(liveStream.id),
         iceServers: iceServersFor(liveSettings.webrtc.iceServers, liveStream.id, TURN_CREDENTIAL_TTL_SECONDS),
       };
     },
     {
       detail: operation("Live Streams", "Create a publish token", {
         description:
-          "Mint a short-lived JWT for going live over WebRTC (WHIP) without the stream key, from a browser or any WHIP client. POST the SDP offer to `whipUrl` with `Authorization: Bearer <token>` and `Content-Type: application/sdp`; the answer comes back as `201` with the session URL in `Location` (send `DELETE` there to stop). The token only publishes to this stream, only over WebRTC, and only starts sessions until it expires (default 5 minutes); resetting the stream key voids it. RTMP and SRT keep using the stream key. Only `standard` streams take WebRTC: browsers send Opus audio (and maybe VP8 video), which the quality ladder re-encodes but passthrough cannot copy into HLS. 409 when the stream is disabled or in passthrough mode. Needs an owner or admin role (API keys qualify).",
+          "Mint a short-lived JWT for going live over WebRTC (WHIP) without the stream key, from a browser or any WHIP client. POST the SDP offer to `whipUrl` with `Authorization: Bearer <token>` and `Content-Type: application/sdp`; the answer comes back as `201` with the session URL in `Location` (send `DELETE` there to stop). The token only publishes to this stream, only over WebRTC, and only starts sessions until it expires (default 5 minutes); resetting the stream key voids it. RTMP and SRT keep using the stream key. Only `standard` streams take WebRTC: browsers send Opus audio (and maybe VP8 video), which the quality ladder re-encodes but passthrough cannot copy into HLS. 409 when the stream is disabled or in passthrough mode, or when its live server does not take WebRTC (`MEDIAMTX_WEBRTC_URL`, or `webrtcPort` in `LIVE_INGEST_SERVERS`). Needs an owner or admin role (API keys qualify).",
       }),
       requireManager: true,
       body: PublishTokenBody,

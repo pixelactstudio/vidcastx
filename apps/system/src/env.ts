@@ -22,14 +22,12 @@ export const env = createEnv({
     SYSTEM_RTMP_PORT: z.coerce.number().int().min(1).max(65_535).default(11_935),
     SYSTEM_RTMPS_PORT: z.coerce.number().int().min(1).max(65_535).default(11_936),
     SYSTEM_SRT_PORT: z.coerce.number().int().min(1).max(65_535).default(18_890),
-    // WebRTC (WHIP) on MediaMTX: HTTP over TCP and the media over UDP (the same number inside the container).
-    SYSTEM_WEBRTC_PORT: z.coerce.number().int().min(1).max(65_535).default(18_889),
-    SYSTEM_WEBRTC_UDP_PORT: z.coerce.number().int().min(1).max(65_535).default(18_189),
+    // WebRTC playback media (UDP), MediaMTX's port inside the container too.
+    SYSTEM_WEBRTC_PORT: z.coerce.number().int().min(1).max(65_535).default(18_189),
     // The second ingest server of the system stack (live on two servers).
     SYSTEM_RTMP_B_PORT: z.coerce.number().int().min(1).max(65_535).default(12_935),
     SYSTEM_SRT_B_PORT: z.coerce.number().int().min(1).max(65_535).default(18_891),
-    SYSTEM_WEBRTC_B_PORT: z.coerce.number().int().min(1).max(65_535).default(18_899),
-    SYSTEM_WEBRTC_B_UDP_PORT: z.coerce.number().int().min(1).max(65_535).default(18_199),
+    SYSTEM_WEBRTC_B_PORT: z.coerce.number().int().min(1).max(65_535).default(18_190),
     // The release the upgrade suite starts from: a tag, branch or commit. Default: the latest
     // tag, or origin/main when there is none.
     SYSTEM_PREVIOUS_REF: z.string().min(1).optional(),

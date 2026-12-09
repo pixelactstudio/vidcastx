@@ -13,9 +13,9 @@ function server(id: string, down = false): IngestServer {
     rtmp: `rtmp://${id}.example.com:1935`,
     rtmps: null,
     srt: `srt://${id}.example.com:8890`,
-    webrtc: `https://${id}.example.com:8889`,
     apiUrl: `http://${id}:9997`,
     rtsp: { host: id, port: 8554 },
+    webrtcUrl: null,
     down,
   };
 }
@@ -40,9 +40,9 @@ describe("LIVE_INGEST_SERVERS", () => {
           rtmpUrl: "rtmp://eu-2.example.com:1935",
           rtmpsUrl: "rtmps://eu-2.example.com:1936",
           srtUrl: "srt://eu-2.example.com:8890",
-          webrtcUrl: "https://webrtc.eu-2.example.com/",
           rtspPort: 18_554,
           apiPort: 19_997,
+          webrtcPort: 18_889,
           down: true,
         },
       ]),
@@ -54,9 +54,9 @@ describe("LIVE_INGEST_SERVERS", () => {
         rtmp: "rtmp://eu-1.example.com:1935",
         rtmps: null,
         srt: "srt://eu-1.example.com:8890",
-        webrtc: "http://eu-1.example.com:8889",
         apiUrl: "http://10.0.0.11:9997",
         rtsp: { host: "10.0.0.11", port: 8554 },
+        webrtcUrl: null,
         down: false,
       },
       {
@@ -64,9 +64,9 @@ describe("LIVE_INGEST_SERVERS", () => {
         rtmp: "rtmp://eu-2.example.com:1935",
         rtmps: "rtmps://eu-2.example.com:1936",
         srt: "srt://eu-2.example.com:8890",
-        webrtc: "https://webrtc.eu-2.example.com",
         apiUrl: "http://mediamtx-b:19997",
         rtsp: { host: "mediamtx-b", port: 18_554 },
+        webrtcUrl: "http://mediamtx-b:18889",
         down: true,
       },
     ]);
@@ -80,7 +80,6 @@ describe("LIVE_INGEST_SERVERS", () => {
       JSON.stringify([valid, valid]),
       JSON.stringify([{ ...valid, region: "eu" }]),
       JSON.stringify([{ ...valid, rtmpUrl: "http://a:1935" }]),
-      JSON.stringify([{ ...valid, webrtcUrl: "rtmp://a:8889" }]),
       JSON.stringify([{ ...valid, id: "Has Spaces" }]),
       JSON.stringify([{ ...valid, internalHost: "a/b" }]),
     ];
@@ -94,16 +93,16 @@ describe("LIVE_INGEST_SERVERS", () => {
         rtmp: "rtmp://live.example.com:1935",
         rtmps: null,
         srt: "srt://live.example.com:8890",
-        webrtc: "https://live.example.com:8889/",
+        webrtcUrl: "http://mediamtx:8889/",
       }),
     ).toEqual({
       id: "default",
       rtmp: "rtmp://live.example.com:1935",
       rtmps: null,
       srt: "srt://live.example.com:8890",
-      webrtc: "https://live.example.com:8889",
       apiUrl: "http://mediamtx:9997",
       rtsp: null,
+      webrtcUrl: "http://mediamtx:8889",
       down: false,
     });
   });

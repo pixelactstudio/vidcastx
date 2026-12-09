@@ -8,6 +8,7 @@ import { searchController } from "./search";
 import { directUploadController, uploadController } from "./uploads";
 import { videoController } from "./videos";
 import { webhookController } from "./webhooks";
+import { whipController } from "./whip";
 
 /**
  * V1 Router: Groups all v1 routes under /v1 prefix.
@@ -26,6 +27,7 @@ const v1Router = new Elysia({
   .use(searchController)
   .use(liveStreamController)
   .use(apiKeyController)
-  .use(webhookController);
+  .use(webhookController)
+  .use(whipController);
 
 export default v1Router;

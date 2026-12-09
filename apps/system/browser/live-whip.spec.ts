@@ -1,7 +1,7 @@
 /**
  * Going live from the browser (L10): an owner opens a stream's broadcast page, Chromium's fake camera
- * and microphone (a test pattern and a beep) are captured and published over WebRTC (WHIP) to
- * MediaMTX with a publish token from the API, never the stream key. The live worker turns it into
+ * and microphone (a test pattern and a beep) are captured and published over WebRTC (WHIP), through
+ * the API's WHIP route to the stream's own MediaMTX, with a publish token, never the stream key. The live worker turns it into
  * HLS like any encoder's stream, the dashboard sees it go live and its preview player plays it, and
  * stopping the broadcast ends the session.
  */
@@ -29,11 +29,7 @@ const StreamSchema = z.object({
   id: z.string(),
   playbackId: z.string(),
   playbackUrl: z.string(),
-  ingest: z.object({ serverId: z.string() }),
 });
-
-/** Each ingest server's WebRTC address (compose/live-servers.yml): the browser publishes to the stream's own. */
-const WEBRTC_OF_SERVER: Partial<Record<string, string>> = { a: urls.webrtc, b: urls.webrtcB };
 
 const PublishTokenSchema = z.object({
   token: z.string(),
@@ -76,7 +72,8 @@ test("an owner goes live from the browser with the fake camera, and the stream p
     PublishTokenSchema,
     "create a publish token",
   );
-  expect(target.whipUrl).toBe(`${WEBRTC_OF_SERVER[stream.ingest.serverId] ?? "?"}/live/${stream.id}/whip`);
+  // The API's WHIP route, whichever server the stream is on: it forwards the offer to that server's MediaMTX.
+  expect(target.whipUrl).toBe(`${urls.api}/api/v1/whip/${stream.id}`);
 
   await signInAs(page, tenant);
   await page.goto(`/live/${stream.id}`);

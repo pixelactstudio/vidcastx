@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { dvrBar, formatBehindLive, isAtLive, seekWindow } from "./dvr";
+import {
+  dvrBar,
+  formatBehindLive,
+  hlsResumePosition,
+  isAtLive,
+  seekWindow,
+  webrtcDvrBar,
+  webrtcSeekBehind,
+} from "./dvr";
 
 describe("seekWindow", () => {
   it("spans the seekable ranges from the oldest start to the newest end", () => {
@@ -64,5 +72,29 @@ describe("formatBehindLive", () => {
     expect(formatBehindLive({ behind: 2, atLive: true })).toBe("LIVE");
     expect(formatBehindLive({ behind: 65, atLive: false })).toBe("-1:05");
     expect(formatBehindLive({ behind: 3723, atLive: false })).toBe("-1:02:03");
+  });
+});
+
+describe("over WebRTC", () => {
+  it("shows the whole DVR window with the viewer at live", () => {
+    expect(webrtcDvrBar(120)).toEqual({ start: 0, end: 120, position: 120, behind: 0, atLive: true });
+  });
+
+  it("shows nothing for a stream without DVR", () => {
+    expect(webrtcDvrBar(0)).toBeNull();
+  });
+
+  it("measures a pick against the live end, and keeps a pick near live on WebRTC", () => {
+    expect(webrtcSeekBehind(120, 0)).toBe(120);
+    expect(webrtcSeekBehind(120, 90)).toBe(30);
+    expect(webrtcSeekBehind(120, 115)).toBe(0);
+    expect(webrtcSeekBehind(120, 130)).toBe(0);
+  });
+
+  it("resumes HLS that far behind its live end, inside what the stream still serves", () => {
+    const window = { start: 100, end: 160 };
+    expect(hlsResumePosition(window, 30)).toBe(130);
+    expect(hlsResumePosition(window, 120)).toBe(100);
+    expect(hlsResumePosition(window, -5)).toBe(160);
   });
 });

@@ -3,9 +3,11 @@
  * MediaStream to MediaMTX with a publish token from the API.
  *
  * The offer is sent once ICE gathering finishes (no trickle ICE), so a
- * session is a single POST; stopping is a DELETE to the session URL that
- * MediaMTX returns in `Location`. This talks to MediaMTX, not to the VidcastX
- * API, so it uses `fetch` rather than the typed API client.
+ * session is a single POST; stopping is a DELETE to the session URL returned
+ * in `Location`. The WHIP endpoint is the API's (`/api/v1/whip/:id`, which
+ * forwards to the stream's live server), but it speaks WHIP (`application/sdp`
+ * and a bearer publish token), not JSON, so this uses `fetch` rather than the
+ * typed API client.
  */
 
 /** What `POST /v1/live-streams/:id/publish-token` returns. */

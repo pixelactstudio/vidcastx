@@ -5,6 +5,11 @@
  * itself, plays it live, shows the ended screen when the encoder stops, reconnects after a drop,
  * and shows the disabled screen. With a DVR window (L8) the viewer seeks back on the player's DVR
  * bar and returns to live with the live button. The last test drives the watch page and the embed together.
+ *
+ * WebRTC playback (L13): a stream with `webrtcPlayback` plays over WHEP (through the API, media from
+ * MediaMTX over UDP, the audio relayed as Opus), and over HLS when WebRTC is blocked: the WHEP
+ * request refused, or the connection never made (no ICE path, as behind a UDP-blocking firewall).
+ * With a DVR window too, seeking back moves playback to HLS.
  */
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
@@ -38,7 +43,16 @@ test.beforeAll(async () => {
   tenant = await newTenant("live-player");
 });
 
-async function createStream(name: string, reconnectWindowSeconds: number, dvrWindowSeconds = 0): Promise<Stream> {
+interface StreamOptions {
+  dvrWindowSeconds?: number;
+  webrtcPlayback?: boolean;
+}
+
+async function createStream(
+  name: string,
+  reconnectWindowSeconds: number,
+  { dvrWindowSeconds = 0, webrtcPlayback = false }: StreamOptions = {},
+): Promise<Stream> {
   return parseJson(
     await tenant.api.request("POST", "/api/v1/live-streams", {
       name,
@@ -46,6 +60,7 @@ async function createStream(name: string, reconnectWindowSeconds: number, dvrWin
       dvrWindowSeconds,
       visibility: "public",
       mode: "passthrough",
+      webrtcPlayback,
     }),
     StreamSchema,
     "create a live stream",
@@ -82,6 +97,86 @@ async function expectPlayingLive(player: Locator): Promise<void> {
   await expect(player).toHaveAttribute("data-live-state", "live", { timeout: GO_LIVE_TIMEOUT_MS });
   await expect.poll(() => isAdvancing(player), { timeout: GO_LIVE_TIMEOUT_MS }).toBe(true);
 }
+
+/** The tracks of the WebRTC stream the player's video plays, or null when it plays no stream (HLS). */
+async function webrtcTracks(player: Locator): Promise<{ video: number; audio: number } | null> {
+  return player.evaluate((element) => {
+    const media = element.querySelector("hlsjs-video");
+    const video = media?.shadowRoot?.querySelector("video") ?? media?.querySelector("video");
+    const stream = video?.srcObject;
+    if (!(stream instanceof MediaStream)) return null;
+    return { video: stream.getVideoTracks().length, audio: stream.getAudioTracks().length };
+  });
+}
+
+/** Plays `transport` live: the attribute, then a moving playhead. */
+async function expectPlayingOver(player: Locator, transport: "webrtc" | "hls"): Promise<void> {
+  await expectPlayingLive(player);
+  await expect(player).toHaveAttribute("data-transport", transport);
+}
+
+test("plays over WebRTC, with the audio relayed as Opus, when the stream offers it", async ({ page }) => {
+  const stream = await createStream("Player: WebRTC", 0, { webrtcPlayback: true });
+  const whepOffers: number[] = [];
+  page.on("response", (response) => {
+    if (response.request().method() === "POST" && new URL(response.url()).pathname.endsWith("/whep")) {
+      whepOffers.push(response.status());
+    }
+  });
+  const player = await openPlayer(page, stream.playbackId);
+
+  const publisher = await LivePublisher.start(stream.publish.rtmpPublishUrl, "rtmp");
+  try {
+    await expectPlayingOver(player, "webrtc");
+    expect(whepOffers).toContain(201);
+    expect(await webrtcTracks(player)).toEqual({ video: 1, audio: 1 });
+    await expect(player.locator("media-live-button")).toBeVisible();
+  } finally {
+    await publisher.stop();
+  }
+
+  await expect(player).toHaveAttribute("data-live-state", "ended", { timeout: STATE_TIMEOUT_MS });
+  await expect(player).not.toHaveAttribute("data-transport", /./);
+});
+
+test("falls back to HLS when the WebRTC request is blocked", async ({ page }) => {
+  const stream = await createStream("Player: WebRTC refused", 0, { webrtcPlayback: true });
+  await page.route(/\/whep(\?|$)/, async (route) => {
+    await route.abort("blockedbyclient");
+  });
+  const player = await openPlayer(page, stream.playbackId);
+
+  const publisher = await LivePublisher.start(stream.publish.rtmpPublishUrl, "rtmp");
+  try {
+    await expectPlayingOver(player, "hls");
+    expect(await webrtcTracks(player)).toBeNull();
+  } finally {
+    await publisher.stop();
+  }
+});
+
+test("falls back to HLS when the WebRTC connection cannot be made", async ({ page }) => {
+  const stream = await createStream("Player: WebRTC unreachable", 0, { webrtcPlayback: true });
+  // Relay candidates only, and no TURN server: the offer goes through, but no ICE path ever forms,
+  // as for a viewer whose network blocks UDP.
+  await page.addInitScript(() => {
+    const Native = globalThis.RTCPeerConnection;
+    globalThis.RTCPeerConnection = class extends Native {
+      constructor(configuration?: RTCConfiguration) {
+        super({ ...configuration, iceTransportPolicy: "relay" });
+      }
+    };
+  });
+  const player = await openPlayer(page, stream.playbackId);
+
+  const publisher = await LivePublisher.start(stream.publish.rtmpPublishUrl, "rtmp");
+  try {
+    await expectPlayingOver(player, "hls");
+    expect(await webrtcTracks(player)).toBeNull();
+  } finally {
+    await publisher.stop();
+  }
+});
 
 test("waits for the stream, starts by itself, plays it live and shows the ended screen", async ({ page }) => {
   const stream = await createStream("Player: live and ended", 0);
@@ -125,7 +220,7 @@ async function behindLive(player: Locator): Promise<number> {
 
 test("seeks back on a DVR stream and returns to live with the live button", async ({ page }) => {
   // Two minutes of DVR: the test goes back about half a minute.
-  const stream = await createStream("Player: DVR", 0, 120);
+  const stream = await createStream("Player: DVR", 0, { dvrWindowSeconds: 120 });
   const player = await openPlayer(page, stream.playbackId);
   const bar = player.locator("vidcastx-dvr-bar");
 
@@ -156,6 +251,36 @@ test("seeks back on a DVR stream and returns to live with the live button", asyn
     await expect(bar).toHaveAttribute("data-at-live", "", { timeout: STATE_TIMEOUT_MS });
     expect(await behindLive(player)).toBeLessThan(15);
     await expect.poll(() => isAdvancing(player), { timeout: STATE_TIMEOUT_MS }).toBe(true);
+  } finally {
+    await publisher.stop();
+  }
+});
+
+test("plays a DVR stream over WebRTC and moves to HLS when the viewer seeks back", async ({ page }) => {
+  const stream = await createStream("Player: WebRTC and DVR", 0, { dvrWindowSeconds: 120, webrtcPlayback: true });
+  const player = await openPlayer(page, stream.playbackId);
+  const bar = player.locator("vidcastx-dvr-bar");
+
+  const publisher = await LivePublisher.start(stream.publish.rtmpPublishUrl, "rtmp");
+  try {
+    await expectPlayingOver(player, "webrtc");
+    // WebRTC has no past: the bar shows the DVR window with the viewer at live.
+    await expect(bar).toHaveAttribute("data-active", "", { timeout: STATE_TIMEOUT_MS });
+    await expect(bar).toHaveAttribute("data-at-live", "");
+    // Let the HLS window build up history to go back into.
+    await page.waitForTimeout(35_000);
+
+    const slider = bar.locator("input[type=range]");
+    await slider.focus();
+    await slider.press("Home");
+
+    // Back there over HLS: WebRTC is closed, and the player plays behind live.
+    await expect(player).toHaveAttribute("data-transport", "hls", { timeout: STATE_TIMEOUT_MS });
+    expect(await webrtcTracks(player)).toBeNull();
+    await expect.poll(() => behindLive(player), { timeout: STATE_TIMEOUT_MS }).toBeGreaterThanOrEqual(20);
+    await expect(bar).not.toHaveAttribute("data-at-live", "");
+    await expect.poll(() => isAdvancing(player), { timeout: STATE_TIMEOUT_MS }).toBe(true);
+    await expect(player).toHaveAttribute("data-live-state", "live");
   } finally {
     await publisher.stop();
   }

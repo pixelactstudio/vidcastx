@@ -86,6 +86,11 @@ export const liveStreams = pgTable(
     dvrWindowSeconds: integer("dvr_window_seconds").notNull().default(0),
     /** Whether each session's recording becomes a video. */
     recordingEnabled: boolean("recording_enabled").notNull().default(true),
+    /**
+     * Whether viewers may also watch over WebRTC (WHEP, through MediaMTX): sub-second, but never
+     * cached by a CDN and in one quality, so it suits small audiences. Off by default.
+     */
+    webrtcPlayback: boolean("webrtc_playback").notNull().default(false),
     /** The caller's own ID (≤128 chars, validated by the API); not unique. */
     externalId: text("external_id"),
     /** Opaque caller data (≤1,000 chars, validated by the API), stored and returned untouched. */

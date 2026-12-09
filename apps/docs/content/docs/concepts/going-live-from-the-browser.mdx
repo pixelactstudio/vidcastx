@@ -22,7 +22,7 @@ The browser never sees the stream key. It gets a **publish token**: a JWT that l
    {
      "token": "eyJhbGciOiJIUzI1NiJ9…",
      "expiresAt": "2026-12-09T12:05:00.000Z",
-     "whipUrl": "https://live.example.com/live/ls_V1StGXR8Z5jdHi6BmyT2a/whip",
+     "whipUrl": "https://api.example.com/api/v1/whip/ls_V1StGXR8Z5jdHi6BmyT2a",
      "iceServers": [
        {
          "urls": ["turn:turn.example.com:3478?transport=udp"],
@@ -40,14 +40,14 @@ The browser never sees the stream key. It gets a **publish token**: a JWT that l
 3. **The browser publishes**: it creates an `RTCPeerConnection` with `iceServers`, adds its camera and microphone tracks (send only), and POSTs the SDP offer to `whipUrl`:
 
    ```http
-   POST /live/ls_V1StGXR8Z5jdHi6BmyT2a/whip
+   POST /api/v1/whip/ls_V1StGXR8Z5jdHi6BmyT2a
    Authorization: Bearer <token>
    Content-Type: application/sdp
 
    v=0 …
    ```
 
-   The server answers `201 Created` with the SDP answer as the body and the session's URL in `Location`. Set the answer as the remote description, and the stream turns `connected`, then `active` once viewers can watch (with the same webhooks as an encoder).
+   `whipUrl` is the API's: it checks the token and forwards the offer to the MediaMTX of the stream's own live server, and only the media then goes straight to that server, over UDP. The API answers `201 Created` with the SDP answer as the body and the session's URL in `Location`. Set the answer as the remote description, and the stream turns `connected`, then `active` once viewers can watch (with the same webhooks as an encoder).
 
 4. **To stop**, close the connection and send `DELETE` to the `Location` URL. Closing the tab works too: the server notices within seconds.
 
@@ -103,6 +103,7 @@ Browsers send Opus audio, and may send VP8 instead of H.264 video. The [quality 
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `401` from `whipUrl`                       | The token expired, was made before a key reset, or is for another stream; or the stream is already live. Ask for a new token.                                                 |
 | `403` from `whipUrl`                       | The stream is disabled, in passthrough mode, or live streaming is off.                                                                                                        |
-| The request fails before any answer        | `whipUrl` is not reachable from the browser, or it is plain `http` from an `https` page. See [the server setup](/docs/configuration/live#going-live-from-the-browser-webrtc). |
-| `201`, but the connection never gets going | The media port (`8189/udp`) is blocked, or the server advertises a private address. Set `LIVE_WEBRTC_ADDITIONAL_HOSTS`, open the port, or add TURN.                           |
+| `404` from `whipUrl`                       | The stream's server has no WebRTC set up. See [the server setup](/docs/configuration/live#webrtc).                                                                           |
+| `503` from `whipUrl`                       | The API cannot reach MediaMTX's WebRTC listener. Check `MEDIAMTX_WEBRTC_URL` (or the server's `webrtcPort`) and that MediaMTX runs.                                         |
+| `201`, but the connection never gets going | The media port (`8189/udp`) is blocked, or the server advertises a private address. Set `LIVE_WEBRTC_HOSTS`, open the port, or add TURN.                           |
 | The camera cannot be opened                | The page is not secure (`https` or `localhost`), or the user refused the permission.                                                                                          |
