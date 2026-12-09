@@ -94,6 +94,8 @@ describe("mediaMtxIsPlayable", () => {
   it("fails on any other answer, so the check is retried rather than read as not ready", async () => {
     const { fetchImpl } = fakeFetch({ "/live/ls_1/index.m3u8": 500 });
 
-    await expect(mediaMtxIsPlayable(hls, ["live/ls_1"], fetchImpl)).rejects.toThrow("MediaMTX answered 500 for live/ls_1");
+    await expect(mediaMtxIsPlayable(hls, ["live/ls_1"], fetchImpl)).rejects.toThrow(
+      "MediaMTX answered 500 for live/ls_1",
+    );
   });
 });
