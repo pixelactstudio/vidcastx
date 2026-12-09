@@ -27,8 +27,9 @@ test("a visitor signs up, creates an organization, then signs out and back in", 
 
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
+  // Signing in returns to the page the visitor was sent away from.
   await submitPolitely(page, page.getByRole("button", { name: "Sign in" }), async () => {
-    await expect(page).toHaveURL(/\/home/, { timeout: 5000 });
+    await expect(page).toHaveURL(/\/library/, { timeout: 5000 });
   });
   await expect(page.getByText(organization).first()).toBeVisible();
 });
