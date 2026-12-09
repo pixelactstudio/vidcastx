@@ -47,7 +47,7 @@ Change the host ports with `LIVE_RTMP_PORT`, `LIVE_SRT_PORT` and `LIVE_RTMPS_POR
 | `SIMULCAST_ENCRYPTION_KEY`     | empty                    | 32 bytes as 64 hex characters (`openssl rand -hex 32`) that encrypt [simulcast](/docs/concepts/live-streams#simulcast) stream keys. Empty, simulcast targets cannot be added. Changing it makes stored keys unreadable: enter them again. |
 | `SIMULCAST_ALLOW_PRIVATE_URLS` | `false`                  | Allow simulcast servers on loopback and private networks. Keep `false` on a public instance: it is the SSRF guard.                                                                                                                        |
 | `MEDIAMTX_API_URL`             | `http://mediamtx:9997`   | MediaMTX's control API, as the API reaches it. Set by the compose file.                                                                                                                                                                   |
-| `LIVE_RECORDING_MIN_FREE_MB` | `2048`                   | New live sessions are refused while the recordings volume has less free space than this.                                            |
+| `LIVE_RECORDING_MIN_FREE_MB`   | `2048`                   | New live sessions are refused while the recordings volume has less free space than this.                                                                                                                                                  |
 
 `<API host>` is the host name of `API_PUBLIC_URL`.
 
