@@ -6,6 +6,7 @@ import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { Toaster } from "@vidcastx/ui/components/sonner";
 import { TooltipProvider } from "@vidcastx/ui/components/tooltip";
 
+import { publicEnvScript } from "#app/env";
 import TanStackQueryDevtools from "#app/integrations/tanstack-query/devtools";
 import TanStackQueryProvider from "#app/integrations/tanstack-query/root-provider";
 import { useTheme } from "#app/lib/use-theme";
@@ -34,6 +35,8 @@ function RootDocument({ children }: { children: React.ReactNode }) {
     <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        {/* The public addresses, read from the container's environment: they must exist before any module runs. */}
+        <script dangerouslySetInnerHTML={{ __html: publicEnvScript() }} />
         <HeadContent />
       </head>
       <body className="bg-background text-foreground font-sans [overflow-wrap:anywhere] antialiased">
