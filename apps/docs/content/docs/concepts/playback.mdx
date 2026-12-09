@@ -22,16 +22,17 @@ A request for a video that does not exist, is not `ready`, or is in the trash an
 
 All of them live under `/api/v1/playback/{playbackId}` on your API:
 
-| Route                  | Returns                                                                                                        |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `GET /`                | Metadata for a watch page: title, duration, poster, preview, playback URL, storyboard URL, chapters, captions. |
-| `GET /master.m3u8`     | The HLS master playlist. Give this URL to any HLS player.                                                      |
-| `GET /{rendition}`     | A rendition playlist, such as `1080p_playlist.m3u8`. The master playlist links to these.                       |
-| `GET /thumbnail.jpg`   | The poster image (a redirect to a short-lived presigned URL).                                                  |
-| `GET /preview.webm`    | The six-second hover preview (a redirect).                                                                     |
-| `GET /storyboard.vtt`  | Scrub previews: WebVTT cues pointing at regions of presigned sprite sheets.                                    |
-| `GET /captions/en.vtt` | The WebVTT captions, when AI produced them (a redirect).                                                       |
-| `POST /views`          | Counts a view.                                                                                                 |
+| Route                    | Returns                                                                                                        |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `GET /`                  | Metadata for a watch page: title, duration, poster, preview, playback URL, storyboard URL, chapters, captions. |
+| `GET /master.m3u8`       | The HLS master playlist. Give this URL to any HLS player.                                                      |
+| `GET /{rendition}`       | A rendition playlist, such as `1080p_playlist.m3u8`. The master playlist links to these.                       |
+| `GET /thumbnail.jpg`     | The poster image (a redirect to a short-lived presigned URL).                                                  |
+| `GET /preview.webm`      | The six-second hover preview (a redirect).                                                                     |
+| `GET /storyboard.vtt`    | Scrub previews: WebVTT cues pointing at regions of presigned sprite sheets.                                    |
+| `GET /captions/en.vtt`   | A [caption track](/docs/concepts/captions)'s WebVTT file, by language (a redirect).                            |
+| `GET /subtitles/en.m3u8` | The HLS subtitles playlist of a caption track. The master playlist links to these.                             |
+| `POST /views`            | Counts a view.                                                                                                 |
 
 For a `signed` video every one of these takes `?token=…`, and the URLs inside the responses already carry it.
 
@@ -78,7 +79,7 @@ A storyboard is best effort, like the poster: if it fails, the video still becom
 
 The web app serves two public pages for every playback ID:
 
-- `/v/{playbackId}`: a watch page with the player, plus chapters and captions where AI produced them.
+- `/v/{playbackId}`: a watch page with the player, plus chapters where AI produced them and every caption track.
 - `/embed/{playbackId}`: a bare player for an `<iframe>`.
 
 ```html
@@ -92,7 +93,14 @@ The web app serves two public pages for every playback ID:
 ></iframe>
 ```
 
-Both accept `?t=` to start part way in (seconds) and `?token=` for a `signed` video. The video page of the dashboard builds these links for you.
+Both accept `?t=` to start part way in (seconds) and `?token=` for a `signed` video. Both pages, and the video page of the dashboard, play through [`@vidcastx/player`](/docs/player).
+
+The share card on the dashboard's video page (and on the watch page of a `public` video) builds these links for you. Next to the `<iframe>` code it offers the web-component snippet, which puts the player straight into the page instead of a frame:
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/@vidcastx/player@0/dist/cdn/vidcastx-player.js"></script>
+<vidcastx-player playback-id="pb_abc123" api-url="https://api.example.com"></vidcastx-player>
+```
 
 ## Link cards
 

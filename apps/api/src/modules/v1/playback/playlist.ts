@@ -70,7 +70,7 @@ export function isRenditionPlaylistName(name: string): boolean {
 const SUBTITLES_GROUP = "subs";
 
 export interface SubtitleTrack {
-  /** ISO 639-1 code, e.g. `en`. */
+  /** BCP 47 language tag, e.g. `en`. */
   language: string;
   /** What the player shows in its captions menu. */
   name: string;
@@ -78,25 +78,32 @@ export interface SubtitleTrack {
   uri: string;
 }
 
+function subtitleMedia(track: SubtitleTrack): string {
+  const name = track.name.replaceAll('"', "'");
+  return `#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="${SUBTITLES_GROUP}",NAME="${name}",LANGUAGE="${track.language}",DEFAULT=NO,AUTOSELECT=YES,URI="${track.uri}"`;
+}
+
 /**
- * Add a WebVTT subtitles rendition to a master playlist: one
- * `#EXT-X-MEDIA:TYPE=SUBTITLES` before the first variant, and every
- * `#EXT-X-STREAM-INF` pointed at its group. A playlist without variants is
- * returned unchanged.
+ * Add WebVTT subtitles renditions to a master playlist: one
+ * `#EXT-X-MEDIA:TYPE=SUBTITLES` per track, in order, before the first
+ * variant, and every `#EXT-X-STREAM-INF` pointed at their group. A playlist
+ * without variants, or no tracks, leaves the playlist unchanged.
  */
-export function addSubtitleRendition(master: string, track: SubtitleTrack): string {
+export function addSubtitleRenditions(master: string, tracks: readonly SubtitleTrack[]): string {
   const lines = master.split("\n");
   const firstVariant = lines.findIndex((line) => line.startsWith("#EXT-X-STREAM-INF:"));
-  if (firstVariant === -1) return master;
+  if (firstVariant === -1 || tracks.length === 0) return master;
 
-  const name = track.name.replaceAll('"', "'");
-  const media = `#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="${SUBTITLES_GROUP}",NAME="${name}",LANGUAGE="${track.language}",DEFAULT=NO,AUTOSELECT=YES,URI="${track.uri}"`;
   const linked = lines.map((line) =>
     line.startsWith("#EXT-X-STREAM-INF:") && !line.includes("SUBTITLES=")
       ? `${line.replace(/\r$/, "")},SUBTITLES="${SUBTITLES_GROUP}"${line.endsWith("\r") ? "\r" : ""}`
       : line,
   );
-  return [...linked.slice(0, firstVariant), media, ...linked.slice(firstVariant)].join("\n");
+  return [
+    ...linked.slice(0, firstVariant),
+    ...tracks.map((track) => subtitleMedia(track)),
+    ...linked.slice(firstVariant),
+  ].join("\n");
 }
 
 /** A subtitle media playlist serving one WebVTT file for the whole video. */
