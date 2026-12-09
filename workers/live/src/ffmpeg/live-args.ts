@@ -56,7 +56,19 @@ export interface LiveArgsOptions {
   sessionId: string;
   /** FFmpeg video encoder for standard mode, e.g. `libx264`. */
   encoder: string;
+  /**
+   * Standard mode stamps every input packet with the time it arrived instead
+   * of its RTP timestamp. For a browser publishing over WebRTC: read back over
+   * RTSP, its timestamps stop advancing after the first seconds (FFmpeg wrote
+   * one segment and no more, and a 6 s health sample never completed). A
+   * browser sends no B-frames, so arrival order is presentation order.
+   * Encoders on RTMP or SRT keep their own timestamps.
+   */
+  arrivalTimestamps?: boolean;
 }
+
+/** Stamp input packets with the wall clock (see `LiveArgsOptions.arrivalTimestamps`). */
+const ARRIVAL_TIMESTAMP_OPTIONS = ["-use_wallclock_as_timestamps", "1"] as const;
 
 /** The live input's frame rate as the ladder uses it: whole, at least 1, at most 60. */
 export function liveSourceFps(fps: number): number {
@@ -104,10 +116,11 @@ export function buildStandardLiveArgs(
   variants: StreamVariant[],
   hasAudio: boolean,
 ): string[] {
-  const { inputUrl, outputDir, sessionId, encoder } = options;
+  const { inputUrl, outputDir, sessionId, encoder, arrivalTimestamps = false } = options;
   const encode = { encoder, hasAudio, preset: LIVE_PRESET, constantQuality: false };
+  const analysis = [...STANDARD_ANALYSIS_OPTIONS, ...(arrivalTimestamps ? ARRIVAL_TIMESTAMP_OPTIONS : [])];
   return [
-    ...inputArgs(inputUrl, STANDARD_ANALYSIS_OPTIONS),
+    ...inputArgs(inputUrl, analysis),
     ...variants.flatMap((variant, idx) => variantEncodeArgs(variant, idx, encode)),
     ...hlsArgs(["independent_segments"]),
     "-hls_segment_filename",

@@ -8,6 +8,7 @@ import type { IngestPath, MediaMtxClient } from "./mediamtx";
 import { tryCatch } from "../utils/try-catch";
 import { liveStreamIdFromPath, livePath } from "./ingest";
 import { moveLiveStream } from "./lifecycle";
+import { ingestProtocol } from "./mediamtx";
 import { clearLiveEnded, ensureLiveJob, signalLiveEndedBestEffort } from "./signals";
 import { LIVE_STATUSES } from "./transitions";
 
@@ -58,16 +59,24 @@ async function openSessionId(liveStreamId: string): Promise<string | null> {
   return session?.id ?? null;
 }
 
-async function queueSession(stream: SyncedStream, sessionId: string): Promise<void> {
-  await ensureLiveJob({ streamId: stream.id, sessionId, orgId: stream.orgId, mode: stream.mode });
+/** Queue the session's job, telling the worker which protocol the encoder publishes over. */
+async function queueSession(stream: SyncedStream, sessionId: string, path: IngestPath): Promise<void> {
+  const protocol = ingestProtocol(path.source);
+  await ensureLiveJob({
+    streamId: stream.id,
+    sessionId,
+    orgId: stream.orgId,
+    mode: stream.mode,
+    ...(protocol === undefined ? {} : { protocol }),
+  });
 }
 
 /** The encoder publishes: the stream goes `connected` (opening or resuming its session) and the session is queued. */
-async function goOnline(stream: SyncedStream): Promise<SyncOutcome> {
+async function goOnline(stream: SyncedStream, path: IngestPath): Promise<SyncOutcome> {
   if (stream.status === "connected" || stream.status === "active") {
     // A repeated event: only make sure the worker has the session.
     const sessionId = await openSessionId(stream.id);
-    if (sessionId !== null) await queueSession(stream, sessionId);
+    if (sessionId !== null) await queueSession(stream, sessionId, path);
     return "unchanged";
   }
   const result = await moveLiveStream(stream.id, "connected");
@@ -76,7 +85,7 @@ async function goOnline(stream: SyncedStream): Promise<SyncOutcome> {
   if (sessionId === null) return "connected";
   // A reconnect within the window resumes the session: it is not ended any more.
   await clearLiveEnded(sessionId);
-  await queueSession(stream, sessionId);
+  await queueSession(stream, sessionId, path);
   return "connected";
 }
 
@@ -138,7 +147,7 @@ export async function syncLiveStream(
   // A deleted or disabled stream has no business publishing (its key check would refuse it now).
   if (path && online && (!stream || stream.status === "disabled")) return kick(client, path);
   if (!stream) return "unchanged";
-  return online ? goOnline(stream) : goOffline(stream, now);
+  return path && online ? goOnline(stream, path) : goOffline(stream, now);
 }
 
 function onlineLongEnough(path: IngestPath, now: Date): boolean {
@@ -153,7 +162,7 @@ async function reconcileOnlinePath(
   now: Date,
 ): Promise<SyncOutcome> {
   if (!stream || stream.status === "disabled") return kick(client, path);
-  if (stream.status === "connected" || stream.status === "active") return goOnline(stream);
+  if (stream.status === "connected" || stream.status === "active") return goOnline(stream, path);
   // Idle or disconnected while publishing: the `online` hook was lost, or the session was ended through the API.
   return onlineLongEnough(path, now) ? kick(client, path) : "unchanged";
 }

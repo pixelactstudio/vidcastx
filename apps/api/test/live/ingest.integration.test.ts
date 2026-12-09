@@ -339,7 +339,13 @@ describe("POST /internal/live/events", () => {
     const session = await openSession(stream.id);
     expect(session).toBeDefined();
     const job = await liveQueue.getJob(session?.id ?? "");
-    expect(job?.data).toEqual({ streamId: stream.id, sessionId: session?.id, orgId, mode: "passthrough" });
+    expect(job?.data).toEqual({
+      streamId: stream.id,
+      sessionId: session?.id,
+      orgId,
+      mode: "passthrough",
+      protocol: "rtmp",
+    });
     expect((await eventsSentTo(endpoint)).map((e) => e.type)).toEqual(["live_stream.connected"]);
   });
 

@@ -89,6 +89,14 @@ describe("buildStandardLiveArgs", () => {
     expect(args.indexOf("-analyzeduration")).toBeLessThan(args.indexOf("-i"));
   });
 
+  it("stamps the input with arrival times only for a WebRTC source", () => {
+    const webrtc = buildStandardLiveArgs({ ...OPTIONS, arrivalTimestamps: true }, variants, true);
+
+    expect(valueAfter(webrtc, "-use_wallclock_as_timestamps")).toBe("1");
+    expect(webrtc.indexOf("-use_wallclock_as_timestamps")).toBeLessThan(webrtc.indexOf("-i"));
+    expect(buildStandardLiveArgs(OPTIONS, variants, true)).not.toContain("-use_wallclock_as_timestamps");
+  });
+
   it("encodes every rendition at its bitrate with 2 s keyframes and a live preset, no CRF", () => {
     const args = buildStandardLiveArgs(OPTIONS, variants, true);
 
@@ -151,6 +159,9 @@ describe("buildPassthroughLiveArgs", () => {
     expect(args).not.toContain("-c:v:0");
     expect(args).not.toContain("-var_stream_map");
     expect(args).not.toContain("-analyzeduration");
+    expect(buildPassthroughLiveArgs({ ...OPTIONS, arrivalTimestamps: true })).not.toContain(
+      "-use_wallclock_as_timestamps",
+    );
   });
 
   it("writes one source rendition with the same window, without claiming independent segments", () => {

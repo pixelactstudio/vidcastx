@@ -1,3 +1,5 @@
+import type { LiveIngestProtocol } from "@vidcastx/queue/types";
+
 import { z } from "zod";
 
 import { env } from "../env";
@@ -12,6 +14,21 @@ import { env } from "../env";
 export interface IngestSource {
   type: string;
   id: string;
+}
+
+/** MediaMTX's source types of a publisher, by the protocol it publishes over. */
+const PROTOCOLS: Readonly<Record<string, LiveIngestProtocol>> = {
+  rtmpConn: "rtmp",
+  rtmpsConn: "rtmp",
+  srtConn: "srt",
+  webRTCSession: "webrtc",
+  rtspSession: "rtsp",
+  rtspsSession: "rtsp",
+};
+
+/** The protocol a path's publisher uses; undefined when there is none or MediaMTX names one we do not know. */
+export function ingestProtocol(source: IngestSource | null): LiveIngestProtocol | undefined {
+  return source === null ? undefined : PROTOCOLS[source.type];
 }
 
 /** A path as the API needs it. */

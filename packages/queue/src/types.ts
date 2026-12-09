@@ -59,7 +59,15 @@ export interface LiveJobData {
   sessionId: string;
   orgId: string;
   mode: "standard" | "passthrough";
+  /**
+   * How the encoder publishes, from MediaMTX's source type. Absent when the
+   * API cannot tell (and on jobs queued before it was added).
+   */
+  protocol?: LiveIngestProtocol;
 }
+
+/** The ingest protocols MediaMTX takes a live stream over. */
+export type LiveIngestProtocol = "rtmp" | "srt" | "webrtc" | "rtsp";
 
 /**
  * When a session's encoder goes away, the API sets `live:ended:<sessionId>`

@@ -113,6 +113,7 @@ class LiveSession {
       inputUrl: this.deps.inputUrl(this.data.streamId),
       outputDir: this.directory,
       sessionId: this.data.sessionId,
+      arrivalTimestamps: this.data.protocol === "webrtc",
       encoder: this.deps.encoder,
     };
     if (this.data.mode === "passthrough") {
