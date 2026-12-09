@@ -328,7 +328,7 @@ async function liveMetadata(live: LivePlayable, grant: PlaybackGrant | undefined
 
 export const PlaybackService = {
   /** The video or live stream behind `playbackId` (cached), with no access check. */
-  find: findPlayable,
+  lookup: findPlayable,
 
   /**
    * Decide whether a request may play `playbackId`: 404 unless the video is

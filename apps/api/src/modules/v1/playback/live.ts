@@ -236,10 +236,10 @@ export const LivePlayback = {
   async segment(live: LivePlayable, request: LiveSegmentRequest): Promise<LiveOutcome<LiveSegment>> {
     const notFound = { ok: false as const, code: 404 as const, error: "Segment not found" };
     if (!isSegmentAccess(request.access)) return notFound;
-    const check = await checkLiveCredentials(live, request.access, request.credentials);
-    if (!check.ok) return check;
     // A stream made private stops being served under its public URLs at once.
     if (request.access !== live.policy) return notFound;
+    const check = await checkLiveCredentials(live, request.access, request.credentials);
+    if (!check.ok) return check;
     if (!isPlaying(live)) return notPlaying(live);
     if (request.version !== live.sessionId || !isSessionSegment(request.file, live.sessionId)) return notFound;
 
