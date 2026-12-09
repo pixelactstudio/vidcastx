@@ -26,6 +26,32 @@ export interface ListVideosOptions {
   createdBefore?: Date;
 }
 
+/** The settings a new draft video can be created with. */
+export interface DraftSettings {
+  title?: string;
+  description?: string;
+  folderId?: string | null;
+  visibility?: "private" | "public";
+  externalId?: string | null;
+  passthrough?: string | null;
+}
+
+/** Title of a draft created without a title or a file name. */
+const UNTITLED_VIDEO = "Untitled video";
+/** Storage keys a transcode job reports when the video is ready. */
+interface ProcessingAssetKeys {
+  thumbnailKey?: string;
+  previewKey?: string;
+  playbackKey?: string;
+  audioKey?: string;
+  storyboardKey?: string;
+}
+
+/** Where every file of a video's storyboard lives (the transcoder writes nothing else there). */
+export function storyboardPrefix(orgId: string, videoId: string): string {
+  return `storyboards/${orgId}/${videoId}/`;
+}
+
 /** States in which a transcoder is entitled to report on a video. */
 const WORKER_ACTIVE_STATUSES = new Set<Video["status"]>(["dispatched", "processing"]);
 
@@ -104,45 +130,48 @@ export const VideoService = {
    * video container, the URL is not http(s), or the folder is not in the
    * caller's organization.
    */
-  async createDraft(
-    userId: string | null,
-    orgId: string,
-    data: DraftSource & {
-      title?: string;
-      description?: string;
-      folderId?: string | null;
-      visibility?: "private" | "public";
-      externalId?: string | null;
-      passthrough?: string | null;
-    },
-  ) {
+  async createDraft(userId: string | null, orgId: string, data: DraftSettings & DraftSource) {
     const source = resolveSource(data);
     if (!source.ok) return { ok: false as const, error: source.error };
     if (data.folderId && !(await folderBelongsToOrg(data.folderId, orgId))) {
       return { ok: false as const, error: "Folder not found" };
     }
 
-    const videoId = generateId("vid");
-    const [video] = await db
-      .insert(videos)
-      .values({
-        id: videoId,
-        orgId,
-        uploaderId: userId,
-        title: data.title ?? source.defaultTitle,
-        description: data.description ?? null,
-        visibility: data.visibility ?? "private",
-        status: "draft",
-        masterAccessUrl: `raw/${orgId}/${videoId}.${source.extension}`,
-        folderId: data.folderId ?? null,
-        externalId: data.externalId ?? null,
-        passthrough: data.passthrough ?? null,
-      })
-      .returning();
-    if (!video) throw new Error(`Insert of video ${videoId} returned no row`);
+    const values = VideoService.draftValues(
+      userId,
+      orgId,
+      { ...data, title: data.title ?? source.defaultTitle },
+      source.extension,
+    );
+    const [video] = await db.insert(videos).values(values).returning();
+    if (!video) throw new Error(`Insert of video ${values.id} returned no row`);
 
     return { ok: true as const, video: await presentVideo(video) };
   },
+
+  /**
+   * The row of a new draft. Its raw key ends in `extension` when the file
+   * name is known (direct uploads create the draft before it is).
+   */
+  draftValues(userId: string | null, orgId: string, data: DraftSettings, extension: string | null) {
+    const id = generateId("vid");
+    return {
+      id,
+      orgId,
+      uploaderId: userId,
+      title: data.title ?? UNTITLED_VIDEO,
+      description: data.description ?? null,
+      visibility: data.visibility ?? "private",
+      status: "draft",
+      masterAccessUrl: extension ? `raw/${orgId}/${id}.${extension}` : `raw/${orgId}/${id}`,
+      folderId: data.folderId ?? null,
+      externalId: data.externalId ?? null,
+      passthrough: data.passthrough ?? null,
+    } satisfies typeof videos.$inferInsert;
+  },
+
+  /** Whether `folderId` is a folder of `orgId`. */
+  folderBelongsToOrg,
 
   /**
    * List an organization's videos, newest first (the trash: most recently
@@ -220,14 +249,10 @@ export const VideoService = {
   },
 
   /**
-   * Record the thumbnail, preview, playlist and speech track produced by the transcoder.
+   * Record the thumbnail, preview, playlist, speech track and storyboard produced by the transcoder.
    * Idempotent: a retried job overwrites the key instead of adding a row.
    */
-  async addProcessingAssets(
-    videoId: string,
-    items: { thumbnailKey?: string; previewKey?: string; playbackKey?: string; audioKey?: string },
-    executor: Pick<typeof db, "insert"> = db,
-  ) {
+  async addProcessingAssets(videoId: string, items: ProcessingAssetKeys, executor: Pick<typeof db, "insert"> = db) {
     const rows: (typeof assets.$inferInsert)[] = [];
     if (items.thumbnailKey) {
       rows.push({ videoId, type: "thumbnail", storageKey: items.thumbnailKey });
@@ -240,6 +265,9 @@ export const VideoService = {
     }
     if (items.audioKey) {
       rows.push({ videoId, type: "audio", storageKey: items.audioKey });
+    }
+    if (items.storyboardKey) {
+      rows.push({ videoId, type: "storyboard", storageKey: items.storyboardKey });
     }
     if (rows.length === 0) return;
     await executor
@@ -300,20 +328,35 @@ export const VideoService = {
   },
 
   /**
-   * Start the Multipart Upload on S3
+   * Start the Multipart Upload on S3. The content type is kept on the video:
+   * every part URL is signed for it, so storage refuses any other.
    */
   async initMultipart(video: Video, contentType: string) {
     if (!video.masterAccessUrl) throw new Error("Video has no access URL");
     const uploadId = await objectStorage().initMultipartUpload(video.masterAccessUrl, contentType);
+    await db.update(videos).set({ sourceContentType: contentType }).where(eq(videos.id, video.id));
 
     return { uploadId, key: video.masterAccessUrl };
   },
 
   /**
-   * Generate a Presigned URL for a specific chunk (Part)
+   * Presign the upload of one part (a chunk) of a draft's multipart upload.
+   * The client must send the returned headers with the PUT.
    */
-  async signPart(key: string, uploadId: string, partNumber: number) {
-    return await objectStorage().signMultipartPart(key, uploadId, partNumber);
+  async signPart(video: Video, uploadId: string, partNumber: number) {
+    const refusal = VideoService.requireDraft(video);
+    if (refusal) return refusal;
+    if (!video.masterAccessUrl) throw new Error(`Video ${video.id} has no raw storage key`);
+    if (!video.sourceContentType) {
+      return { ok: false as const, code: 409 as const, error: "Start the upload before signing parts" };
+    }
+    const url = await objectStorage().signMultipartPart(
+      video.masterAccessUrl,
+      uploadId,
+      partNumber,
+      video.sourceContentType,
+    );
+    return { ok: true as const, url, headers: { "Content-Type": video.sourceContentType } };
   },
 
   /**
@@ -393,7 +436,7 @@ export const VideoService = {
       errorReason?: string;
       duration?: number;
       resolution?: string;
-      assets?: { thumbnailKey?: string; previewKey?: string; playbackKey?: string; audioKey?: string };
+      assets?: ProcessingAssetKeys;
     },
   ) {
     const outcome = await db.transaction(async (tx) => {
@@ -430,5 +473,35 @@ export const VideoService = {
     await invalidatePlayable(outcome.playbackId);
     console.warn(`[Internal API] Video ${videoId} status updated to ${status}`);
     return { ok: true as const, previous: outcome.previous };
+  },
+
+  /**
+   * Record the storyboard a storyboard-only job made for a ready video. The
+   * status is left alone, and only a key inside the video's own storyboard
+   * folder is accepted. A video that is gone (404) or no longer ready (409)
+   * tells the worker its result is no longer wanted. The cached playback
+   * lookup is dropped, so `storyboardUrl` shows on the next request.
+   */
+  async recordStoryboard(videoId: string, storyboardKey: string) {
+    const video = await db.query.videos.findFirst({
+      columns: { id: true, orgId: true, status: true, playbackId: true },
+      where: eq(videos.id, videoId),
+    });
+    if (!video) return { ok: false as const, code: 404 as const, error: "Video not found" };
+    const prefix = storyboardPrefix(video.orgId, video.id);
+    if (!storyboardKey.startsWith(prefix) || storyboardKey.slice(prefix.length).includes("/")) {
+      return {
+        ok: false as const,
+        code: 400 as const,
+        error: "Storyboard key is outside the video's storyboard folder",
+      };
+    }
+    if (video.status !== "ready") {
+      return { ok: false as const, code: 409 as const, error: `Video is ${video.status}, not ready` };
+    }
+    await VideoService.addProcessingAssets(videoId, { storyboardKey });
+    // A cached lookup would hide the new storyboard from players until it expired.
+    await invalidatePlayable(video.playbackId);
+    return { ok: true as const };
   },
 };

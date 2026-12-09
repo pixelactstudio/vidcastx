@@ -45,6 +45,9 @@ async function seedProcessedVideo(orgId: string) {
     // A caption file no asset row points at any more (e.g. left by a run in another language).
     staleCaptions: `captions/${orgId}/${video.id}/de.vtt`,
     audio: `audio/${orgId}/${video.id}.mp3`,
+    storyboard: `storyboards/${orgId}/${video.id}/storyboard.vtt`,
+    // Sprite sheets sit beside the storyboard VTT; no asset row points at them.
+    storyboardSheet: `storyboards/${orgId}/${video.id}/sheet-0.jpg`,
   };
   for (const key of Object.values(keys)) storage().objects.add(key);
   await insertAsset(video.id, "hls_playlist", keys.playlist);
@@ -52,6 +55,7 @@ async function seedProcessedVideo(orgId: string) {
   await insertAsset(video.id, "preview_gif", keys.preview);
   await insertAsset(video.id, "captions", keys.captions);
   await insertAsset(video.id, "audio", keys.audio);
+  await insertAsset(video.id, "storyboard", keys.storyboard);
   return video;
 }
 
@@ -62,7 +66,7 @@ describe("DELETE /api/v1/videos/:id/permanent", () => {
 
     const { status } = await api.v1.videos({ id: video.id }).permanent.delete(undefined, { headers: session.headers });
     expect(status).toBe(403);
-    expect(storage().objects.size).toBe(8);
+    expect(storage().objects.size).toBe(10);
   });
 
   it("lets a member discard their own unfinished draft, nothing else", async () => {
@@ -97,7 +101,7 @@ describe("DELETE /api/v1/videos/:id/permanent", () => {
     expect(status).toBe(200);
 
     expect([...storage().objects].filter((k) => k.includes(doomed.id))).toEqual([]);
-    expect([...storage().objects].filter((k) => k.includes(kept.id))).toHaveLength(8);
+    expect([...storage().objects].filter((k) => k.includes(kept.id))).toHaveLength(10);
     const { status: gone } = await api.v1.videos({ id: doomed.id }).get({ headers: session.headers });
     expect(gone).toBe(404);
   });

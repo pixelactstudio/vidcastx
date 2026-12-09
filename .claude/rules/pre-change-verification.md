@@ -32,7 +32,7 @@ The fastest way to break something is to edit code you haven't read or don't ful
 
 ## Before "fixing" a bug
 
-- **Reproduce it first.** If you can't reproduce it, you cannot be confident you've fixed it — you've only made the symptom go away in your head.
+- **Reproduce it first, with a failing test that runs in CI.** Write the test, push it alone, and see it fail in the Tests job for the right reason; then push the fix and see it pass. Nothing runs locally, not even one test file. If you can't reproduce it, you cannot be confident you've fixed it — you've only made the symptom go away in your head.
 - **Understand the root cause** before changing code. The first plausible explanation is often not the real one.
 - Ask: _why_ does the code behave this way, _why_ wasn't it caught, and _why_ is the proposed fix the right layer to fix it?
 - Guessing + trial-and-error is not debugging. If you're reaching for `try/catch` or `?.` to make an error "go away," stop and trace where the bad value actually came from.
