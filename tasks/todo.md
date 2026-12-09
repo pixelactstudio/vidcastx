@@ -258,6 +258,6 @@ The base-lyra components stay as they are, since they are vendored. The look com
 ## Review
 
 - **Left out on purpose.** The video `scheduledAt` field: the API stores and returns it, but nothing publishes or hides a video by it, so a field for it would promise something that never happens. Moving a folder uses the same list dialog as moving a video, not a tree; the folder depth stays shallow enough that a tree adds nothing yet.
-- **Fixed on the way.** Breadcrumb separators nested a list item in a list item, which broke hydration on folder pages. The command palette dropped "Search videos for …" whenever no page matched, because the item's value trailed the input by a keystroke.
+- **Fixed on the way.** Breadcrumb separators nested a list item in a list item, which broke hydration on folder pages. The command palette dropped "Search videos for …" whenever no page matched, because the item's value trailed the input by a keystroke, and its Search group stayed first and took Enter, because cmdk never reorders groups (it now renders last).
 - **First full CI run of the branch** (earlier runs were cancelled by Autofix pushes) caught three test assertions that could never pass: Base UI marks a disabled switch and the current breadcrumb with `aria-disabled`, not `disabled`, and signing in returns to the page that asked for it rather than Home.
 - **Dependencies added** (owner-approved): `@ui-sdk/react`, `@ui-sdk/core`, `@fontsource-variable/geist`, `@fontsource-variable/geist-mono`.
