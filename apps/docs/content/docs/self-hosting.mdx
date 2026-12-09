@@ -3,7 +3,7 @@ title: Self-hosting
 description: Run VidcastX with Docker Compose, and what every environment variable does.
 ---
 
-`docker-compose.prod.yml` runs the whole stack from one file: the API, the web app, the transcoder worker, PostgreSQL with pgvector, Redis and MinIO. Its configuration lives in one env file, `prod.env`, which you create from `prod.env.example`. The VidcastX images are published for every release to the GitHub Container Registry (`ghcr.io/pixelactstudio/vidcastx-api`, `vidcastx-app` and `vidcastx-transcoder`) for `amd64` and `arm64`, so nothing is built on your machine.
+`docker-compose.prod.yml` runs the whole stack from one file: the API, the web app, the transcoder worker, PostgreSQL with pgvector, Redis and MinIO. Its configuration lives in one env file, `prod.env`, which you create from `prod.env.example`. The VidcastX images are published for every release to the GitHub Container Registry (`ghcr.io/pixelactstudio/vidcastx-api`, `vidcastx-app`, `vidcastx-transcoder` and, for live streaming, `vidcastx-live-worker`) for `amd64` and `arm64`, so nothing is built on your machine.
 
 ## Requirements
 
@@ -256,7 +256,7 @@ The tag keeps a local build from being mistaken for a release. Each image has a 
 
 ## Release images
 
-Every release publishes `vidcastx-api`, `vidcastx-app` and `vidcastx-transcoder` for `linux/amd64` and `linux/arm64`, each with an SBOM and a provenance attestation. Inspect them with `docker buildx imagetools inspect ghcr.io/pixelactstudio/vidcastx-api:1.2.3`. After publishing, the workflow pulls the images on a clean machine of each architecture, without logging in, and runs the stack and the API system tests from them.
+Every release publishes `vidcastx-api`, `vidcastx-app`, `vidcastx-transcoder` and `vidcastx-live-worker` for `linux/amd64` and `linux/arm64`, each with an SBOM and a provenance attestation. Inspect them with `docker buildx imagetools inspect ghcr.io/pixelactstudio/vidcastx-api:1.2.3`. After publishing, the workflow pulls the images on a clean machine of each architecture, without logging in, and runs the stack and the API system tests from them.
 
 ## Backups
 
