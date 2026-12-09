@@ -137,3 +137,89 @@ Playback IDs and signed private-bucket playback, public watch/embed, API keys, w
 - [x] `docker-compose.prod.yml` and `prod.env.example` pass `STALE_JOB_*` and `AI_WORKER_ENABLED`; the self-hosting page no longer tells people to edit the compose file
 
 **Done when:** a fresh machine runs `docker compose -f docker-compose.prod.yml up`, a user signs up, uploads, watches, shares, gets captions/chapters/summary, searches, and a developer does the same through the API with a key and receives webhooks.
+
+---
+
+# After v1.0: the plan in `tasks/plan/`
+
+Approved on 2026-12-08, built 2026-12-08 to 2026-12-09. Every batch is merged into `dev`, each with its unit, integration and system tests green in CI on its pull request.
+
+## Milestone 0: test suite and CI
+
+- [x] T1 Vite+ toolchain (#114)
+- [x] T2 Test layout and the shared testing package (#115)
+- [x] T3 Unit and integration tests at the agreed seams (#117, #119, #121)
+- [x] T4 System suites: API, browser and self-host (#120)
+- [x] T5 CI: plan, checks and sharded tests (#116)
+- [x] T6 CI: images and system tests on every pull request (#128)
+- [x] T7 Nightly: full suites, security scans and load tests (#134)
+- [x] T8 Release images to ghcr.io (#133)
+- [x] Also: light git hooks (#118); all tooling in CI with the Autofix job (#132); Autofix regenerates the API reference (#142)
+
+## Milestones 1–4: features
+
+- [x] B1 Your own IDs, passthrough data and list filters (#126)
+- [x] B2 Direct uploads (#129)
+- [x] B3 Upload from a URL (#131)
+- [x] B4 Cache playback lookups and playlists (#130)
+- [x] B5 Several transcodes at once per organization (#124)
+- [x] B6 CDN-ready segment delivery (#140)
+- [x] B7 Storyboards (#135)
+- [x] B8 The `@vidcastx/player` package (#139)
+- [x] B9 The player in the app (#147)
+- [x] B10 Link cards: oEmbed and Open Graph (#125)
+- [x] B11 Local and OpenAI-compatible LLMs (#127)
+- [x] B12 Many caption tracks per video (#136)
+- [x] B13 Caption translation (#143)
+- [x] B14 MCP server (#141)
+
+## Milestones 5–8: live
+
+- [x] L1 Live streams API, data and webhooks (#137)
+- [x] L2 Ingest with MediaMTX (#145)
+- [x] L3 Live worker: FFmpeg ladder and passthrough (#144)
+- [x] L4 Live playback through the API (#149)
+- [x] L5 Player live mode (#148)
+- [x] L6 Live pages in the dashboard (#154)
+- [x] L7 Recordings become videos, with a reconnect window (#150)
+- [x] L8 DVR (#152)
+- [x] L9 Low-latency HLS, with the Q6 measurements and choice in the PR (#158)
+- [x] L10 Go live from the browser over WHIP (#155)
+- [x] L11 Simulcast (#151)
+- [x] L12 Live captions (#156)
+- [x] L13 WebRTC playback over WHEP (#157)
+- [x] L14 More than one live server (#153)
+
+**Fixes found on the way:** heartbeat race in the transcoder (#123); sign-up forms under Better-Auth's 429 (#138); NUL bytes in string fields answer 400 (#146); `exact-mirror` pinned to the 0.2 line Elysia is built for, which restores field stripping on unions (#159); a lint rule that fought the formatter (#160); a test fixture after B13 (#161); live ingest and placement tests no longer run the cron schedules (#162); the player starts HLS at the seek target when leaving WebRTC for the DVR window (#163).
+
+## Review: open items for the owner
+
+**Before a release**
+
+- Release `dev` to `main` (#90). No tags or releases were created.
+- Open Renovate security PRs: #101, #102, #108, #109. PR #69 (libav) is still open.
+- Publishing `@vidcastx/player` to npm needs an npm token in the repository secrets.
+- GHCR: delete the proof versions `0.0.0-pr133` and `0.0.0-test.1`, and choose the packages' visibility.
+- Semgrep: decide on the exclusions proposed in the CI work.
+- `routeTree.gen.ts` was edited by hand in L6; let the router plugin regenerate it once (`pnpm dev:app`) and commit any difference.
+
+**Deploying live**
+
+- WebRTC (WHIP and WHEP): set `MEDIAMTX_WEBRTC_URL` (or `webrtcPort` per server in `LIVE_INGEST_SERVERS`), open `8189/udp` on every ingest server, and set `LIVE_WEBRTC_HOSTS` behind NAT. Browsers going live from behind a strict NAT need TURN: start the `turn` profile (coturn) and set `LIVE_TURN_URLS` and `LIVE_TURN_SECRET`.
+- CodeQL alert #22 (HMAC-SHA1 in the TURN credential) was dismissed as a false positive: coturn's shared-secret credentials are defined as HMAC-SHA1.
+
+**Product decisions taken by the agents (reasons in each PR)**
+
+- Live captions are standard latency only: a stream cannot have both `liveCaptions` and `latency: low` (400). WebRTC viewers see no live captions; the player falls back cleanly.
+- Going live from the browser works on `standard` streams at either latency, authenticated with a short-lived publish token instead of the stream key.
+- Q6: both options kept as one design (#158). `standard` streams at `latency: low` keep the full ladder (p95 1.15 s glass to origin); `passthrough` streams use MediaMTX's own packaging (p95 0.51 s).
+
+**Follow-ups**
+
+- Simulcast: a DNS-rebinding check on target hosts; retries are counted while the encoder is away.
+- Recordings: the 7-day cleanup of orphan segments is untested end to end.
+- Multi-server: no test moves a stream to another server between its session ending and its recording being saved; the health probe reads the default server until a session job starts.
+- Live worker: an errored stream goes idle while the encoder is still connected; passthrough advertises a fixed 6 Mbit/s bandwidth.
+- Dashboard: no nav highlight on the live pages; a toggle for WebRTC playback; the DVR bar's placement has not been checked by eye.
+- Coverage floors of the worker kit and the live worker were set at the values CI measured.
+- MinIO is the only image pulled from Chainguard's registry; its outage on 2026-12-09 (13:35–14:14 UTC) failed every suite. Consider a mirror or a fallback registry.
