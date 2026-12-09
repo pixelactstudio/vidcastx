@@ -1,4 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
+import geistMonoCss from "@fontsource-variable/geist-mono?url";
+import geistCss from "@fontsource-variable/geist?url";
 import { TanStackDevtools } from "@tanstack/react-devtools";
 import { createRootRouteWithContext, HeadContent, Scripts } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
@@ -25,7 +27,11 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "VidcastX" },
     ],
-    links: [{ rel: "stylesheet", href: appCss }],
+    links: [
+      { rel: "stylesheet", href: geistCss },
+      { rel: "stylesheet", href: geistMonoCss },
+      { rel: "stylesheet", href: appCss },
+    ],
   }),
   shellComponent: RootDocument,
 });
