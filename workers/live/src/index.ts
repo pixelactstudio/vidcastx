@@ -1,5 +1,5 @@
 import { createReadStream, mkdirSync } from "node:fs";
-import type { LiveJobData, LiveRecordingJobData } from "@vidcastx/queue/types";
+import type { LiveJobData } from "@vidcastx/queue/types";
 
 import { MachineClient } from "@vidcastx/m2m";
 import { Worker } from "@vidcastx/queue";
@@ -16,7 +16,7 @@ import { killAllFfmpeg } from "./ffmpeg/process";
 import { LiveFiles } from "./live-files";
 import { createLiveProcessor } from "./live-session";
 import { startDiskReporter } from "./recording/disk";
-import { createRecordingProcessor, reportIfOutOfAttempts } from "./recording/process-recording";
+import { startRecordingWorker } from "./recording/recording-worker";
 import { EndAnnouncements } from "./session-end";
 
 const files = new LiveFiles();
@@ -54,9 +54,8 @@ liveWorker.on("failed", (job, error) => {
 
 // Ended sessions' recordings: MediaMTX's segments on the shared volume, joined and uploaded to `raw/`.
 // Only the recordings of this worker's ingest server: the others are on another machine's volume.
-const recordingWorker = new Worker<LiveRecordingJobData>(
-  liveRecordingQueueName(env.LIVE_INGEST_SERVER_ID),
-  createRecordingProcessor({
+const recordingWorker = startRecordingWorker(
+  {
     api,
     recordingsDir: env.LIVE_RECORDINGS_DIR,
     upload: async (key, file) => {
@@ -65,16 +64,13 @@ const recordingWorker = new Worker<LiveRecordingJobData>(
     remove: async (key) => {
       await deleteFile(key);
     },
-  }),
-  { connection: redis, concurrency: env.LIVE_RECORDING_CONCURRENCY },
+  },
+  {
+    connection: redis,
+    concurrency: env.LIVE_RECORDING_CONCURRENCY,
+    queue: liveRecordingQueueName(env.LIVE_INGEST_SERVER_ID),
+  },
 );
-
-recordingWorker.on("failed", (job, error) => {
-  console.error("[live] Recording job %s failed", String(job?.id), error);
-  reportIfOutOfAttempts(job, error, api).catch((reportError: unknown) => {
-    console.error("[live] Could not report the failed recording %s", String(job?.id), reportError);
-  });
-});
 
 // Ingest refuses new sessions while the recordings volume is nearly full.
 mkdirSync(env.LIVE_RECORDINGS_DIR, { recursive: true });
