@@ -325,7 +325,7 @@ describe("the live worker's simulcast endpoints", () => {
     const { data, status } = await sessions(sessionId)["simulcast-targets"].get(auth());
 
     expect(status).toBe(200);
-    expect(data).toEqual({ ended: false, targets: [{ id: youtube.id, publishUrl: `${YOUTUBE}/${STREAM_KEY}` }] });
+    expect(data).toEqual({ ended: false, targets: [{ id: youtube.id, publishUrl: `${YOUTUBE}/${STREAM_KEY}`, streamKey: STREAM_KEY }] });
   });
 
   it("says ended, with no targets, once the session is over", async () => {

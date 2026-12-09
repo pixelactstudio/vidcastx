@@ -34,10 +34,11 @@ const NOT_CONFIGURED: Failure = {
   error: "Simulcast is not configured on this server (SIMULCAST_ENCRYPTION_KEY is not set)",
 };
 
-/** A target the live worker forwards to: its ID and the full publish URL, key included. */
+/** A target the live worker forwards to: its ID, the full publish URL, and the key alone so the worker can scrub it from logs. */
 export interface WorkerSimulcastTarget {
   id: string;
   publishUrl: string;
+  streamKey: string;
 }
 
 export type WorkerTargetsResult =
@@ -89,7 +90,7 @@ async function workerTarget(target: SimulcastTarget, key: Buffer): Promise<Worke
     await setStatus(target, "failed", url.error);
     return null;
   }
-  return { id: target.id, publishUrl: publishUrlOf(url.url, streamKey) };
+  return { id: target.id, publishUrl: publishUrlOf(url.url, streamKey), streamKey };
 }
 
 export const SimulcastService = {

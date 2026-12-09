@@ -22,6 +22,8 @@ const SimulcastTargetsResponse = t.Object({
       id: t.String(),
       /** Server URL with the stream key: never log it. */
       publishUrl: t.String(),
+      /** The key alone, so the worker can scrub it from FFmpeg's output. */
+      streamKey: t.String(),
     }),
   ),
 });
