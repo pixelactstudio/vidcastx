@@ -48,6 +48,7 @@ export function liveStream(overrides: Partial<LiveStream> = {}): LiveStream {
       rtmpUrl: "rtmp://live.example.test:1935/live",
       rtmpsUrl: null,
       srtUrl: "srt://live.example.test:8890",
+      serverId: "default",
     },
     reconnectWindowSeconds: 60,
     recordingEnabled: true,
