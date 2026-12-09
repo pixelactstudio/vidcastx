@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { dvrBar, formatBehindLive, hlsResumePosition, isAtLive, seekWindow, webrtcDvrBar, webrtcSeekBehind } from "./dvr";
+import {
+  dvrBar,
+  formatBehindLive,
+  hlsResumePosition,
+  isAtLive,
+  seekWindow,
+  webrtcDvrBar,
+  webrtcSeekBehind,
+} from "./dvr";
 
 describe("seekWindow", () => {
   it("spans the seekable ranges from the oldest start to the newest end", () => {

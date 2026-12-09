@@ -80,7 +80,10 @@ function nativeVideo(media: HTMLElement): HTMLVideoElement | null {
 
 /** A media element's time ranges as `[start, end]` pairs. */
 function rangesOf(ranges: TimeRanges): [number, number][] {
-  return Array.from({ length: ranges.length }, (_, index): [number, number] => [ranges.start(index), ranges.end(index)]);
+  return Array.from({ length: ranges.length }, (_, index): [number, number] => [
+    ranges.start(index),
+    ranges.end(index),
+  ]);
 }
 
 /** Whether a failed fetch was this element cancelling it (a newer load, or the element leaving the page). */
