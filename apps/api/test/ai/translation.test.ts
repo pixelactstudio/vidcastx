@@ -6,6 +6,7 @@ type Reply = (batch: TranslationBatch) => unknown;
 
 /** Every cue's text in upper case, ids kept: a translation that is easy to check. */
 const shout: Reply = (batch) => ({ cues: batch.cues.map((cue) => ({ id: cue.id, text: cue.text.toUpperCase() })) });
+const dropOne: Reply = (batch) => ({ cues: batch.cues.slice(1) });
 
 /** A provider that answers with `replies` in turn (then `shout`), 100 tokens per call. */
 function scriptedProvider(replies: Reply[] = []) {
@@ -85,7 +86,6 @@ describe("translateCues", () => {
   });
 
   it("asks once more for a batch that came back with a cue missing", async () => {
-    const dropOne: Reply = (batch) => ({ cues: batch.cues.slice(1) });
     const { provider, batches } = scriptedProvider([shout, dropOne]);
 
     const result = await translateCues(provider, { sourceLanguage: "en", targetLanguage: "es", texts: TEXTS }, 3);
@@ -96,7 +96,6 @@ describe("translateCues", () => {
   });
 
   it("fails when the same batch is unusable twice", async () => {
-    const dropOne: Reply = (batch) => ({ cues: batch.cues.slice(1) });
     const { provider, batches } = scriptedProvider([dropOne, () => "not json"]);
 
     const failure = translateCues(provider, { sourceLanguage: "en", targetLanguage: "es", texts: TEXTS }, 10);

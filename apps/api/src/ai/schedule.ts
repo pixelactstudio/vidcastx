@@ -68,7 +68,7 @@ export async function scheduleVideoAi(videoId: string): Promise<ScheduleResult> 
   if (await isRunning(videoId)) return { ok: false, reason: "running" };
 
   // One translation row per automatic language; the others one row each.
-  const rows = stages.flatMap((type) =>
+  const rows = stages.flatMap((type): { type: AiStage; params: Record<string, string> }[] =>
     type === "translate"
       ? (config.captionLanguages ?? []).map((language) => ({ type, params: { language } }))
       : [{ type, params: {} }],

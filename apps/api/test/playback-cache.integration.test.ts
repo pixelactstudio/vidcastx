@@ -231,7 +231,7 @@ describe("playback cache", () => {
       );
     expect(uploaded.status).toBe(200);
     const after = await api.v1.playback({ playbackId }).get({ query: {} });
-    expect(after.data?.captions.map((c) => c.language)).toEqual(["fr"]);
+    expect(after.data?.captions?.map((c) => c.language)).toEqual(["fr"]);
     expect(await (await get(`${playbackId}/master.m3u8`)).text()).toContain('LANGUAGE="fr"');
 
     await api.v1.videos({ id: video.id }).captions({ language: "fr" }).delete({}, { headers: session.headers });
