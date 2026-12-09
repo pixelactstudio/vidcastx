@@ -120,7 +120,12 @@ class LiveSession {
     } else {
       const source = await (this.deps.probe ?? defaultProbe)(options.inputUrl);
       const variants = liveVariants(source);
-      console.log("%s %sp input, renditions %s", this.tag, String(source.height), variants.map((v) => v.name).join(", "));
+      console.log(
+        "%s %sp input, renditions %s",
+        this.tag,
+        String(source.height),
+        variants.map((v) => v.name).join(", "),
+      );
       this.output = {
         args: buildStandardLiveArgs(options, variants, source.hasAudio),
         renditions: variants.map((variant) => variant.name),
