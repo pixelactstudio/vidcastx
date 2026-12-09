@@ -16,7 +16,7 @@ import type { VidcastxChaptersElement } from "./chapters-menu";
 import type { VidcastxDvrBarElement } from "./dvr-bar";
 import type { PlayerChapter, PlayerErrorCode, PlayerLiveState } from "./events";
 import type { PlayerStore, TextTrackHandle } from "./player-store";
-import { dvrBar, hlsResumePosition, seekWindow, webrtcDvrBar, webrtcSeekBehind } from "../core/dvr";
+import { dvrBar, dvrSeekPosition, HlsResume, seekWindow, webrtcDvrBar, webrtcSeekBehind } from "../core/dvr";
 import { fatalErrorAction, hlsErrorType } from "../core/hls-errors";
 import {
   LIVE_MESSAGES,
@@ -293,6 +293,7 @@ export class VidcastxPlayerElement extends HTMLElement {
   }
 
   set currentTime(seconds: number) {
+    this.#cancelResume();
     if (this.#media) this.#media.currentTime = seconds;
   }
 
@@ -331,6 +332,7 @@ export class VidcastxPlayerElement extends HTMLElement {
   seekTo(seconds: number, options: { play?: boolean } = {}): void {
     const media = this.#media;
     if (!media) return;
+    this.#cancelResume();
     media.currentTime = Math.max(0, seconds);
     if (options.play === false) return;
     media.play().catch((error: unknown) => {
@@ -745,7 +747,11 @@ export class VidcastxPlayerElement extends HTMLElement {
     const media = this.#media;
     if (!media) return;
     if (!this.#whep) {
-      media.currentTime = time;
+      this.#cancelResume();
+      const video = nativeVideo(media);
+      const window = video ? seekWindow(rangesOf(video.seekable)) : null;
+      // Clear of the window's start, where hls.js would join at the live edge instead (`dvrSeekPosition`).
+      media.currentTime = window ? dvrSeekPosition(window, time) : time;
       return;
     }
     const behind = webrtcSeekBehind(this.#metadata?.dvrWindowSeconds ?? 0, time);
@@ -756,23 +762,33 @@ export class VidcastxPlayerElement extends HTMLElement {
   }
 
   /**
-   * Moves the HLS playhead `behind` seconds behind live, inside what the stream still serves, once
-   * the stream can play: hls.js makes its own start seek (to its live edge) when the first media is in.
+   * Moves the HLS playhead `behind` seconds behind live, inside what the stream serves, and keeps it
+   * there until the media is ready to play there: hls.js and Video.js's live support make their own
+   * seeks to the live edge while the stream loads, before or after this one (`HlsResume`).
    */
   #resumeBehindLive(behind: number): void {
     const media = this.#media;
     if (!media) return;
     const pending = new AbortController();
     this.#resumeBehind = pending;
-    const resume = () => {
+    const resume = new HlsResume(behind);
+    const step = () => {
       const video = nativeVideo(media);
-      const window = video ? seekWindow(rangesOf(video.seekable)) : null;
-      if (!window) return;
-      pending.abort();
-      if (this.#resumeBehind === pending) this.#resumeBehind = null;
-      media.currentTime = hlsResumePosition(window, behind);
+      if (!video) return;
+      const ready = !video.seeking && video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA;
+      const action = resume.next(seekWindow(rangesOf(video.seekable)), video.currentTime, ready);
+      if (action.kind === "seek") media.currentTime = action.to;
+      else if (action.kind === "done") this.#cancelResume();
     };
-    for (const type of ["canplay", "timeupdate"]) media.addEventListener(type, resume, { signal: pending.signal });
+    for (const type of ["loadedmetadata", "canplay", "timeupdate", "seeked", "playing"]) {
+      media.addEventListener(type, step, { signal: pending.signal });
+    }
+  }
+
+  /** Stops holding the HLS playhead behind live: done, or the viewer or a new load moves it. */
+  #cancelResume(): void {
+    this.#resumeBehind?.abort();
+    this.#resumeBehind = null;
   }
 
   /**
@@ -784,8 +800,7 @@ export class VidcastxPlayerElement extends HTMLElement {
     if (!media) return;
     this.#startWhenReady?.abort();
     this.#startWhenReady = null;
-    this.#resumeBehind?.abort();
-    this.#resumeBehind = null;
+    this.#cancelResume();
     this.#store?.dismissError();
     this.#closeWebRtc();
     this.#setTransport("hls");
@@ -820,8 +835,7 @@ export class VidcastxPlayerElement extends HTMLElement {
   #stopLiveMedia(): void {
     this.#startWhenReady?.abort();
     this.#startWhenReady = null;
-    this.#resumeBehind?.abort();
-    this.#resumeBehind = null;
+    this.#cancelResume();
     this.#closeWebRtc();
     this.#setTransport(null);
     const media = this.#media;
