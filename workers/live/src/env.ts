@@ -29,6 +29,13 @@ export const env = createEnv({
     // Where the live HLS windows are written: a few MB per stream, or bitrate x window for a DVR stream
     // (a 6 Mb/s stream with a 4 h DVR window keeps about 11 GB).
     LIVE_OUTPUT_DIR: z.string().min(1).default(path.join(tmpdir(), "vidcastx-live")),
+    // Where MediaMTX records live streams (fMP4 segments): a volume shared with MediaMTX.
+    // Joined recordings wait here for their upload too.
+    LIVE_RECORDINGS_DIR: z.string().min(1).default(path.join(tmpdir(), "vidcastx-recordings")),
+    // Ingest refuses new live sessions while the recordings volume has less free space than this.
+    LIVE_RECORDING_MIN_FREE_MB: z.coerce.number().int().min(0).default(2048),
+    // Recordings this worker joins and uploads at once.
+    LIVE_RECORDING_CONCURRENCY: z.coerce.number().int().min(1).default(2),
     // How long SIGTERM waits before exiting; running sessions then move to another worker.
     SHUTDOWN_GRACE_SECONDS: z.coerce.number().int().min(0).default(10),
   },

@@ -1,5 +1,5 @@
 {
-  "id": "6d414e40-fffe-4738-82e3-2a7186ad4742",
+  "id": "6461a33c-b16d-498e-99bb-b998d06c9a68",
   "prevId": "d198f0c5-2fe1-4a59-b897-fb03830418a0",
   "version": "7",
   "dialect": "postgresql",
@@ -2703,6 +2703,20 @@
           "primaryKey": false,
           "notNull": false
         },
+        "recording_enabled": {
+          "name": "recording_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "connections": {
+          "name": "connections",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
         "recording_video_id": {
           "name": "recording_video_id",
           "type": "text",
@@ -2883,13 +2897,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": 60
-        },
-        "dvr_window_seconds": {
-          "name": "dvr_window_seconds",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
         },
         "recording_enabled": {
           "name": "recording_enabled",

@@ -121,6 +121,17 @@ export const liveSessions = pgTable(
     startedAt: timestamp("started_at").defaultNow().notNull(),
     endedAt: timestamp("ended_at"),
     endReason: liveSessionEndReasonEnum("end_reason"),
+    /**
+     * Whether this session's recording becomes a video: the stream's
+     * `recordingEnabled` when the session opened (changes apply from the next session).
+     */
+    recordingEnabled: boolean("recording_enabled").notNull().default(true),
+    /**
+     * How many times the encoder has connected in this session: 1 when it
+     * opens, one more for each reconnect within the window. Each connection
+     * gets its own live worker job.
+     */
+    connections: integer("connections").notNull().default(1),
     /** The video the session's recording became (L7). */
     recordingVideoId: text("recording_video_id").references(() => videos.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at").defaultNow().notNull(),
