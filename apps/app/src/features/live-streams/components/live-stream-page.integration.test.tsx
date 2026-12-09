@@ -263,6 +263,26 @@ describe("Live stream page", () => {
     expect(recorded.getByText("45:30")).toBeVisible();
     expect(recorded.getByRole("link", { name: "Watch recording" })).toHaveAttribute("href", "/videos/vid_recording");
     expect(within(screen.getByRole("row", { name: /Failed/ })).getByText("Not available yet")).toBeVisible();
+    // Three sessions fill no page, so there is nothing older to ask for.
+    expect(screen.queryByRole("button", { name: "Show older sessions" })).toBeNull();
+  });
+
+  test("shows older sessions on request, up to what the API returns at once", async () => {
+    const page = Array.from({ length: 20 }, (_item, index) => session({ id: `lss_${String(index)}` }));
+    const api = fakeStreamServer({ status: "idle" }, page);
+    const { user } = await renderInApp(<LiveStreamPage liveStreamId={ID} />, { paths: ROUTES });
+
+    await user.click(await screen.findByRole("button", { name: "Show older sessions" }));
+
+    await waitFor(() => {
+      const limits = api.requestsTo("GET", `${ITEM}/sessions`).map((request) => request.query.get("limit"));
+      expect(limits).toEqual(expect.arrayContaining(["20", "100"]));
+    });
+    // The stream went live only those 20 times, so the button goes away.
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Show older sessions" })).toBeNull();
+    });
+    expect(screen.getAllByRole("link", { name: "Watch recording" })).toHaveLength(20);
   });
 
   test("says when the stream has no sessions yet", async () => {
