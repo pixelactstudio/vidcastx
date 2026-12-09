@@ -33,6 +33,7 @@ Both modes are packaged by [MediaMTX](/docs/configuration/live#low-latency-hls)'
 - **Playlists.** `GET /api/v1/playback/{playbackId}/ll/{rendition}/{playlist}` passes the blocking-reload parameters (`_HLS_msn`, `_HLS_part`, `_HLS_skip`) to MediaMTX. It rewrites every part, preload hint, init section and segment to the API's segment route, or to the CDN in CDN mode, with the token on signed streams.
 - **Caching.** A blocking reload names the part it waits for, so it is `public, max-age=6`: a CDN can share it among viewers, but not hold it longer than the segment window. A non-blocking reload is `no-cache`. A signed stream's playlists are `private, no-store`. Parts and segments never change, so they are cached for an hour, like standard live segments.
 - **Ready.** A low stream turns `active` once MediaMTX answers for every rendition (or for the passthrough stream).
+- **Several ingest servers.** On an install with [more than one live server](/docs/configuration/live-servers), a session's LL-HLS stays on the MediaMTX its stream is on. The worker publishes the renditions back there, and the API and the worker read that server's HLS port (`hlsPort`).
 
 ## With a DVR window
 

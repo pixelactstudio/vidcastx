@@ -1,7 +1,7 @@
 import { redis } from "@vidcastx/redis";
 
+import type { IngestServer } from "./ingest-servers";
 import type { OriginResult } from "./origin";
-import { env } from "../env";
 import { liveSettings } from "./settings";
 
 /**
@@ -41,11 +41,16 @@ const MASTER_TTL_MS = 1000;
 /** The answer of MediaMTX, plus `bad-request`: a blocking reload too far ahead of the stream (400). */
 export type LowLatencyResult<T> = OriginResult<T> | { kind: "bad-request" };
 
-let baseUrl = env.MEDIAMTX_HLS_URL;
+let override: string | null = null;
 
-/** Point the API at another MediaMTX HLS server (tests use a fake one). */
-export function setLowLatencyOrigin(url: string): void {
-  baseUrl = url.replace(/\/+$/, "");
+/** Point the API at another MediaMTX HLS server for every ingest server (tests use a fake one); null: each server's own. */
+export function setLowLatencyOrigin(url: string | null): void {
+  override = url === null ? null : url.replace(/\/+$/, "");
+}
+
+/** The HLS server of the MediaMTX a session's stream is on (its ingest server's, L14). */
+export function lowLatencyOriginOf(server: IngestServer): string {
+  return override ?? server.hls.url;
 }
 
 /** The MediaMTX path of a rendition of a low-latency session. */
@@ -59,6 +64,7 @@ function isNetworkFailure(error: unknown): boolean {
 }
 
 async function fetchFromMediaMtx(
+  origin: string,
   path: string,
   file: string,
   options: { query?: URLSearchParams; method: "GET" | "HEAD"; timeoutMs: number },
@@ -70,7 +76,7 @@ async function fetchFromMediaMtx(
     .split("/")
     .map((segment) => encodeURIComponent(segment))
     .join("/");
-  const url = `${baseUrl}/${encodedPath}/${encodeURIComponent(file)}${query}`;
+  const url = `${origin}/${encodedPath}/${encodeURIComponent(file)}${query}`;
 
   let response: Response;
   try {
@@ -99,11 +105,12 @@ async function fetchFromMediaMtx(
  * `video1_stream.m3u8`), with the blocking reload parameters passed through as they came.
  */
 export async function readLowLatencyPlaylist(
+  origin: string,
   path: string,
   file: string,
   query?: URLSearchParams,
 ): Promise<LowLatencyResult<string>> {
-  const result = await fetchFromMediaMtx(path, file, {
+  const result = await fetchFromMediaMtx(origin, path, file, {
     query,
     method: "GET",
     timeoutMs: LOW_LATENCY_PLAYLIST_TIMEOUT_MS,
@@ -114,11 +121,12 @@ export async function readLowLatencyPlaylist(
 
 /** An init section, segment or part of `path`, to stream to the viewer (never buffered here). */
 export function openLowLatencyFile(
+  origin: string,
   path: string,
   file: string,
   method: "GET" | "HEAD",
 ): Promise<LowLatencyResult<Response>> {
-  return fetchFromMediaMtx(path, file, { method, timeoutMs: LOW_LATENCY_FILE_TIMEOUT_MS });
+  return fetchFromMediaMtx(origin, path, file, { method, timeoutMs: LOW_LATENCY_FILE_TIMEOUT_MS });
 }
 
 /**

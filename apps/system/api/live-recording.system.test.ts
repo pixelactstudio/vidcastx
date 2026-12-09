@@ -20,6 +20,7 @@ const LIVE_SECONDS = 6;
 
 const CreatedStreamSchema = z.object({
   id: z.string(),
+  ingest: z.object({ serverId: z.string() }),
   publish: z.object({ rtmpPublishUrl: z.string() }),
 });
 type CreatedStream = z.infer<typeof CreatedStreamSchema>;
@@ -132,17 +133,15 @@ async function play(playbackId: string): Promise<z.infer<typeof PlaybackSchema>>
   return metadata;
 }
 
-/** The recorded segments left on the live worker's volume for a stream. */
-async function segmentsLeft(streamId: string): Promise<string[]> {
+/** The live worker sharing each ingest server's recordings volume (compose/live-servers.yml). */
+const WORKER_OF_SERVER: Record<string, string> = { a: "live-worker", b: "live-worker-b", default: "live-worker" };
+
+/** The recorded segments left for a stream on the volume of its ingest server's live worker. */
+async function segmentsLeft(stream: CreatedStream): Promise<string[]> {
+  const worker = WORKER_OF_SERVER[stream.ingest.serverId];
+  if (worker === undefined) throw new Error(`no live worker for ingest server ${stream.ingest.serverId}`);
   const output = await Stack.system().compose(
-    [
-      "exec",
-      "-T",
-      "live-worker",
-      "sh",
-      "-c",
-      `ls -1 /var/lib/vidcastx-recordings/live/${streamId} 2>/dev/null || true`,
-    ],
+    ["exec", "-T", worker, "sh", "-c", `ls -1 /var/lib/vidcastx-recordings/live/${stream.id} 2>/dev/null || true`],
     { capture: true },
   );
   return output.split("\n").filter((line) => line.endsWith(".mp4"));
@@ -154,7 +153,7 @@ describe("live recording", () => {
 
     let recordedWhileLive: string[] = [];
     await streamFor(stream, async () => {
-      recordedWhileLive = await segmentsLeft(stream.id);
+      recordedWhileLive = await segmentsLeft(stream);
     });
     await waitForStatus(stream.id, "idle");
     expect(recordedWhileLive.length).toBeGreaterThan(0);
@@ -168,7 +167,7 @@ describe("live recording", () => {
     const playback = await play(video.playbackId);
     expect(playback.duration).toBeGreaterThanOrEqual(LIVE_SECONDS - 1);
     // Uploaded, so the worker deleted the segments.
-    expect(await segmentsLeft(stream.id)).toEqual([]);
+    expect(await segmentsLeft(stream)).toEqual([]);
   });
 
   it("writes nothing to disk for a stream with recording off, and makes no video", async () => {
@@ -176,7 +175,7 @@ describe("live recording", () => {
 
     let recordedWhileLive: string[] = ["not checked"];
     await streamFor(stream, async () => {
-      recordedWhileLive = await segmentsLeft(stream.id);
+      recordedWhileLive = await segmentsLeft(stream);
     });
     await waitForStatus(stream.id, "idle");
 

@@ -4,12 +4,14 @@ import type { LiveStreamLatency, LiveStreamStatus } from "@vidcastx/database/sch
 import type { PlaybackPolicy } from "@vidcastx/database/schema/video-schema";
 import {
   cachedLowLatencyMaster,
+  lowLatencyOriginOf,
   MEDIAMTX_MULTIVARIANT,
   mediaMtxRenditionPath,
   openLowLatencyFile,
   readLowLatencyPlaylist,
 } from "@server/live/low-latency-origin";
 import { LIVE_MASTER_PLAYLIST, openLiveSegment, readLivePlaylist } from "@server/live/origin";
+import { ingestServerOf } from "@server/live/placement";
 
 import { desc, eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -56,6 +58,8 @@ export interface LivePlayable {
   sessionId: string | null;
   /** The open session's latency (`standard` when none is open): `low` plays Low-Latency HLS from MediaMTX. */
   latency: LiveStreamLatency;
+  /** The open session's ingest server (L14): a low-latency session is read from its MediaMTX. Null when none is open. */
+  ingestServerId: string | null;
   /** When the most recent session ended; null if none ever did, or while a session is open. */
   lastSessionEndedAt: Date | null;
   /** The playback ID of the most recent ended session's recording, once that video is ready (L7). */
@@ -118,7 +122,7 @@ export async function loadLivePlayable(playbackId: string): Promise<LivePlayable
     with: {
       // At most one session is open, and it is the newest: two rows hold the open one and the last ended one.
       sessions: {
-        columns: { id: true, endedAt: true, latency: true },
+        columns: { id: true, endedAt: true, latency: true, ingestServerId: true },
         orderBy: (session) => [desc(session.startedAt), desc(session.id)],
         limit: 2,
         with: {
@@ -145,6 +149,7 @@ export async function loadLivePlayable(playbackId: string): Promise<LivePlayable
     dvrWindowSeconds: stream.dvrWindowSeconds,
     sessionId: open?.id ?? null,
     latency: open?.latency ?? "standard",
+    ingestServerId: open?.ingestServerId ?? null,
     lastSessionEndedAt: open ? null : (lastEnded?.endedAt ?? null),
     recordingPlaybackId: recording?.playbackId ?? null,
     recordingPolicy: recording?.playbackPolicy ?? null,
@@ -211,13 +216,18 @@ function blockingReloadQuery(reload: BlockingReload): URLSearchParams | null {
   return query;
 }
 
+/** The MediaMTX HLS server a low-latency session is read from: its ingest server's. */
+function originOf(live: LivePlayable): string {
+  return lowLatencyOriginOf(ingestServerOf({ ingestServerId: live.ingestServerId }));
+}
+
 /** One rendition's variant on MediaMTX, read from its multivariant playlist. */
 async function readRendition(
-  streamId: string,
+  live: LivePlayable,
   rendition: { name: string; bandwidth: number | null },
 ): Promise<LowLatencyResult<LowLatencyRendition>> {
-  const path = mediaMtxRenditionPath(streamId, rendition.name);
-  const result = await readLowLatencyPlaylist(path, MEDIAMTX_MULTIVARIANT);
+  const path = mediaMtxRenditionPath(live.streamId, rendition.name);
+  const result = await readLowLatencyPlaylist(originOf(live), path, MEDIAMTX_MULTIVARIANT);
   if (result.kind !== "ok") return result;
   const variant = parseMediaMtxMultivariant(result.value);
   if (variant === null) {
@@ -238,7 +248,7 @@ async function buildLowLatencyMaster(live: LivePlayable & { sessionId: string })
     const names = workerRenditions(worker.value);
     if (names.length === 0) return { kind: "missing" };
     const renditions: LowLatencyRendition[] = [];
-    for (const result of await Promise.all(names.map((name) => readRendition(live.streamId, name)))) {
+    for (const result of await Promise.all(names.map((name) => readRendition(live, name)))) {
       if (result.kind !== "ok") return result;
       renditions.push(result.value);
     }
@@ -341,6 +351,7 @@ async function openLowLatencyFileOrCopy(
   request: LiveSegmentRequest,
 ): Promise<LowLatencyResult<Response>> {
   const fromMediaMtx = await openLowLatencyFile(
+    originOf(live),
     mediaMtxRenditionPath(live.streamId, file.rendition),
     file.file,
     request.method,
@@ -407,7 +418,7 @@ export const LivePlayback = {
     if (live.dvrWindowSeconds > 0) query.delete("_HLS_skip");
 
     const path = mediaMtxRenditionPath(live.streamId, request.rendition);
-    const result = fromOrigin(await readLowLatencyPlaylist(path, request.file, query), "Rendition not found");
+    const result = fromOrigin(await readLowLatencyPlaylist(originOf(live), path, request.file, query), "Rendition not found");
     if (!result.ok) return result;
     const playlist =
       live.dvrWindowSeconds > 0

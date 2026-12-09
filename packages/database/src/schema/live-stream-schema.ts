@@ -102,6 +102,12 @@ export const liveStreams = pgTable(
     externalId: text("external_id"),
     /** Opaque caller data (≤1,000 chars, validated by the API), stored and returned untouched. */
     passthrough: text("passthrough"),
+    /**
+     * The ingest server (MediaMTX) the stream publishes to, an ID from the API's
+     * configuration. Chosen on create and kept: encoders are set up with that
+     * server's address. Null for streams created before placement existed.
+     */
+    ingestServerId: text("ingest_server_id"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")
       .defaultNow()
@@ -111,6 +117,8 @@ export const liveStreams = pgTable(
   (table) => [
     index("live_stream_orgId_idx").on(table.orgId),
     index("live_stream_status_idx").on(table.status),
+    // Placement counts the streams of each ingest server.
+    index("live_stream_ingestServerId_idx").on(table.ingestServerId),
     index("live_stream_orgId_externalId_idx").on(table.orgId, table.externalId),
     // Keyset pagination of the list: newest first, id breaks ties.
     index("live_stream_orgId_createdAt_id_idx").on(table.orgId, table.createdAt.desc(), table.id.desc()),
@@ -146,6 +154,12 @@ export const liveSessions = pgTable(
      * gets its own live worker job.
      */
     connections: integer("connections").notNull().default(1),
+    /**
+     * The ingest server (MediaMTX) the session was published to: its
+     * recording is on that server's volume, and only the live workers next to
+     * it can save it. Null for sessions opened before servers were noted.
+     */
+    ingestServerId: text("ingest_server_id"),
     /** The video the session's recording became (L7). */
     recordingVideoId: text("recording_video_id").references(() => videos.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at").defaultNow().notNull(),

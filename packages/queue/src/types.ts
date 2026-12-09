@@ -66,6 +66,8 @@ export interface LiveJobData {
   connection: number;
   orgId: string;
   mode: "standard" | "passthrough";
+  /** The ingest server the stream publishes to. Absent on jobs queued before an install had placement. */
+  ingest?: LiveJobIngest;
   /**
    * The session's latency. `low`: the worker publishes its renditions back into MediaMTX, which
    * packages Low-Latency HLS (a passthrough session needs nothing more: MediaMTX packages the
@@ -77,6 +79,20 @@ export interface LiveJobData {
    * default window. Absent on jobs queued before DVR existed: treated as 0.
    */
   dvrWindowSeconds?: number;
+}
+
+/**
+ * Where the live worker pulls a session's stream from. Without `host` (an
+ * install with one, unnamed, ingest server) the worker reads from its own
+ * `MEDIAMTX_HOST` and `MEDIAMTX_RTSP_PORT`.
+ */
+export interface LiveJobIngest {
+  serverId: string;
+  /** The MediaMTX's host on the internal network. */
+  host?: string;
+  rtspPort?: number;
+  /** Its Low-Latency HLS port (L9), on `host`. */
+  hlsPort?: number;
 }
 
 /**
@@ -124,11 +140,34 @@ export interface LiveRecordingJobData {
 }
 
 /**
+ * The ingest server (MediaMTX) of an install that configures none: the API's
+ * own MediaMTX. Its recordings queue and disk report keep the plain names.
+ */
+export const DEFAULT_INGEST_SERVER_ID = "default";
+
+/**
+ * The recordings of one ingest server are on the volume its MediaMTX shares
+ * with the live workers next to it, so each server has its own
+ * `live-recording` queue, consumed only by those workers
+ * (`LIVE_INGEST_SERVER_ID`): `live-recording` for the default server,
+ * `live-recording-<id>` for the others.
+ */
+export function liveRecordingQueueName(serverId: string): string {
+  return serverId === DEFAULT_INGEST_SERVER_ID ? QUEUES.LIVE_RECORDING : `${QUEUES.LIVE_RECORDING}-${serverId}`;
+}
+
+/**
  * Redis key under which the live worker reports how full the recordings
  * volume is (JSON `RecordingDiskReport`, refreshed every few seconds, with a
- * short TTL). Ingest refuses new live sessions while it says `full`.
+ * short TTL). Ingest refuses new live sessions while it says `full`. This is
+ * the default ingest server's key; `liveRecordingDiskKey` gives each server's.
  */
 export const LIVE_RECORDING_DISK_KEY = "live:recordings:disk";
+
+/** The disk report key of one ingest server's recordings volume. */
+export function liveRecordingDiskKey(serverId: string): string {
+  return serverId === DEFAULT_INGEST_SERVER_ID ? LIVE_RECORDING_DISK_KEY : `${LIVE_RECORDING_DISK_KEY}:${serverId}`;
+}
 
 export interface RecordingDiskReport {
   freeBytes: number;

@@ -3,6 +3,7 @@ import { app } from "@server/app";
 import { moveLiveStream } from "@server/live/lifecycle";
 import { setLowLatencyOrigin } from "@server/live/low-latency-origin";
 import { liveSettings } from "@server/live/settings";
+import type { IngestServer } from "@server/live/ingest-servers";
 import { signPlaybackToken } from "@server/modules/v1/playback/token";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -33,6 +34,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await worker.stop();
   await mediaMtx.stop();
+  setLowLatencyOrigin(null);
 });
 beforeEach(() => {
   liveSettings.readSecret = READ_SECRET;
@@ -89,14 +91,16 @@ async function activeStream(options: {
   mode?: "standard" | "passthrough";
   visibility?: "public" | "private";
   dvrWindowSeconds?: number;
+  ingestServerId?: string;
 }) {
-  const { latency = "low", mode = "standard", visibility = "public", dvrWindowSeconds = 0 } = options;
+  const { latency = "low", mode = "standard", visibility = "public", dvrWindowSeconds = 0, ingestServerId } = options;
   const session = await createSession();
   const stream = await insertLiveStream(session.orgId, {
     visibility,
     mode,
     latency,
     dvrWindowSeconds,
+    ...(ingestServerId === undefined ? {} : { ingestServerId }),
     name: "Launch day",
   });
   const connected = await moveLiveStream(stream.id, "connected");
@@ -413,5 +417,54 @@ describe("low latency with a DVR window", () => {
     worker.playlist(stream.id, "ll-720p-video1_stream.m3u8", ARCHIVE_INDEX);
 
     expect((await get(`${playbackId}/ll-720p-video1_stream.m3u8`)).status).toBe(404);
+  });
+});
+
+describe("low latency on several ingest servers", () => {
+  const servers = [...liveSettings.ingestServers];
+  const second = new FakeMediaMtxHls();
+
+  beforeAll(async () => {
+    await second.start();
+  });
+  afterAll(async () => {
+    await second.stop();
+    liveSettings.ingestServers = servers;
+    setLowLatencyOrigin(mediaMtx.baseUrl);
+  });
+
+  function ingestServer(id: string, hlsUrl: string): IngestServer {
+    const { port } = new URL(hlsUrl);
+    return {
+      id,
+      rtmp: `rtmp://${id}.example.com:1935`,
+      rtmps: null,
+      srt: `srt://${id}.example.com:8890`,
+      apiUrl: `http://${id}:9997`,
+      rtsp: { host: id, port: 8554 },
+      hls: { url: hlsUrl, port: Number(port) },
+      down: false,
+    };
+  }
+
+  it("reads a session's LL-HLS from the MediaMTX of its own ingest server", async () => {
+    liveSettings.ingestServers = [ingestServer("eu-1", mediaMtx.baseUrl), ingestServer("eu-2", second.baseUrl)];
+    setLowLatencyOrigin(null);
+    const { stream, playbackId, sessionId } = await activeStream({ ingestServerId: "eu-2" });
+    // Only the second server has the stream.
+    second.playlist(`live/${stream.id}/720p`, "index.m3u8", multivariant("1280x720", 3_000_000));
+    second.playlist(`live/${stream.id}/480p`, "index.m3u8", multivariant("854x480", 1_500_000));
+    second.playlist(`live/${stream.id}/720p`, "video1_stream.m3u8", MEDIA);
+    second.file(`live/${stream.id}/720p`, `${PREFIX}_video1_part61.mp4`, PART_BYTES);
+    mediaMtx.playlist(`live/${stream.id}/720p`, "index.m3u8", "", 404);
+    mediaMtx.playlist(`live/${stream.id}/480p`, "index.m3u8", "", 404);
+    mediaMtx.playlist(`live/${stream.id}/720p`, "video1_stream.m3u8", "", 404);
+
+    expect((await get(`${playbackId}/master.m3u8`)).status).toBe(200);
+    expect((await get(`${playbackId}/ll/720p/video1_stream.m3u8`)).status).toBe(200);
+    const part = await get(`${playbackId}/segments/public/${sessionId}/720p-${PREFIX}_video1_part61.mp4`);
+    expect(part.status).toBe(200);
+    expect(Buffer.from(await part.arrayBuffer())).toEqual(PART_BYTES);
+    expect(second.requestsFor(`live/${stream.id}/720p`, "video1_stream.m3u8")).toHaveLength(1);
   });
 });

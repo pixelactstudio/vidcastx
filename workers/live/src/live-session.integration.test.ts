@@ -273,7 +273,7 @@ function deps(overrides: Partial<LiveWorkerDeps> = {}): LiveWorkerDeps {
     files,
     outputRoot,
     baseUrl,
-    inputUrl: (streamId) =>
+    inputUrl: ({ streamId }) =>
       liveInputUrl({
         host: started(mediamtx, "MediaMTX").getHost(),
         port: started(mediamtx, "MediaMTX").getMappedPort(RTSP_PORT),
@@ -301,7 +301,7 @@ function deps(overrides: Partial<LiveWorkerDeps> = {}): LiveWorkerDeps {
 function lowLatencyDeps(): LiveWorkerDeps["lowLatency"] {
   const server = started(mediamtx, "MediaMTX");
   return {
-    publishUrl: (streamId, rendition) =>
+    publishUrl: ({ streamId }, rendition) =>
       liveRenditionUrl({
         host: server.getHost(),
         port: server.getMappedPort(RTSP_PORT),
@@ -309,14 +309,19 @@ function lowLatencyDeps(): LiveWorkerDeps["lowLatency"] {
         streamId,
         rendition,
       }),
-    hls: { url: `http://${server.getHost()}:${String(server.getMappedPort(HLS_PORT))}`, secret: READ_SECRET },
+    hls: () => testHls(),
   };
+}
+
+/** The test MediaMTX's HLS server, read as its CDN. */
+function testHls(): { url: string; secret: string } {
+  const server = started(mediamtx, "MediaMTX");
+  return { url: `http://${server.getHost()}:${String(server.getMappedPort(HLS_PORT))}`, secret: READ_SECRET };
 }
 
 /** MediaMTX's LL-HLS media playlist of a path's first variant, read as its CDN; undefined until it has one. */
 async function lowLatencyPlaylist(mtxPath: string): Promise<string | undefined> {
-  const hls = lowLatencyDeps()?.hls;
-  if (!hls) return undefined;
+  const hls = testHls();
   const headers = { authorization: `Bearer ${hls.secret}` };
   const master = await fetch(`${hls.url}/${mtxPath}/index.m3u8`, { headers });
   if (!master.ok) return undefined;
@@ -704,7 +709,7 @@ describe("the input's health", () => {
     const data = newSession("passthrough");
     publish(data.streamId);
     await waitUntilReadable(data.streamId);
-    const inputUrl = deps().inputUrl(data.streamId);
+    const inputUrl = deps().inputUrl(data);
 
     // The publisher sends 1280x720 at 15 fps with a keyframe every 30 frames (2 s).
     const health = await sampleHealth(inputUrl);

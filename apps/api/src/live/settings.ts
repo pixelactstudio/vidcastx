@@ -1,4 +1,5 @@
 import { env } from "../env";
+import { defaultIngestServer } from "./ingest-servers";
 import { parseEncryptionKey } from "./simulcast-crypto";
 
 /**
@@ -6,6 +7,8 @@ import { parseEncryptionKey } from "./simulcast-crypto";
  * configured. Guarded because builds and the OpenAPI export skip validation.
  */
 const apiHost = URL.canParse(env.API_PUBLIC_URL) ? new URL(env.API_PUBLIC_URL).hostname : "localhost";
+/** MediaMTX's control API, guarded the same way (its default only applies when validation runs). */
+const mediaMtxApiUrl = URL.canParse(env.MEDIAMTX_API_URL) ? env.MEDIAMTX_API_URL : "http://mediamtx:9997";
 
 /**
  * Runtime live-streaming settings. Mutable so tests can turn live on and
@@ -19,12 +22,20 @@ export const liveSettings = {
   dvrMaxSeconds: env.LIVE_DVR_MAX_SECONDS,
   /** Password of the `live-worker` reader (RTSP); unset, nobody may read a stream. */
   readSecret: env.LIVE_READ_SECRET,
-  /** Ingest servers shown to encoders (no trailing slash). `rtmps` is null until RTMPS is configured. */
-  ingest: {
-    rtmp: (env.LIVE_RTMP_URL ?? `rtmp://${apiHost}:1935`).replace(/\/+$/, ""),
-    rtmps: env.LIVE_RTMPS_URL?.replace(/\/+$/, "") ?? null,
-    srt: (env.LIVE_SRT_URL ?? `srt://${apiHost}:8890`).replace(/\/+$/, ""),
-  },
+  /**
+   * The ingest servers streams are placed on (`placement.ts`), in order of
+   * preference: `LIVE_INGEST_SERVERS`, or the one `default` server built from
+   * `MEDIAMTX_API_URL` and the `LIVE_*_URL` addresses.
+   */
+  ingestServers: env.LIVE_INGEST_SERVERS ?? [
+    defaultIngestServer({
+      apiUrl: mediaMtxApiUrl,
+      rtmp: env.LIVE_RTMP_URL ?? `rtmp://${apiHost}:1935`,
+      rtmps: env.LIVE_RTMPS_URL ?? null,
+      srt: env.LIVE_SRT_URL ?? `srt://${apiHost}:8890`,
+      hlsUrl: env.MEDIAMTX_HLS_URL,
+    }),
+  ],
   /** Encrypts simulcast targets' stream keys at rest (`SIMULCAST_ENCRYPTION_KEY`); null: simulcast is unavailable. */
   simulcastEncryptionKey: env.SIMULCAST_ENCRYPTION_KEY ? parseEncryptionKey(env.SIMULCAST_ENCRYPTION_KEY) : null,
   /** Allow simulcast servers on private networks (SSRF guard off; local development and tests only). */

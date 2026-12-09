@@ -71,6 +71,7 @@ const CachedLivePlayable = z.object({
   dvrWindowSeconds: z.number().int().min(0),
   sessionId: z.string().nullable(),
   latency: z.enum(LIVE_STREAM_LATENCIES),
+  ingestServerId: z.string().nullable(),
   lastSessionEndedAt: z.iso.datetime().nullable(),
   recordingPlaybackId: z.string().nullable(),
   recordingPolicy: z.enum(PLAYBACK_POLICIES).nullable(),

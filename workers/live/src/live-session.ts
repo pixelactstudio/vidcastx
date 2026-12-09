@@ -49,8 +49,8 @@ export interface LiveWorkerDeps {
   outputRoot: string;
   /** This worker's internal base URL, registered as the owner of the streams it runs. */
   baseUrl: string;
-  /** `rtsp://…` of a stream on MediaMTX, with the read credentials. */
-  inputUrl: (streamId: string) => string;
+  /** `rtsp://…` of a session's stream on its MediaMTX (`data.ingest`), with the read credentials. */
+  inputUrl: (session: LiveJobData) => string;
   /** Scrubbed from everything the worker logs or reports. */
   readSecret: string;
   /** FFmpeg video encoder for standard mode. */
@@ -61,8 +61,9 @@ export interface LiveWorkerDeps {
    * Without it, `low` sessions run like `standard` ones.
    */
   lowLatency?: {
-    publishUrl: (streamId: string, rendition: string) => string;
-    hls: MediaMtxHls;
+    publishUrl: (session: LiveJobData, rendition: string) => string;
+    /** MediaMTX's HLS server on the session's ingest server. */
+    hls: (session: LiveJobData) => MediaMtxHls;
     /** Reads MediaMTX's HLS (tests). */
     fetchImpl?: typeof fetch;
   };
@@ -150,14 +151,14 @@ class LiveSession {
   private async prepareOutput(): Promise<Output> {
     if (this.output) return this.output;
     const options = {
-      inputUrl: this.deps.inputUrl(this.data.streamId),
+      inputUrl: this.deps.inputUrl(this.data),
       outputDir: this.directory,
       sessionId: this.data.sessionId,
       encoder: this.deps.encoder,
       // The DVR window, or the plain 12 s one: how far back viewers can seek.
       playlistSegments: liveWindowSegments(this.data.dvrWindowSeconds),
     };
-    const lowLatency = this.data.latency === "low" ? this.deps.lowLatency : undefined;
+    const lowLatency = this.lowLatency();
     if (this.data.mode === "passthrough") {
       await writeFile(path.join(this.directory, MASTER_PLAYLIST), passthroughMaster());
       const onDisk = () => outputIsPlayable(this.directory, [PASSTHROUGH_RENDITION]);
@@ -191,7 +192,7 @@ class LiveSession {
       const paths = archived.map((entry) => entry.mtxPath);
       this.output = {
         args: buildLowLatencyLiveArgs(options, variants, source.hasAudio, (name) =>
-          lowLatency.publishUrl(this.data.streamId, name),
+          lowLatency.publishUrl(this.data, name),
         ),
         isPlayable: () => mediaMtxIsPlayable(lowLatency.hls, paths),
         // Nothing of the HLS goes to the folder: MediaMTX packages it.
@@ -213,15 +214,22 @@ class LiveSession {
    * (MediaMTX only holds a few seconds); without one, MediaMTX's window is all viewers get.
    */
   private archive(paths: ArchivedPath[]): LowLatencyArchive | undefined {
-    const hls = this.data.latency === "low" ? this.deps.lowLatency?.hls : undefined;
+    const lowLatency = this.lowLatency();
     const windowSeconds = this.data.dvrWindowSeconds ?? 0;
-    if (hls === undefined || windowSeconds <= 0) return undefined;
+    if (lowLatency === undefined || windowSeconds <= 0) return undefined;
     return new LowLatencyArchive(paths, {
-      hls,
+      hls: lowLatency.hls,
       directory: this.directory,
       windowSeconds,
       fetchImpl: this.deps.lowLatency?.fetchImpl,
     });
+  }
+
+  /** A low-latency session's MediaMTX (its ingest server's): where it publishes and reads LL-HLS. */
+  private lowLatency(): { publishUrl: (session: LiveJobData, rendition: string) => string; hls: MediaMtxHls } | undefined {
+    const deps = this.deps.lowLatency;
+    if (this.data.latency !== "low" || deps === undefined) return undefined;
+    return { publishUrl: deps.publishUrl, hls: deps.hls(this.data) };
   }
 
   /** Copy what MediaMTX completed since the last time, for the DVR window (low latency only). */
@@ -392,7 +400,7 @@ function startSimulcast(session: LiveSession): SessionSimulcast {
   const simulcast = new SessionSimulcast({
     api: deps.api,
     sessionId: data.sessionId,
-    inputUrl: deps.inputUrl(data.streamId),
+    inputUrl: deps.inputUrl(data),
     redact: session.redact,
     policy: deps.simulcast?.policy ?? SIMULCAST_RETRY_POLICY,
     refreshMs: deps.simulcast?.refreshMs,

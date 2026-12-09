@@ -1,5 +1,5 @@
 {
-  "id": "265a21ef-8ffa-4f0e-b657-4def07c12587",
+  "id": "8a22ce3f-97c6-4fd2-88e8-69bd9d8d61fe",
   "prevId": "8673fd4e-4621-4381-9857-62bd392f5e12",
   "version": "7",
   "dialect": "postgresql",
@@ -2703,14 +2703,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "latency": {
-          "name": "latency",
-          "type": "live_stream_latency",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'standard'"
-        },
         "recording_enabled": {
           "name": "recording_enabled",
           "type": "boolean",
@@ -2724,6 +2716,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": 1
+        },
+        "ingest_server_id": {
+          "name": "ingest_server_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "recording_video_id": {
           "name": "recording_video_id",
@@ -2893,14 +2891,6 @@
           "notNull": true,
           "default": "'standard'"
         },
-        "latency": {
-          "name": "latency",
-          "type": "live_stream_latency",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'standard'"
-        },
         "stream_key_hash": {
           "name": "stream_key_hash",
           "type": "text",
@@ -2936,6 +2926,12 @@
         },
         "passthrough": {
           "name": "passthrough",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ingest_server_id": {
+          "name": "ingest_server_id",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -2976,6 +2972,21 @@
           "columns": [
             {
               "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "live_stream_ingestServerId_idx": {
+          "name": "live_stream_ingestServerId_idx",
+          "columns": [
+            {
+              "expression": "ingest_server_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -3275,11 +3286,6 @@
       "name": "live_session_end_reason",
       "schema": "public",
       "values": ["disconnected", "completed", "disabled", "deleted", "error"]
-    },
-    "public.live_stream_latency": {
-      "name": "live_stream_latency",
-      "schema": "public",
-      "values": ["standard", "low"]
     },
     "public.live_stream_mode": {
       "name": "live_stream_mode",

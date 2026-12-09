@@ -6824,7 +6824,6 @@
                     "createdAt",
                     "live",
                     "liveStatus",
-                    "liveLatency",
                     "dvrWindowSeconds",
                     "lastSessionEndedAt",
                     "recordingPlaybackId",
@@ -6973,17 +6972,6 @@
                         "active",
                         "disconnected",
                         "disabled"
-                      ]
-                    },
-                    "liveLatency": {
-                      "nullable": true,
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "enum": [
-                        "standard",
-                        "low"
                       ]
                     },
                     "dvrWindowSeconds": {
@@ -7817,183 +7805,6 @@
         "operationId": "getApiV1PlaybackByPlaybackIdSegmentsByAccessByVersionByFile"
       }
     },
-    "/api/v1/playback/{playbackId}/ll/{rendition}/{file}": {
-      "get": {
-        "tags": [
-          "Playback"
-        ],
-        "summary": "Get a low-latency media playlist",
-        "description": "A media playlist of a live stream with `latency: low` (Low-Latency HLS, packaged by MediaMTX). Supports blocking reloads (`_HLS_msn`, `_HLS_part`: the answer waits until that part exists) and delta updates (`_HLS_skip`). Init sections, segments, parts and preload hints point at the segment route (or the CDN). 400 when a blocking reload asks for a part too far ahead; 503 (with `Retry-After`) while the stream's packager is briefly unavailable.",
-        "security": [],
-        "parameters": [
-          {
-            "name": "playbackId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "pattern": "^pb_[A-Za-z0-9]+$",
-              "type": "string"
-            }
-          },
-          {
-            "name": "rendition",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "description": "A rendition of the session, e.g. `720p`, or `source` in passthrough mode",
-              "type": "string"
-            }
-          },
-          {
-            "name": "file",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "description": "A media playlist of the rendition, e.g. `video1_stream.m3u8`",
-              "type": "string"
-            }
-          },
-          {
-            "name": "token",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "_HLS_msn",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "description": "Answer once this media sequence number exists",
-              "type": "string"
-            }
-          },
-          {
-            "name": "_HLS_part",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "description": "…and this part of it (with `_HLS_msn`)",
-              "type": "string"
-            }
-          },
-          {
-            "name": "_HLS_skip",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "description": "`YES` or `v2`: a delta update that skips old segments",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Response for status 200",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Response for status 400",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Response for status 401",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Response for status 403",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Response for status 404",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Response for status 503",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "operationId": "getApiV1PlaybackByPlaybackIdLlByRenditionByFile"
-      }
-    },
     "/api/v1/playback/{playbackId}/{rendition}": {
       "get": {
         "tags": [
@@ -8479,7 +8290,6 @@
                           "visibility",
                           "status",
                           "mode",
-                          "latency",
                           "playbackId",
                           "playbackPolicy",
                           "reconnectWindowSeconds",
@@ -8529,13 +8339,6 @@
                               "passthrough"
                             ]
                           },
-                          "latency": {
-                            "type": "string",
-                            "enum": [
-                              "standard",
-                              "low"
-                            ]
-                          },
                           "playbackId": {
                             "type": "string"
                           },
@@ -8580,11 +8383,16 @@
                             "description": "Where encoders connect. The stream key is passed as the connection's password.",
                             "type": "object",
                             "required": [
+                              "serverId",
                               "rtmpUrl",
                               "rtmpsUrl",
                               "srtUrl"
                             ],
                             "properties": {
+                              "serverId": {
+                                "description": "The ingest server the stream publishes to. Chosen when the stream is created and kept; one install may run several.",
+                                "type": "string"
+                              },
                               "rtmpUrl": {
                                 "description": "RTMP server: OBS's \"Server\" field.",
                                 "type": "string"
@@ -8684,13 +8492,6 @@
                       "passthrough"
                     ]
                   },
-                  "latency": {
-                    "type": "string",
-                    "enum": [
-                      "standard",
-                      "low"
-                    ]
-                  },
                   "reconnectWindowSeconds": {
                     "minimum": 0,
                     "maximum": 1800,
@@ -8783,13 +8584,6 @@
                     "enum": [
                       "standard",
                       "passthrough"
-                    ]
-                  },
-                  "latency": {
-                    "type": "string",
-                    "enum": [
-                      "standard",
-                      "low"
                     ]
                   },
                   "reconnectWindowSeconds": {
@@ -8886,13 +8680,6 @@
                       "passthrough"
                     ]
                   },
-                  "latency": {
-                    "type": "string",
-                    "enum": [
-                      "standard",
-                      "low"
-                    ]
-                  },
                   "reconnectWindowSeconds": {
                     "minimum": 0,
                     "maximum": 1800,
@@ -8968,7 +8755,6 @@
                     "visibility",
                     "status",
                     "mode",
-                    "latency",
                     "playbackId",
                     "playbackPolicy",
                     "reconnectWindowSeconds",
@@ -9020,13 +8806,6 @@
                         "passthrough"
                       ]
                     },
-                    "latency": {
-                      "type": "string",
-                      "enum": [
-                        "standard",
-                        "low"
-                      ]
-                    },
                     "playbackId": {
                       "type": "string"
                     },
@@ -9071,11 +8850,16 @@
                       "description": "Where encoders connect. The stream key is passed as the connection's password.",
                       "type": "object",
                       "required": [
+                        "serverId",
                         "rtmpUrl",
                         "rtmpsUrl",
                         "srtUrl"
                       ],
                       "properties": {
+                        "serverId": {
+                          "description": "The ingest server the stream publishes to. Chosen when the stream is created and kept; one install may run several.",
+                          "type": "string"
+                        },
                         "rtmpUrl": {
                           "description": "RTMP server: OBS's \"Server\" field.",
                           "type": "string"
@@ -10185,7 +9969,6 @@
                     "visibility",
                     "status",
                     "mode",
-                    "latency",
                     "playbackId",
                     "playbackPolicy",
                     "reconnectWindowSeconds",
@@ -10235,13 +10018,6 @@
                         "passthrough"
                       ]
                     },
-                    "latency": {
-                      "type": "string",
-                      "enum": [
-                        "standard",
-                        "low"
-                      ]
-                    },
                     "playbackId": {
                       "type": "string"
                     },
@@ -10286,11 +10062,16 @@
                       "description": "Where encoders connect. The stream key is passed as the connection's password.",
                       "type": "object",
                       "required": [
+                        "serverId",
                         "rtmpUrl",
                         "rtmpsUrl",
                         "srtUrl"
                       ],
                       "properties": {
+                        "serverId": {
+                          "description": "The ingest server the stream publishes to. Chosen when the stream is created and kept; one install may run several.",
+                          "type": "string"
+                        },
                         "rtmpUrl": {
                           "description": "RTMP server: OBS's \"Server\" field.",
                           "type": "string"
@@ -10340,7 +10121,7 @@
           "Live Streams"
         ],
         "summary": "Update a live stream",
-        "description": "Change the name, folder, visibility, mode, latency, reconnect window, DVR window, recording, `externalId` or `passthrough`. Mode, latency, DVR and recording changes apply from the next session. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`. Sends `live_stream.updated`.",
+        "description": "Change the name, folder, visibility, mode, reconnect window, DVR window, recording, `externalId` or `passthrough`. Mode, DVR and recording changes apply from the next session. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`. Sends `live_stream.updated`.",
         "security": [
           {
             "apiKey": []
@@ -10393,13 +10174,6 @@
                     "enum": [
                       "standard",
                       "passthrough"
-                    ]
-                  },
-                  "latency": {
-                    "type": "string",
-                    "enum": [
-                      "standard",
-                      "low"
                     ]
                   },
                   "reconnectWindowSeconds": {
@@ -10493,13 +10267,6 @@
                       "passthrough"
                     ]
                   },
-                  "latency": {
-                    "type": "string",
-                    "enum": [
-                      "standard",
-                      "low"
-                    ]
-                  },
                   "reconnectWindowSeconds": {
                     "minimum": 0,
                     "maximum": 1800,
@@ -10591,13 +10358,6 @@
                       "passthrough"
                     ]
                   },
-                  "latency": {
-                    "type": "string",
-                    "enum": [
-                      "standard",
-                      "low"
-                    ]
-                  },
                   "reconnectWindowSeconds": {
                     "minimum": 0,
                     "maximum": 1800,
@@ -10673,7 +10433,6 @@
                     "visibility",
                     "status",
                     "mode",
-                    "latency",
                     "playbackId",
                     "playbackPolicy",
                     "reconnectWindowSeconds",
@@ -10723,13 +10482,6 @@
                         "passthrough"
                       ]
                     },
-                    "latency": {
-                      "type": "string",
-                      "enum": [
-                        "standard",
-                        "low"
-                      ]
-                    },
                     "playbackId": {
                       "type": "string"
                     },
@@ -10774,11 +10526,16 @@
                       "description": "Where encoders connect. The stream key is passed as the connection's password.",
                       "type": "object",
                       "required": [
+                        "serverId",
                         "rtmpUrl",
                         "rtmpsUrl",
                         "srtUrl"
                       ],
                       "properties": {
+                        "serverId": {
+                          "description": "The ingest server the stream publishes to. Chosen when the stream is created and kept; one install may run several.",
+                          "type": "string"
+                        },
                         "rtmpUrl": {
                           "description": "RTMP server: OBS's \"Server\" field.",
                           "type": "string"
@@ -11301,7 +11058,6 @@
                     "visibility",
                     "status",
                     "mode",
-                    "latency",
                     "playbackId",
                     "playbackPolicy",
                     "reconnectWindowSeconds",
@@ -11353,13 +11109,6 @@
                         "passthrough"
                       ]
                     },
-                    "latency": {
-                      "type": "string",
-                      "enum": [
-                        "standard",
-                        "low"
-                      ]
-                    },
                     "playbackId": {
                       "type": "string"
                     },
@@ -11404,11 +11153,16 @@
                       "description": "Where encoders connect. The stream key is passed as the connection's password.",
                       "type": "object",
                       "required": [
+                        "serverId",
                         "rtmpUrl",
                         "rtmpsUrl",
                         "srtUrl"
                       ],
                       "properties": {
+                        "serverId": {
+                          "description": "The ingest server the stream publishes to. Chosen when the stream is created and kept; one install may run several.",
+                          "type": "string"
+                        },
                         "rtmpUrl": {
                           "description": "RTMP server: OBS's \"Server\" field.",
                           "type": "string"
@@ -11548,7 +11302,6 @@
                     "visibility",
                     "status",
                     "mode",
-                    "latency",
                     "playbackId",
                     "playbackPolicy",
                     "reconnectWindowSeconds",
@@ -11598,13 +11351,6 @@
                         "passthrough"
                       ]
                     },
-                    "latency": {
-                      "type": "string",
-                      "enum": [
-                        "standard",
-                        "low"
-                      ]
-                    },
                     "playbackId": {
                       "type": "string"
                     },
@@ -11649,11 +11395,16 @@
                       "description": "Where encoders connect. The stream key is passed as the connection's password.",
                       "type": "object",
                       "required": [
+                        "serverId",
                         "rtmpUrl",
                         "rtmpsUrl",
                         "srtUrl"
                       ],
                       "properties": {
+                        "serverId": {
+                          "description": "The ingest server the stream publishes to. Chosen when the stream is created and kept; one install may run several.",
+                          "type": "string"
+                        },
                         "rtmpUrl": {
                           "description": "RTMP server: OBS's \"Server\" field.",
                           "type": "string"
@@ -11775,7 +11526,6 @@
                     "visibility",
                     "status",
                     "mode",
-                    "latency",
                     "playbackId",
                     "playbackPolicy",
                     "reconnectWindowSeconds",
@@ -11825,13 +11575,6 @@
                         "passthrough"
                       ]
                     },
-                    "latency": {
-                      "type": "string",
-                      "enum": [
-                        "standard",
-                        "low"
-                      ]
-                    },
                     "playbackId": {
                       "type": "string"
                     },
@@ -11876,11 +11619,16 @@
                       "description": "Where encoders connect. The stream key is passed as the connection's password.",
                       "type": "object",
                       "required": [
+                        "serverId",
                         "rtmpUrl",
                         "rtmpsUrl",
                         "srtUrl"
                       ],
                       "properties": {
+                        "serverId": {
+                          "description": "The ingest server the stream publishes to. Chosen when the stream is created and kept; one install may run several.",
+                          "type": "string"
+                        },
                         "rtmpUrl": {
                           "description": "RTMP server: OBS's \"Server\" field.",
                           "type": "string"
@@ -12002,7 +11750,6 @@
                     "visibility",
                     "status",
                     "mode",
-                    "latency",
                     "playbackId",
                     "playbackPolicy",
                     "reconnectWindowSeconds",
@@ -12052,13 +11799,6 @@
                         "passthrough"
                       ]
                     },
-                    "latency": {
-                      "type": "string",
-                      "enum": [
-                        "standard",
-                        "low"
-                      ]
-                    },
                     "playbackId": {
                       "type": "string"
                     },
@@ -12103,11 +11843,16 @@
                       "description": "Where encoders connect. The stream key is passed as the connection's password.",
                       "type": "object",
                       "required": [
+                        "serverId",
                         "rtmpUrl",
                         "rtmpsUrl",
                         "srtUrl"
                       ],
                       "properties": {
+                        "serverId": {
+                          "description": "The ingest server the stream publishes to. Chosen when the stream is created and kept; one install may run several.",
+                          "type": "string"
+                        },
                         "rtmpUrl": {
                           "description": "RTMP server: OBS's \"Server\" field.",
                           "type": "string"
@@ -12278,7 +12023,6 @@
                           "startedAt",
                           "endedAt",
                           "endReason",
-                          "latency",
                           "recordingVideoId"
                         ],
                         "properties": {
@@ -12309,13 +12053,6 @@
                               "disabled",
                               "deleted",
                               "error"
-                            ]
-                          },
-                          "latency": {
-                            "type": "string",
-                            "enum": [
-                              "standard",
-                              "low"
                             ]
                           },
                           "recordingVideoId": {

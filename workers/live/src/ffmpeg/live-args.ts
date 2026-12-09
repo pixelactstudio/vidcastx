@@ -1,4 +1,5 @@
 import path from "node:path";
+import type { LiveJobIngest } from "@vidcastx/queue/types";
 import type { StreamVariant } from "@vidcastx/worker-kit/ffmpeg/variants";
 
 import { varStreamMap, variantEncodeArgs } from "@vidcastx/worker-kit/ffmpeg/encode-args";
@@ -231,6 +232,28 @@ export function liveRenditionUrl(input: {
   const secret = encodeURIComponent(input.readSecret);
   const path = `live/${encodeURIComponent(input.streamId)}/${encodeURIComponent(input.rendition)}`;
   return `rtsp://live-worker:${secret}@${input.host}:${String(input.port)}/${path}`;
+}
+
+/**
+ * The MediaMTX a session's stream is on: the ingest server its job names
+ * (several servers), or the worker's own `MEDIAMTX_HOST` (one server, or a job
+ * queued before the install had placement).
+ */
+export function ingestHostOf(
+  ingest: LiveJobIngest | undefined,
+  fallback: { host: string; port: number },
+): { host: string; port: number } {
+  if (ingest?.host === undefined) return fallback;
+  return { host: ingest.host, port: ingest.rtspPort ?? fallback.port };
+}
+
+/**
+ * The Low-Latency HLS server of the MediaMTX a session's stream is on, by the same rule as
+ * `ingestHostOf`: the job's ingest server (its `hlsPort`), or the worker's own `MEDIAMTX_HOST`.
+ */
+export function ingestHlsUrlOf(ingest: LiveJobIngest | undefined, fallback: { host: string; port: number }): string {
+  const { host, port } = ingest?.host === undefined ? fallback : { host: ingest.host, port: ingest.hlsPort ?? fallback.port };
+  return `http://${host}:${String(port)}`;
 }
 
 /** The stream's address on MediaMTX, with the worker's read credentials. */

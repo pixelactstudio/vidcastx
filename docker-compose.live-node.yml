@@ -1,0 +1,119 @@
+# One more live node for a VidcastX install: an ingest server (MediaMTX) and a live worker on a
+# machine of its own. The main machine runs docker-compose.prod.yml with the `live` profile; every
+# extra machine runs this file:
+#
+#   cp live-node.env.example live-node.env   # then fill it in (see the comments in it)
+#   docker compose -f docker-compose.live-node.yml --env-file live-node.env up -d
+#
+# Add the node to LIVE_INGEST_SERVERS in the main machine's prod.env (same ID as LIVE_INGEST_SERVER_ID
+# here, internalHost = LIVE_NODE_PRIVATE_IP) and restart the API. New streams are then placed on it.
+#
+# Network (see the docs page "Live on several servers"):
+# - public: RTMP 1935/tcp, SRT 8890/udp (and RTMPS 1936/tcp with a certificate), for encoders
+# - private network only, bound to LIVE_NODE_PRIVATE_IP: MediaMTX's control API 9997 and RTSP 8554
+#   (the API and the live workers), the live worker's 4200 (the API proxies playback from it)
+# - this node calls out to the API (VIDCASTX_API_URL), to Redis (the queue and the stream registry) and to
+#   the bucket (S3_ENDPOINT: recordings are uploaded from here)
+#
+# MediaMTX records to the live_recordings volume, which the live worker here shares: this node's
+# recordings are saved by this node's worker (it consumes only LIVE_INGEST_SERVER_ID's recordings).
+
+name: vidcastx-live-node
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  mediamtx:
+    <<: *restart
+    # The live worker's user (node, 1000): it deletes the recordings once they are uploaded.
+    user: "1000:1000"
+    image: bluenviron/mediamtx:1.21.4-ffmpeg@sha256:1fa0abbefb6f181bf0da075c65a75505ee43bb9996e4a4b5fd30a4ab7dea01e6
+    environment:
+      VIDCASTX_API_URL: ${VIDCASTX_API_URL:?set VIDCASTX_API_URL}
+      VIDCASTX_INGEST_SERVER: ${LIVE_INGEST_SERVER_ID:?set LIVE_INGEST_SERVER_ID}
+      MTX_AUTHHTTPADDRESS: ${VIDCASTX_API_URL}/api/internal/live/auth?server=${LIVE_INGEST_SERVER_ID}
+      MTX_RTMPENCRYPTION: ${LIVE_RTMP_ENCRYPTION:-no}
+      MTX_RTMPSERVERKEY: /certs/server.key
+      MTX_RTMPSERVERCERT: /certs/server.crt
+      # Low-Latency HLS (L9): the API and the live workers read it as its CDN.
+      MTX_HLSCDNSECRET: ${LIVE_READ_SECRET:?set LIVE_READ_SECRET}
+    volumes:
+      - ./mediamtx.yml:/mediamtx.yml:ro
+      - ${LIVE_CERTS_DIRECTORY:-./mediamtx-certs}:/certs:ro
+      - live_recordings:/recordings
+    ports:
+      - "${LIVE_RTMP_PORT:-1935}:1935"
+      - "${LIVE_RTMPS_PORT:-1936}:1936"
+      - "${LIVE_SRT_PORT:-8890}:8890/udp"
+      - "${LIVE_NODE_PRIVATE_IP:?set LIVE_NODE_PRIVATE_IP}:8554:8554"
+      - "${LIVE_NODE_PRIVATE_IP}:9997:9997"
+      - "${LIVE_NODE_PRIVATE_IP}:8888:8888"
+    depends_on:
+      # Started first, the live worker creates live_recordings owned by its user (see its Dockerfile).
+      live-worker:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9997/v3/paths/list"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 5s
+
+  live-worker:
+    <<: *restart
+    # The same release as the main machine (VIDCASTX_TAG). VIDCASTX_TAG=local and --build build it here.
+    image: ${VIDCASTX_REGISTRY:-ghcr.io/pixelactstudio}/vidcastx-live-worker:${VIDCASTX_TAG:-latest}
+    pull_policy: missing
+    build:
+      context: .
+      dockerfile: workers/live/Dockerfile
+    environment:
+      NODE_ENV: production
+      REDIS_HOST: ${REDIS_HOST:?set REDIS_HOST}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
+      API_URL: ${VIDCASTX_API_URL}
+      LIVE_WORKER_ID: worker-live
+      LIVE_WORKER_SECRET: ${TRANSCODER_SECRET:?set TRANSCODER_SECRET}
+      LIVE_READ_SECRET: ${LIVE_READ_SECRET:?set LIVE_READ_SECRET}
+      # Jobs name the ingest server to read from; this one serves jobs that name none.
+      MEDIAMTX_HOST: mediamtx
+      LIVE_MAX_STREAMS_PER_WORKER: ${LIVE_MAX_STREAMS_PER_WORKER:-4}
+      HW_ENCODER: ${HW_ENCODER:-libx264}
+      LIVE_HTTP_PORT: "4200"
+      # Registered in Redis as the owner of the streams it runs: the API must reach it there.
+      LIVE_INTERNAL_URL: http://${LIVE_NODE_PRIVATE_IP}:4200
+      SHUTDOWN_GRACE_SECONDS: ${LIVE_SHUTDOWN_GRACE_SECONDS:-10}
+      # Recordings: this node's MediaMTX segments, joined and uploaded to the bucket like an upload.
+      LIVE_INGEST_SERVER_ID: ${LIVE_INGEST_SERVER_ID}
+      LIVE_RECORDINGS_DIR: /var/lib/vidcastx-recordings
+      LIVE_RECORDING_MIN_FREE_MB: ${LIVE_RECORDING_MIN_FREE_MB:-2048}
+      S3_ENDPOINT: ${S3_ENDPOINT:?set S3_ENDPOINT}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY}
+      S3_BUCKET_NAME: ${S3_BUCKET_NAME:-vidcastx}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
+    ports:
+      - "${LIVE_NODE_PRIVATE_IP}:4200:4200"
+    # The HLS windows, and this node's recordings until they are uploaded (size it for your longest streams).
+    volumes:
+      - live_hls:/var/lib/vidcastx-live
+      - live_recordings:/var/lib/vidcastx-recordings
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4200/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 5s
+
+volumes:
+  live_hls:
+  live_recordings:

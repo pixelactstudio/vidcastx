@@ -96,6 +96,7 @@ describe("Live stream page", () => {
         rtmpUrl: "rtmp://live.example.test:1935/live",
         rtmpsUrl: "rtmps://live.example.test:1936/live",
         srtUrl: "srt://live.example.test:8890",
+        serverId: "default",
       },
     });
     await renderInApp(<LiveStreamPage liveStreamId={ID} />);

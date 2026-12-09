@@ -4,6 +4,8 @@ import {
   buildLowLatencyLiveArgs,
   buildPassthroughLiveArgs,
   buildStandardLiveArgs,
+  ingestHlsUrlOf,
+  ingestHostOf,
   liveInputUrl,
   liveRenditionUrl,
   lowLatencyMaster,
@@ -226,6 +228,26 @@ describe("liveInputUrl", () => {
   });
 });
 
+describe("ingestHostOf", () => {
+  const OWN = { host: "mediamtx", port: 8554 };
+
+  it("reads from the ingest server the job names", () => {
+    expect(ingestHostOf({ serverId: "eu-2", host: "10.0.0.12", rtspPort: 18_554 }, OWN)).toEqual({
+      host: "10.0.0.12",
+      port: 18_554,
+    });
+  });
+
+  it("keeps the worker's RTSP port when the job names only a host", () => {
+    expect(ingestHostOf({ serverId: "eu-2", host: "mediamtx-b" }, OWN)).toEqual({ host: "mediamtx-b", port: 8554 });
+  });
+
+  it("falls back to the worker's own MediaMTX for a single-server install and for older jobs", () => {
+    expect(ingestHostOf({ serverId: "default" }, OWN)).toEqual(OWN);
+    expect(ingestHostOf(undefined, OWN)).toEqual(OWN);
+  });
+});
+
 describe("redactSecret", () => {
   it("hides every occurrence of the secret", () => {
     expect(redactSecret("rtsp://live-worker:s3cret@h/live/x: s3cret refused", "s3cret")).toBe(
@@ -310,5 +332,21 @@ describe("liveRenditionUrl", () => {
     expect(
       liveRenditionUrl({ host: "mediamtx", port: 8554, readSecret: "a/b", streamId: "ls_1", rendition: "720p" }),
     ).toBe("rtsp://live-worker:a%2Fb@mediamtx:8554/live/ls_1/720p");
+  });
+});
+
+describe("ingestHlsUrlOf", () => {
+  const OWN = { host: "mediamtx", port: 8888 };
+
+  it("reads Low-Latency HLS from the ingest server the job names, at its HLS port", () => {
+    expect(ingestHlsUrlOf({ serverId: "eu-2", host: "10.0.0.12", rtspPort: 18_554, hlsPort: 18_888 }, OWN)).toBe(
+      "http://10.0.0.12:18888",
+    );
+    expect(ingestHlsUrlOf({ serverId: "eu-2", host: "mediamtx-b" }, OWN)).toBe("http://mediamtx-b:8888");
+  });
+
+  it("uses the worker's own MediaMTX for a job without a host", () => {
+    expect(ingestHlsUrlOf({ serverId: "default" }, OWN)).toBe("http://mediamtx:8888");
+    expect(ingestHlsUrlOf(undefined, OWN)).toBe("http://mediamtx:8888");
   });
 });

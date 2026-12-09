@@ -356,7 +356,7 @@ describe("simulcast during a live session", () => {
       files: new LiveFiles(),
       outputRoot,
       baseUrl: "http://127.0.0.1:1",
-      inputUrl,
+      inputUrl: ({ streamId }) => inputUrl(streamId),
       readSecret: READ_SECRET,
       encoder: "libx264",
       lingerMs: 0,

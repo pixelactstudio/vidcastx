@@ -8,6 +8,7 @@ import { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream
 import type { LiveStreamEventType } from "./events";
 import { invalidatePlayable } from "../modules/v1/playback/cache";
 import { emitLiveSessionEnded, emitLiveStreamEvent } from "./events";
+import { ingestServerOf } from "./placement";
 import { attachRecordingVideo, queueRecordingBestEffort } from "./recording";
 import { signalLiveEndedBestEffort } from "./signals";
 import { SimulcastService } from "./simulcast";
@@ -75,6 +76,7 @@ async function applyMove(
         status: liveStreams.status,
         orgId: liveStreams.orgId,
         playbackId: liveStreams.playbackId,
+        ingestServerId: liveStreams.ingestServerId,
         name: liveStreams.name,
         folderId: liveStreams.folderId,
         visibility: liveStreams.visibility,
@@ -99,6 +101,7 @@ async function applyMove(
       current.status === "disconnected" && to === "connected" ? await resumeOpenSession(tx, liveStreamId) : null;
     if (effect === "open") {
       // Recording and latency apply from the session that opens next: each session keeps its own.
+      // So does the ingest server: MediaMTX there records the session, next to the worker that saves it.
       const [opened] = await tx
         .insert(liveSessions)
         .values({
@@ -106,6 +109,7 @@ async function applyMove(
           orgId: current.orgId,
           recordingEnabled: current.recordingEnabled,
           latency: current.latency,
+          ingestServerId: ingestServerOf(current).id,
         })
         .returning();
       openedSession = opened ?? null;
