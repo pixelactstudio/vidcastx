@@ -157,6 +157,38 @@ export const LiveSessionListResponse = t.Object({
   sessions: t.Array(LiveSessionResponse),
 });
 
+const LiveStreamStatus = t.Union([
+  t.Literal("idle"),
+  t.Literal("connected"),
+  t.Literal("active"),
+  t.Literal("disconnected"),
+  t.Literal("disabled"),
+]);
+
+export const LiveStreamHealthResponse = t.Object({
+  status: LiveStreamStatus,
+  health: t.Nullable(
+    t.Object(
+      {
+        measuredAt: t.String({ format: "date-time", description: "When the sample was taken." }),
+        sampleSeconds: t.Number({ description: "Seconds of the stream the sample read." }),
+        width: t.Nullable(t.Integer()),
+        height: t.Nullable(t.Integer()),
+        frameRate: t.Nullable(t.Number({ description: "Frames per second." })),
+        videoBitrateKbps: t.Nullable(t.Number({ description: "The video's bitrate in kbit/s." })),
+        keyframeIntervalSeconds: t.Nullable(
+          t.Number({ description: "Average seconds between keyframes; null with fewer than two in the sample." }),
+        ),
+      },
+      { description: "What the encoder sends, measured from a few seconds of its video." },
+    ),
+    {
+      description:
+        "Null while the stream is not live, and for the first seconds of a session while the first sample is taken.",
+    },
+  ),
+});
+
 export const LiveStreamIdParam = t.Object({
   id: t.String({ pattern: "^ls_" }),
 });

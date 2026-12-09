@@ -11,3 +11,6 @@ dc480ce3b650eefa90bd702865d0eede77c915b7:apps/api/test/bunny-token.test.ts:gener
 0bc447b35e085e629b49497a4d77f4762e76754d:apps/api/test/live/stream-key.test.ts:generic-api-key:11
 # A made-up stream key in the going-live guide's example response; a placeholder since.
 e117293153f0d813dce7e8f982959647936df4c7:apps/docs/content/docs/concepts/going-live.mdx:generic-api-key:11
+# Made-up stream keys in the dashboard's test fixtures (no stream has them); built at runtime since.
+cf872d1d582649bcf331daa3f58d2c9e163e420f:apps/app/src/test/fixtures.ts:generic-api-key:62
+cf872d1d582649bcf331daa3f58d2c9e163e420f:apps/app/src/features/live-streams/components/live-stream-page.integration.test.tsx:generic-api-key:21

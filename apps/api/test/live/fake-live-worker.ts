@@ -6,12 +6,13 @@ import { redis } from "@vidcastx/redis";
 
 /**
  * A stand-in for the live worker's internal file server (`workers/live`):
- * `GET /live/<stream id>/<file>` answers what the test put there, anything
- * else 404, and every request is recorded.
+ * `GET /live/<stream id>/<file>` (and the health at `/stats/<stream id>`)
+ * answers what the test put there, anything else 404, and every request is
+ * recorded.
  */
 export class FakeLiveWorker {
   readonly requests: string[] = [];
-  private readonly files = new Map<string, { body: Buffer; contentType: string }>();
+  private readonly files = new Map<string, { body: Buffer; contentType: string; status?: number }>();
   private server: Server | null = null;
   private port = 0;
 
@@ -28,7 +29,7 @@ export class FakeLiveWorker {
         res.writeHead(404).end();
         return;
       }
-      res.writeHead(200, { "content-type": file.contentType, "content-length": file.body.length });
+      res.writeHead(file.status ?? 200, { "content-type": file.contentType, "content-length": file.body.length });
       res.end(req.method === "HEAD" ? undefined : file.body);
     });
     await new Promise<void>((resolve) => {
@@ -68,6 +69,15 @@ export class FakeLiveWorker {
   /** Serve a live captions WebVTT segment of `streamId`. */
   vtt(streamId: string, file: string, text: string): void {
     this.files.set(`/live/${streamId}/${file}`, { body: Buffer.from(text), contentType: "text/vtt; charset=utf-8" });
+  }
+
+  /** Answer `GET /stats/<stream id>` with `body` as JSON (the worker's health sample). */
+  health(streamId: string, body: unknown, status = 200): void {
+    this.files.set(`/stats/${streamId}`, {
+      body: Buffer.from(JSON.stringify(body)),
+      contentType: "application/json",
+      status,
+    });
   }
 
   /** The requests made for `file` of `streamId`. */
