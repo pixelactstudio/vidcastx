@@ -10395,7 +10395,7 @@
           "Live Streams"
         ],
         "summary": "Delete a live stream",
-        "description": "Deletes the stream and its session history; recordings stay in the library as videos. A live session is ended first (`live_session.ended`, reason `deleted`). Sends `live_stream.deleted`. Needs an owner or admin role (API keys qualify).",
+        "description": "Deletes the stream and its session history; saved recordings stay in the library as videos. A live session is ended first (`live_session.ended`, reason `deleted`) and its recording is discarded, as are recordings not saved yet (their draft videos are deleted, with `video.deleted`). Sends `live_stream.deleted`. Needs an owner or admin role (API keys qualify).",
         "security": [
           {
             "apiKey": []

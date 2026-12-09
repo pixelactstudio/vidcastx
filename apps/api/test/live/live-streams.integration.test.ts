@@ -611,15 +611,19 @@ describe("webhooks", () => {
     await liveApi({ id: other.id }).delete(undefined, { headers: session.headers });
 
     const events = await eventsSentTo(endpoint);
+    // The completed session's recording becomes a video; a deleted stream's last session gets none.
     expect(events.map((e) => e.type)).toEqual([
+      "video.created",
       "live_session.ended",
       "live_stream.idle",
       "live_session.ended",
       "live_stream.deleted",
     ]);
-    expect(events[0]?.payload).toMatchObject({
+    expect(events[1]?.payload).toMatchObject({
       data: { liveStreamId: stream.id, endReason: "completed", liveStream: { id: stream.id, externalId: "ext-7" } },
     });
-    expect(events[2]?.payload).toMatchObject({ data: { liveStreamId: other.id, endReason: "deleted" } });
+    expect(events[3]?.payload).toMatchObject({
+      data: { liveStreamId: other.id, endReason: "deleted", recordingVideoId: null },
+    });
   });
 });

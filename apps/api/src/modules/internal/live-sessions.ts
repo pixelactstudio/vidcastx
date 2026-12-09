@@ -1,6 +1,7 @@
 import bearer from "@elysiajs/bearer";
 import { Elysia, t } from "elysia";
 
+import { reportRecording } from "../../live/recording";
 import { liveSettings } from "../../live/settings";
 import { SimulcastService } from "../../live/simulcast";
 import { markSessionActive, markSessionErrored } from "../../live/worker-reports";
@@ -45,6 +46,17 @@ const ErroredBody = t.Object({
   reason: t.String({ minLength: 1, maxLength: 1000 }),
 });
 
+/** The recording is in its video's `raw/` key, or the worker gave up on it. */
+const RecordingBody = t.Union([
+  t.Object({ videoId: t.String({ minLength: 1 }), outcome: t.Literal("uploaded") }),
+  t.Object({
+    videoId: t.String({ minLength: 1 }),
+    outcome: t.Literal("failed"),
+    /** Why, for the API's log (never shown to customers). */
+    reason: t.String({ minLength: 1, maxLength: 1000 }),
+  }),
+]);
+
 /**
  * Reports from the live worker (`workers/live`) about a live session:
  *
@@ -52,6 +64,8 @@ const ErroredBody = t.Object({
  * - `POST /internal/live/sessions/:sessionId/errored` — FFmpeg kept failing; the session ends with reason `error`.
  * - `GET /internal/live/sessions/:sessionId/simulcast-targets` — where to forward the session, keys in clear.
  * - `POST /internal/live/sessions/:sessionId/simulcast-targets/:targetId/status` — a target's forwarding status.
+ * - `POST /internal/live/sessions/:sessionId/recording` — the ended session's recording was uploaded (its video
+ *   is queued for transcoding) or could not be saved (its video fails).
  *
  * Only the live worker's M2M token is accepted, and only while live streaming is on.
  */
@@ -130,6 +144,26 @@ export default new Elysia({ prefix: "/internal/live/sessions", name: "internal-l
     {
       params: TargetParams,
       body: TargetStatusBody,
+      response: {
+        200: UpdateStatusResponse,
+        401: ErrorResponse,
+        403: ErrorResponse,
+        404: ErrorResponse,
+        409: ErrorResponse,
+      },
+    },
+  )
+  .post(
+    "/:sessionId/recording",
+    async function reportLiveRecording({ params, body, status }) {
+      const { videoId, ...report } = body;
+      const result = await reportRecording(params.sessionId, videoId, report);
+      if (!result.ok) return status(result.code, { error: result.error });
+      return { success: true };
+    },
+    {
+      params: SessionParams,
+      body: RecordingBody,
       response: {
         200: UpdateStatusResponse,
         401: ErrorResponse,

@@ -7,6 +7,7 @@ import { redis } from "@vidcastx/redis";
 import { env } from "../../env";
 import { reconcileLiveStreams } from "../../live/ingest-sync";
 import { MediaMtxError, mediaMtx } from "../../live/mediamtx";
+import { requeueStalledRecordings } from "../../live/recording";
 import { liveSettings } from "../../live/settings";
 import { UploadService } from "../v1/uploads/service";
 import { purgeExpiredTrash } from "../v1/videos/trash";
@@ -63,6 +64,15 @@ export async function reconcileLiveOnce(): Promise<void> {
   });
 }
 
+/** Queue again live recordings left as drafts after their session ended, guarded by a Redis lock. */
+export async function requeueRecordingsOnce(): Promise<void> {
+  if (!liveSettings.enabled) return;
+  await runExclusive("live-recording-sweeper:lock", 60, async () => {
+    const queued = await requeueStalledRecordings();
+    if (queued > 0) console.warn("[live] Queued %s stalled recording(s) again", String(queued));
+  });
+}
+
 /** Time out direct uploads past their expiry, guarded by a Redis lock. */
 async function timeOutUploadsOnce(): Promise<void> {
   await runExclusive("upload-timeout:lock", 120, async () => {
@@ -109,6 +119,16 @@ export const dispatcherCronPlugin = new Elysia()
       async run() {
         const [, err] = await tryCatch(reconcileLiveOnce());
         if (err) console.error("[CRON ERROR] Failed to reconcile live streams:", err);
+      },
+    }),
+  )
+  .use(
+    cron({
+      name: "live-recording-sweeper",
+      pattern: "50 * * * * *", // every minute
+      async run() {
+        const [, err] = await tryCatch(requeueRecordingsOnce());
+        if (err) console.error("[CRON ERROR] Failed to queue stalled live recordings:", err);
       },
     }),
   )
