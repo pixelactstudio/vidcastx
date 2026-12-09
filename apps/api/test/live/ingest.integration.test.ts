@@ -100,6 +100,11 @@ async function ageStatus(liveStreamId: string, seconds: number): Promise<void> {
 const auth = (body: { action: string; path: string; user?: string; password?: string; ip?: string }) =>
   api.internal.live.auth.post({ protocol: "rtmp", ip: "203.0.113.10", ...body });
 
+/** One reconciliation pass over the install's ingest servers; what it did. */
+async function reconcile(now?: Date) {
+  return (await reconcileLiveStreams(liveSettings.ingestServers, now)).counts;
+}
+
 const event = (path: string, kind: "online" | "offline") => api.internal.live.events.post({ path, event: kind });
 
 describe("POST /internal/live/auth: publish", () => {
@@ -240,7 +245,14 @@ describe("POST /internal/live/events", () => {
     const session = await openSession(stream.id);
     expect(session).toBeDefined();
     const job = await liveQueue.getJob(session?.id ?? "");
-    expect(job?.data).toEqual({ streamId: stream.id, sessionId: session?.id, orgId, mode: "passthrough" });
+    expect(job?.data).toEqual({
+      streamId: stream.id,
+      sessionId: session?.id,
+      orgId,
+      mode: "passthrough",
+      // A single-server install: the worker reads from its own MEDIAMTX_HOST.
+      ingest: { serverId: "default" },
+    });
     expect((await eventsSentTo(endpoint)).map((e) => e.type)).toEqual(["live_stream.connected"]);
   });
 
@@ -381,7 +393,7 @@ describe("reconciliation", () => {
     await moveLiveStream(stream.id, "connected");
     const session = await openSession(stream.id);
 
-    const counts = await reconcileLiveStreams(mediaMtx);
+    const counts = await reconcile();
 
     expect(counts).toEqual({ disconnected: 1 });
     expect(await statusOf(stream.id)).toBe("disconnected");
@@ -394,11 +406,11 @@ describe("reconciliation", () => {
     await moveLiveStream(stream.id, "disconnected");
 
     await ageStatus(stream.id, 10);
-    expect(await reconcileLiveStreams(mediaMtx)).toEqual({ unchanged: 1 });
+    expect(await reconcile()).toEqual({ unchanged: 1 });
     expect(await statusOf(stream.id)).toBe("disconnected");
 
     await ageStatus(stream.id, 31);
-    expect(await reconcileLiveStreams(mediaMtx)).toEqual({ idle: 1 });
+    expect(await reconcile()).toEqual({ idle: 1 });
     expect(await statusOf(stream.id)).toBe("idle");
     expect((await sessionsOf(stream.id))[0]).toMatchObject({ endReason: "disconnected" });
   });
@@ -408,11 +420,11 @@ describe("reconciliation", () => {
     // Online, but the stream is idle: the online hook was lost (or the session was ended through the API).
     mediaMtx.publish(stream.id, new Date(NOW.getTime() - ONLINE_GRACE_MS + 1000));
 
-    expect(await reconcileLiveStreams(mediaMtx, NOW)).toEqual({ unchanged: 1 });
+    expect(await reconcile(NOW)).toEqual({ unchanged: 1 });
     expect(mediaMtx.kicked).toEqual([]);
 
     const later = new Date(NOW.getTime() + 1000);
-    expect(await reconcileLiveStreams(mediaMtx, later)).toEqual({ kicked: 1 });
+    expect(await reconcile(later)).toEqual({ kicked: 1 });
     expect(await statusOf(stream.id)).toBe("idle");
     expect(await sessionsOf(stream.id)).toHaveLength(0);
   });
@@ -423,7 +435,7 @@ describe("reconciliation", () => {
     await moveLiveStream(stream.id, "connected");
     await moveLiveStream(stream.id, "disabled", { endReason: "disabled" });
 
-    expect(await reconcileLiveStreams(mediaMtx, NOW)).toEqual({ kicked: 1 });
+    expect(await reconcile(NOW)).toEqual({ kicked: 1 });
     expect(mediaMtx.paths.size).toBe(0);
   });
 
@@ -433,7 +445,7 @@ describe("reconciliation", () => {
     await event(`live/${stream.id}`, "online");
     await liveQueue.obliterate({ force: true });
 
-    expect(await reconcileLiveStreams(mediaMtx)).toEqual({ unchanged: 1 });
+    expect(await reconcile()).toEqual({ unchanged: 1 });
     expect(await liveQueue.getJob((await openSession(stream.id))?.id ?? "")).toBeDefined();
   });
 

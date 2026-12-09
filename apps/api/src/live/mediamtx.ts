@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { env } from "../env";
+import type { IngestServer } from "./ingest-servers";
 
 /**
  * MediaMTX's control API (v3), reached on the internal network only. The API
@@ -120,14 +120,23 @@ export function createMediaMtxClient(baseUrl: string): MediaMtxClient {
   };
 }
 
-let client: MediaMtxClient = createMediaMtxClient(env.MEDIAMTX_API_URL);
+/** The control API client of each ingest server, by its control API URL. */
+const clients = new Map<string, MediaMtxClient>();
+let factory: (server: IngestServer) => MediaMtxClient = (server) => createMediaMtxClient(server.apiUrl);
 
-/** The MediaMTX client in use. */
-export function mediaMtx(): MediaMtxClient {
+/** The control API of `server`. */
+export function mediaMtxFor(server: IngestServer): MediaMtxClient {
+  const key = `${server.id} ${server.apiUrl}`;
+  let client = clients.get(key);
+  if (!client) {
+    client = factory(server);
+    clients.set(key, client);
+  }
   return client;
 }
 
-/** Replace the client (tests use a fake MediaMTX). */
-export function setMediaMtxClient(next: MediaMtxClient): void {
-  client = next;
+/** Replace the clients (tests use fake MediaMTXs): one for every server, or one per server. */
+export function setMediaMtxClient(next: MediaMtxClient | ((server: IngestServer) => MediaMtxClient)): void {
+  clients.clear();
+  factory = typeof next === "function" ? next : () => next;
 }

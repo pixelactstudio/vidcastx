@@ -30,6 +30,10 @@ export const LiveStreamResponse = t.Composite([
     playbackUrl: t.String(),
     ingest: t.Object(
       {
+        serverId: t.String({
+          description:
+            "The ingest server the stream publishes to. Chosen when the stream is created and kept; one install may run several.",
+        }),
         rtmpUrl: t.String({ description: 'RTMP server: OBS\'s "Server" field.' }),
         rtmpsUrl: t.Nullable(t.String({ description: "RTMPS server; null when the install has no certificate." })),
         srtUrl: t.String({ description: "SRT server." }),

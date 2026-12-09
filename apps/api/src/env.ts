@@ -6,6 +6,8 @@ import { env as databaseEnv } from "@vidcastx/database/env";
 import { env as redisEnv } from "@vidcastx/redis/env";
 import { env as storageEnv } from "@vidcastx/storage/env";
 
+import { IngestServersSchema } from "./live/ingest-servers";
+
 export const env = createEnv({
   extends: [databaseEnv, redisEnv, storageEnv, authEnv()],
 
@@ -50,6 +52,9 @@ export const env = createEnv({
     // Set only when MediaMTX has a certificate (RTMPS on); unset, no RTMPS address is shown.
     LIVE_RTMPS_URL: z.url({ protocol: /^rtmps$/ }).optional(),
     LIVE_SRT_URL: z.url({ protocol: /^srt$/ }).optional(),
+    // More than one ingest server (MediaMTX): a JSON array of {id, internalHost, rtmpUrl, srtUrl, rtmpsUrl?,
+    // rtspPort?, apiPort?, down?}. Unset: one server from MEDIAMTX_API_URL and the LIVE_*_URL addresses above.
+    LIVE_INGEST_SERVERS: IngestServersSchema.optional(),
     // SSRF guard off-switch: allow webhook URLs on loopback/private networks (local dev only).
     WEBHOOKS_ALLOW_PRIVATE_URLS: z.stringbool().default(false),
     // Upload from a URL (`POST /v1/videos` with `input.url`): largest source file, counted while streaming (default 10 GiB).

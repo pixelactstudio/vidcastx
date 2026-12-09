@@ -1,13 +1,18 @@
 import type { LiveStreamStatus } from "@vidcastx/database/schema/live-stream-schema";
+import type { LiveJobIngest } from "@vidcastx/queue/types";
 
 import { and, eq, inArray, isNull, or } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream-schema";
 
+import type { IngestServer } from "./ingest-servers";
 import type { IngestPath, MediaMtxClient } from "./mediamtx";
 import { tryCatch } from "../utils/try-catch";
 import { liveStreamIdFromPath, livePath } from "./ingest";
 import { moveLiveStream } from "./lifecycle";
+import { MediaMtxError, mediaMtxFor } from "./mediamtx";
+import { findIngestServer, ingestServerOf, markIngestServerDown, markIngestServerUp } from "./placement";
+import { liveSettings } from "./settings";
 import { clearLiveEnded, ensureLiveJob, signalLiveEndedBestEffort } from "./signals";
 import { LIVE_STATUSES } from "./transitions";
 
@@ -19,6 +24,10 @@ import { LIVE_STATUSES } from "./transitions";
  * control API (so a forged call can only make the API look) and moves the
  * stream with `moveLiveStream`. A reconciliation cron runs `reconcileLiveStreams`
  * every few seconds to repair what a lost hook call left behind.
+ *
+ * With several ingest servers, each stream belongs to one (`placement.ts`):
+ * its state is read from that server, and a publisher of the stream on any
+ * other server is disconnected.
  *
  * The cron never brings a stream online itself: a publisher it does not expect
  * (a lost `online` hook, or a session ended through the API while the encoder
@@ -36,6 +45,7 @@ const STREAM_COLUMNS = {
   mode: liveStreams.mode,
   reconnectWindowSeconds: liveStreams.reconnectWindowSeconds,
   updatedAt: liveStreams.updatedAt,
+  ingestServerId: liveStreams.ingestServerId,
 };
 
 interface SyncedStream {
@@ -45,6 +55,7 @@ interface SyncedStream {
   mode: "standard" | "passthrough";
   reconnectWindowSeconds: number;
   updatedAt: Date;
+  ingestServerId: string | null;
 }
 
 /** What syncing one stream did. */
@@ -58,16 +69,28 @@ async function openSessionId(liveStreamId: string): Promise<string | null> {
   return session?.id ?? null;
 }
 
-async function queueSession(stream: SyncedStream, sessionId: string): Promise<void> {
-  await ensureLiveJob({ streamId: stream.id, sessionId, orgId: stream.orgId, mode: stream.mode });
+/** What the live worker needs to pull the stream from its ingest server. */
+function ingestOfJob(server: IngestServer): LiveJobIngest {
+  // The implicit default server leaves the host to the worker's own MEDIAMTX_HOST.
+  return server.rtsp === null ? { serverId: server.id } : { serverId: server.id, host: server.rtsp.host, rtspPort: server.rtsp.port };
+}
+
+async function queueSession(stream: SyncedStream, server: IngestServer, sessionId: string): Promise<void> {
+  await ensureLiveJob({
+    streamId: stream.id,
+    sessionId,
+    orgId: stream.orgId,
+    mode: stream.mode,
+    ingest: ingestOfJob(server),
+  });
 }
 
 /** The encoder publishes: the stream goes `connected` (opening or resuming its session) and the session is queued. */
-async function goOnline(stream: SyncedStream): Promise<SyncOutcome> {
+async function goOnline(stream: SyncedStream, server: IngestServer): Promise<SyncOutcome> {
   if (stream.status === "connected" || stream.status === "active") {
     // A repeated event: only make sure the worker has the session.
     const sessionId = await openSessionId(stream.id);
-    if (sessionId !== null) await queueSession(stream, sessionId);
+    if (sessionId !== null) await queueSession(stream, server, sessionId);
     return "unchanged";
   }
   const result = await moveLiveStream(stream.id, "connected");
@@ -76,7 +99,7 @@ async function goOnline(stream: SyncedStream): Promise<SyncOutcome> {
   if (sessionId === null) return "connected";
   // A reconnect within the window resumes the session: it is not ended any more.
   await clearLiveEnded(sessionId);
-  await queueSession(stream, sessionId);
+  await queueSession(stream, server, sessionId);
   return "connected";
 }
 
@@ -123,57 +146,107 @@ async function loadStream(liveStreamId: string): Promise<SyncedStream | null> {
   return stream ?? null;
 }
 
+/** Disconnect the stream's publisher from `server` if it publishes there. */
+async function kickFrom(server: IngestServer, liveStreamId: string): Promise<SyncOutcome> {
+  const client = mediaMtxFor(server);
+  const path = await client.getPath(livePath(liveStreamId));
+  return path?.online === true ? kick(client, path) : "unchanged";
+}
+
 /**
- * Bring one stream in line with its MediaMTX path (a hook call). Throws a
- * `MediaMtxError` when MediaMTX cannot be asked.
+ * Bring one stream in line with its MediaMTX path (a hook call). The stream's
+ * own ingest server is the one asked; `reportingServerId` is the server whose
+ * hook called, when it says. A hook from another server can only get a
+ * publisher there disconnected (ingest refuses such a publish anyway).
+ * Throws a `MediaMtxError` when MediaMTX cannot be asked.
  */
 export async function syncLiveStream(
   liveStreamId: string,
-  client: MediaMtxClient,
+  reportingServerId?: string,
   now: Date = new Date(),
 ): Promise<SyncOutcome> {
-  const path = await client.getPath(livePath(liveStreamId));
   const stream = await loadStream(liveStreamId);
+  const reporting = reportingServerId === undefined ? null : findIngestServer(reportingServerId);
+  const server = stream ? ingestServerOf(stream) : (reporting ?? ingestServerOf({ ingestServerId: null }));
+  if (reporting && reporting.id !== server.id) return kickFrom(reporting, liveStreamId);
+
+  const client = mediaMtxFor(server);
+  const path = await client.getPath(livePath(liveStreamId));
   const online = path?.online === true;
   // A deleted or disabled stream has no business publishing (its key check would refuse it now).
   if (path && online && (!stream || stream.status === "disabled")) return kick(client, path);
   if (!stream) return "unchanged";
-  return online ? goOnline(stream) : goOffline(stream, now);
+  return online ? goOnline(stream, server) : goOffline(stream, now);
 }
 
 function onlineLongEnough(path: IngestPath, now: Date): boolean {
   return path.onlineSince === null || now.getTime() - path.onlineSince.getTime() >= ONLINE_GRACE_MS;
 }
 
+/** A path online on one ingest server. */
+interface OnlinePath {
+  server: IngestServer;
+  path: IngestPath;
+}
+
 /** Decide one online path of the cron's pass. */
-async function reconcileOnlinePath(
-  client: MediaMtxClient,
-  path: IngestPath,
-  stream: SyncedStream | undefined,
-  now: Date,
-): Promise<SyncOutcome> {
+async function reconcileOnlinePath(online: OnlinePath, stream: SyncedStream | undefined, now: Date): Promise<SyncOutcome> {
+  const { server, path } = online;
+  const client = mediaMtxFor(server);
   if (!stream || stream.status === "disabled") return kick(client, path);
-  if (stream.status === "connected" || stream.status === "active") return goOnline(stream);
+  // Published on a server that is not the stream's: ingest refused it, or the stream moved.
+  if (ingestServerOf(stream).id !== server.id) return kick(client, path);
+  if (stream.status === "connected" || stream.status === "active") return goOnline(stream, server);
   // Idle or disconnected while publishing: the `online` hook was lost, or the session was ended through the API.
   return onlineLongEnough(path, now) ? kick(client, path) : "unchanged";
 }
 
+/** The online live paths of every reachable server, and the servers that could not be read. */
+async function readAllServers(servers: readonly IngestServer[]) {
+  const online: OnlinePath[] = [];
+  const unreachable = new Set<string>();
+  const listings = await Promise.all(
+    servers.map(async (server) => ({ server, result: await tryCatch(mediaMtxFor(server).listPaths()) })),
+  );
+  for (const { server, result } of listings) {
+    const [paths, error] = result;
+    if (error) {
+      if (!(error instanceof MediaMtxError)) throw error;
+      unreachable.add(server.id);
+      await markIngestServerDown(server.id);
+      continue;
+    }
+    await markIngestServerUp(server.id);
+    for (const path of paths) {
+      if (path.online && liveStreamIdFromPath(path.name) !== null) online.push({ server, path });
+    }
+  }
+  return { online, unreachable };
+}
+
+/** What one reconciliation pass did, and which ingest servers it could not reach. */
+export interface ReconcileReport {
+  counts: Partial<Record<SyncOutcome, number>>;
+  unreachable: string[];
+}
+
 /**
- * One reconciliation pass over every live stream MediaMTX or the database
- * thinks is live. Throws a `MediaMtxError` (and changes nothing) when
- * MediaMTX cannot be read, so an unreachable MediaMTX never ends sessions.
+ * One reconciliation pass over every ingest server and every live stream
+ * MediaMTX or the database thinks is live. A server that cannot be read is
+ * marked down for placement, and its streams are left as they are, so an
+ * unreachable MediaMTX never ends sessions. Throws a `MediaMtxError` (and
+ * changes nothing) when no server can be read.
  */
 export async function reconcileLiveStreams(
-  client: MediaMtxClient,
+  servers: readonly IngestServer[] = liveSettings.ingestServers,
   now: Date = new Date(),
-): Promise<Partial<Record<SyncOutcome, number>>> {
-  const online = new Map<string, IngestPath>();
-  for (const path of await client.listPaths()) {
-    const liveStreamId = liveStreamIdFromPath(path.name);
-    if (liveStreamId !== null && path.online) online.set(liveStreamId, path);
+): Promise<ReconcileReport> {
+  const { online, unreachable } = await readAllServers(servers);
+  if (servers.length > 0 && unreachable.size === servers.length) {
+    throw new MediaMtxError(`No ingest server could be reached (${[...unreachable].join(", ")})`);
   }
 
-  const onlineIds = [...online.keys()];
+  const onlineIds = [...new Set(online.map(({ path }) => liveStreamIdFromPath(path.name) ?? ""))];
   const streams = await db
     .select(STREAM_COLUMNS)
     .from(liveStreams)
@@ -188,11 +261,20 @@ export async function reconcileLiveStreams(
   const count = (outcome: SyncOutcome) => {
     counts[outcome] = (counts[outcome] ?? 0) + 1;
   };
-  for (const [liveStreamId, path] of online) {
-    count(await reconcileOnlinePath(client, path, byId.get(liveStreamId), now));
+  /** Streams online on their own server. */
+  const onlineHome = new Set<string>();
+  for (const entry of online) {
+    const liveStreamId = liveStreamIdFromPath(entry.path.name) ?? "";
+    const stream = byId.get(liveStreamId);
+    if (stream && ingestServerOf(stream).id === entry.server.id) onlineHome.add(liveStreamId);
+    count(await reconcileOnlinePath(entry, stream, now));
   }
   for (const stream of streams) {
-    if (!online.has(stream.id)) count(await goOffline(stream, now));
+    if (onlineHome.has(stream.id)) continue;
+    // Its server could not be read: nothing is known about the encoder, so nothing changes.
+    if (unreachable.has(ingestServerOf(stream).id)) continue;
+    count(await goOffline(stream, now));
   }
-  return counts;
+
+  return { counts, unreachable: [...unreachable] };
 }

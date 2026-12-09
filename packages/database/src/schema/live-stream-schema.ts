@@ -85,6 +85,12 @@ export const liveStreams = pgTable(
     externalId: text("external_id"),
     /** Opaque caller data (≤1,000 chars, validated by the API), stored and returned untouched. */
     passthrough: text("passthrough"),
+    /**
+     * The ingest server (MediaMTX) the stream publishes to, an ID from the API's
+     * configuration. Chosen on create and kept: encoders are set up with that
+     * server's address. Null for streams created before placement existed.
+     */
+    ingestServerId: text("ingest_server_id"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")
       .defaultNow()
@@ -94,6 +100,8 @@ export const liveStreams = pgTable(
   (table) => [
     index("live_stream_orgId_idx").on(table.orgId),
     index("live_stream_status_idx").on(table.status),
+    // Placement counts the streams of each ingest server.
+    index("live_stream_ingestServerId_idx").on(table.ingestServerId),
     index("live_stream_orgId_externalId_idx").on(table.orgId, table.externalId),
     // Keyset pagination of the list: newest first, id breaks ties.
     index("live_stream_orgId_createdAt_id_idx").on(table.orgId, table.createdAt.desc(), table.id.desc()),
