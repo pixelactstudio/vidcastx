@@ -1,7 +1,7 @@
 import type { AssetType, PlaybackPolicy } from "@vidcastx/database/schema/video-schema";
 import type { ObjectInfo, ObjectStreamResult } from "@vidcastx/storage";
-import { liveSettings } from "@server/live/settings";
 import { objectStorage } from "@server/lib/object-storage";
+import { liveSettings } from "@server/live/settings";
 
 import { and, asc, eq, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -158,7 +158,6 @@ export interface ServableSegment {
 export type SegmentAccessResult =
   | { ok: true; segment: ServableSegment }
   | { ok: false; code: 401 | 403 | 404; error: string };
-
 
 /** A ready, non-trashed video for this playback ID, with its asset keys, from the database. */
 async function loadPlayable(playbackId: string): Promise<VideoPlayable | null> {
