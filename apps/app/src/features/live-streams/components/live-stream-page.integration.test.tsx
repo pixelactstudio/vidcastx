@@ -48,6 +48,7 @@ function fakeStreamServer(initial: Partial<LiveStream> = {}, sessions: LiveSessi
   const api = installFakeApi()
     .on("GET", ITEM, () => reply(stream))
     .on("GET", `${ITEM}/sessions`, () => reply({ nextCursor: null, sessions }))
+    .on("GET", `${ITEM}/simulcast-targets`, reply({ simulcastTargets: [] }))
     .on("GET", `${ITEM}/health`, () => reply({ status: stream.status, health: HEALTH }))
     .on("POST", `${ITEM}/playback-token`, reply({ token: "jwt.preview", expiresAt: "2026-12-09T14:00:00.000Z" }))
     .on("GET", "/api/v1/live-streams", () =>
@@ -99,6 +100,22 @@ describe("Live stream page", () => {
     await renderInApp(<LiveStreamPage liveStreamId={ID} />);
 
     expect(await screen.findByLabelText("Server (RTMPS)")).toHaveValue("rtmps://live.example.test:1936/live");
+  });
+
+  test("lists the DVR window with the other settings", async () => {
+    fakeStreamServer({ dvrWindowSeconds: 1800 });
+    await renderInApp(<LiveStreamPage liveStreamId={ID} />);
+
+    const dvr = (await screen.findByText("DVR window")).closest("div");
+    expect(dvr).toHaveTextContent("DVR window30 min");
+  });
+
+  test("says Off for a stream without a DVR window", async () => {
+    fakeStreamServer({ dvrWindowSeconds: 0 });
+    await renderInApp(<LiveStreamPage liveStreamId={ID} />);
+
+    const dvr = (await screen.findByText("DVR window")).closest("div");
+    expect(dvr).toHaveTextContent("DVR windowOff");
   });
 
   test("resets the key after confirmation and shows the new one once", async () => {

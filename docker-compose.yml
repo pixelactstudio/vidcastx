@@ -96,6 +96,7 @@ services:
   # host.docker.internal. RTSP and the control API are published on
   # 127.0.0.1 only, for the live worker and the API running on the host
   # (MEDIAMTX_API_URL=http://localhost:9997, MEDIAMTX_HOST=localhost).
+  # It records into ./.live-recordings, which the live worker reads (LIVE_RECORDINGS_DIR).
   # WebRTC playback: the API reaches WHEP on 127.0.0.1:8889
   # (MEDIAMTX_WEBRTC_URL=http://localhost:8889) and browsers get the media
   # over UDP 8189.
@@ -104,6 +105,9 @@ services:
     image: bluenviron/mediamtx:1.21.4-ffmpeg@sha256:1fa0abbefb6f181bf0da075c65a75505ee43bb9996e4a4b5fd30a4ab7dea01e6
     container_name: vidcastx_mediamtx
     profiles: ["live"]
+    # Records into ./.live-recordings as your user (1000 on most Linux machines), so the live worker
+    # running on the host can delete the segments it uploaded (see LIVE_RECORDINGS_DIR in the example env file).
+    user: "${LIVE_RECORDINGS_UID:-1000}:${LIVE_RECORDINGS_GID:-1000}"
     environment:
       VIDCASTX_API_URL: http://host.docker.internal:4001
       MTX_AUTHHTTPADDRESS: http://host.docker.internal:4001/api/internal/live/auth
@@ -117,6 +121,7 @@ services:
       - "host.docker.internal:host-gateway"
     volumes:
       - ./mediamtx.yml:/mediamtx.yml:ro
+      - ./.live-recordings:/recordings
     ports:
       - "1935:1935" # RTMP
       - "8890:8890/udp" # SRT

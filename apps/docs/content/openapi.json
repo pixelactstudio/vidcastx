@@ -6824,10 +6824,10 @@
                     "createdAt",
                     "live",
                     "liveStatus",
+                    "dvrWindowSeconds",
                     "lastSessionEndedAt",
                     "recordingPlaybackId",
-                    "recordingToken",
-                    "webrtcUrl"
+                    "recordingToken"
                   ],
                   "properties": {
                     "playbackId": {
@@ -6974,6 +6974,30 @@
                         "disabled"
                       ]
                     },
+                    "dvrWindowSeconds": {
+                      "nullable": true,
+                      "anyOf": [
+                        {
+                          "minimum": 0,
+                          "description": "Seconds a viewer can seek back while the stream is live (DVR); 0 when the stream has no DVR window. Null for a video.",
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "minimum": 0,
+                              "description": "Seconds a viewer can seek back while the stream is live (DVR); 0 when the stream has no DVR window. Null for a video.",
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "lastSessionEndedAt": {
                       "nullable": true,
                       "format": "date-time",
@@ -6994,14 +7018,6 @@
                     "recordingToken": {
                       "nullable": true,
                       "description": "Playback token for a signed recording, pass it as `?token=`. Set only when this request carried a valid token for the signed stream, and expires no later than that token; null otherwise (public recordings need none)",
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "webrtcUrl": {
-                      "nullable": true,
-                      "description": "WHEP endpoint for sub-second WebRTC playback (carries the token for signed streams). Set only while the live stream plays, when it has `webrtcPlayback` on and the install offers WebRTC; null otherwise. Players that cannot connect over WebRTC use `playbackUrl` (HLS).",
                       "type": [
                         "string",
                         "null"
@@ -7240,109 +7256,6 @@
           }
         },
         "operationId": "postApiV1PlaybackByPlaybackIdViews"
-      }
-    },
-    "/api/v1/playback/{playbackId}/whep": {
-      "post": {
-        "tags": [
-          "Playback"
-        ],
-        "summary": "Start WebRTC playback (WHEP)",
-        "description": "Sub-second playback of a live stream over WebRTC (WHEP, RFC 9725), for streams with `webrtcPlayback` on while they play: post an SDP offer (`Content-Type: application/sdp`) with its ICE candidates gathered, get the SDP answer and, in `Location`, the session URL to `DELETE` when done. Use `webrtcUrl` from the playback metadata, which carries the token of a signed stream. Trickle ICE (`PATCH`) is not supported. Media flows over UDP straight from the live server, never through a CDN, in the encoder's one quality; fall back to `playbackUrl` (HLS) when WebRTC cannot connect.",
-        "security": [],
-        "responses": {
-          "201": {
-            "description": "The SDP answer (`application/sdp`); `Location` names the session"
-          },
-          "400": {
-            "description": "Invalid SDP offer"
-          },
-          "401": {
-            "description": "Signed stream and no token"
-          },
-          "403": {
-            "description": "Invalid or expired token"
-          },
-          "404": {
-            "description": "Unknown stream, not live, or WebRTC playback not enabled for it (or the install)"
-          },
-          "503": {
-            "description": "The live server could not be reached; retry, or play over HLS"
-          }
-        },
-        "parameters": [
-          {
-            "name": "playbackId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "pattern": "^pb_[A-Za-z0-9]+$",
-              "type": "string"
-            }
-          },
-          {
-            "name": "token",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "description": "The SDP offer (`application/sdp`)",
-          "content": {
-            "text/plain": {
-              "schema": {
-                "minLength": 1,
-                "maxLength": 65536,
-                "description": "The SDP offer (`application/sdp`)",
-                "type": "string"
-              }
-            }
-          },
-          "required": true
-        },
-        "operationId": "postApiV1PlaybackByPlaybackIdWhep"
-      }
-    },
-    "/api/v1/playback/{playbackId}/whep/{sessionId}": {
-      "delete": {
-        "tags": [
-          "Playback"
-        ],
-        "summary": "End WebRTC playback",
-        "description": "Ends a WebRTC session started with `POST /api/v1/playback/{playbackId}/whep`: the URL is that response's `Location`. Sessions also end by themselves when the viewer's connection goes away.",
-        "security": [],
-        "responses": {
-          "204": {
-            "description": "The session ended"
-          },
-          "404": {
-            "description": "Unknown or already ended session"
-          }
-        },
-        "parameters": [
-          {
-            "name": "playbackId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "pattern": "^pb_[A-Za-z0-9]+$",
-              "type": "string"
-            }
-          },
-          {
-            "name": "sessionId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
-              "type": "string"
-            }
-          }
-        ],
-        "operationId": "deleteApiV1PlaybackByPlaybackIdWhepBySessionId"
       }
     },
     "/api/v1/playback/{playbackId}/master.m3u8": {
@@ -8380,8 +8293,8 @@
                           "playbackId",
                           "playbackPolicy",
                           "reconnectWindowSeconds",
+                          "dvrWindowSeconds",
                           "recordingEnabled",
-                          "webrtcPlayback",
                           "externalId",
                           "passthrough",
                           "createdAt",
@@ -8439,10 +8352,10 @@
                           "reconnectWindowSeconds": {
                             "type": "number"
                           },
-                          "recordingEnabled": {
-                            "type": "boolean"
+                          "dvrWindowSeconds": {
+                            "type": "number"
                           },
-                          "webrtcPlayback": {
+                          "recordingEnabled": {
                             "type": "boolean"
                           },
                           "externalId": {
@@ -8527,7 +8440,7 @@
           "Live Streams"
         ],
         "summary": "Create a live stream",
-        "description": "Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 409 when the organization already has `LIVE_MAX_STREAMS_PER_ORG` streams.",
+        "description": "Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`; 409 when the organization already has `LIVE_MAX_STREAMS_PER_ORG` streams.",
         "security": [
           {
             "apiKey": []
@@ -8592,11 +8505,23 @@
                       }
                     ]
                   },
-                  "recordingEnabled": {
-                    "type": "boolean"
+                  "dvrWindowSeconds": {
+                    "minimum": 0,
+                    "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
+                        "type": "integer"
+                      }
+                    ]
                   },
-                  "webrtcPlayback": {
-                    "description": "Also offer sub-second playback over WebRTC (WHEP) while live, next to HLS. Not cached by a CDN and in the encoder's one quality, so it suits small audiences; needs WebRTC set up on the install. Default false.",
+                  "recordingEnabled": {
                     "type": "boolean"
                   },
                   "externalId": {
@@ -8674,11 +8599,23 @@
                       }
                     ]
                   },
-                  "recordingEnabled": {
-                    "type": "boolean"
+                  "dvrWindowSeconds": {
+                    "minimum": 0,
+                    "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
+                        "type": "integer"
+                      }
+                    ]
                   },
-                  "webrtcPlayback": {
-                    "description": "Also offer sub-second playback over WebRTC (WHEP) while live, next to HLS. Not cached by a CDN and in the encoder's one quality, so it suits small audiences; needs WebRTC set up on the install. Default false.",
+                  "recordingEnabled": {
                     "type": "boolean"
                   },
                   "externalId": {
@@ -8756,11 +8693,23 @@
                       }
                     ]
                   },
-                  "recordingEnabled": {
-                    "type": "boolean"
+                  "dvrWindowSeconds": {
+                    "minimum": 0,
+                    "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
+                        "type": "integer"
+                      }
+                    ]
                   },
-                  "webrtcPlayback": {
-                    "description": "Also offer sub-second playback over WebRTC (WHEP) while live, next to HLS. Not cached by a CDN and in the encoder's one quality, so it suits small audiences; needs WebRTC set up on the install. Default false.",
+                  "recordingEnabled": {
                     "type": "boolean"
                   },
                   "externalId": {
@@ -8804,8 +8753,8 @@
                     "playbackId",
                     "playbackPolicy",
                     "reconnectWindowSeconds",
+                    "dvrWindowSeconds",
                     "recordingEnabled",
-                    "webrtcPlayback",
                     "externalId",
                     "passthrough",
                     "createdAt",
@@ -8865,10 +8814,10 @@
                     "reconnectWindowSeconds": {
                       "type": "number"
                     },
-                    "recordingEnabled": {
-                      "type": "boolean"
+                    "dvrWindowSeconds": {
+                      "type": "number"
                     },
-                    "webrtcPlayback": {
+                    "recordingEnabled": {
                       "type": "boolean"
                     },
                     "externalId": {
@@ -9000,6 +8949,976 @@
         "operationId": "postApiV1Live-streams"
       }
     },
+    "/api/v1/live-streams/limits": {
+      "get": {
+        "tags": [
+          "Live Streams"
+        ],
+        "summary": "Get the live stream limits",
+        "description": "This server's limits on live stream settings: the longest DVR window a stream may set.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "dvrMaxSeconds"
+                  ],
+                  "properties": {
+                    "dvrMaxSeconds": {
+                      "minimum": 0,
+                      "description": "The longest `dvrWindowSeconds` a stream may set on this server (`LIVE_DVR_MAX_SECONDS`); 0: DVR is off.",
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "minimum": 0,
+                          "description": "The longest `dvrWindowSeconds` a stream may set on this server (`LIVE_DVR_MAX_SECONDS`); 0: DVR is off.",
+                          "type": "integer"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1Live-streamsLimits"
+      }
+    },
+    "/api/v1/live-streams/{id}/simulcast-targets": {
+      "get": {
+        "tags": [
+          "Live Streams"
+        ],
+        "summary": "List a live stream's simulcast targets",
+        "description": "The platforms the stream is forwarded to while it is live, oldest first, with each one's forwarding `status`. Stream keys are shown masked.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^ls_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "simulcastTargets"
+                  ],
+                  "properties": {
+                    "simulcastTargets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "liveStreamId",
+                          "name",
+                          "url",
+                          "enabled",
+                          "status",
+                          "lastError",
+                          "statusChangedAt",
+                          "createdAt",
+                          "updatedAt",
+                          "streamKeyHint"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "liveStreamId": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "url": {
+                            "type": "string"
+                          },
+                          "enabled": {
+                            "type": "boolean"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "idle",
+                              "starting",
+                              "live",
+                              "retrying",
+                              "failed"
+                            ]
+                          },
+                          "lastError": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "statusChangedAt": {
+                            "type": "Date"
+                          },
+                          "createdAt": {
+                            "type": "Date"
+                          },
+                          "updatedAt": {
+                            "type": "Date"
+                          },
+                          "streamKeyHint": {
+                            "description": "The stream key, masked: at most its last 4 characters (`••••a1b2`). The key is never returned.",
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1Live-streamsByIdSimulcast-targets"
+      },
+      "post": {
+        "tags": [
+          "Live Streams"
+        ],
+        "summary": "Add a simulcast target",
+        "description": "Forward the stream, as the encoder sends it (no re-encoding), to another platform's RTMP or RTMPS server while it is live. A stream that is live starts forwarding within seconds. The key is stored encrypted and never returned. Sends `simulcast_target.created`. 409 when the stream already has the maximum number of targets (5); 503 when the server has no `SIMULCAST_ENCRYPTION_KEY`. Needs an owner or admin role (API keys qualify).",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^ls_",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "url",
+                  "streamKey"
+                ],
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "description": "A label, such as \"YouTube\".",
+                    "type": "string"
+                  },
+                  "url": {
+                    "minLength": 1,
+                    "maxLength": 2048,
+                    "description": "The platform's RTMP or RTMPS server, without the key (`rtmp://a.rtmp.youtube.com/live2`, `rtmps://…`). It must resolve to a public address.",
+                    "type": "string"
+                  },
+                  "streamKey": {
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "description": "The platform's stream key. Stored encrypted; never returned.",
+                    "type": "string"
+                  },
+                  "enabled": {
+                    "description": "Forward to this target while the stream is live. Default true.",
+                    "type": "boolean"
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "url",
+                  "streamKey"
+                ],
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "description": "A label, such as \"YouTube\".",
+                    "type": "string"
+                  },
+                  "url": {
+                    "minLength": 1,
+                    "maxLength": 2048,
+                    "description": "The platform's RTMP or RTMPS server, without the key (`rtmp://a.rtmp.youtube.com/live2`, `rtmps://…`). It must resolve to a public address.",
+                    "type": "string"
+                  },
+                  "streamKey": {
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "description": "The platform's stream key. Stored encrypted; never returned.",
+                    "type": "string"
+                  },
+                  "enabled": {
+                    "description": "Forward to this target while the stream is live. Default true.",
+                    "type": "boolean"
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "url",
+                  "streamKey"
+                ],
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "description": "A label, such as \"YouTube\".",
+                    "type": "string"
+                  },
+                  "url": {
+                    "minLength": 1,
+                    "maxLength": 2048,
+                    "description": "The platform's RTMP or RTMPS server, without the key (`rtmp://a.rtmp.youtube.com/live2`, `rtmps://…`). It must resolve to a public address.",
+                    "type": "string"
+                  },
+                  "streamKey": {
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "description": "The platform's stream key. Stored encrypted; never returned.",
+                    "type": "string"
+                  },
+                  "enabled": {
+                    "description": "Forward to this target while the stream is live. Default true.",
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "liveStreamId",
+                    "name",
+                    "url",
+                    "enabled",
+                    "status",
+                    "lastError",
+                    "statusChangedAt",
+                    "createdAt",
+                    "updatedAt",
+                    "streamKeyHint"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "liveStreamId": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "idle",
+                        "starting",
+                        "live",
+                        "retrying",
+                        "failed"
+                      ]
+                    },
+                    "lastError": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "statusChangedAt": {
+                      "type": "Date"
+                    },
+                    "createdAt": {
+                      "type": "Date"
+                    },
+                    "updatedAt": {
+                      "type": "Date"
+                    },
+                    "streamKeyHint": {
+                      "description": "The stream key, masked: at most its last 4 characters (`••••a1b2`). The key is never returned.",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Response for status 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1Live-streamsByIdSimulcast-targets"
+      }
+    },
+    "/api/v1/live-streams/{id}/simulcast-targets/{targetId}": {
+      "get": {
+        "tags": [
+          "Live Streams"
+        ],
+        "summary": "Get a simulcast target",
+        "description": "The target's server, masked key, `status` and, after a failure, `lastError`.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^ls_",
+              "type": "string"
+            }
+          },
+          {
+            "name": "targetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^sct_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "liveStreamId",
+                    "name",
+                    "url",
+                    "enabled",
+                    "status",
+                    "lastError",
+                    "statusChangedAt",
+                    "createdAt",
+                    "updatedAt",
+                    "streamKeyHint"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "liveStreamId": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "idle",
+                        "starting",
+                        "live",
+                        "retrying",
+                        "failed"
+                      ]
+                    },
+                    "lastError": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "statusChangedAt": {
+                      "type": "Date"
+                    },
+                    "createdAt": {
+                      "type": "Date"
+                    },
+                    "updatedAt": {
+                      "type": "Date"
+                    },
+                    "streamKeyHint": {
+                      "description": "The stream key, masked: at most its last 4 characters (`••••a1b2`). The key is never returned.",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1Live-streamsByIdSimulcast-targetsByTargetId"
+      },
+      "patch": {
+        "tags": [
+          "Live Streams"
+        ],
+        "summary": "Update a simulcast target",
+        "description": "Change the name, server, key or `enabled`. A live stream applies the change within seconds: disabling stops forwarding, a new server or key reconnects. A new server or key also clears a `failed` status. Sends `simulcast_target.updated`. Needs an owner or admin role (API keys qualify).",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^ls_",
+              "type": "string"
+            }
+          },
+          {
+            "name": "targetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^sct_",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "description": "A label, such as \"YouTube\".",
+                    "type": "string"
+                  },
+                  "url": {
+                    "minLength": 1,
+                    "maxLength": 2048,
+                    "description": "The platform's RTMP or RTMPS server, without the key (`rtmp://a.rtmp.youtube.com/live2`, `rtmps://…`). It must resolve to a public address.",
+                    "type": "string"
+                  },
+                  "streamKey": {
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "description": "The platform's stream key. Stored encrypted; never returned.",
+                    "type": "string"
+                  },
+                  "enabled": {
+                    "description": "Forward to this target while the stream is live. Default true.",
+                    "type": "boolean"
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "description": "A label, such as \"YouTube\".",
+                    "type": "string"
+                  },
+                  "url": {
+                    "minLength": 1,
+                    "maxLength": 2048,
+                    "description": "The platform's RTMP or RTMPS server, without the key (`rtmp://a.rtmp.youtube.com/live2`, `rtmps://…`). It must resolve to a public address.",
+                    "type": "string"
+                  },
+                  "streamKey": {
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "description": "The platform's stream key. Stored encrypted; never returned.",
+                    "type": "string"
+                  },
+                  "enabled": {
+                    "description": "Forward to this target while the stream is live. Default true.",
+                    "type": "boolean"
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "description": "A label, such as \"YouTube\".",
+                    "type": "string"
+                  },
+                  "url": {
+                    "minLength": 1,
+                    "maxLength": 2048,
+                    "description": "The platform's RTMP or RTMPS server, without the key (`rtmp://a.rtmp.youtube.com/live2`, `rtmps://…`). It must resolve to a public address.",
+                    "type": "string"
+                  },
+                  "streamKey": {
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "description": "The platform's stream key. Stored encrypted; never returned.",
+                    "type": "string"
+                  },
+                  "enabled": {
+                    "description": "Forward to this target while the stream is live. Default true.",
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "liveStreamId",
+                    "name",
+                    "url",
+                    "enabled",
+                    "status",
+                    "lastError",
+                    "statusChangedAt",
+                    "createdAt",
+                    "updatedAt",
+                    "streamKeyHint"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "liveStreamId": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "idle",
+                        "starting",
+                        "live",
+                        "retrying",
+                        "failed"
+                      ]
+                    },
+                    "lastError": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "statusChangedAt": {
+                      "type": "Date"
+                    },
+                    "createdAt": {
+                      "type": "Date"
+                    },
+                    "updatedAt": {
+                      "type": "Date"
+                    },
+                    "streamKeyHint": {
+                      "description": "The stream key, masked: at most its last 4 characters (`••••a1b2`). The key is never returned.",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Response for status 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "patchApiV1Live-streamsByIdSimulcast-targetsByTargetId"
+      },
+      "delete": {
+        "tags": [
+          "Live Streams"
+        ],
+        "summary": "Delete a simulcast target",
+        "description": "Removes the target; a live stream stops forwarding to it within seconds. Sends `simulcast_target.deleted`. Needs an owner or admin role (API keys qualify).",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^ls_",
+              "type": "string"
+            }
+          },
+          {
+            "name": "targetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^sct_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "id"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "deleted",
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "deleteApiV1Live-streamsByIdSimulcast-targetsByTargetId"
+      }
+    },
     "/api/v1/live-streams/{id}": {
       "get": {
         "tags": [
@@ -9043,8 +9962,8 @@
                     "playbackId",
                     "playbackPolicy",
                     "reconnectWindowSeconds",
+                    "dvrWindowSeconds",
                     "recordingEnabled",
-                    "webrtcPlayback",
                     "externalId",
                     "passthrough",
                     "createdAt",
@@ -9102,10 +10021,10 @@
                     "reconnectWindowSeconds": {
                       "type": "number"
                     },
-                    "recordingEnabled": {
-                      "type": "boolean"
+                    "dvrWindowSeconds": {
+                      "type": "number"
                     },
-                    "webrtcPlayback": {
+                    "recordingEnabled": {
                       "type": "boolean"
                     },
                     "externalId": {
@@ -9187,7 +10106,7 @@
           "Live Streams"
         ],
         "summary": "Update a live stream",
-        "description": "Change the name, folder, visibility, mode, reconnect window, recording, WebRTC playback, `externalId` or `passthrough`. Mode and recording changes apply from the next session; WebRTC playback from the next viewer. Sends `live_stream.updated`.",
+        "description": "Change the name, folder, visibility, mode, reconnect window, DVR window, recording, `externalId` or `passthrough`. Mode, DVR and recording changes apply from the next session. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`. Sends `live_stream.updated`.",
         "security": [
           {
             "apiKey": []
@@ -9260,11 +10179,23 @@
                       }
                     ]
                   },
-                  "recordingEnabled": {
-                    "type": "boolean"
+                  "dvrWindowSeconds": {
+                    "minimum": 0,
+                    "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
+                        "type": "integer"
+                      }
+                    ]
                   },
-                  "webrtcPlayback": {
-                    "description": "Also offer sub-second playback over WebRTC (WHEP) while live, next to HLS. Not cached by a CDN and in the encoder's one quality, so it suits small audiences; needs WebRTC set up on the install. Default false.",
+                  "recordingEnabled": {
                     "type": "boolean"
                   },
                   "externalId": {
@@ -9339,11 +10270,23 @@
                       }
                     ]
                   },
-                  "recordingEnabled": {
-                    "type": "boolean"
+                  "dvrWindowSeconds": {
+                    "minimum": 0,
+                    "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
+                        "type": "integer"
+                      }
+                    ]
                   },
-                  "webrtcPlayback": {
-                    "description": "Also offer sub-second playback over WebRTC (WHEP) while live, next to HLS. Not cached by a CDN and in the encoder's one quality, so it suits small audiences; needs WebRTC set up on the install. Default false.",
+                  "recordingEnabled": {
                     "type": "boolean"
                   },
                   "externalId": {
@@ -9418,11 +10361,23 @@
                       }
                     ]
                   },
-                  "recordingEnabled": {
-                    "type": "boolean"
+                  "dvrWindowSeconds": {
+                    "minimum": 0,
+                    "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "description": "Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.",
+                        "type": "integer"
+                      }
+                    ]
                   },
-                  "webrtcPlayback": {
-                    "description": "Also offer sub-second playback over WebRTC (WHEP) while live, next to HLS. Not cached by a CDN and in the encoder's one quality, so it suits small audiences; needs WebRTC set up on the install. Default false.",
+                  "recordingEnabled": {
                     "type": "boolean"
                   },
                   "externalId": {
@@ -9466,8 +10421,8 @@
                     "playbackId",
                     "playbackPolicy",
                     "reconnectWindowSeconds",
+                    "dvrWindowSeconds",
                     "recordingEnabled",
-                    "webrtcPlayback",
                     "externalId",
                     "passthrough",
                     "createdAt",
@@ -9525,10 +10480,10 @@
                     "reconnectWindowSeconds": {
                       "type": "number"
                     },
-                    "recordingEnabled": {
-                      "type": "boolean"
+                    "dvrWindowSeconds": {
+                      "type": "number"
                     },
-                    "webrtcPlayback": {
+                    "recordingEnabled": {
                       "type": "boolean"
                     },
                     "externalId": {
@@ -9628,7 +10583,7 @@
           "Live Streams"
         ],
         "summary": "Delete a live stream",
-        "description": "Deletes the stream and its session history; recordings stay in the library as videos. A live session is ended first (`live_session.ended`, reason `deleted`). Sends `live_stream.deleted`. Needs an owner or admin role (API keys qualify).",
+        "description": "Deletes the stream and its session history; saved recordings stay in the library as videos. A live session is ended first (`live_session.ended`, reason `deleted`) and its recording is discarded, as are recordings not saved yet (their draft videos are deleted, with `video.deleted`). Sends `live_stream.deleted`. Needs an owner or admin role (API keys qualify).",
         "security": [
           {
             "apiKey": []
@@ -10086,8 +11041,8 @@
                     "playbackId",
                     "playbackPolicy",
                     "reconnectWindowSeconds",
+                    "dvrWindowSeconds",
                     "recordingEnabled",
-                    "webrtcPlayback",
                     "externalId",
                     "passthrough",
                     "createdAt",
@@ -10147,10 +11102,10 @@
                     "reconnectWindowSeconds": {
                       "type": "number"
                     },
-                    "recordingEnabled": {
-                      "type": "boolean"
+                    "dvrWindowSeconds": {
+                      "type": "number"
                     },
-                    "webrtcPlayback": {
+                    "recordingEnabled": {
                       "type": "boolean"
                     },
                     "externalId": {
@@ -10325,8 +11280,8 @@
                     "playbackId",
                     "playbackPolicy",
                     "reconnectWindowSeconds",
+                    "dvrWindowSeconds",
                     "recordingEnabled",
-                    "webrtcPlayback",
                     "externalId",
                     "passthrough",
                     "createdAt",
@@ -10384,10 +11339,10 @@
                     "reconnectWindowSeconds": {
                       "type": "number"
                     },
-                    "recordingEnabled": {
-                      "type": "boolean"
+                    "dvrWindowSeconds": {
+                      "type": "number"
                     },
-                    "webrtcPlayback": {
+                    "recordingEnabled": {
                       "type": "boolean"
                     },
                     "externalId": {
@@ -10544,8 +11499,8 @@
                     "playbackId",
                     "playbackPolicy",
                     "reconnectWindowSeconds",
+                    "dvrWindowSeconds",
                     "recordingEnabled",
-                    "webrtcPlayback",
                     "externalId",
                     "passthrough",
                     "createdAt",
@@ -10603,10 +11558,10 @@
                     "reconnectWindowSeconds": {
                       "type": "number"
                     },
-                    "recordingEnabled": {
-                      "type": "boolean"
+                    "dvrWindowSeconds": {
+                      "type": "number"
                     },
-                    "webrtcPlayback": {
+                    "recordingEnabled": {
                       "type": "boolean"
                     },
                     "externalId": {
@@ -10763,8 +11718,8 @@
                     "playbackId",
                     "playbackPolicy",
                     "reconnectWindowSeconds",
+                    "dvrWindowSeconds",
                     "recordingEnabled",
-                    "webrtcPlayback",
                     "externalId",
                     "passthrough",
                     "createdAt",
@@ -10822,10 +11777,10 @@
                     "reconnectWindowSeconds": {
                       "type": "number"
                     },
-                    "recordingEnabled": {
-                      "type": "boolean"
+                    "dvrWindowSeconds": {
+                      "type": "number"
                     },
-                    "webrtcPlayback": {
+                    "recordingEnabled": {
                       "type": "boolean"
                     },
                     "externalId": {
@@ -11566,7 +12521,15 @@
                         "live_stream.idle",
                         "live_stream.disabled",
                         "live_stream.deleted",
-                        "live_session.ended"
+                        "live_session.ended",
+                        "simulcast_target.created",
+                        "simulcast_target.updated",
+                        "simulcast_target.deleted",
+                        "simulcast_target.starting",
+                        "simulcast_target.live",
+                        "simulcast_target.retrying",
+                        "simulcast_target.failed",
+                        "simulcast_target.idle"
                       ]
                     }
                   }
@@ -11625,7 +12588,15 @@
                         "live_stream.idle",
                         "live_stream.disabled",
                         "live_stream.deleted",
-                        "live_session.ended"
+                        "live_session.ended",
+                        "simulcast_target.created",
+                        "simulcast_target.updated",
+                        "simulcast_target.deleted",
+                        "simulcast_target.starting",
+                        "simulcast_target.live",
+                        "simulcast_target.retrying",
+                        "simulcast_target.failed",
+                        "simulcast_target.idle"
                       ]
                     }
                   }
@@ -11684,7 +12655,15 @@
                         "live_stream.idle",
                         "live_stream.disabled",
                         "live_stream.deleted",
-                        "live_session.ended"
+                        "live_session.ended",
+                        "simulcast_target.created",
+                        "simulcast_target.updated",
+                        "simulcast_target.deleted",
+                        "simulcast_target.starting",
+                        "simulcast_target.live",
+                        "simulcast_target.retrying",
+                        "simulcast_target.failed",
+                        "simulcast_target.idle"
                       ]
                     }
                   }
@@ -12123,7 +13102,15 @@
                         "live_stream.idle",
                         "live_stream.disabled",
                         "live_stream.deleted",
-                        "live_session.ended"
+                        "live_session.ended",
+                        "simulcast_target.created",
+                        "simulcast_target.updated",
+                        "simulcast_target.deleted",
+                        "simulcast_target.starting",
+                        "simulcast_target.live",
+                        "simulcast_target.retrying",
+                        "simulcast_target.failed",
+                        "simulcast_target.idle"
                       ]
                     }
                   }
@@ -12179,7 +13166,15 @@
                         "live_stream.idle",
                         "live_stream.disabled",
                         "live_stream.deleted",
-                        "live_session.ended"
+                        "live_session.ended",
+                        "simulcast_target.created",
+                        "simulcast_target.updated",
+                        "simulcast_target.deleted",
+                        "simulcast_target.starting",
+                        "simulcast_target.live",
+                        "simulcast_target.retrying",
+                        "simulcast_target.failed",
+                        "simulcast_target.idle"
                       ]
                     }
                   }
@@ -12235,7 +13230,15 @@
                         "live_stream.idle",
                         "live_stream.disabled",
                         "live_stream.deleted",
-                        "live_session.ended"
+                        "live_session.ended",
+                        "simulcast_target.created",
+                        "simulcast_target.updated",
+                        "simulcast_target.deleted",
+                        "simulcast_target.starting",
+                        "simulcast_target.live",
+                        "simulcast_target.retrying",
+                        "simulcast_target.failed",
+                        "simulcast_target.idle"
                       ]
                     }
                   }

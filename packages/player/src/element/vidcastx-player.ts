@@ -13,8 +13,10 @@ import type { PlaybackEndpoints } from "../core/playback-api";
 import type { ChapterCue } from "../core/tracks";
 import type { WhepSession } from "../core/whep";
 import type { VidcastxChaptersElement } from "./chapters-menu";
+import type { VidcastxDvrBarElement } from "./dvr-bar";
 import type { PlayerChapter, PlayerErrorCode, PlayerLiveState } from "./events";
 import type { PlayerStore, TextTrackHandle } from "./player-store";
+import { dvrBar, hlsResumePosition, seekWindow, webrtcDvrBar, webrtcSeekBehind } from "../core/dvr";
 import { fatalErrorAction, hlsErrorType } from "../core/hls-errors";
 import {
   LIVE_MESSAGES,
@@ -44,7 +46,7 @@ import {
   VidcastxLiveStateEvent,
   VidcastxTimeUpdateEvent,
 } from "./events";
-import { playerStore } from "./player-store";
+import { liveEdgeStart, playerStore, seekableRanges } from "./player-store";
 import { adoptStyles, PLAYER_CSS } from "./styles";
 
 const HLS_MIME_TYPE = "application/vnd.apple.mpegurl";
@@ -76,6 +78,11 @@ function nativeVideo(media: HTMLElement): HTMLVideoElement | null {
   return media.shadowRoot?.querySelector("video") ?? media.querySelector("video");
 }
 
+/** A media element's time ranges as `[start, end]` pairs. */
+function rangesOf(ranges: TimeRanges): [number, number][] {
+  return Array.from({ length: ranges.length }, (_, index): [number, number] => [ranges.start(index), ranges.end(index)]);
+}
+
 /** Whether a failed fetch was this element cancelling it (a newer load, or the element leaving the page). */
 function isAbort(error: unknown): boolean {
   return error instanceof DOMException && error.name === "AbortError";
@@ -96,9 +103,11 @@ function isAbort(error: unknown): boolean {
  * starts (it then plays by itself), reconnection after a drop, an ended
  * screen that switches to the recording once it is ready, and a disabled
  * screen. The element's `data-live-state` attribute and its
- * `livestatechange` event follow the state. A stream that offers WebRTC
- * (`webrtcUrl`) plays over it, sub-second, and over HLS when WebRTC cannot
- * connect; `data-transport` (`webrtc` or `hls`) says which.
+ * `livestatechange` event follow the state. A stream with a DVR window also
+ * gets a seek bar over the part of the stream the viewer can go back to;
+ * the live badge returns to live. A stream that offers WebRTC (`webrtcUrl`)
+ * plays over it, sub-second, and over HLS when WebRTC cannot connect or the
+ * viewer seeks back; `data-transport` (`webrtc` or `hls`) says which.
  *
  * Attributes: `playback-id`, `api-url`, `token` (signed videos),
  * `start-time` (`90`, `1:30`, `1m30s`), `autoplay`, `muted`, `loop`,
@@ -121,6 +130,8 @@ export class VidcastxPlayerElement extends HTMLElement {
   #menu: VidcastxChaptersElement | null = null;
   #message: HTMLElement | null = null;
   #liveScreen: HTMLElement | null = null;
+  /** The DVR seek bar (live streams only). */
+  #dvr: VidcastxDvrBarElement | null = null;
   /** Removes every listener and store subscription of the current build. */
   #built: AbortController | null = null;
   /** Cancels the metadata request of the current load. */
@@ -155,8 +166,13 @@ export class VidcastxPlayerElement extends HTMLElement {
   #whep: WhepSession<MediaStream> | null = null;
   /** Cancels a WebRTC start in progress. */
   #whepStarting: AbortController | null = null;
-  /** WebRTC could not start for this stream: it plays over HLS until it loads again. */
-  #webrtcFailed = false;
+  /**
+   * WebRTC could not start for this stream, or the viewer went back into its DVR window (WebRTC has no
+   * past): it plays over HLS until it loads again.
+   */
+  #stayOnHls = false;
+  /** Cancels a pending "move the HLS playhead back", after the viewer went back from WebRTC. */
+  #resumeBehind: AbortController | null = null;
 
   connectedCallback(): void {
     const root = this.getRootNode();
@@ -335,8 +351,13 @@ export class VidcastxPlayerElement extends HTMLElement {
     const skin = document.createElement(kind === "live" ? "live-video-skin" : "video-skin");
     const media = document.createElement("hlsjs-video");
     media.setAttribute("playsinline", "");
+    // A live stream buffers in full from the start: with the default `metadata`, hls.js loads one
+    // segment and then waits for `play()` (see `#playLive` for when the player calls it).
+    if (kind === "live") media.setAttribute("preload", "auto");
     const menu = document.createElement("vidcastx-chapters");
-    skin.append(media, menu);
+    // Only the live preset gets the DVR bar; it stays hidden unless the stream has a DVR window.
+    const dvr = kind === "live" ? document.createElement("vidcastx-dvr-bar") : null;
+    skin.append(media, menu, ...(dvr ? [dvr] : []));
     player.append(skin);
 
     const message = document.createElement("div");
@@ -354,6 +375,7 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#menu = menu;
     this.#message = message;
     this.#liveScreen = liveScreen;
+    this.#dvr = dvr;
     for (const flag of MEDIA_FLAGS) this.#syncMediaFlag(flag);
 
     const on = (target: EventTarget, type: string, listener: (event: Event) => void) => {
@@ -376,6 +398,7 @@ export class VidcastxPlayerElement extends HTMLElement {
     });
     on(media, "timeupdate", () => {
       this.#onTimeUpdate();
+      this.#syncDvr();
     });
     on(media, "loadedmetadata", () => {
       this.#applyStartTime();
@@ -387,6 +410,13 @@ export class VidcastxPlayerElement extends HTMLElement {
       "vidcastx-chapter-select",
       (event) => {
         this.seekTo(event.detail.startTime);
+      },
+      { signal },
+    );
+    dvr?.addEventListener(
+      "vidcastx-dvr-seek",
+      (event) => {
+        this.#onDvrSeek(event.detail.time);
       },
       { signal },
     );
@@ -405,9 +435,13 @@ export class VidcastxPlayerElement extends HTMLElement {
       this.#releaseControls = open ? store.requestControlsLock() : null;
       syncMenuVisibility();
     };
-    const unsubscribe = store.subscribe(syncMenuVisibility);
+    const unsubscribe = store.subscribe(() => {
+      syncMenuVisibility();
+      this.#syncDvr();
+    });
     signal.addEventListener("abort", unsubscribe, { once: true });
     syncMenuVisibility();
+    this.#syncDvr();
   }
 
   #teardown(): void {
@@ -443,6 +477,7 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#menu = null;
     this.#message = null;
     this.#liveScreen = null;
+    this.#dvr = null;
   }
 
   // ─── Loading ────────────────────────────────────────────────────────
@@ -610,7 +645,7 @@ export class VidcastxPlayerElement extends HTMLElement {
 
   /** Plays the live stream over WebRTC when it is offered and has not failed here, else over HLS. */
   #playLive(view: { playbackUrl: string; webrtcUrl: string | null }, start: boolean): void {
-    if (view.webrtcUrl !== null && !this.#webrtcFailed && supportsWebRtc()) {
+    if (view.webrtcUrl !== null && !this.#stayOnHls && supportsWebRtc()) {
       this.#playWebRtc(view.webrtcUrl, view.playbackUrl, start);
     } else {
       this.#playHls(view.playbackUrl, start);
@@ -651,7 +686,7 @@ export class VidcastxPlayerElement extends HTMLElement {
         if (starting.signal.aborted) return;
         this.#whepStarting = null;
         console.warn("vidcastx-player: WebRTC playback failed, playing over HLS", error);
-        this.#webrtcFailed = true;
+        this.#stayOnHls = true;
         this.#playHls(fallbackUrl, start);
       });
   }
@@ -697,14 +732,55 @@ export class VidcastxPlayerElement extends HTMLElement {
   #setTransport(transport: LiveTransport | null): void {
     if (transport === null) delete this.dataset.transport;
     else this.dataset.transport = transport;
+    this.#syncDvr();
   }
 
-  /** Loads the live stream over HLS and, when `start`, plays it as soon as it can. */
-  #playHls(playbackUrl: string, start: boolean): void {
+  /** The viewer picked a time on the DVR bar: seek there, moving from WebRTC to HLS to go back. */
+  #onDvrSeek(time: number): void {
+    const media = this.#media;
+    if (!media) return;
+    if (!this.#whep) {
+      media.currentTime = time;
+      return;
+    }
+    const behind = webrtcSeekBehind(this.#metadata?.dvrWindowSeconds ?? 0, time);
+    const view = this.#liveView;
+    if (behind === 0 || view?.kind !== "live") return;
+    this.#stayOnHls = true;
+    this.#playHls(view.playbackUrl, !media.paused, behind);
+  }
+
+  /**
+   * Moves the HLS playhead `behind` seconds behind live, inside what the stream still serves, once
+   * the stream can play: hls.js makes its own start seek (to its live edge) when the first media is in.
+   */
+  #resumeBehindLive(behind: number): void {
+    const media = this.#media;
+    if (!media) return;
+    const pending = new AbortController();
+    this.#resumeBehind = pending;
+    const resume = () => {
+      const video = nativeVideo(media);
+      const window = video ? seekWindow(rangesOf(video.seekable)) : null;
+      if (!window) return;
+      pending.abort();
+      if (this.#resumeBehind === pending) this.#resumeBehind = null;
+      media.currentTime = hlsResumePosition(window, behind);
+    };
+    for (const type of ["canplay", "timeupdate"]) media.addEventListener(type, resume, { signal: pending.signal });
+  }
+
+  /**
+   * Loads the live stream over HLS and, when `start`, plays it as soon as it can; `behind` seconds
+   * behind live when the viewer went back from WebRTC.
+   */
+  #playHls(playbackUrl: string, start: boolean, behind = 0): void {
     const media = this.#media;
     if (!media) return;
     this.#startWhenReady?.abort();
     this.#startWhenReady = null;
+    this.#resumeBehind?.abort();
+    this.#resumeBehind = null;
     this.#store?.dismissError();
     this.#closeWebRtc();
     this.#setTransport("hls");
@@ -712,12 +788,16 @@ export class VidcastxPlayerElement extends HTMLElement {
     // reconnect must load the same playlist afresh.
     if (media.source) media.source = null;
     media.source = { src: playbackUrl, type: HLS_MIME_TYPE };
+    if (behind > 0) this.#resumeBehindLive(behind);
     if (!start) return;
     // Not play() right away: setting the source restarts the media element, which would reject it.
+    // Nor on `canplay`: a stream opened in its first seconds starts at the window's first segment,
+    // whose media can begin just after the start position. Nothing is playable there, so `canplay`
+    // never comes; once playing, hls.js steps over that gap. A DVR window keeps that segment listed.
     const ready = new AbortController();
     this.#startWhenReady = ready;
     media.addEventListener(
-      "canplay",
+      "loadedmetadata",
       () => {
         ready.abort();
         media.play().catch((error: unknown) => {
@@ -732,6 +812,8 @@ export class VidcastxPlayerElement extends HTMLElement {
   #stopLiveMedia(): void {
     this.#startWhenReady?.abort();
     this.#startWhenReady = null;
+    this.#resumeBehind?.abort();
+    this.#resumeBehind = null;
     this.#closeWebRtc();
     this.#setTransport(null);
     const media = this.#media;
@@ -833,6 +915,28 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#setLiveState(null);
   }
 
+  /**
+   * Shows the DVR bar over the stream's seekable window while a stream with DVR plays (live or
+   * reconnecting), with the controls; hides it otherwise.
+   */
+  #syncDvr(): void {
+    const dvr = this.#dvr;
+    const media = this.#media;
+    const store = this.#store;
+    if (!dvr || !media) return;
+    if (store) dvr.toggleAttribute("data-hidden", !store.controlsVisible);
+    const onAir = this.#liveState === "live" || this.#liveState === "reconnecting";
+    if (onAir && this.#whep) {
+      // WebRTC has no past: the bar shows the window with the viewer at live, to go back from there.
+      dvr.update(webrtcDvrBar(this.#metadata?.dvrWindowSeconds ?? 0));
+      return;
+    }
+    const playing = onAir && Boolean(media.source);
+    const range = playing && store ? seekWindow(seekableRanges(store)) : null;
+    const edge = store ? liveEdgeStart(store) : Number.NaN;
+    dvr.update(dvrBar(this.#metadata?.dvrWindowSeconds ?? 0, range, media.currentTime, edge), edge);
+  }
+
   /** Moves to `state`: the attribute, the screen and the `livestatechange` event. */
   #setLiveState(state: PlayerLiveState | null): void {
     const screen = this.#liveScreen;
@@ -841,6 +945,7 @@ export class VidcastxPlayerElement extends HTMLElement {
       screen.hidden = message === null;
       screen.textContent = message ?? "";
     }
+    this.#syncDvr();
     if (this.#liveState === state) return;
     this.#liveState = state;
     if (state === null) {
@@ -864,7 +969,7 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#endpoints = null;
     this.#reconnects = 0;
     this.#viewerWasPlaying = false;
-    this.#webrtcFailed = false;
+    this.#stayOnHls = false;
     this.#stopLive();
     this.#menu?.setChapters([]);
     if (this.#media?.source) this.#media.source = null;

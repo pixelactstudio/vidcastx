@@ -29,33 +29,33 @@ What a watch or embed page needs, for a video or a live stream (`live: true`). S
 
 ### Response 200
 
-| Field                 | Type                                                                | Description                                                                                                                                                                                                                                                                |
-| --------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `playbackId`          | `string`                                                            |                                                                                                                                                                                                                                                                            |
-| `title`               | `string`                                                            |                                                                                                                                                                                                                                                                            |
-| `description`         | `string \| null`                                                    |                                                                                                                                                                                                                                                                            |
-| `status`              | `"ready"`                                                           |                                                                                                                                                                                                                                                                            |
-| `duration`            | `number \| null`                                                    | Duration in seconds                                                                                                                                                                                                                                                        |
-| `resolution`          | `string \| null`                                                    |                                                                                                                                                                                                                                                                            |
-| `aspectRatio`         | `string \| null`                                                    |                                                                                                                                                                                                                                                                            |
-| `posterUrl`           | `string \| null`                                                    | Poster image URL (carries the token for signed videos)                                                                                                                                                                                                                     |
-| `previewUrl`          | `string \| null`                                                    | Hover preview URL (carries the token for signed videos)                                                                                                                                                                                                                    |
-| `playbackUrl`         | `string \| null`                                                    | HLS master playlist URL (carries the token for signed videos)                                                                                                                                                                                                              |
-| `storyboardUrl`       | `string \| null`                                                    | Storyboard WebVTT URL for scrub previews (carries the token for signed videos)                                                                                                                                                                                             |
-| `createdAt`           | `string (date-time)`                                                |                                                                                                                                                                                                                                                                            |
-| `chapters`            | `array<object>`                                                     |                                                                                                                                                                                                                                                                            |
-| `chapters[].start`    | `number`                                                            |                                                                                                                                                                                                                                                                            |
-| `chapters[].title`    | `string`                                                            |                                                                                                                                                                                                                                                                            |
-| `captions`            | `array<object>`                                                     |                                                                                                                                                                                                                                                                            |
-| `captions[].language` | `string`                                                            |                                                                                                                                                                                                                                                                            |
-| `captions[].label`    | `string`                                                            |                                                                                                                                                                                                                                                                            |
-| `captions[].url`      | `string`                                                            |                                                                                                                                                                                                                                                                            |
-| `live`                | `boolean`                                                           | True for a live stream                                                                                                                                                                                                                                                     |
-| `liveStatus`          | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |                                                                                                                                                                                                                                                                            |
-| `lastSessionEndedAt`  | `string (date-time) \| null`                                        | When the stream's most recent session ended; null if never, while a session is open, or for a video                                                                                                                                                                        |
-| `recordingPlaybackId` | `string \| null`                                                    | Playback ID of the most recent ended session's recording, once it is ready                                                                                                                                                                                                 |
-| `recordingToken`      | `string \| null`                                                    | Playback token for a signed recording, pass it as `?token=`. Set only when this request carried a valid token for the signed stream, and expires no later than that token; null otherwise (public recordings need none)                                                    |
-| `webrtcUrl`           | `string \| null`                                                    | WHEP endpoint for sub-second WebRTC playback (carries the token for signed streams). Set only while the live stream plays, when it has `webrtcPlayback` on and the install offers WebRTC; null otherwise. Players that cannot connect over WebRTC use `playbackUrl` (HLS). |
+| Field                 | Type                                                                | Description                                                                                                                                                                                                             |
+| --------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `playbackId`          | `string`                                                            |                                                                                                                                                                                                                         |
+| `title`               | `string`                                                            |                                                                                                                                                                                                                         |
+| `description`         | `string \| null`                                                    |                                                                                                                                                                                                                         |
+| `status`              | `"ready"`                                                           |                                                                                                                                                                                                                         |
+| `duration`            | `number \| null`                                                    | Duration in seconds                                                                                                                                                                                                     |
+| `resolution`          | `string \| null`                                                    |                                                                                                                                                                                                                         |
+| `aspectRatio`         | `string \| null`                                                    |                                                                                                                                                                                                                         |
+| `posterUrl`           | `string \| null`                                                    | Poster image URL (carries the token for signed videos)                                                                                                                                                                  |
+| `previewUrl`          | `string \| null`                                                    | Hover preview URL (carries the token for signed videos)                                                                                                                                                                 |
+| `playbackUrl`         | `string \| null`                                                    | HLS master playlist URL (carries the token for signed videos)                                                                                                                                                           |
+| `storyboardUrl`       | `string \| null`                                                    | Storyboard WebVTT URL for scrub previews (carries the token for signed videos)                                                                                                                                          |
+| `createdAt`           | `string (date-time)`                                                |                                                                                                                                                                                                                         |
+| `chapters`            | `array<object>`                                                     |                                                                                                                                                                                                                         |
+| `chapters[].start`    | `number`                                                            |                                                                                                                                                                                                                         |
+| `chapters[].title`    | `string`                                                            |                                                                                                                                                                                                                         |
+| `captions`            | `array<object>`                                                     |                                                                                                                                                                                                                         |
+| `captions[].language` | `string`                                                            |                                                                                                                                                                                                                         |
+| `captions[].label`    | `string`                                                            |                                                                                                                                                                                                                         |
+| `captions[].url`      | `string`                                                            |                                                                                                                                                                                                                         |
+| `live`                | `boolean`                                                           | True for a live stream                                                                                                                                                                                                  |
+| `liveStatus`          | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |                                                                                                                                                                                                                         |
+| `dvrWindowSeconds`    | `integer \| null`                                                   |                                                                                                                                                                                                                         |
+| `lastSessionEndedAt`  | `string (date-time) \| null`                                        | When the stream's most recent session ended; null if never, while a session is open, or for a video                                                                                                                     |
+| `recordingPlaybackId` | `string \| null`                                                    | Playback ID of the most recent ended session's recording, once it is ready                                                                                                                                              |
+| `recordingToken`      | `string \| null`                                                    | Playback token for a signed recording, pass it as `?token=`. Set only when this request carried a valid token for the signed stream, and expires no later than that token; null otherwise (public recordings need none) |
 
 ### Errors
 
@@ -120,73 +120,6 @@ Errors are JSON, `{ "error": "message" }`.
 curl -X POST "$VIDCASTX_URL/api/v1/playback/pb_abc123/views" \
   -H "Content-Type: application/json" \
   -d '{"viewerId":"<viewerId>"}'
-```
-
-## Start WebRTC playback (WHEP)
-
-`POST` `/api/v1/playback/{playbackId}/whep`
-
-Sub-second playback of a live stream over WebRTC (WHEP, RFC 9725), for streams with `webrtcPlayback` on while they play: post an SDP offer (`Content-Type: application/sdp`) with its ICE candidates gathered, get the SDP answer and, in `Location`, the session URL to `DELETE` when done. Use `webrtcUrl` from the playback metadata, which carries the token of a signed stream. Trickle ICE (`PATCH`) is not supported. Media flows over UDP straight from the live server, never through a CDN, in the encoder's one quality; fall back to `playbackUrl` (HLS) when WebRTC cannot connect.
-
-**Authentication.** None. Videos with a `signed` playback policy need a `token` query parameter (see [Create a playback token](/docs/api-reference/videos#create-a-playback-token)).
-
-### Path parameters
-
-| Name         | Type     | Required | Description                 |
-| ------------ | -------- | -------- | --------------------------- |
-| `playbackId` | `string` | yes      | pattern `^pb_[A-Za-z0-9]+$` |
-
-### Query parameters
-
-| Name    | Type     | Required |
-| ------- | -------- | -------- |
-| `token` | `string` | no       |
-
-### Response 201
-
-### Errors
-
-Errors are JSON, `{ "error": "message" }`.
-
-- `400` Bad request: Invalid SDP offer
-- `401` Unauthorized: Signed stream and no token
-- `403` Forbidden: Invalid or expired token
-- `404` Not found: Unknown stream, not live, or WebRTC playback not enabled for it (or the install)
-- `503` Error: The live server could not be reached; retry, or play over HLS
-
-### Example
-
-```bash
-curl -X POST "$VIDCASTX_URL/api/v1/playback/pb_abc123/whep"
-```
-
-## End WebRTC playback
-
-`DELETE` `/api/v1/playback/{playbackId}/whep/{sessionId}`
-
-Ends a WebRTC session started with `POST /api/v1/playback/{playbackId}/whep`: the URL is that response's `Location`. Sessions also end by themselves when the viewer's connection goes away.
-
-**Authentication.** None. Videos with a `signed` playback policy need a `token` query parameter (see [Create a playback token](/docs/api-reference/videos#create-a-playback-token)).
-
-### Path parameters
-
-| Name         | Type     | Required | Description                                                              |
-| ------------ | -------- | -------- | ------------------------------------------------------------------------ |
-| `playbackId` | `string` | yes      | pattern `^pb_[A-Za-z0-9]+$`                                              |
-| `sessionId`  | `string` | yes      | pattern `^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$` |
-
-### Response 204
-
-### Errors
-
-Errors are JSON, `{ "error": "message" }`.
-
-- `404` Not found: Unknown or already ended session
-
-### Example
-
-```bash
-curl -X DELETE "$VIDCASTX_URL/api/v1/playback/pb_abc123/whep/<sessionId>"
 ```
 
 ## Get the HLS master playlist

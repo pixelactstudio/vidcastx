@@ -31,6 +31,14 @@ const EVENT_DESCRIPTIONS: Record<WebhookEventType, string> = {
   "live_stream.disabled": "A live stream was disabled.",
   "live_stream.deleted": "A live stream was deleted.",
   "live_session.ended": "A live session ended.",
+  "simulcast_target.created": "A simulcast target was added to a live stream.",
+  "simulcast_target.updated": "A simulcast target was changed.",
+  "simulcast_target.deleted": "A simulcast target was removed.",
+  "simulcast_target.starting": "Forwarding to a simulcast target is starting.",
+  "simulcast_target.live": "A live stream is being forwarded to a simulcast target.",
+  "simulcast_target.retrying": "The connection to a simulcast target dropped; retrying.",
+  "simulcast_target.failed": "Forwarding to a simulcast target gave up after repeated failures.",
+  "simulcast_target.idle": "Forwarding to a simulcast target stopped.",
 };
 
 /** The events an endpoint can subscribe to, in the order the form lists them. */
@@ -57,6 +65,14 @@ export const WEBHOOK_EVENT_TYPES = [
   "live_stream.disabled",
   "live_stream.deleted",
   "live_session.ended",
+  "simulcast_target.created",
+  "simulcast_target.updated",
+  "simulcast_target.deleted",
+  "simulcast_target.starting",
+  "simulcast_target.live",
+  "simulcast_target.retrying",
+  "simulcast_target.failed",
+  "simulcast_target.idle",
 ] as const satisfies readonly WebhookEventType[];
 
 export const WEBHOOK_EVENTS = WEBHOOK_EVENT_TYPES.map((type) => ({ type, description: EVENT_DESCRIPTIONS[type] }));

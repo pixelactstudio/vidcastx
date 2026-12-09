@@ -1,4 +1,4 @@
-import type { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream-schema";
+import type { liveSessions, liveStreams, simulcastTargets } from "@vidcastx/database/schema/live-stream-schema";
 import { masterPlaylistUrl } from "@server/modules/v1/playback/urls";
 
 import { ingestEndpoints, publishSettings } from "./ingest";
@@ -26,6 +26,7 @@ export function presentLiveStream(stream: LiveStream) {
     // Where encoders connect (no key in it): OBS's "Server", and the RTMPS and SRT addresses.
     ingest: ingestEndpoints(liveSettings.ingest),
     reconnectWindowSeconds: stream.reconnectWindowSeconds,
+    dvrWindowSeconds: stream.dvrWindowSeconds,
     recordingEnabled: stream.recordingEnabled,
     webrtcPlayback: stream.webrtcPlayback,
     externalId: stream.externalId,
@@ -62,3 +63,32 @@ export function presentLiveSession(session: LiveSession) {
 }
 
 export type PublicLiveSession = ReturnType<typeof presentLiveSession>;
+
+type SimulcastTarget = typeof simulcastTargets.$inferSelect;
+
+/** How a stream key's hint is shown: masked, with at most its last few characters. */
+export function maskStreamKeyHint(hint: string): string {
+  return `••••${hint}`;
+}
+
+/**
+ * The public simulcast target shape: an explicit allowlist. The stream key
+ * never leaves the API in any form but the masked hint; `orgId` stays internal.
+ */
+export function presentSimulcastTarget(target: SimulcastTarget) {
+  return {
+    id: target.id,
+    liveStreamId: target.liveStreamId,
+    name: target.name,
+    url: target.url,
+    streamKeyHint: maskStreamKeyHint(target.streamKeyHint),
+    enabled: target.enabled,
+    status: target.status,
+    lastError: target.lastError,
+    statusChangedAt: target.statusChangedAt,
+    createdAt: target.createdAt,
+    updatedAt: target.updatedAt,
+  };
+}
+
+export type PublicSimulcastTarget = ReturnType<typeof presentSimulcastTarget>;

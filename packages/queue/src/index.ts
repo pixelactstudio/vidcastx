@@ -5,6 +5,7 @@ import { redis } from "@vidcastx/redis";
 
 import type {
   LiveJobData,
+  LiveRecordingJobData,
   TranscodeJobData,
   VideoAiJobData,
   VideoIngestJobData,
@@ -62,10 +63,12 @@ export const videoIngestQueue = new Queue<VideoIngestJobData>(QUEUES.VIDEO_INGES
 });
 
 /**
- * One job per live session (job id = session id), running while the encoder
- * publishes. Not retried: the API enqueues a session again when its encoder
- * reconnects, and the reconciliation cron re-adds a job that went missing.
- * Finished jobs are removed so the same session can be queued again.
+ * One job per connection of a live session (`liveJobId`), running while the
+ * encoder publishes. Not retried: the worker restarts FFmpeg itself and
+ * reports a session it cannot keep up as errored, the API queues the
+ * session's next connection when its encoder reconnects, and the
+ * reconciliation cron re-adds a job that went missing. A worker that dies
+ * mid-session leaves the job stalled, and BullMQ hands it to another worker.
  */
 export const liveQueue = new Queue<LiveJobData>(QUEUES.LIVE, {
   connection: redis,
@@ -73,6 +76,22 @@ export const liveQueue = new Queue<LiveJobData>(QUEUES.LIVE, {
     attempts: 1,
     removeOnComplete: true,
     removeOnFail: true,
+  },
+});
+
+/**
+ * One job per ended live session (job id = session id). Retried with backoff
+ * (joining and uploading a long recording can fail on a busy disk or
+ * network); the segments stay on disk until the upload succeeds. The live
+ * worker reports a job that ran out of attempts, which fails the video.
+ */
+export const liveRecordingQueue = new Queue<LiveRecordingJobData>(QUEUES.LIVE_RECORDING, {
+  connection: redis,
+  defaultJobOptions: {
+    attempts: 5,
+    backoff: { type: "exponential", delay: 30_000 },
+    removeOnComplete: true,
+    removeOnFail: { age: 7 * 24 * 60 * 60 },
   },
 });
 

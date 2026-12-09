@@ -64,3 +64,7 @@ prod.env
 
 # RTMPS certificate for MediaMTX (docker-compose.prod.yml, profile live)
 /mediamtx-certs/
+
+# MediaMTX's live recordings in development (docker-compose.yml, profile live)
+.live-recordings/*
+!.live-recordings/.gitkeep

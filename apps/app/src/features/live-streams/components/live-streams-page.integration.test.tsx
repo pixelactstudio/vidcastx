@@ -18,10 +18,11 @@ const ROOT = { folder: null, folders: [], pinnedFolders: [], videos: [], pinnedV
 const MARKETING = { id: "fld_marketing", name: "Marketing", parentId: null };
 
 /** A fake API whose list grows as streams are created, with a folder to save recordings in. */
-function fakeLiveServer(initial: LiveStream[]) {
+function fakeLiveServer(initial: LiveStream[], dvrMaxSeconds = 14_400) {
   const streams = [...initial];
   const api = installFakeApi()
     .on("GET", "/api/v1/live-streams", () => reply(list(streams)))
+    .on("GET", "/api/v1/live-streams/limits", () => reply({ dvrMaxSeconds }))
     .on("GET", "/api/v1/folders/browse", ({ query }) =>
       reply(
         query.get("parentId") === "fld_marketing"
@@ -94,6 +95,9 @@ describe("Live streams page", () => {
     const reconnect = within(dialog).getByLabelText("Reconnect window (seconds)");
     await user.clear(reconnect);
     await user.type(reconnect, "120");
+    const dvr = within(dialog).getByLabelText("DVR window (minutes)");
+    await user.clear(dvr);
+    await user.type(dvr, "30");
     await user.click(within(dialog).getByRole("switch", { name: "Record each session as a video" }));
     await user.click(within(dialog).getByRole("button", { name: "Create live stream" }));
 
@@ -105,6 +109,7 @@ describe("Live streams page", () => {
         visibility: "public",
         mode: "passthrough",
         reconnectWindowSeconds: 120,
+        dvrWindowSeconds: 1800,
         recordingEnabled: false,
       },
     ]);
@@ -141,6 +146,51 @@ describe("Live streams page", () => {
     expect(await within(dialog).findByText("Enter a name")).toBeVisible();
     expect(within(dialog).getByText("Use at most 1800 seconds (30 minutes)")).toBeVisible();
     expect(api.requestsTo("POST", "/api/v1/live-streams")).toHaveLength(0);
+  });
+
+  test("takes a DVR window up to the server's limit, and offers none when the server has DVR off", async () => {
+    const api = fakeLiveServer([], 3600);
+    const { user } = await renderInApp(<LiveStreamsPage />);
+    await screen.findByText("No live streams yet");
+
+    await user.click(screen.getByRole("button", { name: "Create live stream" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText(/this server allows up to 60 minutes/)).toBeVisible();
+    await user.type(within(dialog).getByLabelText("Name"), "Long one");
+    const dvr = within(dialog).getByLabelText("DVR window (minutes)");
+    await user.clear(dvr);
+    await user.type(dvr, "61");
+    await user.click(within(dialog).getByRole("button", { name: "Create live stream" }));
+    expect(await within(dialog).findByText("Use at most 60 minutes on this server")).toBeVisible();
+    expect(api.requestsTo("POST", "/api/v1/live-streams")).toHaveLength(0);
+
+    await user.clear(dvr);
+    await user.type(dvr, "60");
+    await user.click(within(dialog).getByRole("button", { name: "Create live stream" }));
+    await waitFor(() => {
+      expect(api.requestsTo("POST", "/api/v1/live-streams").map((request) => request.body)).toEqual([
+        expect.objectContaining({ name: "Long one", dvrWindowSeconds: 3600 }),
+      ]);
+    });
+  });
+
+  test("leaves the DVR window out of the form when the server has DVR off", async () => {
+    const api = fakeLiveServer([], 0);
+    const { user } = await renderInApp(<LiveStreamsPage />);
+    await screen.findByText("No live streams yet");
+
+    await user.click(screen.getByRole("button", { name: "Create live stream" }));
+    const dialog = await screen.findByRole("dialog");
+    await waitFor(() => {
+      expect(within(dialog).queryByLabelText("DVR window (minutes)")).not.toBeInTheDocument();
+    });
+    await user.type(within(dialog).getByLabelText("Name"), "No DVR");
+    await user.click(within(dialog).getByRole("button", { name: "Create live stream" }));
+    await waitFor(() => {
+      expect(api.requestsTo("POST", "/api/v1/live-streams").map((request) => request.body)).toEqual([
+        expect.objectContaining({ name: "No DVR", dvrWindowSeconds: 0 }),
+      ]);
+    });
   });
 
   test("keeps the create dialog open when the API refuses the stream", async () => {

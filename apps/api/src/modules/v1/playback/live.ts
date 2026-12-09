@@ -29,6 +29,8 @@ export interface LivePlayable {
   title: string;
   createdAt: Date;
   status: LiveStreamStatus;
+  /** Seconds viewers can seek back while live (DVR); 0 when off. */
+  dvrWindowSeconds: number;
   /** The open session, while the stream is live (its ID prefixes every segment name). */
   sessionId: string | null;
   /** When the most recent session ended; null if none ever did, or while a session is open. */
@@ -75,6 +77,7 @@ export async function loadLivePlayable(playbackId: string): Promise<LivePlayable
       playbackPolicy: true,
       name: true,
       status: true,
+      dvrWindowSeconds: true,
       createdAt: true,
       webrtcPlayback: true,
     },
@@ -106,6 +109,7 @@ export async function loadLivePlayable(playbackId: string): Promise<LivePlayable
     title: stream.name,
     createdAt: stream.createdAt,
     status: stream.status,
+    dvrWindowSeconds: stream.dvrWindowSeconds,
     sessionId: open?.id ?? null,
     lastSessionEndedAt: open ? null : (lastEnded?.endedAt ?? null),
     recordingPlaybackId: recording?.playbackId ?? null,

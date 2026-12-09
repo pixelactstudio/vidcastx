@@ -76,6 +76,7 @@ const MetadataKeys = [
   "captions",
   "live",
   "liveStatus",
+  "dvrWindowSeconds",
   "lastSessionEndedAt",
   "recordingPlaybackId",
   "recordingToken",
@@ -93,9 +94,12 @@ async function json(res: Response): Promise<Record<string, unknown>> {
 }
 
 /** A stream whose worker produces output: connected, then active, with its open session. */
-async function activeStream(visibility: "public" | "private" = "public") {
+async function activeStream(
+  visibility: "public" | "private" = "public",
+  overrides: Parameters<typeof insertLiveStream>[1] = {},
+) {
   const session = await createSession();
-  const stream = await insertLiveStream(session.orgId, { visibility, name: "Launch day" });
+  const stream = await insertLiveStream(session.orgId, { visibility, name: "Launch day", ...overrides });
   const connected = await moveLiveStream(stream.id, "connected");
   if (!connected.ok || !connected.openedSession) throw new Error("the fixture stream did not connect");
   const active = await moveLiveStream(stream.id, "active");
@@ -144,6 +148,7 @@ describe("GET /api/v1/playback/:playbackId for a live stream", () => {
       captions: [],
       live: true,
       liveStatus: "active",
+      dvrWindowSeconds: 0,
       lastSessionEndedAt: null,
       recordingPlaybackId: null,
       recordingToken: null,
@@ -287,6 +292,52 @@ describe("GET /api/v1/playback/:playbackId for a live stream", () => {
 
     expect(res.status).toBe(200);
     expect(await json(res)).toEqual({ counted: false });
+  });
+});
+
+/** A DVR rendition as the worker writes it: `count` 2 s segments, the oldest numbered `first`. */
+function dvrRendition(sessionId: string, first: number, count: number): string {
+  const segments = Array.from(
+    { length: count },
+    (_, index) => `#EXTINF:2.000000,\n${sessionId}_720p_${String(first + index).padStart(5, "0")}.ts`,
+  );
+  return [
+    "#EXTM3U",
+    "#EXT-X-VERSION:6",
+    "#EXT-X-TARGETDURATION:2",
+    `#EXT-X-MEDIA-SEQUENCE:${String(first)}`,
+    ...segments,
+    "",
+  ].join("\n");
+}
+
+describe("DVR", () => {
+  it("tells the player how far back a stream can be watched (0 without DVR)", async () => {
+    const dvr = await activeStream("public", { dvrWindowSeconds: 1800 });
+    const plain = await activeStream();
+
+    expect((await json(await get(dvr.playbackId))).dvrWindowSeconds).toBe(1800);
+    expect((await json(await get(plain.playbackId))).dvrWindowSeconds).toBe(0);
+  });
+
+  it("proxies the whole DVR window of a rendition, every segment pointing at the API", async () => {
+    const { stream, playbackId, sessionId } = await activeStream("public", { dvrWindowSeconds: 3600 });
+    // An hour of 2 s segments, the window already sliding (the oldest still listed is number 40).
+    worker.playlist(stream.id, "720p.m3u8", dvrRendition(sessionId, 40, 1800));
+
+    const res = await get(`${playbackId}/720p.m3u8`);
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("public, max-age=1");
+    const lines = (await res.text()).split("\n");
+    const segments = lines.filter((line) => line.endsWith(".ts"));
+    expect(segments).toHaveLength(1800);
+    expect(segments[0]).toBe(`${API}/${playbackId}/segments/public/${sessionId}/${sessionId}_720p_00040.ts`);
+    expect(segments.at(-1)).toBe(`${API}/${playbackId}/segments/public/${sessionId}/${sessionId}_720p_01839.ts`);
+    expect(lines).toContain("#EXT-X-MEDIA-SEQUENCE:40");
+    // Still a live playlist: no end, and not an EVENT (old segments leave the window).
+    expect(lines).not.toContain("#EXT-X-ENDLIST");
+    expect(lines.some((line) => line.startsWith("#EXT-X-PLAYLIST-TYPE"))).toBe(false);
   });
 });
 
