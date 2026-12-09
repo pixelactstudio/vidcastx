@@ -4,6 +4,7 @@ import { emitLiveSessionEnded, emitLiveStreamDeleted, emitLiveStreamEvent } from
 import { readLiveStreamHealth } from "@server/live/health";
 import { moveLiveStream } from "@server/live/lifecycle";
 import { presentLiveStream } from "@server/live/presenter";
+import { discardRecordingVideos, queueRecordingBestEffort } from "@server/live/recording";
 import { liveSettings } from "@server/live/settings";
 import { signalLiveEndedBestEffort } from "@server/live/signals";
 import { isLive } from "@server/live/transitions";
@@ -23,12 +24,14 @@ import {
   LiveSessionListResponse,
   LiveStreamHealthResponse,
   LiveStreamIdParam,
+  LiveStreamLimitsResponse,
   LiveStreamListResponse,
   LiveStreamResponse,
   LiveStreamWithKeyResponse,
   UpdateLiveStreamBody,
 } from "./model";
 import { LiveStreamService } from "./service";
+import { simulcastTargetController } from "./simulcast-targets";
 
 /** Default playback-token lifetime: one hour, as for videos. */
 const DEFAULT_TOKEN_TTL_SECONDS = 60 * 60;
@@ -100,7 +103,7 @@ const liveStreamItemController = new Elysia({
     {
       detail: operation("Live Streams", "Update a live stream", {
         description:
-          "Change the name, folder, visibility, mode, reconnect window, recording, live captions, `externalId` or `passthrough`. Mode, recording and live caption changes apply from the next session. Turning live captions on is refused (400) without a speech-to-text provider. Sends `live_stream.updated`.",
+          "Change the name, folder, visibility, mode, reconnect window, DVR window, recording, live captions, `externalId` or `passthrough`. Mode, DVR, recording and live caption changes apply from the next session. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`, or when turning live captions on without a speech-to-text provider. Sends `live_stream.updated`.",
       }),
       body: UpdateLiveStreamBody,
       response: { 200: LiveStreamResponse, 400: ErrorResponse, 404: ErrorResponse },
@@ -115,15 +118,19 @@ const liveStreamItemController = new Elysia({
       await invalidatePlayable(result.deleted.playbackId);
       if (result.endedSession) {
         await signalLiveEndedBestEffort(result.endedSession.id);
+        // No video for a deleted stream's last session: the worker only deletes its recorded segments.
+        await queueRecordingBestEffort(result.endedSession, { withVideo: false });
         await emitLiveSessionEnded(result.endedSession, result.deleted);
       }
+      // Recordings not saved yet go with their sessions: no draft is left behind.
+      await discardRecordingVideos(result.unsavedRecordings);
       await emitLiveStreamDeleted(result.deleted);
       return { status: "deleted" as const, id: liveStream.id };
     },
     {
       detail: operation("Live Streams", "Delete a live stream", {
         description:
-          "Deletes the stream and its session history; recordings stay in the library as videos. A live session is ended first (`live_session.ended`, reason `deleted`). Sends `live_stream.deleted`. Needs an owner or admin role (API keys qualify).",
+          "Deletes the stream and its session history; saved recordings stay in the library as videos. A live session is ended first (`live_session.ended`, reason `deleted`) and its recording is discarded, as are recordings not saved yet (their draft videos are deleted, with `video.deleted`). Sends `live_stream.deleted`. Needs an owner or admin role (API keys qualify).",
       }),
       requireManager: true,
       response: { 200: DeleteLiveStreamResponse, 403: ErrorResponse, 404: ErrorResponse },
@@ -287,6 +294,19 @@ export const liveStreamController = new Elysia({
     },
   )
 
+  .get(
+    "/limits",
+    function getLiveStreamLimits() {
+      return { dvrMaxSeconds: liveSettings.dvrMaxSeconds };
+    },
+    {
+      detail: operation("Live Streams", "Get the live stream limits", {
+        description: "This server's limits on live stream settings: the longest DVR window a stream may set.",
+      }),
+      response: { 200: LiveStreamLimitsResponse },
+    },
+  )
+
   .post(
     "/",
     async function createLiveStream({ body, principal, status }) {
@@ -298,11 +318,13 @@ export const liveStreamController = new Elysia({
     {
       detail: operation("Live Streams", "Create a live stream", {
         description:
-          "Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 400 when `liveCaptions` is on and no speech-to-text provider is configured; 409 when the organization already has `LIVE_MAX_STREAMS_PER_ORG` streams.",
+          "Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`, or when `liveCaptions` is on and no speech-to-text provider is configured; 409 when the organization already has `LIVE_MAX_STREAMS_PER_ORG` streams.",
       }),
       body: CreateLiveStreamBody,
       response: { 200: LiveStreamWithKeyResponse, 400: ErrorResponse, 409: ErrorResponse },
     },
   )
 
+  // Before the item controller: `/:id/simulcast-targets/...` has its own routes and params.
+  .use(simulcastTargetController)
   .use(liveStreamItemController);

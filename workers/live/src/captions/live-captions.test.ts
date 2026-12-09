@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExtractAudio } from "./audio";
 import type { ChunkReport } from "./live-captions";
 import type { TranscribeRequest, Transcriber } from "./stt";
-import { CAPTIONS_PLAYLIST, LiveCaptions } from "./live-captions";
+import { CAPTIONS_PLAYLIST, LiveCaptions, playlistChunks } from "./live-captions";
 
 const SESSION = "lss_test";
 const START = Date.parse("2026-12-09T10:00:00.000Z");
@@ -50,7 +50,7 @@ interface Harness {
   extracted: string[][];
 }
 
-function harness(transcribe?: Transcriber, extract?: ExtractAudio): Harness {
+function harness(transcribe?: Transcriber, extract?: ExtractAudio, windowSegments?: number): Harness {
   const reports: ChunkReport[] = [];
   const requests: TranscribeRequest[] = [];
   const extracted: string[][] = [];
@@ -59,6 +59,7 @@ function harness(transcribe?: Transcriber, extract?: ExtractAudio): Harness {
     sessionId: SESSION,
     rendition: "480p",
     language: "en",
+    windowSegments,
     pollMs: 60_000,
     now: () => START + 100_000,
     transcribe:
@@ -173,9 +174,37 @@ describe("LiveCaptions", () => {
     expect(files).toHaveLength(6);
   });
 
+  it("covers a DVR window, so viewers who seek back keep their captions", async () => {
+    // 60 s of DVR: 30 video segments, 10 chunks, plus one for the chunk being written.
+    const { captions } = harness(undefined, undefined, 30);
+    await writeVideoPlaylist(0, 3);
+    await captions.tick();
+    for (let first = 3; first <= 45; first += 3) {
+      await writeVideoPlaylist(0, first + 3);
+      await captions.tick();
+    }
+    const playlist = await read(CAPTIONS_PLAYLIST);
+    expect(vttFiles(playlist)).toHaveLength(11);
+    expect(vttFiles(playlist)[0]).toBe(`${SESSION}_captions_00015.vtt`);
+    expect(playlist).toContain("#EXT-X-MEDIA-SEQUENCE:5");
+    // Files leave the disk two chunks after they leave the playlist, as without DVR.
+    const files = (await readdir(directory)).filter((file) => file.endsWith(".vtt"));
+    expect(files).toHaveLength(13);
+  });
+
   it("waits for the video playlist to exist", async () => {
     const { captions, requests } = harness();
     await captions.tick();
     expect(requests).toEqual([]);
+  });
+});
+
+describe("playlistChunks", () => {
+  it("lists four chunks for the short window and covers longer DVR windows", () => {
+    expect(playlistChunks()).toBe(4);
+    expect(playlistChunks(6)).toBe(4);
+    expect(playlistChunks(30)).toBe(11);
+    // 4 hours of 2 s segments.
+    expect(playlistChunks(7200)).toBe(2401);
   });
 });

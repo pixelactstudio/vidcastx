@@ -52,6 +52,7 @@ What a watch or embed page needs, for a video or a live stream (`live: true`). S
 | `captions[].url`      | `string`                                                            |                                                                                                                                                                                                                         |
 | `live`                | `boolean`                                                           | True for a live stream                                                                                                                                                                                                  |
 | `liveStatus`          | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |                                                                                                                                                                                                                         |
+| `dvrWindowSeconds`    | `integer \| null`                                                   |                                                                                                                                                                                                                         |
 | `lastSessionEndedAt`  | `string (date-time) \| null`                                        | When the stream's most recent session ended; null if never, while a session is open, or for a video                                                                                                                     |
 | `recordingPlaybackId` | `string \| null`                                                    | Playback ID of the most recent ended session's recording, once it is ready                                                                                                                                              |
 | `recordingToken`      | `string \| null`                                                    | Playback token for a signed recording, pass it as `?token=`. Set only when this request carried a valid token for the signed stream, and expires no later than that token; null otherwise (public recordings need none) |
@@ -280,7 +281,7 @@ curl "$VIDCASTX_URL/api/v1/playback/pb_abc123/storyboard.vtt"
 
 `GET` `/api/v1/playback/{playbackId}/subtitles/{file}`
 
-The HLS subtitles rendition of a caption track (e.g. `en.m3u8`), pointing at its presigned WebVTT file. For a live stream with live captions: the worker's sliding window of WebVTT segments, cached for a second, each served through the segment route (or the CDN); 404 while the stream is not live, 503 (with `Retry-After`) while its worker is briefly unavailable.
+The HLS subtitles rendition of a caption track (e.g. `en.m3u8`), pointing at its presigned WebVTT file.
 
 **Authentication.** None. Videos with a `signed` playback policy need a `token` query parameter (see [Create a playback token](/docs/api-reference/videos#create-a-playback-token)).
 
@@ -308,7 +309,6 @@ Errors are JSON, `{ "error": "message" }`.
 - `401` Unauthorized
 - `403` Forbidden
 - `404` Not found
-- `503` Error
 
 ### Example
 

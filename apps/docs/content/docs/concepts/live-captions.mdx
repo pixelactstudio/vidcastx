@@ -41,6 +41,7 @@ The master playlist gains a subtitles rendition, offered as soon as the session'
 
 - Cached for a second (`public, max-age=1`, or `private, no-store` for a signed stream).
 - Every WebVTT segment goes through the segment route (or the CDN with `PLAYBACK_DELIVERY=cdn`), with the token of a signed stream, and is cached forever: its name carries the session.
+- It covers the same window as the video: with [DVR](/docs/concepts/live-streams#dvr) on, viewers who seek back keep their captions for the whole window.
 - `404` while the stream is not live, `503` with `Retry-After` while its worker is briefly away.
 
 The playback metadata's `captions` list stays empty for a live stream: the track is in the HLS stream itself.

@@ -21,7 +21,7 @@ export interface StackOptions {
   project: string;
   /** Checkout whose `docker-compose.prod.yml` (and Dockerfiles) the stack runs from. */
   checkout?: string;
-  /** Layer the test-only overlay (fakes, Mailpit, private webhook URLs, live on) on top, with the `live` profile. */
+  /** Layer the test-only overlay (fakes, Mailpit, private webhook URLs, live on) on top, and turn the `live` profile on. */
   withOverlay?: boolean;
   /** Image tag (`VIDCASTX_TAG`). */
   tag?: string;
@@ -57,6 +57,7 @@ function envFileContents(tag: string): string {
     PLAYBACK_SIGNING_SECRET: secret(),
     TRANSCODER_SECRET: secret(),
     LIVE_READ_SECRET: secret(),
+    SIMULCAST_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
     // Live ingest on ports clear of a development MediaMTX, advertised to encoders as such.
     LIVE_RTMP_PORT: String(env.SYSTEM_RTMP_PORT),
     LIVE_RTMPS_PORT: String(env.SYSTEM_RTMPS_PORT),
@@ -110,7 +111,7 @@ export class Stack {
       "--env-file",
       this.envFile,
       ...files.flatMap((file) => ["-f", file]),
-      // The system stack runs live ingest (MediaMTX) too; the self-host stacks run the default install.
+      // The live services (MediaMTX and the live worker) ship in a profile, off by default; the system stack runs them.
       ...(this.withOverlay ? ["--profile", "live"] : []),
     ];
   }

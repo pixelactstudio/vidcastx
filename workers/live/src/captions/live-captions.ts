@@ -17,8 +17,8 @@ export const CAPTIONS_PLAYLIST = "captions.m3u8";
  * trail the picture by seconds (the PR of L12 has the measurements).
  */
 export const CHUNK_SEGMENTS = 3;
-/** Caption segments the subtitles playlist lists: 4 × 6 s covers the video's 12 s window with room. */
-const PLAYLIST_CHUNKS = 4;
+/** Caption segments the subtitles playlist lists at least: 4 × 6 s covers the video's 12 s window with room. */
+const MIN_PLAYLIST_CHUNKS = 4;
 /** Caption files kept on disk after they leave the playlist, for viewers that read it just before. */
 const KEEP_CHUNKS_AFTER = 2;
 const DEFAULT_POLL_MS = 500;
@@ -50,6 +50,12 @@ export interface LiveCaptionsOptions {
   rendition: string;
   /** ISO 639-1 code of the spoken language. */
   language: string;
+  /**
+   * Segments the video playlists list (the DVR window, or the short default
+   * one): the subtitles playlist covers as much, so viewers who seek back keep
+   * their captions.
+   */
+  windowSegments?: number;
   transcribe: Transcriber;
   extract?: ExtractAudio;
   pollMs?: number;
@@ -80,6 +86,11 @@ async function readIfPresent(file: string): Promise<string | null> {
   }
 }
 
+/** Caption segments the subtitles playlist lists for a video window of `windowSegments` segments. */
+export function playlistChunks(windowSegments = 0): number {
+  return Math.max(MIN_PLAYLIST_CHUNKS, Math.ceil(windowSegments / CHUNK_SEGMENTS) + 1);
+}
+
 function captionFileName(sessionId: string, firstSequence: number): string {
   return `${sessionId}_captions_${String(firstSequence).padStart(5, "0")}.vtt`;
 }
@@ -94,6 +105,7 @@ function captionFileName(sessionId: string, firstSequence: number): string {
  */
 export class LiveCaptions {
   private readonly options: LiveCaptionsOptions;
+  private readonly windowChunks: number;
   private readonly published: SubtitleSegment[] = [];
   private nextSequence: number | null = null;
   private subtitleSequence = 0;
@@ -104,6 +116,7 @@ export class LiveCaptions {
 
   constructor(options: LiveCaptionsOptions) {
     this.options = options;
+    this.windowChunks = playlistChunks(options.windowSegments);
   }
 
   private get now(): number {
@@ -234,7 +247,7 @@ export class LiveCaptions {
   }
 
   private async writePlaylist(): Promise<void> {
-    const window = this.published.slice(-PLAYLIST_CHUNKS);
+    const window = this.published.slice(-this.windowChunks);
     const target = Math.max(CHUNK_SEGMENTS * 2, ...window.map((segment) => segment.duration));
     const file = path.join(this.options.directory, CAPTIONS_PLAYLIST);
     // Written aside and renamed in one step, so the file server never serves half a playlist.
@@ -245,7 +258,7 @@ export class LiveCaptions {
 
   /** Delete caption files that left the playlist a while ago. */
   private async prune(): Promise<void> {
-    const keep = PLAYLIST_CHUNKS + KEEP_CHUNKS_AFTER;
+    const keep = this.windowChunks + KEEP_CHUNKS_AFTER;
     const old = this.published.splice(0, Math.max(0, this.published.length - keep));
     await Promise.all(old.map((segment) => rm(path.join(this.options.directory, segment.uri), { force: true })));
   }

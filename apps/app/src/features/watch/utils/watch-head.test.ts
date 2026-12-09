@@ -21,6 +21,7 @@ function ready(overrides: Partial<Extract<PlaybackLoad, { ok: true }>["playback"
       createdAt: new Date("2026-01-01"),
       live: false,
       liveStatus: null,
+      dvrWindowSeconds: null,
       lastSessionEndedAt: null,
       recordingPlaybackId: null,
       recordingToken: null,

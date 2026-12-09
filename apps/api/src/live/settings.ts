@@ -1,4 +1,5 @@
 import { env } from "../env";
+import { parseEncryptionKey } from "./simulcast-crypto";
 
 /**
  * The API's own host name: the default ingest host when no ingest address is
@@ -14,6 +15,8 @@ export const liveSettings = {
   /** With live off, every `/v1/live-streams` route answers 404 and ingest refuses encoders. */
   enabled: env.LIVE_ENABLED,
   maxStreamsPerOrg: env.LIVE_MAX_STREAMS_PER_ORG,
+  /** The longest DVR window (seconds) a stream may set; 0 means DVR is off on this install. */
+  dvrMaxSeconds: env.LIVE_DVR_MAX_SECONDS,
   /** Password of the `live-worker` reader (RTSP); unset, nobody may read a stream. */
   readSecret: env.LIVE_READ_SECRET,
   /** Ingest servers shown to encoders (no trailing slash). `rtmps` is null until RTMPS is configured. */
@@ -22,4 +25,10 @@ export const liveSettings = {
     rtmps: env.LIVE_RTMPS_URL?.replace(/\/+$/, "") ?? null,
     srt: (env.LIVE_SRT_URL ?? `srt://${apiHost}:8890`).replace(/\/+$/, ""),
   },
+  /** Encrypts simulcast targets' stream keys at rest (`SIMULCAST_ENCRYPTION_KEY`); null: simulcast is unavailable. */
+  simulcastEncryptionKey: env.SIMULCAST_ENCRYPTION_KEY ? parseEncryptionKey(env.SIMULCAST_ENCRYPTION_KEY) : null,
+  /** Allow simulcast servers on private networks (SSRF guard off; local development and tests only). */
+  simulcastAllowPrivateUrls: env.SIMULCAST_ALLOW_PRIVATE_URLS,
+  /** Simulcast targets one live stream may have. */
+  maxSimulcastTargetsPerStream: 5,
 };

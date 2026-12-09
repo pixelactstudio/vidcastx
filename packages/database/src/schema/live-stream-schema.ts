@@ -79,6 +79,11 @@ export const liveStreams = pgTable(
     streamKeyHash: text("stream_key_hash").notNull(),
     /** Seconds an encoder may be gone before the session ends. */
     reconnectWindowSeconds: integer("reconnect_window_seconds").notNull().default(60),
+    /**
+     * Seconds of the stream viewers can seek back to while it is live (DVR); 0 is off (a short
+     * sliding window only). At most `LIVE_DVR_MAX_SECONDS`, validated by the API.
+     */
+    dvrWindowSeconds: integer("dvr_window_seconds").notNull().default(0),
     /** Whether each session's recording becomes a video. */
     recordingEnabled: boolean("recording_enabled").notNull().default(true),
     /** Live captions: speech-to-text a few seconds behind live, as a subtitles track. Costs per minute, so off by default. */
@@ -120,6 +125,17 @@ export const liveSessions = pgTable(
     startedAt: timestamp("started_at").defaultNow().notNull(),
     endedAt: timestamp("ended_at"),
     endReason: liveSessionEndReasonEnum("end_reason"),
+    /**
+     * Whether this session's recording becomes a video: the stream's
+     * `recordingEnabled` when the session opened (changes apply from the next session).
+     */
+    recordingEnabled: boolean("recording_enabled").notNull().default(true),
+    /**
+     * How many times the encoder has connected in this session: 1 when it
+     * opens, one more for each reconnect within the window. Each connection
+     * gets its own live worker job.
+     */
+    connections: integer("connections").notNull().default(1),
     /** The video the session's recording became (L7). */
     recordingVideoId: text("recording_video_id").references(() => videos.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -131,6 +147,60 @@ export const liveSessions = pgTable(
       .on(table.liveStreamId)
       .where(sql`${table.endedAt} IS NULL`),
   ],
+);
+
+/**
+ * Where a simulcast target is, as the live worker last reported it:
+ * - `idle` — not forwarding: the stream is not live, or the target is disabled.
+ * - `starting` — the worker is connecting to the target.
+ * - `live` — the stream is being forwarded to the target.
+ * - `retrying` — the connection dropped; the worker tries again after a backoff.
+ * - `failed` — the worker gave up after repeated failures (until the target changes or the next session).
+ */
+export const SIMULCAST_TARGET_STATUSES = ["idle", "starting", "live", "retrying", "failed"] as const;
+export type SimulcastTargetStatus = (typeof SIMULCAST_TARGET_STATUSES)[number];
+
+export const simulcastTargetStatusEnum = pgEnum("simulcast_target_status", SIMULCAST_TARGET_STATUSES);
+
+/**
+ * Another platform (YouTube, Twitch, any RTMP or RTMPS server) a live stream
+ * is forwarded to while it is live, without re-encoding.
+ */
+export const simulcastTargets = pgTable(
+  "simulcast_target",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => generateId("sct")),
+    liveStreamId: text("live_stream_id")
+      .notNull()
+      .references(() => liveStreams.id, { onDelete: "cascade" }),
+    orgId: text("org_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    /** A label such as "YouTube". */
+    name: text("name").notNull(),
+    /** The platform's server, `rtmp://…` or `rtmps://…`, without the stream key. */
+    url: text("url").notNull(),
+    /**
+     * The platform's stream key, AES-256-GCM encrypted with `SIMULCAST_ENCRYPTION_KEY`
+     * (`apps/api/src/live/simulcast-crypto.ts`). Never returned; only the live worker gets it in clear.
+     */
+    streamKeyEncrypted: text("stream_key_encrypted").notNull(),
+    /** The key's last characters, shown masked so people can tell keys apart. */
+    streamKeyHint: text("stream_key_hint").notNull(),
+    enabled: boolean("enabled").notNull().default(true),
+    status: simulcastTargetStatusEnum("status").default("idle").notNull(),
+    /** Why the last attempt failed (secrets removed), while `retrying` or `failed`. */
+    lastError: text("last_error"),
+    statusChangedAt: timestamp("status_changed_at").defaultNow().notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [index("simulcast_target_liveStreamId_createdAt_idx").on(table.liveStreamId, table.createdAt)],
 );
 
 export const liveStreamsRelations = relations(liveStreams, ({ one, many }) => ({
@@ -147,6 +217,7 @@ export const liveStreamsRelations = relations(liveStreams, ({ one, many }) => ({
     references: [folders.id],
   }),
   sessions: many(liveSessions),
+  simulcastTargets: many(simulcastTargets),
 }));
 
 export const liveSessionsRelations = relations(liveSessions, ({ one }) => ({
@@ -161,5 +232,16 @@ export const liveSessionsRelations = relations(liveSessions, ({ one }) => ({
   recordingVideo: one(videos, {
     fields: [liveSessions.recordingVideoId],
     references: [videos.id],
+  }),
+}));
+
+export const simulcastTargetsRelations = relations(simulcastTargets, ({ one }) => ({
+  liveStream: one(liveStreams, {
+    fields: [simulcastTargets.liveStreamId],
+    references: [liveStreams.id],
+  }),
+  organization: one(organization, {
+    fields: [simulcastTargets.orgId],
+    references: [organization.id],
   }),
 }));

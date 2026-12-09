@@ -11,6 +11,7 @@ import { and, desc, eq, gt, lt, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { folders } from "@vidcastx/database/schema/folder-schema";
 import { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream-schema";
+import { videos } from "@vidcastx/database/schema/video-schema";
 import { generateId } from "@vidcastx/database/utils/id";
 
 type LiveStream = typeof liveStreams.$inferSelect;
@@ -23,6 +24,7 @@ export interface LiveStreamSettings {
   visibility: "private" | "public";
   mode: LiveStreamMode;
   reconnectWindowSeconds: number;
+  dvrWindowSeconds: number;
   recordingEnabled: boolean;
   liveCaptions: boolean;
   liveCaptionsLanguage: string;
@@ -58,6 +60,13 @@ async function folderBelongsToOrg(folderId: string, orgId: string): Promise<bool
   return Boolean(row);
 }
 
+/** Why `dvrWindowSeconds` is refused, or null when the install allows it. */
+export function dvrWindowError(dvrWindowSeconds: number | undefined): string | null {
+  if (dvrWindowSeconds === undefined || dvrWindowSeconds <= liveSettings.dvrMaxSeconds) return null;
+  if (liveSettings.dvrMaxSeconds === 0) return "DVR is turned off on this server: dvrWindowSeconds must be 0";
+  return `dvrWindowSeconds must be at most ${String(liveSettings.dvrMaxSeconds)} on this server`;
+}
+
 /** The next-page cursor: set when the query returned one row more than the page holds. */
 function nextCursorOf(rows: { id: string; cursorAt: string }[], limit: number): string | null {
   const last = rows.slice(0, limit).at(-1);
@@ -74,6 +83,8 @@ export const LiveStreamService = {
     if (data.liveCaptions && !liveCaptionsAvailable()) {
       return { ok: false as const, code: 400 as const, error: LIVE_CAPTIONS_UNAVAILABLE };
     }
+    const dvrError = dvrWindowError(data.dvrWindowSeconds);
+    if (dvrError) return { ok: false as const, code: 400 as const, error: dvrError };
     if (data.folderId && !(await folderBelongsToOrg(data.folderId, orgId))) {
       return { ok: false as const, code: 400 as const, error: "Folder not found" };
     }
@@ -99,6 +110,7 @@ export const LiveStreamService = {
           visibility: data.visibility ?? "private",
           mode: data.mode ?? "standard",
           reconnectWindowSeconds: data.reconnectWindowSeconds ?? 60,
+          dvrWindowSeconds: data.dvrWindowSeconds ?? 0,
           recordingEnabled: data.recordingEnabled ?? true,
           liveCaptions: data.liveCaptions ?? false,
           liveCaptionsLanguage: data.liveCaptionsLanguage ?? "en",
@@ -167,9 +179,11 @@ export const LiveStreamService = {
     };
   },
 
-  /** Change a stream's settings. Mode, recording and live caption changes apply from the next session. */
+  /** Change a stream's settings. Mode, DVR, recording and live caption changes apply from the next session. */
   async update(stream: LiveStream, patch: Partial<LiveStreamSettings>) {
     if (patch.liveCaptions && !liveCaptionsAvailable()) return { ok: false as const, error: LIVE_CAPTIONS_UNAVAILABLE };
+    const dvrError = dvrWindowError(patch.dvrWindowSeconds);
+    if (dvrError) return { ok: false as const, error: dvrError };
     if (patch.folderId && !(await folderBelongsToOrg(patch.folderId, stream.orgId))) {
       return { ok: false as const, error: "Folder not found" };
     }
@@ -198,11 +212,15 @@ export const LiveStreamService = {
   },
 
   /**
-   * Delete a stream and its sessions (recordings stay as videos). A session
-   * still open is closed first with the reason `deleted`, and returned so
-   * the caller can send `live_session.ended`.
+   * Delete a stream and its sessions (saved recordings stay as videos). A
+   * session still open is closed first with the reason `deleted`, and returned
+   * so the caller can send `live_session.ended`. `unsavedRecordings` are the
+   * videos of ended sessions whose recording was not saved yet (still drafts):
+   * the caller discards them, as the recordings go with their sessions.
    */
-  async delete(stream: LiveStream): Promise<{ deleted: LiveStream; endedSession: LiveSession | null } | null> {
+  async delete(
+    stream: LiveStream,
+  ): Promise<{ deleted: LiveStream; endedSession: LiveSession | null; unsavedRecordings: string[] } | null> {
     return db.transaction(async (tx) => {
       const [locked] = await tx
         .select({ id: liveStreams.id })
@@ -211,11 +229,16 @@ export const LiveStreamService = {
         .for("update");
       if (!locked) return null;
       const endedSession = await closeOpenSession(tx, stream.id, "deleted");
+      const unsaved = await tx
+        .select({ id: videos.id })
+        .from(liveSessions)
+        .innerJoin(videos, eq(videos.id, liveSessions.recordingVideoId))
+        .where(and(eq(liveSessions.liveStreamId, stream.id), eq(videos.status, "draft")));
       const [deleted] = await tx
         .delete(liveStreams)
         .where(and(eq(liveStreams.id, stream.id), eq(liveStreams.orgId, stream.orgId)))
         .returning();
-      return deleted ? { deleted, endedSession } : null;
+      return deleted ? { deleted, endedSession, unsavedRecordings: unsaved.map((video) => video.id) } : null;
     });
   },
 

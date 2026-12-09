@@ -3,7 +3,8 @@
  * `@vidcastx/player`. FFmpeg pushes a generated (`lavfi`) stream to MediaMTX; the live worker and
  * the API (L2–L4) turn it into HLS. On the watch page the player waits for the stream and starts by
  * itself, plays it live, shows the ended screen when the encoder stops, reconnects after a drop,
- * and shows the disabled screen. The last test drives the watch page and the embed together.
+ * and shows the disabled screen. With a DVR window (L8) the viewer seeks back on the player's DVR
+ * bar and returns to live with the live button. The last test drives the watch page and the embed together.
  */
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
@@ -37,11 +38,12 @@ test.beforeAll(async () => {
   tenant = await newTenant("live-player");
 });
 
-async function createStream(name: string, reconnectWindowSeconds: number): Promise<Stream> {
+async function createStream(name: string, reconnectWindowSeconds: number, dvrWindowSeconds = 0): Promise<Stream> {
   return parseJson(
     await tenant.api.request("POST", "/api/v1/live-streams", {
       name,
       reconnectWindowSeconds,
+      dvrWindowSeconds,
       visibility: "public",
       mode: "passthrough",
     }),
@@ -102,6 +104,75 @@ test("waits for the stream, starts by itself, plays it live and shows the ended 
 
   await expect(player).toHaveAttribute("data-live-state", "ended", { timeout: STATE_TIMEOUT_MS });
   await expect(screenOf(player)).toHaveText("The stream has ended.");
+});
+
+/** The DVR bar's seekable span (seconds), from its slider; 0 while it shows nothing. */
+async function dvrSpan(player: Locator): Promise<number> {
+  return player.locator("vidcastx-dvr-bar input[type=range]").evaluate((slider) => {
+    // The slider sits in the bar's shadow root: `closest` would stop there, so ask the host.
+    const root = slider.getRootNode();
+    const active = root instanceof ShadowRoot && root.host instanceof HTMLElement && "active" in root.host.dataset;
+    if (!(slider instanceof HTMLInputElement) || !active) return 0;
+    const span = Number(slider.max) - Number(slider.min);
+    return Number.isFinite(span) ? span : 0;
+  });
+}
+
+/** How far behind live the DVR bar says the viewer is, in whole seconds. */
+async function behindLive(player: Locator): Promise<number> {
+  return Number(await player.locator("vidcastx-dvr-bar").getAttribute("data-behind-live"));
+}
+
+test("seeks back on a DVR stream and returns to live with the live button", async ({ page }) => {
+  // Two minutes of DVR: the test goes back about half a minute.
+  const stream = await createStream("Player: DVR", 0, 120);
+  const player = await openPlayer(page, stream.playbackId);
+  const bar = player.locator("vidcastx-dvr-bar");
+
+  const publisher = await LivePublisher.start(stream.publish.rtmpPublishUrl, "rtmp");
+  try {
+    await expectPlayingLive(player);
+    // The bar shows the seekable range while the viewer watches live.
+    await expect(bar).toHaveAttribute("data-active", "", { timeout: STATE_TIMEOUT_MS });
+    await expect(bar).toHaveAttribute("data-at-live", "");
+    // Let the stream build up history to go back into (the plain window is 12 s).
+    await expect.poll(() => dvrSpan(player), { timeout: GO_LIVE_TIMEOUT_MS, intervals: [2000] }).toBeGreaterThan(30);
+
+    // Back to the oldest moment still on the server, from the keyboard.
+    const slider = bar.locator("input[type=range]");
+    await slider.focus();
+    await slider.press("Home");
+
+    await expect.poll(() => behindLive(player), { timeout: STATE_TIMEOUT_MS }).toBeGreaterThanOrEqual(20);
+    await expect(bar).not.toHaveAttribute("data-at-live", "");
+    // It plays from back there, and stays behind live.
+    await expect.poll(() => isAdvancing(player), { timeout: STATE_TIMEOUT_MS }).toBe(true);
+    expect(await behindLive(player)).toBeGreaterThanOrEqual(15);
+    await expect(player).toHaveAttribute("data-live-state", "live");
+
+    // The live button takes the viewer back to live (hovering brings the controls back first).
+    await player.hover();
+    await player.locator("media-live-button").click();
+    await expect(bar).toHaveAttribute("data-at-live", "", { timeout: STATE_TIMEOUT_MS });
+    expect(await behindLive(player)).toBeLessThan(15);
+    await expect.poll(() => isAdvancing(player), { timeout: STATE_TIMEOUT_MS }).toBe(true);
+  } finally {
+    await publisher.stop();
+  }
+});
+
+test("shows no DVR bar for a stream without a DVR window", async ({ page }) => {
+  const stream = await createStream("Player: no DVR", 0);
+  const player = await openPlayer(page, stream.playbackId);
+
+  const publisher = await LivePublisher.start(stream.publish.rtmpPublishUrl, "rtmp");
+  try {
+    await expectPlayingLive(player);
+    await expect(player.locator("vidcastx-dvr-bar")).not.toHaveAttribute("data-active", "");
+    await expect(player.locator("vidcastx-dvr-bar")).toBeHidden();
+  } finally {
+    await publisher.stop();
+  }
 });
 
 test("reconnects after the encoder drops and comes back", async ({ page }) => {

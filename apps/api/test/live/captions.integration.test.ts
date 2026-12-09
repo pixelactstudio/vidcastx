@@ -92,22 +92,26 @@ describe("the live worker's job", () => {
     reconnectWindowSeconds: 60,
     liveCaptions: true,
     liveCaptionsLanguage: "de",
+    dvrWindowSeconds: 0,
     updatedAt: new Date(),
   };
+  const session = { id: "lss_1", connections: 2 };
 
   it("asks for captions in the stream's language", () => {
-    expect(liveJobData(stream, "lss_1", true)).toEqual({
+    expect(liveJobData(stream, session, true)).toEqual({
       streamId: "ls_1",
       sessionId: "lss_1",
+      connection: 2,
       orgId: "org_1",
       mode: "standard",
+      dvrWindowSeconds: 0,
       captions: { language: "de" },
     });
   });
 
   it("leaves them out when the stream has them off, or speech-to-text is gone", () => {
-    expect(liveJobData({ ...stream, liveCaptions: false }, "lss_1", true)).not.toHaveProperty("captions");
-    expect(liveJobData(stream, "lss_1", false)).not.toHaveProperty("captions");
+    expect(liveJobData({ ...stream, liveCaptions: false }, session, true)).not.toHaveProperty("captions");
+    expect(liveJobData(stream, session, false)).not.toHaveProperty("captions");
   });
 });
 
@@ -124,7 +128,7 @@ const MASTER = `#EXTM3U
 /** The worker's live captions playlist, listing caption segments that start at these video segments. */
 function captionsPlaylist(sessionId: string, firsts: number[]): string {
   const entries = firsts.flatMap((first) => [
-    `#EXT-X-PROGRAM-DATE-TIME:2026-12-09T10:00:${String(first * 2).padStart(2, "0")}.000Z`,
+    `#EXT-X-PROGRAM-DATE-TIME:${new Date(Date.parse("2026-12-09T10:00:00.000Z") + first * 2000).toISOString()}`,
     "#EXTINF:6.000,",
     `${sessionId}_captions_${String(first).padStart(5, "0")}.vtt`,
   ]);
@@ -140,11 +144,17 @@ function get(path: string): Promise<Response> {
 }
 
 /** An active stream; with `captions`, live captions on in English and the worker writing them. */
-async function activeStream(options: { visibility?: "public" | "private"; captions: boolean; written?: boolean }) {
+async function activeStream(options: {
+  visibility?: "public" | "private";
+  captions: boolean;
+  written?: boolean;
+  dvrWindowSeconds?: number;
+}) {
   const session = await createSession();
   const stream = await insertLiveStream(session.orgId, {
     visibility: options.visibility ?? "public",
     liveCaptions: options.captions,
+    dvrWindowSeconds: options.dvrWindowSeconds ?? 0,
   });
   const connected = await moveLiveStream(stream.id, "connected");
   if (!connected.ok || !connected.openedSession) throw new Error("the fixture stream did not connect");
@@ -203,6 +213,27 @@ describe("live captions in playback", () => {
     expect(vtt.headers.get("content-type")).toBe("text/vtt; charset=utf-8");
     expect(vtt.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
     expect(await vtt.text()).toBe(VTT);
+  });
+
+  it("serves the whole DVR window of captions, so viewers who seek back keep them", async () => {
+    // 10 minutes of DVR: the worker lists 101 caption segments of 6 s.
+    const { stream, sessionId, playbackId } = await activeStream({ captions: true, dvrWindowSeconds: 600 });
+    const firsts = Array.from({ length: 101 }, (_, index) => index * 3);
+    worker.playlist(stream.id, "captions.m3u8", captionsPlaylist(sessionId, firsts));
+    worker.vtt(stream.id, `${sessionId}_captions_00000.vtt`, VTT);
+    await aSecondLater(stream.id);
+
+    const text = await (await get(`${playbackId}/subtitles/en.m3u8`)).text();
+    const segments = text.split("\n").filter((line) => line.endsWith(".vtt"));
+    expect(segments).toHaveLength(101);
+    expect(segments[0]).toBe(`${API}/${playbackId}/segments/public/${sessionId}/${sessionId}_captions_00000.vtt`);
+    expect(segments.at(-1)).toBe(`${API}/${playbackId}/segments/public/${sessionId}/${sessionId}_captions_00300.vtt`);
+    expect(text).toContain("#EXT-X-PROGRAM-DATE-TIME:2026-12-09T10:10:00.000Z");
+
+    // The oldest caption segment of the window is still served.
+    const oldest = await get(`${playbackId}/segments/public/${sessionId}/${sessionId}_captions_00000.vtt`);
+    expect(oldest.status).toBe(200);
+    expect(await oldest.text()).toBe(VTT);
   });
 
   it("offers nothing until the worker writes captions, or when the stream has them off", async () => {

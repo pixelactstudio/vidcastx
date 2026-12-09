@@ -4,6 +4,7 @@ export const QUEUES = {
   WEBHOOK_DELIVERY: "webhook-delivery",
   VIDEO_INGEST: "video-ingest",
   LIVE: "live",
+  LIVE_RECORDING: "live-recording",
 } as const;
 
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
@@ -51,16 +52,27 @@ export interface VideoIngestJobData {
 }
 
 /**
- * Turn one live session's input into HLS (the live worker). The API enqueues
- * it when MediaMTX reports the stream online; the job id is the `sessionId`.
+ * Turn one live session's input into HLS (the live worker): the worker pulls
+ * the stream from MediaMTX and runs FFmpeg until the session ends. The API
+ * enqueues it when MediaMTX reports the stream online, once per connection of
+ * the session: the job ID is `liveJobId(sessionId, connection)`, so a
+ * reconnect within the window starts a new job even while the previous
+ * connection's job is still finishing.
  */
 export interface LiveJobData {
   streamId: string;
   sessionId: string;
+  /** The session's connection this job serves: 1, then one more per reconnect within the window. */
+  connection: number;
   orgId: string;
   mode: "standard" | "passthrough";
   /** Live captions (L12): the spoken language to transcribe, when the stream has them on. Absent: off. */
   captions?: { language: string };
+  /**
+   * Seconds of the stream the playlists keep for viewers to seek back to (DVR); 0 for the short
+   * default window. Absent on jobs queued before DVR existed: treated as 0.
+   */
+  dvrWindowSeconds?: number;
 }
 
 /**
@@ -77,4 +89,49 @@ export function liveEndedKey(sessionId: string): string {
 /** `live:owner:<streamId>` → the internal base URL of the live worker serving the stream's HLS. */
 export function liveOwnerKey(streamId: string): string {
   return `live:owner:${streamId}`;
+}
+
+/** The `live` job of one connection of a session (BullMQ job IDs may not contain `:`). */
+export function liveJobId(sessionId: string, connection: number): string {
+  return `${sessionId}-${String(connection)}`;
+}
+
+/**
+ * Turn an ended live session's recording into a video's source file. MediaMTX
+ * records the live streams whose session records to fMP4 segments on a volume the live worker
+ * shares; the worker joins the session's segments without re-encoding,
+ * uploads the file to `uploadKey` and reports back, then deletes the segments.
+ * The API enqueues it when a session ends; the job ID is the `sessionId`.
+ *
+ * `videoId` and `uploadKey` are null when the session's recording does not
+ * become a video (recording off, or the stream was deleted): the worker only
+ * deletes the segments.
+ */
+export interface LiveRecordingJobData {
+  sessionId: string;
+  streamId: string;
+  orgId: string;
+  videoId: string | null;
+  /** The video's `raw/` key. */
+  uploadKey: string | null;
+  /** ISO 8601: the session's segments are the ones MediaMTX started between these two times. */
+  startedAt: string;
+  endedAt: string;
+}
+
+/**
+ * Redis key under which the live worker reports how full the recordings
+ * volume is (JSON `RecordingDiskReport`, refreshed every few seconds, with a
+ * short TTL). Ingest refuses new live sessions while it says `full`.
+ */
+export const LIVE_RECORDING_DISK_KEY = "live:recordings:disk";
+
+export interface RecordingDiskReport {
+  freeBytes: number;
+  totalBytes: number;
+  /** The free space under which the volume counts as full. */
+  minFreeBytes: number;
+  full: boolean;
+  /** ISO 8601. */
+  checkedAt: string;
 }

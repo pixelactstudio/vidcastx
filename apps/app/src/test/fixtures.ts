@@ -50,6 +50,7 @@ export function liveStream(overrides: Partial<LiveStream> = {}): LiveStream {
       srtUrl: "srt://live.example.test:8890",
     },
     reconnectWindowSeconds: 60,
+    dvrWindowSeconds: 0,
     recordingEnabled: true,
     liveCaptions: false,
     liveCaptionsLanguage: "en",

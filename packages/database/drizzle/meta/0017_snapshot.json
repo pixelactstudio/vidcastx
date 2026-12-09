@@ -1,5 +1,5 @@
 {
-  "id": "dfdee630-cec9-4d18-9787-79f6f2715f2c",
+  "id": "6461a33c-b16d-498e-99bb-b998d06c9a68",
   "prevId": "d198f0c5-2fe1-4a59-b897-fb03830418a0",
   "version": "7",
   "dialect": "postgresql",
@@ -2703,6 +2703,20 @@
           "primaryKey": false,
           "notNull": false
         },
+        "recording_enabled": {
+          "name": "recording_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "connections": {
+          "name": "connections",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
         "recording_video_id": {
           "name": "recording_video_id",
           "type": "text",
@@ -2890,20 +2904,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": true
-        },
-        "live_captions": {
-          "name": "live_captions",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "live_captions_language": {
-          "name": "live_captions_language",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'en'"
         },
         "external_id": {
           "name": "external_id",
