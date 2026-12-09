@@ -152,7 +152,9 @@ afterEach(() => {
 });
 
 afterAll(async () => {
-  await new Promise<void>((resolve) => fileServer.close(() => resolve()));
+  await new Promise<void>((resolve) => fileServer.close(() => {
+      resolve();
+    }));
   await announcements.close();
   await Promise.all([mediamtx.stop(), api.stop()]);
   await rm(outputRoot, { recursive: true, force: true });
