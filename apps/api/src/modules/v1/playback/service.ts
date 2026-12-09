@@ -1,14 +1,18 @@
 import type { AssetType, PlaybackPolicy } from "@vidcastx/database/schema/video-schema";
-import { objectStorage } from "@server/lib/object-storage";
+import type { ObjectInfo, ObjectStreamResult } from "@vidcastx/storage";
 import { liveSettings } from "@server/live/settings";
+import { objectStorage } from "@server/lib/object-storage";
 
 import { and, asc, eq, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { videos } from "@vidcastx/database/schema/video-schema";
 import { redis } from "@vidcastx/redis";
 
+import type { PlaybackGrant, SegmentCredentials } from "./delivery";
 import type { LivePlayable } from "./live";
+import type { SegmentAccess } from "./urls";
 import { cachedLivePlayable, cachedPlayable, cachedPlaylist, peekLivePlayable } from "./cache";
+import { cdnFileUrl, checkFileCredentials, deliversThroughCdn, IMMUTABLE, signedCacheControl } from "./delivery";
 import { isPlaying, loadLivePlayable } from "./live";
 import {
   addSubtitleRendition,
@@ -19,7 +23,7 @@ import {
   subtitleMediaPlaylist,
 } from "./playlist";
 import { rewriteStoryboardSheets, storyboardSheetUris } from "./storyboard";
-import { verifyPlaybackToken } from "./token";
+import { playbackTokenExpiry } from "./token";
 import {
   captionsUrl,
   masterPlaylistUrl,
@@ -38,6 +42,29 @@ import {
  */
 export const SEGMENT_URL_TTL_SECONDS = 2 * 60 * 60;
 
+/** Media segments the CDN origin serves from a video's HLS folder, by extension, with their type. */
+const SEGMENT_TYPES: Record<string, string> = {
+  ts: "video/mp2t",
+  m4s: "video/iso.segment",
+  mp4: "video/mp4",
+  aac: "audio/aac",
+  m4a: "audio/mp4",
+};
+
+/** Storyboard sprite sheets the CDN origin serves from a video's storyboard folder. */
+const SHEET_TYPES: Record<string, string> = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+};
+
+/** A plain file name (never a path, never a query), with its extension captured. */
+const PLAIN_FILE = /^[\w-]+\.(\w+)$/;
+
+/** CDN URL versions of storyboard sheets start with this; HLS segment versions are plain numbers. */
+const STORYBOARD_VERSION_PREFIX = "sb-";
+
 /** A viewer is counted once per video within this window. */
 export const VIEW_DEDUPE_WINDOW_SECONDS = 30 * 60;
 
@@ -49,6 +76,8 @@ export interface VideoPlayable {
   storageKeys: Map<AssetType, string>;
   /** Changes whenever the transcoder writes the playlists again; null without playlists. */
   playlistVersion: string | null;
+  /** Changes whenever the storyboard is written again; null without a storyboard. */
+  storyboardVersion: string | null;
   title: string;
   description: string | null;
   duration: number | null;
@@ -105,8 +134,31 @@ export interface PlaybackMetadata {
 }
 
 export type PlaybackAccess =
-  | { ok: true; playable: Playable; token: string | undefined }
+  | { ok: true; playable: Playable; token: string | undefined; grant: PlaybackGrant | undefined }
   | { ok: false; code: 401 | 403 | 404; error: string };
+
+/** One segment request, as the routes parse it from the path. */
+export interface SegmentRequest {
+  playbackId: string;
+  access: string;
+  version: string;
+  file: string;
+  credentials: SegmentCredentials;
+}
+
+/** A segment the origin may serve: its storage key, content type and the cache rules for it. */
+export interface ServableSegment {
+  key: string;
+  contentType: string;
+  cacheControl: string;
+  /** For the CDN only (RFC 9213), when it may cache longer than browsers. */
+  cdnCacheControl: string | null;
+}
+
+export type SegmentAccessResult =
+  | { ok: true; segment: ServableSegment }
+  | { ok: false; code: 401 | 403 | 404; error: string };
+
 
 /** A ready, non-trashed video for this playback ID, with its asset keys, from the database. */
 async function loadPlayable(playbackId: string): Promise<VideoPlayable | null> {
@@ -134,6 +186,7 @@ async function loadPlayable(playbackId: string): Promise<VideoPlayable | null> {
   if (!video) return null;
   const captions = video.assets.find((a) => a.type === "captions");
   const playlist = video.assets.find((a) => a.type === "hls_playlist");
+  const storyboard = video.assets.find((a) => a.type === "storyboard");
   return {
     kind: "video",
     playbackId: video.playbackId,
@@ -141,6 +194,7 @@ async function loadPlayable(playbackId: string): Promise<VideoPlayable | null> {
     storageKeys: new Map(video.assets.map((a) => [a.type, a.storageKey])),
     // The transcoder's report upserts the playlist asset, which moves `updatedAt`.
     playlistVersion: playlist ? String(playlist.updatedAt.getTime()) : null,
+    storyboardVersion: storyboard ? String(storyboard.updatedAt.getTime()) : null,
     title: video.title,
     description: video.description,
     duration: video.duration,
@@ -182,6 +236,49 @@ function directoryOf(key: string): string {
   return key.slice(0, key.lastIndexOf("/"));
 }
 
+/** A folder of a video's files the CDN origin serves, and which files in it. */
+interface OriginFolder {
+  dir: string;
+  types: Record<string, string>;
+}
+
+/** The folder a CDN URL `version` names for `playable`: its HLS files, or its storyboard sheets. */
+function originFolder(playable: VideoPlayable, version: string): OriginFolder | null {
+  if (version.startsWith(STORYBOARD_VERSION_PREFIX)) {
+    const key = playable.storageKeys.get("storyboard");
+    const current = playable.storyboardVersion;
+    if (!key || current === null || version !== `${STORYBOARD_VERSION_PREFIX}${current}`) return null;
+    return { dir: directoryOf(key), types: SHEET_TYPES };
+  }
+  const key = playable.storageKeys.get("hls_playlist");
+  if (!key || playable.playlistVersion === null || version !== playable.playlistVersion) return null;
+  return { dir: directoryOf(key), types: SEGMENT_TYPES };
+}
+
+/** The content type of `file` when it is a plain file name of one of `types`, else undefined. */
+function fileType(file: string, types: Record<string, string>): string | undefined {
+  const extension = PLAIN_FILE.exec(file)?.[1];
+  return extension ? types[extension.toLowerCase()] : undefined;
+}
+
+/**
+ * Where a file a playlist or storyboard references is fetched from: a stable CDN URL when the file
+ * is one the origin serves (see `cdnFileUrl`), else a presigned storage URL.
+ */
+async function deliveredUrl(
+  playable: VideoPlayable,
+  grant: PlaybackGrant | undefined,
+  file: { uri: string; key: string; version: string | null; types: Record<string, string> },
+): Promise<string> {
+  const servable = file.version !== null && fileType(file.uri, file.types) !== undefined;
+  const stable = servable && file.version !== null ? cdnFileUrl(playable, file.version, file.uri, grant) : null;
+  return stable ?? (await objectStorage().signedGetUrl(file.key, SEGMENT_URL_TTL_SECONDS));
+}
+
+function isSegmentAccess(value: string): value is SegmentAccess {
+  return value === "public" || value === "signed";
+}
+
 /** Live metadata: playable while the stream is `active` or reconnecting; no duration, chapters or captions. */
 function liveMetadata(live: LivePlayable, token: string | undefined): PlaybackMetadata {
   return {
@@ -207,20 +304,22 @@ function liveMetadata(live: LivePlayable, token: string | undefined): PlaybackMe
 }
 
 export const PlaybackService = {
+  /** The video or live stream behind `playbackId` (cached), with no access check. */
+  find: findPlayable,
+
   /**
    * Decide whether a request may play `playbackId`: 404 unless the video is
-   * ready and not trashed; `signed` videos also need a valid `token`.
+   * ready and not trashed (or a live stream, with live on); `signed` ones also need a valid `token`.
    */
   async authorize(playbackId: string, token: string | undefined): Promise<PlaybackAccess> {
     const playable = await findPlayable(playbackId);
     if (!playable) return { ok: false, code: 404, error: "Playback not found" };
-    if (playable.policy === "public") return { ok: true, playable, token: undefined };
+    if (playable.policy === "public") return { ok: true, playable, token: undefined, grant: undefined };
 
     if (!token) return { ok: false, code: 401, error: "Playback token required" };
-    if (!(await verifyPlaybackToken(token, playbackId))) {
-      return { ok: false, code: 403, error: "Invalid or expired playback token" };
-    }
-    return { ok: true, playable, token };
+    const expiresAt = await playbackTokenExpiry(token, playbackId);
+    if (!expiresAt) return { ok: false, code: 403, error: "Invalid or expired playback token" };
+    return { ok: true, playable, token, grant: { token, expiresAt } };
   },
 
   /** The public watch/embed metadata; every URL carries `token` for a `signed` video or stream. */
@@ -289,31 +388,85 @@ export const PlaybackService = {
     return url ? subtitleMediaPlaylist(url, playable.duration ?? 0) : null;
   },
 
-  /** A variant playlist with every segment presigned for `SEGMENT_URL_TTL_SECONDS`. */
-  async renditionPlaylist(playable: VideoPlayable, name: string): Promise<string | null> {
+  /**
+   * Whether `playable`'s rendition playlists hold no per-viewer URLs, so a shared cache (the CDN)
+   * may keep them: a public video whose segments go through the CDN.
+   */
+  hasShareablePlaylists(playable: Playable): boolean {
+    return playable.policy === "public" && deliversThroughCdn(playable);
+  },
+
+  /**
+   * A variant playlist. Segments point at the CDN in CDN mode (see `cdnFileUrl`), else
+   * they are presigned for `SEGMENT_URL_TTL_SECONDS`. `grant` is the verified token of a signed video.
+   */
+  async renditionPlaylist(playable: VideoPlayable, name: string, grant?: PlaybackGrant): Promise<string | null> {
     const masterKey = playable.storageKeys.get("hls_playlist");
     if (!masterKey || !isRenditionPlaylistName(name)) return null;
     const dir = directoryOf(masterKey);
     const playlist = await readPlaylist(playable, `${dir}/${name}`);
     if (playlist === null) return null;
 
-    const signed = new Map<string, string>();
+    const urls = new Map<string, string>();
     await Promise.all(
       playlistUris(playlist).map(async (uri) => {
         const key = resolvePlaylistKey(dir, uri);
-        if (key) signed.set(uri, await objectStorage().signedGetUrl(key, SEGMENT_URL_TTL_SECONDS));
+        if (!key) return;
+        const file = { uri, key, version: playable.playlistVersion, types: SEGMENT_TYPES };
+        urls.set(uri, await deliveredUrl(playable, grant, file));
       }),
     );
-    return rewritePlaylistUris(playlist, (uri) => signed.get(uri) ?? null);
+    return rewritePlaylistUris(playlist, (uri) => urls.get(uri) ?? null);
   },
 
   /**
-   * The storyboard WebVTT with every sprite sheet presigned for
-   * `SEGMENT_URL_TTL_SECONDS` (a player keeps it for the whole session).
-   * Null when the video has no storyboard. Only sheets next to the VTT are
-   * signed; anything else is left as written.
+   * Decide whether the CDN origin route may serve a file, and with which cache rules. 404 unless
+   * CDN delivery is on, the video is playable, `version` is its current playlist version (a media
+   * segment) or `sb-` and its storyboard version (a sprite sheet), and `file` is a plain file name of
+   * that kind; `signed` URLs also need the token (or Bunny token) the edge checks.
    */
-  async storyboard(playable: Playable): Promise<string | null> {
+  async authorizeSegment(request: SegmentRequest): Promise<SegmentAccessResult> {
+    const notFound = { ok: false, code: 404, error: "Segment not found" } as const;
+    if (!isSegmentAccess(request.access)) return notFound;
+    const check = await checkFileCredentials(request.playbackId, request.access, request.credentials);
+    if (!check.ok) return check;
+
+    const found = await findPlayable(request.playbackId);
+    // Live segments have their own route handling (`LivePlayback.segment`).
+    const playable = found?.kind === "video" ? found : null;
+    const folder = playable ? originFolder(playable, request.version) : null;
+    const contentType = folder ? fileType(request.file, folder.types) : undefined;
+    if (!playable || !folder || !contentType) return notFound;
+    // A video made private stops being served under its public URLs at once (the CDN must be purged).
+    if (request.access === "public" && playable.policy !== "public") return notFound;
+
+    const key = `${folder.dir}/${request.file}`;
+    if (check.expiresAt === null) {
+      return { ok: true, segment: { key, contentType, cacheControl: IMMUTABLE, cdnCacheControl: null } };
+    }
+    return {
+      ok: true,
+      segment: { key, contentType, cacheControl: signedCacheControl(check.expiresAt), cdnCacheControl: IMMUTABLE },
+    };
+  },
+
+  /** The bytes of a segment the origin may serve (all of it, or one range); see `authorizeSegment`. */
+  readSegment(segment: ServableSegment, range: string | undefined): Promise<ObjectStreamResult> {
+    return objectStorage().readStream(segment.key, range);
+  },
+
+  /** Size and validators of a segment, for HEAD. */
+  statSegment(segment: ServableSegment): Promise<ObjectInfo | null> {
+    return objectStorage().stat(segment.key);
+  },
+
+  /**
+   * The storyboard WebVTT with every sprite sheet on the CDN in CDN mode (like segments, see
+   * `cdnFileUrl`), else presigned for `SEGMENT_URL_TTL_SECONDS` (a player keeps it for the whole
+   * session). Null when the video has no storyboard. Only sheets next to the VTT are rewritten;
+   * anything else is left as written.
+   */
+  async storyboard(playable: Playable, grant?: PlaybackGrant): Promise<string | null> {
     if (playable.kind === "live") return null;
     const key = playable.storageKeys.get("storyboard");
     if (!key) return null;
@@ -321,14 +474,17 @@ export const PlaybackService = {
     if (vtt === null) return null;
 
     const dir = directoryOf(key);
-    const signed = new Map<string, string>();
+    const current = playable.storyboardVersion;
+    const version = current === null ? null : `${STORYBOARD_VERSION_PREFIX}${current}`;
+    const urls = new Map<string, string>();
     await Promise.all(
       storyboardSheetUris(vtt).map(async (uri) => {
         const sheetKey = resolvePlaylistKey(dir, uri);
-        if (sheetKey) signed.set(uri, await objectStorage().signedGetUrl(sheetKey, SEGMENT_URL_TTL_SECONDS));
+        if (!sheetKey) return;
+        urls.set(uri, await deliveredUrl(playable, grant, { uri, key: sheetKey, version, types: SHEET_TYPES }));
       }),
     );
-    return rewriteStoryboardSheets(vtt, (uri) => signed.get(uri) ?? null);
+    return rewriteStoryboardSheets(vtt, (uri) => urls.get(uri) ?? null);
   },
 
   /** Presigned URL of a still/preview asset, or null when the video has none. */

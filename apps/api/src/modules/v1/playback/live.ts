@@ -7,7 +7,17 @@ import { desc, eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { liveStreams } from "@vidcastx/database/schema/live-stream-schema";
 
+import type { CredentialCheck, PlaybackGrant, SegmentCredentials } from "./delivery";
+import type { SegmentAccess } from "./urls";
+import {
+  cdnFileUrl,
+  checkFileCredentials,
+  deliversThroughCdn,
+  IMMUTABLE,
+  signedCacheControl,
+} from "./delivery";
 import { isRenditionPlaylistName, rewritePlaylistUris } from "./playlist";
+import { playbackTokenExpiry } from "./token";
 import { liveSegmentUrl, playbackBaseUrl, tokenQuery } from "./urls";
 
 /**
@@ -32,13 +42,25 @@ export interface LivePlayable {
 }
 
 /** What the playback routes answer for a live stream when there is nothing to serve. */
-export type LiveOutcome<T> = { ok: true; value: T } | { ok: false; code: 404 | 503; error: string };
+export type LiveOutcome<T> = { ok: true; value: T } | { ok: false; code: 401 | 403 | 404 | 503; error: string };
 
-/** A live segment, streamed from the worker. */
+/** A live segment, streamed from the worker, with the cache rules for it. */
 export interface LiveSegment {
   body: Response["body"];
   contentType: string;
   contentLength: string | null;
+  cacheControl: string;
+  /** For the CDN only (RFC 9213): a signed segment it may keep while browsers keep it privately. */
+  cdnCacheControl: string | null;
+}
+
+/** One live segment request, as the route parses it from the path and query. */
+export interface LiveSegmentRequest {
+  access: string;
+  version: string;
+  file: string;
+  credentials: SegmentCredentials;
+  method: "GET" | "HEAD";
 }
 
 /** A plain segment file of the live worker (`<session id>_<rendition>_<n>.ts`), never a path. */
@@ -121,17 +143,50 @@ export function rewriteLiveMaster(master: string, playbackId: string, token: str
   return rewritePlaylistUris(master, (uri) => (isRenditionPlaylistName(uri) ? `${base}/${uri}${query}` : null));
 }
 
-/** Point each segment of the current session at this API's segment route. */
+/**
+ * Point each segment of the current session at its stable URL: on the CDN when the stream's
+ * files go through it (B6's `cdnFileUrl`, the session ID as the version), else on this API, which
+ * proxies it from the worker. Live segments are never presigned: they are not in the bucket.
+ */
 export function rewriteLiveRendition(
   playlist: string,
   live: { playbackId: string; policy: PlaybackPolicy; sessionId: string },
-  token: string | undefined,
+  grant: PlaybackGrant | undefined,
 ): string {
-  return rewritePlaylistUris(playlist, (uri) =>
-    isSessionSegment(uri, live.sessionId)
-      ? liveSegmentUrl(live.playbackId, live.policy, live.sessionId, uri, token)
-      : null,
-  );
+  return rewritePlaylistUris(playlist, (uri) => {
+    if (!isSessionSegment(uri, live.sessionId)) return null;
+    return (
+      cdnFileUrl(live, live.sessionId, uri, grant) ??
+      liveSegmentUrl(live.playbackId, live.policy, live.sessionId, uri, grant?.token)
+    );
+  });
+}
+
+function isSegmentAccess(value: string): value is SegmentAccess {
+  return value === "public" || value === "signed";
+}
+
+/**
+ * Whether a live segment request may be served, and until when. Through the CDN, the same check as
+ * a video's files (the playback token, or Bunny's); otherwise this API is the only way in, and a
+ * signed stream's segment needs the playback token, as its playlists do.
+ */
+async function checkLiveCredentials(
+  live: LivePlayable,
+  access: SegmentAccess,
+  credentials: SegmentCredentials,
+): Promise<CredentialCheck> {
+  if (deliversThroughCdn(live)) return checkFileCredentials(live.playbackId, access, credentials);
+  if (access === "public") return { ok: true, expiresAt: null };
+  if (!credentials.token) return { ok: false, code: 401, error: "Playback token required" };
+  const expiresAt = await playbackTokenExpiry(credentials.token, live.playbackId);
+  return expiresAt ? { ok: true, expiresAt } : { ok: false, code: 403, error: "Invalid or expired playback token" };
+}
+
+/** Segment names carry their session, so a segment never changes: a year, private until the token expires when signed. */
+function liveSegmentCache(live: LivePlayable, expiresAt: Date | null) {
+  if (expiresAt === null) return { cacheControl: IMMUTABLE, cdnCacheControl: null };
+  return { cacheControl: signedCacheControl(expiresAt), cdnCacheControl: deliversThroughCdn(live) ? IMMUTABLE : null };
 }
 
 function isSessionSegment(file: string, sessionId: string): boolean {
@@ -150,28 +205,33 @@ export const LivePlayback = {
   },
 
   /** A rendition playlist (`720p.m3u8`, `source.m3u8`, …) with its segments pointing at this API. */
-  async renditionPlaylist(live: LivePlayable, name: string, token: string | undefined): Promise<LiveOutcome<string>> {
+  async renditionPlaylist(
+    live: LivePlayable,
+    name: string,
+    grant: PlaybackGrant | undefined,
+  ): Promise<LiveOutcome<string>> {
     if (!isPlaying(live)) return notPlaying(live);
     if (name === LIVE_MASTER_PLAYLIST || !isRenditionPlaylistName(name)) {
       return { ok: false, code: 404, error: "Rendition not found" };
     }
     const playlist = fromOrigin(await readLivePlaylist(live.streamId, name), "Rendition not found");
-    return playlist.ok ? { ok: true, value: rewriteLiveRendition(playlist.value, live, token) } : playlist;
+    return playlist.ok ? { ok: true, value: rewriteLiveRendition(playlist.value, live, grant) } : playlist;
   },
 
   /**
    * One segment of the current session, from the worker. `access` and
    * `version` must be the ones the rendition playlist wrote: the stream's
-   * policy and its open session.
+   * policy and its open session. Also the CDN's origin for live segments.
    */
-  async segment(
-    live: LivePlayable,
-    request: { access: string; version: string; file: string; method: "GET" | "HEAD" },
-  ): Promise<LiveOutcome<LiveSegment>> {
+  async segment(live: LivePlayable, request: LiveSegmentRequest): Promise<LiveOutcome<LiveSegment>> {
     const notFound = { ok: false as const, code: 404 as const, error: "Segment not found" };
+    if (!isSegmentAccess(request.access)) return notFound;
+    const check = await checkLiveCredentials(live, request.access, request.credentials);
+    if (!check.ok) return check;
+    // A stream made private stops being served under its public URLs at once.
+    if (request.access !== live.policy) return notFound;
     if (!isPlaying(live)) return notPlaying(live);
-    if (request.access !== live.policy || request.version !== live.sessionId) return notFound;
-    if (!isSessionSegment(request.file, live.sessionId)) return notFound;
+    if (request.version !== live.sessionId || !isSessionSegment(request.file, live.sessionId)) return notFound;
 
     const result = fromOrigin(await openLiveSegment(live.streamId, request.file, request.method), "Segment not found");
     if (!result.ok) return result;
@@ -182,6 +242,7 @@ export const LivePlayback = {
         body: request.method === "HEAD" ? null : response.body,
         contentType: response.headers.get("content-type") ?? "video/mp2t",
         contentLength: response.headers.get("content-length"),
+        ...liveSegmentCache(live, check.expiresAt),
       },
     };
   },

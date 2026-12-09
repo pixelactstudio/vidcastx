@@ -39,29 +39,31 @@ export function captionsUrl(playbackId: string, language: string, token?: string
   return `${playbackBaseUrl(playbackId)}/captions/${encodeURIComponent(language)}.vtt${tokenQuery(token)}`;
 }
 
-/** The storyboard WebVTT route: scrub-preview cues pointing at presigned sprite sheets. */
-export function storyboardUrl(playbackId: string, token?: string): string {
-  return `${playbackBaseUrl(playbackId)}/storyboard.vtt${tokenQuery(token)}`;
-}
-
-/** Who may fetch a segment URL: anyone (`public`), or a holder of a valid token (`signed`). */
+/** Who may fetch a segment URL: anyone (`public` video), or a holder of a valid token (`signed`). */
 export type SegmentAccess = "public" | "signed";
 
-/** The path prefix of a playback ID's segments (the shape B6's CDN origin route uses). */
+/** The path prefix of a video's segments; a Bunny token for a signed video covers exactly this. */
 export function segmentsPathPrefix(playbackId: string, access: SegmentAccess): string {
   return `/api/v1/playback/${encodeURIComponent(playbackId)}/segments/${access}/`;
 }
 
 /**
- * The stable path of one segment. `version` scopes it: a video's playlist
- * version, or a live stream's session ID, so a cached copy never outlives the
- * output it came from.
+ * The stable path of one segment on the CDN (and on this API, its origin). `version` changes when
+ * the video is transcoded again, so a cached copy never outlives the file it was made from.
  */
 export function segmentPath(playbackId: string, access: SegmentAccess, version: string, file: string): string {
   return `${segmentsPathPrefix(playbackId, access)}${encodeURIComponent(version)}/${encodeURIComponent(file)}`;
 }
 
-/** A live segment on this API, which proxies it from the live worker (token carried for signed streams). */
+/** The storyboard WebVTT route: scrub-preview cues pointing at presigned sprite sheets. */
+export function storyboardUrl(playbackId: string, token?: string): string {
+  return `${playbackBaseUrl(playbackId)}/storyboard.vtt${tokenQuery(token)}`;
+}
+
+/**
+ * A live segment on this API, which proxies it from the live worker (token carried for signed
+ * streams). Used when the segment does not go through the CDN; the version is the session ID.
+ */
 export function liveSegmentUrl(
   playbackId: string,
   access: SegmentAccess,

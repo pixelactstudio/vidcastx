@@ -1,9 +1,11 @@
+import type { DeliveryConfig } from "@server/modules/v1/playback/delivery";
 import { app } from "@server/app";
 import { moveLiveStream } from "@server/live/lifecycle";
 import { liveSettings } from "@server/live/settings";
 import { invalidatePlayable } from "@server/modules/v1/playback/cache";
+import { deliveryConfig, setDeliveryConfig } from "@server/modules/v1/playback/delivery";
 import { signPlaybackToken } from "@server/modules/v1/playback/token";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -456,7 +458,8 @@ describe("signed live streams", () => {
 
     const segment = await get(`${playbackId}/segments/signed/${sessionId}/${sessionId}_720p_00008.ts${query}`);
     expect(segment.status).toBe(200);
-    expect(segment.headers.get("cache-control")).toBe("private, max-age=31536000, immutable");
+    expect(segment.headers.get("cache-control")).toMatch(/^private, max-age=\d+$/);
+    expect(segment.headers.get("cdn-cache-control")).toBeNull();
     expect(Buffer.from(await segment.arrayBuffer())).toEqual(SEGMENT_BYTES);
   });
 
@@ -471,6 +474,78 @@ describe("signed live streams", () => {
     expect(updated.status).toBe(200);
 
     expect((await get(`${playbackId}/master.m3u8`)).status).toBe(401);
+  });
+});
+
+describe("live playback with CDN delivery", () => {
+  const CDN = "https://cdn.test";
+  const CDN_PUBLIC_ONLY: DeliveryConfig = { mode: "cdn", cdnUrl: CDN, edgeAuth: { kind: "none" } };
+  const CDN_TOKEN: DeliveryConfig = { mode: "cdn", cdnUrl: CDN, edgeAuth: { kind: "token" } };
+  const original = deliveryConfig();
+  afterEach(() => {
+    setDeliveryConfig(original);
+  });
+
+  /** The CDN fetches a file from the origin under the same path. */
+  function atOrigin(cdnUrl: string): string {
+    const prefix = `${CDN}/api/v1/playback/`;
+    expect(cdnUrl.startsWith(prefix)).toBe(true);
+    return cdnUrl.slice(prefix.length);
+  }
+
+  it("points a public stream's segments at the CDN, and serves them to it as immutable", async () => {
+    setDeliveryConfig(CDN_PUBLIC_ONLY);
+    const { playbackId, sessionId } = await activeStream();
+
+    const rendition = await get(`${playbackId}/720p.m3u8`);
+    expect(rendition.status).toBe(200);
+    expect(rendition.headers.get("cache-control")).toBe("public, max-age=1");
+    const cdnUrl = `${CDN}/api/v1/playback/${playbackId}/segments/public/${sessionId}/${sessionId}_720p_00008.ts`;
+    expect(await rendition.text()).toContain(`\n${cdnUrl}\n`);
+
+    const segment = await get(atOrigin(cdnUrl));
+    expect(segment.status).toBe(200);
+    expect(segment.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    expect(Buffer.from(await segment.arrayBuffer())).toEqual(SEGMENT_BYTES);
+  });
+
+  it("keeps a signed stream's segments on the API when the CDN checks no tokens", async () => {
+    setDeliveryConfig(CDN_PUBLIC_ONLY);
+    const { playbackId, sessionId } = await activeStream("private");
+    const { token } = await signPlaybackToken(playbackId, 600);
+    const query = `?token=${encodeURIComponent(token)}`;
+    const path = `${playbackId}/segments/signed/${sessionId}/${sessionId}_720p_00008.ts`;
+
+    const rendition = await get(`${playbackId}/720p.m3u8${query}`);
+    expect(await rendition.text()).toContain(`\n${API}/${path}${query}\n`);
+
+    const segment = await get(`${path}${query}`);
+    expect(segment.status).toBe(200);
+    expect(segment.headers.get("cdn-cache-control")).toBeNull();
+    expect((await get(path)).status).toBe(401);
+  });
+
+  it("puts a signed stream's segments on the CDN with the token when the edge checks it", async () => {
+    setDeliveryConfig(CDN_TOKEN);
+    const { playbackId, sessionId } = await activeStream("private");
+    const { token } = await signPlaybackToken(playbackId, 600);
+    const query = `?token=${encodeURIComponent(token)}`;
+
+    const rendition = await get(`${playbackId}/720p.m3u8${query}`);
+    expect(rendition.status).toBe(200);
+    const cdnUrl = `${CDN}/api/v1/playback/${playbackId}/segments/signed/${sessionId}/${sessionId}_720p_00008.ts${query}`;
+    expect(await rendition.text()).toContain(`\n${cdnUrl}\n`);
+
+    const segment = await get(atOrigin(cdnUrl));
+    expect(segment.status).toBe(200);
+    expect(segment.headers.get("cache-control")).toMatch(/^private, max-age=\d+$/);
+    expect(segment.headers.get("cdn-cache-control")).toBe("public, max-age=31536000, immutable");
+    expect(Buffer.from(await segment.arrayBuffer())).toEqual(SEGMENT_BYTES);
+
+    const other = await signPlaybackToken("pb_someoneelse", 600);
+    const bare = atOrigin(cdnUrl).split("?")[0] ?? "";
+    expect((await get(bare)).status).toBe(401);
+    expect((await get(`${bare}?token=${other.token}`)).status).toBe(403);
   });
 });
 
