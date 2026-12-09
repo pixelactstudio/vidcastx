@@ -87,6 +87,35 @@ describe("Search page", () => {
     expect(within(link).getByText("Uploaded Dec 1, 2026")).toBeVisible();
   });
 
+  test("asks for more results when the first page is full, up to what the API returns", async () => {
+    const page = Array.from({ length: 20 }, (_item, index) =>
+      hit({ videoId: `vid_${String(index)}`, title: `Lesson ${String(index + 1)}`, startSeconds: index }),
+    );
+    const api = fakeSearchServer({ mode: "text", results: page });
+    const { user } = await renderInApp(<SearchPage q="lesson" />, { paths: ROUTES });
+
+    await user.click(await screen.findByRole("button", { name: "Show more results" }));
+
+    await waitFor(() => {
+      expect(api.requestsTo("GET", "/api/v1/search").map((request) => request.query.get("limit"))).toEqual([
+        "20",
+        "50",
+      ]);
+    });
+    // Only those 20 matched, so there is nothing more to ask for.
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Show more results" })).toBeNull();
+    });
+  });
+
+  test("offers no more results when the first page is not full", async () => {
+    fakeSearchServer({ mode: "text", results: [hit({ title: "Beta announcement" })] });
+    await renderInApp(<SearchPage q="beta" />, { paths: ROUTES });
+
+    await screen.findByRole("link", { name: /Beta announcement/ });
+    expect(screen.queryByRole("button", { name: "Show more results" })).toBeNull();
+  });
+
   test("says when nothing matches", async () => {
     fakeSearchServer({ mode: "text", results: [] });
     await renderInApp(<SearchPage q="zebra" />, { paths: ROUTES });
