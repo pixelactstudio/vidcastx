@@ -54,3 +54,8 @@ export function segmentsPathPrefix(playbackId: string, access: SegmentAccess): s
 export function segmentPath(playbackId: string, access: SegmentAccess, version: string, file: string): string {
   return `${segmentsPathPrefix(playbackId, access)}${encodeURIComponent(version)}/${encodeURIComponent(file)}`;
 }
+
+/** The storyboard WebVTT route: scrub-preview cues pointing at presigned sprite sheets. */
+export function storyboardUrl(playbackId: string, token?: string): string {
+  return `${playbackBaseUrl(playbackId)}/storyboard.vtt${tokenQuery(token)}`;
+}

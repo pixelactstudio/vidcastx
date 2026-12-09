@@ -7,11 +7,10 @@ import { db } from "@vidcastx/database/client";
 import { videos } from "@vidcastx/database/schema/video-schema";
 import { redis } from "@vidcastx/redis";
 
-import type { CdnDelivery, DeliveryConfig } from "./delivery";
+import type { PlaybackGrant, SegmentCredentials } from "./delivery";
 import type { SegmentAccess } from "./urls";
-import { bunnyTokenQuery, verifyBunnyToken } from "./bunny-token";
 import { cachedPlayable, cachedPlaylist } from "./cache";
-import { deliveryConfig } from "./delivery";
+import { cdnFileUrl, checkFileCredentials, deliversThroughCdn } from "./delivery";
 import {
   addSubtitleRendition,
   isRenditionPlaylistName,
@@ -20,6 +19,7 @@ import {
   rewritePlaylistUris,
   subtitleMediaPlaylist,
 } from "./playlist";
+import { rewriteStoryboardSheets, storyboardSheetUris } from "./storyboard";
 import { playbackTokenExpiry } from "./token";
 import {
   captionsUrl,
@@ -27,8 +27,7 @@ import {
   playbackBaseUrl,
   posterUrl,
   previewUrl,
-  segmentPath,
-  segmentsPathPrefix,
+  storyboardUrl,
   subtitlePlaylistUrl,
   tokenQuery,
 } from "./urls";
@@ -40,7 +39,7 @@ import {
  */
 export const SEGMENT_URL_TTL_SECONDS = 2 * 60 * 60;
 
-/** Segment files the CDN origin serves, by extension, with their content type. */
+/** Media segments the CDN origin serves from a video's HLS folder, by extension, with their type. */
 const SEGMENT_TYPES: Record<string, string> = {
   ts: "video/mp2t",
   m4s: "video/iso.segment",
@@ -49,8 +48,19 @@ const SEGMENT_TYPES: Record<string, string> = {
   m4a: "audio/mp4",
 };
 
-/** A plain segment file name the CDN origin will serve (never a path, never a playlist). */
-const SEGMENT_FILE = /^[\w-]+\.(ts|m4s|mp4|aac|m4a)$/;
+/** Storyboard sprite sheets the CDN origin serves from a video's storyboard folder. */
+const SHEET_TYPES: Record<string, string> = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+};
+
+/** A plain file name (never a path, never a query), with its extension captured. */
+const PLAIN_FILE = /^[\w-]+\.(\w+)$/;
+
+/** CDN URL versions of storyboard sheets start with this; HLS segment versions are plain numbers. */
+const STORYBOARD_VERSION_PREFIX = "sb-";
 
 /** A viewer is counted once per video within this window. */
 export const VIEW_DEDUPE_WINDOW_SECONDS = 30 * 60;
@@ -61,6 +71,8 @@ export interface Playable {
   storageKeys: Map<AssetType, string>;
   /** Changes whenever the transcoder writes the playlists again; null without playlists. */
   playlistVersion: string | null;
+  /** Changes whenever the storyboard is written again; null without a storyboard. */
+  storyboardVersion: string | null;
   title: string;
   description: string | null;
   duration: number | null;
@@ -99,27 +111,15 @@ export interface PlaybackMetadata {
   posterUrl: string | null;
   previewUrl: string | null;
   playbackUrl: string | null;
+  storyboardUrl: string | null;
   createdAt: Date;
   chapters: PlaybackChapter[];
   captions: PlaybackCaption[];
 }
 
-/** A verified playback token and when it expires. */
-export interface PlaybackGrant {
-  token: string;
-  expiresAt: Date;
-}
-
 export type PlaybackAccess =
   | { ok: true; playable: Playable; token: string | undefined; grant: PlaybackGrant | undefined }
   | { ok: false; code: 401 | 403 | 404; error: string };
-
-/** What a segment request carries in its query: a playback token, or Bunny's token parameters. */
-export interface SegmentCredentials {
-  token: string | undefined;
-  expires: string | undefined;
-  tokenPath: string | undefined;
-}
 
 /** One segment request, as the routes parse it from the path. */
 export interface SegmentRequest {
@@ -172,12 +172,14 @@ async function loadPlayable(playbackId: string): Promise<Playable | null> {
   if (!video) return null;
   const captions = video.assets.find((a) => a.type === "captions");
   const playlist = video.assets.find((a) => a.type === "hls_playlist");
+  const storyboard = video.assets.find((a) => a.type === "storyboard");
   return {
     playbackId: video.playbackId,
     policy: video.playbackPolicy,
     storageKeys: new Map(video.assets.map((a) => [a.type, a.storageKey])),
     // The transcoder's report upserts the playlist asset, which moves `updatedAt`.
     playlistVersion: playlist ? String(playlist.updatedAt.getTime()) : null,
+    storyboardVersion: storyboard ? String(storyboard.updatedAt.getTime()) : null,
     title: video.title,
     description: video.description,
     duration: video.duration,
@@ -209,72 +211,47 @@ function directoryOf(key: string): string {
   return key.slice(0, key.lastIndexOf("/"));
 }
 
-/**
- * Whether `playable`'s segments go through the CDN. Public videos always do in CDN mode. Signed
- * videos only when the CDN checks tokens at the edge: without that check a cached segment would
- * be served to anyone, so they keep presigned URLs.
- */
-function servesSegmentsFromCdn(config: DeliveryConfig, playable: Playable): boolean {
-  if (config.mode !== "cdn") return false;
-  return playable.policy === "public" || config.edgeAuth.kind !== "none";
+/** A folder of a video's files the CDN origin serves, and which files in it. */
+interface OriginFolder {
+  dir: string;
+  types: Record<string, string>;
 }
 
-/**
- * The query that admits a viewer to a signed segment until the token expires: the playback token
- * itself, or a Bunny token that expires with it and covers only this video's signed segments.
- */
-function signedSegmentQuery(config: DeliveryConfig, playbackId: string, grant: PlaybackGrant): string {
-  if (config.mode === "cdn" && config.edgeAuth.kind === "bunny") {
-    const expires = Math.floor(grant.expiresAt.getTime() / 1000);
-    return `?${bunnyTokenQuery(config.edgeAuth.tokenKey, segmentsPathPrefix(playbackId, "signed"), expires)}`;
+/** The folder a CDN URL `version` names for `playable`: its HLS files, or its storyboard sheets. */
+function originFolder(playable: Playable, version: string): OriginFolder | null {
+  if (version.startsWith(STORYBOARD_VERSION_PREFIX)) {
+    const key = playable.storageKeys.get("storyboard");
+    const current = playable.storyboardVersion;
+    if (!key || current === null || version !== `${STORYBOARD_VERSION_PREFIX}${current}`) return null;
+    return { dir: directoryOf(key), types: SHEET_TYPES };
   }
-  return tokenQuery(grant.token);
+  const key = playable.storageKeys.get("hls_playlist");
+  if (!key || playable.playlistVersion === null || version !== playable.playlistVersion) return null;
+  return { dir: directoryOf(key), types: SEGMENT_TYPES };
+}
+
+/** The content type of `file` when it is a plain file name of one of `types`, else undefined. */
+function fileType(file: string, types: Record<string, string>): string | undefined {
+  const extension = PLAIN_FILE.exec(file)?.[1];
+  return extension ? types[extension.toLowerCase()] : undefined;
 }
 
 /**
- * The stable CDN URL of a segment `uri` of `playable`, or null when the URI is not a plain segment
- * file (it is then presigned like before).
+ * Where a file a playlist or storyboard references is fetched from: a stable CDN URL when the file
+ * is one the origin serves (see `cdnFileUrl`), else a presigned storage URL.
  */
-function cdnSegmentUrl(
-  config: CdnDelivery,
+async function deliveredUrl(
   playable: Playable,
   grant: PlaybackGrant | undefined,
-  uri: string,
-): string | null {
-  const version = playable.playlistVersion;
-  if (version === null || !SEGMENT_FILE.test(uri)) return null;
-  if (playable.policy === "public") {
-    return `${config.cdnUrl}${segmentPath(playable.playbackId, "public", version, uri)}`;
-  }
-  if (!grant) return null;
-  const path = segmentPath(playable.playbackId, "signed", version, uri);
-  return `${config.cdnUrl}${path}${signedSegmentQuery(config, playable.playbackId, grant)}`;
+  file: { uri: string; key: string; version: string | null; types: Record<string, string> },
+): Promise<string> {
+  const servable = file.version !== null && fileType(file.uri, file.types) !== undefined;
+  const stable = servable && file.version !== null ? cdnFileUrl(playable, file.version, file.uri, grant) : null;
+  return stable ?? (await objectStorage().signedGetUrl(file.key, SEGMENT_URL_TTL_SECONDS));
 }
 
-/** Whether the credentials admit a viewer to `playbackId`'s signed segments; the failure otherwise. */
-async function checkSegmentCredentials(
-  config: CdnDelivery,
-  playbackId: string,
-  credentials: SegmentCredentials,
-): Promise<{ ok: true; expiresAt: Date } | { ok: false; code: 401 | 403; error: string }> {
-  if (!credentials.token) return { ok: false, code: 401, error: "Playback token required" };
-  if (config.edgeAuth.kind === "bunny") {
-    const expires = Number(credentials.expires);
-    const valid = verifyBunnyToken(
-      config.edgeAuth.tokenKey,
-      { token: credentials.token, expires, tokenPath: credentials.tokenPath ?? "" },
-      segmentsPathPrefix(playbackId, "signed"),
-    );
-    return valid
-      ? { ok: true, expiresAt: new Date(expires * 1000) }
-      : { ok: false, code: 403, error: "Invalid or expired playback token" };
-  }
-  const expiresAt = await playbackTokenExpiry(credentials.token, playbackId);
-  return expiresAt ? { ok: true, expiresAt } : { ok: false, code: 403, error: "Invalid or expired playback token" };
-}
-
-/** Browser cache rules of a signed segment: private, and never past the token's expiry. */
-function signedSegmentCacheControl(expiresAt: Date, now = new Date()): string {
+/** Browser cache rules of a signed file: private, and never past the token's expiry. */
+function signedCacheControl(expiresAt: Date, now = new Date()): string {
   const seconds = Math.max(0, Math.floor((expiresAt.getTime() - now.getTime()) / 1000));
   return `private, max-age=${String(seconds)}`;
 }
@@ -313,6 +290,7 @@ export const PlaybackService = {
       posterUrl: storageKeys.has("thumbnail") ? posterUrl(playbackId, token) : null,
       previewUrl: storageKeys.has("preview_gif") ? previewUrl(playbackId, token) : null,
       playbackUrl: storageKeys.has("hls_playlist") ? masterPlaylistUrl(playbackId, token) : null,
+      storyboardUrl: storageKeys.has("storyboard") ? storyboardUrl(playbackId, token) : null,
       createdAt: playable.createdAt,
       chapters: playable.chapters,
       captions: playable.captions
@@ -362,11 +340,11 @@ export const PlaybackService = {
    * may keep them: a public video whose segments go through the CDN.
    */
   hasShareablePlaylists(playable: Playable): boolean {
-    return playable.policy === "public" && servesSegmentsFromCdn(deliveryConfig(), playable);
+    return playable.policy === "public" && deliversThroughCdn(playable);
   },
 
   /**
-   * A variant playlist. Segments point at the CDN in CDN mode (see `servesSegmentsFromCdn`), else
+   * A variant playlist. Segments point at the CDN in CDN mode (see `cdnFileUrl`), else
    * they are presigned for `SEGMENT_URL_TTL_SECONDS`. `grant` is the verified token of a signed video.
    */
   async renditionPlaylist(playable: Playable, name: string, grant?: PlaybackGrant): Promise<string | null> {
@@ -376,54 +354,44 @@ export const PlaybackService = {
     const playlist = await readPlaylist(playable, `${dir}/${name}`);
     if (playlist === null) return null;
 
-    const config = deliveryConfig();
-    const cdn = config.mode === "cdn" && servesSegmentsFromCdn(config, playable) ? config : null;
     const urls = new Map<string, string>();
     await Promise.all(
       playlistUris(playlist).map(async (uri) => {
         const key = resolvePlaylistKey(dir, uri);
         if (!key) return;
-        const stable = cdn ? cdnSegmentUrl(cdn, playable, grant, uri) : null;
-        urls.set(uri, stable ?? (await objectStorage().signedGetUrl(key, SEGMENT_URL_TTL_SECONDS)));
+        const file = { uri, key, version: playable.playlistVersion, types: SEGMENT_TYPES };
+        urls.set(uri, await deliveredUrl(playable, grant, file));
       }),
     );
     return rewritePlaylistUris(playlist, (uri) => urls.get(uri) ?? null);
   },
 
   /**
-   * Decide whether the CDN origin route may serve a segment, and with which cache rules. 404 unless
-   * CDN delivery is on, the video is playable, `version` is its current playlist version and `file`
-   * is a plain segment name; `signed` URLs also need the token (or Bunny token) the edge checks.
+   * Decide whether the CDN origin route may serve a file, and with which cache rules. 404 unless
+   * CDN delivery is on, the video is playable, `version` is its current playlist version (a media
+   * segment) or `sb-` and its storyboard version (a sprite sheet), and `file` is a plain file name of
+   * that kind; `signed` URLs also need the token (or Bunny token) the edge checks.
    */
   async authorizeSegment(request: SegmentRequest): Promise<SegmentAccessResult> {
     const notFound = { ok: false, code: 404, error: "Segment not found" } as const;
-    const config = deliveryConfig();
-    const match = SEGMENT_FILE.exec(request.file);
-    const type = match?.[1] ? SEGMENT_TYPES[match[1]] : undefined;
-    if (config.mode !== "cdn" || !isSegmentAccess(request.access) || !type) return notFound;
+    if (!isSegmentAccess(request.access)) return notFound;
+    const check = await checkFileCredentials(request.playbackId, request.access, request.credentials);
+    if (!check.ok) return check;
 
     const playable = await findPlayable(request.playbackId);
-    const masterKey = playable?.storageKeys.get("hls_playlist");
-    if (!playable || !masterKey || playable.playlistVersion !== request.version) return notFound;
-    const key = `${directoryOf(masterKey)}/${request.file}`;
+    const folder = playable ? originFolder(playable, request.version) : null;
+    const contentType = folder ? fileType(request.file, folder.types) : undefined;
+    if (!playable || !folder || !contentType) return notFound;
+    // A video made private stops being served under its public URLs at once (the CDN must be purged).
+    if (request.access === "public" && playable.policy !== "public") return notFound;
 
-    if (request.access === "public") {
-      // A video made private stops being served under its public URLs at once (the CDN must be purged).
-      if (playable.policy !== "public") return notFound;
-      return { ok: true, segment: { key, contentType: type, cacheControl: IMMUTABLE, cdnCacheControl: null } };
+    const key = `${folder.dir}/${request.file}`;
+    if (check.expiresAt === null) {
+      return { ok: true, segment: { key, contentType, cacheControl: IMMUTABLE, cdnCacheControl: null } };
     }
-
-    if (config.edgeAuth.kind === "none") return notFound;
-    const check = await checkSegmentCredentials(config, request.playbackId, request.credentials);
-    if (!check.ok) return check;
     return {
       ok: true,
-      segment: {
-        key,
-        contentType: type,
-        cacheControl: signedSegmentCacheControl(check.expiresAt),
-        cdnCacheControl: IMMUTABLE,
-      },
+      segment: { key, contentType, cacheControl: signedCacheControl(check.expiresAt), cdnCacheControl: IMMUTABLE },
     };
   },
 
@@ -435,6 +403,32 @@ export const PlaybackService = {
   /** Size and validators of a segment, for HEAD. */
   statSegment(segment: ServableSegment): Promise<ObjectInfo | null> {
     return objectStorage().stat(segment.key);
+  },
+
+  /**
+   * The storyboard WebVTT with every sprite sheet on the CDN in CDN mode (like segments, see
+   * `cdnFileUrl`), else presigned for `SEGMENT_URL_TTL_SECONDS` (a player keeps it for the whole
+   * session). Null when the video has no storyboard. Only sheets next to the VTT are rewritten;
+   * anything else is left as written.
+   */
+  async storyboard(playable: Playable, grant?: PlaybackGrant): Promise<string | null> {
+    const key = playable.storageKeys.get("storyboard");
+    if (!key) return null;
+    const vtt = await objectStorage().readText(key);
+    if (vtt === null) return null;
+
+    const dir = directoryOf(key);
+    const current = playable.storyboardVersion;
+    const version = current === null ? null : `${STORYBOARD_VERSION_PREFIX}${current}`;
+    const urls = new Map<string, string>();
+    await Promise.all(
+      storyboardSheetUris(vtt).map(async (uri) => {
+        const sheetKey = resolvePlaylistKey(dir, uri);
+        if (!sheetKey) return;
+        urls.set(uri, await deliveredUrl(playable, grant, { uri, key: sheetKey, version, types: SHEET_TYPES }));
+      }),
+    );
+    return rewriteStoryboardSheets(vtt, (uri) => urls.get(uri) ?? null);
   },
 
   /** Presigned URL of a still/preview asset, or null when the video has none. */

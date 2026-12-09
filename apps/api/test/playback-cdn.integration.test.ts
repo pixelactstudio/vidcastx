@@ -48,6 +48,34 @@ const RENDITION = `#EXTM3U
 /** Ten bytes, so ranges are easy to check. */
 const SEGMENT = new TextEncoder().encode("0123456789");
 
+// What the transcoder stores: cues pointing at regions of sprite sheets beside the VTT.
+const STORYBOARD_VTT = `WEBVTT
+
+00:00:00.000 --> 00:00:02.000
+sheet-0.jpg#xywh=0,0,160,90
+
+00:00:02.000 --> 00:00:04.000
+sheet-1.jpg#xywh=0,0,160,90
+`;
+
+const SHEET = new TextEncoder().encode("jpeg-bytes");
+
+/** Add a storyboard (VTT and two sheets) to a seeded video. */
+async function addStoryboard(fake: FakeObjectStorage, video: { id: string; orgId: string }) {
+  const dir = `storyboards/${video.orgId}/${video.id}`;
+  await insertAsset(video.id, "storyboard", `${dir}/storyboard.vtt`);
+  fake.putText(`${dir}/storyboard.vtt`, STORYBOARD_VTT);
+  fake.putBytes(`${dir}/sheet-0.jpg`, SHEET);
+  fake.putBytes(`${dir}/sheet-1.jpg`, SHEET);
+  return dir;
+}
+
+/** The payload line of every storyboard cue. */
+function cueTargets(vtt: string): string[] {
+  const lines = vtt.split("\n");
+  return lines.flatMap((line, index) => (line.includes("-->") ? [lines[index + 1] ?? ""] : []));
+}
+
 /** A transcoded video: DB row, playlist asset, playlists and two segments in (fake) storage. */
 async function seedVideo(fake: FakeObjectStorage, visibility: "public" | "private" = "public") {
   const orgId = await createOrganization();
@@ -341,5 +369,84 @@ describe("CDN delivery of a signed video", () => {
       expect((await get(playbackToken.toString())).status).toBe(403);
       expect((await get(borrowed)).status).toBe(403);
     });
+  });
+});
+
+describe("CDN delivery of storyboards", () => {
+  it("keeps presigned sheets in presigned mode", async () => {
+    setDeliveryConfig(PRESIGNED);
+    const { video, playbackId } = await seedVideo(storage());
+    const dir = await addStoryboard(storage(), video);
+
+    const res = await get(`${API}/${playbackId}/storyboard.vtt`);
+
+    expect(res.headers.get("cache-control")).toBe("private, max-age=60");
+    expect(cueTargets(await res.text())).toEqual([
+      `https://storage.test/${dir}/sheet-0.jpg?signed=1&expires=7200#xywh=0,0,160,90`,
+      `https://storage.test/${dir}/sheet-1.jpg?signed=1&expires=7200#xywh=0,0,160,90`,
+    ]);
+  });
+
+  it("points a public video's sheets at the CDN and serves them as its origin", async () => {
+    setDeliveryConfig(CDN_PUBLIC_ONLY);
+    const { video, playbackId } = await seedVideo(storage());
+    await addStoryboard(storage(), video);
+
+    const res = await get(`${API}/${playbackId}/storyboard.vtt`);
+    expect(res.headers.get("cache-control")).toBe("public, max-age=60");
+    const targets = cueTargets(await res.text());
+    const match = /\/segments\/public\/(sb-\d+)\/sheet-0\.jpg#xywh=0,0,160,90$/.exec(targets[0] ?? "");
+    const version = match?.[1] ?? "";
+    expect(targets).toEqual([
+      `${CDN}/api/v1/playback/${playbackId}/segments/public/${version}/sheet-0.jpg#xywh=0,0,160,90`,
+      `${CDN}/api/v1/playback/${playbackId}/segments/public/${version}/sheet-1.jpg#xywh=0,0,160,90`,
+    ]);
+
+    const sheet = await get(atOrigin((targets[0] ?? "").split("#")[0] ?? ""));
+    expect(sheet.status).toBe(200);
+    expect(sheet.headers.get("content-type")).toBe("image/jpeg");
+    expect(sheet.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    expect(new Uint8Array(await sheet.arrayBuffer())).toEqual(SHEET);
+  });
+
+  it("keeps segments and sheets apart: each version serves only its own folder and kind", async () => {
+    setDeliveryConfig(CDN_PUBLIC_ONLY);
+    const { video, playbackId } = await seedVideo(storage());
+    await addStoryboard(storage(), video);
+    const [segment = ""] = await segmentUrls(playbackId);
+    const sheetUrl = cueTargets(await (await get(`${API}/${playbackId}/storyboard.vtt`)).text())[0] ?? "";
+    const segmentVersion = versionOf(segment);
+    const sheetVersion = /\/(sb-\d+)\//.exec(sheetUrl)?.[1] ?? "";
+    const base = `${API}/${playbackId}/segments/public`;
+
+    for (const path of [
+      `${base}/${segmentVersion}/sheet-0.jpg`,
+      `${base}/${sheetVersion}/0_segment000.ts`,
+      `${base}/${sheetVersion}/storyboard.vtt`,
+      `${base}/sb-1/sheet-0.jpg`,
+      `${base}/sb-/sheet-0.jpg`,
+    ]) {
+      expect((await get(path)).status, path).toBe(404);
+    }
+    expect(storage().streamed).toEqual([]);
+  });
+
+  it("carries the token on a signed video's sheets and refuses them without it", async () => {
+    setDeliveryConfig(CDN_TOKEN);
+    const { video, playbackId } = await seedVideo(storage(), "private");
+    await addStoryboard(storage(), video);
+    const { token } = await signPlaybackToken(playbackId, 600);
+
+    const res = await get(`${API}/${playbackId}/storyboard.vtt?token=${token}`);
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+    const [first = ""] = cueTargets(await res.text());
+    expect(first).toMatch(
+      new RegExp(`^${CDN}/api/v1/playback/${playbackId}/segments/signed/sb-\\d+/sheet-0\\.jpg\\?token=${token}#xywh=0,0,160,90$`),
+    );
+
+    const url = atOrigin(first.split("#")[0] ?? "");
+    expect((await get(url)).status).toBe(200);
+    expect((await get(url.split("?")[0] ?? "")).status).toBe(401);
+    expect((await get(`${url.split("?")[0] ?? ""}?token=nope`)).status).toBe(403);
   });
 });

@@ -9,6 +9,7 @@ import { viewRateLimiter } from "./rate-limit";
 import { PlaybackService } from "./service";
 
 const HLS_CONTENT_TYPE = "application/vnd.apple.mpegurl";
+const VTT_CONTENT_TYPE = "text/vtt; charset=utf-8";
 
 const PlaybackParams = t.Object({ playbackId: t.String({ pattern: "^pb_[A-Za-z0-9]+$" }) });
 const RenditionParams = t.Object({ playbackId: t.String({ pattern: "^pb_[A-Za-z0-9]+$" }), rendition: t.String() });
@@ -50,6 +51,9 @@ const PlaybackMetadataResponse = t.Object({
   posterUrl: t.Nullable(t.String({ description: "Poster image URL (carries the token for signed videos)" })),
   previewUrl: t.Nullable(t.String({ description: "Hover preview URL (carries the token for signed videos)" })),
   playbackUrl: t.Nullable(t.String({ description: "HLS master playlist URL (carries the token for signed videos)" })),
+  storyboardUrl: t.Nullable(
+    t.String({ description: "Storyboard WebVTT URL for scrub previews (carries the token for signed videos)" }),
+  ),
   createdAt: t.Date(),
   chapters: t.Optional(t.Array(t.Object({ start: t.Number(), title: t.String() }))),
   captions: t.Optional(t.Array(t.Object({ language: t.String(), label: t.String(), url: t.String() }))),
@@ -84,8 +88,16 @@ function segmentHeaders(segment: ServableSegment, info: ObjectInfo): Headers {
   return headers;
 }
 
+/** The path parameters of a segment URL. */
+interface SegmentPathParams {
+  playbackId: string;
+  access: string;
+  version: string;
+  file: string;
+}
+
 function segmentRequest(
-  params: { playbackId: string; access: string; version: string; file: string },
+  params: SegmentPathParams,
   query: { token?: string | undefined; expires?: string | undefined; token_path?: string | undefined },
 ) {
   return {
@@ -145,6 +157,48 @@ function allowAnyOrigin(headers: HeaderMap): void {
 }
 
 const VIEWS_PATH = /^\/api\/v1\/playback\/pb_[A-Za-z0-9]+\/views$/;
+
+const SEGMENT_PATH = /^\/api\/v1\/playback\/(pb_[A-Za-z0-9]+)\/segments\/([^/]+)\/([^/]+)\/([^/]+)$/;
+
+function decodedSegment(pathname: string): SegmentPathParams | null {
+  const match = SEGMENT_PATH.exec(pathname);
+  if (!match) return null;
+  const [, playbackId = "", access = "", version = "", file = ""] = match;
+  try {
+    return {
+      playbackId,
+      access: decodeURIComponent(access),
+      version: decodeURIComponent(version),
+      file: decodeURIComponent(file),
+    };
+  } catch (error) {
+    // A malformed escape cannot name a segment.
+    if (error instanceof URIError) return { playbackId, access: "", version: "", file: "" };
+    throw error;
+  }
+}
+
+/**
+ * Answers `HEAD` of a segment (CDNs check files with it). Elysia answers HEAD on a route with path
+ * parameters by running the GET handler and reading the whole body to count it, which would stream
+ * the file from storage; this reads only its headers. Runs as an `onRequest` hook (see `app.ts`).
+ */
+export async function answerSegmentHead({ request }: { request: Request }): Promise<Response | undefined> {
+  if (request.method !== "HEAD") return undefined;
+  const url = new URL(request.url);
+  const params = decodedSegment(url.pathname);
+  if (!params) return undefined;
+  const access = await PlaybackService.authorizeSegment({
+    ...params,
+    credentials: {
+      token: url.searchParams.get("token") ?? undefined,
+      expires: url.searchParams.get("expires") ?? undefined,
+      tokenPath: url.searchParams.get("token_path") ?? undefined,
+    },
+  });
+  if (!access.ok) return errorResponse(access.code, access.error);
+  return segmentHead(access.segment);
+}
 
 /**
  * Answers the browser preflight of `POST …/views` for any origin. Players on
@@ -303,6 +357,30 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
     },
   )
   .get(
+    "/:playbackId/storyboard.vtt",
+    async function getStoryboard({ params, query, set, status }) {
+      const access = await PlaybackService.authorize(params.playbackId, query.token);
+      if (!access.ok) return status(access.code, { error: access.error });
+
+      const body = await PlaybackService.storyboard(access.playable, access.grant);
+      if (body === null) return status(404, { error: "Storyboard not found" });
+      set.headers["content-type"] = VTT_CONTENT_TYPE;
+      const shareable = PlaybackService.hasShareablePlaylists(access.playable);
+      set.headers["cache-control"] = cacheControl(access.playable, shareable ? "shared" : "presigned");
+      return body;
+    },
+    {
+      detail: operation("Playback", "Get the storyboard", {
+        auth: "public",
+        description:
+          "WebVTT scrub previews: each cue points at a region of a presigned sprite sheet (`…sheet-0.jpg?…#xywh=x,y,w,h`). Signed videos need `?token=`.",
+      }),
+      params: PlaybackParams,
+      query: PlaybackQuery,
+      response: { 200: t.String(), 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse },
+    },
+  )
+  .get(
     "/:playbackId/subtitles/:file",
     async function getSubtitlePlaylist({ params, query, set, status }) {
       const access = await PlaybackService.authorize(params.playbackId, query.token);
@@ -356,15 +434,13 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
     async function getSegment({ params, query, request }) {
       const access = await PlaybackService.authorizeSegment(segmentRequest(params, query));
       if (!access.ok) return errorResponse(access.code, access.error);
-      // Elysia answers HEAD with the GET route: send the headers without reading the file.
-      if (request.method === "HEAD") return segmentHead(access.segment);
       return serveSegment(access.segment, request.headers.get("range"));
     },
     {
       detail: operation("Playback", "Get a video segment (CDN origin)", {
         auth: "public",
         description:
-          "With `PLAYBACK_DELIVERY=cdn`, rendition playlists point at these URLs on the CDN, and the CDN fetches them here: public segments are cached for a year (`immutable`), signed ones only behind the edge's token check (`?token=`, or Bunny's `token`, `expires` and `token_path`). Supports `Range` and `HEAD`.",
+          "With `PLAYBACK_DELIVERY=cdn`, rendition playlists (media segments) and storyboards (sprite sheets, version `sb-…`) point at these URLs on the CDN, and the CDN fetches them here: public files are cached for a year (`immutable`), signed ones only behind the edge's token check (`?token=`, or Bunny's `token`, `expires` and `token_path`). Supports `Range` and `HEAD`.",
         responses: SEGMENT_RESPONSES,
       }),
       params: SegmentParams,

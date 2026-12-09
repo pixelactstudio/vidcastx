@@ -1,4 +1,10 @@
+import type { PlaybackPolicy } from "@vidcastx/database/schema/video-schema";
 import { env } from "@server/env";
+
+import type { SegmentAccess } from "./urls";
+import { bunnyTokenQuery, verifyBunnyToken } from "./bunny-token";
+import { playbackTokenExpiry } from "./token";
+import { segmentPath, segmentsPathPrefix, tokenQuery } from "./urls";
 
 /**
  * How the CDN checks access to a signed video's segments:
@@ -83,4 +89,106 @@ export function deliveryConfig(): DeliveryConfig {
 /** Test seam: switch between presigned and CDN delivery. */
 export function setDeliveryConfig(next: DeliveryConfig): void {
   active = next;
+}
+
+/** A verified playback token and when it expires. */
+export interface PlaybackGrant {
+  token: string;
+  expiresAt: Date;
+}
+
+/** What a request for a file on the CDN path carries in its query: a playback token, or Bunny's. */
+export interface SegmentCredentials {
+  token: string | undefined;
+  expires: string | undefined;
+  tokenPath: string | undefined;
+}
+
+/** Who a file belongs to, as far as delivery cares: its playback ID and whether it is signed. */
+export interface DeliveryTarget {
+  playbackId: string;
+  policy: PlaybackPolicy;
+}
+
+/** A plain file name: no path, no query. */
+const PLAIN_FILE = /^[\w-]+\.\w+$/;
+
+/**
+ * The query that admits a viewer to a signed video's files until the token expires: the playback
+ * token itself, or a Bunny token that expires with it and covers only this video's signed files.
+ */
+function signedQuery(config: CdnDelivery, playbackId: string, grant: PlaybackGrant): string {
+  if (config.edgeAuth.kind === "bunny") {
+    const expires = Math.floor(grant.expiresAt.getTime() / 1000);
+    return `?${bunnyTokenQuery(config.edgeAuth.tokenKey, segmentsPathPrefix(playbackId, "signed"), expires)}`;
+  }
+  return tokenQuery(grant.token);
+}
+
+/**
+ * Whether `target`'s files go through the CDN. Public videos always do in CDN mode. Signed videos
+ * only when the CDN checks tokens at the edge: without that check a cached file would be served to
+ * anyone, so they keep presigned URLs.
+ */
+export function deliversThroughCdn(target: DeliveryTarget, config: DeliveryConfig = deliveryConfig()): boolean {
+  if (config.mode !== "cdn") return false;
+  return target.policy === "public" || config.edgeAuth.kind !== "none";
+}
+
+/**
+ * The one place a CDN URL for a playback file is made (segments, storyboard sheets, live parts):
+ * `<PLAYBACK_CDN_URL>/api/v1/playback/<id>/segments/<public|signed>/<version>/<file>`, plus the
+ * token (or Bunny token) for a signed video, valid no longer than `grant`.
+ *
+ * Returns null when the file must be presigned instead: presigned mode, a signed video without an
+ * edge check or without a grant, or a `file` that is not a plain file name. `version` must change
+ * whenever the file's bytes may change, because the CDN keeps it for a year; the origin route maps
+ * it back to a folder (`PlaybackService.authorizeSegment`).
+ */
+export function cdnFileUrl(
+  target: DeliveryTarget,
+  version: string,
+  file: string,
+  grant: PlaybackGrant | undefined,
+): string | null {
+  const config = deliveryConfig();
+  if (config.mode !== "cdn" || !deliversThroughCdn(target, config) || !PLAIN_FILE.test(file)) return null;
+  if (target.policy === "public") return `${config.cdnUrl}${segmentPath(target.playbackId, "public", version, file)}`;
+  if (!grant) return null;
+  const path = segmentPath(target.playbackId, "signed", version, file);
+  return `${config.cdnUrl}${path}${signedQuery(config, target.playbackId, grant)}`;
+}
+
+/** The origin's verdict on a file request: allowed (until `expiresAt`, null for public) or refused. */
+export type CredentialCheck =
+  | { ok: true; expiresAt: Date | null }
+  | { ok: false; code: 401 | 403 | 404; error: string };
+
+/**
+ * Whether a request for one of `playbackId`'s files under `access` may be served by the origin,
+ * and until when: public files need nothing; signed files need the credential the edge checks
+ * (the playback token, or the Bunny token in Bunny mode), and are refused (404) without an edge
+ * check, since their URLs are never handed out then.
+ */
+export async function checkFileCredentials(
+  playbackId: string,
+  access: SegmentAccess,
+  credentials: SegmentCredentials,
+): Promise<CredentialCheck> {
+  const config = deliveryConfig();
+  if (config.mode !== "cdn") return { ok: false, code: 404, error: "Segment not found" };
+  if (access === "public") return { ok: true, expiresAt: null };
+  if (config.edgeAuth.kind === "none") return { ok: false, code: 404, error: "Segment not found" };
+  if (!credentials.token) return { ok: false, code: 401, error: "Playback token required" };
+  const refused = { ok: false, code: 403, error: "Invalid or expired playback token" } as const;
+  if (config.edgeAuth.kind === "bunny") {
+    const expires = Number(credentials.expires);
+    const presented = { token: credentials.token, expires, tokenPath: credentials.tokenPath ?? "" };
+    const prefix = segmentsPathPrefix(playbackId, "signed");
+    return verifyBunnyToken(config.edgeAuth.tokenKey, presented, prefix)
+      ? { ok: true, expiresAt: new Date(expires * 1000) }
+      : refused;
+  }
+  const expiresAt = await playbackTokenExpiry(credentials.token, playbackId);
+  return expiresAt ? { ok: true, expiresAt } : refused;
 }

@@ -5,7 +5,8 @@ import { auth } from "./auth/server";
 import { env } from "./env";
 import { authProvidersController } from "./modules/config";
 import { healthController } from "./modules/health";
-import { answerViewsPreflight } from "./modules/v1/playback";
+import { mcpController } from "./modules/mcp";
+import { answerSegmentHead, answerViewsPreflight } from "./modules/v1/playback";
 import { apiRouter } from "./router";
 
 /**
@@ -15,6 +16,8 @@ import { apiRouter } from "./router";
 export const app = new Elysia({ name: "api-app" })
   // Before CORS: public view reporting answers its preflight for every origin.
   .onRequest(answerViewsPreflight)
+  // Segment HEAD reads only the file's headers (Elysia would run the GET and read the whole body).
+  .onRequest(answerSegmentHead)
   .use(
     cors({
       origin: env.TRUSTED_ORIGINS,
@@ -49,5 +52,6 @@ export const app = new Elysia({ name: "api-app" })
   })
   .use(healthController)
   .use(authProvidersController)
+  .use(mcpController)
   .use(apiRouter)
   .mount(auth.handler);
