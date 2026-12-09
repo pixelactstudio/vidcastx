@@ -4,7 +4,8 @@ import path from "node:path";
 import type { LiveRecordingJobData } from "@vidcastx/queue/types";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { liveRecordingQueue } from "@vidcastx/queue";
+import { liveRecordingQueue, liveRecordingQueueFor } from "@vidcastx/queue";
+import { liveRecordingQueueName } from "@vidcastx/queue/types";
 import { redis } from "@vidcastx/redis";
 
 import type { RecordingReport } from "../api";
@@ -19,11 +20,12 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await liveRecordingQueue.obliterate({ force: true });
+  await liveRecordingQueueFor("b").obliterate({ force: true });
   await rm(root, { recursive: true, force: true });
 });
 
 afterAll(async () => {
-  await liveRecordingQueue.close();
+  await Promise.all([liveRecordingQueue.close(), liveRecordingQueueFor("b").close()]);
   redis.disconnect();
 });
 
@@ -97,5 +99,26 @@ describe("the recording worker", () => {
     }
 
     expect(reportRecording).toHaveBeenCalledTimes(2);
+  });
+
+  it("takes only its ingest server's recordings: they are on its own volume", async () => {
+    const reportRecording = vi.fn<ReportRecording>(() => Promise.resolve("reported"));
+    const worker = startRecordingWorker(
+      { api: { reportRecording }, recordingsDir: root, upload: () => Promise.resolve(), remove: () => Promise.resolve() },
+      { connection: redis, concurrency: 1, queue: liveRecordingQueueName("b") },
+    );
+    try {
+      const other = jobData();
+      const own = jobData();
+      await liveRecordingQueue.add("recording", other, { jobId: other.sessionId, attempts: 1 });
+      await liveRecordingQueueFor("b").add("recording", own, { jobId: own.sessionId, attempts: 1 });
+
+      await expect.poll(() => reportRecording.mock.calls.length, { timeout: 10_000 }).toBe(1);
+
+      expect(reportRecording).toHaveBeenCalledWith(own.sessionId, "vid_1", expect.anything());
+      expect(await (await liveRecordingQueue.getJob(other.sessionId))?.getState()).toBe("waiting");
+    } finally {
+      await worker.close();
+    }
   });
 });
