@@ -252,7 +252,8 @@ export function ingestHostOf(
  * `ingestHostOf`: the job's ingest server (its `hlsPort`), or the worker's own `MEDIAMTX_HOST`.
  */
 export function ingestHlsUrlOf(ingest: LiveJobIngest | undefined, fallback: { host: string; port: number }): string {
-  const { host, port } = ingest?.host === undefined ? fallback : { host: ingest.host, port: ingest.hlsPort ?? fallback.port };
+  const { host, port } =
+    ingest?.host === undefined ? fallback : { host: ingest.host, port: ingest.hlsPort ?? fallback.port };
   return `http://${host}:${String(port)}`;
 }
 

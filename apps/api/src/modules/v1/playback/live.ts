@@ -418,7 +418,10 @@ export const LivePlayback = {
     if (live.dvrWindowSeconds > 0) query.delete("_HLS_skip");
 
     const path = mediaMtxRenditionPath(live.streamId, request.rendition);
-    const result = fromOrigin(await readLowLatencyPlaylist(originOf(live), path, request.file, query), "Rendition not found");
+    const result = fromOrigin(
+      await readLowLatencyPlaylist(originOf(live), path, request.file, query),
+      "Rendition not found",
+    );
     if (!result.ok) return result;
     const playlist =
       live.dvrWindowSeconds > 0

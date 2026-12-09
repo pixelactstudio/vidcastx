@@ -226,7 +226,9 @@ class LiveSession {
   }
 
   /** A low-latency session's MediaMTX (its ingest server's): where it publishes and reads LL-HLS. */
-  private lowLatency(): { publishUrl: (session: LiveJobData, rendition: string) => string; hls: MediaMtxHls } | undefined {
+  private lowLatency():
+    | { publishUrl: (session: LiveJobData, rendition: string) => string; hls: MediaMtxHls }
+    | undefined {
     const deps = this.deps.lowLatency;
     if (this.data.latency !== "low" || deps === undefined) return undefined;
     return { publishUrl: deps.publishUrl, hls: deps.hls(this.data) };

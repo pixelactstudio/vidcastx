@@ -1,9 +1,9 @@
+import type { IngestServer } from "@server/live/ingest-servers";
 /** Low-Latency HLS playback (L9): a `latency: low` session plays from MediaMTX through the API. */
 import { app } from "@server/app";
 import { moveLiveStream } from "@server/live/lifecycle";
 import { setLowLatencyOrigin } from "@server/live/low-latency-origin";
 import { liveSettings } from "@server/live/settings";
-import type { IngestServer } from "@server/live/ingest-servers";
 import { signPlaybackToken } from "@server/modules/v1/playback/token";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -359,7 +359,9 @@ describe("low latency with a DVR window", () => {
     const lines = body.split("\n");
     expect(lines).toContain("#EXT-X-MEDIA-SEQUENCE:8");
     // The window, oldest first, then MediaMTX's edge with its parts and preload hint.
-    expect(lines.filter((line) => line.startsWith("http"))).toEqual(["seg8", "seg9", "seg10", "seg11"].map((name) => url(name)));
+    expect(lines.filter((line) => line.startsWith("http"))).toEqual(
+      ["seg8", "seg9", "seg10", "seg11"].map((name) => url(name)),
+    );
     expect(body).toContain("#EXT-X-PROGRAM-DATE-TIME:2026-12-09T10:00:04.000Z");
     expect(body).toContain(`#EXT-X-PRELOAD-HINT:TYPE=PART,URI="${url("part62")}"`);
     // A skipped playlist could not carry the window: delta updates are off, and never asked of MediaMTX.
