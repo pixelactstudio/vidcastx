@@ -1,10 +1,12 @@
-import type { LiveJobData } from "@vidcastx/queue/types";
+import { createReadStream, mkdirSync } from "node:fs";
+import type { LiveJobData, LiveRecordingJobData } from "@vidcastx/queue/types";
 
 import { MachineClient } from "@vidcastx/m2m";
 import { Worker } from "@vidcastx/queue";
 import { registerWorkerShutdown } from "@vidcastx/queue/shutdown";
 import { QUEUES } from "@vidcastx/queue/types";
 import { redis } from "@vidcastx/redis";
+import { uploadFile } from "@vidcastx/storage";
 import { startHealthServer } from "@vidcastx/worker-kit/health";
 
 import { createLiveApi } from "./api";
@@ -13,6 +15,8 @@ import { liveInputUrl } from "./ffmpeg/live-args";
 import { killAllFfmpeg } from "./ffmpeg/process";
 import { LiveFiles } from "./live-files";
 import { createLiveProcessor } from "./live-session";
+import { startDiskReporter } from "./recording/disk";
+import { createRecordingProcessor, reportIfOutOfAttempts } from "./recording/process-recording";
 import { EndAnnouncements } from "./session-end";
 
 const files = new LiveFiles();
@@ -48,6 +52,34 @@ liveWorker.on("failed", (job, error) => {
   console.error(`[live] Session job ${String(job?.id)} failed`, error);
 });
 
+// Ended sessions' recordings: MediaMTX's segments on the shared volume, joined and uploaded to `raw/`.
+const recordingWorker = new Worker<LiveRecordingJobData>(
+  QUEUES.LIVE_RECORDING,
+  createRecordingProcessor({
+    api,
+    recordingsDir: env.LIVE_RECORDINGS_DIR,
+    upload: async (key, file) => {
+      await uploadFile(key, createReadStream(file), "video/mp4");
+    },
+  }),
+  { connection: redis, concurrency: env.LIVE_RECORDING_CONCURRENCY },
+);
+
+recordingWorker.on("failed", (job, error) => {
+  console.error(`[live] Recording job ${String(job?.id)} failed`, error);
+  reportIfOutOfAttempts(job, error, api).catch((reportError: unknown) => {
+    console.error(`[live] Could not report the failed recording ${String(job?.id)}`, reportError);
+  });
+});
+
+// Ingest refuses new sessions while the recordings volume is nearly full.
+mkdirSync(env.LIVE_RECORDINGS_DIR, { recursive: true });
+const stopDiskReporter = startDiskReporter({
+  redis,
+  directory: env.LIVE_RECORDINGS_DIR,
+  minFreeBytes: env.LIVE_RECORDING_MIN_FREE_MB * 1024 * 1024,
+});
+
 // A worker that exits leaves its FFmpeg processes behind otherwise; the sessions' jobs stall and move on.
 process.once("exit", killAllFfmpeg);
 
@@ -71,4 +103,13 @@ startHealthServer(liveWorker, env.LIVE_HTTP_PORT, files.serve).then(
   },
 );
 
-registerWorkerShutdown(liveWorker, { label: "live", graceMs: env.SHUTDOWN_GRACE_SECONDS * 1000 });
+// One shutdown for both queues: sessions and recordings drain together within the grace period.
+registerWorkerShutdown(
+  {
+    name: "live",
+    close: async (force?: boolean) => {
+      await Promise.all([liveWorker.close(force), recordingWorker.close(force), stopDiskReporter()]);
+    },
+  },
+  { label: "live", graceMs: env.SHUTDOWN_GRACE_SECONDS * 1000 },
+);

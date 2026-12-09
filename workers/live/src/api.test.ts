@@ -38,4 +38,30 @@ describe("createLiveApi", () => {
       body: JSON.stringify({ reason: "x".repeat(1000) }),
     });
   });
+
+  it("posts the recording report, cutting a failure's reason to what the API accepts", async () => {
+    const client = clientAnswering(() => Promise.resolve({ success: true }));
+    const api = createLiveApi(client);
+
+    expect(await api.reportRecording("lss_1", "vid_1", { outcome: "uploaded" })).toBe("reported");
+    await api.reportRecording("lss_1", "vid_1", { outcome: "failed", reason: "y".repeat(1500) });
+
+    expect(client.request).toHaveBeenNthCalledWith(1, "/api/internal/live/sessions/lss_1/recording", {
+      method: "POST",
+      body: JSON.stringify({ videoId: "vid_1", outcome: "uploaded" }),
+    });
+    expect(client.request).toHaveBeenNthCalledWith(2, "/api/internal/live/sessions/lss_1/recording", {
+      method: "POST",
+      body: JSON.stringify({ videoId: "vid_1", outcome: "failed", reason: "y".repeat(1000) }),
+    });
+  });
+
+  it("reads a 404 or 409 on the recording report as a recording the API no longer expects", async () => {
+    for (const status of [404, 409]) {
+      const client = clientAnswering(() => Promise.reject(new MachineApiError("/x", status, "gone")));
+      expect(await createLiveApi(client).reportRecording("lss_1", "vid_1", { outcome: "uploaded" })).toBe("gone");
+    }
+    const failing = clientAnswering(() => Promise.reject(new MachineApiError("/x", 503, "down")));
+    await expect(createLiveApi(failing).reportRecording("lss_1", "vid_1", { outcome: "uploaded" })).rejects.toThrow("503");
+  });
 });
