@@ -6,6 +6,9 @@ import { presentLiveStream } from "@server/live/presenter";
 import { liveSettings } from "@server/live/settings";
 import { signalLiveEndedBestEffort } from "@server/live/signals";
 import { isLive } from "@server/live/transitions";
+import { invalidatePlayable } from "@server/modules/v1/playback/cache";
+import { signPlaybackToken } from "@server/modules/v1/playback/token";
+import { PlaybackTokenBody, PlaybackTokenResponse } from "@server/modules/v1/videos/model";
 import { decodeListCursor } from "@server/modules/v1/videos/list-cursor";
 import { operation } from "@server/openapi/operation";
 import { Elysia } from "elysia";
@@ -24,6 +27,9 @@ import {
   UpdateLiveStreamBody,
 } from "./model";
 import { LiveStreamService } from "./service";
+
+/** Default playback-token lifetime: one hour, as for videos. */
+const DEFAULT_TOKEN_TTL_SECONDS = 60 * 60;
 
 /** Responses of the routes that move a stream between statuses. */
 const MOVE_RESPONSES = { 200: LiveStreamResponse, 403: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse };
@@ -84,6 +90,8 @@ const liveStreamItemController = new Elysia({
     async function updateLiveStream({ liveStream, body, status }) {
       const result = await LiveStreamService.update(liveStream, body);
       if (!result.ok) return status(400, { error: result.error });
+      // A name or visibility change reaches viewers at once.
+      await invalidatePlayable(liveStream.playbackId);
       await emitLiveStreamEvent("live_stream.updated", liveStream.id);
       return result.stream;
     },
@@ -102,6 +110,7 @@ const liveStreamItemController = new Elysia({
     async function deleteLiveStream({ liveStream, status }) {
       const result = await LiveStreamService.delete(liveStream);
       if (!result) return status(404, { error: "Live stream not found" });
+      await invalidatePlayable(result.deleted.playbackId);
       if (result.endedSession) {
         await signalLiveEndedBestEffort(result.endedSession.id);
         await emitLiveSessionEnded(result.endedSession, result.deleted);
@@ -116,6 +125,25 @@ const liveStreamItemController = new Elysia({
       }),
       requireManager: true,
       response: { 200: DeleteLiveStreamResponse, 403: ErrorResponse, 404: ErrorResponse },
+    },
+  )
+
+  .post(
+    "/playback-token",
+    async function createLiveStreamPlaybackToken({ liveStream, body }) {
+      const { token, expiresAt } = await signPlaybackToken(
+        liveStream.playbackId,
+        body?.ttlSeconds ?? DEFAULT_TOKEN_TTL_SECONDS,
+      );
+      return { token, expiresAt: expiresAt.toISOString() };
+    },
+    {
+      detail: operation("Live Streams", "Create a playback token", {
+        description:
+          "Mint a short-lived JWT for watching a `signed` (private) live stream. Pass it as `?token=` on every playback URL, exactly as for signed videos. The lifetime defaults to one hour and is at most seven days.",
+      }),
+      body: PlaybackTokenBody,
+      response: { 200: PlaybackTokenResponse, 400: ErrorResponse, 404: ErrorResponse },
     },
   )
 

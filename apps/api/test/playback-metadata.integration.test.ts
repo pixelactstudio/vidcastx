@@ -61,6 +61,10 @@ describe("GET /api/v1/playback/:playbackId", () => {
       createdAt: video.createdAt.toISOString(),
       chapters: [],
       captions: [],
+      live: false,
+      liveStatus: null,
+      lastSessionEndedAt: null,
+      recordingPlaybackId: null,
     });
   });
 

@@ -3,7 +3,9 @@ import { resolveClientIp } from "@server/modules/internal/client-ip";
 import { operation } from "@server/openapi/operation";
 import { Elysia, t } from "elysia";
 
+import type { LivePlayable, LiveSegment } from "./live";
 import type { Playable } from "./service";
+import { LivePlayback } from "./live";
 import { viewRateLimiter } from "./rate-limit";
 import { PlaybackService } from "./service";
 
@@ -14,6 +16,13 @@ const PlaybackParams = t.Object({ playbackId: t.String({ pattern: "^pb_[A-Za-z0-
 const RenditionParams = t.Object({ playbackId: t.String({ pattern: "^pb_[A-Za-z0-9]+$" }), rendition: t.String() });
 const CaptionFileParams = t.Object({ playbackId: t.String({ pattern: "^pb_[A-Za-z0-9]+$" }), file: t.String() });
 const PlaybackQuery = t.Object({ token: t.Optional(t.String()) });
+// access: `public` or `signed`; version: a live stream's session ID; file: e.g. `lss_…_720p_00001.ts`.
+const SegmentParams = t.Object({
+  playbackId: t.String({ pattern: "^pb_[A-Za-z0-9]+$" }),
+  access: t.String(),
+  version: t.String(),
+  file: t.String(),
+});
 const ErrorResponse = t.Object({ error: t.String() });
 
 // The player makes this up once and keeps it (e.g. in localStorage).
@@ -43,6 +52,28 @@ const PlaybackMetadataResponse = t.Object({
   createdAt: t.Date(),
   chapters: t.Optional(t.Array(t.Object({ start: t.Number(), title: t.String() }))),
   captions: t.Optional(t.Array(t.Object({ language: t.String(), label: t.String(), url: t.String() }))),
+  live: t.Boolean({ description: "True for a live stream" }),
+  liveStatus: t.Nullable(
+    t.Union(
+      [
+        t.Literal("idle"),
+        t.Literal("connected"),
+        t.Literal("active"),
+        t.Literal("disconnected"),
+        t.Literal("disabled"),
+      ],
+      { description: "The live stream's status; null for a video. `playbackUrl` is set while `active` or `disconnected`." },
+    ),
+  ),
+  lastSessionEndedAt: t.Nullable(
+    t.String({
+      format: "date-time",
+      description: "When the stream's most recent session ended; null if never, while a session is open, or for a video",
+    }),
+  ),
+  recordingPlaybackId: t.Nullable(
+    t.String({ description: "Playback ID of the most recent ended session's recording, once it is ready" }),
+  ),
 });
 
 type Headers = Record<string, string | number>;
@@ -56,6 +87,45 @@ function cacheControl(playable: Playable, kind: "master" | "presigned"): string 
   if (playable.policy === "signed") return "private, no-store";
   return kind === "master" ? "public, max-age=60" : "private, max-age=60";
 }
+
+/**
+ * A live stream's playlists and metadata change every couple of seconds:
+ * public ones may be cached for a second, signed ones never.
+ */
+function liveCacheControl(live: LivePlayable): string {
+  return live.policy === "signed" ? "private, no-store" : "public, max-age=1";
+}
+
+/** Live segment names carry their session, so a segment never changes. */
+function liveSegmentCacheControl(live: LivePlayable): string {
+  return live.policy === "signed" ? "private, max-age=31536000, immutable" : "public, max-age=31536000, immutable";
+}
+
+/** A live segment streamed through from the worker. */
+function liveSegmentResponse(live: LivePlayable, segment: LiveSegment): Response {
+  const headers = new Headers({
+    "content-type": segment.contentType,
+    "cache-control": liveSegmentCacheControl(live),
+    "access-control-allow-origin": "*",
+  });
+  if (segment.contentLength !== null) headers.set("content-length", segment.contentLength);
+  return new Response(segment.body, { status: 200, headers });
+}
+
+function errorResponse(code: number, error: string, headers: Record<string, string> = {}): Response {
+  return Response.json({ error }, { status: code, headers: { "access-control-allow-origin": "*", ...headers } });
+}
+
+/** While a live stream's worker is away (a restart, a move), players should retry shortly. */
+const RETRY_AFTER_SECONDS = "1";
+
+const SEGMENT_RESPONSES = {
+  200: { description: "The segment's bytes" },
+  401: { description: "Signed stream and no token" },
+  403: { description: "Invalid or expired token" },
+  404: { description: "Unknown stream, not live, another session's segment or not a segment file" },
+  503: { description: "The live worker is unavailable for a moment; retry" },
+};
 
 /**
  * Players on any site may load playback, so these routes answer with
@@ -104,7 +174,8 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
       const access = await PlaybackService.authorize(params.playbackId, query.token);
       if (!access.ok) return status(access.code, { error: access.error });
 
-      set.headers["cache-control"] = cacheControl(access.playable, "presigned");
+      set.headers["cache-control"] =
+        access.playable.kind === "live" ? liveCacheControl(access.playable) : cacheControl(access.playable, "presigned");
       return PlaybackService.metadata(access.playable, access.token);
     },
     {
@@ -113,7 +184,7 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
       detail: operation("Playback", "Get playback metadata", {
         auth: "public",
         description:
-          "What a watch or embed page needs. Signed videos need `?token=`; every URL in the response carries it.",
+          "What a watch or embed page needs, for a video or a live stream (`live: true`). Signed videos and streams need `?token=`; every URL in the response carries it. A live stream's `playbackUrl` is set while it is `active` or reconnecting (`disconnected`); poll this to follow its status.",
       }),
       response: { 200: PlaybackMetadataResponse, 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse },
     },
@@ -158,6 +229,18 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
       const access = await PlaybackService.authorize(params.playbackId, query.token);
       if (!access.ok) return status(access.code, { error: access.error });
 
+      if (access.playable.kind === "live") {
+        const live = await LivePlayback.masterPlaylist(access.playable, access.token);
+        if (!live.ok && live.code === 503) {
+          set.headers["retry-after"] = RETRY_AFTER_SECONDS;
+          return status(503, { error: live.error });
+        }
+        if (!live.ok) return status(404, { error: live.error });
+        set.headers["content-type"] = HLS_CONTENT_TYPE;
+        set.headers["cache-control"] = liveCacheControl(access.playable);
+        return live.value;
+      }
+
       const body = await PlaybackService.masterPlaylist(access.playable, access.token);
       if (body === null) return status(404, { error: "Playback not found" });
       set.headers["content-type"] = HLS_CONTENT_TYPE;
@@ -167,11 +250,12 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
     {
       detail: operation("Playback", "Get the HLS master playlist", {
         auth: "public",
-        description: "Variant playlists point back at this API; signed videos need `?token=`.",
+        description:
+          "Variant playlists point back at this API; signed videos and streams need `?token=`. For a live stream it is proxied from the live worker and cached for a second; 404 while the stream is not live, 503 (with `Retry-After`) while its worker is briefly unavailable.",
       }),
       params: PlaybackParams,
       query: PlaybackQuery,
-      response: { 200: t.String(), 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse },
+      response: { 200: t.String(), 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse, 503: ErrorResponse },
     },
   )
   .get(
@@ -299,10 +383,48 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
     },
   )
   .get(
+    "/:playbackId/segments/:access/:version/:file",
+    async function getSegment({ params, query, request }) {
+      const access = await PlaybackService.authorize(params.playbackId, query.token);
+      if (!access.ok) return errorResponse(access.code, access.error);
+      if (access.playable.kind !== "live") return errorResponse(404, "Segment not found");
+
+      const method = request.method === "HEAD" ? "HEAD" : "GET";
+      const result = await LivePlayback.segment(access.playable, { ...params, method });
+      if (!result.ok) {
+        const retry: Record<string, string> = result.code === 503 ? { "retry-after": RETRY_AFTER_SECONDS } : {};
+        return errorResponse(result.code, result.error, retry);
+      }
+      return liveSegmentResponse(access.playable, result.value);
+    },
+    {
+      detail: operation("Playback", "Get a live segment", {
+        auth: "public",
+        description:
+          "A live stream's rendition playlists point here: the segment is streamed from the live worker that runs the stream. Segment names carry the session, so public segments are cached for a year (`immutable`). Signed streams need `?token=`.",
+        responses: SEGMENT_RESPONSES,
+      }),
+      params: SegmentParams,
+      query: PlaybackQuery,
+    },
+  )
+  .get(
     "/:playbackId/:rendition",
     async function getRenditionPlaylist({ params, query, set, status }) {
       const access = await PlaybackService.authorize(params.playbackId, query.token);
       if (!access.ok) return status(access.code, { error: access.error });
+
+      if (access.playable.kind === "live") {
+        const live = await LivePlayback.renditionPlaylist(access.playable, params.rendition, access.token);
+        if (!live.ok && live.code === 503) {
+          set.headers["retry-after"] = RETRY_AFTER_SECONDS;
+          return status(503, { error: live.error });
+        }
+        if (!live.ok) return status(404, { error: live.error });
+        set.headers["content-type"] = HLS_CONTENT_TYPE;
+        set.headers["cache-control"] = liveCacheControl(access.playable);
+        return live.value;
+      }
 
       const body = await PlaybackService.renditionPlaylist(access.playable, params.rendition);
       if (body === null) return status(404, { error: "Rendition not found" });
@@ -313,10 +435,11 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
     {
       detail: operation("Playback", "Get a rendition playlist", {
         auth: "public",
-        description: "A variant playlist whose segment URLs are presigned for two hours.",
+        description:
+          "A variant playlist whose segment URLs are presigned for two hours. For a live stream: the worker's sliding window, cached for a second, with segments served through this API.",
       }),
       params: RenditionParams,
       query: PlaybackQuery,
-      response: { 200: t.String(), 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse },
+      response: { 200: t.String(), 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse, 503: ErrorResponse },
     },
   );
