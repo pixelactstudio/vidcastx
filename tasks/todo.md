@@ -239,18 +239,25 @@ The base-lyra components stay as they are, since they are vendored. The look com
 **Out:** two-factor sign-in and changing your email. Neither exists in the auth backend, so there's nothing for a screen to call.
 
 - [x] CI: Squawk lints only migrations not already on `dev` (unblocks #166)
-- [ ] Foundation: Geist font, UI SDK set up, `packages/ui/src/sdk` primitives
-- [ ] Shell: brand, grouped nav with Home, settings group, live nav highlight, a top bar with the page title and a "New" menu, ⌘K command palette
-- [ ] Home: quick actions, stats from the list endpoints' totals, recent videos, live now, a getting-started checklist
-- [ ] Library: grid/list toggle, sort, status filter, select and bulk move/trash/pin/visibility, pin/unpin, folder settings (color, description, visibility, default privacy, pin), move folder via a tree, drop files to upload
-- [ ] All videos: a flat, paged table with status and date filters, using `GET /v1/videos`
-- [ ] Upload: drop zone, several files, import from a URL, description, your own ID and passthrough data
-- [ ] Video page: side rail with Details (pin, schedule, folder), Developer (IDs, externalId, passthrough, storyboard rebuild) and Share (signed links with a TTL); processing timeline
-- [ ] Trash: select, restore all, empty trash
-- [ ] Live: create and edit every setting (latency, live captions, WebRTC playback, IDs, recording, windows), list filters and paging, more sessions
-- [ ] Settings: account (profile, password, connected accounts, sessions, delete account), organization (name, slug, leave, delete), members under settings
-- [ ] Developers: webhook delivery payloads and paging, page polish
-- [ ] Search: more results
-- [ ] Auth pages: polish
-- [ ] Tests for every new screen (the app's coverage floor), system specs updated where the UI changed
-- [ ] Screenshots of every screen, PR, CI green
+- [x] Foundation: Geist font, UI SDK set up, `packages/ui/src/sdk` primitives (file drop zone, segmented control, timeline, number and password fields)
+- [x] Shell: brand, grouped nav with Home, settings group, live nav highlight, a top bar with search and a "New" menu, ⌘K command palette
+- [x] Home: quick actions, stats from the list endpoints' totals, recent videos, live now, a getting-started checklist
+- [x] Library: grid/list toggle, sort, status filter, select and bulk move/trash/pin/visibility, pin/unpin, folder settings (color, description, visibility, default privacy, pin), move a folder, drop files to upload
+- [x] All videos: a flat, paged table with status, date and external ID filters, using `GET /v1/videos`
+- [x] Upload: drop zone, several files, import from a URL, description, your own ID and passthrough data
+- [x] Video page: pin, move, details with developer fields (external ID, passthrough), storyboard rebuild, signed share links with a TTL, processing steps, captions with a drop zone
+- [x] Trash: select, restore all, empty trash
+- [x] Live: create and edit every setting (latency, live captions, WebRTC playback, IDs, recording, windows), list filters and paging, more sessions
+- [x] Settings: account (profile, password, connected accounts, sessions, delete account), organization (name, slug, leave, delete), members under settings
+- [x] Developers: webhook delivery payloads and older deliveries, framed tables for keys and members
+- [x] Search: each hit's length and upload date, more results on request
+- [x] Auth pages: brand mark and tagline
+- [x] Tests for every new screen (the app's coverage floor), system specs updated where the UI changed
+- [x] Screenshots of every screen (`~/vidcastx-screens/index.html`), PR #167
+
+## Review
+
+- **Left out on purpose.** The video `scheduledAt` field: the API stores and returns it, but nothing publishes or hides a video by it, so a field for it would promise something that never happens. Moving a folder uses the same list dialog as moving a video, not a tree; the folder depth stays shallow enough that a tree adds nothing yet.
+- **Fixed on the way.** Breadcrumb separators nested a list item in a list item, which broke hydration on folder pages. The command palette dropped "Search videos for …" whenever no page matched, because the item's value trailed the input by a keystroke.
+- **First full CI run of the branch** (earlier runs were cancelled by Autofix pushes) caught three test assertions that could never pass: Base UI marks a disabled switch and the current breadcrumb with `aria-disabled`, not `disabled`, and signing in returns to the page that asked for it rather than Home.
+- **Dependencies added** (owner-approved): `@ui-sdk/react`, `@ui-sdk/core`, `@fontsource-variable/geist`, `@fontsource-variable/geist-mono`.
