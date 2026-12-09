@@ -34,17 +34,17 @@ LIVE_INGEST_SERVERS=[{"id":"main","internalHost":"mediamtx","rtmpUrl":"rtmp://li
 LIVE_INGEST_SERVER_ID=main
 ```
 
-| Field          | Required | Notes                                                                                                                                            |
-| -------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `id`           | yes      | Lowercase letters, digits and dashes, at most 32. The server uses the same ID as its `LIVE_INGEST_SERVER_ID`.                                    |
-| `internalHost` | yes      | Where the API reaches the control API (`apiPort`) and the live workers read streams (`rtspPort`). The main machine's own MediaMTX is `mediamtx`. |
-| `rtmpUrl`      | yes      | The RTMP address encoders use, for example `rtmp://live2.example.com:1935`.                                                                      |
-| `srtUrl`       | yes      | The SRT address encoders use.                                                                                                                    |
-| `rtmpsUrl`     | no       | The RTMPS address, when that server has a certificate.                                                                                           |
+| Field          | Required | Notes                                                                                                                                                                                                          |
+| -------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`           | yes      | Lowercase letters, digits and dashes, at most 32. The server uses the same ID as its `LIVE_INGEST_SERVER_ID`.                                                                                                  |
+| `internalHost` | yes      | Where the API reaches the control API (`apiPort`) and the live workers read streams (`rtspPort`). The main machine's own MediaMTX is `mediamtx`.                                                               |
+| `rtmpUrl`      | yes      | The RTMP address encoders use, for example `rtmp://live2.example.com:1935`.                                                                                                                                    |
+| `srtUrl`       | yes      | The SRT address encoders use.                                                                                                                                                                                  |
+| `rtmpsUrl`     | no       | The RTMPS address, when that server has a certificate.                                                                                                                                                         |
 | `webrtcUrl`    | no       | Where browsers reach that server's WebRTC (WHIP) for [going live from the browser](/docs/concepts/going-live-from-the-browser). Default `http://<rtmpUrl host>:8889`; browsers need `https` outside localhost. |
-| `rtspPort`     | no       | Default `8554`.                                                                                                                                  |
-| `apiPort`      | no       | Default `9997`.                                                                                                                                  |
-| `down`         | no       | `true` takes the server out of placement and moves its idle streams off it.                                                                      |
+| `rtspPort`     | no       | Default `8554`.                                                                                                                                                                                                |
+| `apiPort`      | no       | Default `9997`.                                                                                                                                                                                                |
+| `down`         | no       | `true` takes the server out of placement and moves its idle streams off it.                                                                                                                                    |
 
 With `LIVE_INGEST_SERVERS` set, `LIVE_RTMP_URL`, `LIVE_SRT_URL`, `LIVE_RTMPS_URL`, `LIVE_WEBRTC_URL` and `MEDIAMTX_API_URL` are not used. A publish token's `whipUrl` points at the stream's own server. `LIVE_INGEST_SERVER_ID` names the main machine's `mediamtx` (the `live` profile). Restart the API and MediaMTX after a change:
 
