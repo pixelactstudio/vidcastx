@@ -1,7 +1,7 @@
 import type { LiveSessionEndReason, LiveStreamStatus } from "@vidcastx/database/schema/live-stream-schema";
+import { tryCatch } from "@server/utils/try-catch";
 
 import { and, eq, isNull } from "@vidcastx/database";
-import { tryCatch } from "@server/utils/try-catch";
 import { db } from "@vidcastx/database/client";
 import { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream-schema";
 

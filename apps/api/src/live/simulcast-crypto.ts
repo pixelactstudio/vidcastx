@@ -36,7 +36,9 @@ export function encryptStreamKey(streamKey: string, key: Buffer, targetId: strin
   cipher.setAAD(Buffer.from(targetId, "utf8"));
   const ciphertext = Buffer.concat([cipher.update(streamKey, "utf8"), cipher.final()]);
   const tag = cipher.getAuthTag();
-  return [VERSION, iv, tag, ciphertext].map((part) => (typeof part === "string" ? part : part.toString("base64url"))).join(".");
+  return [VERSION, iv, tag, ciphertext]
+    .map((part) => (typeof part === "string" ? part : part.toString("base64url")))
+    .join(".");
 }
 
 /** Decrypt what `encryptStreamKey` stored for `targetId`. Throws `StreamKeyDecryptionError` when it cannot. */

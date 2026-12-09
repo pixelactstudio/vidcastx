@@ -22,7 +22,12 @@ export function simulcastFormFromTarget(target: SimulcastTarget): SimulcastTarge
 }
 
 export function toSimulcastBody(values: SimulcastTargetFormValues): SimulcastTargetBody {
-  return { name: values.name.trim(), url: values.url.trim(), streamKey: values.streamKey.trim(), enabled: values.enabled };
+  return {
+    name: values.name.trim(),
+    url: values.url.trim(),
+    streamKey: values.streamKey.trim(),
+    enabled: values.enabled,
+  };
 }
 
 export function toSimulcastPatch(values: SimulcastTargetFormValues): SimulcastTargetPatch {

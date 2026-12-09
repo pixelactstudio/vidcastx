@@ -65,14 +65,22 @@ describe("createLiveApi simulcast", () => {
     expect(await api.reportSimulcastTarget("lss_1", "sct_1", "live")).toBe("recorded");
     await api.reportSimulcastTarget("lss_1", "sct_1", "retrying", "e".repeat(1500));
 
-    expect(client.request).toHaveBeenNthCalledWith(1, "/api/internal/live/sessions/lss_1/simulcast-targets/sct_1/status", {
-      method: "POST",
-      body: JSON.stringify({ status: "live" }),
-    });
-    expect(client.request).toHaveBeenNthCalledWith(2, "/api/internal/live/sessions/lss_1/simulcast-targets/sct_1/status", {
-      method: "POST",
-      body: JSON.stringify({ status: "retrying", error: "e".repeat(1000) }),
-    });
+    expect(client.request).toHaveBeenNthCalledWith(
+      1,
+      "/api/internal/live/sessions/lss_1/simulcast-targets/sct_1/status",
+      {
+        method: "POST",
+        body: JSON.stringify({ status: "live" }),
+      },
+    );
+    expect(client.request).toHaveBeenNthCalledWith(
+      2,
+      "/api/internal/live/sessions/lss_1/simulcast-targets/sct_1/status",
+      {
+        method: "POST",
+        body: JSON.stringify({ status: "retrying", error: "e".repeat(1000) }),
+      },
+    );
   });
 
   it("reads a 409 on a status report as the session having ended", async () => {

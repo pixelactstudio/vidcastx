@@ -47,7 +47,11 @@ async function setup(role: "owner" | "admin" | "member" = "owner") {
   return { session, stream, headers: session.headers };
 }
 
-async function addTarget(streamId: string, headers: { cookie: string }, body = { name: "YouTube", url: YOUTUBE, streamKey: STREAM_KEY }) {
+async function addTarget(
+  streamId: string,
+  headers: { cookie: string },
+  body = { name: "YouTube", url: YOUTUBE, streamKey: STREAM_KEY },
+) {
   const { data, status, error } = await targetsOf(streamId).post(body, { headers });
   if (status !== 200 || !data) throw new Error(`could not add target (${String(status)}: ${JSON.stringify(error)})`);
   return data;
@@ -115,7 +119,11 @@ describe("POST /api/v1/live-streams/:id/simulcast-targets", () => {
     const { stream, headers } = await setup();
     liveSettings.simulcastAllowPrivateUrls = true;
 
-    const target = await addTarget(stream.id, headers, { name: "Lab", url: "rtmp://10.0.0.5/live", streamKey: STREAM_KEY });
+    const target = await addTarget(stream.id, headers, {
+      name: "Lab",
+      url: "rtmp://10.0.0.5/live",
+      streamKey: STREAM_KEY,
+    });
 
     expect(target.url).toBe("rtmp://10.0.0.5/live");
   });
@@ -133,7 +141,10 @@ describe("POST /api/v1/live-streams/:id/simulcast-targets", () => {
     const { stream, headers } = await setup();
     for (let index = 0; index < 5; index++) await addTarget(stream.id, headers);
 
-    const { status, error } = await targetsOf(stream.id).post({ name: "Sixth", url: TWITCH, streamKey: OTHER_KEY }, { headers });
+    const { status, error } = await targetsOf(stream.id).post(
+      { name: "Sixth", url: TWITCH, streamKey: OTHER_KEY },
+      { headers },
+    );
 
     expect(status).toBe(409);
     expect(error?.value).toEqual({ error: "This live stream already has the maximum of 5 simulcast targets" });
@@ -246,7 +257,10 @@ describe("GET, PATCH and DELETE /api/v1/live-streams/:id/simulcast-targets/:targ
     const { stream, headers } = await setup();
     const target = await addTarget(stream.id, headers);
 
-    const { status } = await targetsOf(stream.id)({ targetId: target.id }).patch({ url: "rtmp://192.168.0.2/x" }, { headers });
+    const { status } = await targetsOf(stream.id)({ targetId: target.id }).patch(
+      { url: "rtmp://192.168.0.2/x" },
+      { headers },
+    );
 
     expect(status).toBe(400);
     expect((await storedRow(target.id)).url).toBe(YOUTUBE);
@@ -255,7 +269,10 @@ describe("GET, PATCH and DELETE /api/v1/live-streams/:id/simulcast-targets/:targ
   it("clears a failed status when the key changes, so the worker tries again", async () => {
     const { stream, headers } = await setup();
     const target = await addTarget(stream.id, headers);
-    await db.update(simulcastTargets).set({ status: "failed", lastError: "Connection refused" }).where(eq(simulcastTargets.id, target.id));
+    await db
+      .update(simulcastTargets)
+      .set({ status: "failed", lastError: "Connection refused" })
+      .where(eq(simulcastTargets.id, target.id));
 
     const { data } = await targetsOf(stream.id)({ targetId: target.id }).patch({ streamKey: OTHER_KEY }, { headers });
 
@@ -325,7 +342,10 @@ describe("the live worker's simulcast endpoints", () => {
     const { data, status } = await sessions(sessionId)["simulcast-targets"].get(auth());
 
     expect(status).toBe(200);
-    expect(data).toEqual({ ended: false, targets: [{ id: youtube.id, publishUrl: `${YOUTUBE}/${STREAM_KEY}`, streamKey: STREAM_KEY }] });
+    expect(data).toEqual({
+      ended: false,
+      targets: [{ id: youtube.id, publishUrl: `${YOUTUBE}/${STREAM_KEY}`, streamKey: STREAM_KEY }],
+    });
   });
 
   it("says ended, with no targets, once the session is over", async () => {
@@ -339,7 +359,10 @@ describe("the live worker's simulcast endpoints", () => {
 
   it("marks a target whose key cannot be decrypted failed and leaves it out", async () => {
     const { youtube, twitch, sessionId } = await liveWithTargets();
-    await db.update(simulcastTargets).set({ streamKeyEncrypted: "v1.AAAA.AAAA.AAAA" }).where(eq(simulcastTargets.id, youtube.id));
+    await db
+      .update(simulcastTargets)
+      .set({ streamKeyEncrypted: "v1.AAAA.AAAA.AAAA" })
+      .where(eq(simulcastTargets.id, youtube.id));
 
     const { data } = await sessions(sessionId)["simulcast-targets"].get(auth());
 
@@ -354,7 +377,9 @@ describe("the live worker's simulcast endpoints", () => {
     const { sessionId } = await liveWithTargets();
 
     expect((await sessions(sessionId)["simulcast-targets"].get()).status).toBe(401);
-    const { status } = await sessions(sessionId)["simulcast-targets"].get({ headers: { authorization: "Bearer nope" } });
+    const { status } = await sessions(sessionId)["simulcast-targets"].get({
+      headers: { authorization: "Bearer nope" },
+    });
     expect(status).toBe(403);
   });
 
@@ -409,10 +434,9 @@ describe("the live worker's simulcast endpoints", () => {
     const other = await insertLiveStream(session.orgId);
     const foreign = await addTarget(other.id, headers);
 
-    const { status } = await sessions(sessionId)["simulcast-targets"]({ targetId: foreign.id }).status.post(
-      { status: "live" },
-      auth(),
-    );
+    const { status } = await sessions(sessionId)
+      ["simulcast-targets"]({ targetId: foreign.id })
+      .status.post({ status: "live" }, auth());
 
     expect(status).toBe(404);
     expect((await storedRow(foreign.id)).status).toBe("idle");

@@ -83,9 +83,7 @@ function fakeLiveServer(initial: SimulcastTarget[]) {
 }
 
 function rowOf(name: string) {
-  const row = screen
-    .getAllByTestId("simulcast-target")
-    .find((element) => within(element).queryByText(name) !== null);
+  const row = screen.getAllByTestId("simulcast-target").find((element) => within(element).queryByText(name) !== null);
   if (!row) throw new Error(`No simulcast target row shows ${name}`);
   return within(row);
 }

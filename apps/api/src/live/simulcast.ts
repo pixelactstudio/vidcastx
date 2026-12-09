@@ -45,9 +45,7 @@ export type WorkerTargetsResult =
   | { ok: true; ended: boolean; targets: WorkerSimulcastTarget[] }
   | { ok: false; code: 404; error: string };
 
-export type TargetReportResult =
-  | { ok: true; changed: boolean }
-  | { ok: false; code: 404 | 409; error: string };
+export type TargetReportResult = { ok: true; changed: boolean } | { ok: false; code: 404 | 409; error: string };
 
 function encryptionKey(): Buffer | null {
   return liveSettings.simulcastEncryptionKey;
@@ -214,7 +212,8 @@ export const SimulcastService = {
       orderBy: [asc(simulcastTargets.createdAt), asc(simulcastTargets.id)],
     });
     if (!key) {
-      if (rows.length > 0) console.error("[simulcast] SIMULCAST_ENCRYPTION_KEY is not set: no target can be forwarded to");
+      if (rows.length > 0)
+        console.error("[simulcast] SIMULCAST_ENCRYPTION_KEY is not set: no target can be forwarded to");
       return { ok: true, ended: false, targets: [] };
     }
     const targets = await Promise.all(rows.map(async (row) => workerTarget(row, key)));

@@ -87,7 +87,14 @@ describe("encryptStreamKey and decryptStreamKey", () => {
     ["an unknown version", (s: string) => s.replace(/^v1\./, "v9.")],
     ["a missing part", (s: string) => s.split(".").slice(0, 3).join(".")],
     ["an extra part", (s: string) => `${s}.AAAA`],
-    ["a short nonce", (s: string) => s.split(".").map((p, i) => (i === 1 ? "AAAA" : p)).join(".")],
+    [
+      "a short nonce",
+      (s: string) =>
+        s
+          .split(".")
+          .map((p, i) => (i === 1 ? "AAAA" : p))
+          .join("."),
+    ],
     ["plain text", () => STREAM_KEY],
   ])("refuses %s", (_case, mangle) => {
     const stored = mangle(encryptStreamKey(STREAM_KEY, KEY, TARGET));

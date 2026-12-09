@@ -78,7 +78,9 @@ describe("checkSimulcastUrl", () => {
 
 describe("publishUrlOf", () => {
   it("appends the key as the last path segment, as OBS does", () => {
-    expect(publishUrlOf("rtmp://a.rtmp.youtube.com/live2", "abcd-efgh")).toBe("rtmp://a.rtmp.youtube.com/live2/abcd-efgh");
+    expect(publishUrlOf("rtmp://a.rtmp.youtube.com/live2", "abcd-efgh")).toBe(
+      "rtmp://a.rtmp.youtube.com/live2/abcd-efgh",
+    );
     expect(publishUrlOf("rtmp://live.twitch.tv/app/", "live_1_x")).toBe("rtmp://live.twitch.tv/app/live_1_x");
   });
 });

@@ -293,7 +293,16 @@ const ProbeSchema = z.object({
 /** An independent look at what arrived at the target. */
 async function probeTarget(key: string) {
   const url = `rtsp://${target.getHost()}:${String(target.getMappedPort(RTSP_PORT))}/live/${key}`;
-  const { stdout } = await run("ffprobe", ["-v", "error", "-rtsp_transport", "tcp", "-show_streams", "-of", "json", url]);
+  const { stdout } = await run("ffprobe", [
+    "-v",
+    "error",
+    "-rtsp_transport",
+    "tcp",
+    "-show_streams",
+    "-of",
+    "json",
+    url,
+  ]);
   return ProbeSchema.parse(JSON.parse(stdout)).streams;
 }
 
@@ -394,9 +403,9 @@ describe("a simulcast target that drops", () => {
         () => (api.statusesOf(destination.id).filter((s) => s === "live").length === 2 ? true : undefined),
         "the target to be live again",
       );
-      expect(await until(async () => ((await arrived(destination.streamKey)) ? true : undefined), "the stream again")).toBe(
-        true,
-      );
+      expect(
+        await until(async () => ((await arrived(destination.streamKey)) ? true : undefined), "the stream again"),
+      ).toBe(true);
       const retrying = api.reports.find((r) => r.targetId === destination.id && r.status === "retrying");
       expect(retrying?.error).toBeTruthy();
       expect(retrying?.error).not.toContain(destination.streamKey);

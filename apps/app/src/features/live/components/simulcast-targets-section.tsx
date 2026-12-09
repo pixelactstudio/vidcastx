@@ -112,7 +112,11 @@ export function SimulcastTargetsSection({ liveStreamId }: { liveStreamId: string
           />
         ) : null}
         {targets.data?.length === 0 ? (
-          <EmptyState icon={Radio} title="No simulcast targets" description="This stream plays only through VidcastX." />
+          <EmptyState
+            icon={Radio}
+            title="No simulcast targets"
+            description="This stream plays only through VidcastX."
+          />
         ) : null}
         {targets.data && targets.data.length > 0 ? (
           <ul aria-label="Simulcast targets">

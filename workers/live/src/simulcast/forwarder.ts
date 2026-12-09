@@ -5,8 +5,8 @@ import type { RunningFfmpeg, SpawnFfmpeg } from "../ffmpeg/process";
 import type { RestartPolicy } from "../restart-policy";
 import { redactSecret } from "../ffmpeg/live-args";
 import { startFfmpeg } from "../ffmpeg/process";
-import { buildSimulcastArgs } from "./simulcast-args";
 import { retryDecision } from "./retry-policy";
+import { buildSimulcastArgs } from "./simulcast-args";
 
 /** FFmpeg with stdout piped: the forwarder reads `-progress` from it. */
 export const spawnForwarder: SpawnFfmpeg = (args) => spawn("ffmpeg", args, { stdio: ["ignore", "pipe", "pipe"] });
