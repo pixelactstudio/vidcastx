@@ -44,6 +44,8 @@ Project rules on top: no `any`, no non-null assertions, inline `type` imports, `
 
 Path overrides: `apps/api/src/modules/**` turns off `require-await` (Elysia handlers); `workers/transcoder/src/**` allows `console`; `packages/ui/src/components/**` (vendored shadcn) relaxes unsafe-\*, a11y, `no-deprecated`, `explicit-length-check` and `unicorn/no-document-cookie`. If a rule fires in vendored code, add it to that override; never edit the component. An override that names a `react/*` or `jsx-a11y/*` rule must list the plugin in its own `plugins`, or Oxlint ignores the rule.
 
+Rules that conflict with the formatter's output are off: `unicorn/number-literal-case` (Oxfmt lowercases hex digits, as Prettier does, so `0xB0` can never survive Autofix). `eslint-config-prettier` disables it for the same reason.
+
 Inline suppressions use Oxlint names with a reason: `// oxlint-disable-next-line typescript/no-explicit-any -- why`.
 
 **ESLint rules Oxlint cannot express (dropped or replaced):**

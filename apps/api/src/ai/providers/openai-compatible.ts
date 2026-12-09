@@ -7,6 +7,7 @@ import type {
   InsightsProvider,
   TranscriptionProvider,
   TranscriptSegment,
+  TranslationProvider,
   VideoInsights,
 } from "../types";
 import {
@@ -16,6 +17,7 @@ import {
   insightsUserPrompt,
   parseInsights,
 } from "../insights";
+import { TRANSLATION_JSON_SCHEMA, TRANSLATION_SYSTEM_PROMPT, translationUserPrompt } from "../translation";
 import { AiProviderError, describeErrorResponse } from "./errors";
 
 /** The width of `transcript_embedding.embedding`. */
@@ -185,6 +187,25 @@ interface ChatMessage {
   content: string;
 }
 
+/**
+ * One `POST {base}/chat/completions` call asking for a JSON object. A reply
+ * cut off at the token limit is incomplete JSON, which the caller's
+ * validation reports.
+ */
+async function jsonChat(
+  config: OpenAiCompatibleConfig,
+  messages: ChatMessage[],
+): Promise<{ reply: string; tokens: number | null }> {
+  const response = await fetch(`${config.baseUrl}/chat/completions`, {
+    method: "POST",
+    headers: { ...authHeaders(config), "content-type": "application/json" },
+    body: JSON.stringify({ model: config.model, messages, response_format: { type: "json_object" } }),
+    signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
+  });
+  const body = await readJson(response, ChatCompletionResponse, "chat completion");
+  return { reply: body.choices[0]?.message.content ?? "", tokens: body.usage?.total_tokens ?? null };
+}
+
 function repairPrompt(error: InsightsFormatError): string {
   return [
     `That reply cannot be used: ${error.message}`,
@@ -207,16 +228,7 @@ type Attempt =
  */
 export function createOpenAiInsights(config: OpenAiCompatibleConfig): InsightsProvider {
   async function attempt(messages: ChatMessage[], input: InsightsInput): Promise<Attempt> {
-    const response = await fetch(`${config.baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: { ...authHeaders(config), "content-type": "application/json" },
-      body: JSON.stringify({ model: config.model, messages, response_format: { type: "json_object" } }),
-      signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
-    });
-    const body = await readJson(response, ChatCompletionResponse, "chat completion");
-    // A reply cut off at the token limit is incomplete JSON, which the validation reports.
-    const reply = body.choices[0]?.message.content ?? "";
-    const tokens = body.usage?.total_tokens ?? null;
+    const { reply, tokens } = await jsonChat(config, messages);
     try {
       return { insights: parseInsights(reply, input.durationSeconds), tokens };
     } catch (error) {
@@ -251,6 +263,28 @@ export function createOpenAiInsights(config: OpenAiCompatibleConfig): InsightsPr
         `${PROVIDER}: model ${config.model} returned invalid insights twice: ${second.error.message}`,
         { cause: second.error },
       );
+    },
+  };
+}
+
+const TRANSLATION_JSON_INSTRUCTIONS = [
+  TRANSLATION_SYSTEM_PROMPT,
+  "",
+  "Reply with only a JSON object, no other text. It must follow this JSON Schema:",
+  JSON.stringify(TRANSLATION_JSON_SCHEMA),
+].join("\n");
+
+/** Caption translation through `POST {base}/chat/completions`, one call per batch. */
+export function createOpenAiTranslation(config: OpenAiCompatibleConfig): TranslationProvider {
+  return {
+    name: PROVIDER,
+    model: config.model,
+    async translate(batch) {
+      const { reply, tokens } = await jsonChat(config, [
+        { role: "system", content: TRANSLATION_JSON_INSTRUCTIONS },
+        { role: "user", content: translationUserPrompt(batch) },
+      ]);
+      return { reply, tokensUsed: tokens };
     },
   };
 }
