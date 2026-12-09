@@ -50,33 +50,45 @@ interface SyncedStream {
 /** What syncing one stream did. */
 export type SyncOutcome = "connected" | "disconnected" | "idle" | "kicked" | "unchanged";
 
-async function openSessionId(liveStreamId: string): Promise<string | null> {
-  const [session] = await db
-    .select({ id: liveSessions.id })
-    .from(liveSessions)
-    .where(and(eq(liveSessions.liveStreamId, liveStreamId), isNull(liveSessions.endedAt)));
-  return session?.id ?? null;
+interface OpenSession {
+  id: string;
+  connections: number;
 }
 
-async function queueSession(stream: SyncedStream, sessionId: string): Promise<void> {
-  await ensureLiveJob({ streamId: stream.id, sessionId, orgId: stream.orgId, mode: stream.mode });
+async function openSession(liveStreamId: string): Promise<OpenSession | null> {
+  const [session] = await db
+    .select({ id: liveSessions.id, connections: liveSessions.connections })
+    .from(liveSessions)
+    .where(and(eq(liveSessions.liveStreamId, liveStreamId), isNull(liveSessions.endedAt)));
+  return session ?? null;
+}
+
+/** Queue the job of the session's current connection. */
+async function queueSession(stream: SyncedStream, session: OpenSession): Promise<void> {
+  await ensureLiveJob({
+    streamId: stream.id,
+    sessionId: session.id,
+    connection: session.connections,
+    orgId: stream.orgId,
+    mode: stream.mode,
+  });
 }
 
 /** The encoder publishes: the stream goes `connected` (opening or resuming its session) and the session is queued. */
 async function goOnline(stream: SyncedStream): Promise<SyncOutcome> {
   if (stream.status === "connected" || stream.status === "active") {
     // A repeated event: only make sure the worker has the session.
-    const sessionId = await openSessionId(stream.id);
-    if (sessionId !== null) await queueSession(stream, sessionId);
+    const session = await openSession(stream.id);
+    if (session !== null) await queueSession(stream, session);
     return "unchanged";
   }
   const result = await moveLiveStream(stream.id, "connected");
   if (!result.ok) return "unchanged";
-  const sessionId = result.openedSession?.id ?? (await openSessionId(stream.id));
-  if (sessionId === null) return "connected";
-  // A reconnect within the window resumes the session: it is not ended any more.
-  await clearLiveEnded(sessionId);
-  await queueSession(stream, sessionId);
+  const session = result.openedSession ?? result.resumedSession ?? (await openSession(stream.id));
+  if (session === null) return "connected";
+  // A reconnect within the window resumes the session (as its next connection): it is not ended any more.
+  await clearLiveEnded(session.id);
+  await queueSession(stream, session);
   return "connected";
 }
 
@@ -98,7 +110,7 @@ async function goOffline(stream: SyncedStream, now: Date): Promise<SyncOutcome> 
   if (stream.status !== "connected" && stream.status !== "active") return "unchanged";
 
   const to = stream.reconnectWindowSeconds > 0 ? "disconnected" : "idle";
-  const sessionId = await openSessionId(stream.id);
+  const sessionId = (await openSession(stream.id))?.id ?? null;
   const result = await moveLiveStream(stream.id, to, { endReason: "disconnected" });
   if (!result.ok) return "unchanged";
   // Going idle closes the session, and `moveLiveStream` signals it; the window keeps it open, so signal here.

@@ -81,6 +81,12 @@ export const liveStreams = pgTable(
     reconnectWindowSeconds: integer("reconnect_window_seconds").notNull().default(60),
     /** Whether each session's recording becomes a video. */
     recordingEnabled: boolean("recording_enabled").notNull().default(true),
+    /**
+     * How many times the encoder has connected in this session: 1 when it
+     * opens, one more for each reconnect within the window. Each connection
+     * gets its own live worker job.
+     */
+    connections: integer("connections").notNull().default(1),
     /** The caller's own ID (≤128 chars, validated by the API); not unique. */
     externalId: text("external_id"),
     /** Opaque caller data (≤1,000 chars, validated by the API), stored and returned untouched. */

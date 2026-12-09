@@ -49,13 +49,22 @@ export interface VideoIngestJobData {
 /**
  * Turn one live session into HLS: the live worker pulls the stream from
  * MediaMTX and runs FFmpeg until the session ends. The API enqueues it when the
- * stream goes online; the job ID is the `sessionId`.
+ * stream goes online, once per connection of the session: the job ID is
+ * `liveJobId(sessionId, connection)`, so a reconnect within the window starts a
+ * new job even while the previous connection's job is still finishing.
  */
 export interface LiveJobData {
   streamId: string;
   sessionId: string;
+  /** The session's connection this job serves: 1, then one more per reconnect within the window. */
+  connection: number;
   orgId: string;
   mode: "standard" | "passthrough";
+}
+
+/** The `live` job of one connection of a session (BullMQ job IDs may not contain `:`). */
+export function liveJobId(sessionId: string, connection: number): string {
+  return `${sessionId}-${String(connection)}`;
 }
 
 /**

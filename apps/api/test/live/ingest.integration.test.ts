@@ -13,7 +13,9 @@ import { and, asc, eq, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream-schema";
 import { generateId } from "@vidcastx/database/utils/id";
-import { liveQueue } from "@vidcastx/queue";
+import type { LiveJobData } from "@vidcastx/queue/types";
+import { liveQueue, Worker } from "@vidcastx/queue";
+import { liveJobId, QUEUES } from "@vidcastx/queue/types";
 import { redis } from "@vidcastx/redis";
 
 import { api, useTestApp } from "../helpers/app";
@@ -239,8 +241,9 @@ describe("POST /internal/live/events", () => {
     expect(await statusOf(stream.id)).toBe("connected");
     const session = await openSession(stream.id);
     expect(session).toBeDefined();
-    const job = await liveQueue.getJob(session?.id ?? "");
-    expect(job?.data).toEqual({ streamId: stream.id, sessionId: session?.id, orgId, mode: "passthrough" });
+    expect(session?.connections).toBe(1);
+    const job = await liveQueue.getJob(liveJobId(session?.id ?? "", 1));
+    expect(job?.data).toEqual({ streamId: stream.id, sessionId: session?.id, connection: 1, orgId, mode: "passthrough" });
     expect((await eventsSentTo(endpoint)).map((e) => e.type)).toEqual(["live_stream.connected"]);
   });
 
@@ -254,7 +257,7 @@ describe("POST /internal/live/events", () => {
 
     expect(data).toEqual({ outcome: "unchanged" });
     expect(await sessionsOf(stream.id)).toHaveLength(1);
-    expect(await liveQueue.getJob((await openSession(stream.id))?.id ?? "")).toBeDefined();
+    expect(await liveQueue.getJob(liveJobId((await openSession(stream.id))?.id ?? "", 1))).toBeDefined();
   });
 
   it("does not trust the event: an online call for a path MediaMTX does not have changes nothing", async () => {
@@ -308,7 +311,50 @@ describe("POST /internal/live/events", () => {
     expect(data).toEqual({ outcome: "connected" });
     expect(await sessionsOf(stream.id)).toHaveLength(1);
     expect(await redis.get(liveEndedKey(session?.id ?? ""))).toBeNull();
-    expect(await liveQueue.getJob(session?.id ?? "")).toBeDefined();
+    // The session's second connection: a job of its own.
+    expect((await openSession(stream.id))?.connections).toBe(2);
+    expect((await liveQueue.getJob(liveJobId(session?.id ?? "", 2)))?.data.connection).toBe(2);
+  });
+
+  it("starts the next connection's job on a reconnect while the previous job is still finishing", async () => {
+    const { stream } = await streamWithKey(await createOrganization(), { reconnectWindowSeconds: 60 });
+    mediaMtx.publish(stream.id);
+    await event(`live/${stream.id}`, "online");
+    const sessionId = (await openSession(stream.id))?.id ?? "";
+    const first = liveJobId(sessionId, 1);
+    const second = liveJobId(sessionId, 2);
+
+    // A live worker whose first job is still finishing (FFmpeg stopping, output lingering) when the encoder is back.
+    let finish: () => void = () => undefined;
+    const finishing = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const started: string[] = [];
+    const worker = new Worker<LiveJobData>(
+      QUEUES.LIVE,
+      async (job) => {
+        started.push(job.id ?? "");
+        if (job.data.connection === 1) await finishing;
+      },
+      { connection: redis, concurrency: 2 },
+    );
+    try {
+      await expect.poll(() => started).toEqual([first]);
+      mediaMtx.stop(stream.id);
+      await event(`live/${stream.id}`, "offline");
+      mediaMtx.publish(stream.id);
+
+      const { data } = await event(`live/${stream.id}`, "online");
+
+      expect(data).toEqual({ outcome: "connected" });
+      expect(await (await liveQueue.getJob(first))?.getState()).toBe("active");
+      await expect.poll(() => started).toEqual([first, second]);
+      expect((await liveQueue.getJob(second))?.data).toMatchObject({ sessionId, connection: 2 });
+      expect(await sessionsOf(stream.id)).toHaveLength(1);
+    } finally {
+      finish();
+      await worker.close();
+    }
   });
 
   it("ends the session at once on offline when the stream has no reconnect window", async () => {
@@ -435,7 +481,7 @@ describe("reconciliation", () => {
     await liveQueue.obliterate({ force: true });
 
     expect(await reconcileLiveStreams(mediaMtx)).toEqual({ unchanged: 1 });
-    expect(await liveQueue.getJob((await openSession(stream.id))?.id ?? "")).toBeDefined();
+    expect(await liveQueue.getJob(liveJobId((await openSession(stream.id))?.id ?? "", 1))).toBeDefined();
   });
 
   it("changes nothing while MediaMTX is unreachable", async () => {

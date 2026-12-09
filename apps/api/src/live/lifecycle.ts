@@ -1,6 +1,6 @@
 import type { LiveSessionEndReason, LiveStreamStatus } from "@vidcastx/database/schema/live-stream-schema";
 
-import { and, eq, isNull } from "@vidcastx/database";
+import { and, eq, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream-schema";
 
@@ -23,9 +23,26 @@ const STATUS_EVENTS: Record<LiveStreamStatus, LiveStreamEventType> = {
 };
 
 export type MoveResult =
-  | { ok: true; previous: LiveStreamStatus; openedSession: LiveSession | null; endedSession: LiveSession | null }
+  | {
+      ok: true;
+      previous: LiveStreamStatus;
+      openedSession: LiveSession | null;
+      /** The open session the encoder came back to within the reconnect window, its `connections` counted up. */
+      resumedSession: LiveSession | null;
+      endedSession: LiveSession | null;
+    }
   | { ok: false; reason: "not_found" }
   | { ok: false; reason: "invalid_transition"; current: LiveStreamStatus };
+
+/** Count a reconnect on the stream's open session: the encoder came back within the window. */
+async function resumeOpenSession(tx: Transaction, liveStreamId: string): Promise<LiveSession | null> {
+  const [resumed] = await tx
+    .update(liveSessions)
+    .set({ connections: sql`${liveSessions.connections} + 1` })
+    .where(and(eq(liveSessions.liveStreamId, liveStreamId), isNull(liveSessions.endedAt)))
+    .returning();
+  return resumed ?? null;
+}
 
 /** Close the stream's open session, if it has one. */
 export async function closeOpenSession(
@@ -72,6 +89,8 @@ async function applyMove(
     const effect = sessionEffect(current.status, to);
     let openedSession: LiveSession | null = null;
     let endedSession: LiveSession | null = null;
+    const resumedSession =
+      current.status === "disconnected" && to === "connected" ? await resumeOpenSession(tx, liveStreamId) : null;
     if (effect === "open") {
       // The recording setting applies from the session that opens next: each session keeps its own.
       const [opened] = await tx
@@ -84,7 +103,7 @@ async function applyMove(
       // The recording's video exists before `live_session.ended` goes out, so the event carries its ID.
       endedSession = closed ? await attachRecordingVideo(tx, closed, current) : null;
     }
-    return { ok: true as const, previous: current.status, openedSession, endedSession };
+    return { ok: true as const, previous: current.status, openedSession, resumedSession, endedSession };
   });
 }
 

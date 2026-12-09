@@ -4,6 +4,8 @@ import type { Job } from "@vidcastx/queue";
 import type { LiveJobData } from "@vidcastx/queue/types";
 import type { Redis } from "ioredis";
 
+import { liveJobId } from "@vidcastx/queue/types";
+
 import { probeVideo } from "@vidcastx/worker-kit/ffmpeg/probe";
 import { startHeartbeat } from "@vidcastx/worker-kit/heartbeat";
 
@@ -101,8 +103,13 @@ class LiveSession {
     this.redact = (text) => redactSecret(redactSecret(text, secret), encodeURIComponent(secret));
   }
 
+  /** This connection of the session (its job ID): what the stream's folder and files belong to. */
+  get connectionId(): string {
+    return liveJobId(this.data.sessionId, this.data.connection);
+  }
+
   get tag(): string {
-    return `[live ${this.data.streamId}/${this.data.sessionId}]`;
+    return `[live ${this.data.streamId}/${this.connectionId}]`;
   }
 
   /** The FFmpeg arguments, worked out once: standard mode probes the input first (it can fail; the next attempt retries). */
@@ -225,8 +232,9 @@ function scheduleCleanup(session: LiveSession): void {
   const timer = setTimeout(() => {
     void (async () => {
       try {
-        if (deps.files.sessionOf(data.streamId) === data.sessionId) {
-          deps.files.withdraw(data.streamId, data.sessionId);
+        // A reconnect within the window may already serve the stream from the session's next connection.
+        if (deps.files.sessionOf(data.streamId) === session.connectionId) {
+          deps.files.withdraw(data.streamId, session.connectionId);
           await releaseStream(deps.redis, data.streamId, deps.baseUrl);
         }
         await rm(directory, { recursive: true, force: true });
@@ -245,13 +253,15 @@ function scheduleCleanup(session: LiveSession): void {
  * cannot be kept running. The output stays up for a short linger afterwards.
  */
 export async function runLiveSession(data: LiveJobData, deps: LiveWorkerDeps): Promise<LiveJobResult> {
-  const directory = path.join(deps.outputRoot, data.streamId, data.sessionId);
+  // One folder per connection: the previous connection's cleanup never touches a reconnect's output.
+  const connectionId = liveJobId(data.sessionId, data.connection);
+  const directory = path.join(deps.outputRoot, data.streamId, connectionId);
   await mkdir(directory, { recursive: true });
   const end = await SessionEnd.watch(deps.redis, deps.announcements, data.sessionId);
   const session = new LiveSession(data, deps, directory, end);
   const ownerTtl = deps.ownerTtlSeconds ?? OWNER_TTL_SECONDS;
 
-  deps.files.publish(data.streamId, data.sessionId, directory);
+  deps.files.publish(data.streamId, connectionId, directory);
   await claimStream(deps.redis, data.streamId, deps.baseUrl, ownerTtl);
   const stopHeartbeat = startHeartbeat(
     () => claimStream(deps.redis, data.streamId, deps.baseUrl, ownerTtl),
