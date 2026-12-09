@@ -57,9 +57,14 @@ describe("GET /api/v1/playback/:playbackId", () => {
       posterUrl: `${API}/${video.playbackId}/thumbnail.jpg`,
       previewUrl: `${API}/${video.playbackId}/preview.webm`,
       playbackUrl: `${API}/${video.playbackId}/master.m3u8`,
+      storyboardUrl: null,
       createdAt: video.createdAt.toISOString(),
       chapters: [],
       captions: [],
+      live: false,
+      liveStatus: null,
+      lastSessionEndedAt: null,
+      recordingPlaybackId: null,
     });
   });
 

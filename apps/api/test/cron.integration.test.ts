@@ -14,7 +14,7 @@ import { createOrganization, createSession } from "./helpers/auth";
 
 const { storage } = useTestApp();
 
-const LOCKS = ["dispatcher:lock", "trash-purge:lock", "stale-reaper:lock"];
+const LOCKS = ["dispatcher:lock", "trash-purge:lock", "stale-reaper:lock", "live-reconciler:lock"];
 const HOUR = 60 * 60 * 1000;
 
 const jobs = dispatcherCronPlugin.store.cron;
@@ -95,12 +95,18 @@ describe("dispatchFairly", () => {
 });
 
 describe("the scheduled jobs", () => {
-  it("are the dispatcher, the trash purge and the stale-job reaper", () => {
-    expect(Object.keys(jobs).toSorted()).toEqual(["fairness-dispatcher", "stale-job-reaper", "trash-purge"]);
+  it("are the dispatcher, the live reconciler, the trash purge and the stale-job reaper", () => {
+    expect(Object.keys(jobs).toSorted()).toEqual([
+      "fairness-dispatcher",
+      "live-reconciler",
+      "stale-job-reaper",
+      "trash-purge",
+    ]);
   });
 
-  it("run the dispatcher every 5 seconds, the reaper every minute and the trash purge once an hour", () => {
+  it("run the dispatcher and the live reconciler every 5 seconds, the reaper every minute and the trash purge once an hour", () => {
     expect(gap("fairness-dispatcher")).toBe(5000);
+    expect(gap("live-reconciler")).toBe(5000);
     expect(gap("stale-job-reaper")).toBe(60_000);
     expect(gap("trash-purge")).toBe(HOUR);
   });

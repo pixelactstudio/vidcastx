@@ -1,0 +1,113 @@
+import type { LiveSessionEndReason, LiveStreamStatus } from "@vidcastx/database/schema/live-stream-schema";
+
+import { and, eq, isNull } from "@vidcastx/database";
+import { db } from "@vidcastx/database/client";
+import { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream-schema";
+
+import { invalidatePlayable } from "../modules/v1/playback/cache";
+import type { LiveStreamEventType } from "./events";
+import { emitLiveSessionEnded, emitLiveStreamEvent } from "./events";
+import { signalLiveEndedBestEffort } from "./signals";
+import { canTransition, sessionEffect } from "./transitions";
+
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type LiveSession = typeof liveSessions.$inferSelect;
+
+/** The webhook each status sends when a stream enters it. */
+const STATUS_EVENTS: Record<LiveStreamStatus, LiveStreamEventType> = {
+  idle: "live_stream.idle",
+  connected: "live_stream.connected",
+  active: "live_stream.active",
+  disconnected: "live_stream.disconnected",
+  disabled: "live_stream.disabled",
+};
+
+export type MoveResult =
+  | {
+      ok: true;
+      previous: LiveStreamStatus;
+      playbackId: string;
+      openedSession: LiveSession | null;
+      endedSession: LiveSession | null;
+    }
+  | { ok: false; reason: "not_found" }
+  | { ok: false; reason: "invalid_transition"; current: LiveStreamStatus };
+
+/** Close the stream's open session, if it has one. */
+export async function closeOpenSession(
+  tx: Transaction,
+  liveStreamId: string,
+  endReason: LiveSessionEndReason,
+): Promise<LiveSession | null> {
+  const [ended] = await tx
+    .update(liveSessions)
+    .set({ endedAt: new Date(), endReason })
+    .where(and(eq(liveSessions.liveStreamId, liveStreamId), isNull(liveSessions.endedAt)))
+    .returning();
+  return ended ?? null;
+}
+
+async function applyMove(
+  liveStreamId: string,
+  to: LiveStreamStatus,
+  endReason: LiveSessionEndReason,
+  orgId: string | undefined,
+): Promise<MoveResult> {
+  return db.transaction(async (tx) => {
+    // Lock the row: concurrent ingest events and API calls apply one at a time, in order.
+    const [current] = await tx
+      .select({ status: liveStreams.status, orgId: liveStreams.orgId, playbackId: liveStreams.playbackId })
+      .from(liveStreams)
+      .where(and(eq(liveStreams.id, liveStreamId), orgId === undefined ? undefined : eq(liveStreams.orgId, orgId)))
+      .for("update");
+    if (!current) return { ok: false as const, reason: "not_found" as const };
+    if (!canTransition(current.status, to)) {
+      return { ok: false as const, reason: "invalid_transition" as const, current: current.status };
+    }
+
+    await tx.update(liveStreams).set({ status: to }).where(eq(liveStreams.id, liveStreamId));
+
+    const effect = sessionEffect(current.status, to);
+    let openedSession: LiveSession | null = null;
+    let endedSession: LiveSession | null = null;
+    if (effect === "open") {
+      const [opened] = await tx.insert(liveSessions).values({ liveStreamId, orgId: current.orgId }).returning();
+      openedSession = opened ?? null;
+    } else if (effect === "close") {
+      endedSession = await closeOpenSession(tx, liveStreamId, endReason);
+    }
+    return { ok: true as const, previous: current.status, playbackId: current.playbackId, openedSession, endedSession };
+  });
+}
+
+/**
+ * Move a live stream to `to`, opening or closing its session as the state
+ * machine says (`transitions.ts`), then send the webhooks: `live_session.ended`
+ * when a session closed, then the status event (`live_stream.<to>`).
+ *
+ * The single way to change a stream's status: the API's `disable`, `enable`
+ * and `complete` use it, and so do ingest (L2) and the live worker (L3).
+ * `endReason` is recorded when the move closes a session. Pass `orgId` to
+ * scope the move to an organization (API routes); internal callers omit it.
+ */
+export async function moveLiveStream(
+  liveStreamId: string,
+  to: LiveStreamStatus,
+  options: { endReason?: LiveSessionEndReason; orgId?: string } = {},
+): Promise<MoveResult> {
+  const result = await applyMove(liveStreamId, to, options.endReason ?? "disconnected", options.orgId);
+  if (!result.ok) return result;
+
+  // Viewers see the new status (and the playback URL appear or go) at once, not after the cache expires.
+  await invalidatePlayable(result.playbackId);
+
+  // The session's end first, then the status it left the stream in (as on delete: ended, then deleted).
+  if (result.endedSession) {
+    // The live worker stops producing output for a closed session (L3).
+    await signalLiveEndedBestEffort(result.endedSession.id);
+    const stream = await db.query.liveStreams.findFirst({ where: eq(liveStreams.id, liveStreamId) });
+    if (stream) await emitLiveSessionEnded(result.endedSession, stream);
+  }
+  await emitLiveStreamEvent(STATUS_EVENTS[to], liveStreamId);
+  return result;
+}

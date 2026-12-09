@@ -12,7 +12,7 @@ export const env = createEnv({
   server: {
     PORT: z.coerce.number().default(3001),
     JWT_SECRET: z.string(),
-    // Shared secret the transcoder worker uses to authenticate against /internal.
+    // Shared secret the internal workers (transcoder, live worker) use to authenticate against /internal.
     TRANSCODER_SECRET: z.string(),
     // Public base URL of this API (no trailing slash), used to build playback URLs.
     API_PUBLIC_URL: z.url().transform((url) => url.replace(/\/+$/, "")),
@@ -27,6 +27,23 @@ export const env = createEnv({
     STALE_JOB_MAX_REQUEUES: z.coerce.number().int().min(0).default(2),
     // Transcodes one organization may have active (dispatched or processing) at once. Workers still cap the total.
     MAX_TRANSCODES_PER_ORG: z.coerce.number().int().min(1).default(2),
+    // Live streaming (off by default): with it off, /v1/live-streams answers 404.
+    LIVE_ENABLED: z.stringbool().default(false),
+    // Live streams one organization may have (idle or live).
+    LIVE_MAX_STREAMS_PER_ORG: z.coerce.number().int().min(1).default(10),
+    // MediaMTX's control API (internal network only): the API checks hook events against it and reconciles.
+    MEDIAMTX_API_URL: z
+      .url()
+      .default("http://mediamtx:9997")
+      .transform((url) => url.replace(/\/+$/, "")),
+    // Password of the `live-worker` user, the only one allowed to read streams from MediaMTX (RTSP).
+    // Unset: nobody may read.
+    LIVE_READ_SECRET: z.string().min(32).optional(),
+    // Ingest addresses encoders use, shown with each live stream. Default: the API's host on the standard ports.
+    LIVE_RTMP_URL: z.url({ protocol: /^rtmp$/ }).optional(),
+    // Set only when MediaMTX has a certificate (RTMPS on); unset, no RTMPS address is shown.
+    LIVE_RTMPS_URL: z.url({ protocol: /^rtmps$/ }).optional(),
+    LIVE_SRT_URL: z.url({ protocol: /^srt$/ }).optional(),
     // SSRF guard off-switch: allow webhook URLs on loopback/private networks (local dev only).
     WEBHOOKS_ALLOW_PRIVATE_URLS: z.stringbool().default(false),
     // Upload from a URL (`POST /v1/videos` with `input.url`): largest source file, counted while streaming (default 10 GiB).

@@ -8,7 +8,7 @@ A `private` video has the `signed` [playback policy](/docs/concepts/playback): i
 ## The flow
 
 1. Your backend decides the viewer may watch the video (your own login, a purchase, an invite).
-2. Your backend calls `POST /api/v1/videos/{id}/playback-token` with its [API key](/docs/api-reference).
+2. Your backend calls `POST /api/v1/videos/{id}/playback-token` with its [API key](/docs/api-reference) (for a private live stream, `POST /api/v1/live-streams/{id}/playback-token`).
 3. VidcastX returns a token and its expiry.
 4. Your page passes the token to the player: `?token=…` on every playback URL, or on the `/v/{playbackId}` and `/embed/{playbackId}` pages.
 

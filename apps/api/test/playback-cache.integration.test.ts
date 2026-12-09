@@ -1,4 +1,4 @@
-import type { Playable } from "@server/modules/v1/playback/service";
+import type { VideoPlayable } from "@server/modules/v1/playback/service";
 import { app } from "@server/app";
 import { env } from "@server/env";
 import { cachedPlayable, invalidatePlayable } from "@server/modules/v1/playback/cache";
@@ -198,11 +198,31 @@ describe("playback cache", () => {
     expect(master).toContain("RESOLUTION=1280x720");
     expect(master).not.toContain("RESOLUTION=1920x1080");
   });
+
+  it("shows a backfilled storyboard on the next request", async () => {
+    const session = await createSession();
+    const { video, playbackId } = await readyVideo(session);
+    const before = await api.v1.playback({ playbackId }).get({ query: {} });
+    expect(before.data?.storyboardUrl).toBeNull();
+    expect((await get(`${playbackId}/storyboard.vtt`)).status).toBe(404);
+
+    // A storyboard-only job finishes and reports its VTT.
+    const storyboardKey = `storyboards/${session.orgId}/${video.id}/storyboard.vtt`;
+    storage().putText(storyboardKey, "WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nsheet-0.jpg#xywh=0,0,160,90\n");
+    const worker = { headers: { authorization: `Bearer ${workerToken}` } };
+    const recorded = await api.internal.videos({ id: video.id }).storyboard.put({ storyboardKey }, worker);
+    expect(recorded.status).toBe(200);
+
+    const after = await api.v1.playback({ playbackId }).get({ query: {} });
+    expect(after.data?.storyboardUrl).toBe(`${API}/${playbackId}/storyboard.vtt`);
+    expect((await get(`${playbackId}/storyboard.vtt`)).status).toBe(200);
+  });
 });
 
 /** A playable video for the direct cache tests. */
-function playable(title: string): Playable {
+function playable(title: string): VideoPlayable {
   return {
+    kind: "video",
     playbackId: "pb_race",
     policy: "public",
     storageKeys: new Map([["hls_playlist", "processed/org/vid/master.m3u8"]]),
@@ -234,7 +254,15 @@ describe("cachedPlayable", () => {
 
   it("round-trips every field through the cache", async () => {
     const playbackId = `pb_trip${String(Date.now())}`;
-    const original = { ...playable("Round trip"), playbackId, captions: { language: "en", label: "English" } };
+    const original: VideoPlayable = {
+      ...playable("Round trip"),
+      playbackId,
+      storageKeys: new Map([
+        ["hls_playlist", "processed/org/vid/master.m3u8"],
+        ["storyboard", "storyboards/org/vid/storyboard.vtt"],
+      ]),
+      captions: { language: "en", label: "English" },
+    };
     await cachedPlayable(playbackId, () => Promise.resolve(original));
 
     const cached = await cachedPlayable(playbackId, () => Promise.reject(new Error("should be cached")));

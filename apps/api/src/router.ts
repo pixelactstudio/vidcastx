@@ -2,10 +2,14 @@
 import { Elysia } from "elysia";
 
 import internalController from "./modules/internal";
+import liveSessionsController from "./modules/internal/live-sessions";
 import v1Router from "./modules/v1";
 
 // 1. Define the pure router
-export const apiRouter = new Elysia({ prefix: "/api" }).use(v1Router).use(internalController);
+export const apiRouter = new Elysia({ prefix: "/api" })
+  .use(v1Router)
+  .use(internalController)
+  .use(liveSessionsController);
 
 // 2. Export the type for Eden Treaty
 export type App = typeof apiRouter;

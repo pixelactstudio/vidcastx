@@ -26,12 +26,16 @@
       "description": "Public playback: metadata, HLS playlists, poster, preview and view counting."
     },
     {
+      "name": "Live Streams",
+      "description": "Live streams an encoder publishes to, their stream keys and their sessions. Off unless `LIVE_ENABLED` is set."
+    },
+    {
       "name": "API Keys",
       "description": "Create and revoke the organization's API keys."
     },
     {
       "name": "Webhooks",
-      "description": "Endpoints that receive signed video events, and their delivery log."
+      "description": "Endpoints that receive signed video and live stream events, and their delivery log."
     }
   ],
   "components": {
@@ -1911,6 +1915,128 @@
           }
         },
         "operationId": "postApiV1VideosByIdAiRerun"
+      }
+    },
+    "/api/v1/videos/{id}/storyboard": {
+      "post": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "Generate a storyboard",
+        "description": "Queues a storyboard-only job that renders the scrub-preview storyboard from the kept source file, for videos transcoded before storyboards existed. The video stays ready and playable meanwhile; once done, playback metadata carries `storyboardUrl`. Needs an owner or admin role (API keys qualify).",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "queued",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Response for status 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1VideosByIdStoryboard"
       }
     },
     "/api/v1/videos/{id}/playback-token": {
@@ -4269,6 +4395,7 @@
                     "posterUrl",
                     "previewUrl",
                     "playbackUrl",
+                    "storyboardUrl",
                     "createdAt"
                   ],
                   "properties": {
@@ -4330,6 +4457,14 @@
                     "playbackUrl": {
                       "nullable": true,
                       "description": "HLS master playlist URL (carries the token for signed videos)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "storyboardUrl": {
+                      "nullable": true,
+                      "description": "Storyboard WebVTT URL for scrub previews (carries the token for signed videos)",
                       "type": [
                         "string",
                         "null"
@@ -4809,6 +4944,102 @@
         "operationId": "getApiV1PlaybackByPlaybackIdPreview.webm"
       }
     },
+    "/api/v1/playback/{playbackId}/storyboard.vtt": {
+      "get": {
+        "tags": [
+          "Playback"
+        ],
+        "summary": "Get the storyboard",
+        "description": "WebVTT scrub previews: each cue points at a region of a presigned sprite sheet (`…sheet-0.jpg?…#xywh=x,y,w,h`). Signed videos need `?token=`.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "playbackId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^pb_[A-Za-z0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1PlaybackByPlaybackIdStoryboard.vtt"
+      }
+    },
     "/api/v1/playback/{playbackId}/subtitles/{file}": {
       "get": {
         "tags": [
@@ -5235,6 +5466,2261 @@
           }
         },
         "operationId": "getApiV1Search"
+      }
+    },
+    "/api/v1/live-streams": {
+      "get": {
+        "tags": [
+          "Live Streams"
+        ],
+        "summary": "List live streams",
+        "description": "Newest first. Filter by `status`, `folderId`, `externalId`, `createdAfter` and `createdBefore` (both exclusive). Page with `page`, or pass the previous response's `nextCursor` as `cursor`.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "anyOf": [
+                {
+                  "format": "numeric",
+                  "default": 0,
+                  "type": "string"
+                },
+                {
+                  "minimum": 1,
+                  "default": 1,
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 10,
+              "anyOf": [
+                {
+                  "format": "numeric",
+                  "default": 0,
+                  "type": "string"
+                },
+                {
+                  "minimum": 1,
+                  "maximum": 100,
+                  "default": 10,
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "description": "`nextCursor` from the previous page. Takes precedence over `page`.",
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "idle",
+                "connected",
+                "active",
+                "disconnected",
+                "disabled"
+              ]
+            }
+          },
+          {
+            "name": "folderId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "pattern": "^fld_",
+              "type": "string"
+            }
+          },
+          {
+            "name": "externalId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "name": "createdAfter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "format": "date-time",
+              "description": "Only streams created strictly after this time (ISO 8601).",
+              "type": "string"
+            }
+          },
+          {
+            "name": "createdBefore",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "format": "date-time",
+              "description": "Only streams created strictly before this time (ISO 8601).",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "page",
+                    "limit",
+                    "total",
+                    "nextCursor",
+                    "liveStreams"
+                  ],
+                  "properties": {
+                    "page": {
+                      "anyOf": [
+                        {
+                          "format": "numeric",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "limit": {
+                      "anyOf": [
+                        {
+                          "format": "numeric",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "total": {
+                      "anyOf": [
+                        {
+                          "format": "numeric",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "nextCursor": {
+                      "nullable": true,
+                      "description": "Pass as `cursor` for the next page; null on the last page.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "liveStreams": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "name",
+                          "folderId",
+                          "visibility",
+                          "status",
+                          "mode",
+                          "playbackId",
+                          "playbackPolicy",
+                          "reconnectWindowSeconds",
+                          "recordingEnabled",
+                          "externalId",
+                          "passthrough",
+                          "createdAt",
+                          "updatedAt",
+                          "playbackUrl"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "folderId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "visibility": {
+                            "type": "string",
+                            "enum": [
+                              "public",
+                              "private"
+                            ]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "idle",
+                              "connected",
+                              "active",
+                              "disconnected",
+                              "disabled"
+                            ]
+                          },
+                          "mode": {
+                            "type": "string",
+                            "enum": [
+                              "standard",
+                              "passthrough"
+                            ]
+                          },
+                          "playbackId": {
+                            "type": "string"
+                          },
+                          "playbackPolicy": {
+                            "type": "string",
+                            "enum": [
+                              "public",
+                              "signed"
+                            ]
+                          },
+                          "reconnectWindowSeconds": {
+                            "type": "number"
+                          },
+                          "recordingEnabled": {
+                            "type": "boolean"
+                          },
+                          "externalId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "passthrough": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "Date"
+                          },
+                          "updatedAt": {
+                            "type": "Date"
+                          },
+                          "playbackUrl": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1Live-streams"
+      },
+      "post": {
+        "tags": [
+          "Live Streams"
+        ],
+        "summary": "Create a live stream",
+        "description": "Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 409 when the organization already has `LIVE_MAX_STREAMS_PER_ORG` streams.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "folderId": {
+                    "nullable": true,
+                    "pattern": "^fld_",
+                    "description": "Folder the recordings are saved in.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": [
+                      "private",
+                      "public"
+                    ]
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "standard",
+                      "passthrough"
+                    ]
+                  },
+                  "reconnectWindowSeconds": {
+                    "minimum": 0,
+                    "maximum": 1800,
+                    "description": "Seconds an encoder may be gone before the session ends. Default 60.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "maximum": 1800,
+                        "description": "Seconds an encoder may be gone before the session ends. Default 60.",
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "recordingEnabled": {
+                    "type": "boolean"
+                  },
+                  "externalId": {
+                    "nullable": true,
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "Your own ID for this stream, such as a record ID in your app. Not unique.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "passthrough": {
+                    "nullable": true,
+                    "maxLength": 1000,
+                    "description": "Up to 1,000 characters of your own data, stored and returned untouched.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "folderId": {
+                    "nullable": true,
+                    "pattern": "^fld_",
+                    "description": "Folder the recordings are saved in.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": [
+                      "private",
+                      "public"
+                    ]
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "standard",
+                      "passthrough"
+                    ]
+                  },
+                  "reconnectWindowSeconds": {
+                    "minimum": 0,
+                    "maximum": 1800,
+                    "description": "Seconds an encoder may be gone before the session ends. Default 60.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "maximum": 1800,
+                        "description": "Seconds an encoder may be gone before the session ends. Default 60.",
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "recordingEnabled": {
+                    "type": "boolean"
+                  },
+                  "externalId": {
+                    "nullable": true,
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "Your own ID for this stream, such as a record ID in your app. Not unique.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "passthrough": {
+                    "nullable": true,
+                    "maxLength": 1000,
+                    "description": "Up to 1,000 characters of your own data, stored and returned untouched.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "folderId": {
+                    "nullable": true,
+                    "pattern": "^fld_",
+                    "description": "Folder the recordings are saved in.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": [
+                      "private",
+                      "public"
+                    ]
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "standard",
+                      "passthrough"
+                    ]
+                  },
+                  "reconnectWindowSeconds": {
+                    "minimum": 0,
+                    "maximum": 1800,
+                    "description": "Seconds an encoder may be gone before the session ends. Default 60.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "maximum": 1800,
+                        "description": "Seconds an encoder may be gone before the session ends. Default 60.",
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "recordingEnabled": {
+                    "type": "boolean"
+                  },
+                  "externalId": {
+                    "nullable": true,
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "Your own ID for this stream, such as a record ID in your app. Not unique.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "passthrough": {
+                    "nullable": true,
+                    "maxLength": 1000,
+                    "description": "Up to 1,000 characters of your own data, stored and returned untouched.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "name",
+                    "folderId",
+                    "visibility",
+                    "status",
+                    "mode",
+                    "playbackId",
+                    "playbackPolicy",
+                    "reconnectWindowSeconds",
+                    "recordingEnabled",
+                    "externalId",
+                    "passthrough",
+                    "createdAt",
+                    "updatedAt",
+                    "playbackUrl",
+                    "streamKey"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "folderId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "visibility": {
+                      "type": "string",
+                      "enum": [
+                        "public",
+                        "private"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "idle",
+                        "connected",
+                        "active",
+                        "disconnected",
+                        "disabled"
+                      ]
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "standard",
+                        "passthrough"
+                      ]
+                    },
+                    "playbackId": {
+                      "type": "string"
+                    },
+                    "playbackPolicy": {
+                      "type": "string",
+                      "enum": [
+                        "public",
+                        "signed"
+                      ]
+                    },
+                    "reconnectWindowSeconds": {
+                      "type": "number"
+                    },
+                    "recordingEnabled": {
+                      "type": "boolean"
+                    },
+                    "externalId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "passthrough": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "Date"
+                    },
+                    "updatedAt": {
+                      "type": "Date"
+                    },
+                    "playbackUrl": {
+                      "type": "string"
+                    },
+                    "streamKey": {
+                      "description": "`<live stream id>_<secret>`. Shown only now; reset it to get a new one.",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1Live-streams"
+      }
+    },
+    "/api/v1/live-streams/{id}": {
+      "get": {
+        "tags": [
+          "Live Streams"
+        ],
+        "summary": "Get a live stream",
+        "description": "The stream's settings and status. The stream key is never returned here.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^ls_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "name",
+                    "folderId",
+                    "visibility",
+                    "status",
+                    "mode",
+                    "playbackId",
+                    "playbackPolicy",
+                    "reconnectWindowSeconds",
+                    "recordingEnabled",
+                    "externalId",
+                    "passthrough",
+                    "createdAt",
+                    "updatedAt",
+                    "playbackUrl"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "folderId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "visibility": {
+                      "type": "string",
+                      "enum": [
+                        "public",
+                        "private"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "idle",
+                        "connected",
+                        "active",
+                        "disconnected",
+                        "disabled"
+                      ]
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "standard",
+                        "passthrough"
+                      ]
+                    },
+                    "playbackId": {
+                      "type": "string"
+                    },
+                    "playbackPolicy": {
+                      "type": "string",
+                      "enum": [
+                        "public",
+                        "signed"
+                      ]
+                    },
+                    "reconnectWindowSeconds": {
+                      "type": "number"
+                    },
+                    "recordingEnabled": {
+                      "type": "boolean"
+                    },
+                    "externalId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "passthrough": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "Date"
+                    },
+                    "updatedAt": {
+                      "type": "Date"
+                    },
+                    "playbackUrl": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1Live-streamsById"
+      },
+      "patch": {
+        "tags": [
+          "Live Streams"
+        ],
+        "summary": "Update a live stream",
+        "description": "Change the name, folder, visibility, mode, reconnect window, recording, `externalId` or `passthrough`. Mode and recording changes apply from the next session. Sends `live_stream.updated`.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^ls_",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "folderId": {
+                    "nullable": true,
+                    "pattern": "^fld_",
+                    "description": "Folder the recordings are saved in.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": [
+                      "private",
+                      "public"
+                    ]
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "standard",
+                      "passthrough"
+                    ]
+                  },
+                  "reconnectWindowSeconds": {
+                    "minimum": 0,
+                    "maximum": 1800,
+                    "description": "Seconds an encoder may be gone before the session ends. Default 60.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "maximum": 1800,
+                        "description": "Seconds an encoder may be gone before the session ends. Default 60.",
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "recordingEnabled": {
+                    "type": "boolean"
+                  },
+                  "externalId": {
+                    "nullable": true,
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "Your own ID for this stream, such as a record ID in your app. Not unique.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "passthrough": {
+                    "nullable": true,
+                    "maxLength": 1000,
+                    "description": "Up to 1,000 characters of your own data, stored and returned untouched.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "folderId": {
+                    "nullable": true,
+                    "pattern": "^fld_",
+                    "description": "Folder the recordings are saved in.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": [
+                      "private",
+                      "public"
+                    ]
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "standard",
+                      "passthrough"
+                    ]
+                  },
+                  "reconnectWindowSeconds": {
+                    "minimum": 0,
+                    "maximum": 1800,
+                    "description": "Seconds an encoder may be gone before the session ends. Default 60.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "maximum": 1800,
+                        "description": "Seconds an encoder may be gone before the session ends. Default 60.",
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "recordingEnabled": {
+                    "type": "boolean"
+                  },
+                  "externalId": {
+                    "nullable": true,
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "Your own ID for this stream, such as a record ID in your app. Not unique.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "passthrough": {
+                    "nullable": true,
+                    "maxLength": 1000,
+                    "description": "Up to 1,000 characters of your own data, stored and returned untouched.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "folderId": {
+                    "nullable": true,
+                    "pattern": "^fld_",
+                    "description": "Folder the recordings are saved in.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": [
+                      "private",
+                      "public"
+                    ]
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "standard",
+                      "passthrough"
+                    ]
+                  },
+                  "reconnectWindowSeconds": {
+                    "minimum": 0,
+                    "maximum": 1800,
+                    "description": "Seconds an encoder may be gone before the session ends. Default 60.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "maximum": 1800,
+                        "description": "Seconds an encoder may be gone before the session ends. Default 60.",
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "recordingEnabled": {
+                    "type": "boolean"
+                  },
+                  "externalId": {
+                    "nullable": true,
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "Your own ID for this stream, such as a record ID in your app. Not unique.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "passthrough": {
+                    "nullable": true,
+                    "maxLength": 1000,
+                    "description": "Up to 1,000 characters of your own data, stored and returned untouched.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "name",
+                    "folderId",
+                    "visibility",
+                    "status",
+                    "mode",
+                    "playbackId",
+                    "playbackPolicy",
+                    "reconnectWindowSeconds",
+                    "recordingEnabled",
+                    "externalId",
+                    "passthrough",
+                    "createdAt",
+                    "updatedAt",
+                    "playbackUrl"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "folderId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "visibility": {
+                      "type": "string",
+                      "enum": [
+                        "public",
+                        "private"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "idle",
+                        "connected",
+                        "active",
+                        "disconnected",
+                        "disabled"
+                      ]
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "standard",
+                        "passthrough"
+                      ]
+                    },
+                    "playbackId": {
+                      "type": "string"
+                    },
+                    "playbackPolicy": {
+                      "type": "string",
+                      "enum": [
+                        "public",
+                        "signed"
+                      ]
+                    },
+                    "reconnectWindowSeconds": {
+                      "type": "number"
+                    },
+                    "recordingEnabled": {
+                      "type": "boolean"
+                    },
+                    "externalId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "passthrough": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "Date"
+                    },
+                    "updatedAt": {
+                      "type": "Date"
+                    },
+                    "playbackUrl": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "patchApiV1Live-streamsById"
+      },
+      "delete": {
+        "tags": [
+          "Live Streams"
+        ],
+        "summary": "Delete a live stream",
+        "description": "Deletes the stream and its session history; recordings stay in the library as videos. A live session is ended first (`live_session.ended`, reason `deleted`). Sends `live_stream.deleted`. Needs an owner or admin role (API keys qualify).",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^ls_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "id"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "deleted",
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "deleteApiV1Live-streamsById"
+      }
+    },
+    "/api/v1/live-streams/{id}/reset-stream-key": {
+      "post": {
+        "tags": [
+          "Live Streams"
+        ],
+        "summary": "Reset the stream key",
+        "description": "Replaces the stream key and returns the new one, once. The old key stops working for new connections at once; an encoder already streaming is not cut off. Needs an owner or admin role (API keys qualify).",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^ls_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "name",
+                    "folderId",
+                    "visibility",
+                    "status",
+                    "mode",
+                    "playbackId",
+                    "playbackPolicy",
+                    "reconnectWindowSeconds",
+                    "recordingEnabled",
+                    "externalId",
+                    "passthrough",
+                    "createdAt",
+                    "updatedAt",
+                    "playbackUrl",
+                    "streamKey"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "folderId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "visibility": {
+                      "type": "string",
+                      "enum": [
+                        "public",
+                        "private"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "idle",
+                        "connected",
+                        "active",
+                        "disconnected",
+                        "disabled"
+                      ]
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "standard",
+                        "passthrough"
+                      ]
+                    },
+                    "playbackId": {
+                      "type": "string"
+                    },
+                    "playbackPolicy": {
+                      "type": "string",
+                      "enum": [
+                        "public",
+                        "signed"
+                      ]
+                    },
+                    "reconnectWindowSeconds": {
+                      "type": "number"
+                    },
+                    "recordingEnabled": {
+                      "type": "boolean"
+                    },
+                    "externalId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "passthrough": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "Date"
+                    },
+                    "updatedAt": {
+                      "type": "Date"
+                    },
+                    "playbackUrl": {
+                      "type": "string"
+                    },
+                    "streamKey": {
+                      "description": "`<live stream id>_<secret>`. Shown only now; reset it to get a new one.",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1Live-streamsByIdReset-stream-key"
+      }
+    },
+    "/api/v1/live-streams/{id}/disable": {
+      "post": {
+        "tags": [
+          "Live Streams"
+        ],
+        "summary": "Disable a live stream",
+        "description": "The stream refuses encoders until it is enabled. A live session is ended (`live_session.ended`, reason `disabled`). Sends `live_stream.disabled`; does nothing on a disabled stream. Needs an owner or admin role (API keys qualify).",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^ls_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "name",
+                    "folderId",
+                    "visibility",
+                    "status",
+                    "mode",
+                    "playbackId",
+                    "playbackPolicy",
+                    "reconnectWindowSeconds",
+                    "recordingEnabled",
+                    "externalId",
+                    "passthrough",
+                    "createdAt",
+                    "updatedAt",
+                    "playbackUrl"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "folderId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "visibility": {
+                      "type": "string",
+                      "enum": [
+                        "public",
+                        "private"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "idle",
+                        "connected",
+                        "active",
+                        "disconnected",
+                        "disabled"
+                      ]
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "standard",
+                        "passthrough"
+                      ]
+                    },
+                    "playbackId": {
+                      "type": "string"
+                    },
+                    "playbackPolicy": {
+                      "type": "string",
+                      "enum": [
+                        "public",
+                        "signed"
+                      ]
+                    },
+                    "reconnectWindowSeconds": {
+                      "type": "number"
+                    },
+                    "recordingEnabled": {
+                      "type": "boolean"
+                    },
+                    "externalId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "passthrough": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "Date"
+                    },
+                    "updatedAt": {
+                      "type": "Date"
+                    },
+                    "playbackUrl": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1Live-streamsByIdDisable"
+      }
+    },
+    "/api/v1/live-streams/{id}/enable": {
+      "post": {
+        "tags": [
+          "Live Streams"
+        ],
+        "summary": "Enable a live stream",
+        "description": "A disabled stream becomes `idle` and accepts encoders again. Sends `live_stream.idle`; does nothing on a stream that is not disabled. Needs an owner or admin role (API keys qualify).",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^ls_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "name",
+                    "folderId",
+                    "visibility",
+                    "status",
+                    "mode",
+                    "playbackId",
+                    "playbackPolicy",
+                    "reconnectWindowSeconds",
+                    "recordingEnabled",
+                    "externalId",
+                    "passthrough",
+                    "createdAt",
+                    "updatedAt",
+                    "playbackUrl"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "folderId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "visibility": {
+                      "type": "string",
+                      "enum": [
+                        "public",
+                        "private"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "idle",
+                        "connected",
+                        "active",
+                        "disconnected",
+                        "disabled"
+                      ]
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "standard",
+                        "passthrough"
+                      ]
+                    },
+                    "playbackId": {
+                      "type": "string"
+                    },
+                    "playbackPolicy": {
+                      "type": "string",
+                      "enum": [
+                        "public",
+                        "signed"
+                      ]
+                    },
+                    "reconnectWindowSeconds": {
+                      "type": "number"
+                    },
+                    "recordingEnabled": {
+                      "type": "boolean"
+                    },
+                    "externalId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "passthrough": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "Date"
+                    },
+                    "updatedAt": {
+                      "type": "Date"
+                    },
+                    "playbackUrl": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1Live-streamsByIdEnable"
+      }
+    },
+    "/api/v1/live-streams/{id}/complete": {
+      "post": {
+        "tags": [
+          "Live Streams"
+        ],
+        "summary": "End the current session",
+        "description": "Ends the live session now, without waiting for the encoder or the reconnect window: the stream becomes `idle` and its recording is finished. Sends `live_session.ended` (reason `completed`) and `live_stream.idle`. 409 when the stream is not live. Needs an owner or admin role (API keys qualify).",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^ls_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "name",
+                    "folderId",
+                    "visibility",
+                    "status",
+                    "mode",
+                    "playbackId",
+                    "playbackPolicy",
+                    "reconnectWindowSeconds",
+                    "recordingEnabled",
+                    "externalId",
+                    "passthrough",
+                    "createdAt",
+                    "updatedAt",
+                    "playbackUrl"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "folderId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "visibility": {
+                      "type": "string",
+                      "enum": [
+                        "public",
+                        "private"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "idle",
+                        "connected",
+                        "active",
+                        "disconnected",
+                        "disabled"
+                      ]
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "standard",
+                        "passthrough"
+                      ]
+                    },
+                    "playbackId": {
+                      "type": "string"
+                    },
+                    "playbackPolicy": {
+                      "type": "string",
+                      "enum": [
+                        "public",
+                        "signed"
+                      ]
+                    },
+                    "reconnectWindowSeconds": {
+                      "type": "number"
+                    },
+                    "recordingEnabled": {
+                      "type": "boolean"
+                    },
+                    "externalId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "passthrough": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "Date"
+                    },
+                    "updatedAt": {
+                      "type": "Date"
+                    },
+                    "playbackUrl": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1Live-streamsByIdComplete"
+      }
+    },
+    "/api/v1/live-streams/{id}/sessions": {
+      "get": {
+        "tags": [
+          "Live Streams"
+        ],
+        "summary": "List a live stream's sessions",
+        "description": "Each time the stream went live, newest first: when it started and ended, why it ended, and the video its recording became. Pass the previous response's `nextCursor` as `cursor` for the next page.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^ls_",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "anyOf": [
+                {
+                  "format": "numeric",
+                  "default": 0,
+                  "type": "string"
+                },
+                {
+                  "minimum": 1,
+                  "maximum": 100,
+                  "default": 20,
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "description": "`nextCursor` from the previous page.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "nextCursor",
+                    "sessions"
+                  ],
+                  "properties": {
+                    "nextCursor": {
+                      "nullable": true,
+                      "description": "Pass as `cursor` for the next page; null on the last page.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "sessions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "liveStreamId",
+                          "startedAt",
+                          "endedAt",
+                          "endReason",
+                          "recordingVideoId"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "liveStreamId": {
+                            "type": "string"
+                          },
+                          "startedAt": {
+                            "type": "Date"
+                          },
+                          "endedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "endReason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "disconnected",
+                              "completed",
+                              "disabled",
+                              "deleted",
+                              "error"
+                            ]
+                          },
+                          "recordingVideoId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1Live-streamsByIdSessions"
       }
     },
     "/api/v1/api-keys": {
@@ -5675,7 +8161,16 @@
                         "video.failed",
                         "video.trashed",
                         "video.deleted",
-                        "video.ai.ready"
+                        "video.ai.ready",
+                        "live_stream.created",
+                        "live_stream.updated",
+                        "live_stream.connected",
+                        "live_stream.active",
+                        "live_stream.disconnected",
+                        "live_stream.idle",
+                        "live_stream.disabled",
+                        "live_stream.deleted",
+                        "live_session.ended"
                       ]
                     }
                   }
@@ -5720,7 +8215,16 @@
                         "video.failed",
                         "video.trashed",
                         "video.deleted",
-                        "video.ai.ready"
+                        "video.ai.ready",
+                        "live_stream.created",
+                        "live_stream.updated",
+                        "live_stream.connected",
+                        "live_stream.active",
+                        "live_stream.disconnected",
+                        "live_stream.idle",
+                        "live_stream.disabled",
+                        "live_stream.deleted",
+                        "live_session.ended"
                       ]
                     }
                   }
@@ -5765,7 +8269,16 @@
                         "video.failed",
                         "video.trashed",
                         "video.deleted",
-                        "video.ai.ready"
+                        "video.ai.ready",
+                        "live_stream.created",
+                        "live_stream.updated",
+                        "live_stream.connected",
+                        "live_stream.active",
+                        "live_stream.disconnected",
+                        "live_stream.idle",
+                        "live_stream.disabled",
+                        "live_stream.deleted",
+                        "live_session.ended"
                       ]
                     }
                   }
@@ -6190,7 +8703,16 @@
                         "video.failed",
                         "video.trashed",
                         "video.deleted",
-                        "video.ai.ready"
+                        "video.ai.ready",
+                        "live_stream.created",
+                        "live_stream.updated",
+                        "live_stream.connected",
+                        "live_stream.active",
+                        "live_stream.disconnected",
+                        "live_stream.idle",
+                        "live_stream.disabled",
+                        "live_stream.deleted",
+                        "live_session.ended"
                       ]
                     }
                   }
@@ -6232,7 +8754,16 @@
                         "video.failed",
                         "video.trashed",
                         "video.deleted",
-                        "video.ai.ready"
+                        "video.ai.ready",
+                        "live_stream.created",
+                        "live_stream.updated",
+                        "live_stream.connected",
+                        "live_stream.active",
+                        "live_stream.disconnected",
+                        "live_stream.idle",
+                        "live_stream.disabled",
+                        "live_stream.deleted",
+                        "live_session.ended"
                       ]
                     }
                   }
@@ -6274,7 +8805,16 @@
                         "video.failed",
                         "video.trashed",
                         "video.deleted",
-                        "video.ai.ready"
+                        "video.ai.ready",
+                        "live_stream.created",
+                        "live_stream.updated",
+                        "live_stream.connected",
+                        "live_stream.active",
+                        "live_stream.disconnected",
+                        "live_stream.idle",
+                        "live_stream.disabled",
+                        "live_stream.deleted",
+                        "live_session.ended"
                       ]
                     }
                   }

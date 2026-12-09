@@ -1,0 +1,74 @@
+import type { LiveJobData } from "@vidcastx/queue/types";
+
+import { MachineClient } from "@vidcastx/m2m";
+import { Worker } from "@vidcastx/queue";
+import { registerWorkerShutdown } from "@vidcastx/queue/shutdown";
+import { QUEUES } from "@vidcastx/queue/types";
+import { redis } from "@vidcastx/redis";
+import { startHealthServer } from "@vidcastx/worker-kit/health";
+
+import { createLiveApi } from "./api";
+import { env, internalBaseUrl } from "./env";
+import { liveInputUrl } from "./ffmpeg/live-args";
+import { killAllFfmpeg } from "./ffmpeg/process";
+import { LiveFiles } from "./live-files";
+import { createLiveProcessor } from "./live-session";
+import { EndAnnouncements } from "./session-end";
+
+const files = new LiveFiles();
+const announcements = new EndAnnouncements(redis.duplicate());
+const api = createLiveApi(
+  new MachineClient({ apiUrl: env.API_URL, clientId: env.LIVE_WORKER_ID, clientSecret: env.LIVE_WORKER_SECRET }),
+);
+
+const liveWorker = new Worker<LiveJobData>(
+  QUEUES.LIVE,
+  createLiveProcessor({
+    api,
+    redis,
+    announcements,
+    files,
+    outputRoot: env.LIVE_OUTPUT_DIR,
+    baseUrl: internalBaseUrl(),
+    inputUrl: (streamId) =>
+      liveInputUrl({
+        host: env.MEDIAMTX_HOST,
+        port: env.MEDIAMTX_RTSP_PORT,
+        readSecret: env.LIVE_READ_SECRET,
+        streamId,
+      }),
+    readSecret: env.LIVE_READ_SECRET,
+    encoder: env.HW_ENCODER,
+  }),
+  // A session runs for hours: concurrency is the number of streams, not throughput.
+  { connection: redis, concurrency: env.LIVE_MAX_STREAMS_PER_WORKER },
+);
+
+liveWorker.on("failed", (job, error) => {
+  console.error(`[live] Session job ${String(job?.id)} failed`, error);
+});
+
+// A worker that exits leaves its FFmpeg processes behind otherwise; the sessions' jobs stall and move on.
+process.once("exit", killAllFfmpeg);
+
+announcements.start().then(
+  () => {
+    console.log(`[live] Listening for live sessions (up to ${String(env.LIVE_MAX_STREAMS_PER_WORKER)} at once)`);
+  },
+  (error: unknown) => {
+    console.error("[live] Could not subscribe to session ends", error);
+    process.exit(1);
+  },
+);
+
+startHealthServer(liveWorker, env.LIVE_HTTP_PORT, files.serve).then(
+  () => {
+    console.log(`[live] Health and live files on :${String(env.LIVE_HTTP_PORT)} (${internalBaseUrl()})`);
+  },
+  (error: unknown) => {
+    console.error(`[live] Could not listen on :${String(env.LIVE_HTTP_PORT)}`, error);
+    process.exit(1);
+  },
+);
+
+registerWorkerShutdown(liveWorker, { label: "live", graceMs: env.SHUTDOWN_GRACE_SECONDS * 1000 });

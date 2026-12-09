@@ -6,8 +6,16 @@ export const API_TAGS = [
   { name: "Folders", description: "Organise videos into folders and browse the library." },
   { name: "Search", description: "Find moments across the library by meaning or by text." },
   { name: "Playback", description: "Public playback: metadata, HLS playlists, poster, preview and view counting." },
+  {
+    name: "Live Streams",
+    description:
+      "Live streams an encoder publishes to, their stream keys and their sessions. Off unless `LIVE_ENABLED` is set.",
+  },
   { name: "API Keys", description: "Create and revoke the organization's API keys." },
-  { name: "Webhooks", description: "Endpoints that receive signed video events, and their delivery log." },
+  {
+    name: "Webhooks",
+    description: "Endpoints that receive signed video and live stream events, and their delivery log.",
+  },
 ] as const;
 
 export type ApiTag = (typeof API_TAGS)[number]["name"];

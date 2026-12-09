@@ -6,12 +6,22 @@ import { parseProbeOutput } from "./probe-output";
 export type { ProbeResult } from "./probe-output";
 
 /**
- * Extracts metadata from a video file using ffprobe.
+ * Extracts metadata from a video file (or a stream URL) using ffprobe.
  * Full stream info is requested so rotation side data/tags are available.
+ * `inputOptions` go before the input, e.g. `["-rtsp_transport", "tcp"]`.
  */
-export async function probeVideo(filePath: string): Promise<ProbeResult> {
+export async function probeVideo(input: string, inputOptions: readonly string[] = []): Promise<ProbeResult> {
   return new Promise((resolve, reject) => {
-    const ffprobe = spawn("ffprobe", ["-v", "error", "-show_streams", "-show_format", "-of", "json", filePath]);
+    const ffprobe = spawn("ffprobe", [
+      "-v",
+      "error",
+      ...inputOptions,
+      "-show_streams",
+      "-show_format",
+      "-of",
+      "json",
+      input,
+    ]);
 
     let output = "";
     ffprobe.stdout.on("data", (data: Buffer) => (output += data.toString()));

@@ -1,4 +1,5 @@
 import type { AssetType, PlaybackPolicy } from "@vidcastx/database/schema/video-schema";
+import { liveSettings } from "@server/live/settings";
 import { objectStorage } from "@server/lib/object-storage";
 
 import { and, asc, eq, isNull, sql } from "@vidcastx/database";
@@ -6,7 +7,9 @@ import { db } from "@vidcastx/database/client";
 import { videos } from "@vidcastx/database/schema/video-schema";
 import { redis } from "@vidcastx/redis";
 
-import { cachedPlayable, cachedPlaylist } from "./cache";
+import type { LivePlayable } from "./live";
+import { cachedLivePlayable, cachedPlayable, cachedPlaylist, peekLivePlayable } from "./cache";
+import { isPlaying, loadLivePlayable } from "./live";
 import {
   addSubtitleRendition,
   isRenditionPlaylistName,
@@ -15,6 +18,7 @@ import {
   rewritePlaylistUris,
   subtitleMediaPlaylist,
 } from "./playlist";
+import { rewriteStoryboardSheets, storyboardSheetUris } from "./storyboard";
 import { verifyPlaybackToken } from "./token";
 import {
   captionsUrl,
@@ -22,6 +26,7 @@ import {
   playbackBaseUrl,
   posterUrl,
   previewUrl,
+  storyboardUrl,
   subtitlePlaylistUrl,
   tokenQuery,
 } from "./urls";
@@ -36,7 +41,9 @@ export const SEGMENT_URL_TTL_SECONDS = 2 * 60 * 60;
 /** A viewer is counted once per video within this window. */
 export const VIEW_DEDUPE_WINDOW_SECONDS = 30 * 60;
 
-export interface Playable {
+/** A ready video, as playback sees it. */
+export interface VideoPlayable {
+  kind: "video";
   playbackId: string;
   policy: PlaybackPolicy;
   storageKeys: Map<AssetType, string>;
@@ -52,6 +59,9 @@ export interface Playable {
   captions: { language: string; label: string } | null;
   chapters: PlaybackChapter[];
 }
+
+/** What a playback ID names: a ready video or a live stream (with live streaming on). */
+export type Playable = VideoPlayable | LivePlayable;
 
 /** One chapter marker on the watch page. Filled in by the AI phase. */
 export interface PlaybackChapter {
@@ -80,9 +90,18 @@ export interface PlaybackMetadata {
   posterUrl: string | null;
   previewUrl: string | null;
   playbackUrl: string | null;
+  storyboardUrl: string | null;
   createdAt: Date;
   chapters: PlaybackChapter[];
   captions: PlaybackCaption[];
+  /** True for a live stream. */
+  live: boolean;
+  /** The live stream's status; null for a video. */
+  liveStatus: LivePlayable["status"] | null;
+  /** ISO time the stream's most recent session ended; null if never, while a session is open, or for a video. */
+  lastSessionEndedAt: string | null;
+  /** The playback ID of the most recent ended session's recording once it is ready; else null. */
+  recordingPlaybackId: string | null;
 }
 
 export type PlaybackAccess =
@@ -90,7 +109,7 @@ export type PlaybackAccess =
   | { ok: false; code: 401 | 403 | 404; error: string };
 
 /** A ready, non-trashed video for this playback ID, with its asset keys, from the database. */
-async function loadPlayable(playbackId: string): Promise<Playable | null> {
+async function loadPlayable(playbackId: string): Promise<VideoPlayable | null> {
   const video = await db.query.videos.findFirst({
     columns: {
       playbackId: true,
@@ -116,6 +135,7 @@ async function loadPlayable(playbackId: string): Promise<Playable | null> {
   const captions = video.assets.find((a) => a.type === "captions");
   const playlist = video.assets.find((a) => a.type === "hls_playlist");
   return {
+    kind: "video",
     playbackId: video.playbackId,
     policy: video.playbackPolicy,
     storageKeys: new Map(video.assets.map((a) => [a.type, a.storageKey])),
@@ -132,13 +152,23 @@ async function loadPlayable(playbackId: string): Promise<Playable | null> {
   };
 }
 
-/** `loadPlayable`, cached in Redis for a short while (see `cache.ts`). */
-function findPlayable(playbackId: string): Promise<Playable | null> {
-  return cachedPlayable(playbackId, loadPlayable);
+/**
+ * The video or live stream behind `playbackId`, cached in Redis (see
+ * `cache.ts`). Live streams only resolve while live streaming is on; a cached
+ * live lookup is checked first so a live viewer never queries the videos.
+ */
+async function findPlayable(playbackId: string): Promise<Playable | null> {
+  if (liveSettings.enabled) {
+    const live = await peekLivePlayable(playbackId);
+    if (live) return live;
+  }
+  const video = await cachedPlayable(playbackId, loadPlayable);
+  if (video || !liveSettings.enabled) return video;
+  return cachedLivePlayable(playbackId, loadLivePlayable);
 }
 
 /** A playlist file of `playable`, cached by key and playlist version. */
-function readPlaylist(playable: Playable, key: string): Promise<string | null> {
+function readPlaylist(playable: VideoPlayable, key: string): Promise<string | null> {
   const version = playable.playlistVersion;
   if (version === null) return objectStorage().readText(key);
   return cachedPlaylist(key, version, (k) => objectStorage().readText(k));
@@ -150,6 +180,30 @@ function viewKey(playbackId: string, viewerId: string): string {
 
 function directoryOf(key: string): string {
   return key.slice(0, key.lastIndexOf("/"));
+}
+
+/** Live metadata: playable while the stream is `active` or reconnecting; no duration, chapters or captions. */
+function liveMetadata(live: LivePlayable, token: string | undefined): PlaybackMetadata {
+  return {
+    playbackId: live.playbackId,
+    title: live.title,
+    description: null,
+    status: "ready",
+    duration: null,
+    resolution: null,
+    aspectRatio: null,
+    posterUrl: null,
+    previewUrl: null,
+    playbackUrl: isPlaying(live) ? masterPlaylistUrl(live.playbackId, token) : null,
+    storyboardUrl: null,
+    createdAt: live.createdAt,
+    chapters: [],
+    captions: [],
+    live: true,
+    liveStatus: live.status,
+    lastSessionEndedAt: live.lastSessionEndedAt?.toISOString() ?? null,
+    recordingPlaybackId: live.recordingPlaybackId,
+  };
 }
 
 export const PlaybackService = {
@@ -169,8 +223,9 @@ export const PlaybackService = {
     return { ok: true, playable, token };
   },
 
-  /** The public watch/embed metadata; every URL carries `token` for a `signed` video. */
+  /** The public watch/embed metadata; every URL carries `token` for a `signed` video or stream. */
   metadata(playable: Playable, token: string | undefined): PlaybackMetadata {
+    if (playable.kind === "live") return liveMetadata(playable, token);
     const { playbackId, storageKeys } = playable;
     return {
       playbackId,
@@ -183,16 +238,21 @@ export const PlaybackService = {
       posterUrl: storageKeys.has("thumbnail") ? posterUrl(playbackId, token) : null,
       previewUrl: storageKeys.has("preview_gif") ? previewUrl(playbackId, token) : null,
       playbackUrl: storageKeys.has("hls_playlist") ? masterPlaylistUrl(playbackId, token) : null,
+      storyboardUrl: storageKeys.has("storyboard") ? storyboardUrl(playbackId, token) : null,
       createdAt: playable.createdAt,
       chapters: playable.chapters,
       captions: playable.captions
         ? [{ ...playable.captions, url: captionsUrl(playbackId, playable.captions.language, token) }]
         : [],
+      live: false,
+      liveStatus: null,
+      lastSessionEndedAt: null,
+      recordingPlaybackId: null,
     };
   },
 
   /** The master playlist with each variant pointing back at this API (token carried along). */
-  async masterPlaylist(playable: Playable, token: string | undefined): Promise<string | null> {
+  async masterPlaylist(playable: VideoPlayable, token: string | undefined): Promise<string | null> {
     const masterKey = playable.storageKeys.get("hls_playlist");
     if (!masterKey) return null;
     const master = await readPlaylist(playable, masterKey);
@@ -216,6 +276,7 @@ export const PlaybackService = {
    * track (`en.vtt` or, for HLS, `en.m3u8`), else null.
    */
   async captionsFileUrl(playable: Playable, file: string, extension: "vtt" | "m3u8"): Promise<string | null> {
+    if (playable.kind === "live") return null;
     const key = playable.storageKeys.get("captions");
     if (!key || !playable.captions || file !== `${playable.captions.language}.${extension}`) return null;
     return objectStorage().signedGetUrl(key, extension === "m3u8" ? SEGMENT_URL_TTL_SECONDS : undefined);
@@ -223,12 +284,13 @@ export const PlaybackService = {
 
   /** The HLS subtitle media playlist for the caption track named by `file` (`en.m3u8`). */
   async subtitlePlaylist(playable: Playable, file: string): Promise<string | null> {
+    if (playable.kind === "live") return null;
     const url = await PlaybackService.captionsFileUrl(playable, file, "m3u8");
     return url ? subtitleMediaPlaylist(url, playable.duration ?? 0) : null;
   },
 
   /** A variant playlist with every segment presigned for `SEGMENT_URL_TTL_SECONDS`. */
-  async renditionPlaylist(playable: Playable, name: string): Promise<string | null> {
+  async renditionPlaylist(playable: VideoPlayable, name: string): Promise<string | null> {
     const masterKey = playable.storageKeys.get("hls_playlist");
     if (!masterKey || !isRenditionPlaylistName(name)) return null;
     const dir = directoryOf(masterKey);
@@ -245,8 +307,33 @@ export const PlaybackService = {
     return rewritePlaylistUris(playlist, (uri) => signed.get(uri) ?? null);
   },
 
+  /**
+   * The storyboard WebVTT with every sprite sheet presigned for
+   * `SEGMENT_URL_TTL_SECONDS` (a player keeps it for the whole session).
+   * Null when the video has no storyboard. Only sheets next to the VTT are
+   * signed; anything else is left as written.
+   */
+  async storyboard(playable: Playable): Promise<string | null> {
+    if (playable.kind === "live") return null;
+    const key = playable.storageKeys.get("storyboard");
+    if (!key) return null;
+    const vtt = await objectStorage().readText(key);
+    if (vtt === null) return null;
+
+    const dir = directoryOf(key);
+    const signed = new Map<string, string>();
+    await Promise.all(
+      storyboardSheetUris(vtt).map(async (uri) => {
+        const sheetKey = resolvePlaylistKey(dir, uri);
+        if (sheetKey) signed.set(uri, await objectStorage().signedGetUrl(sheetKey, SEGMENT_URL_TTL_SECONDS));
+      }),
+    );
+    return rewriteStoryboardSheets(vtt, (uri) => signed.get(uri) ?? null);
+  },
+
   /** Presigned URL of a still/preview asset, or null when the video has none. */
   async assetUrl(playable: Playable, type: "thumbnail" | "preview_gif"): Promise<string | null> {
+    if (playable.kind === "live") return null;
     const key = playable.storageKeys.get(type);
     return key ? objectStorage().signedGetUrl(key) : null;
   },
@@ -255,8 +342,10 @@ export const PlaybackService = {
    * Count one view unless `viewerId` already counted for this video in the
    * last 30 minutes. `SET NX EX` makes the claim atomic, so concurrent
    * requests of one viewer count once. Returns whether it was counted.
+   * Live streams have no view counts (per-viewer live analytics are out of scope).
    */
   async recordView(playable: Playable, viewerId: string): Promise<boolean> {
+    if (playable.kind === "live") return false;
     const key = viewKey(playable.playbackId, viewerId);
     const claimed = await redis.set(key, "1", "EX", VIEW_DEDUPE_WINDOW_SECONDS, "NX");
     if (claimed === null) return false;
@@ -275,3 +364,4 @@ export const PlaybackService = {
     return true;
   },
 };
+

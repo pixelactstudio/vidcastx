@@ -8,7 +8,8 @@
 #   turbo-scope      "--affected" (Turbo compares TURBO_SCM_BASE with TURBO_SCM_HEAD), or empty for all
 #   shard-count      integration test shards; shards is the same as a JSON list for the matrix
 #   migrations       true when the migration replay job should run
-#   images           the images whose inputs changed, as a JSON list of compose services (api, app, worker):
+#   images           the images whose inputs changed, as a JSON list of compose services (api, app, worker,
+#                    live-worker):
 #                    the images job builds and smoke-tests these and refreshes their build cache. Every
 #                    image on pushes (they warm the cache pull requests read) and when everything runs
 #   tree             the git tree this run tests; tested-tree-artifact names the artifact that records it
@@ -34,7 +35,7 @@ run_everything_paths='^(\.github/workflows/ci\.yml|\.github/actions/|scripts/ci-
 migration_paths='^packages/database/'
 # Every image is built from these, besides its own workspace and the workspaces it depends on.
 image_paths='^(docker-compose\.prod\.yml|\.dockerignore)$'
-all_images='["api","app","worker"]'
+all_images='["api","app","worker","live-worker"]'
 
 merge_base() {
   base="${BASE_SHA:-}"
@@ -72,6 +73,7 @@ image_of_workspace() {
     api) echo api ;;
     app) echo app ;;
     transcoder) echo worker ;;
+    live-worker) echo live-worker ;;
   esac
 }
 
