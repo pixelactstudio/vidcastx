@@ -41,6 +41,7 @@ export function liveStream(overrides: Partial<LiveStream> = {}): LiveStream {
     visibility: "private",
     status: "idle",
     mode: "standard",
+    latency: "standard",
     playbackId: "pb_townhall",
     playbackPolicy: "signed",
     playbackUrl: "https://api.example.test/api/v1/playback/pb_townhall/master.m3u8",

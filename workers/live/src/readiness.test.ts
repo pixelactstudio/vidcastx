@@ -60,20 +60,20 @@ describe("outputIsPlayable", () => {
   });
 });
 
+/** A fetch that answers each path's multivariant playlist with the given status, recording what it was asked. */
+function fakeFetch(statuses: Record<string, number>) {
+  const asked: { url: string; authorization: string | null }[] = [];
+  const fetchImpl = (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+    const url = input instanceof Request ? input.url : input.toString();
+    asked.push({ url, authorization: new Headers(init?.headers).get("authorization") });
+    const status = statuses[new URL(url).pathname] ?? 404;
+    return Promise.resolve(new Response(status === 200 ? "#EXTM3U\n" : "", { status }));
+  };
+  return { asked, fetchImpl };
+}
+
 describe("mediaMtxIsPlayable", () => {
   const hls = { url: "http://mediamtx:8888", secret: "cdn-secret" };
-
-  /** A fetch that answers each path's multivariant playlist with the given status, recording what it was asked. */
-  function fakeFetch(statuses: Record<string, number>) {
-    const asked: { url: string; authorization: string | null }[] = [];
-    const fetchImpl = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
-      const url = input instanceof Request ? input.url : input.toString();
-      asked.push({ url, authorization: new Headers(init?.headers).get("authorization") });
-      const status = statuses[new URL(url).pathname] ?? 404;
-      return new Response(status === 200 ? "#EXTM3U\n" : "", { status });
-    };
-    return { asked, fetchImpl };
-  }
 
   it("is true once MediaMTX answers for every path, asked as its CDN", async () => {
     const { asked, fetchImpl } = fakeFetch({ "/live/ls_1/720p/index.m3u8": 200, "/live/ls_1/480p/index.m3u8": 200 });

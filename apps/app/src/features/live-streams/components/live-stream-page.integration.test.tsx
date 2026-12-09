@@ -34,6 +34,7 @@ function session(overrides: Partial<LiveSession> = {}): LiveSession {
   return {
     id: "lss_one",
     liveStreamId: ID,
+    latency: "standard",
     startedAt: new Date("2026-12-08T10:00:00Z"),
     endedAt: new Date("2026-12-08T10:45:30Z"),
     endReason: "disconnected",
