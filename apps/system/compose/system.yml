@@ -56,4 +56,3 @@ services:
         condition: service_healthy
       mailpit:
         condition: service_started
-
