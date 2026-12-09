@@ -1,19 +1,20 @@
 ---
 title: AI setup
-description: Transcripts, captions, chapters, summaries and semantic search, and how to switch them on.
+description: Transcripts, captions, caption translation, chapters, summaries and semantic search, and how to switch them on.
 ---
 
 AI is optional. VidcastX does not ship models: it calls hosted providers such as OpenAI and Anthropic, or servers you run yourself, such as Ollama or vLLM. The whole pipeline can run offline. With no provider configured, uploads, transcoding, playback, webhooks and search by title all work exactly the same, and the video page shows the AI status as disabled.
 
 ## What AI adds
 
-When a video finishes transcoding, VidcastX runs up to three stages, depending on what you configured:
+When a video finishes transcoding, VidcastX runs up to four stages, depending on what you configured:
 
 | Stage                | Needs                      | Produces                                                                                         |
 | -------------------- | -------------------------- | ------------------------------------------------------------------------------------------------ |
 | Transcribe           | Speech-to-text             | A timed transcript and a `generated` [caption track](/docs/concepts/captions) in its language   |
 | Chapters and summary | An LLM (and the above)     | A chapter list with start times, and a short summary                                             |
 | Embed                | Embeddings (and the first) | Vectors that power semantic search                                                               |
+| Translate            | An LLM (and the first)     | A `translated` caption track per language in `AI_CAPTION_LANGUAGES`, see [below](#caption-translation) |
 
 Every stage starts from the transcript, so **speech-to-text is the switch**: without it nothing runs. Chapters and summary additionally need an LLM, and semantic search additionally needs an embeddings provider.
 
@@ -24,7 +25,7 @@ The `video.ai.ready` [webhook](/docs/webhooks) fires once every stage of a run h
 | Job               | Provider                                             | Variables                                                                                                         |
 | ----------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | Speech-to-text    | Any OpenAI-compatible `/audio/transcriptions`        | `AI_STT_BASE_URL`, `AI_STT_API_KEY`, `AI_STT_MODEL`                                                               |
-| Chapters, summary | Claude, or any OpenAI-compatible `/chat/completions` | `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`, `AI_LLM_PROVIDER`, `AI_LLM_BASE_URL`, `AI_LLM_API_KEY`, `AI_LLM_MODEL` |
+| Chapters, summary, caption translation | Claude, or any OpenAI-compatible `/chat/completions` | `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`, `AI_LLM_PROVIDER`, `AI_LLM_BASE_URL`, `AI_LLM_API_KEY`, `AI_LLM_MODEL` |
 | Embeddings        | Any OpenAI-compatible `/embeddings`                  | `AI_EMBEDDINGS_BASE_URL`, `AI_EMBEDDINGS_API_KEY`, `AI_EMBEDDINGS_MODEL`                                          |
 
 Set them on the API (`prod.env` when [self-hosting](/docs/self-hosting), `.env` in development).
@@ -43,6 +44,7 @@ Set them on the API (`prod.env` when [self-hosting](/docs/self-hosting), `.env` 
 | `AI_EMBEDDINGS_BASE_URL` | `https://api.openai.com/v1` | Where `/embeddings` lives.                                                                                  |
 | `AI_EMBEDDINGS_API_KEY`  | none                        | Embeddings are on when a key **or** a base URL is set.                                                      |
 | `AI_EMBEDDINGS_MODEL`    | `text-embedding-3-small`    | The model must return **1536-dimension** vectors, which is what the search index stores.                    |
+| `AI_CAPTION_LANGUAGES`   | none                        | Languages every transcript's captions are translated into, comma-separated: `es,fr,de`. Needs the LLM.       |
 
 The simplest setup is an OpenAI key for speech-to-text and embeddings plus an Anthropic key:
 
@@ -54,7 +56,7 @@ ANTHROPIC_API_KEY=sk-ant-…
 
 ### Choosing the LLM
 
-Chapters and summaries use one LLM. `AI_LLM_PROVIDER` names it; when it is empty, VidcastX picks:
+Chapters, summaries and caption translation use one LLM. `AI_LLM_PROVIDER` names it; when it is empty, VidcastX picks:
 
 1. `AI_LLM_BASE_URL` set: an OpenAI-compatible server at that URL.
 2. Otherwise `ANTHROPIC_API_KEY` set: Claude, as before.
@@ -65,14 +67,31 @@ The two base URLs do different jobs. `AI_LLM_BASE_URL` points at an OpenAI-compa
 
 Claude replies through structured outputs, so its JSON always fits the schema. An OpenAI-compatible server is asked for a JSON object (`response_format: json_object`), and the prompt carries the schema. VidcastX validates the reply with the same schema; if it is invalid, it sends the model the error and asks once for a corrected reply. A second invalid reply fails the stage with an error that names the model, and the normal [retries](#what-happens-when-something-is-missing) apply. Small models fail this more often: an 8B instruction model is a sensible minimum.
 
-Restart the API after changing them. The API process runs the AI worker. `AI_WORKER_ENABLED=false` turns the worker off for an API replica that should only serve HTTP; the worker only starts when speech-to-text is configured.
+Restart the API after changing them. The API process runs the AI worker. `AI_WORKER_ENABLED=false` turns the worker off for an API replica that should only serve HTTP; the worker only starts when speech-to-text or an LLM is configured.
+
+## Caption translation
+
+The LLM translates a video's [captions](/docs/concepts/captions) into other languages. Two ways to ask for it:
+
+- **Automatically.** `AI_CAPTION_LANGUAGES=es,fr,de` adds a translate stage per language to every run, after the transcript. The transcript's own language is skipped.
+- **On request.** `POST /api/v1/videos/{id}/captions/translate` with `{ "languages": ["es", "fr"] }`, or the captions card on the video page. This needs only the LLM: with no speech-to-text, it translates captions you uploaded. A request runs only the translations, and sends no second `video.ai.ready`.
+
+How it works:
+
+- The source is the track in the transcript's language, else the oldest track that is not itself a translation. A translation is never translated again.
+- Cues go to the model in batches of 50, each with a number. The reply must hold exactly as many cues, with the same numbers in the same order; anything else (not JSON, a cue missing, merged or reordered) is asked for once more, and a second bad reply fails that language with an error naming the model. Claude replies through structured outputs; an OpenAI-compatible server is asked for a JSON object.
+- Every cue keeps its timing line, cue settings included, so the translation lines up with the video exactly as the source does.
+- Each finished language is saved as a `translated` track, replacing an earlier translation in that language, and sends `video.captions.ready`. A track you uploaded in that language is never replaced: that language is skipped.
+- Each language is its own job: the insights (`GET /api/v1/videos/{id}/insights`) list it as a `translate` stage with its `language`, status and `tokensUsed`, and the video page shows its progress.
+
+A new transcript translates again only the languages in `AI_CAPTION_LANGUAGES`; translations you asked for by hand keep their earlier text until you ask again.
 
 ## What happens when something is missing
 
 | Configured                     | Result                                       |
 | ------------------------------ | -------------------------------------------- |
 | Nothing                        | No AI. A video's AI status is `disabled`.    |
-| Only an LLM or only embeddings | Still nothing: both start from a transcript. |
+| Only an LLM or only embeddings | No run: both start from a transcript. An LLM alone can still translate captions you upload. |
 | Speech-to-text                 | Transcript and captions.                     |
 | Speech-to-text and an LLM      | Plus chapters and summary.                   |
 | Speech-to-text and embeddings  | Plus semantic search.                        |
@@ -209,6 +228,7 @@ Hosted AI calls go to paid APIs and are billed by the provider, not by VidcastX;
 
 - **Speech-to-text** is billed per minute of audio. The worker sends a compressed mono speech track, not the video.
 - **Chapters and summary** are billed per token of transcript sent and text returned.
+- **Caption translation** is billed the same way, once per language: every cue's text goes out and comes back translated.
 - **Embeddings** are billed per token of transcript.
 
-VidcastX records the tokens a chapters or embeddings stage used on its job record, but it does not compute a price, so check your provider's dashboard for spend. To limit it, leave out the providers you do not need, or leave all of them empty. Runs retry up to three times with long pauses, and a retry repeats only unfinished stages, so a failed stage does not re-bill the ones that succeeded.
+VidcastX records the tokens a chapters, translation or embeddings stage used on its job record, but it does not compute a price, so check your provider's dashboard for spend. To limit it, leave out the providers you do not need, or leave all of them empty. Runs retry up to three times with long pauses, and a retry repeats only unfinished stages, so a failed stage does not re-bill the ones that succeeded.
