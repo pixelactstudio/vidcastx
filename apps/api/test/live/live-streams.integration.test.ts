@@ -419,6 +419,9 @@ describe("POST /api/v1/live-streams/:id/reset-stream-key", () => {
   });
 });
 
+const postPublishToken = (id: string, headers: { cookie: string }) =>
+  liveApi({ id })["publish-token"].post(undefined, { headers });
+
 describe("POST /api/v1/live-streams/:id/publish-token", () => {
   it("returns a short-lived token for this stream, the WHIP URL and no ICE servers by default", async () => {
     const session = await createSession();
@@ -459,13 +462,11 @@ describe("POST /api/v1/live-streams/:id/publish-token", () => {
     const { data } = await liveApi({ id: stream.id })["publish-token"].post(undefined, { headers: session.headers });
 
     expect(data?.whipUrl).toBe(`https://live.example.com:8889/live/${stream.id}/whip`);
-    expect(data?.iceServers).toEqual([
-      {
-        urls: ["turn:turn.example.com:3478"],
-        username: expect.stringMatching(new RegExp(`^\\d+:${stream.id}$`)),
-        credential: expect.any(String),
-      },
-    ]);
+    expect(data?.iceServers).toHaveLength(1);
+    const [server] = data?.iceServers ?? [];
+    expect(server?.urls).toEqual(["turn:turn.example.com:3478"]);
+    expect(server?.username).toMatch(new RegExp(`^\\d+:${stream.id}$`));
+    expect(server?.credential).toMatch(/^[A-Za-z0-9+/]+=*$/);
   });
 
   it("refuses a disabled or passthrough stream, a member and another organization's stream", async () => {
@@ -475,13 +476,11 @@ describe("POST /api/v1/live-streams/:id/publish-token", () => {
     const stream = await insertLiveStream(owner.orgId);
     const disabled = await insertLiveStream(owner.orgId, { status: "disabled" });
 
-    const post = (id: string, headers: { cookie: string }) =>
-      liveApi({ id })["publish-token"].post(undefined, { headers });
-    expect((await post(disabled.id, owner.headers)).status).toBe(409);
+    expect((await postPublishToken(disabled.id, owner.headers)).status).toBe(409);
     const passthrough = await insertLiveStream(owner.orgId, { mode: "passthrough" });
-    expect((await post(passthrough.id, owner.headers)).status).toBe(409);
-    expect((await post(stream.id, member.headers)).status).toBe(403);
-    expect((await post(stream.id, stranger.headers)).status).toBe(404);
+    expect((await postPublishToken(passthrough.id, owner.headers)).status).toBe(409);
+    expect((await postPublishToken(stream.id, member.headers)).status).toBe(403);
+    expect((await postPublishToken(stream.id, stranger.headers)).status).toBe(404);
   });
 });
 

@@ -171,14 +171,14 @@ describe("POST /internal/live/auth: publish", () => {
   });
 });
 
+async function tokenFor(stream: { id: string; streamKeyHash: string }, ttlSeconds = 300, now?: Date) {
+  return (await signPublishToken(stream.id, stream.streamKeyHash, ttlSeconds, now)).token;
+}
+
+const whip = (path: string, credentials: { token?: string; password?: string; user?: string }) =>
+  auth({ action: "publish", path, protocol: "webrtc", ...credentials });
+
 describe("POST /internal/live/auth: WebRTC (WHIP) publish", () => {
-  async function tokenFor(stream: { id: string; streamKeyHash: string }, ttlSeconds = 300, now?: Date) {
-    return (await signPublishToken(stream.id, stream.streamKeyHash, ttlSeconds, now)).token;
-  }
-
-  const whip = (path: string, credentials: { token?: string; password?: string; user?: string }) =>
-    auth({ action: "publish", path, protocol: "webrtc", ...credentials });
-
   it("allows a publish token for the stream, as the bearer token or as the password", async () => {
     const { stream } = await streamWithKey(await createOrganization());
     const token = await tokenFor(stream);

@@ -50,13 +50,17 @@ const browserDependencies: WhipDependencies = {
   videoCodecs: () => RTCRtpSender.getCapabilities("video")?.codecs ?? [],
 };
 
+function isH264(codec: RTCRtpCodec): boolean {
+  return codec.mimeType.toLowerCase() === "video/h264";
+}
+
 /**
  * The video codecs in the order to offer them: H.264 first (the live worker
  * decodes it cheaply and every browser has it), then the rest as the browser
  * listed them. Retransmission and FEC entries stay where they are needed.
  */
+
 export function preferH264(codecs: readonly RTCRtpCodec[]): RTCRtpCodec[] {
-  const isH264 = (codec: RTCRtpCodec) => codec.mimeType.toLowerCase() === "video/h264";
   return [...codecs.filter((codec) => isH264(codec)), ...codecs.filter((codec) => !isH264(codec))];
 }
 

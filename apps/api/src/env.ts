@@ -71,7 +71,7 @@ export const env = createEnv({
     LIVE_TURN_URLS: z
       .string()
       .optional()
-      .refine((value) => parseIceServerUrls(value).every(isIceServerUrl), {
+      .refine((value) => parseIceServerUrls(value).every((url) => isIceServerUrl(url)), {
         message: "Each URL must start with stun:, stuns:, turn: or turns:",
       }),
     // coturn's static-auth-secret: each client then gets its own credentials that expire. Unset: none are sent.

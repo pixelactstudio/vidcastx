@@ -91,8 +91,8 @@ export function useWhipBroadcast(requestTarget: () => Promise<WhipTarget>) {
         setPhase(sessionRef.current === null ? "ready" : "live");
         // Replace what is being sent without reconnecting.
         await replaceSentTracks(sessionRef.current, stream);
-      } catch (cause) {
-        fail(cause);
+      } catch (error_) {
+        fail(error_);
       }
     },
     [fail],
@@ -116,8 +116,8 @@ export function useWhipBroadcast(requestTarget: () => Promise<WhipTarget>) {
         }
       });
       if (session.peerConnection.connectionState === "connected") setPhase("live");
-    } catch (cause) {
-      fail(cause);
+    } catch (error_) {
+      fail(error_);
     }
   }, [requestTarget, endSession, fail]);
 
