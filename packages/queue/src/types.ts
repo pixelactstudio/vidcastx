@@ -26,10 +26,15 @@ export interface TranscodeJobData {
   kind?: TranscodeJobKind;
 }
 
-/** Run the AI stages (transcript, captions, chapters, summary, embeddings) planned for a video. */
+/** Run the AI stages (transcript, captions, chapters, summary, embeddings, translations) planned for a video. */
 export interface VideoAiJobData {
   videoId: string;
   orgId: string;
+  /**
+   * `translations` runs only the pending caption translations someone asked
+   * for, and sends no `video.ai.ready`. Absent means the whole run.
+   */
+  scope?: "translations";
 }
 
 /** One webhook delivery to attempt; the row in `webhook_delivery` holds the rest. */

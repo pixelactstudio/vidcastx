@@ -1,16 +1,20 @@
 import type { AiCapabilities, AiConfig } from "./config";
 
-/** Pipeline stages, in run order. Each is one `ai_job` row (`type`). */
-export const AI_STAGES = ["transcribe", "generate_metadata", "embed"] as const;
+/**
+ * Pipeline stages, in run order. Each is one `ai_job` row (`type`), except
+ * `translate`: one row per target language, its `params.language`.
+ */
+export const AI_STAGES = ["transcribe", "generate_metadata", "embed", "translate"] as const;
 export type AiStage = (typeof AI_STAGES)[number];
 
-/** The stages a run performs with the configured providers. */
+/** The stages a full run performs with the configured providers. */
 export function plannedStages(capabilities: AiCapabilities): AiStage[] {
   if (!capabilities.transcription) return [];
   return [
     "transcribe",
     ...(capabilities.insights ? (["generate_metadata"] as const) : []),
     ...(capabilities.embeddings ? (["embed"] as const) : []),
+    ...(capabilities.autoTranslation ? (["translate"] as const) : []),
   ];
 }
 
@@ -21,9 +25,10 @@ export function isAiStage(type: string): type is AiStage {
 /** Provider name recorded on a stage's `ai_job` row: the one the configuration selects. */
 export function stageProvider(stage: AiStage, config: AiConfig): string {
   switch (stage) {
-    case "generate_metadata": {
-      // plannedStages only plans this stage when an LLM is configured.
-      if (!config.llm) throw new Error("generate_metadata has no LLM configured");
+    case "generate_metadata":
+    case "translate": {
+      // Both stages are planned only when an LLM is configured.
+      if (!config.llm) throw new Error(`${stage} has no LLM configured`);
       return config.llm.provider;
     }
     case "transcribe":

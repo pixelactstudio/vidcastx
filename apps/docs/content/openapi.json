@@ -1555,7 +1555,8 @@
                         "required": [
                           "stage",
                           "status",
-                          "tokensUsed"
+                          "tokensUsed",
+                          "language"
                         ],
                         "properties": {
                           "stage": {
@@ -1563,7 +1564,8 @@
                             "enum": [
                               "transcribe",
                               "generate_metadata",
-                              "embed"
+                              "embed",
+                              "translate"
                             ]
                           },
                           "status": {
@@ -1579,6 +1581,13 @@
                             "nullable": true,
                             "type": [
                               "number",
+                              "null"
+                            ]
+                          },
+                          "language": {
+                            "nullable": true,
+                            "type": [
+                              "string",
                               "null"
                             ]
                           }
@@ -1854,7 +1863,8 @@
                         "enum": [
                           "transcribe",
                           "generate_metadata",
-                          "embed"
+                          "embed",
+                          "translate"
                         ]
                       }
                     }
@@ -3467,6 +3477,204 @@
           }
         },
         "operationId": "postApiV1VideosByIdCaptions"
+      }
+    },
+    "/api/v1/videos/{id}/captions/translate": {
+      "post": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "Translate the captions",
+        "description": "Queues AI translations of the video's captions (the track in the transcript's language, else the oldest track that is not itself a translation) into each language. Every cue keeps its timing. Each finished language becomes a `translated` track, replacing an earlier translation, and sends `video.captions.ready`; a language with uploaded captions is left alone. Progress shows as `translate` stages in the insights. Needs an LLM configured and an owner or admin role (API keys qualify).",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "languages"
+                ],
+                "properties": {
+                  "languages": {
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "description": "Languages to translate the captions into, at most 20",
+                    "type": "array",
+                    "items": {
+                      "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
+                      "description": "BCP 47 language tag of the track, e.g. `en` or `pt-BR`",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "languages"
+                ],
+                "properties": {
+                  "languages": {
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "description": "Languages to translate the captions into, at most 20",
+                    "type": "array",
+                    "items": {
+                      "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
+                      "description": "BCP 47 language tag of the track, e.g. `en` or `pt-BR`",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "languages"
+                ],
+                "properties": {
+                  "languages": {
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "description": "Languages to translate the captions into, at most 20",
+                    "type": "array",
+                    "items": {
+                      "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
+                      "description": "BCP 47 language tag of the track, e.g. `en` or `pt-BR`",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "languages"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "queued",
+                      "type": "string"
+                    },
+                    "languages": {
+                      "description": "The languages queued. Ones that need no translation (the source track's language, or one with uploaded captions) are left out.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1VideosByIdCaptionsTranslate"
       }
     },
     "/api/v1/videos/{id}/captions/{language}": {

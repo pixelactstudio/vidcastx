@@ -47,6 +47,7 @@ applyTestEnv({
     AI_LLM_API_KEY: "",
     AI_EMBEDDINGS_BASE_URL: "",
     AI_EMBEDDINGS_API_KEY: "",
+    AI_CAPTION_LANGUAGES: "",
     // No real mail from tests; verification stays off (the default without SMTP).
     SMTP_HOST: "",
     EMAIL_VERIFICATION_REQUIRED: "",
