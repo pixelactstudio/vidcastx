@@ -33,7 +33,7 @@ Webhook endpoints belong to an organization. Manage them in the dashboard under 
 | `live_stream.idle`         | The stream is idle again: its session ended, or it was enabled after being disabled.                            |
 | `live_stream.disabled`     | The stream was disabled and refuses encoders.                                                                   |
 | `live_stream.deleted`      | The stream was deleted.                                                                                         |
-| `live_session.ended`       | A session ended. `data` is the session (with its `endReason`) and the stream it belongs to, under `liveStream`. |
+| `live_session.ended`       | A session ended. `data` is the session (with its `endReason` and `recordingVideoId`) and its stream, under `liveStream`. |
 
 An endpoint can subscribe to a subset. With no filter it receives every event except `webhook.test`.
 

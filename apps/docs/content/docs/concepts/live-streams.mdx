@@ -5,7 +5,7 @@ description: Live streams an encoder publishes to, their stream keys, statuses, 
 
 A **live stream** is a long-lived ingest point. You create it once, give its stream key to an encoder such as OBS or FFmpeg, and every time the encoder goes live, viewers watch through the stream's playback ID, with the same URLs and player as an on-demand video. When a broadcast ends, its recording becomes a normal video.
 
-Live streaming is **off by default**. Set `LIVE_ENABLED=true` on the API to turn it on (see [Self-hosting](/docs/self-hosting#api-behavior)); while it is off, every `/api/v1/live-streams` route answers `404`. Ingest also needs MediaMTX: see [Live streaming](/docs/configuration/live). Encoders connect as described in [Going live](/docs/concepts/going-live); live playback and recordings arrive in the next releases, built on the contracts below.
+Live streaming is **off by default**. Set `LIVE_ENABLED=true` on the API to turn it on (see [Self-hosting](/docs/self-hosting#api-behavior)); while it is off, every `/api/v1/live-streams` route answers `404`. Ingest also needs MediaMTX: see [Live streaming](/docs/configuration/live). Encoders connect as described in [Going live](/docs/concepts/going-live); live playback arrives in a later release, built on the contracts below.
 
 Manage streams with the [Live Streams API](/docs/api-reference/live-streams). Every route takes an API key or a signed-in session, like the videos API.
 
@@ -74,7 +74,7 @@ any status ──disable──▶ disabled ──enable──▶ idle
 - `POST …/enable` makes a disabled stream `idle`. On any other stream it does nothing.
 - `POST …/complete` ends the current session now, without waiting for the encoder or the reconnect window, with the reason `completed`. It answers `409` when the stream is not live.
 
-Deleting a live stream ends its session first, with the reason `deleted`. Its session history goes with it; recordings stay in the library as videos.
+Deleting a live stream ends its session first, with the reason `deleted`, and discards that session's recording. Its session history goes with it; earlier recordings stay in the library as videos.
 
 ## Sessions
 
@@ -85,9 +85,23 @@ Every time a stream goes live from `idle`, a **session** starts. A drop and a re
 | `startedAt`        | When the encoder connected.                                                                              |
 | `endedAt`          | When the session ended; `null` while it is live.                                                         |
 | `endReason`        | `disconnected` (the encoder left and the window ran out), `completed`, `disabled`, `deleted` or `error`. |
-| `recordingVideoId` | The video the recording became, once it exists.                                                          |
+| `recordingVideoId` | The video the session's recording becomes; set when the session ends, `null` without a recording.        |
 
 A stream has at most one open session at a time.
+
+## Recordings
+
+MediaMTX records every live stream as it arrives. When a session ends, its recording becomes a normal video:
+
+1. The video is created as the session ends, in the stream's folder, with the stream's visibility, titled after the stream and the session's start (`Town hall · 2026-12-09 14:03 UTC`), and sent as `video.created`. Its ID is the session's `recordingVideoId`, so `live_session.ended` carries it.
+2. While it is `draft`, the live worker joins the session's recorded parts into one MP4 without re-encoding. A drop and a reconnect within the reconnect window are one session, so they give one recording; after the window, a second session and a second recording.
+3. The file is uploaded like an upload and the video is `queued`. The transcoder then makes it `ready` with a poster, preview, storyboard and, with AI on, its transcript, captions, chapters and summary, and sends `video.ready`.
+
+If the recording cannot be saved, the video becomes `failed` with `failureReason` "Could not save the live recording" and `video.failed` is sent.
+
+`recordingEnabled` is read when a session starts: a session started with it off makes no video, and turning it on or off mid-session applies from the next one. The recording of a stream deleted while live is discarded.
+
+Recordings wait on the live server's disk until they are uploaded. While that disk is nearly full, new sessions are refused (an encoder inside its reconnect window still gets back in); see [Live streaming](/docs/configuration/live#recordings).
 
 ## Playback
 
@@ -106,4 +120,5 @@ These are the contracts the ingest server, the live worker and live playback are
 - **Statuses.** Ingest and the live worker change a stream's status only through the API's state machine, which opens and closes sessions and sends the webhooks above. Moves it does not allow (for example `disabled` to `connected`) are refused.
 - **Queue.** The API puts one job per session on a BullMQ queue named `live` when a stream goes online (job ID: the session ID); a live worker reads the stream from MediaMTX over RTSP inside the network, runs FFmpeg for it and keeps the HLS segments on its local disk, never in the bucket.
 - **Live worker.** It turns the stream `active` once its first segments exist, restarts FFmpeg after a crash, and serves the playlists on the internal network from the address it registers in Redis as `live:owner:{live stream id}`. See [Live worker](/docs/architecture/live-worker).
+- **Recording.** MediaMTX records every live path to fMP4 segments on a volume it shares with the live worker, at `live/{live stream id}/{start in UTC}.mp4` (a new file on every reconnect and every hour). When a session ends the API creates its video (`draft`) and queues a job on `live-recording` (job ID: the session ID) with the session's start and end. The worker takes the segments MediaMTX started in that time, joins them with FFmpeg's concat demuxer and `-c copy`, uploads the file, reports it to `POST /api/internal/live/sessions/{sessionId}/recording`, and deletes the segments.
 - **Storage.** A finished recording is uploaded to `raw/{orgId}/{videoId}.mp4`, like an upload, and transcoded by the existing pipeline into the usual `processed/`, `thumbnails/`, `previews/`, `audio/` and `captions/` keys.
