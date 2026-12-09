@@ -64,7 +64,8 @@ export function parseMediaMtxMultivariant(text: string): MediaMtxVariant | null 
 
   const media = lines.find((line) => line.startsWith("#EXT-X-MEDIA:") && line.includes("TYPE=AUDIO"));
   const audioUri = media === undefined ? undefined : URI_ATTRIBUTE.exec(media)?.[1];
-  const audio = media !== undefined && audioUri !== undefined && isMediaMtxPlaylist(audioUri) ? { media, uri: audioUri } : null;
+  const audio =
+    media !== undefined && audioUri !== undefined && isMediaMtxPlaylist(audioUri) ? { media, uri: audioUri } : null;
   return { streamInf, uri, audio };
 }
 
@@ -122,7 +123,8 @@ export function composeLowLatencyMaster(renditions: LowLatencyRendition[]): stri
     let inf = rendition.variant.streamInf;
     const measured = Number(attributeOf(inf, "BANDWIDTH"));
     // MediaMTX measures BANDWIDTH from its segments; at the very start there may be none yet.
-    if (!(measured > 0) && rendition.bandwidth !== null) inf = withAttribute(inf, "BANDWIDTH", String(rendition.bandwidth));
+    if (!(measured > 0) && rendition.bandwidth !== null)
+      inf = withAttribute(inf, "BANDWIDTH", String(rendition.bandwidth));
     if (!(measured > 0)) inf = inf.replace(/,AVERAGE-BANDWIDTH=[^,]*/, "");
     if (audioSource) inf = withAttribute(inf, "AUDIO", '"audio"');
     lines.push(inf, `${MASTER_PREFIX}${rendition.name}/${rendition.variant.uri}`);
@@ -139,14 +141,9 @@ export function rewriteLowLatencyMaster(master: string, base: string, query: str
  * Point every init section, segment, part and preload hint of a MediaMTX media playlist at
  * `fileUrl` (the CDN or the playback API, like the live worker's segments). Anything else stays.
  */
-export function rewriteLowLatencyMedia(
-  playlist: string,
-  rendition: string,
-  fileUrl: (name: string) => string,
-): string {
+export function rewriteLowLatencyMedia(playlist: string, rendition: string, fileUrl: (name: string) => string): string {
   return rewritePlaylistUris(playlist, (uri) => {
     const name = lowLatencyFileName(rendition, uri);
     return name === null ? null : fileUrl(name);
   });
 }
-

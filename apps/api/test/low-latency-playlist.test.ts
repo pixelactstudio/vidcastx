@@ -49,7 +49,8 @@ describe("parseMediaMtxMultivariant", () => {
 
 describe("workerRenditions", () => {
   it("reads the renditions and their nominal bandwidth in order, skipping anything else", () => {
-    const master = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=2928000\n720p.m3u8\n#EXT-X-STREAM-INF:X=1\n480p.m3u8\n../x.m3u8\n";
+    const master =
+      "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=2928000\n720p.m3u8\n#EXT-X-STREAM-INF:X=1\n480p.m3u8\n../x.m3u8\n";
     expect(workerRenditions(master)).toEqual([
       { name: "720p", bandwidth: 2_928_000 },
       { name: "480p", bandwidth: null },

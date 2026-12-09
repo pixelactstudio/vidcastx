@@ -185,7 +185,11 @@ describe("shouldStartLive", () => {
 
 describe("liveEngineConfig", () => {
   it("tunes hls.js for Low-Latency HLS when the session is low latency", () => {
-    expect(liveEngineConfig("low")).toEqual({ lowLatencyMode: true, maxLiveSyncPlaybackRate: 1.25, backBufferLength: 4 });
+    expect(liveEngineConfig("low")).toEqual({
+      lowLatencyMode: true,
+      maxLiveSyncPlaybackRate: 1.25,
+      backBufferLength: 4,
+    });
   });
 
   it("keeps hls.js's live defaults otherwise", () => {

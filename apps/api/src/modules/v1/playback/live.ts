@@ -16,9 +16,9 @@ import { db } from "@vidcastx/database/client";
 import { liveStreams } from "@vidcastx/database/schema/live-stream-schema";
 
 import type { CredentialCheck, PlaybackGrant, SegmentCredentials } from "./delivery";
+import type { LowLatencyRendition } from "./low-latency-playlist";
 import type { SegmentAccess } from "./urls";
 import { cdnFileUrl, checkFileCredentials, deliversThroughCdn, IMMUTABLE, signedCacheControl } from "./delivery";
-import type { LowLatencyRendition } from "./low-latency-playlist";
 import {
   composeLowLatencyMaster,
   isMediaMtxPlaylist,
@@ -59,9 +59,7 @@ export interface LivePlayable {
 }
 
 /** What the playback routes answer for a live stream when there is nothing to serve. */
-export type LiveOutcome<T> =
-  | { ok: true; value: T }
-  | { ok: false; code: 400 | 401 | 403 | 404 | 503; error: string };
+export type LiveOutcome<T> = { ok: true; value: T } | { ok: false; code: 400 | 401 | 403 | 404 | 503; error: string };
 
 /** A low-latency media playlist and whether it answered a blocking reload (`_HLS_msn`), which a cache may keep. */
 export interface LowLatencyPlaylist {
@@ -312,7 +310,10 @@ export const LivePlayback = {
       if (result.kind === "missing") return UNAVAILABLE;
       const master = fromOrigin(result, "Playback not found");
       if (!master.ok) return master;
-      return { ok: true, value: rewriteLowLatencyMaster(master.value, playbackBaseUrl(live.playbackId), tokenQuery(token)) };
+      return {
+        ok: true,
+        value: rewriteLowLatencyMaster(master.value, playbackBaseUrl(live.playbackId), tokenQuery(token)),
+      };
     }
     const result = await readLivePlaylist(live.streamId, LIVE_MASTER_PLAYLIST);
     // The worker writes the master with the first segments: until then the stream is not watchable.

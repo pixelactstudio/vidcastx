@@ -1,7 +1,7 @@
 /** Low-Latency HLS playback (L9): a `latency: low` session plays from MediaMTX through the API. */
 import { app } from "@server/app";
-import { setLowLatencyOrigin } from "@server/live/low-latency-origin";
 import { moveLiveStream } from "@server/live/lifecycle";
+import { setLowLatencyOrigin } from "@server/live/low-latency-origin";
 import { liveSettings } from "@server/live/settings";
 import { signPlaybackToken } from "@server/modules/v1/playback/token";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -219,7 +219,8 @@ describe("low-latency media playlists", () => {
     expect(asked?.authorization).toBe(`Bearer ${READ_SECRET}`);
 
     const body = await res.text();
-    const file = (name: string) => `${API}/${playbackId}/segments/public/${sessionId}/720p-${PREFIX}_video1_${name}.mp4`;
+    const file = (name: string) =>
+      `${API}/${playbackId}/segments/public/${sessionId}/720p-${PREFIX}_video1_${name}.mp4`;
     expect(body).toContain(`#EXT-X-MAP:URI="${file("init")}"`);
     expect(body).toContain(`\n${file("seg11")}\n`);
     expect(body).toContain(`#EXT-X-PART:DURATION=0.20000,URI="${file("part60")}",INDEPENDENT=YES`);
@@ -273,7 +274,9 @@ describe("low-latency media playlists", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("private, no-store");
     const body = await res.text();
-    expect(body).toContain(`${API}/${playbackId}/segments/signed/${sessionId}/720p-${PREFIX}_video1_part61.mp4${query}`);
+    expect(body).toContain(
+      `${API}/${playbackId}/segments/signed/${sessionId}/720p-${PREFIX}_video1_part61.mp4${query}`,
+    );
     expect((await get(`${playbackId}/ll/720p/video1_stream.m3u8`)).status).toBe(401);
   });
 });

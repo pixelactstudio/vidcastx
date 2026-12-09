@@ -33,21 +33,21 @@ Change the host ports with `LIVE_RTMP_PORT`, `LIVE_SRT_PORT` and `LIVE_RTMPS_POR
 
 ## Variables
 
-| Variable               | Default                  | Notes                                                                                                                               |
-| ---------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `LIVE_ENABLED`         | `false`                  | Turns on the live streams API and lets encoders in. Off, every publish is refused.                                                  |
+| Variable               | Default                  | Notes                                                                                                                                                       |
+| ---------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LIVE_ENABLED`         | `false`                  | Turns on the live streams API and lets encoders in. Off, every publish is refused.                                                                          |
 | `LIVE_READ_SECRET`     | empty                    | Password of the live worker, the only reader MediaMTX lets in (as user `live-worker`), and the HLS CDN secret. At least 32 characters; empty, nobody reads. |
-| `LIVE_RTMP_URL`        | `rtmp://<API host>:1935` | The RTMP address encoders use, shown with every stream. Set it when encoders reach MediaMTX on another name or port.                |
-| `LIVE_SRT_URL`         | `srt://<API host>:8890`  | The SRT address encoders use.                                                                                                       |
-| `LIVE_RTMPS_URL`       | empty                    | The RTMPS address, for example `rtmps://live.example.com:1936`. Empty, no RTMPS address is shown.                                   |
-| `LIVE_RTMP_PORT`       | `1935`                   | Host port for RTMP.                                                                                                                 |
-| `LIVE_SRT_PORT`        | `8890`                   | Host port for SRT (UDP).                                                                                                            |
-| `LIVE_RTMPS_PORT`      | `1936`                   | Host port for RTMPS.                                                                                                                |
-| `LIVE_RTMP_ENCRYPTION` | `no`                     | `optional` serves RTMP and RTMPS, `strict` RTMPS only. Both need a certificate.                                                     |
-| `LIVE_CERTS_DIRECTORY` | `./mediamtx-certs`       | Holds `server.key` and `server.crt` for RTMPS.                                                                                      |
-| `MEDIAMTX_API_URL`     | `http://mediamtx:9997`   | MediaMTX's control API, as the API reaches it. Set by the compose file.                                                             |
-| `MEDIAMTX_HLS_URL`     | `http://mediamtx:8888`   | MediaMTX's Low-Latency HLS server, as the API reaches it.                                                                           |
-| `MEDIAMTX_HLS_PORT`    | `8888`                   | The same server's port, as the live worker reaches it on `MEDIAMTX_HOST`.                                                           |
+| `LIVE_RTMP_URL`        | `rtmp://<API host>:1935` | The RTMP address encoders use, shown with every stream. Set it when encoders reach MediaMTX on another name or port.                                        |
+| `LIVE_SRT_URL`         | `srt://<API host>:8890`  | The SRT address encoders use.                                                                                                                               |
+| `LIVE_RTMPS_URL`       | empty                    | The RTMPS address, for example `rtmps://live.example.com:1936`. Empty, no RTMPS address is shown.                                                           |
+| `LIVE_RTMP_PORT`       | `1935`                   | Host port for RTMP.                                                                                                                                         |
+| `LIVE_SRT_PORT`        | `8890`                   | Host port for SRT (UDP).                                                                                                                                    |
+| `LIVE_RTMPS_PORT`      | `1936`                   | Host port for RTMPS.                                                                                                                                        |
+| `LIVE_RTMP_ENCRYPTION` | `no`                     | `optional` serves RTMP and RTMPS, `strict` RTMPS only. Both need a certificate.                                                                             |
+| `LIVE_CERTS_DIRECTORY` | `./mediamtx-certs`       | Holds `server.key` and `server.crt` for RTMPS.                                                                                                              |
+| `MEDIAMTX_API_URL`     | `http://mediamtx:9997`   | MediaMTX's control API, as the API reaches it. Set by the compose file.                                                                                     |
+| `MEDIAMTX_HLS_URL`     | `http://mediamtx:8888`   | MediaMTX's Low-Latency HLS server, as the API reaches it.                                                                                                   |
+| `MEDIAMTX_HLS_PORT`    | `8888`                   | The same server's port, as the live worker reaches it on `MEDIAMTX_HOST`.                                                                                   |
 
 `<API host>` is the host name of `API_PUBLIC_URL`.
 
@@ -55,15 +55,15 @@ Change the host ports with `LIVE_RTMP_PORT`, `LIVE_SRT_PORT` and `LIVE_RTMPS_POR
 
 Streams with `latency: low` ([Low latency](/docs/concepts/low-latency)) are packaged by MediaMTX's HLS server. `mediamtx.yml` turns it on with these settings:
 
-| Setting              | Value        | Why                                                                                        |
-| -------------------- | ------------ | ------------------------------------------------------------------------------------------ |
-| `hls`, `hlsAddress`  | `true`, `:8888` | Internal only: viewers reach it through the API's playback routes.                       |
-| `hlsVariant`         | `lowLatency` | LL-HLS: fMP4 parts, blocking playlist reloads, preload hints.                              |
-| `hlsPartDuration`    | `200ms`      | How often a player can get new media.                                                      |
-| `hlsSegmentDuration` | `1s`         | A segment closes on the first keyframe after it, so a 1-second GOP gives 1-second segments. |
-| `hlsSegmentCount`    | `7`          | Enough history for a player joining or catching up.                                        |
-| `hlsAlwaysRemux`     | `false`      | Muxers start when the live worker first asks for a low stream, not for every stream.       |
-| `hlsMuxerCloseAfter` | `60s`        | A muxer nobody reads closes after a minute.                                                |
+| Setting              | Value           | Why                                                                                         |
+| -------------------- | --------------- | ------------------------------------------------------------------------------------------- |
+| `hls`, `hlsAddress`  | `true`, `:8888` | Internal only: viewers reach it through the API's playback routes.                          |
+| `hlsVariant`         | `lowLatency`    | LL-HLS: fMP4 parts, blocking playlist reloads, preload hints.                               |
+| `hlsPartDuration`    | `200ms`         | How often a player can get new media.                                                       |
+| `hlsSegmentDuration` | `1s`            | A segment closes on the first keyframe after it, so a 1-second GOP gives 1-second segments. |
+| `hlsSegmentCount`    | `7`             | Enough history for a player joining or catching up.                                         |
+| `hlsAlwaysRemux`     | `false`         | Muxers start when the live worker first asks for a low stream, not for every stream.        |
+| `hlsMuxerCloseAfter` | `60s`           | A muxer nobody reads closes after a minute.                                                 |
 
 The compose file sets `MTX_HLSCDNSECRET` to `LIVE_READ_SECRET`. The API and the live worker send it as `Authorization: Bearer`, which MediaMTX treats as its CDN: no per-viewer sessions and no auth call for each request. Nothing else can read port 8888, and it is never published. The path `live/<stream id>/<rendition>` takes the live worker's renditions back from MediaMTX; only the worker, with the read secret, may publish there.
 

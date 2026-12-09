@@ -116,7 +116,8 @@ export function mediaPlaylistsOf(master: string, masterUrl: string): { variants:
   lines.forEach((line, index) => {
     if (line.startsWith("#EXT-X-STREAM-INF:")) {
       const uri = lines[index + 1];
-      if (uri) variants.push({ uri: new URL(uri, masterUrl).toString(), bandwidth: Number(attribute(line, "BANDWIDTH")) });
+      if (uri)
+        variants.push({ uri: new URL(uri, masterUrl).toString(), bandwidth: Number(attribute(line, "BANDWIDTH")) });
     } else if (line.startsWith("#EXT-X-MEDIA:")) {
       const uri = attribute(line, "URI");
       if (uri !== null) renditions.push(new URL(uri, masterUrl).toString());

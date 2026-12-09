@@ -104,8 +104,7 @@ const auth = (body: {
   password?: string | undefined;
   ip?: string;
   protocol?: string;
-}) =>
-  api.internal.live.auth.post({ protocol: "rtmp", ip: "203.0.113.10", ...body });
+}) => api.internal.live.auth.post({ protocol: "rtmp", ip: "203.0.113.10", ...body });
 
 const event = (path: string, kind: "online" | "offline") => api.internal.live.events.post({ path, event: kind });
 
