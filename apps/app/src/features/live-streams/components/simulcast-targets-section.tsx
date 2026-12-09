@@ -11,12 +11,12 @@ import type { SimulcastTarget } from "#app/features/live-streams/api/simulcast-q
 import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
-import { simulcastTargetsQueryOptions } from "#app/features/live-streams/api/simulcast-queries";
 import {
   useCreateSimulcastTarget,
   useDeleteSimulcastTarget,
   useUpdateSimulcastTarget,
 } from "#app/features/live-streams/api/simulcast-mutations";
+import { simulcastTargetsQueryOptions } from "#app/features/live-streams/api/simulcast-queries";
 import { SimulcastTargetDialog } from "#app/features/live-streams/components/simulcast-target-dialog";
 import { toSimulcastBody, toSimulcastPatch } from "#app/features/live-streams/utils/simulcast-form";
 import { SIMULCAST_STATUS_LABELS, simulcastBadgeVariant } from "#app/features/live-streams/utils/simulcast-status";
