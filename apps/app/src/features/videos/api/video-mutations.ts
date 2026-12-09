@@ -119,6 +119,20 @@ export function useUploadCaptions(videoId: string) {
   });
 }
 
+/** Queues AI translations of the video's captions; each language becomes a track when it is done. */
+export function useTranslateCaptions(videoId: string) {
+  const invalidate = useInvalidateVideos();
+  return useMutation({
+    mutationFn: async (languages: string[]) =>
+      unwrap(await api.api.v1.videos({ id: videoId }).captions.translate.post({ languages })),
+    onSuccess: async ({ languages }) => {
+      toast.success(`Translating into ${languages.join(", ")}`);
+      await invalidate();
+    },
+    onError: reportFailure("Could not start the translation"),
+  });
+}
+
 export function useDeleteCaptions(videoId: string) {
   const invalidate = useInvalidateVideos();
   return useMutation({
