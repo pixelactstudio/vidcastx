@@ -1,7 +1,7 @@
-import type { CaptionSource } from "@vidcastx/database/schema/caption-schema";
 import type { PublicLiveSession, PublicLiveStream } from "@server/live/presenter";
 import type { PublicUpload } from "@server/modules/v1/uploads/presenter";
 import type { PublicVideo } from "@server/modules/v1/videos/presenter";
+import type { CaptionSource } from "@vidcastx/database/schema/caption-schema";
 
 /** The caption track a `video.captions.ready` event is about. */
 export interface CaptionTrackEvent {

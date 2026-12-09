@@ -56,7 +56,8 @@ describe("isLanguageTag", () => {
   });
 
   it("refuses anything that could not name a track", () => {
-    for (const tag of ["", "e", "EN", "english", "en_US", "en-", "../en", "en.vtt"]) expect(isLanguageTag(tag)).toBe(false);
+    for (const tag of ["", "e", "EN", "english", "en_US", "en-", "../en", "en.vtt"])
+      expect(isLanguageTag(tag)).toBe(false);
   });
 });
 

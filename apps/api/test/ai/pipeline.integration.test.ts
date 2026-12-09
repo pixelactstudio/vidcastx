@@ -12,13 +12,13 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { and, eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { aiJobs } from "@vidcastx/database/schema/ai-schema";
+import { captionTracks } from "@vidcastx/database/schema/caption-schema";
 import {
   transcriptEmbeddings,
   transcripts,
   videoChapters,
   videoSummaries,
 } from "@vidcastx/database/schema/transcript-schema";
-import { captionTracks } from "@vidcastx/database/schema/caption-schema";
 import { webhookDeliveries, webhooks } from "@vidcastx/database/schema/webhook-schema";
 import { generateId } from "@vidcastx/database/utils/id";
 import { Queue, QueueEvents } from "@vidcastx/queue";

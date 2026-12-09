@@ -99,7 +99,11 @@ export function addSubtitleRenditions(master: string, tracks: readonly SubtitleT
       ? `${line.replace(/\r$/, "")},SUBTITLES="${SUBTITLES_GROUP}"${line.endsWith("\r") ? "\r" : ""}`
       : line,
   );
-  return [...linked.slice(0, firstVariant), ...tracks.map((track) => subtitleMedia(track)), ...linked.slice(firstVariant)].join("\n");
+  return [
+    ...linked.slice(0, firstVariant),
+    ...tracks.map((track) => subtitleMedia(track)),
+    ...linked.slice(firstVariant),
+  ].join("\n");
 }
 
 /** A subtitle media playlist serving one WebVTT file for the whole video. */

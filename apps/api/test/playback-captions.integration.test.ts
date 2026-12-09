@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { db } from "@vidcastx/database/client";
-import { videoChapters } from "@vidcastx/database/schema/transcript-schema";
 import { captionTracks } from "@vidcastx/database/schema/caption-schema";
+import { videoChapters } from "@vidcastx/database/schema/transcript-schema";
 import { insertAsset, insertVideo } from "@vidcastx/testing/fixtures";
 
 import type { FakeObjectStorage } from "./helpers/fake-storage";
