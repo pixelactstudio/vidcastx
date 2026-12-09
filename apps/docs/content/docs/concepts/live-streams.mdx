@@ -135,7 +135,8 @@ How it is served:
 
 - The API proxies the playlists and segments from the [live worker](/docs/architecture/live-worker) that runs the stream; viewers never reach a worker. Variants in the master playlist point back at `/api/v1/playback/{playbackId}/{rendition}.m3u8`, and segments at `/api/v1/playback/{playbackId}/segments/{public|signed}/{sessionId}/{file}.ts`.
 - Live playlists are cached for one second, in Redis and (for public streams) by browsers and shared caches: the worker gets at most one request per playlist per second, however many viewers there are.
-- Segment names carry the session, so a segment never changes: public segments are sent with `Cache-Control: public, max-age=31536000, immutable`, signed ones with `private`.
+- Segment names carry the session, so a segment never changes: public segments are sent with `Cache-Control: public, max-age=31536000, immutable`, signed ones with `private, max-age=<until the token expires>`.
+- With [CDN delivery](/docs/configuration/cdn) (`PLAYBACK_DELIVERY=cdn`), segment URLs point at `PLAYBACK_CDN_URL` instead, with the session ID as the version, and the CDN fetches each segment once from the API. Signed streams follow the same rules as signed videos: their segments go through the CDN only when it checks tokens (`PLAYBACK_CDN_EDGE_AUTH`), and otherwise stay on the API with the token in the URL. Playlists always come from the API.
 - Responses for signed streams carry the token in every URL and are never stored by shared caches.
 - The stream's lookup is cached for one second, apart from the long-lived video cache, and every status change clears it at once.
 - Live streams have no view counts: `POST /views` answers `{ "counted": false }`.

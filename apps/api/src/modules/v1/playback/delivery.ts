@@ -91,6 +91,15 @@ export function setDeliveryConfig(next: DeliveryConfig): void {
   active = next;
 }
 
+/** A year: segments never change under their URL (the URL carries the playlist version or live session). */
+export const IMMUTABLE = "public, max-age=31536000, immutable";
+
+/** Browser cache rules of a signed file: private, and never past the token's expiry. */
+export function signedCacheControl(expiresAt: Date, now = new Date()): string {
+  const seconds = Math.max(0, Math.floor((expiresAt.getTime() - now.getTime()) / 1000));
+  return `private, max-age=${String(seconds)}`;
+}
+
 /** A verified playback token and when it expires. */
 export interface PlaybackGrant {
   token: string;

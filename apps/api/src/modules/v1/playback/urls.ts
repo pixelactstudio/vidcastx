@@ -60,24 +60,10 @@ export function storyboardUrl(playbackId: string, token?: string): string {
   return `${playbackBaseUrl(playbackId)}/storyboard.vtt${tokenQuery(token)}`;
 }
 
-/** Who may fetch a segment URL: anyone (`public`), or a holder of a valid token (`signed`). */
-export type SegmentAccess = "public" | "signed";
-
-/** The path prefix of a playback ID's segments (the shape B6's CDN origin route uses). */
-export function segmentsPathPrefix(playbackId: string, access: SegmentAccess): string {
-  return `/api/v1/playback/${encodeURIComponent(playbackId)}/segments/${access}/`;
-}
-
 /**
- * The stable path of one segment. `version` scopes it: a video's playlist
- * version, or a live stream's session ID, so a cached copy never outlives the
- * output it came from.
+ * A live segment on this API, which proxies it from the live worker (token carried for signed
+ * streams). Used when the segment does not go through the CDN; the version is the session ID.
  */
-export function segmentPath(playbackId: string, access: SegmentAccess, version: string, file: string): string {
-  return `${segmentsPathPrefix(playbackId, access)}${encodeURIComponent(version)}/${encodeURIComponent(file)}`;
-}
-
-/** A live segment on this API, which proxies it from the live worker (token carried for signed streams). */
 export function liveSegmentUrl(
   playbackId: string,
   access: SegmentAccess,

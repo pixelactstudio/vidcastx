@@ -159,7 +159,6 @@ export type SegmentAccessResult =
   | { ok: true; segment: ServableSegment }
   | { ok: false; code: 401 | 403 | 404; error: string };
 
-
 /** A ready, non-trashed video for this playback ID, with its asset keys, from the database. */
 async function loadPlayable(playbackId: string): Promise<VideoPlayable | null> {
   const video = await db.query.videos.findFirst({
