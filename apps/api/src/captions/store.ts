@@ -1,0 +1,164 @@
+import type { CaptionSource } from "@vidcastx/database/schema/caption-schema";
+import { objectStorage } from "@server/lib/object-storage";
+import { invalidatePlayable } from "@server/modules/v1/playback/cache";
+import { emitCaptionsReady } from "@server/modules/v1/videos/events";
+
+import { and, asc, eq, ne } from "@vidcastx/database";
+import { db } from "@vidcastx/database/client";
+import { captionTracks } from "@vidcastx/database/schema/caption-schema";
+import { videos } from "@vidcastx/database/schema/video-schema";
+
+import { byteLength, languageLabel } from "./webvtt";
+
+const VTT_CONTENT_TYPE = "text/vtt; charset=utf-8";
+
+/**
+ * Where a caption track's file is stored. The source is part of the key, so
+ * a machine-made track never overwrites the file of an uploaded one.
+ */
+export function captionsStorageKey(orgId: string, videoId: string, language: string, source: CaptionSource): string {
+  return `captions/${orgId}/${videoId}/${language}.${source}.vtt`;
+}
+
+export interface CaptionTrack {
+  language: string;
+  label: string;
+  source: CaptionSource;
+  /** Internal only: never put it in a response. */
+  storageKey: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const TRACK_COLUMNS = {
+  language: captionTracks.language,
+  label: captionTracks.label,
+  source: captionTracks.source,
+  storageKey: captionTracks.storageKey,
+  createdAt: captionTracks.createdAt,
+  updatedAt: captionTracks.updatedAt,
+};
+
+export interface SaveCaptionTrack {
+  orgId: string;
+  videoId: string;
+  /** BCP 47 tag, already validated. */
+  language: string;
+  source: CaptionSource;
+  /** A checked WebVTT file (see `checkWebVtt`). */
+  vtt: string;
+  /** Defaults to the language's English name ("English"). */
+  label?: string;
+}
+
+/** A video's caption tracks, oldest first. */
+export async function listCaptionTracks(videoId: string): Promise<CaptionTrack[]> {
+  return db
+    .select(TRACK_COLUMNS)
+    .from(captionTracks)
+    .where(eq(captionTracks.videoId, videoId))
+    .orderBy(asc(captionTracks.createdAt), asc(captionTracks.language));
+}
+
+async function findTrack(videoId: string, language: string) {
+  const [row] = await db
+    .select({ source: captionTracks.source, storageKey: captionTracks.storageKey })
+    .from(captionTracks)
+    .where(and(eq(captionTracks.videoId, videoId), eq(captionTracks.language, language)))
+    .limit(1);
+  return row ?? null;
+}
+
+/** The watch page and the master playlist list the tracks: drop the cached playback lookup. */
+async function forgetPlayback(videoId: string): Promise<void> {
+  const [video] = await db
+    .select({ playbackId: videos.playbackId })
+    .from(videos)
+    .where(eq(videos.id, videoId))
+    .limit(1);
+  if (video) await invalidatePlayable(video.playbackId);
+}
+
+/**
+ * Store a caption track and send `video.captions.ready`. It replaces the
+ * video's track in that language, except that a machine-made track
+ * (`generated`, `translated`) never replaces an `uploaded` one: then
+ * nothing changes and the result is null.
+ */
+export async function saveCaptionTrack(input: SaveCaptionTrack): Promise<CaptionTrack | null> {
+  const machineMade = input.source !== "uploaded";
+  const previous = await findTrack(input.videoId, input.language);
+  if (machineMade && previous?.source === "uploaded") return null;
+
+  const storageKey = captionsStorageKey(input.orgId, input.videoId, input.language, input.source);
+  await objectStorage().writeObject(storageKey, input.vtt, VTT_CONTENT_TYPE);
+
+  const values = {
+    videoId: input.videoId,
+    language: input.language,
+    label: input.label ?? languageLabel(input.language),
+    source: input.source,
+    storageKey,
+    byteSize: byteLength(input.vtt),
+  };
+  const [track] = await db
+    .insert(captionTracks)
+    .values(values)
+    .onConflictDoUpdate({
+      target: [captionTracks.videoId, captionTracks.language],
+      set: { ...values, updatedAt: new Date() },
+      // An upload that landed after the check above still wins over a machine track.
+      setWhere: machineMade ? ne(captionTracks.source, "uploaded") : undefined,
+    })
+    .returning(TRACK_COLUMNS);
+
+  if (!track) {
+    // The uploaded track's file has another key, so only ours goes.
+    await objectStorage().deleteObject(storageKey);
+    return null;
+  }
+  if (previous && previous.storageKey !== storageKey) await objectStorage().deleteObject(previous.storageKey);
+
+  await forgetPlayback(input.videoId);
+  await emitCaptionsReady(input.videoId, { language: track.language, label: track.label, source: track.source });
+  return track;
+}
+
+/** Remove a video's track in `language`, its file first. Returns whether there was one. */
+export async function deleteCaptionTrack(videoId: string, language: string): Promise<boolean> {
+  const track = await findTrack(videoId, language);
+  if (!track) return false;
+  await objectStorage().deleteObject(track.storageKey);
+  await db.delete(captionTracks).where(and(eq(captionTracks.videoId, videoId), eq(captionTracks.language, language)));
+  await forgetPlayback(videoId);
+  return true;
+}
+
+/**
+ * Remove the video's `generated` tracks in any language but `language`:
+ * a new transcript replaces the captions built from the previous one.
+ */
+export async function removeGeneratedTracksExcept(videoId: string, language: string): Promise<void> {
+  const stale = await db
+    .select({ storageKey: captionTracks.storageKey })
+    .from(captionTracks)
+    .where(
+      and(
+        eq(captionTracks.videoId, videoId),
+        eq(captionTracks.source, "generated"),
+        ne(captionTracks.language, language),
+      ),
+    );
+  if (stale.length === 0) return;
+  await Promise.all(stale.map(async (track) => objectStorage().deleteObject(track.storageKey)));
+  await db
+    .delete(captionTracks)
+    .where(
+      and(
+        eq(captionTracks.videoId, videoId),
+        eq(captionTracks.source, "generated"),
+        ne(captionTracks.language, language),
+      ),
+    );
+  await forgetPlayback(videoId);
+}

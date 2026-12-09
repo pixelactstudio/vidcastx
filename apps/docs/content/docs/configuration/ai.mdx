@@ -9,15 +9,15 @@ AI is optional. VidcastX does not ship models: it calls hosted providers such as
 
 When a video finishes transcoding, VidcastX runs up to three stages, depending on what you configured:
 
-| Stage                | Needs                      | Produces                                                                                         |
-| -------------------- | -------------------------- | ------------------------------------------------------------------------------------------------ |
-| Transcribe           | Speech-to-text             | A timed transcript and WebVTT captions, which the HLS master playlist offers as a subtitle track |
-| Chapters and summary | An LLM (and the above)     | A chapter list with start times, and a short summary                                             |
-| Embed                | Embeddings (and the first) | Vectors that power semantic search                                                               |
+| Stage                | Needs                      | Produces                                                                                      |
+| -------------------- | -------------------------- | --------------------------------------------------------------------------------------------- |
+| Transcribe           | Speech-to-text             | A timed transcript and a `generated` [caption track](/docs/concepts/captions) in its language |
+| Chapters and summary | An LLM (and the above)     | A chapter list with start times, and a short summary                                          |
+| Embed                | Embeddings (and the first) | Vectors that power semantic search                                                            |
 
 Every stage starts from the transcript, so **speech-to-text is the switch**: without it nothing runs. Chapters and summary additionally need an LLM, and semantic search additionally needs an embeddings provider.
 
-The `video.ai.ready` [webhook](/docs/webhooks) fires once every stage of a run has completed. A run only starts for a video that has a speech track, which the transcoder extracts from any source with audio.
+The `video.ai.ready` [webhook](/docs/webhooks) fires once every stage of a run has completed, and `video.captions.ready` once the caption track is stored. A caption track you uploaded in the transcript's language is never replaced by a generated one. A run only starts for a video that has a speech track, which the transcoder extracts from any source with audio.
 
 ## Providers
 
