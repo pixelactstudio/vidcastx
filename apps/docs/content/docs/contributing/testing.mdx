@@ -120,3 +120,29 @@ Install Playwright's Chromium once with `pnpm --filter @vidcastx/system exec pla
 When a suite fails, look in `apps/system/artifacts/`: `logs/` holds every service's log, `playwright/` the traces, screenshots and videos of failed browser tests (`pnpm exec playwright show-trace <trace.zip>`), and `playwright-report/` the HTML report.
 
 CI (`.github/workflows/ci.yml`) runs every suite on every pull request, as part of the required `CI` check, and uploads `artifacts/` when one fails. Its images job builds the images with Buildx from the GitHub Actions cache and smoke-tests each one whose inputs changed: the API migrates an empty database and answers `/health` and `/ready`, the app renders the sign-in page, and the transcoder's health endpoint answers. The system jobs build the same images from that cache and run the suites in two shards: the API and browser suites, and the self-host suite. Run CI by hand with a `previous_ref` to upgrade from a chosen release.
+
+## Nightly: full suites, security scans and load tests
+
+`.github/workflows/nightly.yml` runs what a pull request's CI leaves out, on `dev`, every night. It skips the night when `dev` has not moved since the last green nightly.
+
+| Job       | What it does                                                                                                                                                                            |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tests`   | Every unit and integration suite in two shards, without the affected filter.                                                                                                            |
+| `system`  | Every system suite (API, browser, self-host) against the production images.                                                                                                             |
+| `dast`    | [OWASP ZAP](https://www.zaproxy.org) against a fresh stack: the baseline scan on the web app, and the API scan driven by the OpenAPI document exported from the tested commit.          |
+| `load`    | [k6](https://k6.io) against a fresh stack: playback (metadata, master playlist, a rendition, segments) and the upload API (create, start, sign a part, put it, abort), with thresholds. |
+| `semgrep` | The full Semgrep scan of every file. CI only fails on the findings a change adds; CodeQL stays weekly.                                                                                  |
+
+A failed job says why in its summary: the lines that name a failure and the tail of its log. The `Nightly result` job lists every job's result and turns the run red when one failed. ZAP's HTML, JSON and Markdown reports and k6's summaries are kept for 30 days as the `dast-reports` and `load-reports` artifacts. The DAST scan fails the run when a scan does not finish or reports a high-risk alert; every other alert is listed in the summary. A load scenario fails the run when one of its thresholds, set in `apps/system/load/*.js`, is breached.
+
+GitHub starts scheduled workflows from the default branch and gives them its caches, so the schedule never runs another branch's code there. Its one job, with no checkout, starts the workflow on `dev` with `gh workflow run nightly.yml --ref dev -f skip_if_passed=true`; the dispatched run does all the work, with `dev`'s own code and caches. The schedule therefore starts once the workflow is on `main`, and the workflow has to be on `dev` too. To run it by hand, use **Run workflow** on the Actions page (or `gh workflow run nightly.yml --ref <branch>`): it tests that branch's head, and runs even when that commit already passed unless you set `skip_if_passed`.
+
+The two drivers are ordinary scripts in `apps/system`, so they run on a machine with Docker too, with the image versions from the workflow:
+
+```bash
+cd apps/system
+ZAP_IMAGE=ghcr.io/zaproxy/zaproxy:2.17.0 pnpm nightly:dast   # reports in artifacts/dast
+K6_IMAGE=grafana/k6:1.8.3 pnpm nightly:load                   # reports in artifacts/load
+```
+
+`LOAD_PLAYBACK_VUS` (default 20) and `LOAD_UPLOAD_VUS` (default 5) set each scenario's peak number of virtual users.

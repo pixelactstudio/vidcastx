@@ -1,9 +1,8 @@
 import { spawn } from "node:child_process";
-import { env as processEnvironment } from "node:process";
 
 export interface RunOptions {
   cwd?: string;
-  /** Variables added to this process's environment for the command (they win over it). */
+  /** Added to this process's environment, for the child only (secrets stay off the command line). */
   env?: Record<string, string>;
   /** Collect stdout and return it instead of streaming it to this process's output. */
   capture?: boolean;
@@ -27,7 +26,9 @@ export class CommandError extends Error {
 export async function run(command: string, args: string[], options: RunOptions = {}): Promise<string> {
   const child = spawn(command, args, {
     cwd: options.cwd,
-    env: { ...processEnvironment, ...options.env },
+    // The child gets this process's environment plus the extras: a copy, not a setting read.
+    // oxlint-disable-next-line no-restricted-properties -- spawn's `env` replaces the environment, so it is rebuilt here
+    env: options.env ? { ...process.env, ...options.env } : process.env,
     stdio: ["ignore", options.capture ? "pipe" : "inherit", "pipe"],
   });
   let stdout = "";
