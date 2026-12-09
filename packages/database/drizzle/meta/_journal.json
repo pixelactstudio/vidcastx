@@ -120,6 +120,13 @@
       "when": 1796802322164,
       "tag": "0016_caption_tracks",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796807316521,
+      "tag": "0017_live_simulcast",
+      "breakpoints": true
     }
   ]
 }
