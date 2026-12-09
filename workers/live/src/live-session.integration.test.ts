@@ -48,10 +48,10 @@ const ACCESS_TOKEN = "test-access-token";
  */
 const MEDIAMTX_CONFIG = `
 rtspTransports: [tcp]
-rtmp: no
-hls: no
-webrtc: no
-srt: no
+rtmp: false
+hls: false
+webrtc: false
+srt: false
 authInternalUsers:
   - user: publisher
     pass: ${PUBLISH_SECRET}

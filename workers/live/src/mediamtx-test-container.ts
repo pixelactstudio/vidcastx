@@ -10,8 +10,9 @@ type MediaMtxListener = "RTSP" | "RTMP" | "API";
 /**
  * Start MediaMTX for an integration test with `config` as its whole
  * configuration, and wait until every listener in `listeners` is open. When
- * it does not come up, its output is printed before the error is rethrown:
- * a wait timeout alone does not say why.
+ * it does not come up within a minute (inside the tests' two-minute hook),
+ * its output is printed before the error is rethrown: a wait timeout alone
+ * does not say why.
  */
 export async function startMediaMtx(
   config: string,
@@ -29,7 +30,7 @@ export async function startMediaMtx(
         });
       })
       .withWaitStrategy(Wait.forAll(listeners.map((listener) => Wait.forLogMessage(`[${listener}] listener opened`))))
-      .withStartupTimeout(120_000)
+      .withStartupTimeout(60_000)
       .start();
   } catch (error) {
     console.error(`MediaMTX did not start; its output:\n${output.join("")}`, error);

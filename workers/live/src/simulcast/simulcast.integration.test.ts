@@ -39,10 +39,10 @@ const ACCESS_TOKEN = "test-access-token";
 /** Our ingest: RTSP only, a publisher (standing in for OBS) and the live worker, which may only read. */
 const SOURCE_CONFIG = `
 rtspTransports: [tcp]
-rtmp: no
-hls: no
-webrtc: no
-srt: no
+rtmp: false
+hls: false
+webrtc: false
+srt: false
 authInternalUsers:
   - user: publisher
     pass: ${PUBLISH_SECRET}
@@ -64,13 +64,13 @@ paths:
  * and the control API to see and kick connections.
  */
 const TARGET_CONFIG = `
-rtmp: yes
-rtsp: yes
+rtmp: true
+rtsp: true
 rtspTransports: [tcp]
-hls: no
-webrtc: no
-srt: no
-api: yes
+hls: false
+webrtc: false
+srt: false
+api: true
 authInternalUsers:
   - user: any
     pass:
