@@ -11,6 +11,10 @@
 # - The control API (9997) is how the API checks hook events and reconciles; internal only.
 # - The hooks tell the API when a stream goes online and offline. They run wget, which is why the
 #   image is the `-ffmpeg` variant (Alpine): the plain image has no shell tools at all.
+# - Every live stream is recorded to fMP4 segments under /recordings, a volume shared with the live
+#   worker. When a session ends the worker joins its segments (without re-encoding), uploads the
+#   file as the session's recording video and deletes them; streams with recording off are
+#   recorded too and their segments deleted, so the setting can follow each session.
 
 logLevel: info
 logDestinations: [stdout]
@@ -74,6 +78,15 @@ pathDefaults:
 
 paths:
   "~^live/ls_[0-9A-Za-z]{21}$":
+    # Recording: /recordings/live/<id>/<start, UTC>.mp4. A new file starts on every (re)connect and
+    # every hour. The live worker deletes a session's files once its recording is uploaded; what is
+    # left behind (a recording that could not be saved) is deleted after a week.
+    record: true
+    recordPath: /recordings/%path/%Y-%m-%d_%H-%M-%S-%f
+    recordFormat: fmp4
+    recordPartDuration: 1s
+    recordSegmentDuration: 1h
+    recordDeleteAfter: 7d
     # $MTX_PATH is live/<id>, never the key. $VIDCASTX_API_URL comes from the container's environment.
     runOnOnline: >-
       wget -q -O /dev/null -T 10 --header "Content-Type: application/json"
