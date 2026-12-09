@@ -5,6 +5,7 @@ import { redis } from "@vidcastx/redis";
 
 import type {
   LiveJobData,
+  LiveRecordingJobData,
   TranscodeJobData,
   VideoAiJobData,
   VideoIngestJobData,
@@ -75,6 +76,22 @@ export const liveQueue = new Queue<LiveJobData>(QUEUES.LIVE, {
     attempts: 1,
     removeOnComplete: true,
     removeOnFail: { age: 24 * 60 * 60 },
+  },
+});
+
+/**
+ * One job per ended live session (job id = session id). Retried with backoff
+ * (joining and uploading a long recording can fail on a busy disk or
+ * network); the segments stay on disk until the upload succeeds. The live
+ * worker reports a job that ran out of attempts, which fails the video.
+ */
+export const liveRecordingQueue = new Queue<LiveRecordingJobData>(QUEUES.LIVE_RECORDING, {
+  connection: redis,
+  defaultJobOptions: {
+    attempts: 5,
+    backoff: { type: "exponential", delay: 30_000 },
+    removeOnComplete: true,
+    removeOnFail: { age: 7 * 24 * 60 * 60 },
   },
 });
 

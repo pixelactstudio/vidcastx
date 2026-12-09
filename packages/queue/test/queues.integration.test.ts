@@ -3,6 +3,7 @@ import { afterAll, afterEach, describe, expect, it } from "vitest";
 
 import {
   liveQueue,
+  liveRecordingQueue,
   transcodeQueue,
   UnrecoverableError,
   videoAiQueue,
@@ -38,6 +39,7 @@ afterAll(async () => {
     webhookDeliveryQueue.close(),
     videoIngestQueue.close(),
     liveQueue.close(),
+    liveRecordingQueue.close(),
   ]);
   redis.disconnect();
 });
@@ -50,12 +52,14 @@ describe("queue names", () => {
       WEBHOOK_DELIVERY: "webhook-delivery",
       VIDEO_INGEST: "video-ingest",
       LIVE: "live",
+      LIVE_RECORDING: "live-recording",
     });
     expect(transcodeQueue.name).toBe("video-transcode");
     expect(videoAiQueue.name).toBe("video-ai");
     expect(webhookDeliveryQueue.name).toBe("webhook-delivery");
     expect(videoIngestQueue.name).toBe("video-ingest");
     expect(liveQueue.name).toBe("live");
+    expect(liveRecordingQueue.name).toBe("live-recording");
   });
 });
 
@@ -157,5 +161,28 @@ describe("retry policy of each queue", () => {
     expect(job.data).toEqual(data);
     expect(job.opts).toMatchObject({ attempts: 1, removeOnComplete: true, removeOnFail: { age: 24 * 60 * 60 } });
     await liveQueue.obliterate({ force: true });
+  });
+
+  it("live recording: 5 attempts from 30 seconds apart keyed by the session, failures kept for 7 days", async () => {
+    const data = {
+      sessionId: "lss_1",
+      streamId: "ls_1",
+      orgId: "org_1",
+      videoId: "vid_1",
+      uploadKey: "raw/org_1/vid_1.mp4",
+      startedAt: "2026-12-09T10:00:00.000Z",
+      endedAt: "2026-12-09T11:00:00.000Z",
+    };
+    const job = await liveRecordingQueue.add("recording", data, { jobId: data.sessionId });
+
+    expect(job.id).toBe("lss_1");
+    expect(job.data).toEqual(data);
+    expect(job.opts).toMatchObject({
+      attempts: 5,
+      backoff: { type: "exponential", delay: 30_000 },
+      removeOnComplete: true,
+      removeOnFail: { age: WEEK_IN_SECONDS },
+    });
+    await liveRecordingQueue.obliterate({ force: true });
   });
 });

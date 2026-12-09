@@ -4,6 +4,7 @@ export const QUEUES = {
   WEBHOOK_DELIVERY: "webhook-delivery",
   VIDEO_INGEST: "video-ingest",
   LIVE: "live",
+  LIVE_RECORDING: "live-recording",
 } as const;
 
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
@@ -55,4 +56,44 @@ export interface LiveJobData {
   sessionId: string;
   orgId: string;
   mode: "standard" | "passthrough";
+}
+
+/**
+ * Turn an ended live session's recording into a video's source file. MediaMTX
+ * records every live stream to fMP4 segments on a volume the live worker
+ * shares; the worker joins the session's segments without re-encoding,
+ * uploads the file to `uploadKey` and reports back, then deletes the segments.
+ * The API enqueues it when a session ends; the job ID is the `sessionId`.
+ *
+ * `videoId` and `uploadKey` are null when the session's recording does not
+ * become a video (recording off, or the stream was deleted): the worker only
+ * deletes the segments.
+ */
+export interface LiveRecordingJobData {
+  sessionId: string;
+  streamId: string;
+  orgId: string;
+  videoId: string | null;
+  /** The video's `raw/` key. */
+  uploadKey: string | null;
+  /** ISO 8601: the session's segments are the ones MediaMTX started between these two times. */
+  startedAt: string;
+  endedAt: string;
+}
+
+/**
+ * Redis key under which the live worker reports how full the recordings
+ * volume is (JSON `RecordingDiskReport`, refreshed every few seconds, with a
+ * short TTL). Ingest refuses new live sessions while it says `full`.
+ */
+export const LIVE_RECORDING_DISK_KEY = "live:recordings:disk";
+
+export interface RecordingDiskReport {
+  freeBytes: number;
+  totalBytes: number;
+  /** The free space under which the volume counts as full. */
+  minFreeBytes: number;
+  full: boolean;
+  /** ISO 8601. */
+  checkedAt: string;
 }
