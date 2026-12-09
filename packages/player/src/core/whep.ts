@@ -108,7 +108,8 @@ async function connected(connection: WhepPeerConnection, signal: AbortSignal): P
     const onChange = () => {
       const state = connection.connectionState;
       if (state === "connected") settle(null);
-      else if (state === "failed" || state === "closed") settle(new WhepError("failed", `the WebRTC connection ${state}`));
+      else if (state === "failed" || state === "closed")
+        settle(new WhepError("failed", `the WebRTC connection ${state}`));
     };
     const onAbort = () => {
       settle(signal.reason);
@@ -140,7 +141,8 @@ async function exchange(
       signal,
     });
   } catch (error) {
-    if (error instanceof TypeError) throw new WhepError("unreachable", "the WHEP endpoint could not be reached", { cause: error });
+    if (error instanceof TypeError)
+      throw new WhepError("unreachable", "the WHEP endpoint could not be reached", { cause: error });
     throw error;
   }
   if (response.status !== 201) {

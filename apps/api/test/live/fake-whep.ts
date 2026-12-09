@@ -39,28 +39,28 @@ export class FakeWhepServer {
     const server = createServer((req, res) => {
       readBody(req)
         .then((body) => {
-        const path = req.url ?? "/";
-        this.requests.push({
-          method: req.method ?? "GET",
-          path,
-          authorization: req.headers.authorization ?? null,
-          contentType: req.headers["content-type"] ?? null,
-          body,
-        });
-        if (req.method === "DELETE") {
-          res.writeHead(this.deleteStatus).end();
-          return;
-        }
-        if (this.offerStatus !== 201) {
-          res.writeHead(this.offerStatus, { "content-type": "application/json" }).end('{"error":"refused"}');
-          return;
-        }
-        res
-          .writeHead(201, {
-            "content-type": "application/sdp",
-            location: `${path}/${FAKE_SESSION_ID}`,
-          })
-          .end(FAKE_ANSWER);
+          const path = req.url ?? "/";
+          this.requests.push({
+            method: req.method ?? "GET",
+            path,
+            authorization: req.headers.authorization ?? null,
+            contentType: req.headers["content-type"] ?? null,
+            body,
+          });
+          if (req.method === "DELETE") {
+            res.writeHead(this.deleteStatus).end();
+            return;
+          }
+          if (this.offerStatus !== 201) {
+            res.writeHead(this.offerStatus, { "content-type": "application/json" }).end('{"error":"refused"}');
+            return;
+          }
+          res
+            .writeHead(201, {
+              "content-type": "application/sdp",
+              location: `${path}/${FAKE_SESSION_ID}`,
+            })
+            .end(FAKE_ANSWER);
         })
         .catch((error: unknown) => {
           console.error("fake WHEP server: could not read the request", error);

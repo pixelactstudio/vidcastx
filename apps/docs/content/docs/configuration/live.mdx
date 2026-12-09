@@ -49,7 +49,7 @@ Change the host ports with `LIVE_RTMP_PORT`, `LIVE_SRT_PORT`, `LIVE_RTMPS_PORT` 
 | `MEDIAMTX_API_URL`     | `http://mediamtx:9997`   | MediaMTX's control API, as the API reaches it. Set by the compose file.                                                             |
 | `MEDIAMTX_WEBRTC_URL`  | empty                    | MediaMTX's WebRTC (WHEP) server, as the API reaches it: `http://mediamtx:8889`. Empty, no stream plays over WebRTC.                 |
 | `LIVE_WEBRTC_UDP_PORT` | `8189`                   | Host and container port for WebRTC media (UDP). The two must match: MediaMTX announces this port to viewers.                        |
-| `LIVE_WEBRTC_HOSTS`    | empty                    | Public IP addresses or host names MediaMTX announces to viewers, comma separated. Set it when the server is behind NAT.            |
+| `LIVE_WEBRTC_HOSTS`    | empty                    | Public IP addresses or host names MediaMTX announces to viewers, comma separated. Set it when the server is behind NAT.             |
 
 `<API host>` is the host name of `API_PUBLIC_URL`.
 

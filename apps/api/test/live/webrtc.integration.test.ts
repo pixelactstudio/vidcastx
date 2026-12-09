@@ -314,9 +314,9 @@ describe("POST /internal/live/auth: WebRTC viewers", () => {
 
     expect((await auth({ action: "read", path: `webrtc/${stream.id}`, user: "pb_other" })).status).toBe(401);
     expect((await auth({ action: "read", path: `webrtc/${stream.id}` })).status).toBe(401);
-    expect(
-      (await auth({ action: "read", path: `webrtc/${notOptedIn.id}`, user: notOptedIn.playbackId })).status,
-    ).toBe(401);
+    expect((await auth({ action: "read", path: `webrtc/${notOptedIn.id}`, user: notOptedIn.playbackId })).status).toBe(
+      401,
+    );
 
     liveSettings.webrtcUrl = undefined;
     expect((await auth({ action: "read", path: `webrtc/${stream.id}`, user: stream.playbackId })).status).toBe(401);
@@ -355,7 +355,12 @@ describe("POST /internal/live/auth: the WebRTC relay", () => {
   it("reads the ingest path and publishes the WebRTC path with the read secret", async () => {
     const { stream } = await playingStream();
 
-    const read = await auth({ action: "read", path: `live/${stream.id}`, user: LIVE_RELAY_USER, password: READ_SECRET });
+    const read = await auth({
+      action: "read",
+      path: `live/${stream.id}`,
+      user: LIVE_RELAY_USER,
+      password: READ_SECRET,
+    });
     const publish = await auth({
       action: "publish",
       path: `webrtc/${stream.id}`,

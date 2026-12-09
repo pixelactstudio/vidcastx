@@ -109,12 +109,13 @@ async function authorizeRead(path: string, user: string, password: string): Prom
 }
 
 /** Only the WebRTC relay publishes the WebRTC path (of a stream that exists). */
-async function authorizeRelayPublish(liveStreamId: string, user: string, password: string): Promise<IngestAuthDecision> {
+async function authorizeRelayPublish(
+  liveStreamId: string,
+  user: string,
+  password: string,
+): Promise<IngestAuthDecision> {
   if (!isInternal([LIVE_RELAY_USER], user, password)) return NOT_ALLOWED;
-  const [stream] = await db
-    .select({ id: liveStreams.id })
-    .from(liveStreams)
-    .where(eq(liveStreams.id, liveStreamId));
+  const [stream] = await db.select({ id: liveStreams.id }).from(liveStreams).where(eq(liveStreams.id, liveStreamId));
   return stream ? { allowed: true, liveStreamId } : NOT_ALLOWED;
 }
 
