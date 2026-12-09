@@ -101,6 +101,8 @@ export const internalLiveController = new Elysia({ prefix: "/live", name: "inter
       }
     },
     {
+      // The hook's wget may label the JSON body as a form; it is always JSON.
+      parse: "json",
       body: LiveEventBody,
       response: { 200: LiveEventResponse, 400: ErrorResponse, 404: ErrorResponse, 503: ErrorResponse },
     },
