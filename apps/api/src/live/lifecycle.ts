@@ -5,6 +5,7 @@ import { db } from "@vidcastx/database/client";
 import { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream-schema";
 
 import type { LiveStreamEventType } from "./events";
+import { invalidatePlayable } from "../modules/v1/playback/cache";
 import { emitLiveSessionEnded, emitLiveStreamEvent } from "./events";
 import { attachRecordingVideo, queueRecordingBestEffort } from "./recording";
 import { signalLiveEndedBestEffort } from "./signals";
@@ -26,6 +27,7 @@ export type MoveResult =
   | {
       ok: true;
       previous: LiveStreamStatus;
+      playbackId: string;
       openedSession: LiveSession | null;
       /** The open session the encoder came back to within the reconnect window, its `connections` counted up. */
       resumedSession: LiveSession | null;
@@ -70,6 +72,7 @@ async function applyMove(
       .select({
         status: liveStreams.status,
         orgId: liveStreams.orgId,
+        playbackId: liveStreams.playbackId,
         name: liveStreams.name,
         folderId: liveStreams.folderId,
         visibility: liveStreams.visibility,
@@ -103,7 +106,14 @@ async function applyMove(
       // The recording's video exists before `live_session.ended` goes out, so the event carries its ID.
       endedSession = closed ? await attachRecordingVideo(tx, closed, current) : null;
     }
-    return { ok: true as const, previous: current.status, openedSession, resumedSession, endedSession };
+    return {
+      ok: true as const,
+      previous: current.status,
+      playbackId: current.playbackId,
+      openedSession,
+      resumedSession,
+      endedSession,
+    };
   });
 }
 
@@ -124,6 +134,9 @@ export async function moveLiveStream(
 ): Promise<MoveResult> {
   const result = await applyMove(liveStreamId, to, options.endReason ?? "disconnected", options.orgId);
   if (!result.ok) return result;
+
+  // Viewers see the new status (and the playback URL appear or go) at once, not after the cache expires.
+  await invalidatePlayable(result.playbackId);
 
   // The session's end first, then the status it left the stream in (as on delete: ended, then deleted).
   if (result.endedSession) {

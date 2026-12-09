@@ -294,6 +294,51 @@ curl -X DELETE "$VIDCASTX_URL/api/v1/live-streams/ls_abc123" \
   -H "Authorization: Bearer $VIDCASTX_API_KEY"
 ```
 
+## Create a playback token
+
+`POST` `/api/v1/live-streams/{id}/playback-token`
+
+Mint a short-lived JWT for watching a `signed` (private) live stream. Pass it as `?token=` on every playback URL, exactly as for signed videos. The lifetime defaults to one hour and is at most seven days.
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Path parameters
+
+| Name | Type     | Required | Description    |
+| ---- | -------- | -------- | -------------- |
+| `id` | `string` | yes      | pattern `^ls_` |
+
+### Request body
+
+JSON.
+
+| Field        | Type      | Required | Description  |
+| ------------ | --------- | -------- | ------------ |
+| `ttlSeconds` | `integer` | no       | 60 to 604800 |
+
+### Response 200
+
+| Field       | Type                 |
+| ----------- | -------------------- |
+| `token`     | `string`             |
+| `expiresAt` | `string (date-time)` |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `400` Bad request
+- `404` Not found
+
+### Example
+
+```bash
+curl -X POST "$VIDCASTX_URL/api/v1/live-streams/ls_abc123/playback-token" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"ttlSeconds":60}'
+```
+
 ## Reset the stream key
 
 `POST` `/api/v1/live-streams/{id}/reset-stream-key`

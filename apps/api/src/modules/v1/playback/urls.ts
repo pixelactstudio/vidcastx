@@ -59,3 +59,17 @@ export function segmentPath(playbackId: string, access: SegmentAccess, version: 
 export function storyboardUrl(playbackId: string, token?: string): string {
   return `${playbackBaseUrl(playbackId)}/storyboard.vtt${tokenQuery(token)}`;
 }
+
+/**
+ * A live segment on this API, which proxies it from the live worker (token carried for signed
+ * streams). Used when the segment does not go through the CDN; the version is the session ID.
+ */
+export function liveSegmentUrl(
+  playbackId: string,
+  access: SegmentAccess,
+  sessionId: string,
+  file: string,
+  token?: string,
+): string {
+  return `${env.API_PUBLIC_URL}${segmentPath(playbackId, access, sessionId, file)}${tokenQuery(token)}`;
+}

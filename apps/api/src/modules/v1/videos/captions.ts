@@ -1,4 +1,5 @@
 import type { CaptionTrack } from "@server/captions/store";
+import { scheduleCaptionTranslation } from "@server/ai/schedule";
 import { accessControl } from "@server/auth";
 import { deleteCaptionTrack, listCaptionTracks, saveCaptionTrack } from "@server/captions/store";
 import { checkWebVtt } from "@server/captions/webvtt";
@@ -12,10 +13,21 @@ import {
   CaptionTrackResponse,
   DeleteCaptionsResponse,
   ErrorResponse,
+  TranslateCaptionsBody,
+  TranslateCaptionsResponse,
   UploadCaptionsBody,
   VideoIdParam,
 } from "./model";
 import { VideoService } from "./service";
+
+/** Why a translation request was refused, as the client sees it. */
+const TRANSLATE_REFUSALS = {
+  disabled: "AI translation is not configured on this server",
+  not_ready: "The video is not ready",
+  no_captions: "The video has no captions to translate",
+  running: "An AI run is already in progress",
+  nothing_to_translate: "Every language asked for is the source's own or has uploaded captions",
+} as const;
 
 /** The public shape of a track: the storage key becomes a presigned URL. */
 async function presentTrack(track: CaptionTrack) {
@@ -82,6 +94,32 @@ const captionListController = new Elysia({ prefix: "/:id/captions", name: "capti
       body: UploadCaptionsBody,
       response: {
         200: CaptionTrackResponse,
+        400: ErrorResponse,
+        403: ErrorResponse,
+        404: ErrorResponse,
+        409: ErrorResponse,
+      },
+    },
+  )
+
+  .post(
+    "/translate",
+    async function translateVideoCaptions({ video, body, status }) {
+      const result = await scheduleCaptionTranslation(video.id, body.languages);
+      if (result.ok) return { status: "queued" as const, languages: result.languages };
+      if (result.reason === "not_found") return status(404, { error: "Video not found" });
+      if (result.reason === "nothing_to_translate") return status(400, { error: TRANSLATE_REFUSALS[result.reason] });
+      return status(409, { error: TRANSLATE_REFUSALS[result.reason] });
+    },
+    {
+      detail: operation("Videos", "Translate the captions", {
+        description:
+          "Queues AI translations of the video's captions (the track in the transcript's language, else the oldest track that is not itself a translation) into each language. Every cue keeps its timing. Each finished language becomes a `translated` track, replacing an earlier translation, and sends `video.captions.ready`; a language with uploaded captions is left alone. Progress shows as `translate` stages in the insights. Needs an LLM configured and an owner or admin role (API keys qualify).",
+      }),
+      requireManager: true,
+      body: TranslateCaptionsBody,
+      response: {
+        200: TranslateCaptionsResponse,
         400: ErrorResponse,
         403: ErrorResponse,
         404: ErrorResponse,

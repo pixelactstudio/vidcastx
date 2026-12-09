@@ -36,6 +36,8 @@ All of them live under `/api/v1/playback/{playbackId}` on your API:
 
 For a `signed` video every one of these takes `?token=…`, and the URLs inside the responses already carry it.
 
+A live stream's playback ID uses the same routes: see [Live streams → Playback](/docs/concepts/live-streams#playback).
+
 ### The bucket stays private
 
 The API serves playlists itself and rewrites them on the way out. The master playlist and every rendition playlist point back at the API, and each **segment** in a rendition playlist is replaced by a presigned storage URL that expires after two hours. A player therefore streams the video bytes directly from storage, but only through URLs the API chose to hand out, and only for a video it was willing to play. Nothing in the bucket is publicly readable, and no response contains a storage key.

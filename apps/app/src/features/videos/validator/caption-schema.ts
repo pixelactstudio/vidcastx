@@ -18,3 +18,26 @@ export function captionUploadBody(values: CaptionUploadValues, vtt: string) {
   const label = values.label.trim();
   return label === "" ? { language, vtt } : { language, label, vtt };
 }
+
+/** Most languages one translation request may ask for (the API's limit). */
+export const MAX_TRANSLATION_LANGUAGES = 20;
+
+/** `es, fr de` → `["es", "fr", "de"]`: tags split on commas or spaces, each once. */
+export function parseLanguageList(value: string): string[] {
+  return [...new Set(value.split(/[\s,]+/).filter(Boolean))];
+}
+
+export const CaptionTranslateSchema = z.object({
+  languages: z
+    .string()
+    .refine((value) => parseLanguageList(value).length > 0, "Enter at least one language code")
+    .refine(
+      (value) => parseLanguageList(value).every((language) => LANGUAGE_TAG.test(language)),
+      "Use language codes such as es or pt-BR, separated by commas",
+    )
+    .refine(
+      (value) => parseLanguageList(value).length <= MAX_TRANSLATION_LANGUAGES,
+      `Ask for at most ${String(MAX_TRANSLATION_LANGUAGES)} languages at once`,
+    ),
+});
+export type CaptionTranslateValues = z.infer<typeof CaptionTranslateSchema>;

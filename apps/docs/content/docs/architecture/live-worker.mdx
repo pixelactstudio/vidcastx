@@ -63,7 +63,7 @@ Segments that leave the playlist are deleted a few segments later, so the folder
 
 ## Serving: the owner registry
 
-Playback goes through the API, which proxies to the worker that runs the stream. Each worker registers itself in Redis for every stream it runs:
+Playback goes through the API, which proxies to the worker that runs the stream (see [Live streams → Playback](/docs/concepts/live-streams#playback)): it reads the owner from Redis on each request, so a stream that moves to another worker plays on from there. Each worker registers itself in Redis for every stream it runs:
 
 ```text
 live:owner:<stream id> = <worker's internal base URL>    (TTL 30 s, refreshed every 10 s)
