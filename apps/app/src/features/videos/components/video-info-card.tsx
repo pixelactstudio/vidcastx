@@ -49,8 +49,8 @@ export function VideoInfoCard({ video, canManage }: { video: VideoDetail; canMan
           ) : null}
           <Row label="Playback policy">{video.playbackPolicy === "public" ? "Public" : "Signed"}</Row>
           <Row label="Duration">{formatDuration(video.duration)}</Row>
-          <Row label="Resolution">{video.resolution ?? "—"}</Row>
-          <Row label="Aspect ratio">{video.aspectRatio ?? "—"}</Row>
+          {video.resolution ? <Row label="Resolution">{video.resolution}</Row> : null}
+          {video.aspectRatio ? <Row label="Aspect ratio">{video.aspectRatio}</Row> : null}
           <Row label="Created">{formatDate(video.createdAt)}</Row>
           <Row label="Updated">{formatDate(video.updatedAt)}</Row>
         </dl>
