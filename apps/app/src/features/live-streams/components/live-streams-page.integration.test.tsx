@@ -57,6 +57,27 @@ describe("Live streams page", () => {
     expect(officeHours.getByText("Standard")).toBeVisible();
   });
 
+  test("filters the list by status and by name", async () => {
+    fakeLiveServer([
+      liveStream({ id: "ls_a", name: "Town hall", status: "active", latency: "low" }),
+      liveStream({ id: "ls_b", name: "Office hours", status: "idle", liveCaptions: true }),
+    ]);
+    const { user } = await renderInApp(<LiveStreamsPage />, { paths: ROUTES });
+    await screen.findByRole("row", { name: /Town hall/ });
+    expect(within(screen.getByRole("row", { name: /Town hall/ })).getByText("LL-HLS")).toBeVisible();
+    expect(within(screen.getByRole("row", { name: /Office hours/ })).getByText("CC")).toBeVisible();
+
+    await user.click(screen.getByRole("radio", { name: "Live now" }));
+    expect(screen.queryByRole("row", { name: /Office hours/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("row", { name: /Town hall/ })).toBeVisible();
+
+    await user.click(screen.getByRole("radio", { name: "All" }));
+    await user.type(screen.getByLabelText("Filter by name"), "office");
+    expect(screen.queryByRole("row", { name: /Town hall/ })).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText("Filter by name"), "zzz");
+    expect(screen.getByText("No streams match")).toBeVisible();
+  });
+
   test("invites the first stream when there are none", async () => {
     fakeLiveServer([]);
     await renderInApp(<LiveStreamsPage />);
@@ -108,9 +129,12 @@ describe("Live streams page", () => {
         folderId: "fld_marketing",
         visibility: "public",
         mode: "passthrough",
+        latency: "standard",
         reconnectWindowSeconds: 120,
         dvrWindowSeconds: 1800,
         recordingEnabled: false,
+        liveCaptions: false,
+        webrtcPlayback: false,
       },
     ]);
     const created = liveStreamWithKey({ id: "ls_newStreamAAAAAAAAAAAA" });
@@ -129,6 +153,40 @@ describe("Live streams page", () => {
       expect(router.state.location.pathname).toBe("/live/ls_newStreamAAAAAAAAAAAA");
     });
     expect(document.body).not.toHaveTextContent(created.streamKey);
+  });
+
+  test("offers live captions, WebRTC and developer fields, and keeps captions and low latency apart", async () => {
+    const api = fakeLiveServer([]);
+    const { user } = await renderInApp(<LiveStreamsPage />, { paths: ROUTES });
+    await screen.findByText("No live streams yet");
+
+    await user.click(screen.getByRole("button", { name: "Create live stream" }));
+    const dialog = await screen.findByRole("dialog", { name: "Create a live stream" });
+    await user.type(within(dialog).getByLabelText("Name"), "Panel");
+
+    await user.selectOptions(within(dialog).getByLabelText("Latency"), "low");
+    expect(within(dialog).getByRole("switch", { name: "Caption the stream as it happens" })).toBeDisabled();
+    await user.selectOptions(within(dialog).getByLabelText("Latency"), "standard");
+
+    await user.click(within(dialog).getByRole("switch", { name: "Caption the stream as it happens" }));
+    expect(within(dialog).getByRole("option", { name: /Low-Latency HLS/ })).toBeDisabled();
+    await user.selectOptions(within(dialog).getByLabelText("Spoken language"), "es");
+    await user.click(within(dialog).getByRole("switch", { name: "Sub-second playback over WebRTC" }));
+    await user.click(within(dialog).getByRole("button", { name: "Developer fields" }));
+    await user.type(within(dialog).getByLabelText("External ID"), "event_9");
+    await user.click(within(dialog).getByRole("button", { name: "Create live stream" }));
+
+    await screen.findByRole("alertdialog", { name: "Your new live stream" });
+    expect(api.requestsTo("POST", "/api/v1/live-streams").map((request) => request.body)).toEqual([
+      expect.objectContaining({
+        name: "Panel",
+        latency: "standard",
+        liveCaptions: true,
+        liveCaptionsLanguage: "es",
+        webrtcPlayback: true,
+        externalId: "event_9",
+      }),
+    ]);
   });
 
   test("asks for a name and a reconnect window it can use before creating", async () => {

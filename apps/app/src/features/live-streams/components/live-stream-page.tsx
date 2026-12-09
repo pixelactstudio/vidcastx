@@ -4,10 +4,8 @@ import { ArrowLeft, Radio } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { buttonVariants } from "@vidcastx/ui/components/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
-import type { LiveStream } from "#app/features/live-streams/api/live-stream-queries";
 import { ErrorState } from "#app/components/error-state";
 import { PageHeader } from "#app/components/page-header";
 import { liveStreamQueryOptions } from "#app/features/live-streams/api/live-stream-queries";
@@ -16,10 +14,10 @@ import { HealthCard } from "#app/features/live-streams/components/health-card";
 import { LiveOffState } from "#app/features/live-streams/components/live-off-state";
 import { LivePreview } from "#app/features/live-streams/components/live-preview";
 import { LiveStatusBadge } from "#app/features/live-streams/components/live-status-badge";
+import { LiveStreamSettingsCard } from "#app/features/live-streams/components/live-stream-settings-card";
 import { SessionsCard } from "#app/features/live-streams/components/sessions-card";
 import { SimulcastTargetsSection } from "#app/features/live-streams/components/simulcast-targets-section";
 import { StreamActions } from "#app/features/live-streams/components/stream-actions";
-import { formatDvrWindow } from "#app/features/live-streams/utils/dvr-window";
 import { useActiveOrg, useCanManage } from "#app/features/organizations";
 import { ApiError } from "#app/lib/api-error";
 
@@ -32,34 +30,6 @@ function BackToLiveStreams() {
       <ArrowLeft className="size-3" />
       Back to live streams
     </Link>
-  );
-}
-
-function Settings({ stream }: { stream: LiveStream }) {
-  const rows = [
-    { label: "Mode", value: stream.mode === "passthrough" ? "Passthrough" : "Standard (quality ladder)" },
-    { label: "Playback", value: stream.playbackPolicy === "signed" ? "Signed (private)" : "Public" },
-    { label: "Playback ID", value: stream.playbackId },
-    { label: "Reconnect window", value: `${String(stream.reconnectWindowSeconds)} s` },
-    { label: "DVR window", value: formatDvrWindow(stream.dvrWindowSeconds) },
-    { label: "Recording", value: stream.recordingEnabled ? "Each session becomes a video" : "Off" },
-  ];
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Settings</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <dl className="grid gap-2 text-xs">
-          {rows.map((row) => (
-            <div key={row.label} className="flex justify-between gap-3">
-              <dt className="text-muted-foreground">{row.label}</dt>
-              <dd className="truncate font-medium">{row.value}</dd>
-            </div>
-          ))}
-        </dl>
-      </CardContent>
-    </Card>
   );
 }
 
@@ -137,7 +107,7 @@ export function LiveStreamPage({ liveStreamId }: { liveStreamId: string }) {
         <div className="flex min-w-0 flex-col gap-4">
           <HealthCard stream={stream} />
           <ConnectCard stream={stream} canManage={canManage} />
-          <Settings stream={stream} />
+          <LiveStreamSettingsCard stream={stream} canManage={canManage} />
         </div>
       </div>
     </div>

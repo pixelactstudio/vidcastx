@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import type { LiveStreamStatus } from "#app/features/live-streams/utils/live-status";
-import { isLiveStatus, LIVE_STATUS_LABELS, liveStatusTone } from "#app/features/live-streams/utils/live-status";
+import {
+  isLiveStatus,
+  LIVE_STATUS_LABELS,
+  liveStatusTone,
+  matchesLiveFilter,
+} from "#app/features/live-streams/utils/live-status";
 
 describe("live status", () => {
   it("is live while a session is open: connected, active or reconnecting", () => {
@@ -17,5 +22,23 @@ describe("live status", () => {
     expect(liveStatusTone("disconnected")).toBe("progress");
     expect(liveStatusTone("disabled")).toBe("danger");
     expect(liveStatusTone("idle")).toBe("neutral");
+  });
+});
+
+describe("matchesLiveFilter", () => {
+  it("keeps everything for all", () => {
+    expect(matchesLiveFilter("disabled", "all")).toBe(true);
+  });
+
+  it("counts connecting and reconnecting streams as live now", () => {
+    expect(matchesLiveFilter("connected", "live")).toBe(true);
+    expect(matchesLiveFilter("disconnected", "live")).toBe(true);
+    expect(matchesLiveFilter("idle", "live")).toBe(false);
+  });
+
+  it("matches idle and disabled exactly", () => {
+    expect(matchesLiveFilter("idle", "idle")).toBe(true);
+    expect(matchesLiveFilter("active", "idle")).toBe(false);
+    expect(matchesLiveFilter("disabled", "disabled")).toBe(true);
   });
 });

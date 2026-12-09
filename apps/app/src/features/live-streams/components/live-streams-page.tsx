@@ -1,14 +1,17 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Plus, Radio } from "lucide-react";
+import { Plus, Radio, Search } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@vidcastx/ui/components/input-group";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
+import { SegmentedControl } from "@vidcastx/ui/sdk/segmented-control";
 
 import type { LiveStream, LiveStreamWithKey } from "#app/features/live-streams/api/live-stream-queries";
+import type { LiveFilter } from "#app/features/live-streams/utils/live-status";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { PageHeader } from "#app/components/page-header";
@@ -18,16 +21,20 @@ import { CreateLiveStreamDialog } from "#app/features/live-streams/components/cr
 import { LiveOffState } from "#app/features/live-streams/components/live-off-state";
 import { LiveStatusBadge } from "#app/features/live-streams/components/live-status-badge";
 import { StreamKeyDialog } from "#app/features/live-streams/components/stream-key-dialog";
+import { LIVE_FILTER_LABELS, LIVE_FILTERS, matchesLiveFilter } from "#app/features/live-streams/utils/live-status";
 import { useActiveOrg } from "#app/features/organizations";
 import { ApiError } from "#app/lib/api-error";
 import { formatDate } from "#app/lib/format";
 
 const MODE_LABELS = { standard: "Standard", passthrough: "Passthrough" } as const;
 
+const FILTER_OPTIONS = LIVE_FILTERS.map((value) => ({ value, label: LIVE_FILTER_LABELS[value] }));
+
 function StreamsTable({ streams }: { streams: LiveStream[] }) {
   return (
+    <div className="border">
     <Table>
-      <TableHeader>
+      <TableHeader className="bg-muted/40">
         <TableRow>
           <TableHead>Name</TableHead>
           <TableHead>Status</TableHead>
@@ -51,27 +58,75 @@ function StreamsTable({ streams }: { streams: LiveStream[] }) {
             <TableCell>
               <LiveStatusBadge status={stream.status} />
             </TableCell>
-            <TableCell>{MODE_LABELS[stream.mode]}</TableCell>
+            <TableCell>
+              <span className="flex items-center gap-1.5">
+                {MODE_LABELS[stream.mode]}
+                {stream.latency === "low" ? (
+                  <Badge variant="secondary" title="Low-Latency HLS">
+                    LL-HLS
+                  </Badge>
+                ) : null}
+                {stream.liveCaptions ? (
+                  <Badge variant="secondary" title="Live captions">
+                    CC
+                  </Badge>
+                ) : null}
+                {stream.webrtcPlayback ? (
+                  <Badge variant="secondary" title="WebRTC playback">
+                    WebRTC
+                  </Badge>
+                ) : null}
+              </span>
+            </TableCell>
             <TableCell>
               <Badge variant="outline">{stream.visibility}</Badge>
             </TableCell>
-            <TableCell>{formatDate(stream.createdAt)}</TableCell>
+            <TableCell className="text-muted-foreground">{formatDate(stream.createdAt)}</TableCell>
           </TableRow>
         ))}
       </TableBody>
     </Table>
+    </div>
   );
 }
 
+function FilteredStreams({ streams, filter, query }: { streams: LiveStream[]; filter: LiveFilter; query: string }) {
+  const needle = query.trim().toLowerCase();
+  const shown = streams.filter(
+    (stream) => matchesLiveFilter(stream.status, filter) && stream.name.toLowerCase().includes(needle),
+  );
+  if (shown.length === 0) {
+    return (
+      <EmptyState icon={Radio} title="No streams match" description="Change the status or the name you filter by." />
+    );
+  }
+  return <StreamsTable streams={shown} />;
+}
+
+interface LiveStreamsPageProps {
+  /** Open the create dialog right away (the app's "New live stream" action). */
+  startCreating?: boolean;
+  /** Called once the dialog opened for `startCreating`, so the caller can forget the request. */
+  onStartCreating?: () => void;
+}
+
 /** The organization's live streams, and the form to create one. */
-export function LiveStreamsPage() {
+export function LiveStreamsPage({ startCreating = false, onStartCreating }: LiveStreamsPageProps = {}) {
   const { id: orgId } = useActiveOrg();
   const navigate = useNavigate();
   const streams = useQuery(liveStreamsQueryOptions(orgId));
   const create = useCreateLiveStream();
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<LiveStreamWithKey | null>(null);
+  const [filter, setFilter] = useState<LiveFilter>("all");
+  const [query, setQuery] = useState("");
   const liveOff = streams.error instanceof ApiError && streams.error.status === 404;
+
+  useEffect(() => {
+    if (!startCreating) return;
+    setCreating(true);
+    onStartCreating?.();
+  }, [startCreating, onStartCreating]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -110,7 +165,28 @@ export function LiveStreamsPage() {
           description="Create a live stream to get a server URL and stream key for your encoder."
         />
       ) : null}
-      {streams.data && streams.data.liveStreams.length > 0 ? <StreamsTable streams={streams.data.liveStreams} /> : null}
+      {streams.data && streams.data.liveStreams.length > 0 ? (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <InputGroup className="h-8 w-full sm:w-64">
+              <InputGroupAddon>
+                <Search />
+              </InputGroupAddon>
+              <InputGroupInput
+                type="search"
+                aria-label="Filter by name"
+                placeholder="Filter by name"
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                }}
+              />
+            </InputGroup>
+            <SegmentedControl aria-label="Status" value={filter} onValueChange={setFilter} options={FILTER_OPTIONS} />
+          </div>
+          <FilteredStreams streams={streams.data.liveStreams} filter={filter} query={query} />
+        </>
+      ) : null}
 
       <CreateLiveStreamDialog
         open={creating}

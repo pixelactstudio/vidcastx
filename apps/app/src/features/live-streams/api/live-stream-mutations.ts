@@ -2,7 +2,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import type { LiveStream } from "#app/features/live-streams/api/live-stream-queries";
-import type { CreateLiveStreamBody } from "#app/features/live-streams/validator/live-stream-schema";
+import type {
+  CreateLiveStreamBody,
+  UpdateLiveStreamBody,
+} from "#app/features/live-streams/validator/live-stream-schema";
 import { liveStreamQueryOptions } from "#app/features/live-streams/api/live-stream-queries";
 import { useActiveOrg } from "#app/features/organizations";
 import { api } from "#app/lib/api";
@@ -38,6 +41,19 @@ export function useCreateLiveStream() {
       await queryClient.invalidateQueries({ queryKey: queryKeys.liveStreams(orgId) });
     },
     onError: reportFailure("Could not create the live stream"),
+  });
+}
+
+/** Changes a stream's settings; mode, latency, DVR, recording and captions apply from the next session. */
+export function useUpdateLiveStream(liveStreamId: string) {
+  const store = useStoreStream();
+  return useMutation({
+    mutationFn: async (body: UpdateLiveStreamBody) => unwrap(await liveStreams({ id: liveStreamId }).patch(body)),
+    onSuccess: async (stream) => {
+      toast.success("Settings saved");
+      await store(stream);
+    },
+    onError: reportFailure("Could not save the settings"),
   });
 }
 
