@@ -96,8 +96,22 @@
     {
       "idx": 13,
       "version": "7",
-      "when": 1796774793743,
-      "tag": "0013_live_worker",
+      "when": 1796763705985,
+      "tag": "0013_add_video_source_content_type",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796763707182,
+      "tag": "0014_add_direct_uploads",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796776212146,
+      "tag": "0015_live_streams",
       "breakpoints": true
     }
   ]

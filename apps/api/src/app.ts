@@ -1,11 +1,15 @@
 import { cors } from "@elysiajs/cors";
 import { Elysia } from "elysia";
 
+import { unstorableTextState } from "@vidcastx/database/utils/errors";
+
 import { auth } from "./auth/server";
 import { env } from "./env";
 import { authProvidersController } from "./modules/config";
 import { healthController } from "./modules/health";
+import { mcpController } from "./modules/mcp";
 import { answerViewsPreflight } from "./modules/v1/playback";
+import { answerDirectUploadPreflight } from "./modules/v1/uploads";
 import { apiRouter } from "./router";
 
 /**
@@ -15,6 +19,8 @@ import { apiRouter } from "./router";
 export const app = new Elysia({ name: "api-app" })
   // Before CORS: public view reporting answers its preflight for every origin.
   .onRequest(answerViewsPreflight)
+  // Likewise, a direct upload answers its preflight for its own `corsOrigin` only.
+  .onRequest(answerDirectUploadPreflight)
   .use(
     cors({
       origin: env.TRUSTED_ORIGINS,
@@ -43,11 +49,19 @@ export const app = new Elysia({ name: "api-app" })
       return status(404, { error: "Endpoint not found" });
     }
 
+    // Text the database cannot store (a NUL byte in any string field): the client's input is at fault, not the server
+    const unstorable = unstorableTextState(error);
+    if (unstorable) {
+      console.warn(`[API] Rejected text the database cannot store (SQLSTATE ${unstorable})`);
+      return status(400, { error: "Request contains characters that cannot be stored, such as a null byte" });
+    }
+
     // Anything else is unexpected — log it and return a generic 500
     console.error("[API Error]", code, error);
     return status(500, { error: "Internal server error" });
   })
   .use(healthController)
   .use(authProvidersController)
+  .use(mcpController)
   .use(apiRouter)
   .mount(auth.handler);

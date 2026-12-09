@@ -1,6 +1,6 @@
 ---
 title: Webhooks
-description: Get a signed HTTP request when a video is created, updated, starts processing, is ready, fails, is trashed or deleted, or finishes its AI processing.
+description: Get a signed HTTP request when a video is created, updated, starts processing, is ready, fails, is trashed or deleted, or finishes its AI processing, and when a direct upload is created, completed, cancelled or times out, and when a live stream is created, changes status or ends a session.
 ---
 
 Webhooks let your backend react to what happens to your videos without polling. You register an HTTPS endpoint; VidcastX sends it a signed `POST` for each event, retries failures, and keeps a log of every delivery.
@@ -19,6 +19,10 @@ Webhook endpoints belong to an organization. Manage them in the dashboard under 
 | `video.trashed`    | The video was moved to the [trash](/docs/concepts/folders-and-trash).                                               |
 | `video.deleted`    | The video was permanently deleted, by you or when the trash was purged.                                             |
 | `video.ai.ready`   | Every [AI stage](/docs/configuration/ai) of a run completed: transcript, captions, chapters, summary, search index. |
+| `upload.created`   | A [direct upload](/docs/direct-uploads) was created. Its draft video exists.                                        |
+| `upload.completed` | The browser completed a direct upload. Its video is queued.                                                         |
+| `upload.cancelled` | A direct upload was cancelled with `POST /api/v1/uploads/{id}/cancel`. Its draft was deleted.                       |
+| `upload.timed_out` | A direct upload expired before it was completed. Its draft was deleted.                                             |
 | `webhook.test`     | You asked for a test with `POST /api/v1/webhooks/{id}/test`. Always delivered, whatever the endpoint's filter.      |
 
 [Live streams](/docs/concepts/live-streams) send their own events, when live streaming is turned on:
@@ -76,7 +80,7 @@ Every delivery is a JSON envelope:
 ```
 
 - `id` is unique per event and the same for every endpoint the event fans out to. Use it to ignore events you already handled.
-- `data` is the same video object `GET /api/v1/videos/{id}` returns. For `live_stream.*` events it is the live stream object `GET /api/v1/live-streams/{id}` returns. For `webhook.test` it is `{ "message": "…" }`.
+- `data` is the same video object `GET /api/v1/videos/{id}` returns. For `upload.*` events it is the upload `GET /api/v1/uploads/{id}` returns (never its URL), for `live_stream.*` events the live stream `GET /api/v1/live-streams/{id}` returns, and for `webhook.test` it is `{ "message": "…" }`.
 - `externalId` and `passthrough` are the values you set on the video (see [Your own IDs and data](/docs/concepts/videos#your-own-ids-and-data)), so you can match the event to a record in your app without a lookup.
 - `thumbnailUrl` and `previewUrl` are presigned and expire, so fetch a fresh video if you need them later.
 - For a `signed` video, `playbackUrl` is not playable on its own: you still need a [playback token](/docs/concepts/signed-playback).

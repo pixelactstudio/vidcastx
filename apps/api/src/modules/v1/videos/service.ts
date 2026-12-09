@@ -26,6 +26,18 @@ export interface ListVideosOptions {
   createdBefore?: Date;
 }
 
+/** The settings a new draft video can be created with. */
+export interface DraftSettings {
+  title?: string;
+  description?: string;
+  folderId?: string | null;
+  visibility?: "private" | "public";
+  externalId?: string | null;
+  passthrough?: string | null;
+}
+
+/** Title of a draft created without a title or a file name. */
+const UNTITLED_VIDEO = "Untitled video";
 /** Storage keys a transcode job reports when the video is ready. */
 interface ProcessingAssetKeys {
   thumbnailKey?: string;
@@ -118,45 +130,48 @@ export const VideoService = {
    * video container, the URL is not http(s), or the folder is not in the
    * caller's organization.
    */
-  async createDraft(
-    userId: string | null,
-    orgId: string,
-    data: DraftSource & {
-      title?: string;
-      description?: string;
-      folderId?: string | null;
-      visibility?: "private" | "public";
-      externalId?: string | null;
-      passthrough?: string | null;
-    },
-  ) {
+  async createDraft(userId: string | null, orgId: string, data: DraftSettings & DraftSource) {
     const source = resolveSource(data);
     if (!source.ok) return { ok: false as const, error: source.error };
     if (data.folderId && !(await folderBelongsToOrg(data.folderId, orgId))) {
       return { ok: false as const, error: "Folder not found" };
     }
 
-    const videoId = generateId("vid");
-    const [video] = await db
-      .insert(videos)
-      .values({
-        id: videoId,
-        orgId,
-        uploaderId: userId,
-        title: data.title ?? source.defaultTitle,
-        description: data.description ?? null,
-        visibility: data.visibility ?? "private",
-        status: "draft",
-        masterAccessUrl: `raw/${orgId}/${videoId}.${source.extension}`,
-        folderId: data.folderId ?? null,
-        externalId: data.externalId ?? null,
-        passthrough: data.passthrough ?? null,
-      })
-      .returning();
-    if (!video) throw new Error(`Insert of video ${videoId} returned no row`);
+    const values = VideoService.draftValues(
+      userId,
+      orgId,
+      { ...data, title: data.title ?? source.defaultTitle },
+      source.extension,
+    );
+    const [video] = await db.insert(videos).values(values).returning();
+    if (!video) throw new Error(`Insert of video ${values.id} returned no row`);
 
     return { ok: true as const, video: await presentVideo(video) };
   },
+
+  /**
+   * The row of a new draft. Its raw key ends in `extension` when the file
+   * name is known (direct uploads create the draft before it is).
+   */
+  draftValues(userId: string | null, orgId: string, data: DraftSettings, extension: string | null) {
+    const id = generateId("vid");
+    return {
+      id,
+      orgId,
+      uploaderId: userId,
+      title: data.title ?? UNTITLED_VIDEO,
+      description: data.description ?? null,
+      visibility: data.visibility ?? "private",
+      status: "draft",
+      masterAccessUrl: extension ? `raw/${orgId}/${id}.${extension}` : `raw/${orgId}/${id}`,
+      folderId: data.folderId ?? null,
+      externalId: data.externalId ?? null,
+      passthrough: data.passthrough ?? null,
+    } satisfies typeof videos.$inferInsert;
+  },
+
+  /** Whether `folderId` is a folder of `orgId`. */
+  folderBelongsToOrg,
 
   /**
    * List an organization's videos, newest first (the trash: most recently
@@ -313,20 +328,35 @@ export const VideoService = {
   },
 
   /**
-   * Start the Multipart Upload on S3
+   * Start the Multipart Upload on S3. The content type is kept on the video:
+   * every part URL is signed for it, so storage refuses any other.
    */
   async initMultipart(video: Video, contentType: string) {
     if (!video.masterAccessUrl) throw new Error("Video has no access URL");
     const uploadId = await objectStorage().initMultipartUpload(video.masterAccessUrl, contentType);
+    await db.update(videos).set({ sourceContentType: contentType }).where(eq(videos.id, video.id));
 
     return { uploadId, key: video.masterAccessUrl };
   },
 
   /**
-   * Generate a Presigned URL for a specific chunk (Part)
+   * Presign the upload of one part (a chunk) of a draft's multipart upload.
+   * The client must send the returned headers with the PUT.
    */
-  async signPart(key: string, uploadId: string, partNumber: number) {
-    return await objectStorage().signMultipartPart(key, uploadId, partNumber);
+  async signPart(video: Video, uploadId: string, partNumber: number) {
+    const refusal = VideoService.requireDraft(video);
+    if (refusal) return refusal;
+    if (!video.masterAccessUrl) throw new Error(`Video ${video.id} has no raw storage key`);
+    if (!video.sourceContentType) {
+      return { ok: false as const, code: 409 as const, error: "Start the upload before signing parts" };
+    }
+    const url = await objectStorage().signMultipartPart(
+      video.masterAccessUrl,
+      uploadId,
+      partNumber,
+      video.sourceContentType,
+    );
+    return { ok: true as const, url, headers: { "Content-Type": video.sourceContentType } };
   },
 
   /**
