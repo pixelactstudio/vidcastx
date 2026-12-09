@@ -155,6 +155,13 @@
       "when": 1796823384414,
       "tag": "0021_live_webrtc",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796827081001,
+      "tag": "0022_live_captions",
+      "breakpoints": true
     }
   ]
 }
