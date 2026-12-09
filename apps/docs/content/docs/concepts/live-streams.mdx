@@ -90,6 +90,31 @@ Every time a stream goes live from `idle`, a **session** starts. A drop and a re
 
 A stream has at most one open session at a time.
 
+## Health
+
+While a stream is live, `GET /api/v1/live-streams/{id}/health` returns what the encoder sends, measured by the live worker from a few seconds of its video:
+
+```json
+{
+  "status": "active",
+  "health": {
+    "measuredAt": "2026-12-09T10:00:06.000Z",
+    "sampleSeconds": 6,
+    "width": 1920,
+    "height": 1080,
+    "frameRate": 30,
+    "videoBitrateKbps": 5980,
+    "keyframeIntervalSeconds": 2
+  }
+}
+```
+
+`health` is `null` while the stream is not live and for the first seconds of a session. A sample is taken about every 10 seconds while someone asks. `keyframeIntervalSeconds` is `null` when the sample held fewer than two keyframes; it should be 2 (see [Going live](/docs/concepts/going-live#obs)).
+
+## In the dashboard
+
+**Live streams** in the web app lists the organization's streams and creates new ones (name, folder for recordings, visibility, mode, reconnect window and recording). The stream key is shown once, right after the stream is created or its key is reset, with the server address, the full RTMP and SRT URLs and the OBS settings to copy. A stream's page shows its status and health, a preview in the [player](/docs/player), its sessions with links to their recordings, and, for owners and admins, **End now**, **Disable** or **Enable**, **Reset key** and **Delete**.
+
 ## Playback
 
 A stream has its own `playbackId` and `playbackUrl`, shaped like a video's (`/api/v1/playback/{playbackId}/master.m3u8`), so any HLS player plays it with nothing new. The `playbackPolicy` follows `visibility` exactly as for videos: a `private` stream needs a [playback token](/docs/concepts/signed-playback), minted with `POST /api/v1/live-streams/{id}/playback-token` and passed as `?token=` on every playback URL.

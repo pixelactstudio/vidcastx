@@ -9712,6 +9712,173 @@
         "operationId": "deleteApiV1Live-streamsById"
       }
     },
+    "/api/v1/live-streams/{id}/health": {
+      "get": {
+        "tags": [
+          "Live Streams"
+        ],
+        "summary": "Get a live stream's health",
+        "description": "What the encoder sends while the stream is live: resolution, frame rate, video bitrate and keyframe interval, measured from a few seconds of its video every 10 seconds or so while someone asks. `health` is null when the stream is not live and for the first seconds of a session.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^ls_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "health"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "idle",
+                        "connected",
+                        "active",
+                        "disconnected",
+                        "disabled"
+                      ]
+                    },
+                    "health": {
+                      "description": "What the encoder sends, measured from a few seconds of its video.",
+                      "nullable": true,
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "required": [
+                        "measuredAt",
+                        "sampleSeconds",
+                        "width",
+                        "height",
+                        "frameRate",
+                        "videoBitrateKbps",
+                        "keyframeIntervalSeconds"
+                      ],
+                      "properties": {
+                        "measuredAt": {
+                          "format": "date-time",
+                          "description": "When the sample was taken.",
+                          "type": "string"
+                        },
+                        "sampleSeconds": {
+                          "description": "Seconds of the stream the sample read.",
+                          "type": "number"
+                        },
+                        "width": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "height": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "frameRate": {
+                          "nullable": true,
+                          "description": "Frames per second.",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "videoBitrateKbps": {
+                          "nullable": true,
+                          "description": "The video's bitrate in kbit/s.",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "keyframeIntervalSeconds": {
+                          "nullable": true,
+                          "description": "Average seconds between keyframes; null with fewer than two in the sample.",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1Live-streamsByIdHealth"
+      }
+    },
     "/api/v1/live-streams/{id}/playback-token": {
       "post": {
         "tags": [
