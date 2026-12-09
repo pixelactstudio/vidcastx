@@ -222,7 +222,9 @@ const unicornRules = {
   "unicorn/no-useless-spread": "error",
   "unicorn/no-useless-switch-case": "error",
   "unicorn/no-zero-fractions": "error",
-  "unicorn/number-literal-case": "error",
+  // Off: Oxfmt lowercases number literals (`0xB0` -> `0xb0`), as Prettier does, so this rule would reject its output.
+  // eslint-config-prettier turns it off for the same reason.
+  "unicorn/number-literal-case": "off",
   "unicorn/numeric-separators-style": "error",
   "unicorn/prefer-add-event-listener": "error",
   "unicorn/prefer-array-find": "error",
