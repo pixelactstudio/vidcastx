@@ -3,10 +3,11 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 
 import { CaptionsCard } from "#app/features/videos/components/captions-card";
-import { installFakeApi, reply } from "#app/test/fake-api";
+import { failure, installFakeApi, reply } from "#app/test/fake-api";
 import { renderInApp, TEST_ORG } from "#app/test/render";
 
 const CAPTIONS = "/api/v1/videos/vid_1/captions";
+const TRANSLATE = `${CAPTIONS}/translate`;
 
 function track(language: string, label: string, source: "generated" | "translated" | "uploaded") {
   return {
@@ -88,8 +89,51 @@ describe("Captions card", () => {
     installFakeApi().on("GET", CAPTIONS, reply({ captions: [track("en", "English", "generated")] }));
     await renderInApp(<CaptionsCard orgId={TEST_ORG.id} videoId="vid_1" canManage={false} />, { role: "member" });
 
-    expect(await screen.findByText("Only owners and admins can upload or delete captions.")).toBeVisible();
+    expect(await screen.findByText("Only owners and admins can upload, translate or delete captions.")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Delete English captions" })).toBeNull();
     expect(screen.queryByLabelText("WebVTT file")).toBeNull();
+    expect(screen.queryByLabelText("Translate into")).toBeNull();
+  });
+
+  test("asks for translations into the languages typed, one request for all of them", async () => {
+    const api = installFakeApi()
+      .on("GET", CAPTIONS, reply({ captions: [track("en", "English", "generated")] }))
+      .on("POST", TRANSLATE, reply({ status: "queued", languages: ["es", "fr"] }));
+    const { user } = await renderInApp(<CaptionsCard orgId={TEST_ORG.id} videoId="vid_1" canManage />);
+
+    await user.type(await screen.findByLabelText("Translate into"), "es, fr es");
+    await user.click(screen.getByRole("button", { name: "Translate captions" }));
+
+    await waitFor(() => {
+      expect(api.requestsTo("POST", TRANSLATE)).toHaveLength(1);
+    });
+    expect(api.requestsTo("POST", TRANSLATE)[0]?.body).toEqual({ languages: ["es", "fr"] });
+  });
+
+  test("checks the language codes and shows why the API refused", async () => {
+    const api = installFakeApi()
+      .on("GET", CAPTIONS, reply({ captions: [track("en", "English", "uploaded")] }))
+      .on("POST", TRANSLATE, failure(409, "AI translation is not configured on this server"));
+    const { user } = await renderInApp(<CaptionsCard orgId={TEST_ORG.id} videoId="vid_1" canManage />);
+
+    await user.type(await screen.findByLabelText("Translate into"), "Spanish");
+    await user.click(screen.getByRole("button", { name: "Translate captions" }));
+    expect(await screen.findByText("Use language codes such as es or pt-BR, separated by commas")).toBeVisible();
+    expect(api.requestsTo("POST", TRANSLATE)).toHaveLength(0);
+
+    await user.clear(screen.getByLabelText("Translate into"));
+    await user.type(screen.getByLabelText("Translate into"), "es");
+    await user.click(screen.getByRole("button", { name: "Translate captions" }));
+    // The form shows it next to the field (the toast may show it too).
+    expect(await screen.findAllByText("AI translation is not configured on this server")).not.toHaveLength(0);
+  });
+
+  test("offers translation only once there is a track to translate", async () => {
+    installFakeApi().on("GET", CAPTIONS, reply({ captions: [] }));
+    await renderInApp(<CaptionsCard orgId={TEST_ORG.id} videoId="vid_1" canManage translating />);
+
+    expect(await screen.findByText("No caption tracks yet.")).toBeVisible();
+    expect(screen.getByText("Translating…")).toBeVisible();
+    expect(screen.queryByLabelText("Translate into")).toBeNull();
   });
 });
