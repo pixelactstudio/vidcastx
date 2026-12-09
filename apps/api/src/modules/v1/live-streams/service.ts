@@ -1,5 +1,6 @@
 import type { ListCursor } from "@server/modules/v1/videos/list-cursor";
 import type { LiveStreamMode, LiveStreamStatus } from "@vidcastx/database/schema/live-stream-schema";
+import { aiCapabilities, aiConfig } from "@server/ai/config";
 import { closeOpenSession } from "@server/live/lifecycle";
 import { presentLiveSession, presentLiveStream, presentLiveStreamWithKey } from "@server/live/presenter";
 import { liveSettings } from "@server/live/settings";
@@ -23,6 +24,8 @@ export interface LiveStreamSettings {
   mode: LiveStreamMode;
   reconnectWindowSeconds: number;
   recordingEnabled: boolean;
+  liveCaptions: boolean;
+  liveCaptionsLanguage: string;
   externalId: string | null;
   passthrough: string | null;
 }
@@ -36,6 +39,14 @@ export interface ListLiveStreamsOptions {
   externalId?: string;
   createdAfter?: Date;
   createdBefore?: Date;
+}
+
+const LIVE_CAPTIONS_UNAVAILABLE =
+  "Live captions need a speech-to-text provider: set AI_STT_BASE_URL or AI_STT_API_KEY on the API and the live worker";
+
+/** Live captions bill per minute of stream: they can only be turned on with speech-to-text configured. */
+function liveCaptionsAvailable(): boolean {
+  return aiCapabilities(aiConfig()).transcription;
 }
 
 async function folderBelongsToOrg(folderId: string, orgId: string): Promise<boolean> {
@@ -60,6 +71,9 @@ export const LiveStreamService = {
    * concurrent creates cannot both squeeze under `LIVE_MAX_STREAMS_PER_ORG`.
    */
   async create(orgId: string, createdBy: string | null, data: Partial<LiveStreamSettings> & { name: string }) {
+    if (data.liveCaptions && !liveCaptionsAvailable()) {
+      return { ok: false as const, code: 400 as const, error: LIVE_CAPTIONS_UNAVAILABLE };
+    }
     if (data.folderId && !(await folderBelongsToOrg(data.folderId, orgId))) {
       return { ok: false as const, code: 400 as const, error: "Folder not found" };
     }
@@ -86,6 +100,8 @@ export const LiveStreamService = {
           mode: data.mode ?? "standard",
           reconnectWindowSeconds: data.reconnectWindowSeconds ?? 60,
           recordingEnabled: data.recordingEnabled ?? true,
+          liveCaptions: data.liveCaptions ?? false,
+          liveCaptionsLanguage: data.liveCaptionsLanguage ?? "en",
           externalId: data.externalId ?? null,
           passthrough: data.passthrough ?? null,
           streamKeyHash: hash,
@@ -151,8 +167,9 @@ export const LiveStreamService = {
     };
   },
 
-  /** Change a stream's settings. Mode and recording changes apply from the next session. */
+  /** Change a stream's settings. Mode, recording and live caption changes apply from the next session. */
   async update(stream: LiveStream, patch: Partial<LiveStreamSettings>) {
+    if (patch.liveCaptions && !liveCaptionsAvailable()) return { ok: false as const, error: LIVE_CAPTIONS_UNAVAILABLE };
     if (patch.folderId && !(await folderBelongsToOrg(patch.folderId, stream.orgId))) {
       return { ok: false as const, error: "Folder not found" };
     }

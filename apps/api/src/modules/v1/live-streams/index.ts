@@ -98,7 +98,7 @@ const liveStreamItemController = new Elysia({
     {
       detail: operation("Live Streams", "Update a live stream", {
         description:
-          "Change the name, folder, visibility, mode, reconnect window, recording, `externalId` or `passthrough`. Mode and recording changes apply from the next session. Sends `live_stream.updated`.",
+          "Change the name, folder, visibility, mode, reconnect window, recording, live captions, `externalId` or `passthrough`. Mode, recording and live caption changes apply from the next session. Turning live captions on is refused (400) without a speech-to-text provider. Sends `live_stream.updated`.",
       }),
       body: UpdateLiveStreamBody,
       response: { 200: LiveStreamResponse, 400: ErrorResponse, 404: ErrorResponse },
@@ -281,7 +281,7 @@ export const liveStreamController = new Elysia({
     {
       detail: operation("Live Streams", "Create a live stream", {
         description:
-          "Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 409 when the organization already has `LIVE_MAX_STREAMS_PER_ORG` streams.",
+          "Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 400 when `liveCaptions` is on and no speech-to-text provider is configured; 409 when the organization already has `LIVE_MAX_STREAMS_PER_ORG` streams.",
       }),
       body: CreateLiveStreamBody,
       response: { 200: LiveStreamWithKeyResponse, 400: ErrorResponse, 409: ErrorResponse },

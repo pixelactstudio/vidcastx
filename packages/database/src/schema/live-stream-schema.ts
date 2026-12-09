@@ -81,6 +81,10 @@ export const liveStreams = pgTable(
     reconnectWindowSeconds: integer("reconnect_window_seconds").notNull().default(60),
     /** Whether each session's recording becomes a video. */
     recordingEnabled: boolean("recording_enabled").notNull().default(true),
+    /** Live captions: speech-to-text a few seconds behind live, as a subtitles track. Costs per minute, so off by default. */
+    liveCaptions: boolean("live_captions").notNull().default(false),
+    /** ISO 639-1 code of the spoken language live captions transcribe. */
+    liveCaptionsLanguage: text("live_captions_language").notNull().default("en"),
     /** The caller's own ID (≤128 chars, validated by the API); not unique. */
     externalId: text("external_id"),
     /** Opaque caller data (≤1,000 chars, validated by the API), stored and returned untouched. */

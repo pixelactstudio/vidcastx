@@ -27,6 +27,8 @@ export function presentLiveStream(stream: LiveStream) {
     ingest: ingestEndpoints(liveSettings.ingest),
     reconnectWindowSeconds: stream.reconnectWindowSeconds,
     recordingEnabled: stream.recordingEnabled,
+    liveCaptions: stream.liveCaptions,
+    liveCaptionsLanguage: stream.liveCaptionsLanguage,
     externalId: stream.externalId,
     passthrough: stream.passthrough,
     createdAt: stream.createdAt,

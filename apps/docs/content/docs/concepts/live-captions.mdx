@@ -1,0 +1,94 @@
+---
+title: Live captions
+description: Speech-to-text a few seconds behind live, as a subtitles track in the stream. Opt-in per stream, billed per minute.
+---
+
+A live stream can carry **live captions**: the live worker sends the stream's audio to your speech-to-text provider in short chunks and publishes the text as a WebVTT subtitles track in the stream's HLS output. Players that read HLS subtitles (the VidcastX player, hls.js, Safari) show them in their captions menu as **Live captions**.
+
+Live captions are **off by default**, because the provider bills for every minute the stream is live.
+
+## Turning them on
+
+Live captions use the same speech-to-text provider as the [AI pipeline](/docs/configuration/ai) (`AI_STT_BASE_URL`, `AI_STT_API_KEY`, `AI_STT_MODEL`). The API and the live worker both read these variables; in `docker-compose.prod.yml` both get them from `prod.env`.
+
+Turn them on per stream, on create or later:
+
+```bash
+curl -X PATCH "$VIDCASTX_URL/api/v1/live-streams/ls_abc123" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "liveCaptions": true, "liveCaptionsLanguage": "en" }'
+```
+
+| Field                  | Default | Notes                                                                                     |
+| ---------------------- | ------- | ----------------------------------------------------------------------------------------- |
+| `liveCaptions`         | `false` | Refused with `400` when no speech-to-text provider is configured.                         |
+| `liveCaptionsLanguage` | `en`    | ISO 639-1 code of the spoken language. The provider transcribes in it; players show it.   |
+
+Like the mode and recording settings, the change applies from the **next session**. A session that is already live keeps going without captions.
+
+If speech-to-text is removed from the configuration later, new sessions start without captions; the setting stays on and works again once a provider is back.
+
+## What viewers get
+
+The master playlist gains a subtitles rendition, offered as soon as the session's first segments exist:
+
+```text
+#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="Live captions",LANGUAGE="en",DEFAULT=NO,AUTOSELECT=YES,URI=".../subtitles/en.m3u8"
+```
+
+`/api/v1/playback/{playbackId}/subtitles/en.m3u8` is a live media playlist of WebVTT segments, one per 6 seconds of stream. It follows the same rules as the video:
+
+- Cached for a second (`public, max-age=1`, or `private, no-store` for a signed stream).
+- Every WebVTT segment goes through the segment route (or the CDN with `PLAYBACK_DELIVERY=cdn`), with the token of a signed stream, and is cached forever: its name carries the session.
+- `404` while the stream is not live, `503` with `Retry-After` while its worker is briefly away.
+
+The playback metadata's `captions` list stays empty for a live stream: the track is in the HLS stream itself.
+
+Each WebVTT segment carries `X-TIMESTAMP-MAP`, tying its cues to the video's own timestamps, and each playlist entry carries the `EXT-X-PROGRAM-DATE-TIME` of the video it covers, so cues line up with the picture in every HLS player.
+
+## Delay
+
+The worker captions **6 seconds of audio at a time** (3 video segments of 2 s). A chunk is sent once its last segment is written, so a word spoken at the start of a chunk waits for the rest of it. After that:
+
+| Step                                    | Time                                                                                    |
+| --------------------------------------- | --------------------------------------------------------------------------------------- |
+| Waiting for the rest of the chunk       | 0–6 s, depending on where in the chunk the word falls                                   |
+| Noticing the segment and cutting audio  | under 1 s (the worker polls every 0.5 s; cutting 6 s of audio takes a fraction of that) |
+| Speech-to-text, hosted                  | about 0.5–2 s for 6 s of audio (providers do not publish a figure; measure yours)       |
+| Speech-to-text, local, faster-whisper   | about 0.5 s on a GPU, about 1 s on a CPU with the `small` model                         |
+| The API's playlist cache                | up to 1 s                                                                               |
+
+So captions are published **about 1.5 to 4 seconds after the end of each 6 second chunk**. HLS players play about 3 segments (6 s) behind the newest one, so most of that delay is hidden: a viewer at the default latency sees the captions of a chunk appear within a second or two of the chunk starting, sometimes slightly after the first words. Viewers further behind the live edge, and the recording, see them on time.
+
+The worker logs the delay of every chunk (`captions for segments 12–14: 1830 ms after the audio (cut 95 ms, speech-to-text 1520 ms)`), measured from the moment the chunk's last audio was written.
+
+A provider slower than real time falls behind; the worker then skips the chunks that already left the 12 second video window, so captions stay near live rather than drifting further back.
+
+## Cost
+
+Speech-to-text is billed by your provider per minute of audio, and live captions send the whole stream: **one minute of stream is one minute of audio**, whether one viewer watches or a thousand. Prices as published by the providers (December 2026; check their pricing pages):
+
+| Provider and model                   | Price                       | Per hour of stream | Notes                                                                       |
+| ------------------------------------ | --------------------------- | ------------------ | --------------------------------------------------------------------------- |
+| OpenAI `whisper-1` (the default)     | $0.006 / minute             | $0.36              | Segment timings, so several cues per chunk.                                 |
+| OpenAI `gpt-4o-transcribe`           | $0.006 / minute             | $0.36              | Answers text only: one cue per 6 s chunk.                                   |
+| OpenAI `gpt-4o-mini-transcribe`      | $0.003 / minute             | $0.18              | Answers text only: one cue per 6 s chunk.                                   |
+| Groq `whisper-large-v3-turbo`        | $0.04 / hour                | $0.067             | Groq bills at least 10 s per request, so each 6 s chunk costs 10 s.         |
+| Groq `whisper-large-v3`              | $0.111 / hour               | $0.185             | The same 10 s minimum.                                                      |
+| Local, e.g. Speaches (faster-whisper) | nothing per minute         | hardware only      | See below.                                                                  |
+
+VidcastX does not add a charge or compute a price; your provider's dashboard shows the spend.
+
+### Local models
+
+Any OpenAI-compatible `/audio/transcriptions` server works, such as [Speaches](https://speaches.ai) (faster-whisper); see [Fully offline](/docs/configuration/ai#fully-offline). The faster-whisper benchmarks transcribe 13 minutes of audio in:
+
+- 1 min 42 s with the `small` model, int8, on 8 threads of an Intel Core i7-12700K: about 7.6× real time, so roughly 0.8 s per 6 s chunk.
+- 1 min 3 s with `large-v2`, fp16, on an NVIDIA RTX 3070 Ti: about 12× real time, so roughly 0.5 s per chunk.
+
+Those are batch figures; short requests add some overhead per call. One CPU like that keeps up with a few captioned streams at once; give the speech server its own machine or a GPU for more. whisper.cpp's own server speaks a different API (`/inference`), so put an OpenAI-compatible server in front of it or use Speaches.
+
+## The recording
+
+Live captions are only for watching live: their files live on the worker's disk with the session's segments and are deleted with them. When the session ends and its recording becomes a video, that video goes through the normal [AI pipeline](/docs/configuration/ai) and gets its own full-quality captions from the whole recording, with better context than 6 second chunks. Live captions never replace them.

@@ -20,6 +20,8 @@ export const LiveStreamResponse = t.Composite([
     "playbackPolicy",
     "reconnectWindowSeconds",
     "recordingEnabled",
+    "liveCaptions",
+    "liveCaptionsLanguage",
     "externalId",
     "passthrough",
     "createdAt",
@@ -78,6 +80,14 @@ const ReconnectWindowSeconds = t.Integer({
   maximum: 1800,
   description: "Seconds an encoder may be gone before the session ends. Default 60.",
 });
+const LiveCaptions = t.Boolean({
+  description:
+    "Live captions: speech-to-text a few seconds behind live, as a WebVTT subtitles track. Billed by the speech-to-text provider per minute of stream, so off by default; refused (400) when no provider is configured. Applies from the next session.",
+});
+const LiveCaptionsLanguage = t.String({
+  pattern: "^[a-z]{2}$",
+  description: "ISO 639-1 code of the spoken language live captions transcribe. Default `en`.",
+});
 const ExternalId = t.String({
   minLength: 1,
   maxLength: 128,
@@ -95,6 +105,8 @@ export const CreateLiveStreamBody = t.Object({
   mode: t.Optional(Mode),
   reconnectWindowSeconds: t.Optional(ReconnectWindowSeconds),
   recordingEnabled: t.Optional(t.Boolean()),
+  liveCaptions: t.Optional(LiveCaptions),
+  liveCaptionsLanguage: t.Optional(LiveCaptionsLanguage),
   externalId: t.Optional(t.Nullable(ExternalId)),
   passthrough: t.Optional(t.Nullable(Passthrough)),
 });

@@ -105,7 +105,7 @@ The metadata route, `GET /api/v1/playback/{playbackId}`, answers for a live stre
 
 A recording is a video with its own playback ID, so a token for a signed stream does not play it. When the recording is `signed` and the metadata request carried a valid token for the stream, the API mints `recordingToken` for the recording, expiring no later than the stream's token; the player passes it as `?token=` when it switches to the recording. Without a valid stream token (a public stream, or no token) it is `null`, and a public recording needs none.
 
-`playbackUrl` is set while the stream is `active`, and stays set while it is `disconnected` (the encoder may come back within the reconnect window). It is `null` otherwise. `duration` is `null`, and `chapters` and `captions` are empty. A player treats `idle` with a `lastSessionEndedAt` as "the broadcast has ended" and polls the metadata to notice the next one.
+`playbackUrl` is set while the stream is `active`, and stays set while it is `disconnected` (the encoder may come back within the reconnect window). It is `null` otherwise. `duration` is `null`, and `chapters` and `captions` are empty ([live captions](/docs/concepts/live-captions), when on, come as a subtitles track in the HLS stream). A player treats `idle` with a `lastSessionEndedAt` as "the broadcast has ended" and polls the metadata to notice the next one.
 
 While a stream has nothing to play, its playlists answer `404` with the reason: `The live stream is not live` (never went live), `The live stream is starting` (`connected`), `The live stream has ended` or `The live stream is disabled`. If the live worker is briefly away, for example while FFmpeg restarts, they answer `503` with `Retry-After: 1`.
 

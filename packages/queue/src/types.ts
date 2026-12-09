@@ -54,6 +54,8 @@ export interface LiveJobData {
   sessionId: string;
   orgId: string;
   mode: "standard" | "passthrough";
+  /** Live captions (L12): the spoken language to transcribe, when the stream has them on. Absent: off. */
+  captions?: { language: string };
 }
 
 /**

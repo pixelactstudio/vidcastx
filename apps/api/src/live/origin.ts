@@ -13,6 +13,9 @@ import { redis } from "@vidcastx/redis";
 /** The worker's master playlist of every live output, standard or passthrough. */
 export const LIVE_MASTER_PLAYLIST = "index.m3u8";
 
+/** The live captions' subtitles media playlist a captioned session's worker writes (L12). */
+export const LIVE_CAPTIONS_PLAYLIST = "captions.m3u8";
+
 /** How long the API waits for a worker. A live player retries a playlist within seconds anyway. */
 export const LIVE_ORIGIN_TIMEOUT_MS = 5000;
 

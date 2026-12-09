@@ -366,6 +366,10 @@ services:
       # Registered in Redis as the owner of the streams it runs; the API proxies playback to it.
       LIVE_INTERNAL_URL: http://live-worker:4200
       SHUTDOWN_GRACE_SECONDS: ${LIVE_SHUTDOWN_GRACE_SECONDS:-10}
+      # Live captions (opt-in per stream) use the same speech-to-text provider as the API's AI.
+      AI_STT_BASE_URL: ${AI_STT_BASE_URL:-}
+      AI_STT_API_KEY: ${AI_STT_API_KEY:-}
+      AI_STT_MODEL: ${AI_STT_MODEL:-}
     depends_on:
       redis:
         condition: service_healthy

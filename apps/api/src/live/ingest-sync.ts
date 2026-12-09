@@ -1,10 +1,12 @@
 import type { LiveStreamStatus } from "@vidcastx/database/schema/live-stream-schema";
+import type { LiveJobData } from "@vidcastx/queue/types";
 
 import { and, eq, inArray, isNull, or } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream-schema";
 
 import type { IngestPath, MediaMtxClient } from "./mediamtx";
+import { aiCapabilities, aiConfig } from "../ai/config";
 import { tryCatch } from "../utils/try-catch";
 import { liveStreamIdFromPath, livePath } from "./ingest";
 import { moveLiveStream } from "./lifecycle";
@@ -35,6 +37,8 @@ const STREAM_COLUMNS = {
   status: liveStreams.status,
   mode: liveStreams.mode,
   reconnectWindowSeconds: liveStreams.reconnectWindowSeconds,
+  liveCaptions: liveStreams.liveCaptions,
+  liveCaptionsLanguage: liveStreams.liveCaptionsLanguage,
   updatedAt: liveStreams.updatedAt,
 };
 
@@ -44,6 +48,8 @@ interface SyncedStream {
   status: LiveStreamStatus;
   mode: "standard" | "passthrough";
   reconnectWindowSeconds: number;
+  liveCaptions: boolean;
+  liveCaptionsLanguage: string;
   updatedAt: Date;
 }
 
@@ -58,8 +64,19 @@ async function openSessionId(liveStreamId: string): Promise<string | null> {
   return session?.id ?? null;
 }
 
+/**
+ * The live worker's job for a session. Live captions ride along when the
+ * stream has them on and speech-to-text is still configured (it may have been
+ * removed since they were turned on).
+ */
+export function liveJobData(stream: SyncedStream, sessionId: string, transcription: boolean): LiveJobData {
+  const data: LiveJobData = { streamId: stream.id, sessionId, orgId: stream.orgId, mode: stream.mode };
+  if (stream.liveCaptions && transcription) data.captions = { language: stream.liveCaptionsLanguage };
+  return data;
+}
+
 async function queueSession(stream: SyncedStream, sessionId: string): Promise<void> {
-  await ensureLiveJob({ streamId: stream.id, sessionId, orgId: stream.orgId, mode: stream.mode });
+  await ensureLiveJob(liveJobData(stream, sessionId, aiCapabilities(aiConfig()).transcription));
 }
 
 /** The encoder publishes: the stream goes `connected` (opening or resuming its session) and the session is queued. */
