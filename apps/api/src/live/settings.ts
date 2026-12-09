@@ -1,4 +1,5 @@
 import { env } from "../env";
+import { parseIceServerUrls } from "./ice-servers";
 
 /**
  * The API's own host name: the default ingest host when no ingest address is
@@ -21,5 +22,10 @@ export const liveSettings = {
     rtmp: (env.LIVE_RTMP_URL ?? `rtmp://${apiHost}:1935`).replace(/\/+$/, ""),
     rtmps: env.LIVE_RTMPS_URL?.replace(/\/+$/, "") ?? null,
     srt: (env.LIVE_SRT_URL ?? `srt://${apiHost}:8890`).replace(/\/+$/, ""),
+  },
+  /** WebRTC (WHIP) publishing: MediaMTX's WebRTC server as browsers reach it, and the ICE servers they get. */
+  webrtc: {
+    url: (env.LIVE_WEBRTC_URL ?? `http://${apiHost}:8889`).replace(/\/+$/, ""),
+    iceServers: { urls: parseIceServerUrls(env.LIVE_TURN_URLS), secret: env.LIVE_TURN_SECRET },
   },
 };

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { app } from "@server/app";
 import { moveLiveStream } from "@server/live/lifecycle";
+import { verifyPublishToken } from "@server/live/publish-token";
 import { liveSettings } from "@server/live/settings";
 import { parseStreamKey, verifyStreamSecret } from "@server/live/stream-key";
 import { describe, expect, it } from "vitest";
@@ -61,8 +62,9 @@ describe("LIVE_ENABLED", () => {
       item.complete.post(undefined, { headers }).then((r) => r.status),
       item.sessions.get({ query: {}, headers }).then((r) => r.status),
       item.health.get({ headers }).then((r) => r.status),
+      item["publish-token"].post(undefined, { headers }).then((r) => r.status),
     ]);
-    expect(statuses).toEqual(Array.from({ length: 11 }, () => 404));
+    expect(statuses).toEqual(Array.from({ length: 12 }, () => 404));
     expect(await db.select().from(liveStreams)).toHaveLength(1);
   });
 
@@ -414,6 +416,67 @@ describe("POST /api/v1/live-streams/:id/reset-stream-key", () => {
     });
     expect(status).toBe(403);
     expect(await storedHash(stream.id)).toBe(hash);
+  });
+});
+
+describe("POST /api/v1/live-streams/:id/publish-token", () => {
+  it("returns a short-lived token for this stream, the WHIP URL and no ICE servers by default", async () => {
+    const session = await createSession();
+    const stream = await insertLiveStream(session.orgId);
+
+    const { data, status } = await liveApi({ id: stream.id })["publish-token"].post(undefined, {
+      headers: session.headers,
+    });
+
+    expect(status).toBe(200);
+    expect(data?.whipUrl).toBe(`${liveSettings.webrtc.url}/live/${stream.id}/whip`);
+    expect(data?.iceServers).toEqual([]);
+    const lifetimeMs = new Date(data?.expiresAt ?? 0).getTime() - Date.now();
+    expect(lifetimeMs).toBeGreaterThan(4 * 60 * 1000);
+    expect(lifetimeMs).toBeLessThanOrEqual(5 * 60 * 1000);
+    expect(await verifyPublishToken(data?.token ?? "", stream.id, stream.streamKeyHash)).toBe(true);
+    expect(JSON.stringify(data)).not.toContain(stream.streamKeyHash);
+  });
+
+  it("takes a lifetime, within bounds", async () => {
+    const session = await createSession();
+    const item = liveApi({ id: (await insertLiveStream(session.orgId)).id });
+
+    const { data } = await item["publish-token"].post({ ttlSeconds: 60 }, { headers: session.headers });
+    expect(new Date(data?.expiresAt ?? 0).getTime() - Date.now()).toBeLessThanOrEqual(60 * 1000);
+    expect((await item["publish-token"].post({ ttlSeconds: 10 }, { headers: session.headers })).status).toBe(400);
+    expect((await item["publish-token"].post({ ttlSeconds: 7200 }, { headers: session.headers })).status).toBe(400);
+  });
+
+  it("hands out TURN servers with their own expiring credentials when configured", async () => {
+    const session = await createSession();
+    const stream = await insertLiveStream(session.orgId);
+    liveSettings.webrtc = {
+      url: "https://live.example.com:8889",
+      iceServers: { urls: ["turn:turn.example.com:3478"], secret: "coturn-static-auth-secret" },
+    };
+
+    const { data } = await liveApi({ id: stream.id })["publish-token"].post(undefined, { headers: session.headers });
+
+    expect(data?.whipUrl).toBe(`https://live.example.com:8889/live/${stream.id}/whip`);
+    expect(data?.iceServers).toEqual([
+      { urls: ["turn:turn.example.com:3478"], username: expect.stringMatching(new RegExp(`^\\d+:${stream.id}$`)), credential: expect.any(String) },
+    ]);
+  });
+
+  it("refuses a disabled or passthrough stream, a member and another organization's stream", async () => {
+    const owner = await createSession();
+    const member = await createSession({ role: "member", orgId: owner.orgId });
+    const stranger = await createSession();
+    const stream = await insertLiveStream(owner.orgId);
+    const disabled = await insertLiveStream(owner.orgId, { status: "disabled" });
+
+    const post = (id: string, headers: { cookie: string }) => liveApi({ id })["publish-token"].post(undefined, { headers });
+    expect((await post(disabled.id, owner.headers)).status).toBe(409);
+    const passthrough = await insertLiveStream(owner.orgId, { mode: "passthrough" });
+    expect((await post(passthrough.id, owner.headers)).status).toBe(409);
+    expect((await post(stream.id, member.headers)).status).toBe(403);
+    expect((await post(stream.id, stranger.headers)).status).toBe(404);
   });
 });
 

@@ -62,3 +62,11 @@ export function publishSettings(servers: IngestServers, liveStreamId: string, st
     srtPublishUrl: `${endpoints.srtUrl}?streamid=publish:${livePath(liveStreamId)}::${streamKey}`,
   };
 }
+
+/**
+ * The WHIP endpoint of a live stream on MediaMTX's WebRTC server (`webrtcBase`, no trailing slash).
+ * A WHIP client POSTs its SDP offer there with `Authorization: Bearer <publish token>`.
+ */
+export function whipUrl(webrtcBase: string, liveStreamId: string): string {
+  return `${webrtcBase}/${livePath(liveStreamId)}/whip`;
+}

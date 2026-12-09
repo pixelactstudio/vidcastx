@@ -2,8 +2,12 @@ import type { LiveSessionEndReason, LiveStreamStatus } from "@vidcastx/database/
 import { accessControl } from "@server/auth";
 import { emitLiveSessionEnded, emitLiveStreamDeleted, emitLiveStreamEvent } from "@server/live/events";
 import { readLiveStreamHealth } from "@server/live/health";
+import { iceServersFor } from "@server/live/ice-servers";
+import { whipUrl } from "@server/live/ingest";
+import { WEBRTC_NEEDS_STANDARD } from "@server/live/ingest-auth";
 import { moveLiveStream } from "@server/live/lifecycle";
 import { presentLiveStream } from "@server/live/presenter";
+import { PUBLISH_TOKEN_DEFAULT_TTL_SECONDS, signPublishToken } from "@server/live/publish-token";
 import { liveSettings } from "@server/live/settings";
 import { signalLiveEndedBestEffort } from "@server/live/signals";
 import { isLive } from "@server/live/transitions";
@@ -26,12 +30,20 @@ import {
   LiveStreamListResponse,
   LiveStreamResponse,
   LiveStreamWithKeyResponse,
+  PublishTokenBody,
+  PublishTokenResponse,
   UpdateLiveStreamBody,
 } from "./model";
 import { LiveStreamService } from "./service";
 
 /** Default playback-token lifetime: one hour, as for videos. */
 const DEFAULT_TOKEN_TTL_SECONDS = 60 * 60;
+
+/**
+ * TURN credentials outlive the publish token: coturn checks them again on every allocation refresh,
+ * so they must last as long as a broadcast can.
+ */
+const TURN_CREDENTIAL_TTL_SECONDS = 12 * 60 * 60;
 
 /** Responses of the routes that move a stream between statuses. */
 const MOVE_RESPONSES = { 200: LiveStreamResponse, 403: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse };
@@ -161,6 +173,31 @@ const liveStreamItemController = new Elysia({
       }),
       body: PlaybackTokenBody,
       response: { 200: PlaybackTokenResponse, 400: ErrorResponse, 404: ErrorResponse },
+    },
+  )
+
+  .post(
+    "/publish-token",
+    async function createLiveStreamPublishToken({ liveStream, body, status }) {
+      if (liveStream.status === "disabled") return status(409, { error: "The live stream is disabled" });
+      if (liveStream.mode === "passthrough") return status(409, { error: WEBRTC_NEEDS_STANDARD.error });
+      const ttlSeconds = body?.ttlSeconds ?? PUBLISH_TOKEN_DEFAULT_TTL_SECONDS;
+      const { token, expiresAt } = await signPublishToken(liveStream.id, liveStream.streamKeyHash, ttlSeconds);
+      return {
+        token,
+        expiresAt: expiresAt.toISOString(),
+        whipUrl: whipUrl(liveSettings.webrtc.url, liveStream.id),
+        iceServers: iceServersFor(liveSettings.webrtc.iceServers, liveStream.id, TURN_CREDENTIAL_TTL_SECONDS),
+      };
+    },
+    {
+      detail: operation("Live Streams", "Create a publish token", {
+        description:
+          "Mint a short-lived JWT for going live over WebRTC (WHIP) without the stream key, from a browser or any WHIP client. POST the SDP offer to `whipUrl` with `Authorization: Bearer <token>` and `Content-Type: application/sdp`; the answer comes back as `201` with the session URL in `Location` (send `DELETE` there to stop). The token only publishes to this stream, only over WebRTC, and only starts sessions until it expires (default 5 minutes); resetting the stream key voids it. RTMP and SRT keep using the stream key. Only `standard` streams take WebRTC: browsers send Opus audio (and maybe VP8 video), which the quality ladder re-encodes but passthrough cannot copy into HLS. 409 when the stream is disabled or in passthrough mode. Needs an owner or admin role (API keys qualify).",
+      }),
+      requireManager: true,
+      body: PublishTokenBody,
+      response: { 200: PublishTokenResponse, 400: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse },
     },
   )
 

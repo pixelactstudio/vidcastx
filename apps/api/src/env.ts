@@ -6,6 +6,8 @@ import { env as databaseEnv } from "@vidcastx/database/env";
 import { env as redisEnv } from "@vidcastx/redis/env";
 import { env as storageEnv } from "@vidcastx/storage/env";
 
+import { isIceServerUrl, parseIceServerUrls } from "./live/ice-servers";
+
 export const env = createEnv({
   extends: [databaseEnv, redisEnv, storageEnv, authEnv()],
 
@@ -61,6 +63,19 @@ export const env = createEnv({
     // Set only when MediaMTX has a certificate (RTMPS on); unset, no RTMPS address is shown.
     LIVE_RTMPS_URL: z.url({ protocol: /^rtmps$/ }).optional(),
     LIVE_SRT_URL: z.url({ protocol: /^srt$/ }).optional(),
+    // MediaMTX's WebRTC (WHIP) server as browsers reach it, e.g. https://live.example.com:8889.
+    // Default: the API's host on 8889 over http (fine on localhost; browsers need https elsewhere).
+    LIVE_WEBRTC_URL: z.url({ protocol: /^https?$/ }).optional(),
+    // Optional TURN/STUN servers for WebRTC clients behind strict NAT, comma-separated
+    // (turn:turn.example.com:3478?transport=udp,turns:turn.example.com:5349).
+    LIVE_TURN_URLS: z
+      .string()
+      .optional()
+      .refine((value) => parseIceServerUrls(value).every(isIceServerUrl), {
+        message: "Each URL must start with stun:, stuns:, turn: or turns:",
+      }),
+    // coturn's static-auth-secret: each client then gets its own credentials that expire. Unset: none are sent.
+    LIVE_TURN_SECRET: z.string().min(16).optional(),
     // SSRF guard off-switch: allow webhook URLs on loopback/private networks (local dev only).
     WEBHOOKS_ALLOW_PRIVATE_URLS: z.stringbool().default(false),
     // Upload from a URL (`POST /v1/videos` with `input.url`): largest source file, counted while streaming (default 10 GiB).

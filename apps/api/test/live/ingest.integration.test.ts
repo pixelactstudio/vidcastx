@@ -4,7 +4,9 @@ import { moveLiveStream } from "@server/live/lifecycle";
 import { setMediaMtxClient } from "@server/live/mediamtx";
 import { liveSettings } from "@server/live/settings";
 import { LIVE_ENDED_CHANNEL, liveEndedKey } from "@server/live/signals";
+import { signPublishToken } from "@server/live/publish-token";
 import { generateStreamKey } from "@server/live/stream-key";
+import { signPlaybackToken } from "@server/modules/v1/playback/token";
 import { reconcileLiveOnce } from "@server/modules/internal/cron";
 import { liveAuthRateLimiter } from "@server/modules/internal/rate-limiter";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -97,7 +99,15 @@ async function ageStatus(liveStreamId: string, seconds: number): Promise<void> {
   );
 }
 
-const auth = (body: { action: string; path: string; user?: string; password?: string; ip?: string }) =>
+const auth = (body: {
+  action: string;
+  path: string;
+  user?: string;
+  password?: string;
+  token?: string;
+  protocol?: string;
+  ip?: string;
+}) =>
   api.internal.live.auth.post({ protocol: "rtmp", ip: "203.0.113.10", ...body });
 
 const event = (path: string, kind: "online" | "offline") => api.internal.live.events.post({ path, event: kind });
@@ -159,6 +169,96 @@ describe("POST /internal/live/auth: publish", () => {
     const { status } = await auth({ action: "publish", path: `live/${stream.id}`, password: streamKey });
 
     expect(status).toBe(403);
+  });
+});
+
+describe("POST /internal/live/auth: WebRTC (WHIP) publish", () => {
+  async function tokenFor(stream: { id: string; streamKeyHash: string }, ttlSeconds = 300, now?: Date) {
+    return (await signPublishToken(stream.id, stream.streamKeyHash, ttlSeconds, now)).token;
+  }
+
+  const whip = (path: string, credentials: { token?: string; password?: string; user?: string }) =>
+    auth({ action: "publish", path, protocol: "webrtc", ...credentials });
+
+  it("allows a publish token for the stream, as the bearer token or as the password", async () => {
+    const { stream } = await streamWithKey(await createOrganization());
+    const token = await tokenFor(stream);
+
+    expect((await whip(`live/${stream.id}`, { token })).status).toBe(200);
+    expect((await whip(`live/${stream.id}`, { user: "browser", password: token })).status).toBe(200);
+  });
+
+  it("refuses the stream key, another stream's token, an expired token and no token", async () => {
+    const orgId = await createOrganization();
+    const { stream, streamKey } = await streamWithKey(orgId);
+    const other = await streamWithKey(orgId);
+    const expired = await tokenFor(stream, 60, new Date(Date.now() - 10 * 60 * 1000));
+
+    const attempts = [
+      { token: streamKey },
+      { password: streamKey },
+      { token: await tokenFor(other.stream) },
+      { token: expired },
+      { token: "not-a-jwt" },
+      {},
+    ];
+    for (const attempt of attempts) {
+      const { status, error } = await whip(`live/${stream.id}`, attempt);
+      expect(status).toBe(401);
+      expect(JSON.stringify(error?.value)).toContain("Invalid publish token");
+    }
+  });
+
+  it("refuses a playback token minted for the same stream", async () => {
+    const { stream } = await streamWithKey(await createOrganization());
+    const { token } = await signPlaybackToken(stream.playbackId, 300);
+
+    expect((await whip(`live/${stream.id}`, { token })).status).toBe(401);
+  });
+
+  it("refuses a publish token over RTMP and SRT, where only the stream key works", async () => {
+    const { stream } = await streamWithKey(await createOrganization());
+    const token = await tokenFor(stream);
+
+    for (const protocol of ["rtmp", "srt"]) {
+      const { status } = await auth({ action: "publish", path: `live/${stream.id}`, protocol, token, password: token });
+      expect(status).toBe(401);
+    }
+  });
+
+  it("voids tokens minted before the stream key was reset", async () => {
+    const { stream } = await streamWithKey(await createOrganization());
+    const token = await tokenFor(stream);
+    const { hash } = generateStreamKey(stream.id);
+    await db.update(liveStreams).set({ streamKeyHash: hash }).where(eq(liveStreams.id, stream.id));
+
+    expect((await whip(`live/${stream.id}`, { token })).status).toBe(401);
+  });
+
+  it("refuses a disabled stream and a stream that is already live", async () => {
+    const orgId = await createOrganization();
+    for (const status of ["disabled", "connected", "active"] as const) {
+      const { stream } = await streamWithKey(orgId, { status });
+      expect((await whip(`live/${stream.id}`, { token: await tokenFor(stream) })).status).toBe(403);
+    }
+  });
+
+  it("refuses a passthrough stream: browsers send Opus audio that passthrough cannot copy into HLS", async () => {
+    const { stream } = await streamWithKey(await createOrganization(), { mode: "passthrough" });
+
+    const { status, error } = await whip(`live/${stream.id}`, { token: await tokenFor(stream) });
+
+    expect(status).toBe(403);
+    expect(JSON.stringify(error?.value)).toContain("standard-mode");
+  });
+
+  it("does not let a publish token read", async () => {
+    const { stream } = await streamWithKey(await createOrganization());
+    const token = await tokenFor(stream);
+
+    const { status } = await auth({ action: "read", path: `live/${stream.id}`, protocol: "webrtc", token });
+
+    expect(status).toBe(401);
   });
 });
 
