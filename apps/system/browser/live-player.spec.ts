@@ -122,7 +122,7 @@ test("waits for the stream, starts by itself, plays it live and shows the ended 
     // The live badge (it seeks to the live edge), and no timeline or duration.
     await expect(player.locator("media-live-button")).toBeVisible();
     await expect(player.locator("media-time-slider, media-time")).toHaveCount(0);
-    expect(await player.evaluate((element) => Reflect.get(element, "duration"))).toBe(Infinity);
+    expect(await player.evaluate((element): unknown => Reflect.get(element, "duration"))).toBe(Infinity);
   } finally {
     await publisher.stop();
   }
