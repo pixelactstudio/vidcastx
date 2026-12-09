@@ -1,0 +1,95 @@
+// @vitest-environment jsdom
+import { screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, test } from "vitest";
+
+import { CaptionsCard } from "#app/features/videos/components/captions-card";
+import { installFakeApi, reply } from "#app/test/fake-api";
+import { renderInApp, TEST_ORG } from "#app/test/render";
+
+const CAPTIONS = "/api/v1/videos/vid_1/captions";
+
+function track(language: string, label: string, source: "generated" | "translated" | "uploaded") {
+  return {
+    language,
+    label,
+    source,
+    url: `https://objects.example.test/${language}.vtt`,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  };
+}
+
+function vttFile(name = "captions.vtt", body = "WEBVTT\n\n00:00.000 --> 00:02.000\nHola\n") {
+  return new File([body], name, { type: "text/vtt" });
+}
+
+describe("Captions card", () => {
+  test("lists the tracks with their source", async () => {
+    installFakeApi().on("GET", CAPTIONS, reply({ captions: [track("en", "English", "generated")] }));
+    await renderInApp(<CaptionsCard orgId={TEST_ORG.id} videoId="vid_1" canManage />);
+
+    const link = await screen.findByRole("link", { name: /English/ });
+    expect(link).toHaveAttribute("href", "https://objects.example.test/en.vtt");
+    expect(screen.getByText("AI")).toBeVisible();
+  });
+
+  test("uploads a WebVTT file for a language and leaves an empty label to the API", async () => {
+    const api = installFakeApi()
+      .on("GET", CAPTIONS, reply({ captions: [] }))
+      .on("POST", CAPTIONS, reply(track("es", "Spanish", "uploaded")));
+    const { user } = await renderInApp(<CaptionsCard orgId={TEST_ORG.id} videoId="vid_1" canManage />);
+
+    expect(await screen.findByText("No caption tracks yet.")).toBeVisible();
+    await user.type(screen.getByLabelText("Language"), "es");
+    await user.upload(screen.getByLabelText("WebVTT file"), vttFile());
+    await user.click(screen.getByRole("button", { name: "Upload captions" }));
+
+    await waitFor(() => {
+      expect(api.requestsTo("POST", CAPTIONS)).toHaveLength(1);
+    });
+    expect(api.requestsTo("POST", CAPTIONS)[0]?.body).toEqual({
+      language: "es",
+      vtt: "WEBVTT\n\n00:00.000 --> 00:02.000\nHola\n",
+    });
+  });
+
+  test("asks for a file and a language code before uploading", async () => {
+    const api = installFakeApi().on("GET", CAPTIONS, reply({ captions: [] }));
+    const { user } = await renderInApp(<CaptionsCard orgId={TEST_ORG.id} videoId="vid_1" canManage />);
+
+    await user.type(await screen.findByLabelText("Language"), "es");
+    await user.click(screen.getByRole("button", { name: "Upload captions" }));
+    expect(await screen.findByText("Choose a WebVTT (.vtt) file")).toBeVisible();
+
+    await user.clear(screen.getByLabelText("Language"));
+    await user.type(screen.getByLabelText("Language"), "Spanish");
+    await user.upload(screen.getByLabelText("WebVTT file"), vttFile());
+    await user.click(screen.getByRole("button", { name: "Upload captions" }));
+    expect(await screen.findByText("Use a language code such as en or pt-BR")).toBeVisible();
+    expect(api.requestsTo("POST", CAPTIONS)).toHaveLength(0);
+  });
+
+  test("deletes a track after confirming", async () => {
+    const api = installFakeApi()
+      .on("GET", CAPTIONS, reply({ captions: [track("en", "English", "uploaded")] }))
+      .on("DELETE", `${CAPTIONS}/:language`, reply({ status: "deleted", language: "en" }));
+    const { user } = await renderInApp(<CaptionsCard orgId={TEST_ORG.id} videoId="vid_1" canManage />);
+
+    await user.click(await screen.findByRole("button", { name: "Delete English captions" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+    await waitFor(() => {
+      expect(api.requestsTo("DELETE", `${CAPTIONS}/en`)).toHaveLength(1);
+    });
+  });
+
+  test("hides uploading and deleting from members", async () => {
+    installFakeApi().on("GET", CAPTIONS, reply({ captions: [track("en", "English", "generated")] }));
+    await renderInApp(<CaptionsCard orgId={TEST_ORG.id} videoId="vid_1" canManage={false} />, { role: "member" });
+
+    expect(await screen.findByText("Only owners and admins can upload or delete captions.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Delete English captions" })).toBeNull();
+    expect(screen.queryByLabelText("WebVTT file")).toBeNull();
+  });
+});

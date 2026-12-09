@@ -32,19 +32,3 @@ export function stageProvider(stage: AiStage, config: AiConfig): string {
     }
   }
 }
-
-/** Where a video's captions file is stored. */
-export function captionsStorageKey(orgId: string, videoId: string, language: string): string {
-  return `captions/${orgId}/${videoId}/${language}.vtt`;
-}
-
-/** Human label for a caption track ("English"), from an ISO 639-1 code. */
-export function languageLabel(language: string): string {
-  if (language === "und") return "Captions";
-  try {
-    return new Intl.DisplayNames(["en"], { type: "language" }).of(language) ?? language;
-  } catch (error) {
-    if (error instanceof RangeError) return language;
-    throw error;
-  }
-}
