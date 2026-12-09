@@ -50,7 +50,11 @@ async function sleep(ms: number): Promise<void> {
   });
 }
 
-async function createStream(name: string, reconnectWindowSeconds: number, recordingEnabled = true): Promise<CreatedStream> {
+async function createStream(
+  name: string,
+  reconnectWindowSeconds: number,
+  recordingEnabled = true,
+): Promise<CreatedStream> {
   return parseJson(
     await tenant.api.request("POST", "/api/v1/live-streams", {
       name,
