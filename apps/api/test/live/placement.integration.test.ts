@@ -391,7 +391,7 @@ describe("WebRTC on several servers", () => {
     expect(data).toEqual({ outcome: "connected" });
     const job = await liveQueue.getJob(liveJobId((await openSessionId(stream.id)) ?? "", 1));
     expect(job?.data.protocol).toBe("webrtc");
-    expect(job?.data.ingest).toEqual({ serverId: "b", host: "mediamtx-b", rtspPort: 8554 });
+    expect(job?.data.ingest).toEqual({ serverId: "b", host: "mediamtx-b", rtspPort: 8554, hlsPort: 8888 });
     expect(job?.data.captions).toEqual({ language: "es" });
   });
 
