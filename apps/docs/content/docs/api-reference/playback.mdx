@@ -52,6 +52,7 @@ What a watch or embed page needs, for a video or a live stream (`live: true`). S
 | `captions[].url`      | `string`                                                            |                                                                                                                                                                                                                         |
 | `live`                | `boolean`                                                           | True for a live stream                                                                                                                                                                                                  |
 | `liveStatus`          | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |                                                                                                                                                                                                                         |
+| `liveLatency`         | `"standard" \| "low"`                                               |                                                                                                                                                                                                                         |
 | `dvrWindowSeconds`    | `integer \| null`                                                   |                                                                                                                                                                                                                         |
 | `lastSessionEndedAt`  | `string (date-time) \| null`                                        | When the stream's most recent session ended; null if never, while a session is open, or for a video                                                                                                                     |
 | `recordingPlaybackId` | `string \| null`                                                    | Playback ID of the most recent ended session's recording, once it is ready                                                                                                                                              |
@@ -397,6 +398,51 @@ Errors are JSON, `{ "error": "message" }`.
 
 ```bash
 curl "$VIDCASTX_URL/api/v1/playback/pb_abc123/segments/<access>/<version>/<file>"
+```
+
+## Get a low-latency media playlist
+
+`GET` `/api/v1/playback/{playbackId}/ll/{rendition}/{file}`
+
+A media playlist of a live stream with `latency: low` (Low-Latency HLS, packaged by MediaMTX). Supports blocking reloads (`_HLS_msn`, `_HLS_part`: the answer waits until that part exists) and delta updates (`_HLS_skip`). Init sections, segments, parts and preload hints point at the segment route (or the CDN). 400 when a blocking reload asks for a part too far ahead; 503 (with `Retry-After`) while the stream's packager is briefly unavailable.
+
+**Authentication.** None. Videos with a `signed` playback policy need a `token` query parameter (see [Create a playback token](/docs/api-reference/videos#create-a-playback-token)).
+
+### Path parameters
+
+| Name         | Type     | Required | Description                 |
+| ------------ | -------- | -------- | --------------------------- |
+| `playbackId` | `string` | yes      | pattern `^pb_[A-Za-z0-9]+$` |
+| `rendition`  | `string` | yes      |                             |
+| `file`       | `string` | yes      |                             |
+
+### Query parameters
+
+| Name        | Type     | Required |
+| ----------- | -------- | -------- |
+| `token`     | `string` | no       |
+| `_HLS_msn`  | `string` | no       |
+| `_HLS_part` | `string` | no       |
+| `_HLS_skip` | `string` | no       |
+
+### Response 200
+
+Returns `text/plain`.
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `400` Bad request
+- `401` Unauthorized
+- `403` Forbidden
+- `404` Not found
+- `503` Error
+
+### Example
+
+```bash
+curl "$VIDCASTX_URL/api/v1/playback/pb_abc123/ll/<rendition>/<file>"
 ```
 
 ## Get a rendition playlist
