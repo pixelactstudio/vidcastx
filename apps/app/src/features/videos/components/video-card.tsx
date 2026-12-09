@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Film, Globe, Lock } from "lucide-react";
+import { Film, Globe, Lock, Pin } from "lucide-react";
+
+import { Checkbox } from "@vidcastx/ui/components/checkbox";
+import { cn } from "@vidcastx/ui/lib/utils";
 
 import type { VideoStatus } from "#app/features/videos/utils/video-status";
 import { VideoStatusBadge } from "#app/features/videos/components/video-status-badge";
@@ -15,6 +18,7 @@ export interface VideoCardData {
   duration: number | null;
   views: number;
   visibility: "public" | "private";
+  pinned?: boolean;
   thumbnailUrl?: string | null;
   previewUrl?: string | null;
   createdAt: Date | string;
@@ -26,15 +30,20 @@ interface VideoCardProps {
   actions?: ReactNode;
   /** The trash lists videos that can no longer be opened. */
   linked?: boolean;
+  /** Shows a checkbox in the poster's corner; `selecting` keeps it visible on every card. */
+  selection?: { selected: boolean; selecting: boolean; onSelectedChange: (selected: boolean) => void };
 }
 
-export function VideoCard({ video, actions, linked = true }: VideoCardProps) {
+export function VideoCard({ video, actions, linked = true, selection }: VideoCardProps) {
   const [hovered, setHovered] = useState(false);
   const showPreview = hovered && video.status === "ready" && Boolean(video.previewUrl);
 
   const poster = (
     <div
-      className="bg-muted relative aspect-video w-full overflow-hidden"
+      className={cn(
+        "bg-muted ring-foreground/10 group-hover/video:ring-foreground/25 relative aspect-video w-full overflow-hidden ring-1 transition-shadow",
+        selection?.selected && "ring-primary group-hover/video:ring-primary ring-2",
+      )}
       onPointerEnter={() => {
         setHovered(true);
       }}
@@ -43,7 +52,12 @@ export function VideoCard({ video, actions, linked = true }: VideoCardProps) {
       }}
     >
       {video.thumbnailUrl ? (
-        <img src={video.thumbnailUrl} alt="" loading="lazy" className="size-full object-cover" />
+        <img
+          src={video.thumbnailUrl}
+          alt=""
+          loading="lazy"
+          className="size-full object-cover transition-transform duration-300 group-hover/video:scale-[1.02]"
+        />
       ) : (
         <div className="text-muted-foreground flex size-full items-center justify-center">
           <Film className="size-6" />
@@ -63,7 +77,7 @@ export function VideoCard({ video, actions, linked = true }: VideoCardProps) {
         {video.status === "ready" ? null : <VideoStatusBadge status={video.status} />}
       </div>
       {video.status === "ready" ? (
-        <span className="absolute right-1.5 bottom-1.5 bg-black/70 px-1.5 py-0.5 text-[11px] text-white tabular-nums">
+        <span className="absolute right-1.5 bottom-1.5 bg-black/75 px-1.5 py-0.5 text-[11px] font-medium text-white tabular-nums">
           {formatDuration(video.duration)}
         </span>
       ) : null}
@@ -80,16 +94,40 @@ export function VideoCard({ video, actions, linked = true }: VideoCardProps) {
         poster
       )}
       <div className="flex min-w-0 flex-col gap-0.5">
-        <p className="truncate text-xs font-medium" title={video.title}>
-          {video.title}
+        <p className="flex items-center gap-1.5 text-xs font-medium" title={video.title}>
+          {video.pinned ? <Pin className="text-muted-foreground size-3 shrink-0" aria-label="Pinned" /> : null}
+          <span className="truncate">{video.title}</span>
         </p>
         <p className="text-muted-foreground flex items-center gap-1.5 text-[11px]">
-          {video.visibility === "public" ? <Globe className="size-3" /> : <Lock className="size-3" />}
+          {video.visibility === "public" ? (
+            <Globe className="size-3" aria-label="Public" />
+          ) : (
+            <Lock className="size-3" aria-label="Private" />
+          )}
           <span>{formatViews(video.views)}</span>
           <span aria-hidden>·</span>
           <span>{formatDate(video.createdAt)}</span>
         </p>
       </div>
+      {selection ? (
+        <div
+          className={cn(
+            "absolute top-1.5 left-1.5 flex size-6 items-center justify-center bg-black/40 transition-opacity",
+            selection.selecting || selection.selected
+              ? "opacity-100"
+              : "opacity-0 group-hover/video:opacity-100 focus-within:opacity-100",
+          )}
+        >
+          <Checkbox
+            aria-label={`Select ${video.title}`}
+            checked={selection.selected}
+            onCheckedChange={(checked) => {
+              selection.onSelectedChange(checked);
+            }}
+            className="border-white/80 bg-black/20"
+          />
+        </div>
+      ) : null}
       {actions ? <div className="absolute top-1.5 right-1.5">{actions}</div> : null}
     </div>
   );

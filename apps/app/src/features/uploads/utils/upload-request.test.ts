@@ -75,6 +75,34 @@ describe("buildCreateVideoBody", () => {
     expect(body.title).toBe("Demo");
     expect(body).not.toHaveProperty("folderId");
   });
+
+  it("adds the description, external ID and passthrough when they are filled in", () => {
+    const body = buildCreateVideoBody({
+      file,
+      title: "Demo",
+      folderId: null,
+      visibility: "private",
+      description: "  A short demo  ",
+      externalId: " rec_42 ",
+      passthrough: '{"plan":"pro"}',
+    });
+    expect(body).toMatchObject({ description: "A short demo", externalId: "rec_42", passthrough: '{"plan":"pro"}' });
+  });
+
+  it("leaves blank optional fields out", () => {
+    const body = buildCreateVideoBody({
+      file,
+      title: "Demo",
+      folderId: null,
+      visibility: "private",
+      description: "  ",
+      externalId: "",
+      passthrough: " ",
+    });
+    expect(body).not.toHaveProperty("description");
+    expect(body).not.toHaveProperty("externalId");
+    expect(body).not.toHaveProperty("passthrough");
+  });
 });
 
 describe("buildCompleteParts", () => {

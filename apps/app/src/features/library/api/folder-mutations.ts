@@ -38,6 +38,30 @@ export function useRenameFolder(folderId: string) {
   });
 }
 
+/** What `PATCH /v1/folders/:id` takes. */
+export interface FolderPatch {
+  name?: string;
+  parentId?: string | null;
+  visibility?: "private" | "public";
+  color?: string;
+  description?: string | null;
+  pinned?: boolean;
+  defaultVideoPrivate?: boolean;
+}
+
+/** Changes any of a folder's settings; `success` is the toast shown when it worked. */
+export function useUpdateFolder(folderId: string, success = "Folder saved") {
+  const refresh = useRefreshLibrary();
+  return useMutation({
+    mutationFn: async (patch: FolderPatch) => unwrap(await api.api.v1.folders({ id: folderId }).patch(patch)),
+    onSuccess: async () => {
+      toast.success(success);
+      await refresh();
+    },
+    onError: reportFailure("Could not save the folder"),
+  });
+}
+
 export function useDeleteFolder(folderId: string) {
   const refresh = useRefreshLibrary();
   return useMutation({
