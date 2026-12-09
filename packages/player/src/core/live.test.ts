@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { LiveMetadata, LiveView } from "./live";
-import { hlsResumePosition, webrtcSeekBehind } from "./dvr";
+import { HlsResume, hlsResumePosition, webrtcSeekBehind } from "./dvr";
 import {
   isLiveStatus,
   LIVE_MESSAGES,
@@ -242,6 +242,27 @@ describe("a low-latency stream with WebRTC playback and a DVR window", () => {
     // Near the live edge there is nothing to go back to: WebRTC keeps playing.
     expect(webrtcSeekBehind(120, 119)).toBe(0);
   });
+
+  it.each(["low", "standard"] as const)(
+    "starts %s-latency HLS at the seek target after a seek back, whatever moves the playhead first",
+    (latency) => {
+      // Neither config picks a start of its own (hls.js's `startPosition`, `liveSyncDuration`,
+      // `liveSyncDurationCount`): where playback starts is the resume's to set.
+      const hlsJs: Record<string, unknown> = { ...liveHlsSource(MASTER, latency).engine.hlsJs };
+      for (const option of ["startPosition", "liveSyncDuration", "liveSyncDurationCount"]) {
+        expect(hlsJs).not.toHaveProperty(option);
+      }
+
+      // Home on the bar: the whole window back, into an HLS window of 42 s so far.
+      const resume = new HlsResume(webrtcSeekBehind(120, 0));
+      const window = { start: 0, end: 42 };
+      expect(resume.next(window, 0, false)).toEqual({ kind: "seek", to: 4 });
+      // hls.js joins at its live edge (`PART-HOLD-BACK` for low latency, three segments otherwise).
+      expect(resume.next(window, latency === "low" ? 41.5 : 36, true)).toEqual({ kind: "seek", to: 4 });
+      expect(resume.next(window, 4, false)).toEqual({ kind: "wait" });
+      expect(resume.next(window, 4.2, true)).toEqual({ kind: "done" });
+    },
+  );
 
   it("plays a standard-latency stream's fallback with hls.js's live defaults", () => {
     expect(liveHlsSource(MASTER, "standard").engine.hlsJs).toEqual({
