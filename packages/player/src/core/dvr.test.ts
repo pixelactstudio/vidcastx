@@ -94,7 +94,13 @@ describe("over WebRTC", () => {
   it("resumes HLS that far behind its live end, inside what the stream still serves", () => {
     const window = { start: 100, end: 160 };
     expect(hlsResumePosition(window, 30)).toBe(130);
-    expect(hlsResumePosition(window, 120)).toBe(100);
     expect(hlsResumePosition(window, -5)).toBe(160);
+  });
+
+  it("resumes the oldest pick clear of the window's start, where hls.js would join at the live edge", () => {
+    const window = { start: 100, end: 160 };
+    // Home on the WebRTC bar: the whole DVR window back, more than the HLS window holds yet.
+    expect(hlsResumePosition(window, 120)).toBe(104);
+    expect(hlsResumePosition(window, 58)).toBe(104);
   });
 });
