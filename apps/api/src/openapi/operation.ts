@@ -18,7 +18,7 @@ export const API_TAGS = [
   { name: "API Keys", description: "Create and revoke the organization's API keys." },
   {
     name: "Webhooks",
-    description: "Endpoints that receive signed video and live stream events, and their delivery log.",
+    description: "Endpoints that receive signed video, upload and live stream events, and their delivery log.",
   },
 ] as const;
 
