@@ -94,6 +94,16 @@ The worker reports to the API's internal endpoints with an M2M token (client ID 
 - `POST /api/internal/live/sessions/{sessionId}/active` once the master playlist exists and every rendition lists a segment. The stream moves to `active` and `live_stream.active` is sent. Repeating it changes nothing; a session that has ended answers `409`.
 - `POST /api/internal/live/sessions/{sessionId}/errored` when FFmpeg cannot be kept running (below). The session ends with the reason `error` and the stream goes back to `idle`.
 
+## Simulcast
+
+Once a session is running, the worker asks `GET /api/internal/live/sessions/{sessionId}/simulcast-targets` for the stream's enabled [simulcast targets](/docs/concepts/live-streams#simulcast), and again every 10 seconds to pick up changes. The API decrypts each stream key and checks the URL against the SSRF guard again before handing out the publish URL.
+
+For each target the worker runs one more FFmpeg that reads the stream from MediaMTX over RTSP and copies it (`-c copy`, first video and first audio track) to the target as FLV over RTMP or RTMPS. Nothing is re-encoded, so a target costs little CPU.
+
+It reports every change with `POST /api/internal/live/sessions/{sessionId}/simulcast-targets/{targetId}/status`: `starting` when FFmpeg starts, `live` once it writes its first progress, `retrying` when it exits, `failed` when the worker gives up and `idle` when forwarding stops. Error messages are sent with the publish URL and stream key removed.
+
+A dropped target is retried after 2 seconds, doubling up to 60 seconds. A run that lasted 30 seconds resets the count; after 8 failures in a row the target is `failed` until the next session. A target removed or disabled during the session is stopped. When the session ends, every forwarder stops and the API puts the targets back to `idle`.
+
 ## Session end and crashes
 
 When the encoder goes offline, ingest sets `live:ended:<session id>` (for an hour) and publishes the session ID on the Redis channel `live:ended`. The worker subscribes to that channel:

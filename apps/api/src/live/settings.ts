@@ -1,5 +1,6 @@
 import { env } from "../env";
 import { defaultIngestServer } from "./ingest-servers";
+import { parseEncryptionKey } from "./simulcast-crypto";
 
 /**
  * The API's own host name: the default ingest host when no ingest address is
@@ -32,4 +33,10 @@ export const liveSettings = {
       srt: env.LIVE_SRT_URL ?? `srt://${apiHost}:8890`,
     }),
   ],
+  /** Encrypts simulcast targets' stream keys at rest (`SIMULCAST_ENCRYPTION_KEY`); null: simulcast is unavailable. */
+  simulcastEncryptionKey: env.SIMULCAST_ENCRYPTION_KEY ? parseEncryptionKey(env.SIMULCAST_ENCRYPTION_KEY) : null,
+  /** Allow simulcast servers on private networks (SSRF guard off; local development and tests only). */
+  simulcastAllowPrivateUrls: env.SIMULCAST_ALLOW_PRIVATE_URLS,
+  /** Simulcast targets one live stream may have. */
+  maxSimulcastTargetsPerStream: 5,
 };

@@ -40,6 +40,19 @@ Webhook endpoints belong to an organization. Manage them in the dashboard under 
 | `live_stream.deleted`      | The stream was deleted.                                                                                                  |
 | `live_session.ended`       | A session ended. `data` is the session (with its `endReason` and `recordingVideoId`) and its stream, under `liveStream`. |
 
+[Simulcast targets](/docs/concepts/live-streams#simulcast) send these, with the target as `data` (its stream key only as a masked hint):
+
+| Event                       | Sent when                                                                                        |
+| --------------------------- | ------------------------------------------------------------------------------------------------ |
+| `simulcast_target.created`  | A target was added with `POST /api/v1/live-streams/{id}/simulcast-targets`.                      |
+| `simulcast_target.updated`  | A target's name, server URL, stream key or `enabled` was changed.                                |
+| `simulcast_target.deleted`  | A target was deleted.                                                                            |
+| `simulcast_target.starting` | The live worker started forwarding the session to the target.                                    |
+| `simulcast_target.live`     | The target accepted the stream and video is flowing.                                             |
+| `simulcast_target.retrying` | The connection to the target dropped; the worker tries again with backoff. `lastError` says why. |
+| `simulcast_target.failed`   | The worker gave up on the target for this session, or its key or URL can no longer be used.      |
+| `simulcast_target.idle`     | Forwarding stopped: the session ended, or a failed target was given a new URL or key.            |
+
 An endpoint can subscribe to a subset. With no filter it receives every event except `webhook.test`.
 
 ## Payload

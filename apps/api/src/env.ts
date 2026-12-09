@@ -66,6 +66,14 @@ export const env = createEnv({
     // More than one ingest server (MediaMTX): a JSON array of {id, internalHost, rtmpUrl, srtUrl, rtmpsUrl?,
     // rtspPort?, apiPort?, down?}. Unset: one server from MEDIAMTX_API_URL and the LIVE_*_URL addresses above.
     LIVE_INGEST_SERVERS: IngestServersSchema.optional(),
+    // Encrypts simulcast targets' stream keys at rest: 32 random bytes as 64 hex characters (openssl rand -hex 32).
+    // Unset: simulcast targets cannot be added. Changing it makes the stored keys unreadable (re-enter them).
+    SIMULCAST_ENCRYPTION_KEY: z
+      .string()
+      .regex(/^[0-9a-fA-F]{64}$/, "64 hex characters (openssl rand -hex 32)")
+      .optional(),
+    // SSRF guard off-switch for simulcast targets: allow RTMP servers on loopback/private networks (local dev only).
+    SIMULCAST_ALLOW_PRIVATE_URLS: z.stringbool().default(false),
     // SSRF guard off-switch: allow webhook URLs on loopback/private networks (local dev only).
     WEBHOOKS_ALLOW_PRIVATE_URLS: z.stringbool().default(false),
     // Upload from a URL (`POST /v1/videos` with `input.url`): largest source file, counted while streaming (default 10 GiB).

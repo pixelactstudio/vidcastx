@@ -30,6 +30,7 @@ import {
   UpdateLiveStreamBody,
 } from "./model";
 import { LiveStreamService } from "./service";
+import { simulcastTargetController } from "./simulcast-targets";
 
 /** Default playback-token lifetime: one hour, as for videos. */
 const DEFAULT_TOKEN_TTL_SECONDS = 60 * 60;
@@ -310,4 +311,6 @@ export const liveStreamController = new Elysia({
     },
   )
 
+  // Before the item controller: `/:id/simulcast-targets/...` has its own routes and params.
+  .use(simulcastTargetController)
   .use(liveStreamItemController);

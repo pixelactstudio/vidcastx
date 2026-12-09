@@ -158,9 +158,27 @@ How it is served:
 - The stream's lookup is cached for one second, apart from the long-lived video cache, and every status change clears it at once.
 - Live streams have no view counts: `POST /views` answers `{ "counted": false }`.
 
+## Simulcast
+
+A stream can be forwarded, as it arrives, to up to 5 other platforms (YouTube, Twitch, Facebook, any RTMP or RTMPS server). Each target is a server URL and a stream key:
+
+```bash
+curl -X POST "$API/api/v1/live-streams/$LIVE_STREAM_ID/simulcast-targets" \
+  -H "Authorization: Bearer $VCX_API_KEY" -H "Content-Type: application/json" \
+  -d '{"name":"YouTube","url":"rtmp://a.rtmp.youtube.com/live2","streamKey":"xxxx-xxxx-xxxx-xxxx"}'
+```
+
+- **The key stays secret.** It is encrypted at rest with `SIMULCAST_ENCRYPTION_KEY` and never returned: responses carry `streamKeyHint`, its last characters behind dots. To change it, send a new `streamKey` with `PATCH`. Without `SIMULCAST_ENCRYPTION_KEY` the API refuses new targets with `503`.
+- **The URL** must start with `rtmp://` or `rtmps://`, have a host, and carry no credentials. Hosts on loopback, private and link-local networks are refused (the SSRF guard) unless `SIMULCAST_ALLOW_PRIVATE_URLS=true`.
+- **No re-encoding.** While a session runs, the live worker copies the incoming video and audio to every enabled target as they are. The encoder's settings must suit the platforms you forward to.
+- **Status.** Each target has a `status`: `idle`, `starting`, `live`, `retrying` (the connection dropped and the worker is trying again, with `lastError`) or `failed` (it gave up for this session). Targets go back to `idle` when the session ends. Adding, changing or disabling a target during a session takes effect within about 10 seconds.
+- **Who.** Every member can list targets; owners and admins (and API keys) create, change and delete them.
+
+In the web app, open a live stream's page (`/live/{id}`) to manage its targets and watch their status.
+
 ## Webhooks
 
-Subscribe a [webhook](/docs/webhooks) endpoint to `live_stream.created`, `.updated`, `.connected`, `.active`, `.disconnected`, `.idle`, `.disabled`, `.deleted` and `live_session.ended`. Each status event is sent when the stream enters that status, with the live stream object as `data`. `live_session.ended` carries the session, with the stream under `liveStream`, and is sent before the stream's own event (`live_stream.idle`, `.disabled` or `.deleted`).
+Subscribe a [webhook](/docs/webhooks) endpoint to `live_stream.created`, `.updated`, `.connected`, `.active`, `.disconnected`, `.idle`, `.disabled`, `.deleted` and `live_session.ended`, and its simulcast targets to the `simulcast_target.*` [events](/docs/webhooks). Each status event is sent when the stream enters that status, with the live stream object as `data`. `live_session.ended` carries the session, with the stream under `liveStream`, and is sent before the stream's own event (`live_stream.idle`, `.disabled` or `.deleted`).
 
 ## How the pieces fit
 
