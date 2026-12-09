@@ -17,6 +17,8 @@ INSERT INTO "caption_track" ("id", "video_id", "language", "label", "source", "s
 SELECT 'cap_' || substr(md5(random()::text || "asset"."id"), 1, 21), "asset"."video_id", coalesce("asset"."language", 'en'),
 	coalesce("asset"."label", 'Captions'), 'generated', "asset"."storage_key", "asset"."byte_size", "asset"."created_at", "asset"."updated_at"
 FROM "asset"
-WHERE "asset"."type" = 'captions'
+-- Compared as text: 0011 adds the enum value, and a replay runs every migration in one transaction,
+-- where Postgres refuses a value added earlier in that same transaction.
+WHERE "asset"."type"::text = 'captions'
 ON CONFLICT ("video_id", "language") DO NOTHING;--> statement-breakpoint
-DELETE FROM "asset" WHERE "type" = 'captions';
+DELETE FROM "asset" WHERE "type"::text = 'captions';
