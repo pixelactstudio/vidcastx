@@ -86,7 +86,7 @@ export function liveJobId(sessionId: string, connection: number): string {
 
 /**
  * Turn an ended live session's recording into a video's source file. MediaMTX
- * records every live stream to fMP4 segments on a volume the live worker
+ * records the live streams whose session records to fMP4 segments on a volume the live worker
  * shares; the worker joins the session's segments without re-encoding,
  * uploads the file to `uploadKey` and reports back, then deletes the segments.
  * The API enqueues it when a session ends; the job ID is the `sessionId`.

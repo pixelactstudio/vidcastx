@@ -1,5 +1,5 @@
 /**
- * Live recordings (L7): MediaMTX records every live stream, and when a session ends the live worker
+ * Live recordings (L7): MediaMTX records every live stream whose session records (and nothing else), and when a session ends the live worker
  * joins its segments and uploads them as a video, which the transcoder turns `ready` like any upload.
  * An encoder that drops and returns within the reconnect window continues the same session and the
  * same recording; one that returns after it starts a new session, with its own recording.
@@ -49,9 +49,14 @@ async function sleep(ms: number): Promise<void> {
   });
 }
 
-async function createStream(name: string, reconnectWindowSeconds: number): Promise<CreatedStream> {
+async function createStream(name: string, reconnectWindowSeconds: number, recordingEnabled = true): Promise<CreatedStream> {
   return parseJson(
-    await tenant.api.request("POST", "/api/v1/live-streams", { name, reconnectWindowSeconds, visibility: "public" }),
+    await tenant.api.request("POST", "/api/v1/live-streams", {
+      name,
+      reconnectWindowSeconds,
+      visibility: "public",
+      recordingEnabled,
+    }),
     CreatedStreamSchema,
     "create a live stream",
   );
@@ -84,12 +89,16 @@ async function sessionsOf(id: string) {
   return list.sessions;
 }
 
-/** Publish until the stream is active, keep it live for `LIVE_SECONDS`, then drop the encoder. */
-async function streamFor(stream: CreatedStream): Promise<void> {
+/**
+ * Publish until the stream is active, keep it live for `LIVE_SECONDS`, then drop the encoder.
+ * `whileLive` runs just before the drop.
+ */
+async function streamFor(stream: CreatedStream, whileLive?: () => Promise<void>): Promise<void> {
   const publisher = await LivePublisher.start(stream.publish.rtmpPublishUrl, "rtmp");
   try {
     await waitForStatus(stream.id, "active");
     await sleep(LIVE_SECONDS * 1000);
+    await whileLive?.();
   } finally {
     await publisher.stop();
   }
@@ -139,8 +148,12 @@ describe("live recording", () => {
   it("ends a stream, and its recording becomes a ready video that plays", async () => {
     const stream = await createStream("Recorded", 0);
 
-    await streamFor(stream);
+    let recordedWhileLive: string[] = [];
+    await streamFor(stream, async () => {
+      recordedWhileLive = await segmentsLeft(stream.id);
+    });
     await waitForStatus(stream.id, "idle");
+    expect(recordedWhileLive.length).toBeGreaterThan(0);
 
     const sessions = await sessionsOf(stream.id);
     expect(sessions).toHaveLength(1);
@@ -152,6 +165,21 @@ describe("live recording", () => {
     expect(playback.duration).toBeGreaterThanOrEqual(LIVE_SECONDS - 1);
     // Uploaded, so the worker deleted the segments.
     expect(await segmentsLeft(stream.id)).toEqual([]);
+  });
+
+  it("writes nothing to disk for a stream with recording off, and makes no video", async () => {
+    const stream = await createStream("Not recorded", 0, false);
+
+    let recordedWhileLive: string[] = ["not checked"];
+    await streamFor(stream, async () => {
+      recordedWhileLive = await segmentsLeft(stream.id);
+    });
+    await waitForStatus(stream.id, "idle");
+
+    expect(recordedWhileLive).toEqual([]);
+    const sessions = await sessionsOf(stream.id);
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0]?.recordingVideoId).toBeNull();
   });
 
   it("keeps one session and one recording when the encoder returns within the reconnect window", async () => {

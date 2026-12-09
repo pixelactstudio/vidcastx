@@ -11,10 +11,12 @@
 # - The control API (9997) is how the API checks hook events and reconciles; internal only.
 # - The hooks tell the API when a stream goes online and offline. They run wget, which is why the
 #   image is the `-ffmpeg` variant (Alpine): the plain image has no shell tools at all.
-# - Every live stream is recorded to fMP4 segments under /recordings, a volume shared with the live
-#   worker. When a session ends the worker joins its segments (without re-encoding), uploads the
-#   file as the session's recording video and deletes them; streams with recording off are
-#   recorded too and their segments deleted, so the setting can follow each session.
+# - Live streams whose session records are recorded to fMP4 segments under /recordings, a volume
+#   shared with the live worker. Recording is off here; when a recording session's encoder comes
+#   online the API gives its path a configuration of its own with `record: true` (control API,
+#   config/paths/replace), which MediaMTX applies without dropping the publisher, and drops it once
+#   the session is over. When a session ends the worker joins its segments (without re-encoding),
+#   uploads the file as the session's recording video and deletes them.
 
 logLevel: info
 logDestinations: [stdout]
@@ -70,27 +72,31 @@ moq: false
 ###############################################
 # Paths: only live/<live stream id>. Any other path is refused.
 
+# Everything a live path needs is here, so the recording configuration the API adds for one path
+# (`live/<id>` with `record: true`) differs from the pattern below only in `record`: MediaMTX then
+# switches an online path over without dropping its publisher or readers.
 pathDefaults:
   source: publisher
   # A second encoder on a live stream is refused instead of replacing the first.
   overridePublisher: false
+  # Recording, when the API turns it on for a path: /recordings/live/<id>/<start, UTC>.mp4. A new
+  # file starts on every (re)connect and every hour. The live worker deletes a session's files once
+  # its recording is uploaded; what is left behind (a recording that could not be saved) is deleted
+  # after a week.
   record: false
+  recordPath: /recordings/%path/%Y-%m-%d_%H-%M-%S-%f
+  recordFormat: fmp4
+  recordPartDuration: 1s
+  recordSegmentDuration: 1h
+  recordDeleteAfter: 7d
+  # $MTX_PATH is live/<id>, never the key. $VIDCASTX_API_URL comes from the container's environment.
+  runOnOnline: >-
+    wget -q -O /dev/null -T 10 --header "Content-Type: application/json"
+    --post-data '{"event":"online","path":"$MTX_PATH"}' $VIDCASTX_API_URL/api/internal/live/events
+  runOnOffline: >-
+    wget -q -O /dev/null -T 10 --header "Content-Type: application/json"
+    --post-data '{"event":"offline","path":"$MTX_PATH"}' $VIDCASTX_API_URL/api/internal/live/events
 
 paths:
+  # Only live/<live stream id>: any other path is refused. Recording off (pathDefaults).
   "~^live/ls_[0-9A-Za-z]{21}$":
-    # Recording: /recordings/live/<id>/<start, UTC>.mp4. A new file starts on every (re)connect and
-    # every hour. The live worker deletes a session's files once its recording is uploaded; what is
-    # left behind (a recording that could not be saved) is deleted after a week.
-    record: true
-    recordPath: /recordings/%path/%Y-%m-%d_%H-%M-%S-%f
-    recordFormat: fmp4
-    recordPartDuration: 1s
-    recordSegmentDuration: 1h
-    recordDeleteAfter: 7d
-    # $MTX_PATH is live/<id>, never the key. $VIDCASTX_API_URL comes from the container's environment.
-    runOnOnline: >-
-      wget -q -O /dev/null -T 10 --header "Content-Type: application/json"
-      --post-data '{"event":"online","path":"$MTX_PATH"}' $VIDCASTX_API_URL/api/internal/live/events
-    runOnOffline: >-
-      wget -q -O /dev/null -T 10 --header "Content-Type: application/json"
-      --post-data '{"event":"offline","path":"$MTX_PATH"}' $VIDCASTX_API_URL/api/internal/live/events

@@ -2,7 +2,7 @@ import { readdir, stat } from "node:fs/promises";
 import path from "node:path";
 
 /**
- * MediaMTX's recordings (`mediamtx.yml`): every live stream is recorded to
+ * MediaMTX's recordings (`mediamtx.yml`): a live stream whose session records is recorded to
  * fMP4 segment files at `<recordings>/live/<stream id>/<start>.mp4`, where
  * `<start>` is when MediaMTX began the file, in UTC, as
  * `%Y-%m-%d_%H-%M-%S-%f` (microseconds). A new file starts when the encoder

@@ -575,3 +575,76 @@ describe("ingest settings in live stream responses", () => {
     expect(reset.data?.publish.obsStreamKey).toBe(`${stream.id}?pass=${reset.data?.streamKey ?? ""}`);
   });
 });
+
+describe("MediaMTX recording, per session", () => {
+  it("records the path while a session with recording on is live, and stops once it ended", async () => {
+    const { stream } = await streamWithKey(await createOrganization(), { reconnectWindowSeconds: 0 });
+    mediaMtx.publish(stream.id);
+
+    await event(`live/${stream.id}`, "online");
+
+    expect(mediaMtx.records(stream.id)).toBe(true);
+    mediaMtx.stop(stream.id);
+    await event(`live/${stream.id}`, "offline");
+    expect(await statusOf(stream.id)).toBe("idle");
+    // The cron's pass drops the configuration of a session that is over.
+    await reconcileLiveStreams(mediaMtx);
+    expect(mediaMtx.records(stream.id)).toBe(false);
+  });
+
+  it("never records a session with recording off, and drops a configuration left from before", async () => {
+    const { stream } = await streamWithKey(await createOrganization(), { recordingEnabled: false });
+    await mediaMtx.startRecording(`live/${stream.id}`);
+    mediaMtx.publish(stream.id);
+
+    await event(`live/${stream.id}`, "online");
+
+    expect(await openSession(stream.id)).toMatchObject({ recordingEnabled: false });
+    expect(mediaMtx.records(stream.id)).toBe(false);
+  });
+
+  it("follows the session's setting on a reconnect within the window, not the stream's newer one", async () => {
+    const { stream } = await streamWithKey(await createOrganization(), { reconnectWindowSeconds: 60 });
+    mediaMtx.publish(stream.id);
+    await event(`live/${stream.id}`, "online");
+    mediaMtx.stop(stream.id);
+    await event(`live/${stream.id}`, "offline");
+    // Turned off while the session runs: it applies from the next session.
+    await db.update(liveStreams).set({ recordingEnabled: false }).where(eq(liveStreams.id, stream.id));
+    // A pass while the encoder is away keeps the open session's recording.
+    await reconcileLiveStreams(mediaMtx, new Date());
+    expect(mediaMtx.records(stream.id)).toBe(true);
+
+    mediaMtx.publish(stream.id);
+    await event(`live/${stream.id}`, "online");
+
+    expect(await sessionsOf(stream.id)).toHaveLength(1);
+    expect(mediaMtx.records(stream.id)).toBe(true);
+  });
+
+  it("drops the recording of a deleted stream", async () => {
+    const { stream } = await streamWithKey(await createOrganization());
+    mediaMtx.publish(stream.id);
+    await event(`live/${stream.id}`, "online");
+    mediaMtx.stop(stream.id);
+    await db.delete(liveStreams).where(eq(liveStreams.id, stream.id));
+
+    await reconcileLiveStreams(mediaMtx);
+
+    expect(mediaMtx.records(stream.id)).toBe(false);
+  });
+
+  it("still connects the stream when MediaMTX cannot turn recording on; the next pass does", async () => {
+    const { stream } = await streamWithKey(await createOrganization());
+    mediaMtx.publish(stream.id);
+    mediaMtx.refuseRecording = true;
+
+    const { data } = await event(`live/${stream.id}`, "online");
+
+    expect(data).toEqual({ outcome: "connected" });
+    expect(mediaMtx.records(stream.id)).toBe(false);
+    mediaMtx.refuseRecording = false;
+    await reconcileLiveStreams(mediaMtx);
+    expect(mediaMtx.records(stream.id)).toBe(true);
+  });
+});

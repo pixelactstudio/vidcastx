@@ -96,14 +96,14 @@ When the encoder goes offline, ingest sets `live:ended:<session id>` (for an hou
 
 ## Recordings
 
-The worker also consumes the `live-recording` queue: one job per ended session, retried 5 times from 30 seconds apart. MediaMTX records every live stream to `<LIVE_RECORDINGS_DIR>/live/<stream id>/<start>.mp4`, a volume the two share. For a job, the worker:
+The worker also consumes the `live-recording` queue: one job per ended session, retried 5 times from 30 seconds apart. MediaMTX records the live streams whose session records to `<LIVE_RECORDINGS_DIR>/live/<stream id>/<start>.mp4`, a volume the two share. For a job, the worker:
 
 1. takes the segments MediaMTX started between the session's start (less 10 seconds: MediaMTX starts recording before it reports the stream online) and its end, so a reconnect within the window is part of the recording and the next session is not;
 2. waits until none of them has been written for 5 seconds (an encoder ended with `complete` keeps sending until ingest disconnects it), for at most 2 minutes;
 3. joins them into `<LIVE_RECORDINGS_DIR>/joined/<session id>.mp4` with FFmpeg's concat demuxer, copying every stream (`-c copy -movflags +faststart`);
 4. uploads the file to the video's `raw/` key, reports it to `POST /api/internal/live/sessions/<session id>/recording` (the API queues the video for the transcoder), then deletes the segments.
 
-A job without a video (recording off, or the stream deleted) only deletes the segments. A job out of attempts reports the recording as failed, and the video fails; its segments stay until MediaMTX's `recordDeleteAfter` (a week). The API queues again any recording still a draft 2 minutes after its session ended.
+A job without a video (the stream deleted, or recording off, which normally leaves no segments) only deletes the segments. A job out of attempts reports the recording as failed, and the video fails; its segments stay until MediaMTX's `recordDeleteAfter` (a week). The API queues again any recording still a draft 2 minutes after its session ended.
 
 Every 10 seconds the worker writes the volume's free space to `live:recordings:disk` in Redis (expiring after 30 seconds); ingest refuses new sessions while it says the volume is full.
 

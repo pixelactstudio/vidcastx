@@ -28,7 +28,7 @@ export const env = createEnv({
       .optional(),
     // Where the live HLS windows are written (a few MB per stream).
     LIVE_OUTPUT_DIR: z.string().min(1).default(path.join(tmpdir(), "vidcastx-live")),
-    // Where MediaMTX records every live stream (fMP4 segments): a volume shared with MediaMTX.
+    // Where MediaMTX records live streams (fMP4 segments): a volume shared with MediaMTX.
     // Joined recordings wait here for their upload too.
     LIVE_RECORDINGS_DIR: z.string().min(1).default(path.join(tmpdir(), "vidcastx-recordings")),
     // Ingest refuses new live sessions while the recordings volume has less free space than this.

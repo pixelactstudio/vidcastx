@@ -51,7 +51,7 @@ Change the host ports with `LIVE_RTMP_PORT`, `LIVE_SRT_PORT` and `LIVE_RTMPS_POR
 
 ## Recordings
 
-MediaMTX records every live stream to the `live_recordings` volume, which it shares with the live worker. When a session ends, the worker joins its segments, uploads them as the session's recording video and deletes them; a session with recording off has its segments deleted without a video. Size the volume for your longest streams and for the streams that run at once: a recording stays on it until it is uploaded, roughly the stream's bitrate times its length (a 6 Mbit/s stream takes about 2.7 GB an hour).
+MediaMTX records each live stream whose session has recording on to the `live_recordings` volume, which it shares with the live worker; a session with recording off writes nothing. When a session ends, the worker joins its segments, uploads them as the session's recording video and deletes them. Size the volume for your longest streams and for the streams that run at once: a recording stays on it until it is uploaded, roughly the stream's bitrate times its length (a 6 Mbit/s stream takes about 2.7 GB an hour).
 
 The live worker checks the volume every 10 seconds. While less than `LIVE_RECORDING_MIN_FREE_MB` is free, new sessions are refused (OBS shows a failed connection; the API logs "Recording storage is nearly full"); an encoder reconnecting within its window still gets back in. A recording that could not be saved leaves its segments on the volume, and MediaMTX deletes them after a week.
 
