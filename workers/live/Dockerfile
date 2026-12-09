@@ -33,9 +33,12 @@ FROM ${NODE_IMAGE} AS runtime
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends ffmpeg \
     && rm -rf /var/lib/apt/lists/*
-# The HLS windows live here (a few MB per stream); compose mounts a volume on it.
-RUN mkdir -p /var/lib/vidcastx-live && chown node:node /var/lib/vidcastx-live
-ENV NODE_ENV=production LIVE_HTTP_PORT=4200 LIVE_OUTPUT_DIR=/var/lib/vidcastx-live
+# The HLS windows live here (a few MB per stream); compose mounts a volume on it. The recordings
+# volume, shared with MediaMTX, is mounted on the second: owned by node, so a new volume is too.
+RUN mkdir -p /var/lib/vidcastx-live /var/lib/vidcastx-recordings \
+    && chown node:node /var/lib/vidcastx-live /var/lib/vidcastx-recordings
+ENV NODE_ENV=production LIVE_HTTP_PORT=4200 LIVE_OUTPUT_DIR=/var/lib/vidcastx-live \
+    LIVE_RECORDINGS_DIR=/var/lib/vidcastx-recordings
 WORKDIR /app
 COPY --from=builder --chown=node:node /repo/workers/live/dist/index.js /app/index.js
 USER node

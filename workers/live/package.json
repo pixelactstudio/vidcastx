@@ -19,6 +19,7 @@
     "@vidcastx/m2m": "workspace:^",
     "@vidcastx/queue": "workspace:^",
     "@vidcastx/redis": "workspace:^",
+    "@vidcastx/storage": "workspace:^",
     "@vidcastx/worker-kit": "workspace:^",
     "dotenv-cli": "^11.0.0",
     "ioredis": "5.10.0",

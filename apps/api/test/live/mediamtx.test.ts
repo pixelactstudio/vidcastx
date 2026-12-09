@@ -6,6 +6,7 @@ const BASE = "http://mediamtx:9997";
 interface Call {
   method: string;
   url: string;
+  body: string | null;
 }
 
 /** Answer each request from `routes` (by method and path), recording it. */
@@ -13,7 +14,7 @@ function stubFetch(routes: Record<string, () => Response>): Call[] {
   const calls: Call[] = [];
   vi.stubGlobal("fetch", (input: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
-    calls.push({ method, url: input });
+    calls.push({ method, url: input, body: typeof init?.body === "string" ? init.body : null });
     const route = routes[`${method} ${input.slice(BASE.length)}`];
     return Promise.resolve(route ? route() : new Response("not found", { status: 404 }));
   });
@@ -96,6 +97,42 @@ describe("MediaMTX control API client", () => {
       `POST ${BASE}/v3/srt/conns/kick/c2`,
       `POST ${BASE}/v3/rtmps/conns/kick/c3`,
     ]);
+  });
+
+  it("turns recording on for one path with a configuration of its own, and off by deleting it", async () => {
+    const calls = stubFetch({
+      "POST /v3/config/paths/replace/live/ls_a": () => new Response(null, { status: 200 }),
+      "DELETE /v3/config/paths/delete/live/ls_a": () => new Response(null, { status: 200 }),
+    });
+
+    await client.startRecording("live/ls_a");
+    await client.stopRecording("live/ls_a");
+    // No configuration (any more): already off.
+    await client.stopRecording("live/ls_b");
+
+    expect(calls.map((call) => [call.method, call.url, call.body])).toEqual([
+      ["POST", `${BASE}/v3/config/paths/replace/live/ls_a`, JSON.stringify({ record: true })],
+      ["DELETE", `${BASE}/v3/config/paths/delete/live/ls_a`, null],
+      ["DELETE", `${BASE}/v3/config/paths/delete/live/ls_b`, null],
+    ]);
+  });
+
+  it("fails when MediaMTX refuses the recording configuration", async () => {
+    stubFetch({ "POST /v3/config/paths/replace/live/ls_a": () => new Response("invalid", { status: 400 }) });
+
+    await expect(client.startRecording("live/ls_a")).rejects.toBeInstanceOf(MediaMtxError);
+  });
+
+  it("lists the live paths with a recording configuration, not the patterns", async () => {
+    stubFetch({
+      "GET /v3/config/paths/list?itemsPerPage=500&page=0": json({
+        pageCount: 2,
+        items: [{ name: "~^live/ls_[0-9A-Za-z]{21}$" }, { name: "live/ls_a" }],
+      }),
+      "GET /v3/config/paths/list?itemsPerPage=500&page=1": json({ pageCount: 2, items: [{ name: "live/ls_b" }] }),
+    });
+
+    expect(await client.listRecordingPaths()).toEqual(["live/ls_a", "live/ls_b"]);
   });
 
   it("refuses to kick a source it has no endpoint for", async () => {

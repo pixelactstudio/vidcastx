@@ -1,7 +1,7 @@
 import { execFile, spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -16,7 +16,7 @@ import { z } from "zod";
 
 import { MachineClient } from "@vidcastx/m2m";
 import { Queue, QueueEvents, Worker } from "@vidcastx/queue";
-import { LIVE_ENDED_CHANNEL, liveEndedKey, liveOwnerKey } from "@vidcastx/queue/types";
+import { LIVE_ENDED_CHANNEL, liveEndedKey, liveJobId, liveOwnerKey } from "@vidcastx/queue/types";
 import { redis } from "@vidcastx/redis";
 import { startFetchServer } from "@vidcastx/testing/http-server";
 import { fileRedisConnection } from "@vidcastx/testing/redis";
@@ -284,7 +284,7 @@ function deps(overrides: Partial<LiveWorkerDeps> = {}): LiveWorkerDeps {
 
 function newSession(mode: LiveJobData["mode"]): LiveJobData {
   const id = randomUUID().replaceAll("-", "").slice(0, 12);
-  return { streamId: `ls_${id}`, sessionId: `lss_${id}`, orgId: "org_test", mode };
+  return { streamId: `ls_${id}`, sessionId: `lss_${id}`, connection: 1, orgId: "org_test", mode };
 }
 
 async function until<T>(read: () => Promise<T | undefined> | T | undefined, what: string, ms = 90_000): Promise<T> {
@@ -352,7 +352,7 @@ describe("a standard live session", () => {
     const worker = new Worker<LiveJobData>(queueName, createLiveProcessor(deps()), { connection });
     try {
       await Promise.all([worker.waitUntilReady(), events.waitUntilReady()]);
-      const job = await queue.add("live", data, { jobId: data.sessionId });
+      const job = await queue.add("live", data, { jobId: liveJobId(data.sessionId, data.connection) });
 
       await until(() => api.reportsFor(data.sessionId).find((r) => r.kind === "active"), "the active report");
 
@@ -473,7 +473,32 @@ describe("the output folder", () => {
       async () => ((await readdir(path.join(outputRoot, data.streamId))).length === 0 ? true : undefined),
       "the session folder to go",
     );
-    await expect(readFile(path.join(outputRoot, data.streamId, data.sessionId, "index.m3u8"))).rejects.toThrow();
+    await expect(
+      readFile(path.join(outputRoot, data.streamId, liveJobId(data.sessionId, data.connection), "index.m3u8")),
+    ).rejects.toThrow();
+  });
+
+  it("of an earlier connection is cleaned up without touching the reconnect's", async () => {
+    const data = newSession("passthrough");
+    await redis.set(liveEndedKey(data.sessionId), "1", "EX", 3600);
+
+    await runLiveSession(data, deps({ lingerMs: 1000 }));
+    // Within the linger the encoder is back: the session's second connection serves the stream from its own folder.
+    const next = liveJobId(data.sessionId, 2);
+    const nextFolder = path.join(outputRoot, data.streamId, next);
+    await mkdir(nextFolder, { recursive: true });
+    await writeFile(path.join(nextFolder, "index.m3u8"), "#EXTM3U\n");
+    files.publish(data.streamId, next, nextFolder);
+    await redis.set(liveOwnerKey(data.streamId), baseUrl, "EX", 60);
+
+    await until(
+      async () => ((await readdir(path.join(outputRoot, data.streamId))).length === 1 ? true : undefined),
+      "the first connection's folder to go",
+    );
+    expect(await readdir(path.join(outputRoot, data.streamId))).toEqual([next]);
+    expect(files.sessionOf(data.streamId)).toBe(next);
+    expect(await redis.get(liveOwnerKey(data.streamId))).toBe(baseUrl);
+    files.withdraw(data.streamId, next);
   });
 });
 

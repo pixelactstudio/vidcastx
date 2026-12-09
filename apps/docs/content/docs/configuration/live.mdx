@@ -32,21 +32,28 @@ Change the host ports with `LIVE_RTMP_PORT`, `LIVE_SRT_PORT` and `LIVE_RTMPS_POR
 
 ## Variables
 
-| Variable               | Default                  | Notes                                                                                                                               |
-| ---------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `LIVE_ENABLED`         | `false`                  | Turns on the live streams API and lets encoders in. Off, every publish is refused.                                                  |
-| `LIVE_READ_SECRET`     | empty                    | Password of the live worker, the only reader MediaMTX lets in (as user `live-worker`). At least 32 characters; empty, nobody reads. |
-| `LIVE_RTMP_URL`        | `rtmp://<API host>:1935` | The RTMP address encoders use, shown with every stream. Set it when encoders reach MediaMTX on another name or port.                |
-| `LIVE_SRT_URL`         | `srt://<API host>:8890`  | The SRT address encoders use.                                                                                                       |
-| `LIVE_RTMPS_URL`       | empty                    | The RTMPS address, for example `rtmps://live.example.com:1936`. Empty, no RTMPS address is shown.                                   |
-| `LIVE_RTMP_PORT`       | `1935`                   | Host port for RTMP.                                                                                                                 |
-| `LIVE_SRT_PORT`        | `8890`                   | Host port for SRT (UDP).                                                                                                            |
-| `LIVE_RTMPS_PORT`      | `1936`                   | Host port for RTMPS.                                                                                                                |
-| `LIVE_RTMP_ENCRYPTION` | `no`                     | `optional` serves RTMP and RTMPS, `strict` RTMPS only. Both need a certificate.                                                     |
-| `LIVE_CERTS_DIRECTORY` | `./mediamtx-certs`       | Holds `server.key` and `server.crt` for RTMPS.                                                                                      |
-| `MEDIAMTX_API_URL`     | `http://mediamtx:9997`   | MediaMTX's control API, as the API reaches it. Set by the compose file.                                                             |
+| Variable                     | Default                  | Notes                                                                                                                               |
+| ---------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `LIVE_ENABLED`               | `false`                  | Turns on the live streams API and lets encoders in. Off, every publish is refused.                                                  |
+| `LIVE_READ_SECRET`           | empty                    | Password of the live worker, the only reader MediaMTX lets in (as user `live-worker`). At least 32 characters; empty, nobody reads. |
+| `LIVE_RTMP_URL`              | `rtmp://<API host>:1935` | The RTMP address encoders use, shown with every stream. Set it when encoders reach MediaMTX on another name or port.                |
+| `LIVE_SRT_URL`               | `srt://<API host>:8890`  | The SRT address encoders use.                                                                                                       |
+| `LIVE_RTMPS_URL`             | empty                    | The RTMPS address, for example `rtmps://live.example.com:1936`. Empty, no RTMPS address is shown.                                   |
+| `LIVE_RTMP_PORT`             | `1935`                   | Host port for RTMP.                                                                                                                 |
+| `LIVE_SRT_PORT`              | `8890`                   | Host port for SRT (UDP).                                                                                                            |
+| `LIVE_RTMPS_PORT`            | `1936`                   | Host port for RTMPS.                                                                                                                |
+| `LIVE_RTMP_ENCRYPTION`       | `no`                     | `optional` serves RTMP and RTMPS, `strict` RTMPS only. Both need a certificate.                                                     |
+| `LIVE_CERTS_DIRECTORY`       | `./mediamtx-certs`       | Holds `server.key` and `server.crt` for RTMPS.                                                                                      |
+| `MEDIAMTX_API_URL`           | `http://mediamtx:9997`   | MediaMTX's control API, as the API reaches it. Set by the compose file.                                                             |
+| `LIVE_RECORDING_MIN_FREE_MB` | `2048`                   | New live sessions are refused while the recordings volume has less free space than this.                                            |
 
 `<API host>` is the host name of `API_PUBLIC_URL`.
+
+## Recordings
+
+MediaMTX records each live stream whose session has recording on to the `live_recordings` volume, which it shares with the live worker; a session with recording off writes nothing. When a session ends, the worker joins its segments, uploads them as the session's recording video and deletes them. Size the volume for your longest streams and for the streams that run at once: a recording stays on it until it is uploaded, roughly the stream's bitrate times its length (a 6 Mbit/s stream takes about 2.7 GB an hour).
+
+The live worker checks the volume every 10 seconds. While less than `LIVE_RECORDING_MIN_FREE_MB` is free, new sessions are refused (OBS shows a failed connection; the API logs "Recording storage is nearly full"); an encoder reconnecting within its window still gets back in. A recording that could not be saved leaves its segments on the volume, and MediaMTX deletes them after a week.
 
 ## RTMPS
 
