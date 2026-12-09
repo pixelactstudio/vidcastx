@@ -1,6 +1,8 @@
 import { cors } from "@elysiajs/cors";
 import { Elysia } from "elysia";
 
+import { unstorableTextState } from "@vidcastx/database/utils/errors";
+
 import { auth } from "./auth/server";
 import { env } from "./env";
 import { authProvidersController } from "./modules/config";
@@ -47,6 +49,13 @@ export const app = new Elysia({ name: "api-app" })
     // No route matched
     if (code === "NOT_FOUND") {
       return status(404, { error: "Endpoint not found" });
+    }
+
+    // Text the database cannot store (a NUL byte in any string field): the client's input is at fault, not the server
+    const unstorable = unstorableTextState(error);
+    if (unstorable) {
+      console.warn(`[API] Rejected text the database cannot store (SQLSTATE ${unstorable})`);
+      return status(400, { error: "Request contains characters that cannot be stored, such as a null byte" });
     }
 
     // Anything else is unexpected — log it and return a generic 500

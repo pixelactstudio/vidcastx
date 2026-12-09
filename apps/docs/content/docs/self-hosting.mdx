@@ -144,6 +144,8 @@ Everything below is set in `prod.env`. Variables marked **required** have no def
 | `INGEST_TIMEOUT_SECONDS`         | `3600`        | Seconds for a whole download from a source URL.                                                                                                                                                |
 | `INGEST_ALLOW_PRIVATE_URLS`      | `false`       | Allow source URLs on loopback and private networks. Keep `false` on a public instance: it is the SSRF guard.                                                                                   |
 | `MAX_TRANSCODES_PER_ORG`         | `2`           | Videos one organization may have transcoding at once. Workers still cap the total with `CONCURRENT_JOBS`. See [Transcoding](/docs/architecture/transcoding#how-many-videos-transcode-at-once). |
+| `LIVE_ENABLED`                   | `false`       | Turn on the [live streams](/docs/concepts/live-streams) API. Off, `/api/v1/live-streams` answers 404.                                                                                          |
+| `LIVE_MAX_STREAMS_PER_ORG`       | `10`          | Live streams one organization may have. Creating one more answers 409.                                                                                                                         |
 
 ### Video delivery (optional)
 

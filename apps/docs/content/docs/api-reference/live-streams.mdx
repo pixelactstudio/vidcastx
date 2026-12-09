@@ -1,0 +1,518 @@
+---
+title: "Live Streams"
+description: "Live streams an encoder publishes to, their stream keys and their sessions. Off unless `LIVE_ENABLED` is set."
+---
+
+{/* Generated from openapi.json by `pnpm --filter docs api-reference`. Do not edit. */}
+
+Live streams an encoder publishes to, their stream keys and their sessions. Off unless `LIVE_ENABLED` is set.
+
+## List live streams
+
+`GET` `/api/v1/live-streams`
+
+Newest first. Filter by `status`, `folderId`, `externalId`, `createdAfter` and `createdBefore` (both exclusive). Page with `page`, or pass the previous response's `nextCursor` as `cursor`.
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Query parameters
+
+| Name            | Type                                                                | Required | Description            |
+| --------------- | ------------------------------------------------------------------- | -------- | ---------------------- |
+| `page`          | `number`                                                            | no       | min 1. default `1`     |
+| `limit`         | `number`                                                            | no       | 1 to 100. default `10` |
+| `cursor`        | `string`                                                            | no       |                        |
+| `status`        | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` | no       |                        |
+| `folderId`      | `string`                                                            | no       | pattern `^fld_`        |
+| `externalId`    | `string`                                                            | no       | max 128 characters     |
+| `createdAfter`  | `string (date-time)`                                                | no       |                        |
+| `createdBefore` | `string (date-time)`                                                | no       |                        |
+
+### Response 200
+
+| Field                                  | Type                                                                | Description                                                |
+| -------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `page`                                 | `number`                                                            |                                                            |
+| `limit`                                | `number`                                                            |                                                            |
+| `total`                                | `number`                                                            |                                                            |
+| `nextCursor`                           | `string \| null`                                                    | Pass as `cursor` for the next page; null on the last page. |
+| `liveStreams`                          | `array<object>`                                                     |                                                            |
+| `liveStreams[].id`                     | `string`                                                            |                                                            |
+| `liveStreams[].name`                   | `string`                                                            |                                                            |
+| `liveStreams[].folderId`               | `string \| null`                                                    |                                                            |
+| `liveStreams[].visibility`             | `"public" \| "private"`                                             |                                                            |
+| `liveStreams[].status`                 | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |                                                            |
+| `liveStreams[].mode`                   | `"standard" \| "passthrough"`                                       |                                                            |
+| `liveStreams[].playbackId`             | `string`                                                            |                                                            |
+| `liveStreams[].playbackPolicy`         | `"public" \| "signed"`                                              |                                                            |
+| `liveStreams[].reconnectWindowSeconds` | `number`                                                            |                                                            |
+| `liveStreams[].recordingEnabled`       | `boolean`                                                           |                                                            |
+| `liveStreams[].externalId`             | `string \| null`                                                    |                                                            |
+| `liveStreams[].passthrough`            | `string \| null`                                                    |                                                            |
+| `liveStreams[].createdAt`              | `string (date-time)`                                                |                                                            |
+| `liveStreams[].updatedAt`              | `string (date-time)`                                                |                                                            |
+| `liveStreams[].playbackUrl`            | `string`                                                            |                                                            |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `400` Bad request
+
+### Example
+
+```bash
+curl "$VIDCASTX_URL/api/v1/live-streams" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+## Create a live stream
+
+`POST` `/api/v1/live-streams`
+
+Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 409 when the organization already has `LIVE_MAX_STREAMS_PER_ORG` streams.
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Request body
+
+JSON.
+
+| Field                    | Type                          | Required | Description                                                                                   |
+| ------------------------ | ----------------------------- | -------- | --------------------------------------------------------------------------------------------- |
+| `name`                   | `string`                      | yes      | max 200 characters                                                                            |
+| `folderId`               | `string \| null`              | no       | Folder the recordings are saved in.. pattern `^fld_`                                          |
+| `visibility`             | `"private" \| "public"`       | no       |                                                                                               |
+| `mode`                   | `"standard" \| "passthrough"` | no       |                                                                                               |
+| `reconnectWindowSeconds` | `integer`                     | no       | Seconds an encoder may be gone before the session ends. Default 60.. 0 to 1800                |
+| `recordingEnabled`       | `boolean`                     | no       |                                                                                               |
+| `externalId`             | `string \| null`              | no       | Your own ID for this stream, such as a record ID in your app. Not unique.. max 128 characters |
+| `passthrough`            | `string \| null`              | no       | Up to 1,000 characters of your own data, stored and returned untouched.. max 1000 characters  |
+
+### Response 200
+
+| Field                    | Type                                                                | Description                                                             |
+| ------------------------ | ------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `id`                     | `string`                                                            |                                                                         |
+| `name`                   | `string`                                                            |                                                                         |
+| `folderId`               | `string \| null`                                                    |                                                                         |
+| `visibility`             | `"public" \| "private"`                                             |                                                                         |
+| `status`                 | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |                                                                         |
+| `mode`                   | `"standard" \| "passthrough"`                                       |                                                                         |
+| `playbackId`             | `string`                                                            |                                                                         |
+| `playbackPolicy`         | `"public" \| "signed"`                                              |                                                                         |
+| `reconnectWindowSeconds` | `number`                                                            |                                                                         |
+| `recordingEnabled`       | `boolean`                                                           |                                                                         |
+| `externalId`             | `string \| null`                                                    |                                                                         |
+| `passthrough`            | `string \| null`                                                    |                                                                         |
+| `createdAt`              | `string (date-time)`                                                |                                                                         |
+| `updatedAt`              | `string (date-time)`                                                |                                                                         |
+| `playbackUrl`            | `string`                                                            |                                                                         |
+| `streamKey`              | `string`                                                            | `<live stream id>_<secret>`. Shown only now; reset it to get a new one. |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `400` Bad request
+- `409` Conflict
+
+### Example
+
+```bash
+curl -X POST "$VIDCASTX_URL/api/v1/live-streams" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Production"}'
+```
+
+## Get a live stream
+
+`GET` `/api/v1/live-streams/{id}`
+
+The stream's settings and status. The stream key is never returned here.
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Path parameters
+
+| Name | Type     | Required | Description    |
+| ---- | -------- | -------- | -------------- |
+| `id` | `string` | yes      | pattern `^ls_` |
+
+### Response 200
+
+| Field                    | Type                                                                |
+| ------------------------ | ------------------------------------------------------------------- |
+| `id`                     | `string`                                                            |
+| `name`                   | `string`                                                            |
+| `folderId`               | `string \| null`                                                    |
+| `visibility`             | `"public" \| "private"`                                             |
+| `status`                 | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |
+| `mode`                   | `"standard" \| "passthrough"`                                       |
+| `playbackId`             | `string`                                                            |
+| `playbackPolicy`         | `"public" \| "signed"`                                              |
+| `reconnectWindowSeconds` | `number`                                                            |
+| `recordingEnabled`       | `boolean`                                                           |
+| `externalId`             | `string \| null`                                                    |
+| `passthrough`            | `string \| null`                                                    |
+| `createdAt`              | `string (date-time)`                                                |
+| `updatedAt`              | `string (date-time)`                                                |
+| `playbackUrl`            | `string`                                                            |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `404` Not found
+
+### Example
+
+```bash
+curl "$VIDCASTX_URL/api/v1/live-streams/ls_abc123" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+## Update a live stream
+
+`PATCH` `/api/v1/live-streams/{id}`
+
+Change the name, folder, visibility, mode, reconnect window, recording, `externalId` or `passthrough`. Mode and recording changes apply from the next session. Sends `live_stream.updated`.
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Path parameters
+
+| Name | Type     | Required | Description    |
+| ---- | -------- | -------- | -------------- |
+| `id` | `string` | yes      | pattern `^ls_` |
+
+### Request body
+
+JSON.
+
+| Field                    | Type                          | Required | Description                                                                                   |
+| ------------------------ | ----------------------------- | -------- | --------------------------------------------------------------------------------------------- |
+| `name`                   | `string`                      | no       | max 200 characters                                                                            |
+| `folderId`               | `string \| null`              | no       | Folder the recordings are saved in.. pattern `^fld_`                                          |
+| `visibility`             | `"private" \| "public"`       | no       |                                                                                               |
+| `mode`                   | `"standard" \| "passthrough"` | no       |                                                                                               |
+| `reconnectWindowSeconds` | `integer`                     | no       | Seconds an encoder may be gone before the session ends. Default 60.. 0 to 1800                |
+| `recordingEnabled`       | `boolean`                     | no       |                                                                                               |
+| `externalId`             | `string \| null`              | no       | Your own ID for this stream, such as a record ID in your app. Not unique.. max 128 characters |
+| `passthrough`            | `string \| null`              | no       | Up to 1,000 characters of your own data, stored and returned untouched.. max 1000 characters  |
+
+### Response 200
+
+| Field                    | Type                                                                |
+| ------------------------ | ------------------------------------------------------------------- |
+| `id`                     | `string`                                                            |
+| `name`                   | `string`                                                            |
+| `folderId`               | `string \| null`                                                    |
+| `visibility`             | `"public" \| "private"`                                             |
+| `status`                 | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |
+| `mode`                   | `"standard" \| "passthrough"`                                       |
+| `playbackId`             | `string`                                                            |
+| `playbackPolicy`         | `"public" \| "signed"`                                              |
+| `reconnectWindowSeconds` | `number`                                                            |
+| `recordingEnabled`       | `boolean`                                                           |
+| `externalId`             | `string \| null`                                                    |
+| `passthrough`            | `string \| null`                                                    |
+| `createdAt`              | `string (date-time)`                                                |
+| `updatedAt`              | `string (date-time)`                                                |
+| `playbackUrl`            | `string`                                                            |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `400` Bad request
+- `404` Not found
+
+### Example
+
+```bash
+curl -X PATCH "$VIDCASTX_URL/api/v1/live-streams/ls_abc123" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Production","folderId":"fld_abc123"}'
+```
+
+## Delete a live stream
+
+`DELETE` `/api/v1/live-streams/{id}`
+
+Deletes the stream and its session history; recordings stay in the library as videos. A live session is ended first (`live_session.ended`, reason `deleted`). Sends `live_stream.deleted`. Needs an owner or admin role (API keys qualify).
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Path parameters
+
+| Name | Type     | Required | Description    |
+| ---- | -------- | -------- | -------------- |
+| `id` | `string` | yes      | pattern `^ls_` |
+
+### Response 200
+
+| Field    | Type        |
+| -------- | ----------- |
+| `status` | `"deleted"` |
+| `id`     | `string`    |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `403` Forbidden
+- `404` Not found
+
+### Example
+
+```bash
+curl -X DELETE "$VIDCASTX_URL/api/v1/live-streams/ls_abc123" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+## Reset the stream key
+
+`POST` `/api/v1/live-streams/{id}/reset-stream-key`
+
+Replaces the stream key and returns the new one, once. The old key stops working for new connections at once; an encoder already streaming is not cut off. Needs an owner or admin role (API keys qualify).
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Path parameters
+
+| Name | Type     | Required | Description    |
+| ---- | -------- | -------- | -------------- |
+| `id` | `string` | yes      | pattern `^ls_` |
+
+### Response 200
+
+| Field                    | Type                                                                | Description                                                             |
+| ------------------------ | ------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `id`                     | `string`                                                            |                                                                         |
+| `name`                   | `string`                                                            |                                                                         |
+| `folderId`               | `string \| null`                                                    |                                                                         |
+| `visibility`             | `"public" \| "private"`                                             |                                                                         |
+| `status`                 | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |                                                                         |
+| `mode`                   | `"standard" \| "passthrough"`                                       |                                                                         |
+| `playbackId`             | `string`                                                            |                                                                         |
+| `playbackPolicy`         | `"public" \| "signed"`                                              |                                                                         |
+| `reconnectWindowSeconds` | `number`                                                            |                                                                         |
+| `recordingEnabled`       | `boolean`                                                           |                                                                         |
+| `externalId`             | `string \| null`                                                    |                                                                         |
+| `passthrough`            | `string \| null`                                                    |                                                                         |
+| `createdAt`              | `string (date-time)`                                                |                                                                         |
+| `updatedAt`              | `string (date-time)`                                                |                                                                         |
+| `playbackUrl`            | `string`                                                            |                                                                         |
+| `streamKey`              | `string`                                                            | `<live stream id>_<secret>`. Shown only now; reset it to get a new one. |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `403` Forbidden
+- `404` Not found
+
+### Example
+
+```bash
+curl -X POST "$VIDCASTX_URL/api/v1/live-streams/ls_abc123/reset-stream-key" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+## Disable a live stream
+
+`POST` `/api/v1/live-streams/{id}/disable`
+
+The stream refuses encoders until it is enabled. A live session is ended (`live_session.ended`, reason `disabled`). Sends `live_stream.disabled`; does nothing on a disabled stream. Needs an owner or admin role (API keys qualify).
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Path parameters
+
+| Name | Type     | Required | Description    |
+| ---- | -------- | -------- | -------------- |
+| `id` | `string` | yes      | pattern `^ls_` |
+
+### Response 200
+
+| Field                    | Type                                                                |
+| ------------------------ | ------------------------------------------------------------------- |
+| `id`                     | `string`                                                            |
+| `name`                   | `string`                                                            |
+| `folderId`               | `string \| null`                                                    |
+| `visibility`             | `"public" \| "private"`                                             |
+| `status`                 | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |
+| `mode`                   | `"standard" \| "passthrough"`                                       |
+| `playbackId`             | `string`                                                            |
+| `playbackPolicy`         | `"public" \| "signed"`                                              |
+| `reconnectWindowSeconds` | `number`                                                            |
+| `recordingEnabled`       | `boolean`                                                           |
+| `externalId`             | `string \| null`                                                    |
+| `passthrough`            | `string \| null`                                                    |
+| `createdAt`              | `string (date-time)`                                                |
+| `updatedAt`              | `string (date-time)`                                                |
+| `playbackUrl`            | `string`                                                            |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `403` Forbidden
+- `404` Not found
+- `409` Conflict
+
+### Example
+
+```bash
+curl -X POST "$VIDCASTX_URL/api/v1/live-streams/ls_abc123/disable" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+## Enable a live stream
+
+`POST` `/api/v1/live-streams/{id}/enable`
+
+A disabled stream becomes `idle` and accepts encoders again. Sends `live_stream.idle`; does nothing on a stream that is not disabled. Needs an owner or admin role (API keys qualify).
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Path parameters
+
+| Name | Type     | Required | Description    |
+| ---- | -------- | -------- | -------------- |
+| `id` | `string` | yes      | pattern `^ls_` |
+
+### Response 200
+
+| Field                    | Type                                                                |
+| ------------------------ | ------------------------------------------------------------------- |
+| `id`                     | `string`                                                            |
+| `name`                   | `string`                                                            |
+| `folderId`               | `string \| null`                                                    |
+| `visibility`             | `"public" \| "private"`                                             |
+| `status`                 | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |
+| `mode`                   | `"standard" \| "passthrough"`                                       |
+| `playbackId`             | `string`                                                            |
+| `playbackPolicy`         | `"public" \| "signed"`                                              |
+| `reconnectWindowSeconds` | `number`                                                            |
+| `recordingEnabled`       | `boolean`                                                           |
+| `externalId`             | `string \| null`                                                    |
+| `passthrough`            | `string \| null`                                                    |
+| `createdAt`              | `string (date-time)`                                                |
+| `updatedAt`              | `string (date-time)`                                                |
+| `playbackUrl`            | `string`                                                            |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `403` Forbidden
+- `404` Not found
+- `409` Conflict
+
+### Example
+
+```bash
+curl -X POST "$VIDCASTX_URL/api/v1/live-streams/ls_abc123/enable" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+## End the current session
+
+`POST` `/api/v1/live-streams/{id}/complete`
+
+Ends the live session now, without waiting for the encoder or the reconnect window: the stream becomes `idle` and its recording is finished. Sends `live_session.ended` (reason `completed`) and `live_stream.idle`. 409 when the stream is not live. Needs an owner or admin role (API keys qualify).
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Path parameters
+
+| Name | Type     | Required | Description    |
+| ---- | -------- | -------- | -------------- |
+| `id` | `string` | yes      | pattern `^ls_` |
+
+### Response 200
+
+| Field                    | Type                                                                |
+| ------------------------ | ------------------------------------------------------------------- |
+| `id`                     | `string`                                                            |
+| `name`                   | `string`                                                            |
+| `folderId`               | `string \| null`                                                    |
+| `visibility`             | `"public" \| "private"`                                             |
+| `status`                 | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |
+| `mode`                   | `"standard" \| "passthrough"`                                       |
+| `playbackId`             | `string`                                                            |
+| `playbackPolicy`         | `"public" \| "signed"`                                              |
+| `reconnectWindowSeconds` | `number`                                                            |
+| `recordingEnabled`       | `boolean`                                                           |
+| `externalId`             | `string \| null`                                                    |
+| `passthrough`            | `string \| null`                                                    |
+| `createdAt`              | `string (date-time)`                                                |
+| `updatedAt`              | `string (date-time)`                                                |
+| `playbackUrl`            | `string`                                                            |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `403` Forbidden
+- `404` Not found
+- `409` Conflict
+
+### Example
+
+```bash
+curl -X POST "$VIDCASTX_URL/api/v1/live-streams/ls_abc123/complete" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+## List a live stream's sessions
+
+`GET` `/api/v1/live-streams/{id}/sessions`
+
+Each time the stream went live, newest first: when it started and ended, why it ended, and the video its recording became. Pass the previous response's `nextCursor` as `cursor` for the next page.
+
+**Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
+
+### Path parameters
+
+| Name | Type     | Required | Description    |
+| ---- | -------- | -------- | -------------- |
+| `id` | `string` | yes      | pattern `^ls_` |
+
+### Query parameters
+
+| Name     | Type     | Required | Description            |
+| -------- | -------- | -------- | ---------------------- |
+| `limit`  | `number` | no       | 1 to 100. default `20` |
+| `cursor` | `string` | no       |                        |
+
+### Response 200
+
+| Field                         | Type                                                                  | Description                                                |
+| ----------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `nextCursor`                  | `string \| null`                                                      | Pass as `cursor` for the next page; null on the last page. |
+| `sessions`                    | `array<object>`                                                       |                                                            |
+| `sessions[].id`               | `string`                                                              |                                                            |
+| `sessions[].liveStreamId`     | `string`                                                              |                                                            |
+| `sessions[].startedAt`        | `string (date-time)`                                                  |                                                            |
+| `sessions[].endedAt`          | `string (date-time) \| null`                                          |                                                            |
+| `sessions[].endReason`        | `"disconnected" \| "completed" \| "disabled" \| "deleted" \| "error"` |                                                            |
+| `sessions[].recordingVideoId` | `string \| null`                                                      |                                                            |
+
+### Errors
+
+Errors are JSON, `{ "error": "message" }`.
+
+- `400` Bad request
+- `404` Not found
+
+### Example
+
+```bash
+curl "$VIDCASTX_URL/api/v1/live-streams/ls_abc123/sessions" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```

@@ -7,3 +7,5 @@ c20611a91d158bd1baa54a602f690c9830d63c44:scripts/ci-plan.sh:generic-api-key:96
 267a275534f6e50af742a78a939b42e420602a20:apps/system/api/signed-playback.system.test.ts:jwt:35
 # The expected Bunny token of a unit test's worked example (a made-up key), read as a generic API key.
 dc480ce3b650eefa90bd702865d0eede77c915b7:apps/api/test/bunny-token.test.ts:generic-api-key:10
+# A made-up stream key secret in a unit test (no stream has it); built at runtime since.
+0bc447b35e085e629b49497a4d77f4762e76754d:apps/api/test/live/stream-key.test.ts:generic-api-key:11
