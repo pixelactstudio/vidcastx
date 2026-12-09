@@ -1,6 +1,6 @@
 import type { LinkProps } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
-import { KeyRound, Library, Search, Trash2, Users, Webhook } from "lucide-react";
+import { KeyRound, Library, Radio, Search, Trash2, Users, Webhook } from "lucide-react";
 
 export interface NavItem {
   label: string;
@@ -21,6 +21,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Library", icon: Library, to: "/library" },
       { label: "Trash", icon: Trash2, to: "/trash" },
       { label: "Search", icon: Search, to: "/search" },
+      { label: "Live streams", icon: Radio, to: "/live/streams" },
     ],
   },
   {
