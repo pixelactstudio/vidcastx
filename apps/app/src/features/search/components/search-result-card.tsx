@@ -8,21 +8,32 @@ import type { SearchHit } from "#app/features/search/utils/search-results";
 import { useActiveOrg } from "#app/features/organizations";
 import { resultTarget, resultTimestamp } from "#app/features/search/utils/search-results";
 import { videoQueryOptions } from "#app/features/videos";
+import { formatDate, formatDuration } from "#app/lib/format";
 
-function Poster({ videoId }: { videoId: string }) {
+/** The search API answers with ids and text only; poster, length and date come from the (cached) video itself. */
+function useHitVideo(videoId: string) {
   const { id: orgId } = useActiveOrg();
-  // The search API answers with ids and text only; the poster comes from the (cached) video itself.
-  const poster = useQuery({ ...videoQueryOptions(orgId, videoId), select: (video) => video.thumbnailUrl });
+  return useQuery({
+    ...videoQueryOptions(orgId, videoId),
+    select: (video) => ({ thumbnailUrl: video.thumbnailUrl, duration: video.duration, createdAt: video.createdAt }),
+  }).data;
+}
 
+function Poster({ url, duration }: { url: string | null | undefined; duration: number | null | undefined }) {
   return (
     <div className="bg-muted relative aspect-video w-40 shrink-0 overflow-hidden">
-      {poster.data ? (
-        <img src={poster.data} alt="" loading="lazy" className="size-full object-cover" />
+      {url ? (
+        <img src={url} alt="" loading="lazy" className="size-full object-cover" />
       ) : (
         <div className="text-muted-foreground flex size-full items-center justify-center">
           <Film className="size-5" />
         </div>
       )}
+      {duration ? (
+        <span className="absolute right-1 bottom-1 bg-black/75 px-1 py-px font-mono text-[10px] text-white tabular-nums">
+          {formatDuration(duration)}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -31,16 +42,17 @@ function Poster({ videoId }: { videoId: string }) {
 export function SearchResultCard({ hit }: { hit: SearchHit }) {
   const { videoId, t } = resultTarget(hit);
   const timestamp = resultTimestamp(hit);
+  const video = useHitVideo(videoId);
 
   return (
     <Link
       to="/videos/$videoId"
       params={{ videoId }}
       search={{ t }}
-      className="hover:bg-muted/60 focus-visible:ring-ring flex gap-3 p-2 outline-none focus-visible:ring-2"
+      className="hover:bg-muted/60 focus-visible:ring-ring flex gap-4 p-2 outline-none focus-visible:ring-2"
     >
-      <Poster videoId={videoId} />
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+      <Poster url={video?.thumbnailUrl} duration={video?.duration} />
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5 py-0.5">
         <div className="flex flex-wrap items-center gap-2">
           <p className="truncate text-sm font-medium">{hit.title}</p>
           {timestamp ? (
@@ -52,7 +64,8 @@ export function SearchResultCard({ hit }: { hit: SearchHit }) {
             <Badge variant="outline">Title</Badge>
           )}
         </div>
-        {hit.snippet ? <p className="text-muted-foreground line-clamp-3 text-xs">{hit.snippet}</p> : null}
+        {video ? <p className="text-muted-foreground text-xs">Uploaded {formatDate(video.createdAt)}</p> : null}
+        {hit.snippet ? <p className="text-muted-foreground line-clamp-2 text-xs">{hit.snippet}</p> : null}
       </div>
     </Link>
   );

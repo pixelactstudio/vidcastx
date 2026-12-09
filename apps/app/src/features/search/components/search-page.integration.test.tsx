@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 
 import { SearchPage } from "#app/features/search/components/search-page";
@@ -69,19 +69,22 @@ describe("Search page", () => {
 
     const link = await screen.findByRole("link", { name: /Beta announcement/ });
     expect(link).toHaveTextContent("Title");
-    expect(link).not.toHaveTextContent("0:00");
+    // No timestamp badge; the poster's "10:00" is the video's length.
+    expect(within(link).queryByText("0:00")).not.toBeInTheDocument();
     expect(link).toHaveAttribute("href", "/videos/vid_weekly");
     expect(screen.getByText("Matching titles and transcripts")).toBeVisible();
   });
 
-  test("shows the video's poster next to its result", async () => {
+  test("shows the video's poster, length and upload date next to its result", async () => {
     fakeSearchServer({ mode: "text", results: [hit({ snippet: "hello", startSeconds: 5 })] });
     await renderInApp(<SearchPage q="hello" />, { paths: ROUTES });
-    await screen.findByRole("link", { name: /Weekly sync/ });
+    const link = await screen.findByRole("link", { name: /Weekly sync/ });
 
     await waitFor(() => {
       expect(document.querySelector("img")).toHaveAttribute("src", "https://cdn.example.test/vid_weekly.jpg");
     });
+    expect(within(link).getByText("10:00")).toBeVisible();
+    expect(within(link).getByText("Uploaded Dec 1, 2026")).toBeVisible();
   });
 
   test("says when nothing matches", async () => {
