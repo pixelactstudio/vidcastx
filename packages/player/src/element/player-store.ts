@@ -56,3 +56,9 @@ export function seekableRanges(store: PlayerStore): (readonly [number, number])[
   const seekable: unknown = Reflect.get(store, "seekable");
   return Array.isArray(seekable) ? seekable.filter((range) => isTimeRange(range)) : [];
 }
+
+/** The live feature's `liveEdgeStart` (seconds), or `NaN` when the store has none. */
+export function liveEdgeStart(store: PlayerStore): number {
+  const value: unknown = Reflect.get(store, "liveEdgeStart");
+  return typeof value === "number" ? value : Number.NaN;
+}

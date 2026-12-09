@@ -1,5 +1,5 @@
 import type { DvrBar } from "../core/dvr";
-import { formatBehindLive, LIVE_EDGE_SECONDS } from "../core/dvr";
+import { formatBehindLive, isAtLive } from "../core/dvr";
 import { formatTimestamp } from "../core/tracks";
 import { adoptStyles, DVR_BAR_CSS } from "./styles";
 
@@ -39,6 +39,8 @@ export class VidcastxDvrBarElement extends HTMLElement {
   readonly #label: HTMLSpanElement;
   /** While the viewer drags, the bar follows the pointer, not the playhead. */
   #dragging = false;
+  /** The player's live edge at the last update (`NaN` when unknown), for labelling a drag. */
+  #liveEdgeStart = Number.NaN;
 
   constructor() {
     super();
@@ -94,8 +96,9 @@ export class VidcastxDvrBarElement extends HTMLElement {
     }
   }
 
-  /** Shows `bar`, or hides the bar when there is nothing to seek in (null). */
-  update(bar: DvrBar | null): void {
+  /** Shows `bar`, or hides the bar when there is nothing to seek in (null). `liveEdgeStart` labels drags. */
+  update(bar: DvrBar | null, liveEdgeStart = Number.NaN): void {
+    this.#liveEdgeStart = liveEdgeStart;
     this.toggleAttribute("data-active", bar !== null);
     if (!bar) {
       delete this.dataset.behindLive;
@@ -120,7 +123,7 @@ export class VidcastxDvrBarElement extends HTMLElement {
     const end = Number(this.#slider.max);
     const position = Number(this.#slider.value);
     const behind = end - position;
-    const bar = { start, end, position, behind, atLive: behind <= LIVE_EDGE_SECONDS };
+    const bar = { start, end, position, behind, atLive: isAtLive(position, end, this.#liveEdgeStart) };
     this.#label.textContent = formatBehindLive(bar);
     this.#slider.setAttribute("aria-valuetext", spokenBehind(bar));
     this.style.setProperty("--vidcastx-dvr-progress", `${String(this.#progress(position, bar))}%`);

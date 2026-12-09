@@ -44,7 +44,7 @@ import {
   VidcastxLiveStateEvent,
   VidcastxTimeUpdateEvent,
 } from "./events";
-import { playerStore, seekableRanges } from "./player-store";
+import { liveEdgeStart, playerStore, seekableRanges } from "./player-store";
 import { adoptStyles, PLAYER_CSS } from "./styles";
 
 const HLS_MIME_TYPE = "application/vnd.apple.mpegurl";
@@ -739,7 +739,8 @@ export class VidcastxPlayerElement extends HTMLElement {
     if (store) dvr.toggleAttribute("data-hidden", !store.controlsVisible);
     const playing = (this.#liveState === "live" || this.#liveState === "reconnecting") && Boolean(media.source);
     const range = playing && store ? seekWindow(seekableRanges(store)) : null;
-    dvr.update(dvrBar(this.#metadata?.dvrWindowSeconds ?? 0, range, media.currentTime));
+    const edge = store ? liveEdgeStart(store) : Number.NaN;
+    dvr.update(dvrBar(this.#metadata?.dvrWindowSeconds ?? 0, range, media.currentTime, edge), edge);
   }
 
   /** Moves to `state`: the attribute, the screen and the `livestatechange` event. */

@@ -7,10 +7,20 @@ export interface SeekWindow {
 }
 
 /**
- * How far behind the newest video still counts as live, in seconds: the same
- * tolerance as the Video.js live button, so the bar and the button agree.
+ * When the viewer counts as live, the Video.js live button's rule, so the bar
+ * and the button agree: no more than `LIVE_EDGE_TOLERANCE_SECONDS` behind the
+ * player's live edge (`liveEdgeStart`, a few segments before the newest one,
+ * where hls.js plays live), or, while that is unknown, within the last
+ * `LIVE_TAIL_SECONDS` of the seekable window.
  */
-export const LIVE_EDGE_SECONDS = 5;
+export const LIVE_EDGE_TOLERANCE_SECONDS = 5;
+export const LIVE_TAIL_SECONDS = 10;
+
+/** Whether a playhead at `position` is watching live (see `LIVE_EDGE_TOLERANCE_SECONDS`). */
+export function isAtLive(position: number, end: number, liveEdgeStart: number): boolean {
+  if (Number.isFinite(liveEdgeStart)) return position >= liveEdgeStart - LIVE_EDGE_TOLERANCE_SECONDS;
+  return end - position <= LIVE_TAIL_SECONDS;
+}
 
 /**
  * The span of the seekable ranges (`[start, end]` pairs, as the player store
@@ -36,20 +46,25 @@ export interface DvrBar {
   position: number;
   /** Seconds behind the newest video. */
   behind: number;
-  /** Whether the viewer is watching live (within `LIVE_EDGE_SECONDS` of the end). */
+  /** Whether the viewer is watching live (`isAtLive`). */
   atLive: boolean;
 }
 
 /**
  * The DVR bar for a stream with a DVR window of `dvrWindowSeconds`, or null
  * when there is nothing to show: no DVR, no seekable video yet, or no known
- * playhead.
+ * playhead. `liveEdgeStart` is the player's live edge (`NaN` when unknown).
  */
-export function dvrBar(dvrWindowSeconds: number, window: SeekWindow | null, currentTime: number): DvrBar | null {
+export function dvrBar(
+  dvrWindowSeconds: number,
+  window: SeekWindow | null,
+  currentTime: number,
+  liveEdgeStart = Number.NaN,
+): DvrBar | null {
   if (dvrWindowSeconds <= 0 || !window || !Number.isFinite(currentTime)) return null;
   const position = Math.min(Math.max(currentTime, window.start), window.end);
   const behind = window.end - position;
-  return { start: window.start, end: window.end, position, behind, atLive: behind <= LIVE_EDGE_SECONDS };
+  return { start: window.start, end: window.end, position, behind, atLive: isAtLive(position, window.end, liveEdgeStart) };
 }
 
 /** How far behind live, as the bar labels it: `LIVE`, or `-1:05` / `-1:02:03`. */
