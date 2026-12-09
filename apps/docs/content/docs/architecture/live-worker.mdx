@@ -94,17 +94,17 @@ When the encoder goes offline, ingest sets `live:ended:<session id>` (for an hou
 
 ## Configuration
 
-| Variable                      | Default                    | Notes                                                                       |
-| ----------------------------- | -------------------------- | --------------------------------------------------------------------------- |
-| `API_URL`                     | (required)                 | The API on the internal network.                                            |
-| `LIVE_WORKER_ID`              | `worker-live`              | M2M client ID.                                                              |
-| `LIVE_WORKER_SECRET`          | (required)                 | M2M secret: the API's `TRANSCODER_SECRET`.                                  |
-| `LIVE_READ_SECRET`            | (required)                 | MediaMTX read secret of the user `live-worker`.                             |
+| Variable                      | Default                    | Notes                                                                                          |
+| ----------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------- |
+| `API_URL`                     | (required)                 | The API on the internal network.                                                               |
+| `LIVE_WORKER_ID`              | `worker-live`              | M2M client ID.                                                                                 |
+| `LIVE_WORKER_SECRET`          | (required)                 | M2M secret: the API's `TRANSCODER_SECRET`.                                                     |
+| `LIVE_READ_SECRET`            | (required)                 | MediaMTX read secret of the user `live-worker`.                                                |
 | `MEDIAMTX_HOST`               | (required)                 | MediaMTX on the internal network (`mediamtx` in compose), for jobs that name no ingest server. |
-| `MEDIAMTX_RTSP_PORT`          | `8554`                     | MediaMTX's RTSP port.                                                       |
-| `LIVE_MAX_STREAMS_PER_WORKER` | `4`                        | Sessions one worker runs at once.                                           |
-| `HW_ENCODER`                  | `libx264`                  | Video encoder of standard mode.                                             |
-| `LIVE_HTTP_PORT`              | `4200`                     | Port of `/health` and `/live/…`.                                            |
-| `LIVE_INTERNAL_URL`           | `http://<hostname>:<port>` | The address registered in `live:owner:<stream id>`.                         |
-| `LIVE_OUTPUT_DIR`             | `/var/lib/vidcastx-live`   | Where sessions write their HLS (the image's default; a temp folder in dev). |
-| `SHUTDOWN_GRACE_SECONDS`      | `10`                       | How long a stopping worker waits before exiting.                            |
+| `MEDIAMTX_RTSP_PORT`          | `8554`                     | MediaMTX's RTSP port.                                                                          |
+| `LIVE_MAX_STREAMS_PER_WORKER` | `4`                        | Sessions one worker runs at once.                                                              |
+| `HW_ENCODER`                  | `libx264`                  | Video encoder of standard mode.                                                                |
+| `LIVE_HTTP_PORT`              | `4200`                     | Port of `/health` and `/live/…`.                                                               |
+| `LIVE_INTERNAL_URL`           | `http://<hostname>:<port>` | The address registered in `live:owner:<stream id>`.                                            |
+| `LIVE_OUTPUT_DIR`             | `/var/lib/vidcastx-live`   | Where sessions write their HLS (the image's default; a temp folder in dev).                    |
+| `SHUTDOWN_GRACE_SECONDS`      | `10`                       | How long a stopping worker waits before exiting.                                               |

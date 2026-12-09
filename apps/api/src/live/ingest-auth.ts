@@ -39,7 +39,11 @@ const NOT_ALLOWED = { allowed: false, status: 401, error: "Not allowed" } as con
  * stream is neither disabled nor already live (a stream inside its reconnect
  * window, `disconnected`, takes its encoder back).
  */
-async function authorizePublish(path: string, password: string, serverId: string | undefined): Promise<IngestAuthDecision> {
+async function authorizePublish(
+  path: string,
+  password: string,
+  serverId: string | undefined,
+): Promise<IngestAuthDecision> {
   const liveStreamId = liveStreamIdFromPath(path);
   const key = parseStreamKey(password);
   if (liveStreamId === null || key === null || key.liveStreamId !== liveStreamId) return BAD_KEY;

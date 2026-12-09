@@ -72,7 +72,9 @@ async function openSessionId(liveStreamId: string): Promise<string | null> {
 /** What the live worker needs to pull the stream from its ingest server. */
 function ingestOfJob(server: IngestServer): LiveJobIngest {
   // The implicit default server leaves the host to the worker's own MEDIAMTX_HOST.
-  return server.rtsp === null ? { serverId: server.id } : { serverId: server.id, host: server.rtsp.host, rtspPort: server.rtsp.port };
+  return server.rtsp === null
+    ? { serverId: server.id }
+    : { serverId: server.id, host: server.rtsp.host, rtspPort: server.rtsp.port };
 }
 
 async function queueSession(stream: SyncedStream, server: IngestServer, sessionId: string): Promise<void> {
@@ -190,7 +192,11 @@ interface OnlinePath {
 }
 
 /** Decide one online path of the cron's pass. */
-async function reconcileOnlinePath(online: OnlinePath, stream: SyncedStream | undefined, now: Date): Promise<SyncOutcome> {
+async function reconcileOnlinePath(
+  online: OnlinePath,
+  stream: SyncedStream | undefined,
+  now: Date,
+): Promise<SyncOutcome> {
   const { server, path } = online;
   const client = mediaMtxFor(server);
   if (!stream || stream.status === "disabled") return kick(client, path);
