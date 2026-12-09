@@ -6,9 +6,9 @@ import { setMediaMtxClient } from "@server/live/mediamtx";
 import { markIngestServerDown } from "@server/live/placement";
 import { liveSettings } from "@server/live/settings";
 import { generateStreamKey } from "@server/live/stream-key";
-import { reconcileLiveOnce } from "@server/modules/internal/cron";
+import { dispatcherCronPlugin, reconcileLiveOnce } from "@server/modules/internal/cron";
 import { liveAuthRateLimiter } from "@server/modules/internal/rate-limiter";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { and, eq, isNull } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -67,6 +67,11 @@ function useServers(...servers: IngestServer[]): void {
   fakes = new Map(servers.map((each) => [each.id, new FakeMediaMtx()]));
   setMediaMtxClient((each) => fake(each.id));
 }
+
+beforeAll(() => {
+  // The schedules start with the import: a real reconciler tick would take the lock, or write during a reset.
+  for (const job of Object.values(dispatcherCronPlugin.store.cron)) job.stop();
+});
 
 beforeEach(async () => {
   useServers(server("a"), server("b"));
