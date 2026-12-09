@@ -1,25 +1,19 @@
 /**
- * The player's live mode (L5): `<vidcastx-player>` from `@vidcastx/player`, built as its one-file CDN
- * bundle, on a page served from the app's origin (the API trusts it). FFmpeg pushes a generated
- * (`lavfi`) stream to MediaMTX; the live worker and the API (L2–L4) turn it into HLS. The player
- * waits for the stream and starts by itself, plays it live, shows the ended screen when the
- * encoder stops, reconnects after a drop, and shows the disabled screen. With a DVR window (L8) the
- * viewer seeks back on the player's DVR bar and returns to live with the live button. The watch page
- * and the embed render the same player, so the last test drives them for a live stream.
+ * The player's live mode (L5) on the public pages, which render `<vidcastx-player>` from
+ * `@vidcastx/player`. FFmpeg pushes a generated (`lavfi`) stream to MediaMTX; the live worker and
+ * the API (L2–L4) turn it into HLS. On the watch page the player waits for the stream and starts by
+ * itself, plays it live, shows the ended screen when the encoder stops, reconnects after a drop,
+ * and shows the disabled screen. With a DVR window (L8) the viewer seeks back on the player's DVR
+ * bar and returns to live with the live button. The last test drives the watch page and the embed together.
  */
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { z } from "zod";
 
 import type { Tenant } from "../src/lib/api-client.ts";
-import { REPO_ROOT, urls } from "../src/config.ts";
 import { newTenant } from "../src/lib/api-client.ts";
 import { parseJson } from "../src/lib/http.ts";
 import { LivePublisher } from "../src/lib/live-publisher.ts";
-import { run } from "../src/lib/process.ts";
 import { expectPlaying, play, playerVideo } from "./helpers.ts";
 
 /** From the encoder connecting to the stream playing: MediaMTX, the live worker's first segments, the API. */
@@ -27,7 +21,9 @@ const GO_LIVE_TIMEOUT_MS = 90_000;
 /** A status change reaches the player within one poll (10 s while live) plus the API's own detection. */
 const STATE_TIMEOUT_MS = 60_000;
 
-const HARNESS = `${urls.app}/__live-player-test`;
+// The player starts a stream by itself when it goes live. Chromium blocks that without a gesture
+// unless the video is muted, and the public pages play with sound: lift the policy for this file.
+test.use({ launchOptions: { args: ["--autoplay-policy=no-user-gesture-required"] } });
 
 const StreamSchema = z.object({
   id: z.string(),
@@ -37,21 +33,9 @@ const StreamSchema = z.object({
 type Stream = z.infer<typeof StreamSchema>;
 
 let tenant: Tenant;
-let bundleDirectory = "";
 
-// One bundle per worker process: workers build in parallel, each into its own folder.
 test.beforeAll(async () => {
-  bundleDirectory = await mkdtemp(path.join(tmpdir(), "vidcastx-player-"));
-  await run(
-    "pnpm",
-    ["--filter", "@vidcastx/player", "exec", "vite", "build", "--mode", "cdn", "--outDir", bundleDirectory],
-    { cwd: REPO_ROOT, capture: true },
-  );
   tenant = await newTenant("live-player");
-});
-
-test.afterAll(async () => {
-  if (bundleDirectory) await rm(bundleDirectory, { recursive: true, force: true });
 });
 
 async function createStream(name: string, reconnectWindowSeconds: number, dvrWindowSeconds = 0): Promise<Stream> {
@@ -68,25 +52,12 @@ async function createStream(name: string, reconnectWindowSeconds: number, dvrWin
   );
 }
 
-/**
- * Opens a page with one muted `<vidcastx-player>` (muted, so the browser lets it start by itself
- * when the stream goes live) and returns the element.
- */
+/** Opens the stream's watch page and returns its player. */
 async function openPlayer(page: Page, playbackId: string): Promise<Locator> {
-  await page.route(`${HARNESS}/vidcastx-player.js`, async (route) => {
-    await route.fulfill({ path: path.join(bundleDirectory, "vidcastx-player.js"), contentType: "text/javascript" });
-  });
-  await page.route(`${HARNESS}/`, async (route) => {
-    await route.fulfill({
-      contentType: "text/html",
-      body: `<!doctype html><html lang="en"><meta charset="utf-8"><title>Live player</title>
-        <body style="max-width: 48rem; margin: 2rem auto">
-        <vidcastx-player playback-id="${playbackId}" api-url="${urls.api}" muted></vidcastx-player>
-        <script src="vidcastx-player.js"></script>`,
-    });
-  });
-  await page.goto(`${HARNESS}/`);
-  return page.locator("vidcastx-player");
+  await page.goto(`/v/${playbackId}`);
+  const player = page.locator("vidcastx-player");
+  await expect(player).toHaveAttribute("playback-id", playbackId);
+  return player;
 }
 
 /** The player's live screen: waiting, reconnecting, ended or disabled (Video.js has status regions of its own). */
@@ -138,7 +109,10 @@ test("waits for the stream, starts by itself, plays it live and shows the ended 
 /** The DVR bar's seekable span (seconds), from its slider; 0 while it shows nothing. */
 async function dvrSpan(player: Locator): Promise<number> {
   return player.locator("vidcastx-dvr-bar input[type=range]").evaluate((slider) => {
-    if (!(slider instanceof HTMLInputElement) || slider.closest("[data-active]") === null) return 0;
+    // The slider sits in the bar's shadow root: `closest` would stop there, so ask the host.
+    const root = slider.getRootNode();
+    const active = root instanceof ShadowRoot && root.host.hasAttribute("data-active");
+    if (!(slider instanceof HTMLInputElement) || !active) return 0;
     const span = Number(slider.max) - Number(slider.min);
     return Number.isFinite(span) ? span : 0;
   });
@@ -176,7 +150,8 @@ test("seeks back on a DVR stream and returns to live with the live button", asyn
     expect(await behindLive(player)).toBeGreaterThanOrEqual(15);
     await expect(player).toHaveAttribute("data-live-state", "live");
 
-    // The live button takes the viewer back to live.
+    // The live button takes the viewer back to live (hovering brings the controls back first).
+    await player.hover();
     await player.locator("media-live-button").click();
     await expect(bar).toHaveAttribute("data-at-live", "", { timeout: STATE_TIMEOUT_MS });
     expect(await behindLive(player)).toBeLessThan(15);
@@ -235,9 +210,7 @@ test("shows the disabled screen for a disabled stream", async ({ page }) => {
 
 test("the watch page and the embed show a live stream's screens and play it", async ({ context, page }) => {
   const stream = await createStream("Player: watch page and embed", 0);
-  await page.goto(`/v/${stream.playbackId}`);
-  const watchPlayer = page.locator("vidcastx-player");
-  await expect(watchPlayer).toHaveAttribute("playback-id", stream.playbackId);
+  const watchPlayer = await openPlayer(page, stream.playbackId);
   await expect(watchPlayer).toHaveAttribute("data-live-state", "waiting");
   await expect(screenOf(watchPlayer)).toHaveText(/has not started yet/);
   await expect(page.getByText("This video is not ready to play yet.")).toHaveCount(0);
@@ -250,7 +223,7 @@ test("the watch page and the embed show a live stream's screens and play it", as
 
     const publisher = await LivePublisher.start(stream.publish.rtmpPublishUrl, "rtmp");
     try {
-      // Unmuted, the browser blocks the player's own start, so the viewer starts it (muted here).
+      // Both pages play it; play() is a no-op when the player already started it.
       for (const [scope, player] of [
         [page, watchPlayer],
         [embed, embedPlayer],
