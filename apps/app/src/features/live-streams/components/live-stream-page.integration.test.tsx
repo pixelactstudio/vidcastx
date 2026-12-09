@@ -101,6 +101,22 @@ describe("Live stream page", () => {
     expect(await screen.findByLabelText("Server (RTMPS)")).toHaveValue("rtmps://live.example.test:1936/live");
   });
 
+  test("lists the DVR window with the other settings", async () => {
+    fakeStreamServer({ dvrWindowSeconds: 1800 });
+    await renderInApp(<LiveStreamPage liveStreamId={ID} />);
+
+    const dvr = (await screen.findByText("DVR window")).closest("div");
+    expect(dvr).toHaveTextContent("DVR window30 min");
+  });
+
+  test("says Off for a stream without a DVR window", async () => {
+    fakeStreamServer({ dvrWindowSeconds: 0 });
+    await renderInApp(<LiveStreamPage liveStreamId={ID} />);
+
+    const dvr = (await screen.findByText("DVR window")).closest("div");
+    expect(dvr).toHaveTextContent("DVR windowOff");
+  });
+
   test("resets the key after confirmation and shows the new one once", async () => {
     const api = fakeStreamServer();
     const { user } = await renderInApp(<LiveStreamPage liveStreamId={ID} />);

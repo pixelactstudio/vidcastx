@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 
 import {
   Dialog,
@@ -16,11 +17,14 @@ import { Switch } from "@vidcastx/ui/components/switch";
 import type { CreateLiveStreamBody } from "#app/features/live-streams/validator/live-stream-schema";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { FolderPicker } from "#app/features/library";
+import { liveLimitsQueryOptions } from "#app/features/live-streams/api/live-stream-queries";
 import {
   DEFAULT_LIVE_STREAM_FORM,
-  LiveStreamFormSchema,
+  DVR_CEILING_SECONDS,
+  liveStreamFormSchema,
   toCreateBody,
 } from "#app/features/live-streams/validator/live-stream-schema";
+import { useActiveOrg } from "#app/features/organizations";
 
 interface CreateLiveStreamDialogProps {
   open: boolean;
@@ -30,9 +34,14 @@ interface CreateLiveStreamDialogProps {
 }
 
 export function CreateLiveStreamDialog({ open, onOpenChange, onCreate }: CreateLiveStreamDialogProps) {
+  const { id: orgId } = useActiveOrg();
+  const limits = useQuery(liveLimitsQueryOptions(orgId, open));
+  // Until the server's limit is in (or if it cannot be read), the API's own ceiling; the API checks either way.
+  const dvrMaxSeconds = limits.data?.dvrMaxSeconds ?? DVR_CEILING_SECONDS;
+  const dvrMaxMinutes = Math.floor(dvrMaxSeconds / 60);
   const form = useAppForm({
     defaultValues: DEFAULT_LIVE_STREAM_FORM,
-    validators: { onSubmit: LiveStreamFormSchema },
+    validators: { onSubmit: liveStreamFormSchema(dvrMaxSeconds) },
     onSubmit: async ({ value }) => {
       try {
         await onCreate(toCreateBody(value));
@@ -151,6 +160,37 @@ export function CreateLiveStreamDialog({ open, onOpenChange, onCreate }: CreateL
               );
             }}
           </form.Field>
+
+          {dvrMaxMinutes > 0 ? (
+            <form.Field name="dvrWindowMinutes">
+              {(field) => {
+                const invalid = field.state.meta.isTouched && !field.state.meta.isValid;
+                return (
+                  <Field data-invalid={invalid}>
+                    <FieldLabel htmlFor="live-dvr">DVR window (minutes)</FieldLabel>
+                    <Input
+                      id="live-dvr"
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={dvrMaxMinutes}
+                      aria-invalid={invalid}
+                      value={Number.isNaN(field.state.value) ? "" : String(field.state.value)}
+                      onBlur={field.handleBlur}
+                      onChange={(event) => {
+                        field.handleChange(event.target.value === "" ? Number.NaN : Number(event.target.value));
+                      }}
+                    />
+                    <FieldDescription>
+                      How far back viewers can seek while the stream is live. 0 turns it off; this server allows up to{" "}
+                      {dvrMaxMinutes} minutes.
+                    </FieldDescription>
+                    {invalid ? <FieldError errors={field.state.meta.errors} /> : null}
+                  </Field>
+                );
+              }}
+            </form.Field>
+          ) : null}
 
           <form.Field name="recordingEnabled">
             {(field) => (
