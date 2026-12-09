@@ -180,15 +180,15 @@ describe("a session that ends", () => {
   });
 });
 
-describe("POST /api/internal/live/sessions/:sessionId/recording", () => {
-  async function endedSession() {
-    const orgId = await createOrganization();
-    const endpoint = await subscribeToEverything(orgId);
-    const stream = await insertLiveStream(orgId);
-    const session = await runSession(stream.id);
-    return { orgId, endpoint, sessionId: session.id, videoId: session.recordingVideoId ?? "" };
-  }
+async function endedSession() {
+  const orgId = await createOrganization();
+  const endpoint = await subscribeToEverything(orgId);
+  const stream = await insertLiveStream(orgId);
+  const session = await runSession(stream.id);
+  return { orgId, endpoint, sessionId: session.id, videoId: session.recordingVideoId ?? "" };
+}
 
+describe("POST /api/internal/live/sessions/:sessionId/recording", () => {
   it("queues the uploaded recording for transcoding, like a finished upload", async () => {
     const { sessionId, videoId } = await endedSession();
 
@@ -286,14 +286,14 @@ describe("POST /api/internal/live/sessions/:sessionId/recording", () => {
   });
 });
 
-describe("requeueStalledRecordings", () => {
-  /** Make the session's end `ms` old. */
-  async function ageEnd(sessionId: string, ms: number): Promise<void> {
-    await db.execute(
-      sql`UPDATE live_session SET ended_at = now() - make_interval(secs => ${ms / 1000}) WHERE id = ${sessionId}`,
-    );
-  }
+/** Make the session's end `ms` old. */
+async function ageEnd(sessionId: string, ms: number): Promise<void> {
+  await db.execute(
+    sql`UPDATE live_session SET ended_at = now() - make_interval(secs => ${ms / 1000}) WHERE id = ${sessionId}`,
+  );
+}
 
+describe("requeueStalledRecordings", () => {
   it("queues again a recording still a draft a while after its session ended, once", async () => {
     const orgId = await createOrganization();
     const stream = await insertLiveStream(orgId);
@@ -327,32 +327,32 @@ describe("requeueStalledRecordings", () => {
   });
 });
 
+async function streamWithKey(overrides: Partial<typeof liveStreams.$inferInsert> = {}) {
+  const orgId = await createOrganization();
+  const id = generateId("ls");
+  const { streamKey, hash } = generateStreamKey(id);
+  const stream = await insertLiveStream(orgId, { id, streamKeyHash: hash, ...overrides });
+  return { stream, streamKey };
+}
+
+async function reportDisk(full: boolean): Promise<void> {
+  const value: RecordingDiskReport = {
+    freeBytes: full ? 100 : 10_000_000_000,
+    totalBytes: 20_000_000_000,
+    minFreeBytes: 1_000_000_000,
+    full,
+    checkedAt: new Date().toISOString(),
+  };
+  await redis.set(LIVE_RECORDING_DISK_KEY, JSON.stringify(value), "EX", 30);
+}
+
+const publish = (liveStreamId: string, password: string) =>
+  api.internal.live.auth.post({ action: "publish", path: `live/${liveStreamId}`, password, ip: "203.0.113.20" });
+
 describe("POST /internal/live/auth: recordings volume nearly full", () => {
-  async function streamWithKey(overrides: Partial<typeof liveStreams.$inferInsert> = {}) {
-    const orgId = await createOrganization();
-    const id = generateId("ls");
-    const { streamKey, hash } = generateStreamKey(id);
-    const stream = await insertLiveStream(orgId, { id, streamKeyHash: hash, ...overrides });
-    return { stream, streamKey };
-  }
-
-  async function report(full: boolean): Promise<void> {
-    const value: RecordingDiskReport = {
-      freeBytes: full ? 100 : 10_000_000_000,
-      totalBytes: 20_000_000_000,
-      minFreeBytes: 1_000_000_000,
-      full,
-      checkedAt: new Date().toISOString(),
-    };
-    await redis.set(LIVE_RECORDING_DISK_KEY, JSON.stringify(value), "EX", 30);
-  }
-
-  const publish = (liveStreamId: string, password: string) =>
-    api.internal.live.auth.post({ action: "publish", path: `live/${liveStreamId}`, password, ip: "203.0.113.20" });
-
   it("refuses a new session while the live worker reports the volume full", async () => {
     const { stream, streamKey } = await streamWithKey();
-    await report(true);
+    await reportDisk(true);
 
     const { status } = await publish(stream.id, streamKey);
 
@@ -364,7 +364,7 @@ describe("POST /internal/live/auth: recordings volume nearly full", () => {
     const { stream, streamKey } = await streamWithKey();
 
     expect((await publish(stream.id, streamKey)).status).toBe(200);
-    await report(false);
+    await reportDisk(false);
     expect((await publish(stream.id, streamKey)).status).toBe(200);
   });
 
@@ -372,7 +372,7 @@ describe("POST /internal/live/auth: recordings volume nearly full", () => {
     const { stream, streamKey } = await streamWithKey({ reconnectWindowSeconds: 60 });
     await moveLiveStream(stream.id, "connected");
     await moveLiveStream(stream.id, "disconnected");
-    await report(true);
+    await reportDisk(true);
 
     expect((await publish(stream.id, streamKey)).status).toBe(200);
   });

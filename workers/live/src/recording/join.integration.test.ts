@@ -121,6 +121,46 @@ describe("joinSegments", () => {
   });
 });
 
+/** Lay out MediaMTX's recordings of stream `ls_1`, as finished files (not written for a minute). */
+async function recordings(names: string[]): Promise<string[]> {
+  const directory = streamRecordingDir(root, "ls_1");
+  await mkdir(directory, { recursive: true });
+  const source = path.join(root, "source.mp4");
+  await recordSegment(source, 2, "testsrc2");
+  const finished = new Date(Date.now() - 60_000);
+  const files = names.map((name) => path.join(directory, `${name}.mp4`));
+  for (const file of files) {
+    await copyFile(source, file);
+    await utimes(file, finished, finished);
+  }
+  await rm(source);
+  return files;
+}
+
+function fakeDeps() {
+  const uploads: { key: string; probe: Awaited<ReturnType<typeof probe>> }[] = [];
+  const reports: { sessionId: string; videoId: string; report: RecordingReport }[] = [];
+  return {
+    uploads,
+    reports,
+    deps: {
+      recordingsDir: root,
+      quietMs: 1000,
+      maxSettleMs: 5000,
+      settlePollMs: 100,
+      upload: async (key: string, file: string) => {
+        uploads.push({ key, probe: await probe(file) });
+      },
+      api: {
+        reportRecording: (sessionId: string, videoId: string, report: RecordingReport) => {
+          reports.push({ sessionId, videoId, report });
+          return Promise.resolve("reported" as const);
+        },
+      },
+    },
+  };
+}
+
 describe("processRecording", () => {
   const SESSION_START = new Date("2026-12-09T10:00:00.000Z");
 
@@ -137,45 +177,7 @@ describe("processRecording", () => {
     };
   }
 
-  /** Lay out MediaMTX's recordings of stream `ls_1`, as finished files (not written for a minute). */
-  async function recordings(names: string[]): Promise<string[]> {
-    const directory = streamRecordingDir(root, "ls_1");
-    await mkdir(directory, { recursive: true });
-    const source = path.join(root, "source.mp4");
-    await recordSegment(source, 2, "testsrc2");
-    const finished = new Date(Date.now() - 60_000);
-    const files = names.map((name) => path.join(directory, `${name}.mp4`));
-    for (const file of files) {
-      await copyFile(source, file);
-      await utimes(file, finished, finished);
-    }
-    await rm(source);
-    return files;
-  }
 
-  function fakeDeps() {
-    const uploads: { key: string; probe: Awaited<ReturnType<typeof probe>> }[] = [];
-    const reports: { sessionId: string; videoId: string; report: RecordingReport }[] = [];
-    return {
-      uploads,
-      reports,
-      deps: {
-        recordingsDir: root,
-        quietMs: 1000,
-        maxSettleMs: 5000,
-        settlePollMs: 100,
-        upload: async (key: string, file: string) => {
-          uploads.push({ key, probe: await probe(file) });
-        },
-        api: {
-          reportRecording: (sessionId: string, videoId: string, report: RecordingReport) => {
-            reports.push({ sessionId, videoId, report });
-            return Promise.resolve("reported" as const);
-          },
-        },
-      },
-    };
-  }
 
   it("joins a session's segments across a reconnect, uploads them, reports it and deletes them", async () => {
     // Before the drop, after the reconnect, and the next session's first segment.
