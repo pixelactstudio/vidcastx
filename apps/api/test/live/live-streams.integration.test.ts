@@ -460,7 +460,11 @@ describe("POST /api/v1/live-streams/:id/publish-token", () => {
 
     expect(data?.whipUrl).toBe(`https://live.example.com:8889/live/${stream.id}/whip`);
     expect(data?.iceServers).toEqual([
-      { urls: ["turn:turn.example.com:3478"], username: expect.stringMatching(new RegExp(`^\\d+:${stream.id}$`)), credential: expect.any(String) },
+      {
+        urls: ["turn:turn.example.com:3478"],
+        username: expect.stringMatching(new RegExp(`^\\d+:${stream.id}$`)),
+        credential: expect.any(String),
+      },
     ]);
   });
 
@@ -471,7 +475,8 @@ describe("POST /api/v1/live-streams/:id/publish-token", () => {
     const stream = await insertLiveStream(owner.orgId);
     const disabled = await insertLiveStream(owner.orgId, { status: "disabled" });
 
-    const post = (id: string, headers: { cookie: string }) => liveApi({ id })["publish-token"].post(undefined, { headers });
+    const post = (id: string, headers: { cookie: string }) =>
+      liveApi({ id })["publish-token"].post(undefined, { headers });
     expect((await post(disabled.id, owner.headers)).status).toBe(409);
     const passthrough = await insertLiveStream(owner.orgId, { mode: "passthrough" });
     expect((await post(passthrough.id, owner.headers)).status).toBe(409);

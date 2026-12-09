@@ -81,8 +81,8 @@ function Broadcaster({ stream }: { stream: LiveStream }) {
       <CardHeader>
         <CardTitle>Go live from this browser</CardTitle>
         <CardDescription>
-          Streams your camera and microphone, or a screen, over WebRTC. Viewers watch through the usual playback URL,
-          a few seconds behind. Keep this page open while you are live.
+          Streams your camera and microphone, or a screen, over WebRTC. Viewers watch through the usual playback URL, a
+          few seconds behind. Keep this page open while you are live.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">

@@ -1,6 +1,7 @@
+import type { LiveStreamStatus } from "@vidcastx/database/schema/live-stream-schema";
+
 import { eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
-import type { LiveStreamStatus } from "@vidcastx/database/schema/live-stream-schema";
 import { liveStreams } from "@vidcastx/database/schema/live-stream-schema";
 
 import { safeEqual } from "../modules/internal/credentials";

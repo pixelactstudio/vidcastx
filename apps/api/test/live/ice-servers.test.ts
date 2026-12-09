@@ -35,7 +35,9 @@ describe("iceServersFor", () => {
     const expiry = now.getTime() / 1000 + 3600;
     expect(server?.username).toBe(`${String(expiry)}:ls_x`);
     expect(server?.credential).toBe(
-      createHmac("sha1", "coturn-secret-123").update(`${String(expiry)}:ls_x`).digest("base64"),
+      createHmac("sha1", "coturn-secret-123")
+        .update(`${String(expiry)}:ls_x`)
+        .digest("base64"),
     );
   });
 });

@@ -2,13 +2,13 @@ import type { LiveStreamStatus } from "@vidcastx/database/schema/live-stream-sch
 import { ONLINE_GRACE_MS, reconcileLiveStreams } from "@server/live/ingest-sync";
 import { moveLiveStream } from "@server/live/lifecycle";
 import { setMediaMtxClient } from "@server/live/mediamtx";
+import { signPublishToken } from "@server/live/publish-token";
 import { liveSettings } from "@server/live/settings";
 import { LIVE_ENDED_CHANNEL, liveEndedKey } from "@server/live/signals";
-import { signPublishToken } from "@server/live/publish-token";
 import { generateStreamKey } from "@server/live/stream-key";
-import { signPlaybackToken } from "@server/modules/v1/playback/token";
 import { reconcileLiveOnce } from "@server/modules/internal/cron";
 import { liveAuthRateLimiter } from "@server/modules/internal/rate-limiter";
+import { signPlaybackToken } from "@server/modules/v1/playback/token";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { and, asc, eq, isNull, sql } from "@vidcastx/database";
@@ -107,8 +107,7 @@ const auth = (body: {
   token?: string;
   protocol?: string;
   ip?: string;
-}) =>
-  api.internal.live.auth.post({ protocol: "rtmp", ip: "203.0.113.10", ...body });
+}) => api.internal.live.auth.post({ protocol: "rtmp", ip: "203.0.113.10", ...body });
 
 const event = (path: string, kind: "online" | "offline") => api.internal.live.events.post({ path, event: kind });
 
