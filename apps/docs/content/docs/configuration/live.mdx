@@ -53,10 +53,10 @@ Change the host ports with `LIVE_RTMP_PORT`, `LIVE_SRT_PORT` and `LIVE_RTMPS_POR
 
 The live worker writes each stream's playlists and segments to the `live_hls` volume. Without DVR that is a few megabytes per stream. With a DVR window, the worker keeps the whole window on disk, roughly the stream's bitrate times the window:
 
-| Stream                                   | 30 minutes | 4 hours |
-| ---------------------------------------- | ---------- | ------- |
-| Passthrough at 6 Mb/s                    | 1.4 GB     | 11 GB   |
-| Standard from 1080p (1080p, 720p and 480p, about 9.6 Mb/s together) | 2.2 GB | 17 GB |
+| Stream                                                              | 30 minutes | 4 hours |
+| ------------------------------------------------------------------- | ---------- | ------- |
+| Passthrough at 6 Mb/s                                               | 1.4 GB     | 11 GB   |
+| Standard from 1080p (1080p, 720p and 480p, about 9.6 Mb/s together) | 2.2 GB     | 17 GB   |
 
 Size the volume for the streams you expect to run at once, or lower `LIVE_DVR_MAX_SECONDS`. FFmpeg deletes segments as they leave the window. Every 10 seconds the worker also deletes any segment FFmpeg left behind, for example after a crash, so the disk holds the window and a few segments more. A session's folder is removed 30 seconds after it ends.
 

@@ -64,7 +64,9 @@ export interface LiveArgsOptions {
  * more than `MAX_DVR_WINDOW_SECONDS` worth.
  */
 export function liveWindowSegments(dvrWindowSeconds = 0): number {
-  const seconds = Number.isFinite(dvrWindowSeconds) ? Math.min(Math.max(dvrWindowSeconds, 0), MAX_DVR_WINDOW_SECONDS) : 0;
+  const seconds = Number.isFinite(dvrWindowSeconds)
+    ? Math.min(Math.max(dvrWindowSeconds, 0), MAX_DVR_WINDOW_SECONDS)
+    : 0;
   return Math.max(LIVE_PLAYLIST_SEGMENTS, Math.ceil(seconds / LIVE_SEGMENT_SECONDS));
 }
 

@@ -64,7 +64,13 @@ export function dvrBar(
   if (dvrWindowSeconds <= 0 || !window || !Number.isFinite(currentTime)) return null;
   const position = Math.min(Math.max(currentTime, window.start), window.end);
   const behind = window.end - position;
-  return { start: window.start, end: window.end, position, behind, atLive: isAtLive(position, window.end, liveEdgeStart) };
+  return {
+    start: window.start,
+    end: window.end,
+    position,
+    behind,
+    atLive: isAtLive(position, window.end, liveEdgeStart),
+  };
 }
 
 /** How far behind live, as the bar labels it: `LIVE`, or `-1:05` / `-1:02:03`. */
