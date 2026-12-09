@@ -9,6 +9,9 @@
 # - Every publish and read is checked by the API (POST /api/internal/live/auth).
 # - RTSP (8554) is for the live worker only: it stays on the internal network, never published.
 # - The control API (9997) is how the API checks hook events and reconciles; internal only.
+# - With several ingest servers, each MediaMTX names itself: VIDCASTX_INGEST_SERVER (its ID in the API's
+#   LIVE_INGEST_SERVERS) goes into the hooks below, and MTX_AUTHHTTPADDRESS ends in `?server=<id>`, so the
+#   API refuses an encoder on a server its stream is not placed on. Unset on a single-server install.
 # - The hooks tell the API when a stream goes online and offline. They run wget, which is why the
 #   image is the `-ffmpeg` variant (Alpine): the plain image has no shell tools at all.
 
@@ -74,10 +77,11 @@ pathDefaults:
 
 paths:
   "~^live/ls_[0-9A-Za-z]{21}$":
-    # $MTX_PATH is live/<id>, never the key. $VIDCASTX_API_URL comes from the container's environment.
+    # $MTX_PATH is live/<id>, never the key. $VIDCASTX_API_URL and $VIDCASTX_INGEST_SERVER (empty when unset)
+    # come from the container's environment.
     runOnOnline: >-
       wget -q -O /dev/null -T 10 --header "Content-Type: application/json"
-      --post-data '{"event":"online","path":"$MTX_PATH"}' $VIDCASTX_API_URL/api/internal/live/events
+      --post-data '{"event":"online","path":"$MTX_PATH","server":"$VIDCASTX_INGEST_SERVER"}' $VIDCASTX_API_URL/api/internal/live/events
     runOnOffline: >-
       wget -q -O /dev/null -T 10 --header "Content-Type: application/json"
-      --post-data '{"event":"offline","path":"$MTX_PATH"}' $VIDCASTX_API_URL/api/internal/live/events
+      --post-data '{"event":"offline","path":"$MTX_PATH","server":"$VIDCASTX_INGEST_SERVER"}' $VIDCASTX_API_URL/api/internal/live/events

@@ -58,6 +58,7 @@ personal/
 
 # Self-host config (copied from prod.env.example)
 prod.env
+live-node.env
 
 # Vitest blob and JSON reports (CI merges them into one coverage report)
 .vitest-reports
