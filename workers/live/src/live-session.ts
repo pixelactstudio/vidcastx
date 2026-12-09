@@ -1,0 +1,284 @@
+import { mkdir, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
+import type { LiveJobData } from "@vidcastx/queue/types";
+import type { Job } from "@vidcastx/queue";
+import type { Redis } from "ioredis";
+
+import { probeVideo } from "@vidcastx/worker-kit/ffmpeg/probe";
+import { startHeartbeat } from "@vidcastx/worker-kit/heartbeat";
+
+import type { LiveApi } from "./api";
+import type { LiveSource } from "./ffmpeg/live-args";
+import type { SpawnFfmpeg } from "./ffmpeg/process";
+import type { LiveFiles } from "./live-files";
+import type { RestartPolicy } from "./restart-policy";
+import type { EndAnnouncements } from "./session-end";
+import {
+  buildPassthroughLiveArgs,
+  buildStandardLiveArgs,
+  liveVariants,
+  MASTER_PLAYLIST,
+  PASSTHROUGH_RENDITION,
+  passthroughMaster,
+  redactSecret,
+  RTSP_INPUT_OPTIONS,
+} from "./ffmpeg/live-args";
+import { startFfmpeg } from "./ffmpeg/process";
+import { claimStream, OWNER_REFRESH_MS, OWNER_TTL_SECONDS, releaseStream } from "./ownership";
+import { outputIsPlayable } from "./readiness";
+import { DEFAULT_RESTART_POLICY, failuresAfterRun, restartDelayMs } from "./restart-policy";
+import { SessionEnd } from "./session-end";
+
+export interface LiveWorkerDeps {
+  api: LiveApi;
+  /** For the owner registration and the `live:ended` key. */
+  redis: Redis;
+  announcements: EndAnnouncements;
+  files: LiveFiles;
+  /** Sessions write their HLS under `<outputRoot>/<stream id>/<session id>/`. */
+  outputRoot: string;
+  /** This worker's internal base URL, registered as the owner of the streams it runs. */
+  baseUrl: string;
+  /** `rtsp://…` of a stream on MediaMTX, with the read credentials. */
+  inputUrl: (streamId: string) => string;
+  /** Scrubbed from everything the worker logs or reports. */
+  readSecret: string;
+  /** FFmpeg video encoder for standard mode. */
+  encoder: string;
+  /** Reads the live input's height, frame rate and audio (standard mode). */
+  probe?: (inputUrl: string) => Promise<LiveSource>;
+  spawn?: SpawnFfmpeg;
+  restartPolicy?: RestartPolicy;
+  /** How long an ended session's output is still served (and its owner kept) before it is deleted. */
+  lingerMs?: number;
+  ownerTtlSeconds?: number;
+  ownerRefreshMs?: number;
+  /** How often the output folder is checked for the first segments. */
+  readinessPollMs?: number;
+  /** After ingest says the session ended, how long FFmpeg may keep reading before it is asked to stop. */
+  endGraceMs?: number;
+}
+
+export type LiveJobResult =
+  | { outcome: "ended"; restarts: number }
+  | { outcome: "errored"; restarts: number; reason: string };
+
+const DEFAULT_LINGER_MS = 30_000;
+const DEFAULT_READINESS_POLL_MS = 500;
+const DEFAULT_END_GRACE_MS = 5000;
+
+function defaultProbe(inputUrl: string): Promise<LiveSource> {
+  return probeVideo(inputUrl, RTSP_INPUT_OPTIONS);
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** What one session needs to run FFmpeg: its arguments and the renditions it will write. */
+interface Output {
+  args: string[];
+  renditions: string[];
+}
+
+/** One live session on this worker: the state the parts below share. */
+class LiveSession {
+  playable = false;
+  private output: Output | undefined;
+  private activeReported = false;
+  private readonly redact: (text: string) => string;
+  readonly data: LiveJobData;
+  readonly deps: LiveWorkerDeps;
+  readonly directory: string;
+  readonly end: SessionEnd;
+
+  constructor(data: LiveJobData, deps: LiveWorkerDeps, directory: string, end: SessionEnd) {
+    this.data = data;
+    this.deps = deps;
+    this.directory = directory;
+    this.end = end;
+    const secret = deps.readSecret;
+    this.redact = (text) => redactSecret(redactSecret(text, secret), encodeURIComponent(secret));
+  }
+
+  get tag(): string {
+    return `[live ${this.data.streamId}/${this.data.sessionId}]`;
+  }
+
+  /** The FFmpeg arguments, worked out once: standard mode probes the input first (it can fail; the next attempt retries). */
+  private async prepareOutput(): Promise<Output> {
+    if (this.output) return this.output;
+    const options = {
+      inputUrl: this.deps.inputUrl(this.data.streamId),
+      outputDir: this.directory,
+      sessionId: this.data.sessionId,
+      encoder: this.deps.encoder,
+    };
+    if (this.data.mode === "passthrough") {
+      await writeFile(path.join(this.directory, MASTER_PLAYLIST), passthroughMaster());
+      this.output = { args: buildPassthroughLiveArgs(options), renditions: [PASSTHROUGH_RENDITION] };
+    } else {
+      const source = await (this.deps.probe ?? defaultProbe)(options.inputUrl);
+      const variants = liveVariants(source);
+      console.log(`${this.tag} ${String(source.height)}p input, renditions ${variants.map((v) => v.name).join(", ")}`);
+      this.output = {
+        args: buildStandardLiveArgs(options, variants, source.hasAudio),
+        renditions: variants.map((variant) => variant.name),
+      };
+    }
+    return this.output;
+  }
+
+  /** Check the folder once; the first time it is playable, tell the API the stream is active. */
+  async checkReadiness(): Promise<void> {
+    if (!this.output || this.activeReported) return;
+    if (!this.playable) this.playable = await outputIsPlayable(this.directory, this.output.renditions);
+    if (!this.playable) return;
+    const result = await this.deps.api.markActive(this.data.sessionId);
+    this.activeReported = true;
+    if (result === "conflict") console.warn(`${this.tag} the API would not mark the stream active; it has moved on`);
+    else console.log(`${this.tag} active`);
+  }
+
+  /** Run FFmpeg once, until it exits. */
+  async runOnce(): Promise<{ ranMs: number; reason: string }> {
+    let output: Output;
+    try {
+      output = await this.prepareOutput();
+    } catch (error) {
+      console.error(`${this.tag} could not read the input`, error);
+      return { ranMs: 0, reason: `Could not read the input: ${this.redact(errorMessage(error))}` };
+    }
+    const ffmpeg = startFfmpeg(output.args, { spawn: this.deps.spawn, redact: this.redact });
+    const cancel = this.end.onAnnounced(() => {
+      ffmpeg.stop(this.deps.endGraceMs ?? DEFAULT_END_GRACE_MS);
+    });
+    const exit = await ffmpeg.exited;
+    cancel();
+    return { ranMs: exit.ranMs, reason: exit.reason };
+  }
+
+  /** Wait `ms`, or less if the end is announced meanwhile. */
+  async pause(ms: number): Promise<void> {
+    if (this.end.wasAnnounced) return;
+    await new Promise<void>((resolve) => {
+      let cancel = (): void => undefined;
+      const timer = setTimeout(() => {
+        cancel();
+        resolve();
+      }, ms);
+      cancel = this.end.onAnnounced(() => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+  }
+}
+
+/**
+ * Run FFmpeg until the session ends, restarting it after a crash with
+ * backoff. A run that exits once the session is over is the clean end;
+ * `maxFailures` exits in a row without it report the session as errored.
+ */
+async function supervise(session: LiveSession): Promise<LiveJobResult> {
+  const policy = session.deps.restartPolicy ?? DEFAULT_RESTART_POLICY;
+  let failures = 0;
+  let restarts = 0;
+  for (;;) {
+    const run = await session.runOnce();
+    if (await session.end.hasEnded(session.playable)) return { outcome: "ended", restarts };
+
+    failures = failuresAfterRun(failures, run.ranMs, policy);
+    console.warn(`${session.tag} ${run.reason} (failure ${String(failures)} of ${String(policy.maxFailures)})`);
+    if (failures >= policy.maxFailures) {
+      return { outcome: "errored", restarts, reason: `${String(failures)} failures in a row; last: ${run.reason}` };
+    }
+    await session.pause(restartDelayMs(failures, policy));
+    if (session.end.wasAnnounced) return { outcome: "ended", restarts };
+    restarts++;
+  }
+}
+
+/** Poll the output folder until the stream is active, logging (and retrying after) failures. */
+function watchReadiness(session: LiveSession): () => void {
+  const pollMs = session.deps.readinessPollMs ?? DEFAULT_READINESS_POLL_MS;
+  let checking = false;
+  const timer = setInterval(() => {
+    if (checking) return;
+    checking = true;
+    session
+      .checkReadiness()
+      .catch((error: unknown) => {
+        console.error(`${session.tag} could not report the stream active; retrying`, error);
+      })
+      .finally(() => {
+        checking = false;
+      });
+  }, pollMs);
+  return () => {
+    clearInterval(timer);
+  };
+}
+
+/** After the linger, stop serving the session, drop the owner registration and delete the files. */
+function scheduleCleanup(session: LiveSession): void {
+  const { deps, data, directory } = session;
+  const timer = setTimeout(() => {
+    void (async () => {
+      try {
+        if (deps.files.sessionOf(data.streamId) === data.sessionId) {
+          deps.files.withdraw(data.streamId, data.sessionId);
+          await releaseStream(deps.redis, data.streamId, deps.baseUrl);
+        }
+        await rm(directory, { recursive: true, force: true });
+      } catch (error) {
+        console.error(`${session.tag} could not clean up after the session`, error);
+      }
+    })();
+  }, deps.lingerMs ?? DEFAULT_LINGER_MS);
+  timer.unref();
+}
+
+/**
+ * One live session, start to end: claim the stream in Redis (refreshed by a
+ * heartbeat), serve its folder, run FFmpeg until ingest says the session is
+ * over, report `active` once the first segments exist and `errored` if FFmpeg
+ * cannot be kept running. The output stays up for a short linger afterwards.
+ */
+export async function runLiveSession(data: LiveJobData, deps: LiveWorkerDeps): Promise<LiveJobResult> {
+  const directory = path.join(deps.outputRoot, data.streamId, data.sessionId);
+  await mkdir(directory, { recursive: true });
+  const end = await SessionEnd.watch(deps.redis, deps.announcements, data.sessionId);
+  const session = new LiveSession(data, deps, directory, end);
+  const ownerTtl = deps.ownerTtlSeconds ?? OWNER_TTL_SECONDS;
+
+  deps.files.publish(data.streamId, data.sessionId, directory);
+  await claimStream(deps.redis, data.streamId, deps.baseUrl, ownerTtl);
+  const stopHeartbeat = startHeartbeat(
+    () => claimStream(deps.redis, data.streamId, deps.baseUrl, ownerTtl),
+    deps.ownerRefreshMs ?? OWNER_REFRESH_MS,
+  );
+  const stopReadiness = watchReadiness(session);
+  console.log(`${session.tag} started (${data.mode})`);
+
+  try {
+    const result = await supervise(session);
+    if (result.outcome === "errored") {
+      console.error(`${session.tag} giving up: ${result.reason}`);
+      await deps.api.markErrored(data.sessionId, result.reason);
+    } else {
+      console.log(`${session.tag} ended after ${String(result.restarts)} restarts`);
+    }
+    return result;
+  } finally {
+    stopReadiness();
+    await stopHeartbeat();
+    end.close();
+    scheduleCleanup(session);
+  }
+}
+
+/** The BullMQ processor of the `live` queue. */
+export function createLiveProcessor(deps: LiveWorkerDeps): (job: Job<LiveJobData>) => Promise<LiveJobResult> {
+  return (job) => runLiveSession(job.data, deps);
+}

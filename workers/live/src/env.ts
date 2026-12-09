@@ -1,0 +1,47 @@
+import { hostname, tmpdir } from "node:os";
+import path from "node:path";
+import { createEnv } from "@t3-oss/env-core";
+import { z } from "zod";
+
+const port = z.coerce.number().int().min(1).max(65_535);
+
+export const env = createEnv({
+  server: {
+    API_URL: z.url(),
+    // Client ID and secret for /api/internal/token. The API accepts `worker-live` with TRANSCODER_SECRET.
+    LIVE_WORKER_ID: z.string().min(1).default("worker-live"),
+    LIVE_WORKER_SECRET: z.string().min(1),
+    // MediaMTX lets the user `live-worker` read streams with this secret (and nobody else).
+    LIVE_READ_SECRET: z.string().min(1),
+    MEDIAMTX_HOST: z.string().min(1),
+    MEDIAMTX_RTSP_PORT: port.default(8554),
+    // Live sessions this worker runs at once (each one is an FFmpeg process).
+    LIVE_MAX_STREAMS_PER_WORKER: z.coerce.number().int().min(1).default(4),
+    // FFmpeg video encoder for standard mode: libx264 (CPU), or h264_nvenc, h264_vaapi, h264_qsv…
+    HW_ENCODER: z.string().min(1).default("libx264"),
+    // One port for GET /health and the internal playlists and segments (GET /live/<stream id>/index.m3u8).
+    LIVE_HTTP_PORT: port.default(4200),
+    // The address other services (the API) reach this worker at, registered in Redis per stream.
+    LIVE_INTERNAL_URL: z
+      .url()
+      .transform((url) => url.replace(/\/+$/, ""))
+      .optional(),
+    // Where the live HLS windows are written (a few MB per stream).
+    LIVE_OUTPUT_DIR: z.string().min(1).default(path.join(tmpdir(), "vidcastx-live")),
+    // How long SIGTERM waits before exiting; running sessions then move to another worker.
+    SHUTDOWN_GRACE_SECONDS: z.coerce.number().int().min(0).default(10),
+  },
+
+  shared: {
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  },
+
+  runtimeEnv: process.env,
+  emptyStringAsUndefined: true,
+  skipValidation: !!process.env.SKIP_ENV_VALIDATION,
+});
+
+/** This worker's internal base URL: LIVE_INTERNAL_URL, or its host name on the HTTP port. */
+export function internalBaseUrl(): string {
+  return env.LIVE_INTERNAL_URL ?? `http://${hostname()}:${String(env.LIVE_HTTP_PORT)}`;
+}

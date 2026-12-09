@@ -6,7 +6,6 @@
   "exports": {
     "./ffmpeg/encode-args": "./src/ffmpeg/encode-args.ts",
     "./ffmpeg/probe": "./src/ffmpeg/probe.ts",
-    "./ffmpeg/probe-output": "./src/ffmpeg/probe-output.ts",
     "./ffmpeg/variants": "./src/ffmpeg/variants.ts",
     "./health": "./src/health.ts",
     "./heartbeat": "./src/heartbeat.ts"

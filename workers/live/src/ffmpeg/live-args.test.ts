@@ -1,0 +1,191 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  buildPassthroughLiveArgs,
+  buildStandardLiveArgs,
+  liveInputUrl,
+  liveSourceFps,
+  liveVariants,
+  passthroughMaster,
+  redactSecret,
+} from "./live-args";
+
+const OPTIONS = {
+  inputUrl: "rtsp://live-worker:s3cret@mediamtx:8554/live/ls_1",
+  outputDir: "/data/ls_1/lss_1",
+  sessionId: "lss_1",
+  encoder: "libx264",
+};
+
+function valueAfter(args: string[], flag: string): string | undefined {
+  const index = args.indexOf(flag);
+  return index === -1 ? undefined : args[index + 1];
+}
+
+function valuesAfter(args: string[], flag: string): string[] {
+  return args.flatMap((arg, index) => (arg === flag ? [args[index + 1] ?? ""] : []));
+}
+
+describe("liveVariants", () => {
+  it("gives a 1080p30 input the on-demand ladder", () => {
+    expect(liveVariants({ height: 1080, fps: 30, hasAudio: true }).map((v) => v.name)).toEqual([
+      "1080p",
+      "720p",
+      "480p",
+    ]);
+  });
+
+  it("caps the ladder at the input's height", () => {
+    expect(liveVariants({ height: 720, fps: 30, hasAudio: true }).map((v) => v.height)).toEqual([720, 480]);
+    expect(liveVariants({ height: 360, fps: 30, hasAudio: true }).map((v) => v.height)).toEqual([360]);
+  });
+
+  it("keeps a 60 fps input's high frame rate rungs", () => {
+    expect(liveVariants({ height: 720, fps: 60, hasAudio: true }).map((v) => v.name)).toEqual([
+      "720p",
+      "720p60",
+      "480p",
+    ]);
+  });
+
+  it("does not take an RTSP time base for a frame rate", () => {
+    expect(liveVariants({ height: 1080, fps: 90_000, hasAudio: true }).map((v) => v.name)).toEqual([
+      "1080p",
+      "1080p60",
+      "720p",
+      "720p60",
+      "480p",
+    ]);
+  });
+});
+
+describe("liveSourceFps", () => {
+  it("rounds, caps at 60 and falls back to 30 for nonsense", () => {
+    expect(liveSourceFps(29.97)).toBe(30);
+    expect(liveSourceFps(144)).toBe(60);
+    expect(liveSourceFps(0)).toBe(30);
+    expect(liveSourceFps(Number.NaN)).toBe(30);
+  });
+});
+
+describe("buildStandardLiveArgs", () => {
+  const variants = liveVariants({ height: 720, fps: 30, hasAudio: true });
+
+  it("reads MediaMTX over RTSP on TCP with a socket timeout, without stdin", () => {
+    const args = buildStandardLiveArgs(OPTIONS, variants, true);
+
+    expect(args).toContain("-nostdin");
+    expect(valueAfter(args, "-rtsp_transport")).toBe("tcp");
+    expect(valueAfter(args, "-timeout")).toBe("10000000");
+    expect(valueAfter(args, "-i")).toBe(OPTIONS.inputUrl);
+    expect(args.indexOf("-rtsp_transport")).toBeLessThan(args.indexOf("-i"));
+  });
+
+  it("encodes every rendition at its bitrate with 2 s keyframes and a live preset, no CRF", () => {
+    const args = buildStandardLiveArgs(OPTIONS, variants, true);
+
+    expect(valueAfter(args, "-c:v:0")).toBe("libx264");
+    expect(valueAfter(args, "-b:v:0")).toBe("2800k");
+    expect(valueAfter(args, "-filter:v:1")).toBe("scale=-2:480");
+    expect(valueAfter(args, "-g:v:0")).toBe("60");
+    expect(valueAfter(args, "-g:v:1")).toBe("60");
+    expect(valueAfter(args, "-sc_threshold:v:1")).toBe("0");
+    expect(valuesAfter(args, "-preset")).toEqual(["veryfast", "veryfast"]);
+    expect(args).not.toContain("-crf");
+  });
+
+  it("writes 2 s segments in a 6 segment sliding window, continuing the playlists after a restart", () => {
+    const args = buildStandardLiveArgs(OPTIONS, variants, true);
+
+    expect(valueAfter(args, "-f")).toBe("hls");
+    expect(valueAfter(args, "-hls_time")).toBe("2");
+    expect(valueAfter(args, "-hls_list_size")).toBe("6");
+    expect(valueAfter(args, "-hls_delete_threshold")).toBe("3");
+    expect(valueAfter(args, "-hls_flags")?.split("+")).toEqual([
+      "delete_segments",
+      "append_list",
+      "program_date_time",
+      "independent_segments",
+    ]);
+    expect(args).not.toContain("-hls_playlist_type");
+  });
+
+  it("names the master playlist index.m3u8, one playlist per rendition and session-scoped segments", () => {
+    const args = buildStandardLiveArgs(OPTIONS, variants, true);
+
+    expect(valueAfter(args, "-master_pl_name")).toBe("index.m3u8");
+    expect(valueAfter(args, "-var_stream_map")).toBe("v:0,a:0,name:720p v:1,a:1,name:480p");
+    expect(valueAfter(args, "-hls_segment_filename")).toBe("/data/ls_1/lss_1/lss_1_%v_%05d.ts");
+    expect(args.at(-1)).toBe("/data/ls_1/lss_1/%v.m3u8");
+  });
+
+  it("maps no audio for a silent input", () => {
+    const args = buildStandardLiveArgs(OPTIONS, variants, false);
+
+    expect(args).not.toContain("0:a:0");
+    expect(args).not.toContain("-c:a:0");
+    expect(valueAfter(args, "-var_stream_map")).toBe("v:0,name:720p v:1,name:480p");
+  });
+
+  it("uses a hardware encoder when configured", () => {
+    expect(valueAfter(buildStandardLiveArgs({ ...OPTIONS, encoder: "h264_nvenc" }, variants, true), "-c:v:0")).toBe(
+      "h264_nvenc",
+    );
+  });
+});
+
+describe("buildPassthroughLiveArgs", () => {
+  it("copies video and, when there is one, audio without re-encoding", () => {
+    const args = buildPassthroughLiveArgs(OPTIONS);
+
+    expect(valuesAfter(args, "-map")).toEqual(["0:v:0", "0:a:0?"]);
+    expect(valueAfter(args, "-c")).toBe("copy");
+    expect(args).not.toContain("-c:v:0");
+    expect(args).not.toContain("-var_stream_map");
+  });
+
+  it("writes one source rendition with the same window, without claiming independent segments", () => {
+    const args = buildPassthroughLiveArgs(OPTIONS);
+
+    expect(valueAfter(args, "-hls_time")).toBe("2");
+    expect(valueAfter(args, "-hls_list_size")).toBe("6");
+    expect(valueAfter(args, "-hls_flags")).toBe("delete_segments+append_list+program_date_time");
+    expect(valueAfter(args, "-hls_segment_filename")).toBe("/data/ls_1/lss_1/lss_1_source_%05d.ts");
+    expect(args.at(-1)).toBe("/data/ls_1/lss_1/source.m3u8");
+    expect(valueAfter(args, "-rtsp_transport")).toBe("tcp");
+  });
+});
+
+describe("passthroughMaster", () => {
+  it("lists the source rendition", () => {
+    expect(passthroughMaster()).toBe(
+      "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-STREAM-INF:BANDWIDTH=6000000\nsource.m3u8\n",
+    );
+  });
+});
+
+describe("liveInputUrl", () => {
+  it("reads live/<stream id> as the live-worker user", () => {
+    expect(liveInputUrl({ host: "mediamtx", port: 8554, readSecret: "s3cret", streamId: "ls_1" })).toBe(
+      "rtsp://live-worker:s3cret@mediamtx:8554/live/ls_1",
+    );
+  });
+
+  it("escapes a secret with URL characters", () => {
+    expect(liveInputUrl({ host: "h", port: 1, readSecret: "a/b@c", streamId: "ls_1" })).toBe(
+      "rtsp://live-worker:a%2Fb%40c@h:1/live/ls_1",
+    );
+  });
+});
+
+describe("redactSecret", () => {
+  it("hides every occurrence of the secret", () => {
+    expect(redactSecret("rtsp://live-worker:s3cret@h/live/x: s3cret refused", "s3cret")).toBe(
+      "rtsp://live-worker:***@h/live/x: *** refused",
+    );
+  });
+
+  it("leaves text alone when there is no secret", () => {
+    expect(redactSecret("abc", "")).toBe("abc");
+  });
+});

@@ -1,0 +1,452 @@
+import type { ChildProcess } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import type { Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { promisify } from "node:util";
+import type { LiveJobData } from "@vidcastx/queue/types";
+import type { FetchServer } from "@vidcastx/testing/http-server";
+import type { StartedTestContainer } from "testcontainers";
+import { GenericContainer, Wait } from "testcontainers";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+
+import { MachineClient } from "@vidcastx/m2m";
+import { Queue, QueueEvents, Worker } from "@vidcastx/queue";
+import { redis } from "@vidcastx/redis";
+import { startFetchServer } from "@vidcastx/testing/http-server";
+import { fileRedisConnection } from "@vidcastx/testing/redis";
+import { startHealthServer } from "@vidcastx/worker-kit/health";
+
+import type { LiveWorkerDeps } from "./live-session";
+import { createLiveApi } from "./api";
+import { liveInputUrl } from "./ffmpeg/live-args";
+import { spawnFfmpeg } from "./ffmpeg/process";
+import { LiveFiles } from "./live-files";
+import { createLiveProcessor, runLiveSession } from "./live-session";
+import { ownerKey } from "./ownership";
+import { ENDED_CHANNEL, EndAnnouncements, endedKey } from "./session-end";
+
+const run = promisify(execFile);
+
+// Real FFmpeg encoding live, next to a real publisher, on a shared CI runner.
+vi.setConfig({ testTimeout: 180_000 });
+
+/** Pinned like every tool image (decisions.md); the same server ingest runs. */
+const MEDIAMTX_IMAGE = "bluenviron/mediamtx:1.22.1";
+const RTSP_PORT = 8554;
+const READ_SECRET = "test-read-secret";
+const PUBLISH_SECRET = "test-publish-secret";
+const CLIENT_ID = "worker-live";
+const CLIENT_SECRET = "test-live-worker-secret";
+const ACCESS_TOKEN = "test-access-token";
+
+/**
+ * RTSP only, with two users: the publisher (standing in for OBS) and the
+ * live worker, which may only read — the access ingest gives it.
+ */
+const MEDIAMTX_CONFIG = `
+rtmp: no
+hls: no
+webrtc: no
+srt: no
+authInternalUsers:
+  - user: publisher
+    pass: ${PUBLISH_SECRET}
+    ips: []
+    permissions:
+      - action: publish
+  - user: live-worker
+    pass: ${READ_SECRET}
+    ips: []
+    permissions:
+      - action: read
+paths:
+  all_others:
+`;
+
+// --- the fake API --------------------------------------------------------------------------------------------
+
+interface Report {
+  sessionId: string;
+  kind: "active" | "errored";
+  reason?: string;
+}
+
+const ErroredSchema = z.object({ reason: z.string() });
+
+/** The token exchange and the live worker's two session reports. */
+class FakeApi {
+  readonly reports: Report[] = [];
+  private server: FetchServer | undefined;
+
+  get url(): string {
+    if (!this.server) throw new Error("the fake API is not started");
+    return this.server.url;
+  }
+
+  async start(): Promise<void> {
+    this.server = await startFetchServer((request) => this.handle(request));
+  }
+
+  async stop(): Promise<void> {
+    await this.server?.close();
+  }
+
+  reportsFor(sessionId: string): Report[] {
+    return this.reports.filter((report) => report.sessionId === sessionId);
+  }
+
+  private async handle(request: Request): Promise<Response> {
+    const { pathname } = new URL(request.url);
+    if (pathname === "/api/internal/token") return Response.json({ access_token: ACCESS_TOKEN, expires_in: 3600 });
+    const match = /^\/api\/internal\/live\/sessions\/([^/]+)\/(active|errored)$/.exec(pathname);
+    const [, sessionId, kind] = match ?? [];
+    if (request.method !== "POST" || sessionId === undefined || (kind !== "active" && kind !== "errored")) {
+      return new Response("not found", { status: 404 });
+    }
+    if (request.headers.get("authorization") !== `Bearer ${ACCESS_TOKEN}`) {
+      return Response.json({ error: "unauthorized" }, { status: 401 });
+    }
+    const reason = kind === "errored" ? ErroredSchema.parse(await request.json()).reason : undefined;
+    this.reports.push({ sessionId, kind, reason });
+    return Response.json({ success: true });
+  }
+}
+
+// --- MediaMTX, a publisher and the worker's moving parts ----------------------------------------------------
+
+const api = new FakeApi();
+let mediamtx: StartedTestContainer;
+let outputRoot = "";
+let files: LiveFiles;
+let announcements: EndAnnouncements;
+let fileServer: Server;
+let baseUrl = "";
+
+const publishers = new Set<ChildProcess>();
+const spawned: ChildProcess[] = [];
+
+beforeAll(async () => {
+  [mediamtx] = await Promise.all([
+    new GenericContainer(MEDIAMTX_IMAGE)
+      .withCopyContentToContainer([{ content: MEDIAMTX_CONFIG, target: "/mediamtx.yml" }])
+      .withExposedPorts(RTSP_PORT)
+      .withWaitStrategy(Wait.forLogMessage(/\[RTSP\] listener opened/))
+      .start(),
+    api.start(),
+  ]);
+  outputRoot = await mkdtemp(path.join(tmpdir(), "vidcastx-live-test-"));
+  files = new LiveFiles();
+  announcements = new EndAnnouncements(redis.duplicate());
+  fileServer = await startHealthServer({ isRunning: () => true }, 0, files.serve);
+  baseUrl = `http://127.0.0.1:${String((fileServer.address() as AddressInfo).port)}`;
+});
+
+afterEach(() => {
+  for (const publisher of publishers) publisher.kill("SIGKILL");
+  publishers.clear();
+});
+
+afterAll(async () => {
+  await new Promise<void>((resolve) => fileServer.close(() => resolve()));
+  await announcements.close();
+  await Promise.all([mediamtx.stop(), api.stop()]);
+  await rm(outputRoot, { recursive: true, force: true });
+  redis.disconnect();
+});
+
+function rtspAddress(user: string, secret: string, streamId: string): string {
+  return `rtsp://${user}:${secret}@${mediamtx.getHost()}:${String(mediamtx.getMappedPort(RTSP_PORT))}/live/${streamId}`;
+}
+
+/** Publish a generated 720p stream with a tone to live/<stream id>, the way an encoder would. */
+function publish(streamId: string): ChildProcess {
+  const publisher = spawn(
+    "ffmpeg",
+    [
+      "-hide_banner",
+      "-loglevel",
+      "error",
+      "-re",
+      "-f",
+      "lavfi",
+      "-i",
+      "testsrc2=size=1280x720:rate=15",
+      "-f",
+      "lavfi",
+      "-i",
+      "sine=frequency=440:sample_rate=48000",
+      "-c:v",
+      "libx264",
+      "-preset",
+      "ultrafast",
+      "-tune",
+      "zerolatency",
+      "-g",
+      "30",
+      "-pix_fmt",
+      "yuv420p",
+      "-c:a",
+      "aac",
+      "-b:a",
+      "64k",
+      "-f",
+      "rtsp",
+      "-rtsp_transport",
+      "tcp",
+      rtspAddress("publisher", PUBLISH_SECRET, streamId),
+    ],
+    { stdio: "ignore" },
+  );
+  publishers.add(publisher);
+  return publisher;
+}
+
+/** Wait until MediaMTX serves the stream to the live worker's user. */
+async function waitUntilReadable(streamId: string): Promise<void> {
+  const deadline = Date.now() + 30_000;
+  for (;;) {
+    try {
+      await run("ffprobe", [
+        "-v",
+        "error",
+        "-rtsp_transport",
+        "tcp",
+        "-show_streams",
+        rtspAddress("live-worker", READ_SECRET, streamId),
+      ]);
+      return;
+    } catch (error) {
+      if (Date.now() > deadline) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
+}
+
+function deps(overrides: Partial<LiveWorkerDeps> = {}): LiveWorkerDeps {
+  return {
+    api: createLiveApi(new MachineClient({ apiUrl: api.url, clientId: CLIENT_ID, clientSecret: CLIENT_SECRET })),
+    redis,
+    announcements,
+    files,
+    outputRoot,
+    baseUrl,
+    inputUrl: (streamId) =>
+      liveInputUrl({
+        host: mediamtx.getHost(),
+        port: mediamtx.getMappedPort(RTSP_PORT),
+        readSecret: READ_SECRET,
+        streamId,
+      }),
+    readSecret: READ_SECRET,
+    encoder: "libx264",
+    spawn: (args) => {
+      const child = spawnFfmpeg(args);
+      spawned.push(child);
+      return child;
+    },
+    restartPolicy: { maxFailures: 3, baseDelayMs: 200, maxDelayMs: 1000, stableAfterMs: 60_000 },
+    lingerMs: 0,
+    ownerRefreshMs: 1000,
+    readinessPollMs: 200,
+    endGraceMs: 500,
+    ...overrides,
+  };
+}
+
+function newSession(mode: LiveJobData["mode"]): LiveJobData {
+  const id = randomUUID().replaceAll("-", "").slice(0, 12);
+  return { streamId: `ls_${id}`, sessionId: `lss_${id}`, orgId: "org_test", mode };
+}
+
+async function until<T>(read: () => Promise<T | undefined> | T | undefined, what: string, ms = 90_000): Promise<T> {
+  const deadline = Date.now() + ms;
+  for (;;) {
+    const value = await read();
+    if (value !== undefined) return value;
+    if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+}
+
+/** Ingest's part when the encoder goes away: stop publishing, set the key, announce the end. */
+async function endSession(publisher: ChildProcess, sessionId: string): Promise<void> {
+  publisher.kill("SIGINT");
+  await redis.set(endedKey(sessionId), "1", "EX", 3600);
+  await redis.publish(ENDED_CHANNEL, sessionId);
+}
+
+const ProbeSchema = z.object({
+  streams: z.array(z.object({ codec_type: z.string(), codec_name: z.string().optional(), height: z.number().optional() })),
+});
+
+/** An independent look at the worker's output: what `ffprobe` finds behind the master playlist it serves. */
+async function probeServed(streamId: string) {
+  const { stdout } = await run("ffprobe", [
+    "-v",
+    "error",
+    "-show_streams",
+    "-of",
+    "json",
+    `${baseUrl}/live/${streamId}/index.m3u8`,
+  ]);
+  return ProbeSchema.parse(JSON.parse(stdout)).streams;
+}
+
+async function servedText(streamId: string, file: string): Promise<string | undefined> {
+  const response = await fetch(`${baseUrl}/live/${streamId}/${file}`);
+  return response.ok ? response.text() : undefined;
+}
+
+function mediaSequence(playlist: string): number {
+  return Number(/#EXT-X-MEDIA-SEQUENCE:(\d+)/.exec(playlist)?.[1] ?? "0");
+}
+
+function segmentsOf(playlist: string): string[] {
+  return playlist.split("\n").filter((line) => line.endsWith(".ts"));
+}
+
+// --- the tests -----------------------------------------------------------------------------------------------
+
+describe("a standard live session", () => {
+  it("turns the stream into the H.264 ladder, goes active, serves it and ends cleanly", async () => {
+    const data = newSession("standard");
+    const publisher = publish(data.streamId);
+    await waitUntilReadable(data.streamId);
+
+    // Through BullMQ, the way the worker runs it.
+    const connection = fileRedisConnection();
+    const queueName = `live-test-${randomUUID()}`;
+    const queue = new Queue<LiveJobData>(queueName, { connection });
+    const events = new QueueEvents(queueName, { connection });
+    const worker = new Worker<LiveJobData>(queueName, createLiveProcessor(deps()), { connection });
+    try {
+      await Promise.all([worker.waitUntilReady(), events.waitUntilReady()]);
+      const job = await queue.add("live", data, { jobId: data.sessionId });
+
+      await until(() => api.reportsFor(data.sessionId).find((r) => r.kind === "active"), "the active report");
+
+      // Registered as the owner, with a TTL the heartbeat keeps up.
+      expect(await redis.get(ownerKey(data.streamId))).toBe(baseUrl);
+      expect(await redis.ttl(ownerKey(data.streamId))).toBeGreaterThan(0);
+
+      // The master lists the ladder capped at the 720p input; the renditions are live windows of 2 s segments.
+      const master = await until(() => servedText(data.streamId, "index.m3u8"), "the master playlist");
+      expect(master).toContain("720p.m3u8");
+      expect(master).toContain("480p.m3u8");
+      expect(master).not.toContain("1080p");
+      const rendition = await until(() => servedText(data.streamId, "720p.m3u8"), "the 720p playlist");
+      expect(rendition).toMatch(/#EXT-X-TARGETDURATION:[23]\n/);
+      expect(rendition).not.toContain("#EXT-X-ENDLIST");
+      expect(segmentsOf(rendition)[0]).toMatch(new RegExp(`^${data.sessionId}_720p_\\d{5}\\.ts$`));
+
+      const streams = await probeServed(data.streamId);
+      const videoHeights = streams.filter((s) => s.codec_type === "video").map((s) => s.height);
+      expect(new Set(videoHeights)).toEqual(new Set([720, 480]));
+      expect(streams.filter((s) => s.codec_type === "video").every((s) => s.codec_name === "h264")).toBe(true);
+      expect(streams.some((s) => s.codec_type === "audio" && s.codec_name === "aac")).toBe(true);
+
+      await endSession(publisher, data.sessionId);
+
+      expect(await job.waitUntilFinished(events)).toEqual({ outcome: "ended", restarts: 0 });
+      expect(api.reportsFor(data.sessionId).map((r) => r.kind)).toEqual(["active"]);
+      // After the linger (0 here) the registration and the files are gone.
+      await until(
+        async () => ((await redis.exists(ownerKey(data.streamId))) === 0 ? true : undefined),
+        "the owner registration to go",
+      );
+      await until(
+        async () => ((await fetch(`${baseUrl}/live/${data.streamId}/index.m3u8`)).status === 404 ? true : undefined),
+        "the files to go",
+      );
+    } finally {
+      await worker.close(true);
+      await events.close();
+      await queue.obliterate({ force: true });
+      await queue.close();
+    }
+  });
+});
+
+describe("a passthrough live session", () => {
+  it("copies the encoder's stream as it is and survives an FFmpeg crash", async () => {
+    const data = newSession("passthrough");
+    const publisher = publish(data.streamId);
+    await waitUntilReadable(data.streamId);
+    const firstSpawn = spawned.length;
+
+    const result = runLiveSession(data, deps());
+
+    await until(() => api.reportsFor(data.sessionId).find((r) => r.kind === "active"), "the active report");
+    expect(await servedText(data.streamId, "index.m3u8")).toBe(
+      "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-STREAM-INF:BANDWIDTH=6000000\nsource.m3u8\n",
+    );
+    const streams = await probeServed(data.streamId);
+    expect(streams.find((s) => s.codec_type === "video")).toMatchObject({ codec_name: "h264", height: 720 });
+    expect(streams.find((s) => s.codec_type === "audio")).toMatchObject({ codec_name: "aac" });
+
+    // Crash FFmpeg mid-session.
+    const before = await until(() => servedText(data.streamId, "source.m3u8"), "the source playlist");
+    const crashed = spawned[firstSpawn];
+    if (!crashed) throw new Error("the worker did not start FFmpeg");
+    crashed.kill("SIGKILL");
+
+    // It comes back, and the playlist carries on from where it was instead of starting over.
+    await until(() => (spawned.length > firstSpawn + 1 ? true : undefined), "FFmpeg to be restarted");
+    const after = await until(async () => {
+      const playlist = await servedText(data.streamId, "source.m3u8");
+      const fresh = playlist && segmentsOf(playlist).some((segment) => !before.includes(segment));
+      return fresh ? playlist : undefined;
+    }, "segments from the restarted FFmpeg");
+    expect(mediaSequence(after)).toBeGreaterThanOrEqual(mediaSequence(before));
+
+    await endSession(publisher, data.sessionId);
+
+    expect(await result).toEqual({ outcome: "ended", restarts: 1 });
+    expect(api.reportsFor(data.sessionId).map((r) => r.kind)).toEqual(["active"]);
+  });
+});
+
+describe("a session FFmpeg cannot keep up", () => {
+  it("is reported as errored after the restarts run out", async () => {
+    const data = newSession("passthrough");
+
+    // Nobody publishes: MediaMTX has no such stream, so every FFmpeg run fails at once.
+    const result = await runLiveSession(data, deps());
+
+    expect(result).toMatchObject({ outcome: "errored", restarts: 2 });
+    const reports = api.reportsFor(data.sessionId);
+    expect(reports.map((r) => r.kind)).toEqual(["errored"]);
+    expect(reports[0]?.reason).toContain("3 failures in a row");
+    expect(reports[0]?.reason).not.toContain(READ_SECRET);
+  });
+
+  it("is just over, not errored, when ingest already ended it before the worker could read it", async () => {
+    const data = newSession("standard");
+    await redis.set(endedKey(data.sessionId), "1", "EX", 3600);
+
+    const result = await runLiveSession(data, deps());
+
+    expect(result).toEqual({ outcome: "ended", restarts: 0 });
+    expect(api.reportsFor(data.sessionId)).toEqual([]);
+  });
+});
+
+describe("the output folder", () => {
+  it("is removed once the session is over", async () => {
+    const data = newSession("passthrough");
+    await redis.set(endedKey(data.sessionId), "1", "EX", 3600);
+
+    await runLiveSession(data, deps());
+
+    await until(
+      async () => ((await readdir(path.join(outputRoot, data.streamId))).length === 0 ? true : undefined),
+      "the session folder to go",
+    );
+    await expect(readFile(path.join(outputRoot, data.streamId, data.sessionId, "index.m3u8"))).rejects.toThrow();
+  });
+});
