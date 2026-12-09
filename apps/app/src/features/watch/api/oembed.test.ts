@@ -28,6 +28,7 @@ const PLAYBACK: PlaybackInfo = {
   lastSessionEndedAt: null,
   recordingPlaybackId: null,
   recordingToken: null,
+  webrtcUrl: null,
 };
 
 async function bodyOf(response: Response): Promise<Record<string, unknown>> {

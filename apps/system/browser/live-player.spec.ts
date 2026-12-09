@@ -107,7 +107,7 @@ test("plays over WebRTC, with the audio relayed as Opus, when the stream offers 
   const stream = await createStream("Player: WebRTC", 0, true);
   const whepOffers: number[] = [];
   page.on("response", (response) => {
-    if (response.request().method() === "POST" && /\/whep$/.test(new URL(response.url()).pathname)) {
+    if (response.request().method() === "POST" && new URL(response.url()).pathname.endsWith("/whep")) {
       whepOffers.push(response.status());
     }
   });

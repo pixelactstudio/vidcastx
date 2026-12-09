@@ -450,7 +450,7 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
     "/:playbackId/whep/:sessionId",
     async function endWebrtcPlayback({ params }) {
       // The session ID is the secret MediaMTX named the session with: it alone may end it.
-      const playable = await PlaybackService.find(params.playbackId);
+      const playable = await PlaybackService.lookup(params.playbackId);
       const ended = playable?.kind === "live" && (await LivePlayback.endWhep(playable, params.sessionId));
       if (!ended) return errorResponse(404, "WebRTC session not found");
       return new Response(null, { status: 204, headers: { "access-control-allow-origin": "*" } });

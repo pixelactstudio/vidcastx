@@ -43,8 +43,16 @@ class FakePeerConnection extends EventTarget implements WhepPeerConnection {
 
   setRemoteDescription(description: RTCSessionDescriptionInit): Promise<void> {
     this.remoteDescription = description;
-    if (this.onAnswer === "connect") queueMicrotask(() => this.moveTo("connected"));
-    if (this.onAnswer === "fail") queueMicrotask(() => this.moveTo("failed"));
+    if (this.onAnswer === "connect") {
+      queueMicrotask(() => {
+        this.moveTo("connected");
+      });
+    }
+    if (this.onAnswer === "fail") {
+      queueMicrotask(() => {
+        this.moveTo("failed");
+      });
+    }
     return Promise.resolve();
   }
 
@@ -173,7 +181,7 @@ describe("startWhep", () => {
     const connection = new FakePeerConnection();
     const { fetchImpl } = fakeFetch(() => Response.json({ error: "WebRTC playback is not enabled" }, { status: 404 }));
 
-    const error = await start(connection, fetchImpl).catch((caught: unknown) => caught);
+    const error = await start(connection, fetchImpl).catch((error_: unknown) => error_);
 
     expect(error).toBeInstanceOf(WhepError);
     expect(error).toMatchObject({ failure: "refused" });
@@ -245,7 +253,7 @@ describe("startWhep", () => {
       connection.onAnswer = "hang";
       const { calls, fetchImpl } = fakeFetch(() => created());
 
-      const started = start(connection, fetchImpl).catch((caught: unknown) => caught);
+      const started = start(connection, fetchImpl).catch((error: unknown) => error);
       await vi.advanceTimersByTimeAsync(1000);
 
       expect(await started).toMatchObject({ failure: "timeout" });
@@ -335,6 +343,18 @@ describe("startWhep", () => {
 
     await expect(started).rejects.toBe(leftPage);
     expect(second.closed).toBe(true);
+  });
+
+  it("rejects with a WhepError when the caller aborts with a reason that is not an Error", async () => {
+    const during = new AbortController();
+    const connection = new FakePeerConnection();
+    connection.onAnswer = "hang";
+    const { fetchImpl } = fakeFetch(() => created());
+    const started = start(connection, fetchImpl, { signal: during.signal });
+    await settle();
+    during.abort("gone");
+
+    await expect(started).rejects.toMatchObject({ failure: "failed", cause: "gone" });
   });
 });
 

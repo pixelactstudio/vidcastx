@@ -129,7 +129,7 @@ describe("livePollDelay", () => {
   const cases: [LiveView, number | null][] = [
     [{ kind: "waiting" }, 5000],
     [{ kind: "reconnecting", playbackUrl: MASTER }, 3000],
-    [{ kind: "live", playbackUrl: MASTER }, 10_000],
+    [{ kind: "live", playbackUrl: MASTER, webrtcUrl: null }, 10_000],
     [{ kind: "ended", recording: null }, 10_000],
     [{ kind: "disabled" }, 30_000],
   ];
