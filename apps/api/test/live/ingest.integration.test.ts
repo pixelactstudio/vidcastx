@@ -28,10 +28,13 @@ const READ_SECRET = "r".repeat(40);
 let mediaMtx = new FakeMediaMtx();
 
 /** Messages published on `live:ended` (pub/sub spans Redis databases: other files' sessions may show up too). */
-const subscriber = redis.duplicate();
+// Connected before it subscribes: a SUBSCRIBE sent while the connection's ready check (INFO) is still
+// pending makes Redis refuse the check, and the connection drops the subscription.
+const subscriber = redis.duplicate({ lazyConnect: true });
 const endedMessages: string[] = [];
 
 beforeAll(async () => {
+  await subscriber.connect();
   await subscriber.subscribe(LIVE_ENDED_CHANNEL);
   subscriber.on("message", (_channel: string, message: string) => {
     endedMessages.push(message);
