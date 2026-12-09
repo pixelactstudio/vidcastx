@@ -10,17 +10,20 @@ import { describe, expect, it } from "vitest";
  * Elysia 1.4 hands its TypeBox compiler to `exact-mirror` 0.2; a newer exact-mirror looks for another
  * option, leaves every union (every `t.Nullable(...)`) unstripped and only logs a warning.
  */
+// Built from named pieces so the extra fields are not excess-property errors: they are the point of the test.
+const LEAKY_STAGE = { stage: "transcribe", status: "completed", tokensUsed: 12, internalNote: "stage-leak" } as const;
+const LEAKY_SUMMARY = {
+  short: "s",
+  text: "t",
+  keyPoints: ["k"],
+  topics: ["p"],
+  rawModelOutput: "summary-leak",
+};
 const LEAKY_INSIGHTS = {
-  status: "completed",
-  stages: [{ stage: "transcribe", status: "completed", tokensUsed: 12, internalNote: "stage-leak" }],
+  status: "completed" as const,
+  stages: [LEAKY_STAGE],
   transcript: { language: "en", storageKey: "captions/org_1/secret.json" },
-  summary: {
-    short: "s",
-    text: "t",
-    keyPoints: ["k"],
-    topics: ["p"],
-    rawModelOutput: "summary-leak",
-  },
+  summary: LEAKY_SUMMARY,
   chapters: [{ start: 0, end: null, title: "Intro", embedding: [0.1] }],
   captions: [{ language: "en", label: "English", url: "https://example.com/en.vtt", s3Key: "caption-leak" }],
   errorLog: "top-level-leak",
