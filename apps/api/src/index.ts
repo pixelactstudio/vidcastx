@@ -29,7 +29,9 @@ console.warn(`🦊 API server is running at ${server.server?.hostname}:${server.
 
 // Webhook deliveries, uploads from a URL (and AI runs, when configured) are processed in-process.
 const workers: Pick<Worker, "close">[] = [createWebhookWorker(), createIngestWorker()];
-if (env.AI_WORKER_ENABLED && aiCapabilities(aiConfig()).transcription) {
+const ai = aiCapabilities(aiConfig());
+// An LLM alone can still translate uploaded caption tracks.
+if (env.AI_WORKER_ENABLED && (ai.transcription || ai.translation)) {
   workers.push(createAiWorker());
   console.warn("[ai] AI worker started");
 }
