@@ -575,6 +575,8 @@ describe("ingest settings in live stream responses", () => {
     if (!stream) throw new Error("create failed");
     // Defaults: the API's host (http://localhost:4001 in tests) on the standard ports.
     expect(stream.ingest).toEqual({
+      // A single-server install: its one ingest server.
+      serverId: "default",
       rtmpUrl: "rtmp://localhost:1935/live",
       rtmpsUrl: null,
       srtUrl: "srt://localhost:8890",
