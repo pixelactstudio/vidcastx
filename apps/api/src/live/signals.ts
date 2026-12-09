@@ -2,7 +2,6 @@ import type { LiveJobData } from "@vidcastx/queue/types";
 
 import { liveQueue } from "@vidcastx/queue";
 import { LIVE_ENDED_CHANNEL, liveEndedKey } from "@vidcastx/queue/types";
-
 import { redis } from "@vidcastx/redis";
 
 import { tryCatch } from "../utils/try-catch";

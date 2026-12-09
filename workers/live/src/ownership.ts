@@ -7,7 +7,6 @@ export const OWNER_TTL_SECONDS = 30;
 /** How often a running session refreshes it: well inside the TTL. */
 export const OWNER_REFRESH_MS = 10_000;
 
-
 // Delete the key only while it still names this worker: a newer owner keeps its registration.
 const RELEASE_IF_OURS = `
 if redis.call("GET", KEYS[1]) == ARGV[1] then
