@@ -28,9 +28,7 @@ export async function startMediaMtx(
           output.push(chunk.toString());
         });
       })
-      .withWaitStrategy(
-        Wait.forAll(listeners.map((listener) => Wait.forLogMessage(`[${listener}] listener opened`))),
-      )
+      .withWaitStrategy(Wait.forAll(listeners.map((listener) => Wait.forLogMessage(`[${listener}] listener opened`))))
       .withStartupTimeout(120_000)
       .start();
   } catch (error) {

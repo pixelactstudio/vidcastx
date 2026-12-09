@@ -19,8 +19,8 @@ import type { LiveWorkerDeps } from "../live-session";
 import { createLiveApi } from "../api";
 import { liveInputUrl, redactSecret } from "../ffmpeg/live-args";
 import { LiveFiles } from "../live-files";
-import { startMediaMtx } from "../mediamtx-test-container";
 import { runLiveSession } from "../live-session";
+import { startMediaMtx } from "../mediamtx-test-container";
 import { ENDED_CHANNEL, EndAnnouncements, endedKey } from "../session-end";
 import { SessionSimulcast } from "./simulcast";
 

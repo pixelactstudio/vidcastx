@@ -25,8 +25,8 @@ import { createLiveApi } from "./api";
 import { liveInputUrl } from "./ffmpeg/live-args";
 import { spawnFfmpeg } from "./ffmpeg/process";
 import { LiveFiles } from "./live-files";
-import { startMediaMtx } from "./mediamtx-test-container";
 import { createLiveProcessor, runLiveSession } from "./live-session";
+import { startMediaMtx } from "./mediamtx-test-container";
 import { ownerKey } from "./ownership";
 import { ENDED_CHANNEL, EndAnnouncements, endedKey } from "./session-end";
 
@@ -132,10 +132,7 @@ const publishers = new Set<ChildProcess>();
 const spawned: ChildProcess[] = [];
 
 beforeAll(async () => {
-  [mediamtx] = await Promise.all([
-    startMediaMtx(MEDIAMTX_CONFIG, [RTSP_PORT], ["RTSP"]),
-    api.start(),
-  ]);
+  [mediamtx] = await Promise.all([startMediaMtx(MEDIAMTX_CONFIG, [RTSP_PORT], ["RTSP"]), api.start()]);
   outputRoot = await mkdtemp(path.join(tmpdir(), "vidcastx-live-test-"));
   files = new LiveFiles();
   announcements = new EndAnnouncements(redis.duplicate());
