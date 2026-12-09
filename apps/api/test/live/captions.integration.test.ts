@@ -1,6 +1,7 @@
 import type { DeliveryConfig } from "@server/modules/v1/playback/delivery";
 import { setAiConfig } from "@server/ai/config";
 import { app } from "@server/app";
+import type { IngestServer } from "@server/live/ingest-servers";
 import { liveJobData } from "@server/live/ingest-sync";
 import { moveLiveStream } from "@server/live/lifecycle";
 import { deliveryConfig, setDeliveryConfig } from "@server/modules/v1/playback/delivery";
@@ -96,22 +97,32 @@ describe("the live worker's job", () => {
     updatedAt: new Date(),
   };
   const session = { id: "lss_1", connections: 2 };
+  const server: IngestServer = {
+    id: "eu-1",
+    rtmp: "rtmp://eu-1.example.test/live",
+    rtmps: null,
+    srt: "srt://eu-1.example.test:8890",
+    apiUrl: "http://mediamtx-eu-1:9997",
+    rtsp: { host: "mediamtx-eu-1", port: 8554 },
+    down: false,
+  };
 
   it("asks for captions in the stream's language", () => {
-    expect(liveJobData(stream, session, true)).toEqual({
+    expect(liveJobData(stream, server, session, true)).toEqual({
       streamId: "ls_1",
       sessionId: "lss_1",
       connection: 2,
       orgId: "org_1",
       mode: "standard",
+      ingest: { serverId: "eu-1", host: "mediamtx-eu-1", rtspPort: 8554 },
       dvrWindowSeconds: 0,
       captions: { language: "de" },
     });
   });
 
   it("leaves them out when the stream has them off, or speech-to-text is gone", () => {
-    expect(liveJobData({ ...stream, liveCaptions: false }, session, true)).not.toHaveProperty("captions");
-    expect(liveJobData(stream, session, false)).not.toHaveProperty("captions");
+    expect(liveJobData({ ...stream, liveCaptions: false }, server, session, true)).not.toHaveProperty("captions");
+    expect(liveJobData(stream, server, session, false)).not.toHaveProperty("captions");
   });
 });
 

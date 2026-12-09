@@ -30,35 +30,34 @@ Newest first. Filter by `status`, `folderId`, `externalId`, `createdAfter` and `
 
 ### Response 200
 
-| Field                                  | Type                                                                | Description                                                                    |
-| -------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `page`                                 | `number`                                                            |                                                                                |
-| `limit`                                | `number`                                                            |                                                                                |
-| `total`                                | `number`                                                            |                                                                                |
-| `nextCursor`                           | `string \| null`                                                    | Pass as `cursor` for the next page; null on the last page.                     |
-| `liveStreams`                          | `array<object>`                                                     |                                                                                |
-| `liveStreams[].id`                     | `string`                                                            |                                                                                |
-| `liveStreams[].name`                   | `string`                                                            |                                                                                |
-| `liveStreams[].folderId`               | `string \| null`                                                    |                                                                                |
-| `liveStreams[].visibility`             | `"public" \| "private"`                                             |                                                                                |
-| `liveStreams[].status`                 | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |                                                                                |
-| `liveStreams[].mode`                   | `"standard" \| "passthrough"`                                       |                                                                                |
-| `liveStreams[].playbackId`             | `string`                                                            |                                                                                |
-| `liveStreams[].playbackPolicy`         | `"public" \| "signed"`                                              |                                                                                |
-| `liveStreams[].reconnectWindowSeconds` | `number`                                                            |                                                                                |
-| `liveStreams[].dvrWindowSeconds`       | `number`                                                            |                                                                                |
-| `liveStreams[].recordingEnabled`       | `boolean`                                                           |                                                                                |
-| `liveStreams[].liveCaptions`           | `boolean`                                                           |                                                                                |
-| `liveStreams[].liveCaptionsLanguage`   | `string`                                                            |                                                                                |
-| `liveStreams[].externalId`             | `string \| null`                                                    |                                                                                |
-| `liveStreams[].passthrough`            | `string \| null`                                                    |                                                                                |
-| `liveStreams[].createdAt`              | `string (date-time)`                                                |                                                                                |
-| `liveStreams[].updatedAt`              | `string (date-time)`                                                |                                                                                |
-| `liveStreams[].playbackUrl`            | `string`                                                            |                                                                                |
-| `liveStreams[].ingest`                 | `object`                                                            | Where encoders connect. The stream key is passed as the connection's password. |
-| `liveStreams[].ingest.rtmpUrl`         | `string`                                                            | RTMP server: OBS's "Server" field.                                             |
-| `liveStreams[].ingest.rtmpsUrl`        | `string \| null`                                                    | RTMPS server; null when the install has no certificate.                        |
-| `liveStreams[].ingest.srtUrl`          | `string`                                                            | SRT server.                                                                    |
+| Field                                  | Type                                                                | Description                                                                                                         |
+| -------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `page`                                 | `number`                                                            |                                                                                                                     |
+| `limit`                                | `number`                                                            |                                                                                                                     |
+| `total`                                | `number`                                                            |                                                                                                                     |
+| `nextCursor`                           | `string \| null`                                                    | Pass as `cursor` for the next page; null on the last page.                                                          |
+| `liveStreams`                          | `array<object>`                                                     |                                                                                                                     |
+| `liveStreams[].id`                     | `string`                                                            |                                                                                                                     |
+| `liveStreams[].name`                   | `string`                                                            |                                                                                                                     |
+| `liveStreams[].folderId`               | `string \| null`                                                    |                                                                                                                     |
+| `liveStreams[].visibility`             | `"public" \| "private"`                                             |                                                                                                                     |
+| `liveStreams[].status`                 | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |                                                                                                                     |
+| `liveStreams[].mode`                   | `"standard" \| "passthrough"`                                       |                                                                                                                     |
+| `liveStreams[].playbackId`             | `string`                                                            |                                                                                                                     |
+| `liveStreams[].playbackPolicy`         | `"public" \| "signed"`                                              |                                                                                                                     |
+| `liveStreams[].reconnectWindowSeconds` | `number`                                                            |                                                                                                                     |
+| `liveStreams[].dvrWindowSeconds`       | `number`                                                            |                                                                                                                     |
+| `liveStreams[].recordingEnabled`       | `boolean`                                                           |                                                                                                                     |
+| `liveStreams[].externalId`             | `string \| null`                                                    |                                                                                                                     |
+| `liveStreams[].passthrough`            | `string \| null`                                                    |                                                                                                                     |
+| `liveStreams[].createdAt`              | `string (date-time)`                                                |                                                                                                                     |
+| `liveStreams[].updatedAt`              | `string (date-time)`                                                |                                                                                                                     |
+| `liveStreams[].playbackUrl`            | `string`                                                            |                                                                                                                     |
+| `liveStreams[].ingest`                 | `object`                                                            | Where encoders connect. The stream key is passed as the connection's password.                                      |
+| `liveStreams[].ingest.serverId`        | `string`                                                            | The ingest server the stream publishes to. Chosen when the stream is created and kept; one install may run several. |
+| `liveStreams[].ingest.rtmpUrl`         | `string`                                                            | RTMP server: OBS's "Server" field.                                                                                  |
+| `liveStreams[].ingest.rtmpsUrl`        | `string \| null`                                                    | RTMPS server; null when the install has no certificate.                                                             |
+| `liveStreams[].ingest.srtUrl`          | `string`                                                            | SRT server.                                                                                                         |
 
 ### Errors
 
@@ -77,7 +76,7 @@ curl "$VIDCASTX_URL/api/v1/live-streams" \
 
 `POST` `/api/v1/live-streams`
 
-Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`, or when `liveCaptions` is on and no speech-to-text provider is configured; 409 when the organization already has `LIVE_MAX_STREAMS_PER_ORG` streams.
+Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`; 409 when the organization already has `LIVE_MAX_STREAMS_PER_ORG` streams.
 
 **Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
 
@@ -85,52 +84,49 @@ Creates an `idle` stream and returns its stream key, once. Sends `live_stream.cr
 
 JSON.
 
-| Field                    | Type                          | Required | Description                                                                                                                                                                                                                                       |
-| ------------------------ | ----------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`                   | `string`                      | yes      | max 200 characters                                                                                                                                                                                                                                |
-| `folderId`               | `string \| null`              | no       | Folder the recordings are saved in.. pattern `^fld_`                                                                                                                                                                                              |
-| `visibility`             | `"private" \| "public"`       | no       |                                                                                                                                                                                                                                                   |
-| `mode`                   | `"standard" \| "passthrough"` | no       |                                                                                                                                                                                                                                                   |
-| `reconnectWindowSeconds` | `integer`                     | no       | Seconds an encoder may be gone before the session ends. Default 60.. 0 to 1800                                                                                                                                                                    |
-| `dvrWindowSeconds`       | `integer`                     | no       | Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.. min 0                              |
-| `recordingEnabled`       | `boolean`                     | no       |                                                                                                                                                                                                                                                   |
-| `liveCaptions`           | `boolean`                     | no       | Live captions: speech-to-text a few seconds behind live, as a WebVTT subtitles track. Billed by the speech-to-text provider per minute of stream, so off by default; refused (400) when no provider is configured. Applies from the next session. |
-| `liveCaptionsLanguage`   | `string`                      | no       | ISO 639-1 code of the spoken language live captions transcribe. Default `en`.. pattern `^[a-z]{2}$`                                                                                                                                               |
-| `externalId`             | `string \| null`              | no       | Your own ID for this stream, such as a record ID in your app. Not unique.. max 128 characters                                                                                                                                                     |
-| `passthrough`            | `string \| null`              | no       | Up to 1,000 characters of your own data, stored and returned untouched.. max 1000 characters                                                                                                                                                      |
+| Field                    | Type                          | Required | Description                                                                                                                                                                                                          |
+| ------------------------ | ----------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                   | `string`                      | yes      | max 200 characters                                                                                                                                                                                                   |
+| `folderId`               | `string \| null`              | no       | Folder the recordings are saved in.. pattern `^fld_`                                                                                                                                                                 |
+| `visibility`             | `"private" \| "public"`       | no       |                                                                                                                                                                                                                      |
+| `mode`                   | `"standard" \| "passthrough"` | no       |                                                                                                                                                                                                                      |
+| `reconnectWindowSeconds` | `integer`                     | no       | Seconds an encoder may be gone before the session ends. Default 60.. 0 to 1800                                                                                                                                       |
+| `dvrWindowSeconds`       | `integer`                     | no       | Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.. min 0 |
+| `recordingEnabled`       | `boolean`                     | no       |                                                                                                                                                                                                                      |
+| `externalId`             | `string \| null`              | no       | Your own ID for this stream, such as a record ID in your app. Not unique.. max 128 characters                                                                                                                        |
+| `passthrough`            | `string \| null`              | no       | Up to 1,000 characters of your own data, stored and returned untouched.. max 1000 characters                                                                                                                         |
 
 ### Response 200
 
-| Field                     | Type                                                                | Description                                                                    |
-| ------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `id`                      | `string`                                                            |                                                                                |
-| `name`                    | `string`                                                            |                                                                                |
-| `folderId`                | `string \| null`                                                    |                                                                                |
-| `visibility`              | `"public" \| "private"`                                             |                                                                                |
-| `status`                  | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |                                                                                |
-| `mode`                    | `"standard" \| "passthrough"`                                       |                                                                                |
-| `playbackId`              | `string`                                                            |                                                                                |
-| `playbackPolicy`          | `"public" \| "signed"`                                              |                                                                                |
-| `reconnectWindowSeconds`  | `number`                                                            |                                                                                |
-| `dvrWindowSeconds`        | `number`                                                            |                                                                                |
-| `recordingEnabled`        | `boolean`                                                           |                                                                                |
-| `liveCaptions`            | `boolean`                                                           |                                                                                |
-| `liveCaptionsLanguage`    | `string`                                                            |                                                                                |
-| `externalId`              | `string \| null`                                                    |                                                                                |
-| `passthrough`             | `string \| null`                                                    |                                                                                |
-| `createdAt`               | `string (date-time)`                                                |                                                                                |
-| `updatedAt`               | `string (date-time)`                                                |                                                                                |
-| `playbackUrl`             | `string`                                                            |                                                                                |
-| `ingest`                  | `object`                                                            | Where encoders connect. The stream key is passed as the connection's password. |
-| `ingest.rtmpUrl`          | `string`                                                            | RTMP server: OBS's "Server" field.                                             |
-| `ingest.rtmpsUrl`         | `string \| null`                                                    | RTMPS server; null when the install has no certificate.                        |
-| `ingest.srtUrl`           | `string`                                                            | SRT server.                                                                    |
-| `streamKey`               | `string`                                                            | `<live stream id>_<secret>`. Shown only now; reset it to get a new one.        |
-| `publish`                 | `object`                                                            | Ready-made publish settings with the stream key in them. Shown only now.       |
-| `publish.obsStreamKey`    | `string`                                                            | OBS's "Stream Key" field, with `ingest.rtmpUrl` as the server.                 |
-| `publish.rtmpPublishUrl`  | `string`                                                            | Full RTMP URL for FFmpeg and other tools.                                      |
-| `publish.rtmpsPublishUrl` | `string \| null`                                                    | Full RTMPS URL; null without a certificate.                                    |
-| `publish.srtPublishUrl`   | `string`                                                            | Full SRT URL (stream ID included).                                             |
+| Field                     | Type                                                                | Description                                                                                                         |
+| ------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `id`                      | `string`                                                            |                                                                                                                     |
+| `name`                    | `string`                                                            |                                                                                                                     |
+| `folderId`                | `string \| null`                                                    |                                                                                                                     |
+| `visibility`              | `"public" \| "private"`                                             |                                                                                                                     |
+| `status`                  | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |                                                                                                                     |
+| `mode`                    | `"standard" \| "passthrough"`                                       |                                                                                                                     |
+| `playbackId`              | `string`                                                            |                                                                                                                     |
+| `playbackPolicy`          | `"public" \| "signed"`                                              |                                                                                                                     |
+| `reconnectWindowSeconds`  | `number`                                                            |                                                                                                                     |
+| `dvrWindowSeconds`        | `number`                                                            |                                                                                                                     |
+| `recordingEnabled`        | `boolean`                                                           |                                                                                                                     |
+| `externalId`              | `string \| null`                                                    |                                                                                                                     |
+| `passthrough`             | `string \| null`                                                    |                                                                                                                     |
+| `createdAt`               | `string (date-time)`                                                |                                                                                                                     |
+| `updatedAt`               | `string (date-time)`                                                |                                                                                                                     |
+| `playbackUrl`             | `string`                                                            |                                                                                                                     |
+| `ingest`                  | `object`                                                            | Where encoders connect. The stream key is passed as the connection's password.                                      |
+| `ingest.serverId`         | `string`                                                            | The ingest server the stream publishes to. Chosen when the stream is created and kept; one install may run several. |
+| `ingest.rtmpUrl`          | `string`                                                            | RTMP server: OBS's "Server" field.                                                                                  |
+| `ingest.rtmpsUrl`         | `string \| null`                                                    | RTMPS server; null when the install has no certificate.                                                             |
+| `ingest.srtUrl`           | `string`                                                            | SRT server.                                                                                                         |
+| `streamKey`               | `string`                                                            | `<live stream id>_<secret>`. Shown only now; reset it to get a new one.                                             |
+| `publish`                 | `object`                                                            | Ready-made publish settings with the stream key in them. Shown only now.                                            |
+| `publish.obsStreamKey`    | `string`                                                            | OBS's "Stream Key" field, with `ingest.rtmpUrl` as the server.                                                      |
+| `publish.rtmpPublishUrl`  | `string`                                                            | Full RTMP URL for FFmpeg and other tools.                                                                           |
+| `publish.rtmpsPublishUrl` | `string \| null`                                                    | Full RTMPS URL; null without a certificate.                                                                         |
+| `publish.srtPublishUrl`   | `string`                                                            | Full SRT URL (stream ID included).                                                                                  |
 
 ### Errors
 
@@ -429,30 +425,29 @@ The stream's settings and status. The stream key is never returned here.
 
 ### Response 200
 
-| Field                    | Type                                                                | Description                                                                    |
-| ------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `id`                     | `string`                                                            |                                                                                |
-| `name`                   | `string`                                                            |                                                                                |
-| `folderId`               | `string \| null`                                                    |                                                                                |
-| `visibility`             | `"public" \| "private"`                                             |                                                                                |
-| `status`                 | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |                                                                                |
-| `mode`                   | `"standard" \| "passthrough"`                                       |                                                                                |
-| `playbackId`             | `string`                                                            |                                                                                |
-| `playbackPolicy`         | `"public" \| "signed"`                                              |                                                                                |
-| `reconnectWindowSeconds` | `number`                                                            |                                                                                |
-| `dvrWindowSeconds`       | `number`                                                            |                                                                                |
-| `recordingEnabled`       | `boolean`                                                           |                                                                                |
-| `liveCaptions`           | `boolean`                                                           |                                                                                |
-| `liveCaptionsLanguage`   | `string`                                                            |                                                                                |
-| `externalId`             | `string \| null`                                                    |                                                                                |
-| `passthrough`            | `string \| null`                                                    |                                                                                |
-| `createdAt`              | `string (date-time)`                                                |                                                                                |
-| `updatedAt`              | `string (date-time)`                                                |                                                                                |
-| `playbackUrl`            | `string`                                                            |                                                                                |
-| `ingest`                 | `object`                                                            | Where encoders connect. The stream key is passed as the connection's password. |
-| `ingest.rtmpUrl`         | `string`                                                            | RTMP server: OBS's "Server" field.                                             |
-| `ingest.rtmpsUrl`        | `string \| null`                                                    | RTMPS server; null when the install has no certificate.                        |
-| `ingest.srtUrl`          | `string`                                                            | SRT server.                                                                    |
+| Field                    | Type                                                                | Description                                                                                                         |
+| ------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `id`                     | `string`                                                            |                                                                                                                     |
+| `name`                   | `string`                                                            |                                                                                                                     |
+| `folderId`               | `string \| null`                                                    |                                                                                                                     |
+| `visibility`             | `"public" \| "private"`                                             |                                                                                                                     |
+| `status`                 | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |                                                                                                                     |
+| `mode`                   | `"standard" \| "passthrough"`                                       |                                                                                                                     |
+| `playbackId`             | `string`                                                            |                                                                                                                     |
+| `playbackPolicy`         | `"public" \| "signed"`                                              |                                                                                                                     |
+| `reconnectWindowSeconds` | `number`                                                            |                                                                                                                     |
+| `dvrWindowSeconds`       | `number`                                                            |                                                                                                                     |
+| `recordingEnabled`       | `boolean`                                                           |                                                                                                                     |
+| `externalId`             | `string \| null`                                                    |                                                                                                                     |
+| `passthrough`            | `string \| null`                                                    |                                                                                                                     |
+| `createdAt`              | `string (date-time)`                                                |                                                                                                                     |
+| `updatedAt`              | `string (date-time)`                                                |                                                                                                                     |
+| `playbackUrl`            | `string`                                                            |                                                                                                                     |
+| `ingest`                 | `object`                                                            | Where encoders connect. The stream key is passed as the connection's password.                                      |
+| `ingest.serverId`        | `string`                                                            | The ingest server the stream publishes to. Chosen when the stream is created and kept; one install may run several. |
+| `ingest.rtmpUrl`         | `string`                                                            | RTMP server: OBS's "Server" field.                                                                                  |
+| `ingest.rtmpsUrl`        | `string \| null`                                                    | RTMPS server; null when the install has no certificate.                                                             |
+| `ingest.srtUrl`          | `string`                                                            | SRT server.                                                                                                         |
 
 ### Errors
 
@@ -471,7 +466,7 @@ curl "$VIDCASTX_URL/api/v1/live-streams/ls_abc123" \
 
 `PATCH` `/api/v1/live-streams/{id}`
 
-Change the name, folder, visibility, mode, reconnect window, DVR window, recording, live captions, `externalId` or `passthrough`. Mode, DVR, recording and live caption changes apply from the next session. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`, or when turning live captions on without a speech-to-text provider. Sends `live_stream.updated`.
+Change the name, folder, visibility, mode, reconnect window, DVR window, recording, `externalId` or `passthrough`. Mode, DVR and recording changes apply from the next session. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`. Sends `live_stream.updated`.
 
 **Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
 
@@ -485,46 +480,43 @@ Change the name, folder, visibility, mode, reconnect window, DVR window, recordi
 
 JSON.
 
-| Field                    | Type                          | Required | Description                                                                                                                                                                                                                                       |
-| ------------------------ | ----------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`                   | `string`                      | no       | max 200 characters                                                                                                                                                                                                                                |
-| `folderId`               | `string \| null`              | no       | Folder the recordings are saved in.. pattern `^fld_`                                                                                                                                                                                              |
-| `visibility`             | `"private" \| "public"`       | no       |                                                                                                                                                                                                                                                   |
-| `mode`                   | `"standard" \| "passthrough"` | no       |                                                                                                                                                                                                                                                   |
-| `reconnectWindowSeconds` | `integer`                     | no       | Seconds an encoder may be gone before the session ends. Default 60.. 0 to 1800                                                                                                                                                                    |
-| `dvrWindowSeconds`       | `integer`                     | no       | Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.. min 0                              |
-| `recordingEnabled`       | `boolean`                     | no       |                                                                                                                                                                                                                                                   |
-| `liveCaptions`           | `boolean`                     | no       | Live captions: speech-to-text a few seconds behind live, as a WebVTT subtitles track. Billed by the speech-to-text provider per minute of stream, so off by default; refused (400) when no provider is configured. Applies from the next session. |
-| `liveCaptionsLanguage`   | `string`                      | no       | ISO 639-1 code of the spoken language live captions transcribe. Default `en`.. pattern `^[a-z]{2}$`                                                                                                                                               |
-| `externalId`             | `string \| null`              | no       | Your own ID for this stream, such as a record ID in your app. Not unique.. max 128 characters                                                                                                                                                     |
-| `passthrough`            | `string \| null`              | no       | Up to 1,000 characters of your own data, stored and returned untouched.. max 1000 characters                                                                                                                                                      |
+| Field                    | Type                          | Required | Description                                                                                                                                                                                                          |
+| ------------------------ | ----------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                   | `string`                      | no       | max 200 characters                                                                                                                                                                                                   |
+| `folderId`               | `string \| null`              | no       | Folder the recordings are saved in.. pattern `^fld_`                                                                                                                                                                 |
+| `visibility`             | `"private" \| "public"`       | no       |                                                                                                                                                                                                                      |
+| `mode`                   | `"standard" \| "passthrough"` | no       |                                                                                                                                                                                                                      |
+| `reconnectWindowSeconds` | `integer`                     | no       | Seconds an encoder may be gone before the session ends. Default 60.. 0 to 1800                                                                                                                                       |
+| `dvrWindowSeconds`       | `integer`                     | no       | Seconds viewers can seek back while the stream is live (DVR). 0 (the default) turns it off. At most the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless configured otherwise). Applies from the next session.. min 0 |
+| `recordingEnabled`       | `boolean`                     | no       |                                                                                                                                                                                                                      |
+| `externalId`             | `string \| null`              | no       | Your own ID for this stream, such as a record ID in your app. Not unique.. max 128 characters                                                                                                                        |
+| `passthrough`            | `string \| null`              | no       | Up to 1,000 characters of your own data, stored and returned untouched.. max 1000 characters                                                                                                                         |
 
 ### Response 200
 
-| Field                    | Type                                                                | Description                                                                    |
-| ------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `id`                     | `string`                                                            |                                                                                |
-| `name`                   | `string`                                                            |                                                                                |
-| `folderId`               | `string \| null`                                                    |                                                                                |
-| `visibility`             | `"public" \| "private"`                                             |                                                                                |
-| `status`                 | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |                                                                                |
-| `mode`                   | `"standard" \| "passthrough"`                                       |                                                                                |
-| `playbackId`             | `string`                                                            |                                                                                |
-| `playbackPolicy`         | `"public" \| "signed"`                                              |                                                                                |
-| `reconnectWindowSeconds` | `number`                                                            |                                                                                |
-| `dvrWindowSeconds`       | `number`                                                            |                                                                                |
-| `recordingEnabled`       | `boolean`                                                           |                                                                                |
-| `liveCaptions`           | `boolean`                                                           |                                                                                |
-| `liveCaptionsLanguage`   | `string`                                                            |                                                                                |
-| `externalId`             | `string \| null`                                                    |                                                                                |
-| `passthrough`            | `string \| null`                                                    |                                                                                |
-| `createdAt`              | `string (date-time)`                                                |                                                                                |
-| `updatedAt`              | `string (date-time)`                                                |                                                                                |
-| `playbackUrl`            | `string`                                                            |                                                                                |
-| `ingest`                 | `object`                                                            | Where encoders connect. The stream key is passed as the connection's password. |
-| `ingest.rtmpUrl`         | `string`                                                            | RTMP server: OBS's "Server" field.                                             |
-| `ingest.rtmpsUrl`        | `string \| null`                                                    | RTMPS server; null when the install has no certificate.                        |
-| `ingest.srtUrl`          | `string`                                                            | SRT server.                                                                    |
+| Field                    | Type                                                                | Description                                                                                                         |
+| ------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `id`                     | `string`                                                            |                                                                                                                     |
+| `name`                   | `string`                                                            |                                                                                                                     |
+| `folderId`               | `string \| null`                                                    |                                                                                                                     |
+| `visibility`             | `"public" \| "private"`                                             |                                                                                                                     |
+| `status`                 | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |                                                                                                                     |
+| `mode`                   | `"standard" \| "passthrough"`                                       |                                                                                                                     |
+| `playbackId`             | `string`                                                            |                                                                                                                     |
+| `playbackPolicy`         | `"public" \| "signed"`                                              |                                                                                                                     |
+| `reconnectWindowSeconds` | `number`                                                            |                                                                                                                     |
+| `dvrWindowSeconds`       | `number`                                                            |                                                                                                                     |
+| `recordingEnabled`       | `boolean`                                                           |                                                                                                                     |
+| `externalId`             | `string \| null`                                                    |                                                                                                                     |
+| `passthrough`            | `string \| null`                                                    |                                                                                                                     |
+| `createdAt`              | `string (date-time)`                                                |                                                                                                                     |
+| `updatedAt`              | `string (date-time)`                                                |                                                                                                                     |
+| `playbackUrl`            | `string`                                                            |                                                                                                                     |
+| `ingest`                 | `object`                                                            | Where encoders connect. The stream key is passed as the connection's password.                                      |
+| `ingest.serverId`        | `string`                                                            | The ingest server the stream publishes to. Chosen when the stream is created and kept; one install may run several. |
+| `ingest.rtmpUrl`         | `string`                                                            | RTMP server: OBS's "Server" field.                                                                                  |
+| `ingest.rtmpsUrl`        | `string \| null`                                                    | RTMPS server; null when the install has no certificate.                                                             |
+| `ingest.srtUrl`          | `string`                                                            | SRT server.                                                                                                         |
 
 ### Errors
 
@@ -679,36 +671,35 @@ Replaces the stream key and returns the new one, once. The old key stops working
 
 ### Response 200
 
-| Field                     | Type                                                                | Description                                                                    |
-| ------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `id`                      | `string`                                                            |                                                                                |
-| `name`                    | `string`                                                            |                                                                                |
-| `folderId`                | `string \| null`                                                    |                                                                                |
-| `visibility`              | `"public" \| "private"`                                             |                                                                                |
-| `status`                  | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |                                                                                |
-| `mode`                    | `"standard" \| "passthrough"`                                       |                                                                                |
-| `playbackId`              | `string`                                                            |                                                                                |
-| `playbackPolicy`          | `"public" \| "signed"`                                              |                                                                                |
-| `reconnectWindowSeconds`  | `number`                                                            |                                                                                |
-| `dvrWindowSeconds`        | `number`                                                            |                                                                                |
-| `recordingEnabled`        | `boolean`                                                           |                                                                                |
-| `liveCaptions`            | `boolean`                                                           |                                                                                |
-| `liveCaptionsLanguage`    | `string`                                                            |                                                                                |
-| `externalId`              | `string \| null`                                                    |                                                                                |
-| `passthrough`             | `string \| null`                                                    |                                                                                |
-| `createdAt`               | `string (date-time)`                                                |                                                                                |
-| `updatedAt`               | `string (date-time)`                                                |                                                                                |
-| `playbackUrl`             | `string`                                                            |                                                                                |
-| `ingest`                  | `object`                                                            | Where encoders connect. The stream key is passed as the connection's password. |
-| `ingest.rtmpUrl`          | `string`                                                            | RTMP server: OBS's "Server" field.                                             |
-| `ingest.rtmpsUrl`         | `string \| null`                                                    | RTMPS server; null when the install has no certificate.                        |
-| `ingest.srtUrl`           | `string`                                                            | SRT server.                                                                    |
-| `streamKey`               | `string`                                                            | `<live stream id>_<secret>`. Shown only now; reset it to get a new one.        |
-| `publish`                 | `object`                                                            | Ready-made publish settings with the stream key in them. Shown only now.       |
-| `publish.obsStreamKey`    | `string`                                                            | OBS's "Stream Key" field, with `ingest.rtmpUrl` as the server.                 |
-| `publish.rtmpPublishUrl`  | `string`                                                            | Full RTMP URL for FFmpeg and other tools.                                      |
-| `publish.rtmpsPublishUrl` | `string \| null`                                                    | Full RTMPS URL; null without a certificate.                                    |
-| `publish.srtPublishUrl`   | `string`                                                            | Full SRT URL (stream ID included).                                             |
+| Field                     | Type                                                                | Description                                                                                                         |
+| ------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `id`                      | `string`                                                            |                                                                                                                     |
+| `name`                    | `string`                                                            |                                                                                                                     |
+| `folderId`                | `string \| null`                                                    |                                                                                                                     |
+| `visibility`              | `"public" \| "private"`                                             |                                                                                                                     |
+| `status`                  | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |                                                                                                                     |
+| `mode`                    | `"standard" \| "passthrough"`                                       |                                                                                                                     |
+| `playbackId`              | `string`                                                            |                                                                                                                     |
+| `playbackPolicy`          | `"public" \| "signed"`                                              |                                                                                                                     |
+| `reconnectWindowSeconds`  | `number`                                                            |                                                                                                                     |
+| `dvrWindowSeconds`        | `number`                                                            |                                                                                                                     |
+| `recordingEnabled`        | `boolean`                                                           |                                                                                                                     |
+| `externalId`              | `string \| null`                                                    |                                                                                                                     |
+| `passthrough`             | `string \| null`                                                    |                                                                                                                     |
+| `createdAt`               | `string (date-time)`                                                |                                                                                                                     |
+| `updatedAt`               | `string (date-time)`                                                |                                                                                                                     |
+| `playbackUrl`             | `string`                                                            |                                                                                                                     |
+| `ingest`                  | `object`                                                            | Where encoders connect. The stream key is passed as the connection's password.                                      |
+| `ingest.serverId`         | `string`                                                            | The ingest server the stream publishes to. Chosen when the stream is created and kept; one install may run several. |
+| `ingest.rtmpUrl`          | `string`                                                            | RTMP server: OBS's "Server" field.                                                                                  |
+| `ingest.rtmpsUrl`         | `string \| null`                                                    | RTMPS server; null when the install has no certificate.                                                             |
+| `ingest.srtUrl`           | `string`                                                            | SRT server.                                                                                                         |
+| `streamKey`               | `string`                                                            | `<live stream id>_<secret>`. Shown only now; reset it to get a new one.                                             |
+| `publish`                 | `object`                                                            | Ready-made publish settings with the stream key in them. Shown only now.                                            |
+| `publish.obsStreamKey`    | `string`                                                            | OBS's "Stream Key" field, with `ingest.rtmpUrl` as the server.                                                      |
+| `publish.rtmpPublishUrl`  | `string`                                                            | Full RTMP URL for FFmpeg and other tools.                                                                           |
+| `publish.rtmpsPublishUrl` | `string \| null`                                                    | Full RTMPS URL; null without a certificate.                                                                         |
+| `publish.srtPublishUrl`   | `string`                                                            | Full SRT URL (stream ID included).                                                                                  |
 
 ### Errors
 
@@ -740,30 +731,29 @@ The stream refuses encoders until it is enabled. A live session is ended (`live_
 
 ### Response 200
 
-| Field                    | Type                                                                | Description                                                                    |
-| ------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `id`                     | `string`                                                            |                                                                                |
-| `name`                   | `string`                                                            |                                                                                |
-| `folderId`               | `string \| null`                                                    |                                                                                |
-| `visibility`             | `"public" \| "private"`                                             |                                                                                |
-| `status`                 | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |                                                                                |
-| `mode`                   | `"standard" \| "passthrough"`                                       |                                                                                |
-| `playbackId`             | `string`                                                            |                                                                                |
-| `playbackPolicy`         | `"public" \| "signed"`                                              |                                                                                |
-| `reconnectWindowSeconds` | `number`                                                            |                                                                                |
-| `dvrWindowSeconds`       | `number`                                                            |                                                                                |
-| `recordingEnabled`       | `boolean`                                                           |                                                                                |
-| `liveCaptions`           | `boolean`                                                           |                                                                                |
-| `liveCaptionsLanguage`   | `string`                                                            |                                                                                |
-| `externalId`             | `string \| null`                                                    |                                                                                |
-| `passthrough`            | `string \| null`                                                    |                                                                                |
-| `createdAt`              | `string (date-time)`                                                |                                                                                |
-| `updatedAt`              | `string (date-time)`                                                |                                                                                |
-| `playbackUrl`            | `string`                                                            |                                                                                |
-| `ingest`                 | `object`                                                            | Where encoders connect. The stream key is passed as the connection's password. |
-| `ingest.rtmpUrl`         | `string`                                                            | RTMP server: OBS's "Server" field.                                             |
-| `ingest.rtmpsUrl`        | `string \| null`                                                    | RTMPS server; null when the install has no certificate.                        |
-| `ingest.srtUrl`          | `string`                                                            | SRT server.                                                                    |
+| Field                    | Type                                                                | Description                                                                                                         |
+| ------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `id`                     | `string`                                                            |                                                                                                                     |
+| `name`                   | `string`                                                            |                                                                                                                     |
+| `folderId`               | `string \| null`                                                    |                                                                                                                     |
+| `visibility`             | `"public" \| "private"`                                             |                                                                                                                     |
+| `status`                 | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |                                                                                                                     |
+| `mode`                   | `"standard" \| "passthrough"`                                       |                                                                                                                     |
+| `playbackId`             | `string`                                                            |                                                                                                                     |
+| `playbackPolicy`         | `"public" \| "signed"`                                              |                                                                                                                     |
+| `reconnectWindowSeconds` | `number`                                                            |                                                                                                                     |
+| `dvrWindowSeconds`       | `number`                                                            |                                                                                                                     |
+| `recordingEnabled`       | `boolean`                                                           |                                                                                                                     |
+| `externalId`             | `string \| null`                                                    |                                                                                                                     |
+| `passthrough`            | `string \| null`                                                    |                                                                                                                     |
+| `createdAt`              | `string (date-time)`                                                |                                                                                                                     |
+| `updatedAt`              | `string (date-time)`                                                |                                                                                                                     |
+| `playbackUrl`            | `string`                                                            |                                                                                                                     |
+| `ingest`                 | `object`                                                            | Where encoders connect. The stream key is passed as the connection's password.                                      |
+| `ingest.serverId`        | `string`                                                            | The ingest server the stream publishes to. Chosen when the stream is created and kept; one install may run several. |
+| `ingest.rtmpUrl`         | `string`                                                            | RTMP server: OBS's "Server" field.                                                                                  |
+| `ingest.rtmpsUrl`        | `string \| null`                                                    | RTMPS server; null when the install has no certificate.                                                             |
+| `ingest.srtUrl`          | `string`                                                            | SRT server.                                                                                                         |
 
 ### Errors
 
@@ -796,30 +786,29 @@ A disabled stream becomes `idle` and accepts encoders again. Sends `live_stream.
 
 ### Response 200
 
-| Field                    | Type                                                                | Description                                                                    |
-| ------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `id`                     | `string`                                                            |                                                                                |
-| `name`                   | `string`                                                            |                                                                                |
-| `folderId`               | `string \| null`                                                    |                                                                                |
-| `visibility`             | `"public" \| "private"`                                             |                                                                                |
-| `status`                 | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |                                                                                |
-| `mode`                   | `"standard" \| "passthrough"`                                       |                                                                                |
-| `playbackId`             | `string`                                                            |                                                                                |
-| `playbackPolicy`         | `"public" \| "signed"`                                              |                                                                                |
-| `reconnectWindowSeconds` | `number`                                                            |                                                                                |
-| `dvrWindowSeconds`       | `number`                                                            |                                                                                |
-| `recordingEnabled`       | `boolean`                                                           |                                                                                |
-| `liveCaptions`           | `boolean`                                                           |                                                                                |
-| `liveCaptionsLanguage`   | `string`                                                            |                                                                                |
-| `externalId`             | `string \| null`                                                    |                                                                                |
-| `passthrough`            | `string \| null`                                                    |                                                                                |
-| `createdAt`              | `string (date-time)`                                                |                                                                                |
-| `updatedAt`              | `string (date-time)`                                                |                                                                                |
-| `playbackUrl`            | `string`                                                            |                                                                                |
-| `ingest`                 | `object`                                                            | Where encoders connect. The stream key is passed as the connection's password. |
-| `ingest.rtmpUrl`         | `string`                                                            | RTMP server: OBS's "Server" field.                                             |
-| `ingest.rtmpsUrl`        | `string \| null`                                                    | RTMPS server; null when the install has no certificate.                        |
-| `ingest.srtUrl`          | `string`                                                            | SRT server.                                                                    |
+| Field                    | Type                                                                | Description                                                                                                         |
+| ------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `id`                     | `string`                                                            |                                                                                                                     |
+| `name`                   | `string`                                                            |                                                                                                                     |
+| `folderId`               | `string \| null`                                                    |                                                                                                                     |
+| `visibility`             | `"public" \| "private"`                                             |                                                                                                                     |
+| `status`                 | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |                                                                                                                     |
+| `mode`                   | `"standard" \| "passthrough"`                                       |                                                                                                                     |
+| `playbackId`             | `string`                                                            |                                                                                                                     |
+| `playbackPolicy`         | `"public" \| "signed"`                                              |                                                                                                                     |
+| `reconnectWindowSeconds` | `number`                                                            |                                                                                                                     |
+| `dvrWindowSeconds`       | `number`                                                            |                                                                                                                     |
+| `recordingEnabled`       | `boolean`                                                           |                                                                                                                     |
+| `externalId`             | `string \| null`                                                    |                                                                                                                     |
+| `passthrough`            | `string \| null`                                                    |                                                                                                                     |
+| `createdAt`              | `string (date-time)`                                                |                                                                                                                     |
+| `updatedAt`              | `string (date-time)`                                                |                                                                                                                     |
+| `playbackUrl`            | `string`                                                            |                                                                                                                     |
+| `ingest`                 | `object`                                                            | Where encoders connect. The stream key is passed as the connection's password.                                      |
+| `ingest.serverId`        | `string`                                                            | The ingest server the stream publishes to. Chosen when the stream is created and kept; one install may run several. |
+| `ingest.rtmpUrl`         | `string`                                                            | RTMP server: OBS's "Server" field.                                                                                  |
+| `ingest.rtmpsUrl`        | `string \| null`                                                    | RTMPS server; null when the install has no certificate.                                                             |
+| `ingest.srtUrl`          | `string`                                                            | SRT server.                                                                                                         |
 
 ### Errors
 
@@ -852,30 +841,29 @@ Ends the live session now, without waiting for the encoder or the reconnect wind
 
 ### Response 200
 
-| Field                    | Type                                                                | Description                                                                    |
-| ------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `id`                     | `string`                                                            |                                                                                |
-| `name`                   | `string`                                                            |                                                                                |
-| `folderId`               | `string \| null`                                                    |                                                                                |
-| `visibility`             | `"public" \| "private"`                                             |                                                                                |
-| `status`                 | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |                                                                                |
-| `mode`                   | `"standard" \| "passthrough"`                                       |                                                                                |
-| `playbackId`             | `string`                                                            |                                                                                |
-| `playbackPolicy`         | `"public" \| "signed"`                                              |                                                                                |
-| `reconnectWindowSeconds` | `number`                                                            |                                                                                |
-| `dvrWindowSeconds`       | `number`                                                            |                                                                                |
-| `recordingEnabled`       | `boolean`                                                           |                                                                                |
-| `liveCaptions`           | `boolean`                                                           |                                                                                |
-| `liveCaptionsLanguage`   | `string`                                                            |                                                                                |
-| `externalId`             | `string \| null`                                                    |                                                                                |
-| `passthrough`            | `string \| null`                                                    |                                                                                |
-| `createdAt`              | `string (date-time)`                                                |                                                                                |
-| `updatedAt`              | `string (date-time)`                                                |                                                                                |
-| `playbackUrl`            | `string`                                                            |                                                                                |
-| `ingest`                 | `object`                                                            | Where encoders connect. The stream key is passed as the connection's password. |
-| `ingest.rtmpUrl`         | `string`                                                            | RTMP server: OBS's "Server" field.                                             |
-| `ingest.rtmpsUrl`        | `string \| null`                                                    | RTMPS server; null when the install has no certificate.                        |
-| `ingest.srtUrl`          | `string`                                                            | SRT server.                                                                    |
+| Field                    | Type                                                                | Description                                                                                                         |
+| ------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `id`                     | `string`                                                            |                                                                                                                     |
+| `name`                   | `string`                                                            |                                                                                                                     |
+| `folderId`               | `string \| null`                                                    |                                                                                                                     |
+| `visibility`             | `"public" \| "private"`                                             |                                                                                                                     |
+| `status`                 | `"idle" \| "connected" \| "active" \| "disconnected" \| "disabled"` |                                                                                                                     |
+| `mode`                   | `"standard" \| "passthrough"`                                       |                                                                                                                     |
+| `playbackId`             | `string`                                                            |                                                                                                                     |
+| `playbackPolicy`         | `"public" \| "signed"`                                              |                                                                                                                     |
+| `reconnectWindowSeconds` | `number`                                                            |                                                                                                                     |
+| `dvrWindowSeconds`       | `number`                                                            |                                                                                                                     |
+| `recordingEnabled`       | `boolean`                                                           |                                                                                                                     |
+| `externalId`             | `string \| null`                                                    |                                                                                                                     |
+| `passthrough`            | `string \| null`                                                    |                                                                                                                     |
+| `createdAt`              | `string (date-time)`                                                |                                                                                                                     |
+| `updatedAt`              | `string (date-time)`                                                |                                                                                                                     |
+| `playbackUrl`            | `string`                                                            |                                                                                                                     |
+| `ingest`                 | `object`                                                            | Where encoders connect. The stream key is passed as the connection's password.                                      |
+| `ingest.serverId`        | `string`                                                            | The ingest server the stream publishes to. Chosen when the stream is created and kept; one install may run several. |
+| `ingest.rtmpUrl`         | `string`                                                            | RTMP server: OBS's "Server" field.                                                                                  |
+| `ingest.rtmpsUrl`        | `string \| null`                                                    | RTMPS server; null when the install has no certificate.                                                             |
+| `ingest.srtUrl`          | `string`                                                            | SRT server.                                                                                                         |
 
 ### Errors
 

@@ -4,7 +4,7 @@ import type { LiveJobData } from "@vidcastx/queue/types";
 import { MachineClient } from "@vidcastx/m2m";
 import { Worker } from "@vidcastx/queue";
 import { registerWorkerShutdown } from "@vidcastx/queue/shutdown";
-import { QUEUES } from "@vidcastx/queue/types";
+import { liveRecordingDiskKey, liveRecordingQueueName, QUEUES } from "@vidcastx/queue/types";
 import { redis } from "@vidcastx/redis";
 import { deleteFile, uploadFile } from "@vidcastx/storage";
 import { startHealthServer } from "@vidcastx/worker-kit/health";
@@ -12,7 +12,7 @@ import { startHealthServer } from "@vidcastx/worker-kit/health";
 import { createLiveApi } from "./api";
 import { createTranscriber, resolveSttConfig } from "./captions/stt";
 import { env, internalBaseUrl } from "./env";
-import { liveInputUrl, redactSecret } from "./ffmpeg/live-args";
+import { ingestHostOf, liveInputUrl, redactSecret } from "./ffmpeg/live-args";
 import { killAllFfmpeg } from "./ffmpeg/process";
 import { LiveFiles } from "./live-files";
 import { createLiveProcessor } from "./live-session";
@@ -28,10 +28,13 @@ const api = createLiveApi(
   new MachineClient({ apiUrl: env.API_URL, clientId: env.LIVE_WORKER_ID, clientSecret: env.LIVE_WORKER_SECRET }),
 );
 
+// The ingest server of each stream this worker has run, as its latest job named it.
+const ingestOfStream = new Map<string, LiveJobData["ingest"]>();
+
+// Each job names the ingest server its stream is on; MEDIAMTX_HOST serves jobs that name none.
 function inputUrl(streamId: string): string {
   return liveInputUrl({
-    host: env.MEDIAMTX_HOST,
-    port: env.MEDIAMTX_RTSP_PORT,
+    ...ingestHostOf(ingestOfStream.get(streamId), { host: env.MEDIAMTX_HOST, port: env.MEDIAMTX_RTSP_PORT }),
     readSecret: env.LIVE_READ_SECRET,
     streamId,
   });
@@ -53,7 +56,10 @@ const liveWorker = new Worker<LiveJobData>(
     files,
     outputRoot: env.LIVE_OUTPUT_DIR,
     baseUrl: internalBaseUrl(),
-    inputUrl,
+    inputUrl: ({ streamId, ingest }) => {
+      ingestOfStream.set(streamId, ingest);
+      return inputUrl(streamId);
+    },
     readSecret: env.LIVE_READ_SECRET,
     encoder: env.HW_ENCODER,
     transcribe: stt ? createTranscriber(stt) : undefined,
@@ -67,6 +73,7 @@ liveWorker.on("failed", (job, error) => {
 });
 
 // Ended sessions' recordings: MediaMTX's segments on the shared volume, joined and uploaded to `raw/`.
+// Only the recordings of this worker's ingest server: the others are on another machine's volume.
 const recordingWorker = startRecordingWorker(
   {
     api,
@@ -78,7 +85,11 @@ const recordingWorker = startRecordingWorker(
       await deleteFile(key);
     },
   },
-  { connection: redis, concurrency: env.LIVE_RECORDING_CONCURRENCY },
+  {
+    connection: redis,
+    concurrency: env.LIVE_RECORDING_CONCURRENCY,
+    queue: liveRecordingQueueName(env.LIVE_INGEST_SERVER_ID),
+  },
 );
 
 // Ingest refuses new sessions while the recordings volume is nearly full.
@@ -87,6 +98,7 @@ const stopDiskReporter = startDiskReporter({
   redis,
   directory: env.LIVE_RECORDINGS_DIR,
   minFreeBytes: env.LIVE_RECORDING_MIN_FREE_MB * 1024 * 1024,
+  key: liveRecordingDiskKey(env.LIVE_INGEST_SERVER_ID),
 });
 
 // A worker that exits leaves its FFmpeg processes behind otherwise; the sessions' jobs stall and move on.

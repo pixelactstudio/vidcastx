@@ -22,6 +22,9 @@ export const env = createEnv({
     SYSTEM_RTMP_PORT: z.coerce.number().int().min(1).max(65_535).default(11_935),
     SYSTEM_RTMPS_PORT: z.coerce.number().int().min(1).max(65_535).default(11_936),
     SYSTEM_SRT_PORT: z.coerce.number().int().min(1).max(65_535).default(18_890),
+    // The second ingest server of the system stack (live on two servers).
+    SYSTEM_RTMP_B_PORT: z.coerce.number().int().min(1).max(65_535).default(12_935),
+    SYSTEM_SRT_B_PORT: z.coerce.number().int().min(1).max(65_535).default(18_891),
     // The release the upgrade suite starts from: a tag, branch or commit. Default: the latest
     // tag, or origin/main when there is none.
     SYSTEM_PREVIOUS_REF: z.string().min(1).optional(),

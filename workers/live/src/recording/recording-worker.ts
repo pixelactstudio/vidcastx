@@ -14,9 +14,15 @@ import { createRecordingProcessor, reportIfOutOfAttempts } from "./process-recor
  */
 export function startRecordingWorker(
   deps: RecordingDeps,
-  options: { connection: typeof redis; concurrency: number },
+  options: {
+    connection: typeof redis;
+    concurrency: number;
+    /** The ingest server's recordings queue (`liveRecordingQueueName`); the default server's when unset. */
+    queue?: string;
+  },
 ): Worker<LiveRecordingJobData> {
-  const worker = new Worker<LiveRecordingJobData>(QUEUES.LIVE_RECORDING, createRecordingProcessor(deps), options);
+  const { queue = QUEUES.LIVE_RECORDING, ...workerOptions } = options;
+  const worker = new Worker<LiveRecordingJobData>(queue, createRecordingProcessor(deps), workerOptions);
   worker.on("failed", (job, error) => {
     console.error("[live] Recording job %s failed", String(job?.id), error);
     reportIfOutOfAttempts(job, error, deps.api).catch((reportError: unknown) => {

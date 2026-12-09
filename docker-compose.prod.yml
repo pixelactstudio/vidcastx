@@ -169,6 +169,8 @@ services:
       LIVE_RTMP_URL: ${LIVE_RTMP_URL:-}
       LIVE_RTMPS_URL: ${LIVE_RTMPS_URL:-}
       LIVE_SRT_URL: ${LIVE_SRT_URL:-}
+      # More than one ingest server (JSON, see prod.env.example). Empty: the one `mediamtx` below.
+      LIVE_INGEST_SERVERS: ${LIVE_INGEST_SERVERS:-}
       # Encrypts simulcast targets' stream keys at rest (64 hex characters); empty: simulcast is unavailable
       SIMULCAST_ENCRYPTION_KEY: ${SIMULCAST_ENCRYPTION_KEY:-}
       # Email (all optional; empty SMTP_HOST means emails are only logged and sign-up needs no verification)
@@ -324,6 +326,10 @@ services:
     image: bluenviron/mediamtx:1.21.4-ffmpeg@sha256:1fa0abbefb6f181bf0da075c65a75505ee43bb9996e4a4b5fd30a4ab7dea01e6
     environment:
       VIDCASTX_API_URL: http://api:4001
+      # This server's ID in LIVE_INGEST_SERVERS, when there are several (empty: the only one). The API
+      # refuses an encoder here whose stream is placed on another server.
+      VIDCASTX_INGEST_SERVER: ${LIVE_INGEST_SERVER_ID:-}
+      MTX_AUTHHTTPADDRESS: http://api:4001/api/internal/live/auth?server=${LIVE_INGEST_SERVER_ID:-}
       # RTMPS: set LIVE_RTMP_ENCRYPTION=optional and put server.key and server.crt in LIVE_CERTS_DIRECTORY.
       MTX_RTMPENCRYPTION: ${LIVE_RTMP_ENCRYPTION:-no}
       MTX_RTMPSERVERKEY: /certs/server.key
@@ -380,6 +386,8 @@ services:
       SHUTDOWN_GRACE_SECONDS: ${LIVE_SHUTDOWN_GRACE_SECONDS:-10}
       # Recordings: MediaMTX's segments on the shared volume, joined and uploaded to raw/ like an upload.
       LIVE_RECORDINGS_DIR: /var/lib/vidcastx-recordings
+      # The ingest server whose recordings this worker saves: the MediaMTX above, sharing live_recordings.
+      LIVE_INGEST_SERVER_ID: ${LIVE_INGEST_SERVER_ID:-}
       # Ingest refuses new live sessions while the recordings volume has less free space than this.
       LIVE_RECORDING_MIN_FREE_MB: ${LIVE_RECORDING_MIN_FREE_MB:-2048}
       S3_ENDPOINT: http://minio:9000

@@ -10,9 +10,11 @@ import { db } from "@vidcastx/database/client";
 import { liveSessions } from "@vidcastx/database/schema/live-stream-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
 import { generateId } from "@vidcastx/database/utils/id";
-import { liveRecordingQueue } from "@vidcastx/queue";
-import { LIVE_RECORDING_DISK_KEY } from "@vidcastx/queue/types";
+import { liveRecordingQueueFor } from "@vidcastx/queue";
+import { liveRecordingDiskKey } from "@vidcastx/queue/types";
 import { redis } from "@vidcastx/redis";
+
+import { ingestServerOf } from "./placement";
 
 /**
  * Recordings (L7): every live session's recording becomes a video.
@@ -27,6 +29,11 @@ import { redis } from "@vidcastx/redis";
  * the transcoder like any upload, or fails. A session whose recording is off,
  * or whose stream was deleted, still gets a job, without a video: the worker
  * only deletes its segments.
+ *
+ * With several ingest servers, a session's segments are on the volume of the
+ * MediaMTX it published to (`live_session.ingest_server_id`), so its job goes
+ * to that server's queue (`liveRecordingQueueFor`), which only the live
+ * workers sharing that volume consume.
  *
  * A recording becomes a video only while its session exists. Deleting a
  * stream deletes its sessions, and with them every recording still a draft
@@ -106,11 +113,19 @@ export function recordingJobData(session: LiveSession, options: { withVideo: boo
   };
 }
 
+/** The ingest server whose MediaMTX recorded the session. */
+function recordedOn(session: Pick<LiveSession, "ingestServerId">): string {
+  // Sessions opened before servers were noted on them ran on the only server there was.
+  return session.ingestServerId ?? ingestServerOf({ ingestServerId: null }).id;
+}
+
 /**
- * Make sure the session has a `live-recording` job: one waiting, delayed or
- * running is left alone; a failed one (or none) is (re)added.
+ * Make sure the session has a job on the `live-recording` queue of the
+ * server that recorded it: one waiting, delayed or running is left alone; a
+ * failed one (or none) is (re)added.
  */
-export async function ensureRecordingJob(data: LiveRecordingJobData): Promise<"queued" | "exists"> {
+export async function ensureRecordingJob(serverId: string, data: LiveRecordingJobData): Promise<"queued" | "exists"> {
+  const liveRecordingQueue = liveRecordingQueueFor(serverId);
   const existing = await liveRecordingQueue.getJob(data.sessionId);
   if (existing) {
     const state = await existing.getState();
@@ -128,7 +143,7 @@ export async function ensureRecordingJob(data: LiveRecordingJobData): Promise<"q
  */
 export async function queueRecordingBestEffort(session: LiveSession, options: { withVideo: boolean }): Promise<void> {
   const data = recordingJobData(session, options);
-  const [, error] = await tryCatch(ensureRecordingJob(data));
+  const [, error] = await tryCatch(ensureRecordingJob(recordedOn(session), data));
   if (error) console.error("[live] Could not queue the recording of session %s", session.id, error);
   if (data.videoId !== null) await emitVideoEvent("video.created", data.videoId);
 }
@@ -241,7 +256,8 @@ export async function requeueStalledRecordings(now: Date = new Date()): Promise<
 
   let queued = 0;
   for (const { session } of stalled) {
-    if ((await ensureRecordingJob(recordingJobData(session, { withVideo: true }))) === "queued") queued++;
+    const data = recordingJobData(session, { withVideo: true });
+    if ((await ensureRecordingJob(recordedOn(session), data)) === "queued") queued++;
   }
   return queued;
 }
@@ -251,20 +267,21 @@ function isDiskReport(value: unknown): value is Pick<RecordingDiskReport, "full"
 }
 
 /**
- * Whether the live worker last reported the recordings volume as nearly
- * full. No report (no worker, or it went quiet) is not full: the key expires
+ * Whether the live worker of an ingest server last reported that server's
+ * recordings volume as nearly full. No report (no worker, or it went quiet) is not full: the key expires
  * on its own, and refusing every stream because a report is missing would
  * turn a monitoring gap into an outage.
  */
-export async function recordingStorageFull(): Promise<boolean> {
-  const raw = await redis.get(LIVE_RECORDING_DISK_KEY);
+export async function recordingStorageFull(serverId: string): Promise<boolean> {
+  const key = liveRecordingDiskKey(serverId);
+  const raw = await redis.get(key);
   if (raw === null) return false;
   try {
     const parsed: unknown = JSON.parse(raw);
     return isDiskReport(parsed) && parsed.full;
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error;
-    console.error("[live] Unreadable recording disk report in %s", LIVE_RECORDING_DISK_KEY, error);
+    console.error("[live] Unreadable recording disk report in %s", key, error);
     return false;
   }
 }

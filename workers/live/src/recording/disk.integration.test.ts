@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { LIVE_RECORDING_DISK_KEY } from "@vidcastx/queue/types";
+import { LIVE_RECORDING_DISK_KEY, liveRecordingDiskKey } from "@vidcastx/queue/types";
 import { redis } from "@vidcastx/redis";
 
 import { DISK_REPORT_TTL_SECONDS, readDisk, reportRecordingDisk, startDiskReporter } from "./disk";
@@ -21,7 +21,7 @@ let directory = "";
 
 beforeEach(async () => {
   directory = await mkdtemp(path.join(tmpdir(), "live-disk-"));
-  await redis.del(LIVE_RECORDING_DISK_KEY);
+  await redis.del(LIVE_RECORDING_DISK_KEY, liveRecordingDiskKey("b"));
 });
 
 afterEach(async () => {
@@ -62,6 +62,23 @@ describe("the recordings volume check", () => {
 
     expect(report.full).toBe(true);
     expect((await storedReport())?.full).toBe(true);
+  });
+
+  it("reports a named ingest server's volume under that server's key only", async () => {
+    const stop = startDiskReporter({
+      redis,
+      directory,
+      minFreeBytes: Number.MAX_SAFE_INTEGER,
+      intervalMs: 50,
+      key: liveRecordingDiskKey("b"),
+    });
+
+    await expect.poll(() => redis.get(liveRecordingDiskKey("b")), { timeout: 5000 }).not.toBeNull();
+    await stop();
+
+    expect(liveRecordingDiskKey("b")).toBe("live:recordings:disk:b");
+    expect(ReportSchema.parse(JSON.parse((await redis.get(liveRecordingDiskKey("b"))) ?? "null")).full).toBe(true);
+    expect(await storedReport()).toBeNull();
   });
 
   it("reports at once and on every beat until stopped", async () => {

@@ -38,6 +38,8 @@ The worker pulls the stream from MediaMTX over RTSP (TCP), as the user `live-wor
 rtsp://live-worker:<LIVE_READ_SECRET>@<MEDIAMTX_HOST>:8554/live/<stream id>
 ```
 
+With several ingest servers, the job names the server its stream is on, and the worker reads from that server's `internalHost` and `rtspPort` instead of `MEDIAMTX_HOST` (see [Live on several servers](/docs/configuration/live-servers)). Any worker can run any server's streams.
+
 MediaMTX grants `read` to that user and secret only. The secret is removed from everything the worker logs or reports.
 
 ## Modes
@@ -86,7 +88,7 @@ Anything else answers `404`. The registration expires on its own if the worker d
 
 ## Live captions
 
-A session whose job carries `captions` (the stream has [live captions](/docs/concepts/live-captions) on and the API has speech-to-text) runs a captioner next to FFmpeg. It follows the smallest rendition's playlist (`source` in passthrough), and for every 3 new segments:
+A session whose job carries `captions` (the stream has [live captions](/docs/concepts/live-captions) on and the API has speech-to-text) runs a captioner next to FFmpeg. It follows the smallest rendition's playlist (`source` in passthrough), so its audio is what FFmpeg pulled from the job's ingest server; it never reads MediaMTX itself. For every 3 new segments:
 
 1. cuts their audio with FFmpeg (`concat:` of the segments, mono 16 kHz WAV) and reads the first segment's start time with ffprobe,
 2. sends the audio to `POST {AI_STT_BASE_URL}/audio/transcriptions` with the stream's language and the previous chunk's text as `prompt`,
@@ -137,24 +139,25 @@ Every 10 seconds the worker writes the volume's free space to `live:recordings:d
 
 ## Configuration
 
-| Variable                      | Default                        | Notes                                                                             |
-| ----------------------------- | ------------------------------ | --------------------------------------------------------------------------------- |
-| `API_URL`                     | (required)                     | The API on the internal network.                                                  |
-| `LIVE_WORKER_ID`              | `worker-live`                  | M2M client ID.                                                                    |
-| `LIVE_WORKER_SECRET`          | (required)                     | M2M secret: the API's `TRANSCODER_SECRET`.                                        |
-| `LIVE_READ_SECRET`            | (required)                     | MediaMTX read secret of the user `live-worker`.                                   |
-| `MEDIAMTX_HOST`               | (required)                     | MediaMTX on the internal network (`mediamtx` in compose).                         |
-| `MEDIAMTX_RTSP_PORT`          | `8554`                         | MediaMTX's RTSP port.                                                             |
-| `LIVE_MAX_STREAMS_PER_WORKER` | `4`                            | Sessions one worker runs at once.                                                 |
-| `HW_ENCODER`                  | `libx264`                      | Video encoder of standard mode.                                                   |
-| `LIVE_HTTP_PORT`              | `4200`                         | Port of `/health` and `/live/…`.                                                  |
-| `LIVE_INTERNAL_URL`           | `http://<hostname>:<port>`     | The address registered in `live:owner:<stream id>`.                               |
-| `LIVE_OUTPUT_DIR`             | `/var/lib/vidcastx-live`       | Where sessions write their HLS (the image's default; a temp folder in dev).       |
-| `SHUTDOWN_GRACE_SECONDS`      | `10`                           | How long a stopping worker waits before exiting.                                  |
-| `LIVE_RECORDINGS_DIR`         | `/var/lib/vidcastx-recordings` | MediaMTX's recordings, a volume shared with it (a temp folder in dev).            |
-| `LIVE_RECORDING_MIN_FREE_MB`  | `2048`                         | Below this much free space on the recordings volume, ingest refuses new sessions. |
-| `LIVE_RECORDING_CONCURRENCY`  | `2`                            | Recordings joined and uploaded at once.                                           |
-| `S3_*`                        | (required)                     | The bucket recordings are uploaded to, as for the transcoder.                     |
+| Variable                      | Default                        | Notes                                                                                                 |
+| ----------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `API_URL`                     | (required)                     | The API on the internal network.                                                                      |
+| `LIVE_WORKER_ID`              | `worker-live`                  | M2M client ID.                                                                                        |
+| `LIVE_WORKER_SECRET`          | (required)                     | M2M secret: the API's `TRANSCODER_SECRET`.                                                            |
+| `LIVE_READ_SECRET`            | (required)                     | MediaMTX read secret of the user `live-worker`.                                                       |
+| `MEDIAMTX_HOST`               | (required)                     | MediaMTX on the internal network (`mediamtx` in compose), for jobs that name no ingest server.        |
+| `MEDIAMTX_RTSP_PORT`          | `8554`                         | MediaMTX's RTSP port.                                                                                 |
+| `LIVE_MAX_STREAMS_PER_WORKER` | `4`                            | Sessions one worker runs at once.                                                                     |
+| `HW_ENCODER`                  | `libx264`                      | Video encoder of standard mode.                                                                       |
+| `LIVE_HTTP_PORT`              | `4200`                         | Port of `/health` and `/live/…`.                                                                      |
+| `LIVE_INTERNAL_URL`           | `http://<hostname>:<port>`     | The address registered in `live:owner:<stream id>`.                                                   |
+| `LIVE_OUTPUT_DIR`             | `/var/lib/vidcastx-live`       | Where sessions write their HLS (the image's default; a temp folder in dev).                           |
+| `SHUTDOWN_GRACE_SECONDS`      | `10`                           | How long a stopping worker waits before exiting.                                                      |
+| `LIVE_RECORDINGS_DIR`         | `/var/lib/vidcastx-recordings` | MediaMTX's recordings, a volume shared with it (a temp folder in dev).                                |
+| `LIVE_RECORDING_MIN_FREE_MB`  | `2048`                         | Below this much free space on the recordings volume, ingest refuses new sessions.                     |
+| `LIVE_RECORDING_CONCURRENCY`  | `2`                            | Recordings joined and uploaded at once.                                                               |
+| `LIVE_INGEST_SERVER_ID`       | empty (`default`)              | The ingest server whose recordings volume this worker shares: it saves that server's recordings only. |
+| `S3_*`                        | (required)                     | The bucket recordings are uploaded to, as for the transcoder.                                         |
 | `AI_STT_BASE_URL`             | OpenAI's API, with a key       | Speech-to-text for live captions; the API's own setting.                          |
 | `AI_STT_API_KEY`              | (none)                         | Its key. Live captions are off without this or `AI_STT_BASE_URL`.                 |
 | `AI_STT_MODEL`                | `whisper-1`                    | The model the server expects.                                                     |

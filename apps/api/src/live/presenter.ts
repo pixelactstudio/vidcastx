@@ -2,7 +2,7 @@ import type { liveSessions, liveStreams, simulcastTargets } from "@vidcastx/data
 import { masterPlaylistUrl } from "@server/modules/v1/playback/urls";
 
 import { ingestEndpoints, publishSettings } from "./ingest";
-import { liveSettings } from "./settings";
+import { ingestServerOf } from "./placement";
 
 type LiveStream = typeof liveStreams.$inferSelect;
 type LiveSession = typeof liveSessions.$inferSelect;
@@ -12,6 +12,7 @@ type LiveSession = typeof liveSessions.$inferSelect;
  * and above all `streamKeyHash` never leave the API.
  */
 export function presentLiveStream(stream: LiveStream) {
+  const server = ingestServerOf(stream);
   return {
     id: stream.id,
     name: stream.name,
@@ -23,8 +24,8 @@ export function presentLiveStream(stream: LiveStream) {
     playbackPolicy: stream.playbackPolicy,
     // The same playback URL shape as videos; it plays while the stream is `active` (L4).
     playbackUrl: masterPlaylistUrl(stream.playbackId),
-    // Where encoders connect (no key in it): OBS's "Server", and the RTMPS and SRT addresses.
-    ingest: ingestEndpoints(liveSettings.ingest),
+    // Where encoders connect (no key in it): the stream's ingest server, its OBS "Server", RTMPS and SRT addresses.
+    ingest: { serverId: server.id, ...ingestEndpoints(server) },
     reconnectWindowSeconds: stream.reconnectWindowSeconds,
     dvrWindowSeconds: stream.dvrWindowSeconds,
     recordingEnabled: stream.recordingEnabled,
@@ -47,7 +48,7 @@ export function presentLiveStreamWithKey(stream: LiveStream, streamKey: string) 
   return {
     ...presentLiveStream(stream),
     streamKey,
-    publish: publishSettings(liveSettings.ingest, stream.id, streamKey),
+    publish: publishSettings(ingestServerOf(stream), stream.id, streamKey),
   };
 }
 

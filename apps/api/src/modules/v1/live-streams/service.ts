@@ -2,6 +2,7 @@ import type { ListCursor } from "@server/modules/v1/videos/list-cursor";
 import type { LiveStreamMode, LiveStreamStatus } from "@vidcastx/database/schema/live-stream-schema";
 import { aiCapabilities, aiConfig } from "@server/ai/config";
 import { closeOpenSession } from "@server/live/lifecycle";
+import { placeNewStream } from "@server/live/placement";
 import { presentLiveSession, presentLiveStream, presentLiveStreamWithKey } from "@server/live/presenter";
 import { liveSettings } from "@server/live/settings";
 import { generateStreamKey } from "@server/live/stream-key";
@@ -98,6 +99,8 @@ export const LiveStreamService = {
         .from(liveStreams)
         .where(eq(liveStreams.orgId, orgId));
       if ((count?.value ?? 0) >= liveSettings.maxStreamsPerOrg) return null;
+      // Sticky from now on: the encoder is set up with this server's address.
+      const server = await placeNewStream(tx);
 
       const [row] = await tx
         .insert(liveStreams)
@@ -117,6 +120,7 @@ export const LiveStreamService = {
           externalId: data.externalId ?? null,
           passthrough: data.passthrough ?? null,
           streamKeyHash: hash,
+          ingestServerId: server.id,
         })
         .returning();
       if (!row) throw new Error(`Insert of live stream ${id} returned no row`);

@@ -30,15 +30,20 @@ export async function checkRecordingDisk(
   return { freeBytes, totalBytes, minFreeBytes, full: freeBytes < minFreeBytes, checkedAt: now.toISOString() };
 }
 
-/** Check the volume once and publish the report for ingest (`LIVE_RECORDING_DISK_KEY`). */
+/**
+ * Check the volume once and publish the report for ingest under `key`: the
+ * key of the ingest server whose recordings the volume holds
+ * (`liveRecordingDiskKey`; `LIVE_RECORDING_DISK_KEY` for the default server).
+ */
 export async function reportRecordingDisk(
   redis: Pick<Redis, "set">,
   directory: string,
   minFreeBytes: number,
   read: ReadDisk = readDisk,
+  key: string = LIVE_RECORDING_DISK_KEY,
 ): Promise<RecordingDiskReport> {
   const report = await checkRecordingDisk(directory, minFreeBytes, read);
-  await redis.set(LIVE_RECORDING_DISK_KEY, JSON.stringify(report), "EX", DISK_REPORT_TTL_SECONDS);
+  await redis.set(key, JSON.stringify(report), "EX", DISK_REPORT_TTL_SECONDS);
   return report;
 }
 
@@ -53,10 +58,18 @@ export function startDiskReporter(options: {
   minFreeBytes: number;
   intervalMs?: number;
   read?: ReadDisk;
+  /** The report's Redis key (default: the default ingest server's). */
+  key?: string;
 }): () => Promise<void> {
   let wasFull = false;
   const beat = async (): Promise<void> => {
-    const report = await reportRecordingDisk(options.redis, options.directory, options.minFreeBytes, options.read);
+    const report = await reportRecordingDisk(
+      options.redis,
+      options.directory,
+      options.minFreeBytes,
+      options.read,
+      options.key,
+    );
     if (report.full && !wasFull) {
       console.error(
         `[live] Recordings volume nearly full (${String(report.freeBytes)} bytes free, under ${String(report.minFreeBytes)}): new live sessions are refused`,
