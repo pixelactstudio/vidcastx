@@ -6,7 +6,10 @@
     "self-hosting",
     "configuration",
     "concepts",
+    "direct-uploads",
     "webhooks",
+    "player",
+    "mcp",
     "api-reference",
     "architecture",
     "contributing"

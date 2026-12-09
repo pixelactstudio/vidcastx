@@ -33,7 +33,10 @@ function fakeUploadServer() {
     .on("POST", "/api/v1/videos", reply({ status: "created", data: videoDetail({ id: "vid_new", status: "draft" }) }))
     .on("POST", `${VIDEO}/multipart/init`, reply({ uploadId: "up_1", key: "raw/org_test/vid_new" }))
     .on("GET", `${VIDEO}/multipart/sign-part`, ({ query }) =>
-      reply({ url: `https://objects.example.test/vid_new?partNumber=${query.get("partNumber") ?? ""}` }),
+      reply({
+        url: `https://objects.example.test/vid_new?partNumber=${query.get("partNumber") ?? ""}`,
+        headers: { "Content-Type": "video/mp4" },
+      }),
     )
     .on("POST", `${VIDEO}/multipart/complete`, reply({ status: "queued", videoId: "vid_new" }))
     .on("DELETE", `${VIDEO}/multipart/abort`, reply({ status: "aborted", videoId: "vid_new" }))
@@ -104,7 +107,13 @@ describe("Upload dialog", () => {
     expect(api.requestsTo("POST", `${VIDEO}/multipart/init`).map((request) => request.body)).toEqual([
       { contentType: "video/mp4" },
     ]);
-    expect(s3.parts).toEqual([{ url: "https://objects.example.test/vid_new?partNumber=1", bytes: 10 }]);
+    expect(s3.parts).toEqual([
+      {
+        url: "https://objects.example.test/vid_new?partNumber=1",
+        bytes: 10,
+        headers: { "Content-Type": "video/mp4" },
+      },
+    ]);
     expect(api.requestsTo("POST", `${VIDEO}/multipart/complete`).map((request) => request.body)).toEqual([
       { uploadId: "up_1", parts: [{ PartNumber: 1, ETag: '"etag-1"' }] },
     ]);

@@ -38,16 +38,28 @@ export const BUCKET_NAME = env.S3_BUCKET_NAME;
 const DEFAULT_PRESIGN_SECONDS = 3600;
 
 /**
- * Helper to generate a presigned URL for a given command.
+ * Headers an upload URL signs on top of the host. Without `content-type` in
+ * the signature, a holder of the URL could store any content type it likes.
  */
-// oxlint-disable-next-line typescript/no-explicit-any -- AWS SDK v3 Command generic surface varies per command; any is the pragmatic boundary
-async function generatePresignedUrl(command: any, expiresIn = DEFAULT_PRESIGN_SECONDS) {
+const UPLOAD_SIGNED_HEADERS = new Set(["content-type"]);
+
+/**
+ * Helper to generate a presigned URL for a given command. `signableHeaders`
+ * are headers the client must send with exactly the signed values.
+ */
+async function generatePresignedUrl(
+  // oxlint-disable-next-line typescript/no-explicit-any -- AWS SDK v3 Command generic surface varies per command; any is the pragmatic boundary
+  command: any,
+  expiresIn = DEFAULT_PRESIGN_SECONDS,
+  signableHeaders?: Set<string>,
+) {
   // oxlint-disable-next-line typescript/no-unsafe-argument -- see above
-  return getSignedUrl(presignClient, command, { expiresIn });
+  return getSignedUrl(presignClient, command, { expiresIn, signableHeaders });
 }
 
 /**
- * Generates a presigned URL for uploading a file directly to S3.
+ * Generates a presigned URL for uploading a file directly to S3. The client
+ * must send `Content-Type: <contentType>`; any other value (or none) is refused.
  * @param key - The S3 key (file path).
  * @param contentType - The MIME type of the file.
  * @returns A promise that resolves to the signed upload URL.
@@ -59,6 +71,8 @@ export async function getUploadUrl(key: string, contentType: string) {
       Key: key,
       ContentType: contentType,
     }),
+    DEFAULT_PRESIGN_SECONDS,
+    UPLOAD_SIGNED_HEADERS,
   );
 }
 
@@ -213,22 +227,38 @@ export async function initMultipartUpload(key: string, contentType: string) {
   return UploadId;
 }
 
+/** Set a header on an SDK middleware's request, which the middleware types as `unknown`. */
+function setRequestHeader(request: unknown, name: string, value: string): void {
+  if (typeof request !== "object" || request === null || !("headers" in request)) return;
+  const { headers } = request;
+  if (typeof headers === "object" && headers !== null) Reflect.set(headers, name, value);
+}
+
 /**
  * Generates a presigned URL for uploading a specific part of a multipart upload.
+ * The client must send `Content-Type: <contentType>`; any other value (or none) is refused.
  * @param key - The S3 key.
  * @param uploadId - The multipart upload session ID.
  * @param partNumber - The part number (index).
+ * @param contentType - The MIME type the upload was started with.
  * @returns A promise that resolves to the signed URL for the part.
  */
-export async function signMultipartPart(key: string, uploadId: string, partNumber: number) {
-  return generatePresignedUrl(
-    new UploadPartCommand({
-      Bucket: BUCKET_NAME,
-      Key: key,
-      UploadId: uploadId,
-      PartNumber: partNumber,
-    }),
+export async function signMultipartPart(key: string, uploadId: string, partNumber: number, contentType: string) {
+  const command = new UploadPartCommand({
+    Bucket: BUCKET_NAME,
+    Key: key,
+    UploadId: uploadId,
+    PartNumber: partNumber,
+  });
+  // UploadPart has no ContentType field: add the header to the request before it is signed.
+  command.middlewareStack.add(
+    (next) => async (args) => {
+      setRequestHeader(args.request, "content-type", contentType);
+      return next(args);
+    },
+    { step: "build", name: "partContentType" },
   );
+  return generatePresignedUrl(command, DEFAULT_PRESIGN_SECONDS, UPLOAD_SIGNED_HEADERS);
 }
 
 /**
