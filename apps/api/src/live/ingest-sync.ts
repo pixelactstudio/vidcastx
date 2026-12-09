@@ -87,9 +87,7 @@ async function queueSession(stream: SyncedStream, session: OpenSession): Promise
  */
 async function applyRecording(client: MediaMtxClient, liveStreamId: string, session: OpenSession): Promise<void> {
   const name = livePath(liveStreamId);
-  const [, error] = await tryCatch(
-    session.recordingEnabled ? client.startRecording(name) : client.stopRecording(name),
-  );
+  const [, error] = await tryCatch(session.recordingEnabled ? client.startRecording(name) : client.stopRecording(name));
   if (error) console.error("[live] Could not set recording for %s in MediaMTX", name, error);
 }
 
