@@ -90,7 +90,7 @@ export const internalLiveController = new Elysia({ prefix: "/live", name: "inter
         return status(403, { error: "Unknown ingest server" });
       }
       const token = body.token ?? "";
-      const request = {
+      const ingestRequest = {
         action: body.action,
         path: body.path,
         user,
@@ -99,13 +99,13 @@ export const internalLiveController = new Elysia({ prefix: "/live", name: "inter
         protocol: body.protocol ?? "",
         serverId: named.serverId,
       };
-      const decision = await authorizeIngest(request);
+      const decision = await authorizeIngest(ingestRequest);
       if (decision.allowed) return { allowed: true as const };
 
       // Count refusals that presented credentials. MediaMTX first asks without any (RTSP readers),
       // which is the protocol's normal challenge, not a guess.
       const presented = user !== "" || password !== "" || token !== "";
-      if (presented && countsTowardRateLimit(request)) liveAuthRateLimiter.record(limitKey);
+      if (presented && countsTowardRateLimit(ingestRequest)) liveAuthRateLimiter.record(limitKey);
       console.warn(`[live] Refused ${body.action} on ${body.path} from ${body.ip ?? "unknown"}: ${decision.error}`);
       const refusal = { error: decision.error };
       return decision.status === 401 ? status(401, refusal) : status(403, refusal);
