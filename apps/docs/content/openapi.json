@@ -3075,6 +3075,500 @@
         "operationId": "deleteApiV1VideosByIdMultipartAbort"
       }
     },
+    "/api/v1/videos/{id}/captions": {
+      "get": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "List caption tracks",
+        "description": "Every caption track of the video, oldest first: generated from the transcript, translated, or uploaded. Each `url` is a presigned WebVTT URL.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "captions"
+                  ],
+                  "properties": {
+                    "captions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "language",
+                          "label",
+                          "source",
+                          "url",
+                          "createdAt",
+                          "updatedAt"
+                        ],
+                        "properties": {
+                          "language": {
+                            "description": "BCP 47 language tag, e.g. `en`",
+                            "type": "string"
+                          },
+                          "label": {
+                            "description": "What players show in their captions menu",
+                            "type": "string"
+                          },
+                          "source": {
+                            "default": "generated",
+                            "description": "`generated` from the transcript, `translated` from another track, or `uploaded`",
+                            "type": "string",
+                            "enum": [
+                              "generated",
+                              "translated",
+                              "uploaded"
+                            ]
+                          },
+                          "url": {
+                            "description": "Presigned WebVTT URL",
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              {
+                                "format": "date",
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ]
+                          },
+                          "updatedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              {
+                                "format": "date",
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1VideosByIdCaptions"
+      },
+      "post": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "Upload a caption track",
+        "description": "Adds your own WebVTT captions (at most 1 MB) in a language, replacing the video's track in that language. Machine-made tracks never replace an uploaded one. Sends `video.captions.ready`. Needs an owner or admin role (API keys qualify).",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "language",
+                  "vtt"
+                ],
+                "properties": {
+                  "language": {
+                    "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
+                    "description": "BCP 47 language tag of the track, e.g. `en` or `pt-BR`",
+                    "type": "string"
+                  },
+                  "label": {
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "description": "What players show in their captions menu. Defaults to the language's name, e.g. `English`.",
+                    "type": "string"
+                  },
+                  "vtt": {
+                    "minLength": 1,
+                    "maxLength": 1000000,
+                    "description": "The WebVTT file's contents, at most 1 MB",
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "language",
+                  "vtt"
+                ],
+                "properties": {
+                  "language": {
+                    "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
+                    "description": "BCP 47 language tag of the track, e.g. `en` or `pt-BR`",
+                    "type": "string"
+                  },
+                  "label": {
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "description": "What players show in their captions menu. Defaults to the language's name, e.g. `English`.",
+                    "type": "string"
+                  },
+                  "vtt": {
+                    "minLength": 1,
+                    "maxLength": 1000000,
+                    "description": "The WebVTT file's contents, at most 1 MB",
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "language",
+                  "vtt"
+                ],
+                "properties": {
+                  "language": {
+                    "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
+                    "description": "BCP 47 language tag of the track, e.g. `en` or `pt-BR`",
+                    "type": "string"
+                  },
+                  "label": {
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "description": "What players show in their captions menu. Defaults to the language's name, e.g. `English`.",
+                    "type": "string"
+                  },
+                  "vtt": {
+                    "minLength": 1,
+                    "maxLength": 1000000,
+                    "description": "The WebVTT file's contents, at most 1 MB",
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "language",
+                    "label",
+                    "source",
+                    "url",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "properties": {
+                    "language": {
+                      "description": "BCP 47 language tag, e.g. `en`",
+                      "type": "string"
+                    },
+                    "label": {
+                      "description": "What players show in their captions menu",
+                      "type": "string"
+                    },
+                    "source": {
+                      "default": "generated",
+                      "description": "`generated` from the transcript, `translated` from another track, or `uploaded`",
+                      "type": "string",
+                      "enum": [
+                        "generated",
+                        "translated",
+                        "uploaded"
+                      ]
+                    },
+                    "url": {
+                      "description": "Presigned WebVTT URL",
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "format": "date",
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "updatedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "format": "date",
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1VideosByIdCaptions"
+      }
+    },
+    "/api/v1/videos/{id}/captions/{language}": {
+      "delete": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "Delete a caption track",
+        "description": "Removes the video's caption track in that language and its file. Needs an owner or admin role (API keys qualify).",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
+              "description": "BCP 47 language tag of the track, e.g. `en` or `pt-BR`",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "language"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "deleted",
+                      "type": "string"
+                    },
+                    "language": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "deleteApiV1VideosByIdCaptionsByLanguage"
+      }
+    },
     "/api/v1/uploads": {
       "post": {
         "tags": [
@@ -11184,6 +11678,7 @@
                         "video.trashed",
                         "video.deleted",
                         "video.ai.ready",
+                        "video.captions.ready",
                         "upload.created",
                         "upload.completed",
                         "upload.cancelled",
@@ -11250,6 +11745,7 @@
                         "video.trashed",
                         "video.deleted",
                         "video.ai.ready",
+                        "video.captions.ready",
                         "upload.created",
                         "upload.completed",
                         "upload.cancelled",
@@ -11316,6 +11812,7 @@
                         "video.trashed",
                         "video.deleted",
                         "video.ai.ready",
+                        "video.captions.ready",
                         "upload.created",
                         "upload.completed",
                         "upload.cancelled",
@@ -11762,6 +12259,7 @@
                         "video.trashed",
                         "video.deleted",
                         "video.ai.ready",
+                        "video.captions.ready",
                         "upload.created",
                         "upload.completed",
                         "upload.cancelled",
@@ -11825,6 +12323,7 @@
                         "video.trashed",
                         "video.deleted",
                         "video.ai.ready",
+                        "video.captions.ready",
                         "upload.created",
                         "upload.completed",
                         "upload.cancelled",
@@ -11888,6 +12387,7 @@
                         "video.trashed",
                         "video.deleted",
                         "video.ai.ready",
+                        "video.captions.ready",
                         "upload.created",
                         "upload.completed",
                         "upload.cancelled",

@@ -1,6 +1,15 @@
 import type { PublicLiveSession, PublicLiveStream, PublicSimulcastTarget } from "@server/live/presenter";
 import type { PublicUpload } from "@server/modules/v1/uploads/presenter";
 import type { PublicVideo } from "@server/modules/v1/videos/presenter";
+import type { CaptionSource } from "@vidcastx/database/schema/caption-schema";
+
+/** The caption track a `video.captions.ready` event is about. */
+export interface CaptionTrackEvent {
+  /** BCP 47 language tag, e.g. `en`. */
+  language: string;
+  label: string;
+  source: CaptionSource;
+}
 
 /**
  * Every event VidcastX sends, mapped to its `data`. Video, upload and live
@@ -19,6 +28,8 @@ export interface WebhookEventData {
   "video.deleted": PublicVideo;
   /** Every AI stage of a run (transcript, captions, chapters, summary, search index) completed. */
   "video.ai.ready": PublicVideo;
+  /** A caption track was added or replaced (generated, translated or uploaded). */
+  "video.captions.ready": { video: PublicVideo; track: CaptionTrackEvent };
   /** A direct upload was created; its draft video exists and the URL is live. */
   "upload.created": PublicUpload;
   /** The browser finished a direct upload; its video is queued for processing. */
@@ -75,6 +86,7 @@ export const SUBSCRIBABLE_EVENT_TYPES = [
   "video.trashed",
   "video.deleted",
   "video.ai.ready",
+  "video.captions.ready",
   "upload.created",
   "upload.completed",
   "upload.cancelled",

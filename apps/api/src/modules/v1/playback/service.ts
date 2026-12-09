@@ -12,7 +12,7 @@ import type { SegmentAccess } from "./urls";
 import { cachedPlayable, cachedPlaylist } from "./cache";
 import { cdnFileUrl, checkFileCredentials, deliversThroughCdn } from "./delivery";
 import {
-  addSubtitleRendition,
+  addSubtitleRenditions,
   isRenditionPlaylistName,
   playlistUris,
   resolvePlaylistKey,
@@ -79,9 +79,16 @@ export interface Playable {
   resolution: string | null;
   aspectRatio: string | null;
   createdAt: Date;
-  /** The caption track, when the AI pipeline produced one. */
-  captions: { language: string; label: string } | null;
+  /** Every caption track, oldest first. */
+  captions: PlayableCaption[];
   chapters: PlaybackChapter[];
+}
+
+/** A caption track as playback serves it; the storage key never leaves the API. */
+interface PlayableCaption {
+  language: string;
+  label: string;
+  storageKey: string;
 }
 
 /** One chapter marker on the watch page. Filled in by the AI phase. */
@@ -91,7 +98,7 @@ export interface PlaybackChapter {
   title: string;
 }
 
-/** One caption track a player can offer. Filled in by the AI phase. */
+/** One caption track a player can offer. */
 export interface PlaybackCaption {
   language: string;
   label: string;
@@ -161,7 +168,11 @@ async function loadPlayable(playbackId: string): Promise<Playable | null> {
     },
     where: and(eq(videos.playbackId, playbackId), eq(videos.status, "ready"), isNull(videos.deletedAt)),
     with: {
-      assets: { columns: { type: true, storageKey: true, language: true, label: true, updatedAt: true } },
+      assets: { columns: { type: true, storageKey: true, updatedAt: true } },
+      captionTracks: {
+        columns: { language: true, label: true, storageKey: true },
+        orderBy: (track) => [asc(track.createdAt), asc(track.language)],
+      },
       chapters: {
         columns: { timestamp: true, title: true },
         where: (chapter) => isNull(chapter.deletedAt),
@@ -170,7 +181,6 @@ async function loadPlayable(playbackId: string): Promise<Playable | null> {
     },
   });
   if (!video) return null;
-  const captions = video.assets.find((a) => a.type === "captions");
   const playlist = video.assets.find((a) => a.type === "hls_playlist");
   const storyboard = video.assets.find((a) => a.type === "storyboard");
   return {
@@ -186,7 +196,7 @@ async function loadPlayable(playbackId: string): Promise<Playable | null> {
     resolution: video.resolution,
     aspectRatio: video.aspectRatio,
     createdAt: video.createdAt,
-    captions: captions ? { language: captions.language ?? "en", label: captions.label ?? "Captions" } : null,
+    captions: video.captionTracks,
     chapters: video.chapters.map((c) => ({ start: c.timestamp, title: c.title })),
   };
 }
@@ -293,9 +303,11 @@ export const PlaybackService = {
       storyboardUrl: storageKeys.has("storyboard") ? storyboardUrl(playbackId, token) : null,
       createdAt: playable.createdAt,
       chapters: playable.chapters,
-      captions: playable.captions
-        ? [{ ...playable.captions, url: captionsUrl(playbackId, playable.captions.language, token) }]
-        : [],
+      captions: playable.captions.map(({ language, label }) => ({
+        language,
+        label,
+        url: captionsUrl(playbackId, language, token),
+      })),
     };
   },
 
@@ -311,22 +323,24 @@ export const PlaybackService = {
     const rewritten = rewritePlaylistUris(master, (uri) =>
       isRenditionPlaylistName(uri) ? `${base}/${uri}${query}` : null,
     );
-    if (!playable.captions) return rewritten;
-    return addSubtitleRendition(rewritten, {
-      language: playable.captions.language,
-      name: playable.captions.label,
-      uri: subtitlePlaylistUrl(playable.playbackId, playable.captions.language, token),
-    });
+    return addSubtitleRenditions(
+      rewritten,
+      playable.captions.map(({ language, label }) => ({
+        language,
+        name: label,
+        uri: subtitlePlaylistUrl(playable.playbackId, language, token),
+      })),
+    );
   },
 
   /**
-   * Presigned URL of the caption file when `file` names the video's caption
-   * track (`en.vtt` or, for HLS, `en.m3u8`), else null.
+   * Presigned URL of the caption file when `file` names one of the video's
+   * caption tracks by language (`en.vtt` or, for HLS, `en.m3u8`), else null.
    */
   async captionsFileUrl(playable: Playable, file: string, extension: "vtt" | "m3u8"): Promise<string | null> {
-    const key = playable.storageKeys.get("captions");
-    if (!key || !playable.captions || file !== `${playable.captions.language}.${extension}`) return null;
-    return objectStorage().signedGetUrl(key, extension === "m3u8" ? SEGMENT_URL_TTL_SECONDS : undefined);
+    const track = playable.captions.find(({ language }) => file === `${language}.${extension}`);
+    if (!track) return null;
+    return objectStorage().signedGetUrl(track.storageKey, extension === "m3u8" ? SEGMENT_URL_TTL_SECONDS : undefined);
   },
 
   /** The HLS subtitle media playlist for the caption track named by `file` (`en.m3u8`). */

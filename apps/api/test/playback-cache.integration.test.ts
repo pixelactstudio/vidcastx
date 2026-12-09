@@ -233,7 +233,7 @@ function playable(title: string): Playable {
     resolution: null,
     aspectRatio: null,
     createdAt: new Date("2026-12-01T00:00:00.000Z"),
-    captions: null,
+    captions: [],
     chapters: [],
   };
 }
@@ -262,7 +262,7 @@ describe("cachedPlayable", () => {
         ["storyboard", "storyboards/org/vid/storyboard.vtt"],
       ]),
       storyboardVersion: "1765000000000",
-      captions: { language: "en", label: "English" },
+      captions: [{ language: "en", label: "English", storageKey: "captions/org/vid/en.generated.vtt" }],
     };
     await cachedPlayable(playbackId, () => Promise.resolve(original));
 
