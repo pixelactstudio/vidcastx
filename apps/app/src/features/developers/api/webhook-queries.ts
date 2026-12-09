@@ -29,7 +29,8 @@ export function deliveriesKey(orgId: string, webhookId: string) {
 export function deliveriesQueryOptions(orgId: string, webhookId: string, limit: number = DELIVERY_PAGE) {
   return queryOptions({
     queryKey: [...deliveriesKey(orgId, webhookId), limit] as const,
-    queryFn: async () => unwrap(await api.api.v1.webhooks({ id: webhookId }).deliveries.get({ query: { limit } })).deliveries,
+    queryFn: async () =>
+      unwrap(await api.api.v1.webhooks({ id: webhookId }).deliveries.get({ query: { limit } })).deliveries,
     // Asking for more keeps the rows on screen until the longer log arrives.
     placeholderData: keepPreviousData,
     // Deliveries retry in the background; keep the log moving while it is open.

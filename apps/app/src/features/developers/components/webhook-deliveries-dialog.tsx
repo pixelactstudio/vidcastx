@@ -15,11 +15,7 @@ import { CopyButton } from "#app/components/copy-button";
 import { ErrorState } from "#app/components/error-state";
 import { Spinner } from "#app/components/spinner";
 import { useSendTestEvent } from "#app/features/developers/api/webhook-mutations";
-import {
-  DELIVERY_MAX,
-  DELIVERY_PAGE,
-  deliveriesQueryOptions,
-} from "#app/features/developers/api/webhook-queries";
+import { DELIVERY_MAX, DELIVERY_PAGE, deliveriesQueryOptions } from "#app/features/developers/api/webhook-queries";
 import { DELIVERY_STATUS_LABELS, deliveryBadgeVariant } from "#app/features/developers/utils/delivery-status";
 import { useActiveOrg } from "#app/features/organizations";
 
