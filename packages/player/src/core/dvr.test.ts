@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   dvrBar,
+  dvrSeekPosition,
   formatBehindLive,
+  HlsResume,
   hlsResumePosition,
   isAtLive,
   seekWindow,
@@ -102,5 +104,59 @@ describe("over WebRTC", () => {
     // Home on the WebRTC bar: the whole DVR window back, more than the HLS window holds yet.
     expect(hlsResumePosition(window, 120)).toBe(104);
     expect(hlsResumePosition(window, 58)).toBe(104);
+  });
+});
+
+describe("dvrSeekPosition", () => {
+  it("keeps a seek inside the window and clear of its start", () => {
+    const window = { start: 100, end: 160 };
+    expect(dvrSeekPosition(window, 130)).toBe(130);
+    expect(dvrSeekPosition(window, 100)).toBe(104);
+    expect(dvrSeekPosition(window, 20)).toBe(104);
+    expect(dvrSeekPosition(window, 200)).toBe(160);
+  });
+
+  it("lands at the end of a window shorter than the margin", () => {
+    expect(dvrSeekPosition({ start: 100, end: 103 }, 100)).toBe(103);
+  });
+});
+
+describe("HlsResume", () => {
+  const window = { start: 0, end: 42 };
+
+  it("waits for the HLS window, then seeks behind live, clear of the window's start", () => {
+    const resume = new HlsResume(120);
+
+    expect(resume.next(null, 0, false)).toEqual({ kind: "wait" });
+    expect(resume.next(window, 0, false)).toEqual({ kind: "seek", to: 4 });
+    expect(resume.target).toBe(4);
+  });
+
+  it("waits at the target while it loads, and is done once the media is ready there", () => {
+    const resume = new HlsResume(30);
+    expect(resume.next(window, 0, false)).toEqual({ kind: "seek", to: 12 });
+
+    expect(resume.next(window, 12, false)).toEqual({ kind: "wait" });
+    expect(resume.next({ start: 0, end: 44 }, 12.5, true)).toEqual({ kind: "done" });
+  });
+
+  it("seeks back when hls.js's start seek or the seek to live moves the playhead to the live edge first", () => {
+    const resume = new HlsResume(30);
+    expect(resume.next(window, 0, false)).toEqual({ kind: "seek", to: 12 });
+
+    // The resume's seek came first; hls.js then makes its own start seek to the live edge.
+    expect(resume.next(window, 36, true)).toEqual({ kind: "seek", to: 12 });
+    // And the live support's seek to live on the first `play`.
+    expect(resume.next(window, 38, true)).toEqual({ kind: "seek", to: 12 });
+    expect(resume.next(window, 12, true)).toEqual({ kind: "done" });
+  });
+
+  it("gives up after three seeks rather than fight the playhead forever", () => {
+    const resume = new HlsResume(30);
+    resume.next(window, 0, false);
+    resume.next(window, 36, true);
+    resume.next(window, 36, true);
+
+    expect(resume.next(window, 36, true)).toEqual({ kind: "done" });
   });
 });
