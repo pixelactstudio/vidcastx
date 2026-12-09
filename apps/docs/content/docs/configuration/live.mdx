@@ -32,19 +32,19 @@ Change the host ports with `LIVE_RTMP_PORT`, `LIVE_SRT_PORT` and `LIVE_RTMPS_POR
 
 ## Variables
 
-| Variable               | Default                          | Notes                                                                                                                              |
-| ---------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `LIVE_ENABLED`         | `false`                          | Turns on the live streams API and lets encoders in. Off, every publish is refused.                                                 |
-| `LIVE_READ_SECRET`     | empty                            | Password of the live worker, the only reader MediaMTX lets in (as user `live-worker`). At least 32 characters; empty, nobody reads. |
-| `LIVE_RTMP_URL`        | `rtmp://<API host>:1935`         | The RTMP address encoders use, shown with every stream. Set it when encoders reach MediaMTX on another name or port.               |
-| `LIVE_SRT_URL`         | `srt://<API host>:8890`          | The SRT address encoders use.                                                                                                      |
-| `LIVE_RTMPS_URL`       | empty                            | The RTMPS address, for example `rtmps://live.example.com:1936`. Empty, no RTMPS address is shown.                                  |
-| `LIVE_RTMP_PORT`       | `1935`                           | Host port for RTMP.                                                                                                                |
-| `LIVE_SRT_PORT`        | `8890`                           | Host port for SRT (UDP).                                                                                                           |
-| `LIVE_RTMPS_PORT`      | `1936`                           | Host port for RTMPS.                                                                                                               |
-| `LIVE_RTMP_ENCRYPTION` | `no`                             | `optional` serves RTMP and RTMPS, `strict` RTMPS only. Both need a certificate.                                                    |
-| `LIVE_CERTS_DIRECTORY` | `./mediamtx-certs`               | Holds `server.key` and `server.crt` for RTMPS.                                                                                     |
-| `MEDIAMTX_API_URL`     | `http://mediamtx:9997`           | MediaMTX's control API, as the API reaches it. Set by the compose file.                                                            |
+| Variable               | Default                  | Notes                                                                                                                               |
+| ---------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `LIVE_ENABLED`         | `false`                  | Turns on the live streams API and lets encoders in. Off, every publish is refused.                                                  |
+| `LIVE_READ_SECRET`     | empty                    | Password of the live worker, the only reader MediaMTX lets in (as user `live-worker`). At least 32 characters; empty, nobody reads. |
+| `LIVE_RTMP_URL`        | `rtmp://<API host>:1935` | The RTMP address encoders use, shown with every stream. Set it when encoders reach MediaMTX on another name or port.                |
+| `LIVE_SRT_URL`         | `srt://<API host>:8890`  | The SRT address encoders use.                                                                                                       |
+| `LIVE_RTMPS_URL`       | empty                    | The RTMPS address, for example `rtmps://live.example.com:1936`. Empty, no RTMPS address is shown.                                   |
+| `LIVE_RTMP_PORT`       | `1935`                   | Host port for RTMP.                                                                                                                 |
+| `LIVE_SRT_PORT`        | `8890`                   | Host port for SRT (UDP).                                                                                                            |
+| `LIVE_RTMPS_PORT`      | `1936`                   | Host port for RTMPS.                                                                                                                |
+| `LIVE_RTMP_ENCRYPTION` | `no`                     | `optional` serves RTMP and RTMPS, `strict` RTMPS only. Both need a certificate.                                                     |
+| `LIVE_CERTS_DIRECTORY` | `./mediamtx-certs`       | Holds `server.key` and `server.crt` for RTMPS.                                                                                      |
+| `MEDIAMTX_API_URL`     | `http://mediamtx:9997`   | MediaMTX's control API, as the API reaches it. Set by the compose file.                                                             |
 
 `<API host>` is the host name of `API_PUBLIC_URL`.
 

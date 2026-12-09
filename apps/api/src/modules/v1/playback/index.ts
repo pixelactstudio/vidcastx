@@ -62,13 +62,17 @@ const PlaybackMetadataResponse = t.Object({
         t.Literal("disconnected"),
         t.Literal("disabled"),
       ],
-      { description: "The live stream's status; null for a video. `playbackUrl` is set while `active` or `disconnected`." },
+      {
+        description:
+          "The live stream's status; null for a video. `playbackUrl` is set while `active` or `disconnected`.",
+      },
     ),
   ),
   lastSessionEndedAt: t.Nullable(
     t.String({
       format: "date-time",
-      description: "When the stream's most recent session ended; null if never, while a session is open, or for a video",
+      description:
+        "When the stream's most recent session ended; null if never, while a session is open, or for a video",
     }),
   ),
   recordingPlaybackId: t.Nullable(
@@ -175,7 +179,9 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
       if (!access.ok) return status(access.code, { error: access.error });
 
       set.headers["cache-control"] =
-        access.playable.kind === "live" ? liveCacheControl(access.playable) : cacheControl(access.playable, "presigned");
+        access.playable.kind === "live"
+          ? liveCacheControl(access.playable)
+          : cacheControl(access.playable, "presigned");
       return PlaybackService.metadata(access.playable, access.token);
     },
     {
