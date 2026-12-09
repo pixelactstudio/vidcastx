@@ -12,4 +12,11 @@ CREATE TABLE "caption_track" (
 );
 --> statement-breakpoint
 ALTER TABLE "caption_track" ADD CONSTRAINT "caption_track_video_id_video_id_fk" FOREIGN KEY ("video_id") REFERENCES "public"."video"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-CREATE UNIQUE INDEX "caption_track_videoId_language_uidx" ON "caption_track" USING btree ("video_id","language");
+CREATE UNIQUE INDEX "caption_track_videoId_language_uidx" ON "caption_track" USING btree ("video_id","language");--> statement-breakpoint
+INSERT INTO "caption_track" ("id", "video_id", "language", "label", "source", "storage_key", "byte_size", "created_at", "updated_at")
+SELECT 'cap_' || substr(md5(random()::text || "asset"."id"), 1, 21), "asset"."video_id", coalesce("asset"."language", 'en'),
+	coalesce("asset"."label", 'Captions'), 'generated', "asset"."storage_key", "asset"."byte_size", "asset"."created_at", "asset"."updated_at"
+FROM "asset"
+WHERE "asset"."type" = 'captions'
+ON CONFLICT ("video_id", "language") DO NOTHING;--> statement-breakpoint
+DELETE FROM "asset" WHERE "type" = 'captions';
