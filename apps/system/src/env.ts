@@ -13,6 +13,12 @@ export const env = createEnv({
     SYSTEM_MINIO_CONSOLE_PORT: z.coerce.number().int().min(1).max(65_535).default(19_001),
     SYSTEM_MAILPIT_PORT: z.coerce.number().int().min(1).max(65_535).default(18_025),
     SYSTEM_FAKES_PORT: z.coerce.number().int().min(1).max(65_535).default(18_080),
+    // The caching proxy of the playback load job (compose/cdn.yml).
+    SYSTEM_CDN_PORT: z.coerce.number().int().min(1).max(65_535).default(18_081),
+    // Live ingest (MediaMTX): RTMP and RTMPS over TCP, SRT over UDP.
+    SYSTEM_RTMP_PORT: z.coerce.number().int().min(1).max(65_535).default(11_935),
+    SYSTEM_RTMPS_PORT: z.coerce.number().int().min(1).max(65_535).default(11_936),
+    SYSTEM_SRT_PORT: z.coerce.number().int().min(1).max(65_535).default(18_890),
     // The release the upgrade suite starts from: a tag, branch or commit. Default: the latest
     // tag, or origin/main when there is none.
     SYSTEM_PREVIOUS_REF: z.string().min(1).optional(),
@@ -20,8 +26,14 @@ export const env = createEnv({
     SYSTEM_SKIP_BUILD: z.stringbool().default(false),
     // Leave the API/browser stack running after the suites (to poke at it, or to re-run one file).
     SYSTEM_KEEP_STACK: z.stringbool().default(false),
+    // The nightly's scans and load tests (`src/nightly-dast.ts`, `src/nightly-load.ts`). The workflow pins the images; locally,
+    // set them to the versions in .github/workflows/nightly.yml.
+    ZAP_IMAGE: z.string().min(1).optional(),
+    K6_IMAGE: z.string().min(1).optional(),
+    LOAD_PLAYBACK_VUS: z.coerce.number().int().min(1).default(20),
+    LOAD_UPLOAD_VUS: z.coerce.number().int().min(1).default(5),
     CI: z.stringbool().default(false),
-    // Set by GitHub Actions: the load job (src/load.ts) adds its tables to the job summary.
+    // Set by GitHub Actions: the Markdown file a job's summary is appended to (the playback load job and the nightly).
     GITHUB_STEP_SUMMARY: z.string().min(1).optional(),
   },
   runtimeEnv: process.env,

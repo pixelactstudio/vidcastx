@@ -7,6 +7,12 @@
 # segments straight from the bucket via presigned URLs). The MinIO console stays on 127.0.0.1.
 # Postgres, Redis and the worker are only reachable inside the compose network.
 #
+# Live streaming is off by default. To turn it on, set LIVE_ENABLED=true and LIVE_READ_SECRET in
+# prod.env and start the `live` profile, which adds MediaMTX (ingest) and opens RTMP 1935/tcp,
+# SRT 8890/udp and, with a certificate, RTMPS 1936/tcp:
+#
+#   docker compose -f docker-compose.prod.yml --env-file prod.env --profile live up -d --build
+#
 # Start order: postgres/redis healthy -> migrate + bucket init finish -> api healthy -> app + worker.
 
 name: vidcastx
@@ -126,6 +132,11 @@ services:
       PLAYBACK_SIGNING_SECRET: ${PLAYBACK_SIGNING_SECRET:?set PLAYBACK_SIGNING_SECRET}
       TRANSCODER_SECRET: ${TRANSCODER_SECRET:?set TRANSCODER_SECRET}
       TRUST_PROXY: ${TRUST_PROXY:-false}
+      # Segment delivery: presigned (default) or cdn, with this API as the CDN's origin
+      PLAYBACK_DELIVERY: ${PLAYBACK_DELIVERY:-presigned}
+      PLAYBACK_CDN_URL: ${PLAYBACK_CDN_URL:-}
+      PLAYBACK_CDN_EDGE_AUTH: ${PLAYBACK_CDN_EDGE_AUTH:-none}
+      PLAYBACK_CDN_BUNNY_TOKEN_KEY: ${PLAYBACK_CDN_BUNNY_TOKEN_KEY:-}
       WEBHOOKS_ALLOW_PRIVATE_URLS: ${WEBHOOKS_ALLOW_PRIVATE_URLS:-false}
       # Upload from a URL: size limit (bytes), timeouts (seconds) and the SSRF guard off-switch
       INGEST_MAX_BYTES: ${INGEST_MAX_BYTES:-10737418240}
@@ -140,6 +151,13 @@ services:
       # Live streaming (off by default) and the live streams one organization may have
       LIVE_ENABLED: ${LIVE_ENABLED:-false}
       LIVE_MAX_STREAMS_PER_ORG: ${LIVE_MAX_STREAMS_PER_ORG:-10}
+      # Live ingest: MediaMTX's control API, the live worker's read password, and the ingest addresses
+      # shown to encoders (default: the API's host on 1935 and 8890; RTMPS only when a certificate is set)
+      MEDIAMTX_API_URL: http://mediamtx:9997
+      LIVE_READ_SECRET: ${LIVE_READ_SECRET:-}
+      LIVE_RTMP_URL: ${LIVE_RTMP_URL:-}
+      LIVE_RTMPS_URL: ${LIVE_RTMPS_URL:-}
+      LIVE_SRT_URL: ${LIVE_SRT_URL:-}
       # Email (all optional; empty SMTP_HOST means emails are only logged and sign-up needs no verification)
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
@@ -277,6 +295,37 @@ services:
   # ----------------------------------------------------------------------------------------
   # Live streaming: the `live` profile, off by default (`--profile live` or COMPOSE_PROFILES=live)
   # ----------------------------------------------------------------------------------------
+
+  # Ingest: encoders publish here; every publish and read is checked by the API, and MediaMTX tells
+  # the API when a stream goes online or offline (mediamtx.yml). RTSP (8554, for the live worker)
+  # and the control API (9997, for the API) stay inside the compose network.
+  mediamtx:
+    <<: *restart
+    profiles: ["live"]
+    # The -ffmpeg variant is Alpine-based: its wget runs the online/offline hooks (the plain image has no tools).
+    image: bluenviron/mediamtx:1.21.4-ffmpeg@sha256:1fa0abbefb6f181bf0da075c65a75505ee43bb9996e4a4b5fd30a4ab7dea01e6
+    environment:
+      VIDCASTX_API_URL: http://api:4001
+      # RTMPS: set LIVE_RTMP_ENCRYPTION=optional and put server.key and server.crt in LIVE_CERTS_DIRECTORY.
+      MTX_RTMPENCRYPTION: ${LIVE_RTMP_ENCRYPTION:-no}
+      MTX_RTMPSERVERKEY: /certs/server.key
+      MTX_RTMPSERVERCERT: /certs/server.crt
+    volumes:
+      - ./mediamtx.yml:/mediamtx.yml:ro
+      - ${LIVE_CERTS_DIRECTORY:-./mediamtx-certs}:/certs:ro
+    ports:
+      - "${LIVE_RTMP_PORT:-1935}:1935"
+      - "${LIVE_RTMPS_PORT:-1936}:1936"
+      - "${LIVE_SRT_PORT:-8890}:8890/udp"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9997/v3/paths/list"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 5s
 
   # Pulls each live stream from MediaMTX over RTSP and turns it into HLS with FFmpeg (the quality
   # ladder, or a copy in passthrough mode). Serves the playlists and segments to the API on the

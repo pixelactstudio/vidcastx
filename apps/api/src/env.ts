@@ -24,6 +24,17 @@ export const env = createEnv({
       .optional(),
     // HMAC secret for signed-playback JWTs (`?token=` on /v1/playback).
     PLAYBACK_SIGNING_SECRET: z.string().min(32),
+    // How players get video segments. `presigned` (default): short-lived storage URLs, nothing to set up.
+    // `cdn`: stable URLs on PLAYBACK_CDN_URL, a CDN whose origin is this API (see the CDN docs page).
+    PLAYBACK_DELIVERY: z.enum(["presigned", "cdn"]).default("presigned"),
+    // The CDN's address (scheme and host only); it forwards /api/v1/playback/* to API_PUBLIC_URL unchanged.
+    PLAYBACK_CDN_URL: z.url().optional(),
+    // How the CDN checks access to signed videos' segments. `none` (default): signed videos keep presigned
+    // segments and are never cached. `token`: the edge verifies the playback token (Cloudflare Worker,
+    // nginx auth_request). `bunny`: Bunny token authentication with PLAYBACK_CDN_BUNNY_TOKEN_KEY.
+    PLAYBACK_CDN_EDGE_AUTH: z.enum(["none", "token", "bunny"]).default("none"),
+    // The pull zone's token authentication key (Bunny: Security → Token authentication).
+    PLAYBACK_CDN_BUNNY_TOKEN_KEY: z.string().min(16).optional(),
     // Set to true only behind a reverse proxy you control: the rate limiter then
     // trusts the proxy's X-Forwarded-For instead of the socket address.
     TRUST_PROXY: z.stringbool().default(false),
@@ -37,6 +48,19 @@ export const env = createEnv({
     LIVE_ENABLED: z.stringbool().default(false),
     // Live streams one organization may have (idle or live).
     LIVE_MAX_STREAMS_PER_ORG: z.coerce.number().int().min(1).default(10),
+    // MediaMTX's control API (internal network only): the API checks hook events against it and reconciles.
+    MEDIAMTX_API_URL: z
+      .url()
+      .default("http://mediamtx:9997")
+      .transform((url) => url.replace(/\/+$/, "")),
+    // Password of the `live-worker` user, the only one allowed to read streams from MediaMTX (RTSP).
+    // Unset: nobody may read.
+    LIVE_READ_SECRET: z.string().min(32).optional(),
+    // Ingest addresses encoders use, shown with each live stream. Default: the API's host on the standard ports.
+    LIVE_RTMP_URL: z.url({ protocol: /^rtmp$/ }).optional(),
+    // Set only when MediaMTX has a certificate (RTMPS on); unset, no RTMPS address is shown.
+    LIVE_RTMPS_URL: z.url({ protocol: /^rtmps$/ }).optional(),
+    LIVE_SRT_URL: z.url({ protocol: /^srt$/ }).optional(),
     // SSRF guard off-switch: allow webhook URLs on loopback/private networks (local dev only).
     WEBHOOKS_ALLOW_PRIVATE_URLS: z.stringbool().default(false),
     // Upload from a URL (`POST /v1/videos` with `input.url`): largest source file, counted while streaming (default 10 GiB).

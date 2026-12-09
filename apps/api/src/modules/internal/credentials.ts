@@ -1,16 +1,20 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
-function digest(value: string): Buffer {
-  return createHash("sha256").update(value).digest();
+/** A random key for this process only: the MACs below are compared, never stored. */
+const COMPARE_KEY = randomBytes(32);
+
+function mac(value: string): Buffer {
+  return createHmac("sha256", COMPARE_KEY).update(value).digest();
 }
 
 /**
- * Constant-time string comparison. Both sides are hashed first so the buffers
- * are always the same length, which `timingSafeEqual` requires and which also
- * hides the length of the real secret.
+ * Constant-time string comparison. Both sides go through an HMAC with a
+ * per-process random key first, so the buffers are always the same length,
+ * which `timingSafeEqual` requires and which also hides the length of the
+ * real secret.
  */
 export function safeEqual(a: string, b: string): boolean {
-  return timingSafeEqual(digest(a), digest(b));
+  return timingSafeEqual(mac(a), mac(b));
 }
 
 const NO_SUCH_WORKER_SECRET = "no-such-worker";

@@ -1,0 +1,83 @@
+# MediaMTX (https://github.com/bluenviron/mediamtx, MIT): live ingest for VidcastX.
+#
+# Runs as the `mediamtx` service of the `live` compose profile. Settings left out keep MediaMTX's
+# defaults; any setting can be overridden with an MTX_<NAME> environment variable (the compose
+# files do that for the API address and RTMPS).
+#
+# - Encoders publish over RTMP (1935/tcp), SRT (8890/udp) or, with a certificate, RTMPS (1936/tcp),
+#   to the path live/<live stream id>, with the stream key as the connection's password.
+# - Every publish and read is checked by the API (POST /api/internal/live/auth).
+# - RTSP (8554) is for the live worker only: it stays on the internal network, never published.
+# - The control API (9997) is how the API checks hook events and reconciles; internal only.
+# - The hooks tell the API when a stream goes online and offline. They run wget, which is why the
+#   image is the `-ffmpeg` variant (Alpine): the plain image has no shell tools at all.
+
+logLevel: info
+logDestinations: [stdout]
+
+readTimeout: 10s
+writeTimeout: 10s
+
+###############################################
+# Authentication: the API decides.
+
+authMethod: http
+# Overridden by MTX_AUTHHTTPADDRESS where the API lives elsewhere (local development).
+authHTTPAddress: http://api:4001/api/internal/live/auth
+# The control API and metrics are only reachable inside the compose network.
+authHTTPExclude:
+  - action: api
+  - action: metrics
+  - action: pprof
+
+###############################################
+# Control API (internal network only)
+
+api: true
+apiAddress: :9997
+
+metrics: false
+pprof: false
+playback: false
+
+###############################################
+# Protocols: RTMP and SRT for encoders, RTSP for the live worker. Everything else is off.
+
+rtsp: true
+rtspTransports: [tcp]
+rtspEncryption: "no"
+rtspAddress: :8554
+# External authentication only works with basic credentials.
+rtspAuthMethods: [basic]
+
+rtmp: true
+# "optional" turns on RTMPS on :1936 next to RTMP; it needs MTX_RTMPSERVERKEY and MTX_RTMPSERVERCERT.
+rtmpEncryption: "no"
+rtmpAddress: :1935
+rtmpsAddress: :1936
+
+srt: true
+srtAddress: :8890
+
+hls: false
+webrtc: false
+moq: false
+
+###############################################
+# Paths: only live/<live stream id>. Any other path is refused.
+
+pathDefaults:
+  source: publisher
+  # A second encoder on a live stream is refused instead of replacing the first.
+  overridePublisher: false
+  record: false
+
+paths:
+  "~^live/ls_[0-9A-Za-z]{21}$":
+    # $MTX_PATH is live/<id>, never the key. $VIDCASTX_API_URL comes from the container's environment.
+    runOnOnline: >-
+      wget -q -O /dev/null -T 10 --header "Content-Type: application/json"
+      --post-data '{"event":"online","path":"$MTX_PATH"}' $VIDCASTX_API_URL/api/internal/live/events
+    runOnOffline: >-
+      wget -q -O /dev/null -T 10 --header "Content-Type: application/json"
+      --post-data '{"event":"offline","path":"$MTX_PATH"}' $VIDCASTX_API_URL/api/internal/live/events
