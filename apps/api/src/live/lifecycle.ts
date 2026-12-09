@@ -101,7 +101,7 @@ export async function moveLiveStream(
     if (stream) await emitLiveSessionEnded(result.endedSession, stream);
     // Simulcast stops with the session; the targets show idle even if the worker could not say so.
     const [, error] = await tryCatch(SimulcastService.resetAfterSession(liveStreamId));
-    if (error) console.error(`[simulcast] Could not reset the targets of ${liveStreamId}`, error);
+    if (error) console.error("[simulcast] Could not reset the targets of %s", liveStreamId, error);
   }
   await emitLiveStreamEvent(STATUS_EVENTS[to], liveStreamId);
   return result;

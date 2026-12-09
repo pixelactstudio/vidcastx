@@ -77,7 +77,7 @@ async function workerTarget(target: SimulcastTarget, key: Buffer): Promise<Worke
     streamKey = decryptStreamKey(target.streamKeyEncrypted, key, target.id);
   } catch (error) {
     if (!(error instanceof StreamKeyDecryptionError)) throw error;
-    console.error(`[simulcast] Could not decrypt the stream key of ${target.id}`, error);
+    console.error("[simulcast] Could not decrypt the stream key of %s", target.id, error);
     await setStatus(target, "failed", "The stored stream key could not be decrypted; enter it again");
     return null;
   }

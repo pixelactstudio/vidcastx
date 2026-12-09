@@ -74,7 +74,7 @@ export class SimulcastForwarder {
 
   start(): void {
     this.done = this.run().catch((error: unknown) => {
-      console.error(`${this.tag} stopped unexpectedly`, error);
+      console.error("%s stopped unexpectedly", this.tag, error);
     });
   }
 
@@ -101,10 +101,10 @@ export class SimulcastForwarder {
         error === undefined ? undefined : this.redact(error),
       );
       this.reported = status;
-      if (result === "conflict") console.warn(`${this.tag} the API refused "${status}": the session has ended`);
+      if (result === "conflict") console.warn("%s the API refused \"%s\": the session has ended", this.tag, status);
     } catch (error_) {
       // A status report is information, not control: forwarding carries on without it.
-      console.error(`${this.tag} could not report "${status}"`, error_);
+      console.error("%s could not report \"%s\"", this.tag, status, error_);
     }
   }
 
@@ -133,7 +133,7 @@ export class SimulcastForwarder {
     ffmpeg.child.stdout?.on("data", (chunk: Buffer) => {
       if (live || !chunk.toString().includes("progress=")) return;
       live = true;
-      console.log(`${this.tag} live`);
+      console.log("%s live", this.tag);
       void this.report("live");
     });
     if (this.stopping) ffmpeg.stop(0);
@@ -157,13 +157,13 @@ export class SimulcastForwarder {
       const decision = retryDecision(failures, run.ranMs, this.options.policy);
       failures = decision.failures;
       if (decision.giveUp) {
-        console.error(`${this.tag} giving up after ${String(failures)} failures in a row: ${run.reason}`);
+        console.error("%s giving up after %s failures in a row: %s", this.tag, String(failures), run.reason);
         await this.report("failed", `${String(failures)} failures in a row; last: ${run.reason}`);
         return;
       }
       await this.pause(Math.min(REPORT_DROP_AFTER_MS, decision.delayMs));
       if (this.isStopping()) break;
-      console.warn(`${this.tag} ${run.reason} (failure ${String(failures)}, retrying)`);
+      console.warn("%s %s (failure %s, retrying)", this.tag, run.reason, String(failures));
       await this.report("retrying", run.reason);
       await this.pause(Math.max(0, decision.delayMs - REPORT_DROP_AFTER_MS));
     }

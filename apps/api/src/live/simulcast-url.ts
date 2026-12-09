@@ -49,7 +49,7 @@ export async function checkSimulcastUrl(
     try {
       addresses = await resolve(hostname);
     } catch (error) {
-      console.warn(`[simulcast] Could not resolve ${hostname}`, error);
+      console.warn("[simulcast] Could not resolve %s", hostname, error);
       return { ok: false, error: "The server's host could not be resolved" };
     }
   } else {

@@ -64,7 +64,7 @@ export class SessionSimulcast {
         await this.sync();
       } catch (error) {
         // The API may be restarting: keep forwarding to what we have and try again on the next refresh.
-        console.error(`${this.options.tag} could not refresh the simulcast targets`, error);
+        console.error("%s could not refresh the simulcast targets", this.options.tag, error);
       }
     });
   }
@@ -90,7 +90,7 @@ export class SessionSimulcast {
       if (this.forwarders.has(target.id)) continue;
       const forwarder = new SimulcastForwarder(target, { ...this.options, api: this.options.api });
       this.forwarders.set(target.id, forwarder);
-      console.log(`${forwarder.tag} forwarding`);
+      console.log("%s forwarding", forwarder.tag);
       forwarder.start();
     }
   }

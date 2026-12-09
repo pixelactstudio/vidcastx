@@ -32,5 +32,5 @@ export const SIMULCAST_STATUS_EVENTS: Record<SimulcastTargetStatus, SimulcastTar
  */
 export async function emitSimulcastTargetEvent(type: SimulcastTargetEventType, target: SimulcastTarget): Promise<void> {
   const [, error] = await tryCatch(emitEvent(target.orgId, type, presentSimulcastTarget(target)));
-  if (error) console.error(`[webhooks] Could not emit ${type} for ${target.id}`, error);
+  if (error) console.error("[webhooks] Could not emit %s for %s", type, target.id, error);
 }
