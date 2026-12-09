@@ -1,7 +1,7 @@
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { LiveJobData } from "@vidcastx/queue/types";
 import type { Job } from "@vidcastx/queue";
+import type { LiveJobData } from "@vidcastx/queue/types";
 import type { Redis } from "ioredis";
 
 import { probeVideo } from "@vidcastx/worker-kit/ffmpeg/probe";

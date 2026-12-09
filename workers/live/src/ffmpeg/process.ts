@@ -1,5 +1,5 @@
-import type { ChildProcess } from "node:child_process";
 import { spawn } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 
 /** Starts FFmpeg with these arguments; tests wrap it to reach the child. */
 export type SpawnFfmpeg = (args: string[]) => ChildProcess;

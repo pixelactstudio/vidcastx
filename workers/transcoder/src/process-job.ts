@@ -6,6 +6,7 @@ import type { TranscodeJobData } from "@vidcastx/queue/types";
 import type { Job } from "bullmq";
 
 import { downloadToPath, uploadFile } from "@vidcastx/storage";
+import { startHeartbeat } from "@vidcastx/worker-kit/heartbeat";
 
 import { notifyApiStatus, notifyApiStoryboard } from "./api";
 import { reportFailure } from "./failure";
@@ -19,7 +20,6 @@ import {
   runFFmpegTranscode,
   thumbnailOffsetSeconds,
 } from "./ffmpeg";
-import { startHeartbeat } from "@vidcastx/worker-kit/heartbeat";
 import { downloadProgress, transcodeProgress, uploadProgress } from "./progress";
 import { createStoryboard } from "./storyboard";
 import { isSupersededReport } from "./superseded";

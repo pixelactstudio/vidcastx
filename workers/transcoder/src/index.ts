@@ -4,9 +4,9 @@ import { Worker } from "bullmq";
 import { registerWorkerShutdown } from "@vidcastx/queue/shutdown";
 import { QUEUES } from "@vidcastx/queue/types";
 import { redis } from "@vidcastx/redis";
+import { startHealthServer } from "@vidcastx/worker-kit/health";
 
 import { env } from "./env";
-import { startHealthServer } from "@vidcastx/worker-kit/health";
 import { processTranscodeJob } from "./process-job";
 
 console.log("Native HLS Transcoder Worker Started. Listening for jobs...");

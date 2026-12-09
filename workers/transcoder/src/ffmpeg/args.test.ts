@@ -1,6 +1,6 @@
+import type { StreamVariant } from "@vidcastx/worker-kit/ffmpeg/variants";
 import { describe, expect, it } from "vitest";
 
-import type { StreamVariant } from "@vidcastx/worker-kit/ffmpeg/variants";
 import { buildTranscodeArgs } from "./args";
 
 const BASE = {

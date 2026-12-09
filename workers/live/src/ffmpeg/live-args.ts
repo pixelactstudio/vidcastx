@@ -93,7 +93,11 @@ function hlsArgs(flags: string[]): string[] {
  * keyframes every 2 s in every rendition so segments line up; FFmpeg writes
  * the master playlist.
  */
-export function buildStandardLiveArgs(options: LiveArgsOptions, variants: StreamVariant[], hasAudio: boolean): string[] {
+export function buildStandardLiveArgs(
+  options: LiveArgsOptions,
+  variants: StreamVariant[],
+  hasAudio: boolean,
+): string[] {
   const { inputUrl, outputDir, sessionId, encoder } = options;
   const encode = { encoder, hasAudio, preset: LIVE_PRESET, constantQuality: false };
   return [

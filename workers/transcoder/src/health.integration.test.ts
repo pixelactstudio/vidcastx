@@ -5,7 +5,6 @@ import { Worker } from "bullmq";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { fileRedisConnection } from "@vidcastx/testing/redis";
-
 import { startHealthServer } from "@vidcastx/worker-kit/health";
 
 // The Redis database the integration file setup claimed for this file.

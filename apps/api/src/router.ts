@@ -6,7 +6,8 @@ import liveSessionsController from "./modules/internal/live-sessions";
 import v1Router from "./modules/v1";
 
 // 1. Define the pure router
-export const apiRouter = new Elysia({ prefix: "/api" }).use(v1Router)
+export const apiRouter = new Elysia({ prefix: "/api" })
+  .use(v1Router)
   .use(internalController)
   .use(liveSessionsController);
 

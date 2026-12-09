@@ -44,7 +44,13 @@ export default new Elysia({ prefix: "/internal/live/sessions", name: "internal-l
     },
     {
       params: SessionParams,
-      response: { 200: UpdateStatusResponse, 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse },
+      response: {
+        200: UpdateStatusResponse,
+        401: ErrorResponse,
+        403: ErrorResponse,
+        404: ErrorResponse,
+        409: ErrorResponse,
+      },
     },
   )
   .post(
@@ -57,6 +63,12 @@ export default new Elysia({ prefix: "/internal/live/sessions", name: "internal-l
     {
       params: SessionParams,
       body: ErroredBody,
-      response: { 200: UpdateStatusResponse, 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse },
+      response: {
+        200: UpdateStatusResponse,
+        401: ErrorResponse,
+        403: ErrorResponse,
+        404: ErrorResponse,
+        409: ErrorResponse,
+      },
     },
   );

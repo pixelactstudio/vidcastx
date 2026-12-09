@@ -8,8 +8,8 @@ import { emitVideoEvent } from "../v1/videos/events";
 import { VideoService } from "../v1/videos/service";
 import { resolveClientIp } from "./client-ip";
 import { checkWorkerCredentials } from "./credentials";
-import { ErrorResponse, InternalModel, TokenResponse, UpdateStatusResponse } from "./model";
 import { LIVE_WORKER_ID } from "./live-sessions";
+import { ErrorResponse, InternalModel, TokenResponse, UpdateStatusResponse } from "./model";
 import { tokenRateLimiter } from "./rate-limiter";
 import { M2M_TOKEN_TTL_SECONDS, signM2MToken, verifyM2MToken } from "./token";
 

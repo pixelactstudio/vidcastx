@@ -1,5 +1,5 @@
-import type { ChildProcess } from "node:child_process";
 import { execFile, spawn } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import type { Server } from "node:http";
@@ -281,7 +281,9 @@ async function endSession(publisher: ChildProcess, sessionId: string): Promise<v
 }
 
 const ProbeSchema = z.object({
-  streams: z.array(z.object({ codec_type: z.string(), codec_name: z.string().optional(), height: z.number().optional() })),
+  streams: z.array(
+    z.object({ codec_type: z.string(), codec_name: z.string().optional(), height: z.number().optional() }),
+  ),
 });
 
 /** An independent look at the worker's output: what `ffprobe` finds behind the master playlist it serves. */

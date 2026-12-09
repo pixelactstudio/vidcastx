@@ -158,9 +158,7 @@ describe("buildPassthroughLiveArgs", () => {
 
 describe("passthroughMaster", () => {
   it("lists the source rendition", () => {
-    expect(passthroughMaster()).toBe(
-      "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-STREAM-INF:BANDWIDTH=6000000\nsource.m3u8\n",
-    );
+    expect(passthroughMaster()).toBe("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-STREAM-INF:BANDWIDTH=6000000\nsource.m3u8\n");
   });
 });
 
