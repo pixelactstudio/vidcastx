@@ -16,6 +16,14 @@ export interface LiveMetadata {
   lastSessionEndedAt: string | null;
   /** The ended session's recording, once it is ready to play. */
   recordingPlaybackId: string | null;
+  /** The playback token of a signed recording (given to viewers holding a valid stream token); null for a public one. */
+  recordingToken: string | null;
+}
+
+/** The recording an ended stream switches to: its playback ID and, when it is signed, its own token. */
+export interface LiveRecording {
+  playbackId: string;
+  token: string | null;
 }
 
 /**
@@ -33,7 +41,7 @@ export type LiveView =
   | { kind: "live"; playbackUrl: string }
   | { kind: "reconnecting"; playbackUrl: string | null }
   | { kind: "waiting" }
-  | { kind: "ended"; recordingPlaybackId: string | null }
+  | { kind: "ended"; recording: LiveRecording | null }
   | { kind: "disabled" };
 
 export type LiveViewKind = LiveView["kind"];
@@ -45,7 +53,11 @@ export function liveView(metadata: LiveMetadata): LiveView {
   if (liveStatus === "disconnected") return { kind: "reconnecting", playbackUrl };
   if (liveStatus === "active" && playbackUrl) return { kind: "live", playbackUrl };
   if (liveStatus === "idle" && metadata.lastSessionEndedAt) {
-    return { kind: "ended", recordingPlaybackId: metadata.recordingPlaybackId };
+    const { recordingPlaybackId, recordingToken } = metadata;
+    return {
+      kind: "ended",
+      recording: recordingPlaybackId ? { playbackId: recordingPlaybackId, token: recordingToken } : null,
+    };
   }
   return { kind: "waiting" };
 }
@@ -77,7 +89,7 @@ export function livePollDelay(view: LiveView): number | null {
       return 10 * SECOND;
     }
     case "ended": {
-      return view.recordingPlaybackId ? null : 10 * SECOND;
+      return view.recording ? null : 10 * SECOND;
     }
     case "disabled": {
       return 30 * SECOND;
