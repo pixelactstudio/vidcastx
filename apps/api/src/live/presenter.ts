@@ -30,6 +30,7 @@ export function presentLiveStream(stream: LiveStream) {
     reconnectWindowSeconds: stream.reconnectWindowSeconds,
     dvrWindowSeconds: stream.dvrWindowSeconds,
     recordingEnabled: stream.recordingEnabled,
+    webrtcPlayback: stream.webrtcPlayback,
     externalId: stream.externalId,
     passthrough: stream.passthrough,
     createdAt: stream.createdAt,

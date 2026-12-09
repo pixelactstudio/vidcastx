@@ -26,6 +26,7 @@ function ready(overrides: Partial<Extract<PlaybackLoad, { ok: true }>["playback"
       lastSessionEndedAt: null,
       recordingPlaybackId: null,
       recordingToken: null,
+      webrtcUrl: null,
       ...overrides,
     },
   };

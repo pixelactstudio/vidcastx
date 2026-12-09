@@ -42,6 +42,24 @@ export function liveStreamIdFromRenditionPath(path: string): string | null {
   return RENDITION_PATH.exec(path)?.[1] ?? null;
 }
 
+/**
+ * WebRTC viewers (WHEP) read `webrtc/<live stream id>`, never the ingest path: MediaMTX fills it
+ * on demand, while someone watches, with the encoder's video copied and its audio as Opus (WebRTC
+ * cannot carry AAC). See `mediamtx.yml` and `whep.ts`.
+ */
+const WEBRTC_APP = "webrtc";
+const WEBRTC_PATH = /^webrtc\/(ls_[0-9A-Za-z]{21})$/;
+
+/** The MediaMTX path WebRTC viewers of a live stream read. */
+export function webrtcPath(liveStreamId: string): string {
+  return `${WEBRTC_APP}/${liveStreamId}`;
+}
+
+/** The live stream ID of a WebRTC playback path, or null when the path is not one. */
+export function liveStreamIdFromWebrtcPath(path: string): string | null {
+  return WEBRTC_PATH.exec(path)?.[1] ?? null;
+}
+
 /** The ingest servers of this install, without a trailing slash. */
 export interface IngestServers {
   rtmp: string;

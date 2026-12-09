@@ -52,6 +52,7 @@ describe("parsePlaybackMetadata", () => {
       lastSessionEndedAt: null,
       recordingPlaybackId: null,
       recordingToken: null,
+      webrtcUrl: null,
     });
   });
 
@@ -83,6 +84,7 @@ describe("parsePlaybackMetadata", () => {
       lastSessionEndedAt: null,
       recordingPlaybackId: null,
       recordingToken: null,
+      webrtcUrl: null,
     });
   });
 
@@ -132,6 +134,7 @@ const liveResponse = {
   lastSessionEndedAt: null,
   recordingPlaybackId: null,
   recordingToken: null,
+  webrtcUrl: null,
 };
 
 describe("parsePlaybackMetadata for live streams", () => {
@@ -209,6 +212,14 @@ describe("parsePlaybackMetadata for live streams", () => {
     expect(parsePlaybackMetadata({ ...liveResponse, liveLatency: undefined }).liveLatency).toBeNull();
   });
 
+  it("reads the WebRTC endpoint of a live stream, and never one for a video", () => {
+    const whep = "https://api.example.com/api/v1/playback/pb_live1/whep?token=t";
+    expect(parsePlaybackMetadata({ ...liveResponse, webrtcUrl: whep }).webrtcUrl).toBe(whep);
+    expect(parsePlaybackMetadata({ ...liveResponse, webrtcUrl: "" }).webrtcUrl).toBeNull();
+    expect(parsePlaybackMetadata({ ...liveResponse, webrtcUrl: 42 }).webrtcUrl).toBeNull();
+    expect(parsePlaybackMetadata({ ...liveResponse, live: false, webrtcUrl: whep }).webrtcUrl).toBeNull();
+  });
+
   it("drops an unknown status and a recording ID that is not a playback ID", () => {
     const metadata = parsePlaybackMetadata({ ...liveResponse, liveStatus: "paused", recordingPlaybackId: "vid_x" });
     expect(metadata.liveStatus).toBeNull();
@@ -225,6 +236,7 @@ describe("parsePlaybackMetadata for live streams", () => {
         lastSessionEndedAt: null,
         recordingPlaybackId: null,
         recordingToken: null,
+        webrtcUrl: null,
       });
     }
   });

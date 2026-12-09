@@ -42,6 +42,11 @@ export interface IngestServer {
    * from it, and the live worker too (`hlsPort` in the job, on `rtsp.host`).
    */
   hls: { url: string; port: number };
+  /**
+   * MediaMTX's WHEP address (internal network, no trailing slash), which the API's WHEP route
+   * proxies to. Null: this server does not offer WebRTC playback.
+   */
+  webrtcUrl: string | null;
   /** Taken out of placement by the operator: no new streams, and idle streams move off it. */
   down: boolean;
 }
@@ -56,6 +61,8 @@ const ServerSchema = z
     rtspPort: z.number().int().min(1).max(65_535).default(8554),
     apiPort: z.number().int().min(1).max(65_535).default(9997),
     hlsPort: z.number().int().min(1).max(65_535).default(8888),
+    /** MediaMTX's WebRTC (WHEP) HTTP port; unset, the server offers no WebRTC playback. */
+    webrtcPort: z.number().int().min(1).max(65_535).optional(),
     rtmpUrl: z.url({ protocol: /^rtmp$/ }),
     rtmpsUrl: z.url({ protocol: /^rtmps$/ }).optional(),
     srtUrl: z.url({ protocol: /^srt$/ }),
@@ -69,6 +76,7 @@ const ServerSchema = z
     apiUrl: `http://${server.internalHost}:${String(server.apiPort)}`,
     rtsp: { host: server.internalHost, port: server.rtspPort },
     hls: { url: `http://${server.internalHost}:${String(server.hlsPort)}`, port: server.hlsPort },
+    webrtcUrl: server.webrtcPort === undefined ? null : `http://${server.internalHost}:${String(server.webrtcPort)}`,
     down: server.down,
   }));
 
@@ -107,6 +115,7 @@ export function defaultIngestServer(addresses: {
   srt: string;
   /** `MEDIAMTX_HLS_URL`. */
   hlsUrl: string | undefined;
+  webrtcUrl: string | null;
 }): IngestServer {
   const hlsUrl =
     addresses.hlsUrl !== undefined && URL.canParse(addresses.hlsUrl) ? addresses.hlsUrl : DEFAULT_MEDIAMTX_HLS_URL;
@@ -119,6 +128,7 @@ export function defaultIngestServer(addresses: {
     apiUrl: trimSlash(addresses.apiUrl),
     rtsp: null,
     hls: { url: trimSlash(hlsUrl), port: Number(hls.port || (hls.protocol === "https:" ? 443 : 80)) },
+    webrtcUrl: addresses.webrtcUrl === null ? null : trimSlash(addresses.webrtcUrl),
     down: false,
   };
 }

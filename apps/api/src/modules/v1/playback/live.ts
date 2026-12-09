@@ -12,6 +12,7 @@ import {
 } from "@server/live/low-latency-origin";
 import { LIVE_MASTER_PLAYLIST, openLiveSegment, readLivePlaylist } from "@server/live/origin";
 import { ingestServerOf } from "@server/live/placement";
+import { endWhepSession, sendWhepOffer } from "@server/live/whep";
 
 import { desc, eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -37,7 +38,7 @@ import {
 } from "./low-latency-playlist";
 import { isRenditionPlaylistName, rewritePlaylistUris } from "./playlist";
 import { playbackTokenExpiry } from "./token";
-import { liveSegmentUrl, playbackBaseUrl, tokenQuery } from "./urls";
+import { liveSegmentUrl, playbackBaseUrl, tokenQuery, whepUrl } from "./urls";
 
 /**
  * A live stream as playback sees it. Its status and sessions change while
@@ -58,14 +59,19 @@ export interface LivePlayable {
   sessionId: string | null;
   /** The open session's latency (`standard` when none is open): `low` plays Low-Latency HLS from MediaMTX. */
   latency: LiveStreamLatency;
-  /** The open session's ingest server (L14): a low-latency session is read from its MediaMTX. Null when none is open. */
-  ingestServerId: string | null;
   /** When the most recent session ended; null if none ever did, or while a session is open. */
   lastSessionEndedAt: Date | null;
   /** The playback ID of the most recent ended session's recording, once that video is ready (L7). */
   recordingPlaybackId: string | null;
   /** That recording's playback policy: a `signed` one needs its own token (`recordingToken`). */
   recordingPolicy: PlaybackPolicy | null;
+  /** Whether the stream opted in to WebRTC playback (WHEP). */
+  webrtc: boolean;
+  /**
+   * The ingest server (MediaMTX) the stream publishes to: the open session's, else the stream's.
+   * It serves the session's Low-Latency HLS and the stream's WebRTC viewers.
+   */
+  ingestServerId: string | null;
 }
 
 /** What the playback routes answer for a live stream when there is nothing to serve. */
@@ -117,6 +123,8 @@ export async function loadLivePlayable(playbackId: string): Promise<LivePlayable
       status: true,
       dvrWindowSeconds: true,
       createdAt: true,
+      webrtcPlayback: true,
+      ingestServerId: true,
     },
     where: eq(liveStreams.playbackId, playbackId),
     with: {
@@ -149,10 +157,11 @@ export async function loadLivePlayable(playbackId: string): Promise<LivePlayable
     dvrWindowSeconds: stream.dvrWindowSeconds,
     sessionId: open?.id ?? null,
     latency: open?.latency ?? "standard",
-    ingestServerId: open?.ingestServerId ?? null,
     lastSessionEndedAt: open ? null : (lastEnded?.endedAt ?? null),
     recordingPlaybackId: recording?.playbackId ?? null,
     recordingPolicy: recording?.playbackPolicy ?? null,
+    webrtc: stream.webrtcPlayback,
+    ingestServerId: open?.ingestServerId ?? stream.ingestServerId,
   };
 }
 
@@ -218,7 +227,7 @@ function blockingReloadQuery(reload: BlockingReload): URLSearchParams | null {
 
 /** The MediaMTX HLS server a low-latency session is read from: its ingest server's. */
 function originOf(live: LivePlayable): string {
-  return lowLatencyOriginOf(ingestServerOf({ ingestServerId: live.ingestServerId }));
+  return lowLatencyOriginOf(ingestServerOf(live));
 }
 
 /** One rendition's variant on MediaMTX, read from its multivariant playlist. */
@@ -360,7 +369,55 @@ async function openLowLatencyFileOrCopy(
   return openLiveSegment(live.streamId, request.file, request.method);
 }
 
+/**
+ * The WHEP address of the MediaMTX the stream publishes to (its ingest server): WebRTC viewers
+ * read from that server, since only it has the stream. Null when that server offers no WebRTC.
+ */
+function webrtcBaseUrl(live: LivePlayable): string | null {
+  return ingestServerOf(live).webrtcUrl;
+}
+
+/** Why WebRTC playback is not offered, when it is not (`null` when it is). */
+function webrtcRefusal(live: LivePlayable): { ok: false; code: 404; error: string } | null {
+  if (webrtcBaseUrl(live) === null || !live.webrtc) {
+    return { ok: false, code: 404, error: "WebRTC playback is not enabled for this stream" };
+  }
+  return isPlaying(live) ? null : notPlaying(live);
+}
+
+/**
+ * The WHEP URL players post their offer to, while the stream plays and has WebRTC playback
+ * (the install's and its own); null otherwise, and players use `playbackUrl` (HLS).
+ */
+export function liveWebrtcUrl(live: LivePlayable, token: string | undefined): string | null {
+  return webrtcRefusal(live) === null ? whepUrl(live.playbackId, token) : null;
+}
+
 export const LivePlayback = {
+  /**
+   * Hands a viewer's SDP offer to MediaMTX (WHEP) and returns its answer and the session ID that
+   * ends the session. The caller has checked the playback token; MediaMTX checks it again.
+   */
+  async whepOffer(
+    live: LivePlayable,
+    sdp: string,
+    token: string | undefined,
+  ): Promise<LiveOutcome<{ answer: string; sessionId: string }>> {
+    const refused = webrtcRefusal(live);
+    const baseUrl = webrtcBaseUrl(live);
+    if (refused !== null || baseUrl === null) return refused ?? UNAVAILABLE;
+    const result = await sendWhepOffer({ baseUrl, streamId: live.streamId, playbackId: live.playbackId, token, sdp });
+    if (!result.ok) return result;
+    return { ok: true, value: { answer: result.answer, sessionId: result.sessionId } };
+  },
+
+  /** Ends a viewer's WebRTC session; false when MediaMTX did not know it. */
+  async endWhep(live: LivePlayable, sessionId: string): Promise<boolean> {
+    const baseUrl = webrtcBaseUrl(live);
+    if (baseUrl === null) return false;
+    return endWhepSession(baseUrl, live.streamId, sessionId);
+  },
+
   /** The master playlist, its variants pointing back at this API (token carried along). */
   async masterPlaylist(live: LivePlayable, token: string | undefined): Promise<LiveOutcome<string>> {
     if (!isPlaying(live)) return notPlaying(live);

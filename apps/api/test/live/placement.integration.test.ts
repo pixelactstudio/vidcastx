@@ -47,6 +47,7 @@ function server(id: string, overrides: Partial<IngestServer> = {}): IngestServer
     apiUrl: `http://mediamtx-${id}:9997`,
     rtsp: { host: `mediamtx-${id}`, port: 8554 },
     hls: { url: `http://mediamtx-${id}:8888`, port: 8888 },
+    webrtcUrl: null,
     down: false,
     ...overrides,
   };

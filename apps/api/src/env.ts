@@ -69,6 +69,12 @@ export const env = createEnv({
       .url()
       .default("http://mediamtx:8888")
       .transform((url) => url.replace(/\/+$/, "")),
+    // MediaMTX's WebRTC (WHEP) listener on the internal network, e.g. http://mediamtx:8889. Set it to offer
+    // WebRTC playback to streams that opt in (the API proxies WHEP to it); unset, every stream plays over HLS only.
+    MEDIAMTX_WEBRTC_URL: z
+      .url({ protocol: /^https?$/ })
+      .optional()
+      .transform((url) => url?.replace(/\/+$/, "")),
     // Password of the `live-worker` user, the only one allowed to read streams from MediaMTX (RTSP).
     // Unset: nobody may read.
     LIVE_READ_SECRET: z.string().min(32).optional(),

@@ -16,6 +16,7 @@ function server(id: string, down = false): IngestServer {
     apiUrl: `http://${id}:9997`,
     rtsp: { host: id, port: 8554 },
     hls: { url: `http://${id}:8888`, port: 8888 },
+    webrtcUrl: null,
     down,
   };
 }
@@ -43,6 +44,7 @@ describe("LIVE_INGEST_SERVERS", () => {
           rtspPort: 18_554,
           apiPort: 19_997,
           hlsPort: 18_888,
+          webrtcPort: 18_889,
           down: true,
         },
       ]),
@@ -57,6 +59,7 @@ describe("LIVE_INGEST_SERVERS", () => {
         apiUrl: "http://10.0.0.11:9997",
         rtsp: { host: "10.0.0.11", port: 8554 },
         hls: { url: "http://10.0.0.11:8888", port: 8888 },
+        webrtcUrl: null,
         down: false,
       },
       {
@@ -67,6 +70,7 @@ describe("LIVE_INGEST_SERVERS", () => {
         apiUrl: "http://mediamtx-b:19997",
         rtsp: { host: "mediamtx-b", port: 18_554 },
         hls: { url: "http://mediamtx-b:18888", port: 18_888 },
+        webrtcUrl: "http://mediamtx-b:18889",
         down: true,
       },
     ]);
@@ -94,6 +98,7 @@ describe("LIVE_INGEST_SERVERS", () => {
         rtmps: null,
         srt: "srt://live.example.com:8890",
         hlsUrl: "http://mediamtx:8888/",
+        webrtcUrl: "http://mediamtx:8889/",
       }),
     ).toEqual({
       id: "default",
@@ -103,6 +108,7 @@ describe("LIVE_INGEST_SERVERS", () => {
       apiUrl: "http://mediamtx:9997",
       rtsp: null,
       hls: { url: "http://mediamtx:8888", port: 8888 },
+      webrtcUrl: "http://mediamtx:8889",
       down: false,
     });
   });
@@ -115,6 +121,7 @@ describe("defaultIngestServer", () => {
       rtmp: "rtmp://live.example.com:1935",
       rtmps: null,
       srt: "srt://live.example.com:8890",
+      webrtcUrl: null,
     };
     // The API reference export runs without validating the environment: the variable may be unset.
     for (const hlsUrl of [undefined, "", "not a url"]) {

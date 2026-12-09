@@ -185,6 +185,9 @@ Give the player a live stream's playback ID and it plays in live mode, with noth
 - When the broadcast is over, an **ended** screen. Once the stream's recording is ready, the player switches to it and plays it as a normal video.
 - A stream its owner disabled shows a **disabled** screen.
 - A stream with a [DVR window](/docs/concepts/live-streams#dvr) also gets a **seek bar** above the controls. It covers the part of the stream the viewer can go back to (its start moves forward as the window slides) and shows how far behind live they are (`-1:05`, or `LIVE`). The arrow keys move it 5 seconds; Home goes to the oldest moment. The **Live** badge returns to live.
+- When the stream offers [WebRTC](/docs/configuration/live#webrtc-playback) (its metadata has a `webrtcUrl`), the player plays over WebRTC, under a second behind live. If the WebRTC request fails, or no connection forms within 10 seconds (a network that blocks UDP, say), it plays over HLS instead, and stays on HLS until the page loads the stream again. A WebRTC connection that drops later goes through the usual reconnection and tries WebRTC again. WebRTC has no past to seek in: with a DVR window, the seek bar shows the viewer at live, and seeking back moves playback to HLS at that point; it stays on HLS, the **Live** badge returning to HLS's live edge.
+
+The `transport` property and the `data-transport` attribute say how the live stream plays: `webrtc` or `hls`, and nothing while no live stream plays.
 
 The element's `liveState` property and its `data-live-state` attribute say where the stream stands (`waiting`, `live`, `reconnecting`, `ended`, `disabled`, or `recording` once the recording plays), and the `livestatechange` event fires on each change. Style the screens through the attribute, for example `vidcastx-player[data-live-state="waiting"]`. The seek bar is `<vidcastx-dvr-bar>`. It has a `data-behind-live` attribute (whole seconds) and `data-at-live` while the viewer watches live. Style its `slider` and `label` parts with `::part()`, and move it up or down with `--vidcastx-dvr-bottom`.
 
@@ -201,6 +204,7 @@ A signed live stream needs a token like a signed video. Its recording is a separ
 If your site sends a Content Security Policy, allow:
 
 - your API in `connect-src` and `media-src`
+- for [WebRTC playback](/docs/configuration/live#webrtc-playback), nothing more: the offer goes to your API, and media over WebRTC is not covered by CSP
 - your storage, where segments, posters and storyboards are served from presigned URLs, in `connect-src`, `media-src` and `img-src`
 - `media-src blob:` and `worker-src blob:` for hls.js
 - the CDN in `script-src` if you load the player from it

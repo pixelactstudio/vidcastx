@@ -10,6 +10,9 @@ const apiHost = URL.canParse(env.API_PUBLIC_URL) ? new URL(env.API_PUBLIC_URL).h
 /** MediaMTX's control API, guarded the same way (its default only applies when validation runs). */
 const mediaMtxApiUrl = URL.canParse(env.MEDIAMTX_API_URL) ? env.MEDIAMTX_API_URL : "http://mediamtx:9997";
 const mediaMtxHlsUrl = URL.canParse(env.MEDIAMTX_HLS_URL) ? env.MEDIAMTX_HLS_URL : DEFAULT_MEDIAMTX_HLS_URL;
+// Optional; null (no WebRTC playback) when unset, or unparsed as in the OpenAPI export.
+const mediaMtxWebrtcUrl =
+  env.MEDIAMTX_WEBRTC_URL !== undefined && URL.canParse(env.MEDIAMTX_WEBRTC_URL) ? env.MEDIAMTX_WEBRTC_URL : null;
 
 /**
  * Runtime live-streaming settings. Mutable so tests can turn live on and
@@ -26,7 +29,7 @@ export const liveSettings = {
   /**
    * The ingest servers streams are placed on (`placement.ts`), in order of
    * preference: `LIVE_INGEST_SERVERS`, or the one `default` server built from
-   * `MEDIAMTX_API_URL` and the `LIVE_*_URL` addresses.
+   * `MEDIAMTX_API_URL`, `MEDIAMTX_HLS_URL`, `MEDIAMTX_WEBRTC_URL` and the `LIVE_*_URL` addresses.
    */
   ingestServers: env.LIVE_INGEST_SERVERS ?? [
     defaultIngestServer({
@@ -35,6 +38,7 @@ export const liveSettings = {
       rtmps: env.LIVE_RTMPS_URL ?? null,
       srt: env.LIVE_SRT_URL ?? `srt://${apiHost}:8890`,
       hlsUrl: mediaMtxHlsUrl,
+      webrtcUrl: mediaMtxWebrtcUrl,
     }),
   ],
   /** Encrypts simulcast targets' stream keys at rest (`SIMULCAST_ENCRYPTION_KEY`); null: simulcast is unavailable. */

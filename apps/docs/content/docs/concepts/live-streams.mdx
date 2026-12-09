@@ -20,18 +20,19 @@ curl -X POST https://api.example.com/api/v1/live-streams \
 
 The response is the stream plus its `streamKey` and a `publish` object with ready-made OBS, RTMP and SRT settings ([Going live](/docs/concepts/going-live)). **This is the only time the key is shown.** Store it where your encoder can read it; if you lose it, [reset it](#stream-keys).
 
-| Setting                  | Default    | Meaning                                                                                                                                        |
-| ------------------------ | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`                   | (required) | A name for people, up to 200 characters.                                                                                                       |
-| `folderId`               | none       | The folder its recordings are saved in.                                                                                                        |
-| `visibility`             | `private`  | `public` plays with the playback ID alone; `private` has the `signed` policy and needs a [playback token](/docs/concepts/signed-playback).     |
-| `mode`                   | `standard` | `standard` transcodes to the same quality ladder as on-demand video. `passthrough` sends the encoder's stream as it is: cheapest, one quality. |
+| Setting                  | Default    | Meaning                                                                                                                                          |
+| ------------------------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`                   | (required) | A name for people, up to 200 characters.                                                                                                         |
+| `folderId`               | none       | The folder its recordings are saved in.                                                                                                          |
+| `visibility`             | `private`  | `public` plays with the playback ID alone; `private` has the `signed` policy and needs a [playback token](/docs/concepts/signed-playback).       |
+| `mode`                   | `standard` | `standard` transcodes to the same quality ladder as on-demand video. `passthrough` sends the encoder's stream as it is: cheapest, one quality.   |
 | `latency`                | `standard` | `low` serves [Low-Latency HLS](/docs/concepts/low-latency): a few seconds behind the encoder instead of about fifteen.                         |
-| `reconnectWindowSeconds` | `60`       | How long an encoder may be gone (0 to 1800 seconds) before the session ends. A reconnect within it continues the same session and recording.   |
-| `dvrWindowSeconds`       | `0`        | How far back viewers can seek while the stream is live ([DVR](#dvr)). `0` is off; at most the server's `LIVE_DVR_MAX_SECONDS` (4 hours).       |
-| `recordingEnabled`       | `true`     | Whether each session's recording becomes a video.                                                                                              |
-| `externalId`             | none       | Your own ID for the stream, up to 128 characters. Not unique; filter the list by it.                                                           |
-| `passthrough`            | none       | Up to 1,000 characters of your own data, returned untouched in responses and webhooks.                                                         |
+| `reconnectWindowSeconds` | `60`       | How long an encoder may be gone (0 to 1800 seconds) before the session ends. A reconnect within it continues the same session and recording.     |
+| `dvrWindowSeconds`       | `0`        | How far back viewers can seek while the stream is live ([DVR](#dvr)). `0` is off; at most the server's `LIVE_DVR_MAX_SECONDS` (4 hours).         |
+| `recordingEnabled`       | `true`     | Whether each session's recording becomes a video.                                                                                                |
+| `webrtcPlayback`         | `false`    | Also play over WebRTC, under a second behind, for small audiences. Needs the install's [WebRTC setup](/docs/configuration/live#webrtc-playback). |
+| `externalId`             | none       | Your own ID for the stream, up to 128 characters. Not unique; filter the list by it.                                                             |
+| `passthrough`            | none       | Up to 1,000 characters of your own data, returned untouched in responses and webhooks.                                                           |
 
 Change any of them with `PATCH /api/v1/live-streams/{id}`. Changes to `mode`, `latency` and `recordingEnabled` apply from the next session.
 
@@ -150,6 +151,8 @@ A recording is a video with its own playback ID, so a token for a signed stream 
 `playbackUrl` is set while the stream is `active`, and stays set while it is `disconnected` (the encoder may come back within the reconnect window). It is `null` otherwise. `duration` is `null`, and `chapters` and `captions` are empty. A player treats `idle` with a `lastSessionEndedAt` as "the broadcast has ended" and polls the metadata to notice the next one.
 
 While a stream has nothing to play, its playlists answer `404` with the reason: `The live stream is not live` (never went live), `The live stream is starting` (`connected`), `The live stream has ended` or `The live stream is disabled`. If the live worker is briefly away, for example while FFmpeg restarts, they answer `503` with `Retry-After: 1`.
+
+The metadata also has `webrtcUrl`: the stream's [WHEP](https://www.rfc-editor.org/rfc/rfc9725) endpoint, `/api/v1/playback/{playbackId}/whep` (with `?token=` for a signed stream), when the stream has `webrtcPlayback` on, the install has WebRTC set up, and the stream is `active` or `disconnected`. It is `null` otherwise, and always for videos. Any WHEP player can use it; the [VidcastX player](/docs/player#live-streams) does on its own. See [WebRTC playback](/docs/configuration/live#webrtc-playback) for the limits.
 
 How it is served:
 

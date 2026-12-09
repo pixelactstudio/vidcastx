@@ -28,6 +28,8 @@ export interface LiveMetadata {
   recordingPlaybackId: string | null;
   /** The playback token of a signed recording (given to viewers holding a valid stream token); null for a public one. */
   recordingToken: string | null;
+  /** The WHEP endpoint, while the stream plays and offers WebRTC playback; null otherwise. */
+  webrtcUrl: string | null;
 }
 
 /** The recording an ended stream switches to: its playback ID and, when it is signed, its own token. */
@@ -39,7 +41,7 @@ export interface LiveRecording {
 /**
  * What the player shows for a live stream:
  *
- * - `live`: the stream plays.
+ * - `live`: the stream plays: over WebRTC when `webrtcUrl` is offered (HLS if that fails), else HLS.
  * - `reconnecting`: the encoder dropped (the stream is inside its reconnect window), or playback
  *   failed while the stream is on air; the player keeps trying.
  * - `waiting`: nothing is on air yet (idle, or the encoder connected and the first segments are not
@@ -48,7 +50,7 @@ export interface LiveRecording {
  * - `disabled`: the stream's owner turned it off.
  */
 export type LiveView =
-  | { kind: "live"; playbackUrl: string }
+  | { kind: "live"; playbackUrl: string; webrtcUrl: string | null }
   | { kind: "reconnecting"; playbackUrl: string | null }
   | { kind: "waiting" }
   | { kind: "ended"; recording: LiveRecording | null }
@@ -61,7 +63,7 @@ export function liveView(metadata: LiveMetadata): LiveView {
   const { liveStatus, playbackUrl } = metadata;
   if (liveStatus === "disabled") return { kind: "disabled" };
   if (liveStatus === "disconnected") return { kind: "reconnecting", playbackUrl };
-  if (liveStatus === "active" && playbackUrl) return { kind: "live", playbackUrl };
+  if (liveStatus === "active" && playbackUrl) return { kind: "live", playbackUrl, webrtcUrl: metadata.webrtcUrl };
   if (liveStatus === "idle" && metadata.lastSessionEndedAt) {
     const { recordingPlaybackId, recordingToken } = metadata;
     return {
@@ -115,7 +117,7 @@ export function livePollDelay(view: LiveView): number | null {
  *   playlist's `PART-HOLD-BACK` (MediaMTX sets 2.5 parts, about half a second). When playback falls
  *   further behind (a stall, a slow start) it plays up to 1.25× until it is back at that distance,
  *   rather than staying late for the rest of the broadcast; and it keeps only a few seconds behind
- *   the playhead, since nobody seeks back in a low-latency stream.
+ *   the playhead (a seek back into a DVR window loads its segments again).
  * - `standard`: hls.js's defaults: three 2 s segments behind the live edge, no catch-up.
  */
 export interface LiveEngineConfig {
@@ -127,6 +129,25 @@ export interface LiveEngineConfig {
 export function liveEngineConfig(latency: LiveLatency | null): LiveEngineConfig {
   if (latency === "low") return { lowLatencyMode: true, maxLiveSyncPlaybackRate: 1.25, backBufferLength: 4 };
   return { lowLatencyMode: true, maxLiveSyncPlaybackRate: 1 };
+}
+
+/**
+ * How the `live` view plays: over WebRTC when it is offered and `webrtcUsable` (the browser can,
+ * and it has not failed here), else over HLS. HLS is also where WebRTC falls back to and where a
+ * seek back into the DVR window goes (WebRTC has no past).
+ */
+export function liveTransport(view: { webrtcUrl: string | null }, webrtcUsable: boolean): "webrtc" | "hls" {
+  return view.webrtcUrl !== null && webrtcUsable ? "webrtc" : "hls";
+}
+
+/** The HLS source of a live session: every HLS load (first, fallback, seek back) is tuned for its latency. */
+export interface LiveHlsSource {
+  src: string;
+  engine: { hlsJs: LiveEngineConfig };
+}
+
+export function liveHlsSource(playbackUrl: string, latency: LiveLatency | null): LiveHlsSource {
+  return { src: playbackUrl, engine: { hlsJs: liveEngineConfig(latency) } };
 }
 
 /** How many times in a row the player reloads a failing live stream before it gives up. */

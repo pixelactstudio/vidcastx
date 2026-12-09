@@ -63,6 +63,7 @@ Each attribute has a matching property (`playbackId`, `apiUrl`, `token`, `startT
 | `chapters`                  | The chapters, in order: `{ index, startTime, endTime, title }`. |
 | `reload()`                  | Load the video again, for example after its token was renewed.  |
 | `liveState`                 | A live stream's state (see Live streams), or `null` for videos. |
+| `transport`                 | How a live stream plays: `webrtc`, `hls`, or `null`.            |
 
 ## Events
 
@@ -80,7 +81,7 @@ The events are `VidcastxTimeUpdateEvent`, `VidcastxChapterChangeEvent`, `Vidcast
 
 ## Live streams
 
-A live stream's playback ID plays in live mode: a **Live** badge that jumps back to the live edge and no duration; a waiting screen until the stream starts, after which it plays by itself (muted players, because of browsers' autoplay rules); reconnection after a short drop, with growing waits (1, 2, 4, 8, then 15 seconds); an ended screen that switches to the recording once it is ready; and a disabled screen. The `liveState` property and `data-live-state` attribute (`waiting`, `live`, `reconnecting`, `ended`, `disabled`, `recording`) follow it, and `livestatechange` fires on each change.
+A live stream's playback ID plays in live mode: a **Live** badge that jumps back to the live edge and no duration; a waiting screen until the stream starts, after which it plays by itself (muted players, because of browsers' autoplay rules); reconnection after a short drop, with growing waits (1, 2, 4, 8, then 15 seconds); an ended screen that switches to the recording once it is ready; and a disabled screen. The `liveState` property and `data-live-state` attribute (`waiting`, `live`, `reconnecting`, `ended`, `disabled`, `recording`) follow it, and `livestatechange` fires on each change. When the stream offers WebRTC (`webrtcUrl` in its metadata), the player plays over WebRTC (WHEP, native `RTCPeerConnection`), under a second behind live, and falls back to HLS when the request fails or no connection forms within 10 seconds; `transport` and `data-transport` say which.
 
 A stream with a DVR window (`dvrWindowSeconds` on the live stream) also shows a seek bar above the controls. It covers the part of the stream the viewer can go back to (its start moves forward as the window slides) and shows how far behind live the viewer is (`-1:05`, or `LIVE`). The **Live** badge goes back to live. The bar is `<vidcastx-dvr-bar>`, with `data-behind-live` (whole seconds) and `data-at-live` attributes; its `slider` and `label` parts can be styled with `::part()`, and `--vidcastx-dvr-bottom` moves it up or down.
 

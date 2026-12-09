@@ -1,0 +1,1 @@
+ALTER TABLE "live_stream" ADD COLUMN "webrtc_playback" boolean DEFAULT false NOT NULL;

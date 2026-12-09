@@ -27,6 +27,7 @@ export interface LiveStreamSettings {
   reconnectWindowSeconds: number;
   dvrWindowSeconds: number;
   recordingEnabled: boolean;
+  webrtcPlayback: boolean;
   externalId: string | null;
   passthrough: string | null;
 }
@@ -103,6 +104,7 @@ export const LiveStreamService = {
           reconnectWindowSeconds: data.reconnectWindowSeconds ?? 60,
           dvrWindowSeconds: data.dvrWindowSeconds ?? 0,
           recordingEnabled: data.recordingEnabled ?? true,
+          webrtcPlayback: data.webrtcPlayback ?? false,
           externalId: data.externalId ?? null,
           passthrough: data.passthrough ?? null,
           streamKeyHash: hash,
