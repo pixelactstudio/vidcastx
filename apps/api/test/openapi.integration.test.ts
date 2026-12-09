@@ -51,6 +51,8 @@ describe("OpenAPI document", () => {
       "POST /api/v1/playback/{playbackId}/views",
       "POST /api/v1/webhooks",
       "POST /api/v1/api-keys",
+      "POST /api/v1/live-streams",
+      "POST /api/v1/live-streams/{id}/reset-stream-key",
     ]) {
       expect(documented).toContain(operation);
     }

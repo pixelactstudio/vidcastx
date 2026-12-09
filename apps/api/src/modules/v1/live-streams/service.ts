@@ -1,0 +1,221 @@
+import type { ListCursor } from "@server/modules/v1/videos/list-cursor";
+import type { LiveStreamMode, LiveStreamStatus } from "@vidcastx/database/schema/live-stream-schema";
+import { closeOpenSession } from "@server/live/lifecycle";
+import { presentLiveSession, presentLiveStream } from "@server/live/presenter";
+import { liveSettings } from "@server/live/settings";
+import { generateStreamKey } from "@server/live/stream-key";
+import { encodeListCursor } from "@server/modules/v1/videos/list-cursor";
+
+import { and, desc, eq, gt, lt, sql } from "@vidcastx/database";
+import { db } from "@vidcastx/database/client";
+import { folders } from "@vidcastx/database/schema/folder-schema";
+import { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream-schema";
+import { generateId } from "@vidcastx/database/utils/id";
+
+type LiveStream = typeof liveStreams.$inferSelect;
+type LiveSession = typeof liveSessions.$inferSelect;
+
+/** The settings a caller sets on create and changes on update. */
+export interface LiveStreamSettings {
+  name: string;
+  folderId: string | null;
+  visibility: "private" | "public";
+  mode: LiveStreamMode;
+  reconnectWindowSeconds: number;
+  recordingEnabled: boolean;
+  externalId: string | null;
+  passthrough: string | null;
+}
+
+export interface ListLiveStreamsOptions {
+  page: number;
+  limit: number;
+  cursor?: ListCursor;
+  status?: LiveStreamStatus;
+  folderId?: string;
+  externalId?: string;
+  createdAfter?: Date;
+  createdBefore?: Date;
+}
+
+async function folderBelongsToOrg(folderId: string, orgId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: folders.id })
+    .from(folders)
+    .where(and(eq(folders.id, folderId), eq(folders.orgId, orgId)))
+    .limit(1);
+  return Boolean(row);
+}
+
+/** The next-page cursor: set when the query returned one row more than the page holds. */
+function nextCursorOf(rows: { id: string; cursorAt: string }[], limit: number): string | null {
+  const last = rows.slice(0, limit).at(-1);
+  return rows.length > limit && last ? encodeListCursor({ at: last.cursorAt, id: last.id }) : null;
+}
+
+export const LiveStreamService = {
+  /**
+   * Create a stream and its first stream key. The org's stream count and the
+   * insert share a transaction holding a per-org advisory lock, so two
+   * concurrent creates cannot both squeeze under `LIVE_MAX_STREAMS_PER_ORG`.
+   */
+  async create(orgId: string, createdBy: string | null, data: Partial<LiveStreamSettings> & { name: string }) {
+    if (data.folderId && !(await folderBelongsToOrg(data.folderId, orgId))) {
+      return { ok: false as const, code: 400 as const, error: "Folder not found" };
+    }
+    const id = generateId("ls");
+    const { streamKey, hash } = generateStreamKey(id);
+
+    const stream = await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('live_stream_limit'), hashtext(${orgId}))`);
+      const [count] = await tx
+        .select({ value: sql<number>`count(*)::int` })
+        .from(liveStreams)
+        .where(eq(liveStreams.orgId, orgId));
+      if ((count?.value ?? 0) >= liveSettings.maxStreamsPerOrg) return null;
+
+      const [row] = await tx
+        .insert(liveStreams)
+        .values({
+          id,
+          orgId,
+          createdBy,
+          name: data.name,
+          folderId: data.folderId ?? null,
+          visibility: data.visibility ?? "private",
+          mode: data.mode ?? "standard",
+          reconnectWindowSeconds: data.reconnectWindowSeconds ?? 60,
+          recordingEnabled: data.recordingEnabled ?? true,
+          externalId: data.externalId ?? null,
+          passthrough: data.passthrough ?? null,
+          streamKeyHash: hash,
+        })
+        .returning();
+      if (!row) throw new Error(`Insert of live stream ${id} returned no row`);
+      return row;
+    });
+    if (!stream) {
+      return {
+        ok: false as const,
+        code: 409 as const,
+        error: `This organization already has the maximum of ${String(liveSettings.maxStreamsPerOrg)} live streams`,
+      };
+    }
+    return { ok: true as const, stream: { ...presentLiveStream(stream), streamKey } };
+  },
+
+  /** An org's stream, or null when it has no such stream. */
+  async get(id: string, orgId: string): Promise<LiveStream | null> {
+    const stream = await db.query.liveStreams.findFirst({
+      where: and(eq(liveStreams.id, id), eq(liveStreams.orgId, orgId)),
+    });
+    return stream ?? null;
+  },
+
+  /**
+   * List an org's streams, newest first, with optional filters. Pages by
+   * `page` (offset) or `cursor` (keyset on creation time and id).
+   */
+  async list(orgId: string, query: ListLiveStreamsOptions) {
+    const filters = and(
+      eq(liveStreams.orgId, orgId),
+      query.status ? eq(liveStreams.status, query.status) : undefined,
+      query.folderId ? eq(liveStreams.folderId, query.folderId) : undefined,
+      query.externalId ? eq(liveStreams.externalId, query.externalId) : undefined,
+      query.createdAfter ? gt(liveStreams.createdAt, query.createdAfter) : undefined,
+      query.createdBefore ? lt(liveStreams.createdAt, query.createdBefore) : undefined,
+    );
+    const afterCursor = query.cursor
+      ? sql`(${liveStreams.createdAt}, ${liveStreams.id}) < (${query.cursor.at}::timestamp, ${query.cursor.id})`
+      : undefined;
+
+    const [rows, totalRow] = await Promise.all([
+      db.query.liveStreams.findMany({
+        where: and(filters, afterCursor),
+        orderBy: [desc(liveStreams.createdAt), desc(liveStreams.id)],
+        // One extra row tells whether another page follows.
+        limit: query.limit + 1,
+        offset: query.cursor ? 0 : (query.page - 1) * query.limit,
+        extras: { cursorAt: sql<string>`${liveStreams.createdAt}::text`.as("cursor_at") },
+      }),
+      db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(liveStreams)
+        .where(filters),
+    ]);
+
+    return {
+      liveStreams: rows.slice(0, query.limit).map(({ cursorAt: _cursorAt, ...stream }) => presentLiveStream(stream)),
+      total: totalRow[0]?.count ?? 0,
+      nextCursor: nextCursorOf(rows, query.limit),
+    };
+  },
+
+  /** Change a stream's settings. Mode and recording changes apply from the next session. */
+  async update(stream: LiveStream, patch: Partial<LiveStreamSettings>) {
+    if (patch.folderId && !(await folderBelongsToOrg(patch.folderId, stream.orgId))) {
+      return { ok: false as const, error: "Folder not found" };
+    }
+    const [updated] = await db
+      .update(liveStreams)
+      .set(patch)
+      .where(and(eq(liveStreams.id, stream.id), eq(liveStreams.orgId, stream.orgId)))
+      .returning();
+    if (!updated) throw new Error(`Update of live stream ${stream.id} returned no row`);
+    return { ok: true as const, stream: presentLiveStream(updated) };
+  },
+
+  /**
+   * Replace the stream key; the old key stops working at once. An encoder
+   * already publishing is not cut off: keys are checked when it connects.
+   */
+  async resetStreamKey(stream: LiveStream) {
+    const { streamKey, hash } = generateStreamKey(stream.id);
+    const [updated] = await db
+      .update(liveStreams)
+      .set({ streamKeyHash: hash })
+      .where(and(eq(liveStreams.id, stream.id), eq(liveStreams.orgId, stream.orgId)))
+      .returning();
+    if (!updated) throw new Error(`Stream key reset of ${stream.id} returned no row`);
+    return { ...presentLiveStream(updated), streamKey };
+  },
+
+  /**
+   * Delete a stream and its sessions (recordings stay as videos). A session
+   * still open is closed first with the reason `deleted`, and returned so
+   * the caller can send `live_session.ended`.
+   */
+  async delete(stream: LiveStream): Promise<{ deleted: LiveStream; endedSession: LiveSession | null } | null> {
+    return db.transaction(async (tx) => {
+      const [locked] = await tx
+        .select({ id: liveStreams.id })
+        .from(liveStreams)
+        .where(and(eq(liveStreams.id, stream.id), eq(liveStreams.orgId, stream.orgId)))
+        .for("update");
+      if (!locked) return null;
+      const endedSession = await closeOpenSession(tx, stream.id, "deleted");
+      const [deleted] = await tx
+        .delete(liveStreams)
+        .where(and(eq(liveStreams.id, stream.id), eq(liveStreams.orgId, stream.orgId)))
+        .returning();
+      return deleted ? { deleted, endedSession } : null;
+    });
+  },
+
+  /** A stream's sessions, newest first, keyset-paged on start time and id. */
+  async listSessions(liveStreamId: string, query: { limit: number; cursor?: ListCursor }) {
+    const afterCursor = query.cursor
+      ? sql`(${liveSessions.startedAt}, ${liveSessions.id}) < (${query.cursor.at}::timestamp, ${query.cursor.id})`
+      : undefined;
+    const rows = await db.query.liveSessions.findMany({
+      where: and(eq(liveSessions.liveStreamId, liveStreamId), afterCursor),
+      orderBy: [desc(liveSessions.startedAt), desc(liveSessions.id)],
+      limit: query.limit + 1,
+      extras: { cursorAt: sql<string>`${liveSessions.startedAt}::text`.as("cursor_at") },
+    });
+    return {
+      sessions: rows.slice(0, query.limit).map(({ cursorAt: _cursorAt, ...session }) => presentLiveSession(session)),
+      nextCursor: nextCursorOf(rows, query.limit),
+    };
+  },
+};
