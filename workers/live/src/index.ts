@@ -35,8 +35,7 @@ function inputUrl(streamId: string): string {
 const health = new StreamHealthMonitor({
   files,
   inputUrl,
-  redact: (text) =>
-    redactSecret(redactSecret(text, env.LIVE_READ_SECRET), encodeURIComponent(env.LIVE_READ_SECRET)),
+  redact: (text) => redactSecret(redactSecret(text, env.LIVE_READ_SECRET), encodeURIComponent(env.LIVE_READ_SECRET)),
 });
 
 const liveWorker = new Worker<LiveJobData>(

@@ -67,9 +67,7 @@ export function livePlaybackTokenQueryOptions(orgId: string, liveStreamId: strin
   return queryOptions({
     queryKey: [...queryKeys.liveStreams(orgId), liveStreamId, "playback-token"] as const,
     queryFn: async () =>
-      unwrap(
-        await liveStreams({ id: liveStreamId })["playback-token"].post({ ttlSeconds: PREVIEW_TOKEN_TTL_SECONDS }),
-      ),
+      unwrap(await liveStreams({ id: liveStreamId })["playback-token"].post({ ttlSeconds: PREVIEW_TOKEN_TTL_SECONDS })),
     enabled,
     // Ask again well before the token expires; never reuse one across sessions.
     staleTime: (PREVIEW_TOKEN_TTL_SECONDS * 1000) / 2,

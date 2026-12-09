@@ -7,7 +7,9 @@ const KEY = "ls_V1StGXR8Z5jdHi6BmyT2a?pass=ls_V1StGXR8Z5jdHi6BmyT2a_Q7xWm2Lp9RtY
 
 describe("obsSettings", () => {
   it("lists what OBS needs: server, key, 2 s keyframes and the recommended bitrate", () => {
-    const settings = Object.fromEntries(obsSettings({ server: SERVER, obsStreamKey: KEY }).map((s) => [s.label, s.value]));
+    const settings = Object.fromEntries(
+      obsSettings({ server: SERVER, obsStreamKey: KEY }).map((s) => [s.label, s.value]),
+    );
 
     expect(settings).toMatchObject({
       Service: "Custom...",

@@ -69,11 +69,7 @@ function SessionsTable({ sessions, recordingEnabled }: { sessions: LiveSession[]
             <TableCell>{dateTime(session.startedAt)}</TableCell>
             <TableCell>{sessionLength(session)}</TableCell>
             <TableCell>
-              {session.endedAt ? (
-                session.endReason ? END_REASONS[session.endReason] : "Ended"
-              ) : (
-                <Badge>Live now</Badge>
-              )}
+              {session.endedAt ? session.endReason ? END_REASONS[session.endReason] : "Ended" : <Badge>Live now</Badge>}
             </TableCell>
             <TableCell>
               <Recording session={session} recordingEnabled={recordingEnabled} />
@@ -107,7 +103,9 @@ export function SessionsCard({ stream }: { stream: LiveStream }) {
           />
         ) : null}
         {sessions.data?.length === 0 ? (
-          <p className="text-muted-foreground text-xs">No sessions yet. Each time the stream goes live, one appears here.</p>
+          <p className="text-muted-foreground text-xs">
+            No sessions yet. Each time the stream goes live, one appears here.
+          </p>
         ) : null}
         {sessions.data && sessions.data.length > 0 ? (
           <SessionsTable sessions={sessions.data} recordingEnabled={stream.recordingEnabled} />

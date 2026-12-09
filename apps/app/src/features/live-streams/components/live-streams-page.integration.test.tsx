@@ -145,7 +145,11 @@ describe("Live streams page", () => {
 
   test("keeps the create dialog open when the API refuses the stream", async () => {
     const api = fakeLiveServer([]);
-    api.on("POST", "/api/v1/live-streams", failure(409, "This organization already has the maximum of 10 live streams"));
+    api.on(
+      "POST",
+      "/api/v1/live-streams",
+      failure(409, "This organization already has the maximum of 10 live streams"),
+    );
     const { user } = await renderInApp(<LiveStreamsPage />);
     await screen.findByText("No live streams yet");
 
