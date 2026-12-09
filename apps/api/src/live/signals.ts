@@ -1,6 +1,8 @@
 import type { LiveJobData } from "@vidcastx/queue/types";
 
 import { liveQueue } from "@vidcastx/queue";
+import { LIVE_ENDED_CHANNEL, liveEndedKey } from "@vidcastx/queue/types";
+
 import { redis } from "@vidcastx/redis";
 
 import { tryCatch } from "../utils/try-catch";
@@ -14,12 +16,7 @@ import { tryCatch } from "../utils/try-catch";
  * from an FFmpeg crash: FFmpeg exiting without the flag is restarted. A
  * reconnect inside the window clears the flag and queues the session again.
  */
-export const LIVE_ENDED_CHANNEL = "live:ended";
 const LIVE_ENDED_TTL_SECONDS = 3600;
-
-export function liveEndedKey(sessionId: string): string {
-  return `live:ended:${sessionId}`;
-}
 
 /** Tell the worker a session's input is gone. */
 export async function signalLiveEnded(sessionId: string): Promise<void> {
