@@ -422,6 +422,21 @@ describe("low latency with a DVR window", () => {
   });
 });
 
+/** An ingest server whose Low-Latency HLS is at `hlsUrl`. */
+function ingestServer(id: string, hlsUrl: string): IngestServer {
+  const { port } = new URL(hlsUrl);
+  return {
+    id,
+    rtmp: `rtmp://${id}.example.com:1935`,
+    rtmps: null,
+    srt: `srt://${id}.example.com:8890`,
+    apiUrl: `http://${id}:9997`,
+    rtsp: { host: id, port: 8554 },
+    hls: { url: hlsUrl, port: Number(port) },
+    down: false,
+  };
+}
+
 describe("low latency on several ingest servers", () => {
   const servers = [...liveSettings.ingestServers];
   const second = new FakeMediaMtxHls();
@@ -435,19 +450,6 @@ describe("low latency on several ingest servers", () => {
     setLowLatencyOrigin(mediaMtx.baseUrl);
   });
 
-  function ingestServer(id: string, hlsUrl: string): IngestServer {
-    const { port } = new URL(hlsUrl);
-    return {
-      id,
-      rtmp: `rtmp://${id}.example.com:1935`,
-      rtmps: null,
-      srt: `srt://${id}.example.com:8890`,
-      apiUrl: `http://${id}:9997`,
-      rtsp: { host: id, port: 8554 },
-      hls: { url: hlsUrl, port: Number(port) },
-      down: false,
-    };
-  }
 
   it("reads a session's LL-HLS from the MediaMTX of its own ingest server", async () => {
     liveSettings.ingestServers = [ingestServer("eu-1", mediaMtx.baseUrl), ingestServer("eu-2", second.baseUrl)];
