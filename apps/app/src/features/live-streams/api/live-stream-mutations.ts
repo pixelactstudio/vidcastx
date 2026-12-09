@@ -96,3 +96,14 @@ export function useDeleteLiveStream(liveStreamId: string) {
     onError: reportFailure("Could not delete the live stream"),
   });
 }
+
+/**
+ * A short-lived publish token and where to send it: how the dashboard goes live over WebRTC (WHIP)
+ * without the stream key. Asked for each time the user goes live, never cached.
+ */
+export function useCreatePublishToken(liveStreamId: string) {
+  return useMutation({
+    mutationFn: async () => unwrap(await liveStreams({ id: liveStreamId })["publish-token"].post({})),
+    onError: reportFailure("Could not authorize going live"),
+  });
+}

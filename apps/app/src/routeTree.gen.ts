@@ -30,6 +30,7 @@ import { Route as AuthenticatedAppDevelopersApiKeysRouteImport } from './routes/
 import { Route as AuthenticatedAppDevelopersWebhooksRouteImport } from './routes/_authenticated/_app/developers/webhooks'
 import { Route as AuthenticatedAppLiveStreamsRouteImport } from './routes/_authenticated/_app/live/streams'
 import { Route as AuthenticatedAppLiveLiveStreamIdRouteImport } from './routes/_authenticated/_app/live/$liveStreamId'
+import { Route as AuthenticatedAppLiveLiveStreamIdBroadcastRouteImport } from './routes/_authenticated/_app/live/$liveStreamId_.broadcast'
 import { Route as AuthenticatedAppVideosVideoIdRouteImport } from './routes/_authenticated/_app/videos/$videoId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -140,6 +141,12 @@ const AuthenticatedAppLiveLiveStreamIdRoute =
     path: '/live/$liveStreamId',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
+const AuthenticatedAppLiveLiveStreamIdBroadcastRoute =
+  AuthenticatedAppLiveLiveStreamIdBroadcastRouteImport.update({
+    id: '/live/$liveStreamId_/broadcast',
+    path: '/live/$liveStreamId/broadcast',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
 const AuthenticatedAppVideosVideoIdRoute =
   AuthenticatedAppVideosVideoIdRouteImport.update({
     id: '/videos/$videoId',
@@ -167,6 +174,7 @@ export interface FileRoutesByFullPath {
   '/live/$liveStreamId': typeof AuthenticatedAppLiveLiveStreamIdRoute
   '/live/streams': typeof AuthenticatedAppLiveStreamsRoute
   '/videos/$videoId': typeof AuthenticatedAppVideosVideoIdRoute
+  '/live/$liveStreamId/broadcast': typeof AuthenticatedAppLiveLiveStreamIdBroadcastRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -188,6 +196,7 @@ export interface FileRoutesByTo {
   '/live/$liveStreamId': typeof AuthenticatedAppLiveLiveStreamIdRoute
   '/live/streams': typeof AuthenticatedAppLiveStreamsRoute
   '/videos/$videoId': typeof AuthenticatedAppVideosVideoIdRoute
+  '/live/$liveStreamId/broadcast': typeof AuthenticatedAppLiveLiveStreamIdBroadcastRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -213,6 +222,7 @@ export interface FileRoutesById {
   '/_authenticated/_app/live/$liveStreamId': typeof AuthenticatedAppLiveLiveStreamIdRoute
   '/_authenticated/_app/live/streams': typeof AuthenticatedAppLiveStreamsRoute
   '/_authenticated/_app/videos/$videoId': typeof AuthenticatedAppVideosVideoIdRoute
+  '/_authenticated/_app/live/$liveStreamId_/broadcast': typeof AuthenticatedAppLiveLiveStreamIdBroadcastRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -236,6 +246,7 @@ export interface FileRouteTypes {
     | '/live/$liveStreamId'
     | '/live/streams'
     | '/videos/$videoId'
+    | '/live/$liveStreamId/broadcast'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -257,6 +268,7 @@ export interface FileRouteTypes {
     | '/live/$liveStreamId'
     | '/live/streams'
     | '/videos/$videoId'
+    | '/live/$liveStreamId/broadcast'
   id:
     | '__root__'
     | '/'
@@ -281,6 +293,7 @@ export interface FileRouteTypes {
     | '/_authenticated/_app/live/$liveStreamId'
     | '/_authenticated/_app/live/streams'
     | '/_authenticated/_app/videos/$videoId'
+    | '/_authenticated/_app/live/$liveStreamId_/broadcast'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -443,6 +456,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppLiveLiveStreamIdRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
+    '/_authenticated/_app/live/$liveStreamId_/broadcast': {
+      id: '/_authenticated/_app/live/$liveStreamId_/broadcast'
+      path: '/live/$liveStreamId/broadcast'
+      fullPath: '/live/$liveStreamId/broadcast'
+      preLoaderRoute: typeof AuthenticatedAppLiveLiveStreamIdBroadcastRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
     '/_authenticated/_app/videos/$videoId': {
       id: '/_authenticated/_app/videos/$videoId'
       path: '/videos/$videoId'
@@ -463,6 +483,7 @@ interface AuthenticatedAppRouteChildren {
   AuthenticatedAppLiveLiveStreamIdRoute: typeof AuthenticatedAppLiveLiveStreamIdRoute
   AuthenticatedAppLiveStreamsRoute: typeof AuthenticatedAppLiveStreamsRoute
   AuthenticatedAppVideosVideoIdRoute: typeof AuthenticatedAppVideosVideoIdRoute
+  AuthenticatedAppLiveLiveStreamIdBroadcastRoute: typeof AuthenticatedAppLiveLiveStreamIdBroadcastRoute
 }
 
 const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
@@ -477,6 +498,8 @@ const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
   AuthenticatedAppLiveLiveStreamIdRoute: AuthenticatedAppLiveLiveStreamIdRoute,
   AuthenticatedAppLiveStreamsRoute: AuthenticatedAppLiveStreamsRoute,
   AuthenticatedAppVideosVideoIdRoute: AuthenticatedAppVideosVideoIdRoute,
+  AuthenticatedAppLiveLiveStreamIdBroadcastRoute:
+    AuthenticatedAppLiveLiveStreamIdBroadcastRoute,
 }
 
 const AuthenticatedAppRouteWithChildren =
