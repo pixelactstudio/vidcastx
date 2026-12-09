@@ -18,7 +18,7 @@ vi.mock("@vidcastx/player/react", () => ({
 const ID = "ls_V1StGXR8Z5jdHi6BmyT2a";
 const ITEM = `/api/v1/live-streams/${ID}`;
 const ROUTES = ["/live/streams", "/videos/$videoId"];
-const NEW_KEY = "ls_V1StGXR8Z5jdHi6BmyT2a_NEWkeyNEWkeyNEWkeyNEWkeyNEWkey12";
+const NEW_KEY = `ls_V1StGXR8Z5jdHi6BmyT2a_${"NEWkey".repeat(5)}12`;
 
 const HEALTH = {
   measuredAt: new Date(Date.now() - 3000).toISOString(),

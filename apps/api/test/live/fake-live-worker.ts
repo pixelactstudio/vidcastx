@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import type { Server } from "node:http";
 
+import { liveOwnerKey } from "@vidcastx/queue/types";
 import { redis } from "@vidcastx/redis";
 
 /**
@@ -81,6 +82,6 @@ export class FakeLiveWorker {
 
   /** Register this worker as the owner of `streamId`, as the live worker does. */
   async own(streamId: string): Promise<void> {
-    await redis.set(`live:owner:${streamId}`, this.baseUrl, "EX", 30);
+    await redis.set(liveOwnerKey(streamId), this.baseUrl, "EX", 30);
   }
 }

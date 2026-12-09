@@ -4,7 +4,6 @@ import { moveLiveStream } from "@server/live/lifecycle";
 import { setMediaMtxClient } from "@server/live/mediamtx";
 import { signPublishToken } from "@server/live/publish-token";
 import { liveSettings } from "@server/live/settings";
-import { LIVE_ENDED_CHANNEL, liveEndedKey } from "@server/live/signals";
 import { generateStreamKey } from "@server/live/stream-key";
 import { reconcileLiveOnce } from "@server/modules/internal/cron";
 import { liveAuthRateLimiter } from "@server/modules/internal/rate-limiter";
@@ -16,6 +15,7 @@ import { db } from "@vidcastx/database/client";
 import { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream-schema";
 import { generateId } from "@vidcastx/database/utils/id";
 import { liveQueue } from "@vidcastx/queue";
+import { LIVE_ENDED_CHANNEL, liveEndedKey } from "@vidcastx/queue/types";
 import { redis } from "@vidcastx/redis";
 
 import { api, useTestApp } from "../helpers/app";

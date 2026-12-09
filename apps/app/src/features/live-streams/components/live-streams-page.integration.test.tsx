@@ -94,7 +94,7 @@ describe("Live streams page", () => {
     const reconnect = within(dialog).getByLabelText("Reconnect window (seconds)");
     await user.clear(reconnect);
     await user.type(reconnect, "120");
-    await user.click(within(dialog).getByLabelText("Record each session as a video"));
+    await user.click(within(dialog).getByRole("switch", { name: "Record each session as a video" }));
     await user.click(within(dialog).getByRole("button", { name: "Create live stream" }));
 
     const reveal = await screen.findByRole("alertdialog", { name: "Your new live stream" });

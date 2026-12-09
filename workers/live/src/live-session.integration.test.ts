@@ -16,6 +16,7 @@ import { z } from "zod";
 
 import { MachineClient } from "@vidcastx/m2m";
 import { Queue, QueueEvents, Worker } from "@vidcastx/queue";
+import { LIVE_ENDED_CHANNEL, liveEndedKey, liveOwnerKey } from "@vidcastx/queue/types";
 import { redis } from "@vidcastx/redis";
 import { startFetchServer } from "@vidcastx/testing/http-server";
 import { fileRedisConnection } from "@vidcastx/testing/redis";
@@ -27,8 +28,7 @@ import { liveInputUrl } from "./ffmpeg/live-args";
 import { spawnFfmpeg } from "./ffmpeg/process";
 import { LiveFiles } from "./live-files";
 import { createLiveProcessor, runLiveSession } from "./live-session";
-import { ownerKey } from "./ownership";
-import { ENDED_CHANNEL, EndAnnouncements, endedKey } from "./session-end";
+import { EndAnnouncements } from "./session-end";
 import { sampleHealth, StreamHealthMonitor } from "./stream-health";
 
 const run = promisify(execFile);
@@ -300,8 +300,8 @@ async function until<T>(read: () => Promise<T | undefined> | T | undefined, what
 /** Ingest's part when the encoder goes away: stop publishing, set the key, announce the end. */
 async function endSession(publisher: ChildProcess, sessionId: string): Promise<void> {
   publisher.kill("SIGINT");
-  await redis.set(endedKey(sessionId), "1", "EX", 3600);
-  await redis.publish(ENDED_CHANNEL, sessionId);
+  await redis.set(liveEndedKey(sessionId), "1", "EX", 3600);
+  await redis.publish(LIVE_ENDED_CHANNEL, sessionId);
 }
 
 const ProbeSchema = z.object({
@@ -357,8 +357,8 @@ describe("a standard live session", () => {
       await until(() => api.reportsFor(data.sessionId).find((r) => r.kind === "active"), "the active report");
 
       // Registered as the owner, with a TTL the heartbeat keeps up.
-      expect(await redis.get(ownerKey(data.streamId))).toBe(baseUrl);
-      expect(await redis.ttl(ownerKey(data.streamId))).toBeGreaterThan(0);
+      expect(await redis.get(liveOwnerKey(data.streamId))).toBe(baseUrl);
+      expect(await redis.ttl(liveOwnerKey(data.streamId))).toBeGreaterThan(0);
 
       // The master lists the ladder capped at the 720p input; the renditions are live windows of 2 s segments.
       const master = await until(() => servedText(data.streamId, "index.m3u8"), "the master playlist");
@@ -382,7 +382,7 @@ describe("a standard live session", () => {
       expect(api.reportsFor(data.sessionId).map((r) => r.kind)).toEqual(["active"]);
       // After the linger (0 here) the registration and the files are gone.
       await until(
-        async () => ((await redis.exists(ownerKey(data.streamId))) === 0 ? true : undefined),
+        async () => ((await redis.exists(liveOwnerKey(data.streamId))) === 0 ? true : undefined),
         "the owner registration to go",
       );
       await until(
@@ -453,7 +453,7 @@ describe("a session FFmpeg cannot keep up", () => {
 
   it("is just over, not errored, when ingest already ended it before the worker could read it", async () => {
     const data = newSession("standard");
-    await redis.set(endedKey(data.sessionId), "1", "EX", 3600);
+    await redis.set(liveEndedKey(data.sessionId), "1", "EX", 3600);
 
     const result = await runLiveSession(data, deps());
 
@@ -465,7 +465,7 @@ describe("a session FFmpeg cannot keep up", () => {
 describe("the output folder", () => {
   it("is removed once the session is over", async () => {
     const data = newSession("passthrough");
-    await redis.set(endedKey(data.sessionId), "1", "EX", 3600);
+    await redis.set(liveEndedKey(data.sessionId), "1", "EX", 3600);
 
     await runLiveSession(data, deps());
 
@@ -510,7 +510,11 @@ describe("the input's health", () => {
       expect(served.width).toBe(1280);
     } finally {
       files.withdraw(data.streamId, data.sessionId);
-      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await new Promise<void>((resolve) => {
+        server.close(() => {
+          resolve();
+        });
+      });
     }
   });
 });

@@ -144,7 +144,8 @@ jobs:
           echo "Tags: ${tags[*]}"
 
           # Every service with a build section is an image; `migrate` shares the API's, so one per repository.
-          images="$(VIDCASTX_TAG="$VERSION" docker compose -f docker-compose.prod.yml config --format json |
+          # `--profile live` includes the live services (the live worker), which `config` leaves out otherwise.
+          images="$(VIDCASTX_TAG="$VERSION" docker compose -f docker-compose.prod.yml --profile live config --format json |
             jq -c '[.services | to_entries | sort_by(.key)[] | select(.value.build != null)
               | {target: .key, repository: (.value.image | sub(":[^:/]*$"; ""))}] | unique_by(.repository)')"
           echo "Images: $images"
@@ -387,7 +388,7 @@ jobs:
           done
 
       - name: Smoke-test the stack as shipped, on empty volumes
-        run: scripts/ci-smoke-images.sh api app worker
+        run: scripts/ci-smoke-images.sh api app worker live-worker
 
       - name: Put FFmpeg on the PATH
         run: |

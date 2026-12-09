@@ -30,6 +30,8 @@ const SAMPLE = {
   videoBitrateKbps: 5980,
   keyframeIntervalSeconds: 2,
 };
+/** The sample as the typed client hands it back: Eden turns the ISO timestamp into a `Date`. */
+const RECEIVED = { ...SAMPLE, measuredAt: new Date(SAMPLE.measuredAt) };
 
 /** A stream that went live: connected, then active (the worker had its first segments). */
 async function liveStream(orgId: string) {
@@ -51,7 +53,7 @@ describe("GET /api/v1/live-streams/:id/health", () => {
     const { data, status } = await liveApi({ id: stream.id }).health.get({ headers: session.headers });
 
     expect(status).toBe(200);
-    expect(data).toEqual({ status: "active", health: SAMPLE });
+    expect(data).toEqual({ status: "active", health: RECEIVED });
     expect(worker.requests).toContain(`GET /stats/${stream.id}`);
   });
 
@@ -65,7 +67,7 @@ describe("GET /api/v1/live-streams/:id/health", () => {
     const { data, status } = await liveApi({ id: stream.id }).health.get({ headers: member.headers });
 
     expect(status).toBe(200);
-    expect(data?.health).toEqual(SAMPLE);
+    expect(data?.health).toEqual(RECEIVED);
   });
 
   it("has no health while the worker is still taking its first sample", async () => {

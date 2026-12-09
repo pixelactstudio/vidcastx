@@ -56,7 +56,7 @@ const CachedPlayable = z.object({
   resolution: z.string().nullable(),
   aspectRatio: z.string().nullable(),
   createdAt: z.iso.datetime(),
-  captions: z.object({ language: z.string(), label: z.string() }).nullable(),
+  captions: z.array(z.object({ language: z.string(), label: z.string(), storageKey: z.string() })),
   chapters: z.array(z.object({ start: z.number(), title: z.string() })),
 });
 
@@ -71,6 +71,7 @@ const CachedLivePlayable = z.object({
   sessionId: z.string().nullable(),
   lastSessionEndedAt: z.iso.datetime().nullable(),
   recordingPlaybackId: z.string().nullable(),
+  recordingPolicy: z.enum(PLAYBACK_POLICIES).nullable(),
 });
 
 function serialize(playable: VideoPlayable): string {
