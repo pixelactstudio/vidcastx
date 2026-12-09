@@ -267,7 +267,7 @@ curl -X PATCH "$VIDCASTX_URL/api/v1/live-streams/ls_abc123" \
 
 `DELETE` `/api/v1/live-streams/{id}`
 
-Deletes the stream and its session history; recordings stay in the library as videos. A live session is ended first (`live_session.ended`, reason `deleted`). Sends `live_stream.deleted`. Needs an owner or admin role (API keys qualify).
+Deletes the stream and its session history; recordings stay in the library as videos. A live session is ended first (`live_session.ended`, reason `deleted`) and its recording is discarded. Sends `live_stream.deleted`. Needs an owner or admin role (API keys qualify).
 
 **Authentication.** An API key (`Authorization: Bearer vcx_live_…`) or a signed-in session cookie.
 

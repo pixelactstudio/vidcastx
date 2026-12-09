@@ -3,6 +3,8 @@ import path from "node:path";
 import { createEnv } from "@t3-oss/env-core";
 import { z } from "zod";
 
+import { DEFAULT_INGEST_SERVER_ID } from "@vidcastx/queue/types";
+
 const port = z.coerce.number().int().min(1).max(65_535);
 
 export const env = createEnv({
@@ -28,6 +30,19 @@ export const env = createEnv({
       .optional(),
     // Where the live HLS windows are written (a few MB per stream).
     LIVE_OUTPUT_DIR: z.string().min(1).default(path.join(tmpdir(), "vidcastx-live")),
+    // Where MediaMTX records live streams (fMP4 segments): a volume shared with MediaMTX.
+    // Joined recordings wait here for their upload too.
+    LIVE_RECORDINGS_DIR: z.string().min(1).default(path.join(tmpdir(), "vidcastx-recordings")),
+    // Ingest refuses new live sessions while the recordings volume has less free space than this.
+    LIVE_RECORDING_MIN_FREE_MB: z.coerce.number().int().min(0).default(2048),
+    // The ingest server (its ID in the API's LIVE_INGEST_SERVERS) whose MediaMTX shares the recordings
+    // volume with this worker: it saves that server's recordings only. Unset: the default server.
+    LIVE_INGEST_SERVER_ID: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9-]{0,31}$/)
+      .default(DEFAULT_INGEST_SERVER_ID),
+    // Recordings this worker joins and uploads at once.
+    LIVE_RECORDING_CONCURRENCY: z.coerce.number().int().min(1).default(2),
     // How long SIGTERM waits before exiting; running sessions then move to another worker.
     SHUTDOWN_GRACE_SECONDS: z.coerce.number().int().min(0).default(10),
   },

@@ -4,7 +4,9 @@
 #
 # - the `mediamtx` and `live-worker` of the live profile become ingest server `a` and a first worker;
 # - `mediamtx-b` and `live-worker-b` add server `b` and a second worker;
-# - the API places streams on both (LIVE_INGEST_SERVERS).
+# - the API places streams on both (LIVE_INGEST_SERVERS);
+# - each MediaMTX records to a volume it shares with its own worker, which saves that server's
+#   recordings only (LIVE_INGEST_SERVER_ID), as on two machines.
 services:
   api:
     environment:
@@ -17,9 +19,14 @@ services:
       VIDCASTX_INGEST_SERVER: a
       MTX_AUTHHTTPADDRESS: http://api:4001/api/internal/live/auth?server=a
 
+  live-worker:
+    environment:
+      LIVE_INGEST_SERVER_ID: a
+
   # Ingest server `b`: the `mediamtx` service of docker-compose.prod.yml, as server `b` on its own ports.
   mediamtx-b:
     profiles: ["live"]
+    user: "1000:1000"
     image: bluenviron/mediamtx:1.21.4-ffmpeg@sha256:1fa0abbefb6f181bf0da075c65a75505ee43bb9996e4a4b5fd30a4ab7dea01e6
     environment:
       VIDCASTX_API_URL: http://api:4001
@@ -27,12 +34,15 @@ services:
       MTX_AUTHHTTPADDRESS: http://api:4001/api/internal/live/auth?server=b
     volumes:
       - ./mediamtx.yml:/mediamtx.yml:ro
+      - live_recordings_b:/recordings
     ports:
       - "${SYSTEM_RTMP_B_PORT}:1935"
       - "${SYSTEM_SRT_B_PORT}:8890/udp"
     depends_on:
       api:
         condition: service_healthy
+      live-worker-b:
+        condition: service_started
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9997/v3/paths/list"]
       interval: 5s
@@ -41,7 +51,7 @@ services:
       start_period: 5s
 
   # A second live worker: either worker takes any session from the queue and reads it from the
-  # server its job names.
+  # server its job names; recordings of server `b` only this one saves.
   live-worker-b:
     profiles: ["live"]
     image: ${VIDCASTX_REGISTRY:-ghcr.io/pixelactstudio}/vidcastx-live-worker:${VIDCASTX_TAG:-latest}
@@ -58,6 +68,14 @@ services:
       MEDIAMTX_HOST: mediamtx
       LIVE_HTTP_PORT: "4200"
       LIVE_INTERNAL_URL: http://live-worker-b:4200
+      LIVE_INGEST_SERVER_ID: b
+      LIVE_RECORDINGS_DIR: /var/lib/vidcastx-recordings
+      S3_ENDPOINT: http://minio:9000
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-vidcastx}
+      S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
+      S3_BUCKET_NAME: ${S3_BUCKET_NAME:-vidcastx}
+      S3_FORCE_PATH_STYLE: "true"
     depends_on:
       redis:
         condition: service_healthy
@@ -65,6 +83,7 @@ services:
         condition: service_healthy
     volumes:
       - live_hls_b:/var/lib/vidcastx-live
+      - live_recordings_b:/var/lib/vidcastx-recordings
     healthcheck:
       test:
         [
@@ -80,3 +99,4 @@ services:
 
 volumes:
   live_hls_b:
+  live_recordings_b:

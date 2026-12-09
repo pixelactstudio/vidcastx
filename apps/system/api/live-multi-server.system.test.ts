@@ -4,6 +4,7 @@
  * hands out each one's own address; an encoder is refused on the other server. Two streams on
  * different servers run at once, and both play through the API: whichever worker picks a session up
  * reads it from the server its job names, and playback is proxied from the worker that owns it.
+ * Each server records to a volume only its own worker shares, and that worker saves the recording.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -52,6 +53,7 @@ async function createStream(name: string, mode: "standard" | "passthrough"): Pro
       mode,
       visibility: "public",
       reconnectWindowSeconds: 0,
+      recordingEnabled: true,
     }),
     StreamSchema,
     "create a live stream",
@@ -105,6 +107,33 @@ async function playbackUrlOf(playbackId: string): Promise<string> {
   return playback.playbackUrl;
 }
 
+const SessionsSchema = z.object({ sessions: z.array(z.object({ recordingVideoId: z.string().nullable() })) });
+
+/** The live worker sharing each server's recordings volume (compose/live-servers.yml). */
+const WORKER_OF_SERVER: Record<string, string> = { a: "live-worker", b: "live-worker-b" };
+
+/** Whether a worker's recordings volume holds segments of the stream. */
+async function recordsOn(worker: string, streamId: string): Promise<boolean> {
+  const output = await Stack.system().compose(
+    ["exec", "-T", worker, "sh", "-c", `ls -1 /var/lib/vidcastx-recordings/live/${streamId} 2>/dev/null || true`],
+    { capture: true },
+  );
+  return output.split("\n").some((line) => line.endsWith(".mp4"));
+}
+
+/** The video the stream's one session recording became. */
+async function recordingOf(streamId: string): Promise<string> {
+  const { sessions } = await parseJson(
+    await tenant.api.request("GET", `/api/v1/live-streams/${streamId}/sessions`),
+    SessionsSchema,
+    "list the sessions",
+  );
+  expect(sessions).toHaveLength(1);
+  const videoId = sessions[0]?.recordingVideoId ?? null;
+  if (videoId === null) throw new Error(`the session of ${streamId} has no recording`);
+  return videoId;
+}
+
 /** The RTMP URL of `stream` on the other server: the same path and key, another host. */
 function onOtherServer(stream: Stream, other: string): string {
   const own = SERVERS[stream.ingest.serverId];
@@ -151,11 +180,37 @@ describe("live on two ingest servers and two workers", () => {
       await Promise.all([waitForStatus(a.id, "active"), waitForStatus(b.id, "active")]);
       const [playA, playB] = await Promise.all([playbackUrlOf(a.playbackId), playbackUrlOf(b.playbackId)]);
       await Promise.all([watchLive(playA), watchLive(playB)]);
+
+      // Each server records to its own volume: the segments are next to that server's worker only.
+      for (const [stream, other] of [
+        [a, b],
+        [b, a],
+      ] as const) {
+        const own = WORKER_OF_SERVER[stream.ingest.serverId] ?? "";
+        const elsewhere = WORKER_OF_SERVER[other.ingest.serverId] ?? "";
+        await waitFor(`${stream.id} recorded on ${own}`, STATUS_TIMEOUT_MS, async () =>
+          (await recordsOn(own, stream.id)) ? true : null,
+        );
+        expect(await recordsOn(elsewhere, stream.id)).toBe(false);
+      }
     } finally {
       await Promise.all(publishers.map((publisher) => publisher.stop()));
     }
 
     await Promise.all([waitForStatus(a.id, "idle"), waitForStatus(b.id, "idle")]);
+  });
+
+  it("saves each server's recording as a ready video, from that server's worker", async () => {
+    const { a, b } = streams;
+
+    // The previous test ended both sessions; each server's worker joins and uploads its own recording.
+    const videos = await Promise.all([recordingOf(a.id), recordingOf(b.id)]);
+    const ready = await Promise.all(videos.map((videoId) => tenant.api.waitUntilReady(videoId)));
+
+    expect(ready.map((video) => video.id)).toEqual(videos);
+    // Uploaded, so each worker deleted its segments.
+    expect(await recordsOn("live-worker", a.id)).toBe(false);
+    expect(await recordsOn("live-worker-b", b.id)).toBe(false);
   });
 });
 

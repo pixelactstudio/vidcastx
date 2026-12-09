@@ -1,5 +1,5 @@
 {
-  "id": "c02c5557-72e2-4b93-a24c-11052b38bfab",
+  "id": "49f53873-2bc8-43af-baa2-666c41cc1d09",
   "prevId": "62ccabf0-5505-4c3f-89e1-03754c8995ba",
   "version": "7",
   "dialect": "postgresql",
@@ -2600,6 +2600,20 @@
           "primaryKey": false,
           "notNull": false
         },
+        "recording_enabled": {
+          "name": "recording_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "connections": {
+          "name": "connections",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
         "recording_video_id": {
           "name": "recording_video_id",
           "type": "text",
@@ -2800,12 +2814,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "ingest_server_id": {
-          "name": "ingest_server_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp",
@@ -2842,21 +2850,6 @@
           "columns": [
             {
               "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "live_stream_ingestServerId_idx": {
-          "name": "live_stream_ingestServerId_idx",
-          "columns": [
-            {
-              "expression": "ingest_server_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

@@ -14,7 +14,8 @@ import { and, eq, isNull } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream-schema";
 import { generateId } from "@vidcastx/database/utils/id";
-import { liveQueue } from "@vidcastx/queue";
+import { liveQueue, liveRecordingQueueFor } from "@vidcastx/queue";
+import { liveJobId, liveRecordingDiskKey } from "@vidcastx/queue/types";
 import { redis } from "@vidcastx/redis";
 
 import { api, useTestApp } from "../helpers/app";
@@ -71,11 +72,20 @@ beforeEach(async () => {
   liveSettings.readSecret = "r".repeat(40);
   liveAuthRateLimiter.clear();
   await liveQueue.obliterate({ force: true });
-  await redis.del("live-reconciler:lock", "live:ingest:down:a", "live:ingest:down:b", "live:ingest:down:c");
+  await Promise.all(["a", "b"].map((id) => liveRecordingQueueFor(id).obliterate({ force: true })));
+  await redis.del(
+    "live-reconciler:lock",
+    "live:ingest:down:a",
+    "live:ingest:down:b",
+    "live:ingest:down:c",
+    liveRecordingDiskKey("a"),
+    liveRecordingDiskKey("b"),
+  );
 });
 
 afterAll(async () => {
   await liveQueue.obliterate({ force: true });
+  await Promise.all(["a", "b"].map((id) => liveRecordingQueueFor(id).obliterate({ force: true })));
 });
 
 async function create(headers: { cookie: string }, name = "Stream") {
@@ -311,7 +321,7 @@ describe("ingest events on several servers", () => {
     const { data } = await eventFrom("b", `live/${stream.id}`, "online");
 
     expect(data).toEqual({ outcome: "connected" });
-    const job = await liveQueue.getJob((await openSessionId(stream.id)) ?? "");
+    const job = await liveQueue.getJob(liveJobId((await openSessionId(stream.id)) ?? "", 1));
     expect(job?.data.ingest).toEqual({ serverId: "b", host: "mediamtx-b", rtspPort: 8554 });
   });
 
@@ -389,6 +399,77 @@ describe("reconciliation on several servers", () => {
     expect(counts).toEqual({ idle: 1 });
     expect([await statusOf(onA.stream.id), await statusOf(onB.stream.id)]).toEqual(["idle", "connected"]);
     expect(await redis.get("live:ingest:down:b")).toBe("1");
+  });
+});
+
+describe("recordings on several servers", () => {
+  async function sessionOf(liveStreamId: string) {
+    const [session] = await db.select().from(liveSessions).where(eq(liveSessions.liveStreamId, liveStreamId));
+    return session;
+  }
+
+  it("turns recording on in the MediaMTX the stream publishes to, and nowhere else", async () => {
+    const { stream } = await placedStream("b");
+    fake("b").publish(stream.id);
+
+    await eventFrom("b", `live/${stream.id}`, "online");
+
+    expect(fake("b").records(stream.id)).toBe(true);
+    expect(fake("a").records(stream.id)).toBe(false);
+    // The session remembers where it records, for the worker that saves it.
+    expect((await sessionOf(stream.id))?.ingestServerId).toBe("b");
+  });
+
+  it("keeps recording on the stream's server and drops a configuration left on another one", async () => {
+    const { stream } = await placedStream("b");
+    fake("b").publish(stream.id);
+    await eventFrom("b", `live/${stream.id}`, "online");
+    await fake("a").startRecording(`live/${stream.id}`);
+
+    await reconcileLiveStreams();
+
+    expect(fake("b").records(stream.id)).toBe(true);
+    expect(fake("a").records(stream.id)).toBe(false);
+  });
+
+  it("drops the recording on the stream's server once its session is over", async () => {
+    const { stream } = await placedStream("a", { reconnectWindowSeconds: 0 });
+    fake("a").publish(stream.id);
+    await eventFrom("a", `live/${stream.id}`, "online");
+    fake("a").stop(stream.id);
+    await eventFrom("a", `live/${stream.id}`, "offline");
+
+    await reconcileLiveStreams();
+
+    expect(fake("a").records(stream.id)).toBe(false);
+  });
+
+  it("queues an ended session's recording for the workers of the server that recorded it", async () => {
+    const { stream } = await placedStream("b", { reconnectWindowSeconds: 0 });
+    fake("b").publish(stream.id);
+    await eventFrom("b", `live/${stream.id}`, "online");
+    const sessionId = (await openSessionId(stream.id)) ?? "";
+    fake("b").stop(stream.id);
+
+    await eventFrom("b", `live/${stream.id}`, "offline");
+
+    expect(await statusOf(stream.id)).toBe("idle");
+    expect((await liveRecordingQueueFor("b").getJob(sessionId))?.data).toMatchObject({ sessionId });
+    expect(await liveRecordingQueueFor("a").getJob(sessionId)).toBeUndefined();
+    expect(await liveRecordingQueueFor("default").getJob(sessionId)).toBeUndefined();
+  });
+
+  it("refuses a new session only on the server whose recordings volume is full", async () => {
+    const onA = await placedStream("a");
+    const onB = await placedStream("b");
+    await redis.set(liveRecordingDiskKey("b"), JSON.stringify({ full: true }), "EX", 30);
+
+    const publishA = await authOn("a", { action: "publish", path: `live/${onA.stream.id}`, password: onA.streamKey });
+    const publishB = await authOn("b", { action: "publish", path: `live/${onB.stream.id}`, password: onB.streamKey });
+
+    expect(publishA.status).toBe(200);
+    expect(publishB.status).toBe(403);
+    expect(publishB.error?.value).toEqual({ error: "Recording storage is nearly full" });
   });
 });
 

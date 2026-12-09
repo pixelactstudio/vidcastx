@@ -45,8 +45,11 @@ export async function markIngestFailed(videoId: string): Promise<void> {
   if (failed) await emitVideoEvent("video.failed", videoId);
 }
 
-/** draft → uploaded → queued, like a completed multipart upload. False when it is no longer a draft. */
-async function markQueued(videoId: string): Promise<boolean> {
+/**
+ * draft → uploaded → queued, like a completed multipart upload: the source is
+ * in `raw/`. False when it is no longer a draft. Live recordings use it too.
+ */
+export async function markQueued(videoId: string): Promise<boolean> {
   const [uploaded] = await db
     .update(videos)
     .set({ status: "uploaded" })

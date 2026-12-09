@@ -8,6 +8,7 @@ import { env } from "../../env";
 import { reconcileLiveStreams } from "../../live/ingest-sync";
 import { MediaMtxError } from "../../live/mediamtx";
 import { replaceStrandedStreams } from "../../live/placement";
+import { requeueStalledRecordings } from "../../live/recording";
 import { liveSettings } from "../../live/settings";
 import { UploadService } from "../v1/uploads/service";
 import { purgeExpiredTrash } from "../v1/videos/trash";
@@ -48,10 +49,10 @@ const unreachableServers = new Set<string>();
 
 function noteReachability(unreachable: readonly string[]): void {
   for (const id of unreachable) {
-    if (!unreachableServers.has(id)) console.error(`[live] Ingest server ${id} (MediaMTX) is unreachable`);
+    if (!unreachableServers.has(id)) console.error("[live] Ingest server %s (MediaMTX) is unreachable", id);
   }
   for (const id of unreachableServers) {
-    if (!unreachable.includes(id)) console.warn(`[live] Ingest server ${id} (MediaMTX) is reachable again`);
+    if (!unreachable.includes(id)) console.warn("[live] Ingest server %s (MediaMTX) is reachable again", id);
   }
   unreachableServers.clear();
   for (const id of unreachable) unreachableServers.add(id);
@@ -79,6 +80,15 @@ export async function reconcileLiveOnce(): Promise<void> {
     }
     const moved = await replaceStrandedStreams(servers);
     if (moved > 0) console.warn(`[live] Placed ${String(moved)} live stream(s) on an ingest server`);
+  });
+}
+
+/** Queue again live recordings left as drafts after their session ended, guarded by a Redis lock. */
+export async function requeueRecordingsOnce(): Promise<void> {
+  if (!liveSettings.enabled) return;
+  await runExclusive("live-recording-sweeper:lock", 60, async () => {
+    const queued = await requeueStalledRecordings();
+    if (queued > 0) console.warn("[live] Queued %s stalled recording(s) again", String(queued));
   });
 }
 
@@ -128,6 +138,16 @@ export const dispatcherCronPlugin = new Elysia()
       async run() {
         const [, err] = await tryCatch(reconcileLiveOnce());
         if (err) console.error("[CRON ERROR] Failed to reconcile live streams:", err);
+      },
+    }),
+  )
+  .use(
+    cron({
+      name: "live-recording-sweeper",
+      pattern: "50 * * * * *", // every minute
+      async run() {
+        const [, err] = await tryCatch(requeueRecordingsOnce());
+        if (err) console.error("[CRON ERROR] Failed to queue stalled live recordings:", err);
       },
     }),
   )

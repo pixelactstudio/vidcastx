@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { DEFAULT_INGEST_SERVER_ID } from "@vidcastx/queue/types";
+
 /**
  * The ingest servers (MediaMTX instances) of an install.
  *
@@ -20,9 +22,6 @@ import { z } from "zod";
  * them, and nothing in the product edits them. Which server a stream uses is
  * data (`live_stream.ingest_server_id`, see `placement.ts`).
  */
-
-/** The ID of the one server of an install that configures none. */
-export const DEFAULT_INGEST_SERVER_ID = "default";
 
 /** One MediaMTX, as the API, the encoders and the live worker reach it. */
 export interface IngestServer {

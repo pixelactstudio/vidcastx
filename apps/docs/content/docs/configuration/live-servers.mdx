@@ -19,6 +19,12 @@ Any number of live workers take sessions from the same queue, as transcoders do.
 
 `LIVE_MAX_STREAMS_PER_WORKER` (default 4) caps the sessions of each worker. Add workers when streams wait in `connected` for a free one.
 
+## Recordings
+
+Each MediaMTX records to a volume on its own machine, shared with the live worker next to it. A session's recording is saved (joined, uploaded to the bucket and turned into a video) by a worker on the machine that recorded it: each ingest server has its own recordings queue, and a worker takes only the recordings of the server named by its `LIVE_INGEST_SERVER_ID`. Set it on every live worker when `LIVE_INGEST_SERVERS` is set; `docker-compose.prod.yml` and `docker-compose.live-node.yml` pass the machine's `LIVE_INGEST_SERVER_ID` to both its MediaMTX and its worker.
+
+Each worker also reports how full its recordings volume is, and a new session is refused only on a server whose volume is nearly full (`LIVE_RECORDING_MIN_FREE_MB`). Size each machine's volume for the longest streams it takes.
+
 ## Configure the servers
 
 Set `LIVE_INGEST_SERVERS` in the main machine's `prod.env`, as a JSON array on one line:
@@ -58,7 +64,7 @@ Each extra machine runs one MediaMTX and one live worker from `docker-compose.li
 cp live-node.env.example live-node.env
 ```
 
-Set `LIVE_INGEST_SERVER_ID`, the machine's private address `LIVE_NODE_PRIVATE_IP`, the API's address on the private network `VIDCASTX_API_URL`, the main machine's Redis (`REDIS_HOST`, `REDIS_PASSWORD`), and the main machine's `TRANSCODER_SECRET` and `LIVE_READ_SECRET`.
+Set `LIVE_INGEST_SERVER_ID`, the machine's private address `LIVE_NODE_PRIVATE_IP`, the API's address on the private network `VIDCASTX_API_URL`, the main machine's Redis (`REDIS_HOST`, `REDIS_PASSWORD`), the main machine's `TRANSCODER_SECRET` and `LIVE_READ_SECRET`, and the bucket the recordings are uploaded to (`S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET_NAME`).
 
 </Step>
 <Step>
@@ -91,6 +97,7 @@ The machines need a private network between them (a VPC, WireGuard, Tailscale). 
 | Each live worker | each MediaMTX      | `8554/tcp`, private only                  | Reading streams over RTSP. Any worker may read any server.  |
 | The API          | each live worker   | `4200/tcp`, private only                  | Proxying playlists and segments to viewers.                 |
 | Each live worker | Redis and the API  | `6379/tcp`, `4001/tcp`                    | The queue, the stream registry and session reports.         |
+| Each live worker | the bucket         | `9000/tcp` (MinIO) or your S3 provider    | Uploading recordings.                                       |
 
 `docker-compose.prod.yml` keeps Redis off the host network. To let live workers on other machines in, publish it on the main machine's private address only, with a `docker-compose.override.yml` next to it:
 
@@ -110,5 +117,6 @@ Every machine uses the main machine's secrets; none of them leaves the private n
 - `LIVE_READ_SECRET`: the password live workers read streams with. Every MediaMTX checks it with the API, so one secret serves all servers.
 - `TRANSCODER_SECRET`: how live workers authenticate against the API's internal endpoints.
 - `REDIS_PASSWORD`: the live workers' access to Redis.
+- `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`: the live workers' access to the bucket, to upload recordings (the main machine's `MINIO_ROOT_USER` and `MINIO_ROOT_PASSWORD` with the bundled MinIO).
 
 Stream keys travel only as connection passwords and are checked by the API, so nothing about them is configured per server.

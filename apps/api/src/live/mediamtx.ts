@@ -4,8 +4,17 @@ import type { IngestServer } from "./ingest-servers";
 
 /**
  * MediaMTX's control API (v3), reached on the internal network only. The API
- * reads the state of paths from it rather than trusting hook calls, and kicks
- * publishers that should not be there (a disabled or deleted stream).
+ * reads the state of paths from it rather than trusting hook calls, kicks
+ * publishers that should not be there (a disabled or deleted stream), and
+ * turns recording on for the live paths whose session records.
+ *
+ * Recording is off for every path by default (`mediamtx.yml`). A session that
+ * records gets a path configuration of its own, `live/<id>` with
+ * `record: true`, which MediaMTX prefers to the `live/...` pattern and applies
+ * to a path already online without dropping its publisher or readers (only the
+ * name and the `record*` settings differ). Configurations added this way live
+ * in MediaMTX's memory: a restart forgets them, and the encoder's reconnect
+ * adds them again.
  */
 
 /** Who publishes to a path: MediaMTX's source type and connection ID. */
@@ -31,6 +40,12 @@ export interface MediaMtxClient {
   listPaths: () => Promise<IngestPath[]>;
   /** Disconnect a publisher. */
   kick: (source: IngestSource) => Promise<void>;
+  /** Record `name` (a live path): give it its own configuration with `record: true`. Idempotent. */
+  startRecording: (name: string) => Promise<void>;
+  /** Stop recording `name`: drop its configuration, so the pattern's (recording off) applies again. Idempotent. */
+  stopRecording: (name: string) => Promise<void>;
+  /** The live paths that have a recording configuration (`live/<id>`). */
+  listRecordingPaths: () => Promise<string[]>;
 }
 
 /** MediaMTX could not be reached or answered something unexpected. */
@@ -49,6 +64,16 @@ const PathSchema = z.object({
 });
 
 const PathListSchema = z.object({ pageCount: z.number().int(), items: z.array(PathSchema) });
+
+const ConfigPathListSchema = z.object({ pageCount: z.number().int(), items: z.array(z.object({ name: z.string() })) });
+
+/** What a recording path's configuration changes: everything else comes from `pathDefaults`. */
+const RECORDING_CONFIG = JSON.stringify({ record: true });
+
+/** A path configuration this API manages: a live path's own name, not a pattern (`~...`). */
+function isRecordingConfig(name: string): boolean {
+  return name.startsWith("live/");
+}
 
 function toIngestPath(raw: z.infer<typeof PathSchema>): IngestPath {
   const since = raw.onlineTime ?? raw.readyTime ?? null;
@@ -84,11 +109,22 @@ async function readJson<T>(response: Response, schema: z.ZodType<T>, what: strin
 
 /** The client for a MediaMTX control API at `baseUrl`. */
 export function createMediaMtxClient(baseUrl: string): MediaMtxClient {
-  async function call(method: "GET" | "POST", path: string): Promise<Response> {
+  async function call(method: "GET" | "POST" | "DELETE", path: string, body?: string): Promise<Response> {
     try {
-      return await fetch(`${baseUrl}${path}`, { method, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      return await fetch(`${baseUrl}${path}`, {
+        method,
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+        ...(body === undefined ? {} : { body, headers: { "content-type": "application/json" } }),
+      });
     } catch (error) {
       throw new MediaMtxError(`MediaMTX ${method} ${path} failed`, { cause: error });
+    }
+  }
+
+  /** Fail unless MediaMTX answered 2xx (or one of `alsoFine`). */
+  function expectOk(response: Response, what: string, alsoFine: number[] = []): void {
+    if (!response.ok && !alsoFine.includes(response.status)) {
+      throw new MediaMtxError(`MediaMTX answered ${String(response.status)} to ${what}`);
     }
   }
 
@@ -114,8 +150,29 @@ export function createMediaMtxClient(baseUrl: string): MediaMtxClient {
       if (endpoint === undefined) throw new MediaMtxError(`Cannot kick a ${source.type} publisher`);
       const response = await call("POST", `/v3/${endpoint}/kick/${encodeURIComponent(source.id)}`);
       // 404: it already left.
-      if (!response.ok && response.status !== 404) {
-        throw new MediaMtxError(`MediaMTX answered ${String(response.status)} to kick ${source.type}`);
+      expectOk(response, `kick ${source.type}`, [404]);
+    },
+
+    async startRecording(name) {
+      // `replace` creates the configuration or overwrites it with the same content: safe to repeat.
+      expectOk(await call("POST", `/v3/config/paths/replace/${name}`, RECORDING_CONFIG), "config/paths/replace");
+    },
+
+    async stopRecording(name) {
+      // 404: it has no recording configuration (any more).
+      expectOk(await call("DELETE", `/v3/config/paths/delete/${name}`), "config/paths/delete", [404]);
+    },
+
+    async listRecordingPaths() {
+      const names: string[] = [];
+      for (let page = 0; ; page++) {
+        const response = await call(
+          "GET",
+          `/v3/config/paths/list?itemsPerPage=${String(PAGE_SIZE)}&page=${String(page)}`,
+        );
+        const list = await readJson(response, ConfigPathListSchema, "config/paths/list");
+        names.push(...list.items.map((item) => item.name).filter((name) => isRecordingConfig(name)));
+        if (page + 1 >= list.pageCount) return names;
       }
     },
   };

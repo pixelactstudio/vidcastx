@@ -119,6 +119,7 @@ describe("POST /api/internal/live/sessions/:sessionId/errored", () => {
     expect((await eventsSentTo(endpoint)).map((event) => event.type)).toEqual([
       "live_stream.connected",
       "live_stream.active",
+      "video.created",
       "live_session.ended",
       "live_stream.idle",
     ]);

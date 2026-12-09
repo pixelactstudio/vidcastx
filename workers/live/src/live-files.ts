@@ -40,19 +40,21 @@ async function readIfPresent(file: string): Promise<Buffer | null> {
 }
 
 /**
- * Which session folder each stream this worker runs is served from. The
+ * Which session folder each stream this worker runs is served from. Folders
+ * belong to one connection of a session (`liveJobId`): a reconnect within the
+ * window publishes a new one, and the previous connection's withdraw leaves it. The
  * worker's internal HTTP server serves `GET /live/<stream id>/index.m3u8` and
  * the renditions and segments next to it from there.
  */
 export class LiveFiles {
   private readonly folders = new Map<string, { sessionId: string; directory: string }>();
 
-  /** Serve `streamId` from `directory` (the folder of `sessionId`), replacing an earlier session. */
+  /** Serve `streamId` from `directory` (the folder of session connection `sessionId`), replacing an earlier one. */
   publish(streamId: string, sessionId: string, directory: string): void {
     this.folders.set(streamId, { sessionId, directory });
   }
 
-  /** Stop serving `streamId`, unless a newer session has taken it over since. */
+  /** Stop serving `streamId`, unless a newer session or connection has taken it over since. */
   withdraw(streamId: string, sessionId: string): void {
     if (this.folders.get(streamId)?.sessionId === sessionId) this.folders.delete(streamId);
   }

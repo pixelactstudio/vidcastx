@@ -3,6 +3,7 @@ import { accessControl } from "@server/auth";
 import { emitLiveSessionEnded, emitLiveStreamDeleted, emitLiveStreamEvent } from "@server/live/events";
 import { moveLiveStream } from "@server/live/lifecycle";
 import { presentLiveStream } from "@server/live/presenter";
+import { discardRecordingVideos, queueRecordingBestEffort } from "@server/live/recording";
 import { liveSettings } from "@server/live/settings";
 import { signalLiveEndedBestEffort } from "@server/live/signals";
 import { isLive } from "@server/live/transitions";
@@ -113,15 +114,19 @@ const liveStreamItemController = new Elysia({
       await invalidatePlayable(result.deleted.playbackId);
       if (result.endedSession) {
         await signalLiveEndedBestEffort(result.endedSession.id);
+        // No video for a deleted stream's last session: the worker only deletes its recorded segments.
+        await queueRecordingBestEffort(result.endedSession, { withVideo: false });
         await emitLiveSessionEnded(result.endedSession, result.deleted);
       }
+      // Recordings not saved yet go with their sessions: no draft is left behind.
+      await discardRecordingVideos(result.unsavedRecordings);
       await emitLiveStreamDeleted(result.deleted);
       return { status: "deleted" as const, id: liveStream.id };
     },
     {
       detail: operation("Live Streams", "Delete a live stream", {
         description:
-          "Deletes the stream and its session history; recordings stay in the library as videos. A live session is ended first (`live_session.ended`, reason `deleted`). Sends `live_stream.deleted`. Needs an owner or admin role (API keys qualify).",
+          "Deletes the stream and its session history; saved recordings stay in the library as videos. A live session is ended first (`live_session.ended`, reason `deleted`) and its recording is discarded, as are recordings not saved yet (their draft videos are deleted, with `video.deleted`). Sends `live_stream.deleted`. Needs an owner or admin role (API keys qualify).",
       }),
       requireManager: true,
       response: { 200: DeleteLiveStreamResponse, 403: ErrorResponse, 404: ErrorResponse },
