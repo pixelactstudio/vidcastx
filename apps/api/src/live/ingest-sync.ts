@@ -47,52 +47,77 @@ interface SyncedStream {
   updatedAt: Date;
 }
 
-interface OpenSession {
-  id: string;
-  latency: LiveStreamLatency;
-}
-
 /** What syncing one stream did. */
 export type SyncOutcome = "connected" | "disconnected" | "idle" | "kicked" | "unchanged";
 
+interface OpenSession {
+  id: string;
+  connections: number;
+  recordingEnabled: boolean;
+  /** The latency the session opened with: its jobs run at it. */
+  latency: LiveStreamLatency;
+}
+
 async function openSession(liveStreamId: string): Promise<OpenSession | null> {
   const [session] = await db
-    .select({ id: liveSessions.id, latency: liveSessions.latency })
+    .select({
+      id: liveSessions.id,
+      connections: liveSessions.connections,
+      recordingEnabled: liveSessions.recordingEnabled,
+      latency: liveSessions.latency,
+    })
     .from(liveSessions)
     .where(and(eq(liveSessions.liveStreamId, liveStreamId), isNull(liveSessions.endedAt)));
   return session ?? null;
 }
 
-async function openSessionId(liveStreamId: string): Promise<string | null> {
-  return (await openSession(liveStreamId))?.id ?? null;
-}
-
-/** The session's job: the stream's mode, and the latency the session opened with. */
+/** Queue the job of the session's current connection, at the latency the session opened with. */
 async function queueSession(stream: SyncedStream, session: OpenSession): Promise<void> {
   await ensureLiveJob({
     streamId: stream.id,
     sessionId: session.id,
+    connection: session.connections,
     orgId: stream.orgId,
     mode: stream.mode,
     latency: session.latency,
   });
 }
 
-/** The encoder publishes: the stream goes `connected` (opening or resuming its session) and the session is queued. */
-async function goOnline(stream: SyncedStream): Promise<SyncOutcome> {
+/**
+ * MediaMTX records the path exactly while its session records: on for a
+ * session with `recordingEnabled`, off otherwise (a configuration left from an
+ * earlier session is dropped). A failure is logged: the cron's next pass, which
+ * runs this again for every live stream, retries.
+ */
+async function applyRecording(client: MediaMtxClient, liveStreamId: string, session: OpenSession): Promise<void> {
+  const name = livePath(liveStreamId);
+  const [, error] = await tryCatch(session.recordingEnabled ? client.startRecording(name) : client.stopRecording(name));
+  if (error) console.error("[live] Could not set recording for %s in MediaMTX", name, error);
+}
+
+/**
+ * The encoder publishes: the stream goes `connected` (opening or resuming its
+ * session), the session's connection is queued, and MediaMTX records the path
+ * when the session records.
+ */
+async function goOnline(client: MediaMtxClient, stream: SyncedStream): Promise<SyncOutcome> {
   if (stream.status === "connected" || stream.status === "active") {
-    // A repeated event: only make sure the worker has the session.
-    const open = await openSession(stream.id);
-    if (open !== null) await queueSession(stream, open);
+    // A repeated event: only make sure the worker has the session and MediaMTX records it as it should.
+    const session = await openSession(stream.id);
+    if (session !== null) {
+      await queueSession(stream, session);
+      await applyRecording(client, stream.id, session);
+    }
     return "unchanged";
   }
   const result = await moveLiveStream(stream.id, "connected");
   if (!result.ok) return "unchanged";
-  const open = result.openedSession ?? (await openSession(stream.id));
-  if (open === null) return "connected";
-  // A reconnect within the window resumes the session: it is not ended any more.
-  await clearLiveEnded(open.id);
-  await queueSession(stream, open);
+  const session = result.openedSession ?? result.resumedSession ?? (await openSession(stream.id));
+  if (session === null) return "connected";
+  // A reconnect within the window resumes the session (as its next connection): it is not ended any more.
+  await clearLiveEnded(session.id);
+  await queueSession(stream, session);
+  await applyRecording(client, stream.id, session);
   return "connected";
 }
 
@@ -114,7 +139,7 @@ async function goOffline(stream: SyncedStream, now: Date): Promise<SyncOutcome> 
   if (stream.status !== "connected" && stream.status !== "active") return "unchanged";
 
   const to = stream.reconnectWindowSeconds > 0 ? "disconnected" : "idle";
-  const sessionId = await openSessionId(stream.id);
+  const sessionId = (await openSession(stream.id))?.id ?? null;
   const result = await moveLiveStream(stream.id, to, { endReason: "disconnected" });
   if (!result.ok) return "unchanged";
   // Going idle closes the session, and `moveLiveStream` signals it; the window keeps it open, so signal here.
@@ -154,7 +179,7 @@ export async function syncLiveStream(
   // A deleted or disabled stream has no business publishing (its key check would refuse it now).
   if (path && online && (!stream || stream.status === "disabled")) return kick(client, path);
   if (!stream) return "unchanged";
-  return online ? goOnline(stream) : goOffline(stream, now);
+  return online ? goOnline(client, stream) : goOffline(stream, now);
 }
 
 function onlineLongEnough(path: IngestPath, now: Date): boolean {
@@ -169,7 +194,7 @@ async function reconcileOnlinePath(
   now: Date,
 ): Promise<SyncOutcome> {
   if (!stream || stream.status === "disabled") return kick(client, path);
-  if (stream.status === "connected" || stream.status === "active") return goOnline(stream);
+  if (stream.status === "connected" || stream.status === "active") return goOnline(client, stream);
   // Idle or disconnected while publishing: the `online` hook was lost, or the session was ended through the API.
   return onlineLongEnough(path, now) ? kick(client, path) : "unchanged";
 }
@@ -210,5 +235,46 @@ export async function reconcileLiveStreams(
   for (const stream of streams) {
     if (!online.has(stream.id)) count(await goOffline(stream, now));
   }
+  await dropStaleRecordings(client);
   return counts;
+}
+
+/** The streams among `liveStreamIds` whose open session records: their paths keep recording. */
+async function recordingStreamIds(liveStreamIds: string[]): Promise<Set<string>> {
+  if (liveStreamIds.length === 0) return new Set();
+  const rows = await db
+    .select({ id: liveSessions.liveStreamId })
+    .from(liveSessions)
+    .where(
+      and(
+        inArray(liveSessions.liveStreamId, liveStreamIds),
+        isNull(liveSessions.endedAt),
+        eq(liveSessions.recordingEnabled, true),
+      ),
+    );
+  return new Set(rows.map((row) => row.id));
+}
+
+/**
+ * Drop MediaMTX's recording configurations of streams whose session ended (or
+ * was deleted with its stream) or does not record. A failure is logged; the
+ * next pass tries again.
+ */
+async function dropStaleRecordings(client: MediaMtxClient): Promise<void> {
+  const [names, listError] = await tryCatch(client.listRecordingPaths());
+  if (listError) {
+    console.error("[live] Could not list MediaMTX's recording paths", listError);
+    return;
+  }
+  const byStream = new Map<string, string>();
+  for (const name of names) {
+    const liveStreamId = liveStreamIdFromPath(name);
+    if (liveStreamId !== null) byStream.set(liveStreamId, name);
+  }
+  const keep = await recordingStreamIds([...byStream.keys()]);
+  for (const [liveStreamId, name] of byStream) {
+    if (keep.has(liveStreamId)) continue;
+    const [, error] = await tryCatch(client.stopRecording(name));
+    if (error) console.error("[live] Could not stop recording %s in MediaMTX", name, error);
+  }
 }

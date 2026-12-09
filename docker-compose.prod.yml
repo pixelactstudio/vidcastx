@@ -309,10 +309,13 @@ services:
 
   # Ingest: encoders publish here; every publish and read is checked by the API, and MediaMTX tells
   # the API when a stream goes online or offline (mediamtx.yml). RTSP (8554, for the live worker)
-  # and the control API (9997, for the API) stay inside the compose network.
+  # and the control API (9997, for the API) stay inside the compose network. It records every stream
+  # to the live_recordings volume, which the live worker turns into videos.
   mediamtx:
     <<: *restart
     profiles: ["live"]
+    # The live worker's user (node, 1000): it deletes the recordings once they are uploaded.
+    user: "1000:1000"
     # The -ffmpeg variant is Alpine-based: its wget runs the online/offline hooks (the plain image has no tools).
     image: bluenviron/mediamtx:1.21.4-ffmpeg@sha256:1fa0abbefb6f181bf0da075c65a75505ee43bb9996e4a4b5fd30a4ab7dea01e6
     environment:
@@ -326,6 +329,7 @@ services:
     volumes:
       - ./mediamtx.yml:/mediamtx.yml:ro
       - ${LIVE_CERTS_DIRECTORY:-./mediamtx-certs}:/certs:ro
+      - live_recordings:/recordings
     ports:
       - "${LIVE_RTMP_PORT:-1935}:1935"
       - "${LIVE_RTMPS_PORT:-1936}:1936"
@@ -333,6 +337,9 @@ services:
     depends_on:
       api:
         condition: service_healthy
+      # Started first, the live worker creates live_recordings owned by its user (see its Dockerfile).
+      live-worker:
+        condition: service_started
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9997/v3/paths/list"]
       interval: 10s
@@ -369,14 +376,26 @@ services:
       # Registered in Redis as the owner of the streams it runs; the API proxies playback to it.
       LIVE_INTERNAL_URL: http://live-worker:4200
       SHUTDOWN_GRACE_SECONDS: ${LIVE_SHUTDOWN_GRACE_SECONDS:-10}
+      # Recordings: MediaMTX's segments on the shared volume, joined and uploaded to raw/ like an upload.
+      LIVE_RECORDINGS_DIR: /var/lib/vidcastx-recordings
+      # Ingest refuses new live sessions while the recordings volume has less free space than this.
+      LIVE_RECORDING_MIN_FREE_MB: ${LIVE_RECORDING_MIN_FREE_MB:-2048}
+      S3_ENDPOINT: http://minio:9000
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-vidcastx}
+      S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
+      S3_BUCKET_NAME: ${S3_BUCKET_NAME:-vidcastx}
+      S3_FORCE_PATH_STYLE: "true"
     depends_on:
       redis:
         condition: service_healthy
       api:
         condition: service_healthy
-    # The sliding HLS windows: a few MB per stream.
+    # The sliding HLS windows (a few MB per stream), and MediaMTX's recordings (the whole session,
+    # until it is uploaded: size this volume for your longest streams).
     volumes:
       - live_hls:/var/lib/vidcastx-live
+      - live_recordings:/var/lib/vidcastx-recordings
     healthcheck:
       test:
         [
@@ -396,3 +415,4 @@ volumes:
   minio_data:
   transcoder_tmp:
   live_hls:
+  live_recordings:

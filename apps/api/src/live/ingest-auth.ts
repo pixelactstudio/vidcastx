@@ -4,6 +4,7 @@ import { liveStreams } from "@vidcastx/database/schema/live-stream-schema";
 
 import { safeEqual } from "../modules/internal/credentials";
 import { liveStreamIdFromPath, liveStreamIdFromRenditionPath } from "./ingest";
+import { recordingStorageFull } from "./recording";
 import { liveSettings } from "./settings";
 import { parseStreamKey, verifyStreamSecret } from "./stream-key";
 import { isLive } from "./transitions";
@@ -31,6 +32,8 @@ const NOT_ALLOWED = { allowed: false, status: 401, error: "Not allowed" } as con
  * An encoder may publish to `live/<id>` when its password is that stream's
  * key, live is on, and the stream is neither disabled nor already live (a
  * stream inside its reconnect window, `disconnected`, takes its encoder back).
+ * A new session is refused while the recordings volume is nearly full (the
+ * live worker reports it); a reconnect continues its session and is let in.
  */
 async function authorizePublish(path: string, password: string): Promise<IngestAuthDecision> {
   const liveStreamId = liveStreamIdFromPath(path);
@@ -47,6 +50,9 @@ async function authorizePublish(path: string, password: string): Promise<IngestA
   if (stream.status === "disabled") return { allowed: false, status: 403, error: "The live stream is disabled" };
   if (isLive(stream.status) && stream.status !== "disconnected") {
     return { allowed: false, status: 403, error: "The live stream is already live" };
+  }
+  if (stream.status === "idle" && (await recordingStorageFull())) {
+    return { allowed: false, status: 403, error: "Recording storage is nearly full" };
   }
   return { allowed: true, liveStreamId };
 }

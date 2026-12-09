@@ -1,5 +1,5 @@
 {
-  "id": "fa68ab37-9f7f-4136-955d-ffe77a3aeb8e",
+  "id": "6461a33c-b16d-498e-99bb-b998d06c9a68",
   "prevId": "d198f0c5-2fe1-4a59-b897-fb03830418a0",
   "version": "7",
   "dialect": "postgresql",
@@ -2703,13 +2703,19 @@
           "primaryKey": false,
           "notNull": false
         },
-        "latency": {
-          "name": "latency",
-          "type": "live_stream_latency",
-          "typeSchema": "public",
+        "recording_enabled": {
+          "name": "recording_enabled",
+          "type": "boolean",
           "primaryKey": false,
           "notNull": true,
-          "default": "'standard'"
+          "default": true
+        },
+        "connections": {
+          "name": "connections",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
         },
         "recording_video_id": {
           "name": "recording_video_id",
@@ -2874,14 +2880,6 @@
         "mode": {
           "name": "mode",
           "type": "live_stream_mode",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'standard'"
-        },
-        "latency": {
-          "name": "latency",
-          "type": "live_stream_latency",
           "typeSchema": "public",
           "primaryKey": false,
           "notNull": true,
@@ -3116,11 +3114,6 @@
       "name": "live_session_end_reason",
       "schema": "public",
       "values": ["disconnected", "completed", "disabled", "deleted", "error"]
-    },
-    "public.live_stream_latency": {
-      "name": "live_stream_latency",
-      "schema": "public",
-      "values": ["standard", "low"]
     },
     "public.live_stream_mode": {
       "name": "live_stream_mode",
