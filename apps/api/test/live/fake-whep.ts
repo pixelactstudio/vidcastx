@@ -24,6 +24,9 @@ async function readBody(req: IncomingMessage): Promise<string> {
  * answer and a `Location` like MediaMTX's (or `offerStatus` when set), `DELETE /<path>/whep/<id>`
  * answers `deleteStatus`. Every request is recorded.
  */
+/** The path MediaMTX takes WHEP offers on, with the live stream ID (query allowed). */
+const OFFER_PATH = /^\/webrtc\/(ls_[0-9A-Za-z]{21})\/whep(?:\?|$)/;
+
 export class FakeWhepServer {
   readonly requests: WhepRequest[] = [];
   offerStatus = 201;
@@ -55,10 +58,16 @@ export class FakeWhepServer {
             res.writeHead(this.offerStatus, { "content-type": "application/json" }).end('{"error":"refused"}');
             return;
           }
+          // Like MediaMTX: the session lives under the offer's own path, `/webrtc/<id>/whep/<session>`.
+          const streamId = OFFER_PATH.exec(path)?.[1];
+          if (streamId === undefined) {
+            res.writeHead(404).end();
+            return;
+          }
           res
             .writeHead(201, {
               "content-type": "application/sdp",
-              location: `${path}/${FAKE_SESSION_ID}`,
+              location: `/webrtc/${streamId}/whep/${FAKE_SESSION_ID}`,
             })
             .end(FAKE_ANSWER);
         })
