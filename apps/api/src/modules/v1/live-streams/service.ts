@@ -1,5 +1,5 @@
 import type { ListCursor } from "@server/modules/v1/videos/list-cursor";
-import type { LiveStreamMode, LiveStreamStatus } from "@vidcastx/database/schema/live-stream-schema";
+import type { LiveStreamLatency, LiveStreamMode, LiveStreamStatus } from "@vidcastx/database/schema/live-stream-schema";
 import { closeOpenSession } from "@server/live/lifecycle";
 import { presentLiveSession, presentLiveStream, presentLiveStreamWithKey } from "@server/live/presenter";
 import { liveSettings } from "@server/live/settings";
@@ -21,6 +21,7 @@ export interface LiveStreamSettings {
   folderId: string | null;
   visibility: "private" | "public";
   mode: LiveStreamMode;
+  latency: LiveStreamLatency;
   reconnectWindowSeconds: number;
   recordingEnabled: boolean;
   externalId: string | null;
@@ -84,6 +85,7 @@ export const LiveStreamService = {
           folderId: data.folderId ?? null,
           visibility: data.visibility ?? "private",
           mode: data.mode ?? "standard",
+          latency: data.latency ?? "standard",
           reconnectWindowSeconds: data.reconnectWindowSeconds ?? 60,
           recordingEnabled: data.recordingEnabled ?? true,
           externalId: data.externalId ?? null,

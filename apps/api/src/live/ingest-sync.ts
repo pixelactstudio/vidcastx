@@ -1,4 +1,4 @@
-import type { LiveStreamStatus } from "@vidcastx/database/schema/live-stream-schema";
+import type { LiveStreamLatency, LiveStreamStatus } from "@vidcastx/database/schema/live-stream-schema";
 
 import { and, eq, inArray, isNull, or } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -47,36 +47,52 @@ interface SyncedStream {
   updatedAt: Date;
 }
 
+interface OpenSession {
+  id: string;
+  latency: LiveStreamLatency;
+}
+
 /** What syncing one stream did. */
 export type SyncOutcome = "connected" | "disconnected" | "idle" | "kicked" | "unchanged";
 
-async function openSessionId(liveStreamId: string): Promise<string | null> {
+async function openSession(liveStreamId: string): Promise<OpenSession | null> {
   const [session] = await db
-    .select({ id: liveSessions.id })
+    .select({ id: liveSessions.id, latency: liveSessions.latency })
     .from(liveSessions)
     .where(and(eq(liveSessions.liveStreamId, liveStreamId), isNull(liveSessions.endedAt)));
-  return session?.id ?? null;
+  return session ?? null;
 }
 
-async function queueSession(stream: SyncedStream, sessionId: string): Promise<void> {
-  await ensureLiveJob({ streamId: stream.id, sessionId, orgId: stream.orgId, mode: stream.mode });
+async function openSessionId(liveStreamId: string): Promise<string | null> {
+  return (await openSession(liveStreamId))?.id ?? null;
+}
+
+/** The session's job: the stream's mode, and the latency the session opened with. */
+async function queueSession(stream: SyncedStream, session: OpenSession): Promise<void> {
+  await ensureLiveJob({
+    streamId: stream.id,
+    sessionId: session.id,
+    orgId: stream.orgId,
+    mode: stream.mode,
+    latency: session.latency,
+  });
 }
 
 /** The encoder publishes: the stream goes `connected` (opening or resuming its session) and the session is queued. */
 async function goOnline(stream: SyncedStream): Promise<SyncOutcome> {
   if (stream.status === "connected" || stream.status === "active") {
     // A repeated event: only make sure the worker has the session.
-    const sessionId = await openSessionId(stream.id);
-    if (sessionId !== null) await queueSession(stream, sessionId);
+    const open = await openSession(stream.id);
+    if (open !== null) await queueSession(stream, open);
     return "unchanged";
   }
   const result = await moveLiveStream(stream.id, "connected");
   if (!result.ok) return "unchanged";
-  const sessionId = result.openedSession?.id ?? (await openSessionId(stream.id));
-  if (sessionId === null) return "connected";
+  const open = result.openedSession ?? (await openSession(stream.id));
+  if (open === null) return "connected";
   // A reconnect within the window resumes the session: it is not ended any more.
-  await clearLiveEnded(sessionId);
-  await queueSession(stream, sessionId);
+  await clearLiveEnded(open.id);
+  await queueSession(stream, open);
   return "connected";
 }
 

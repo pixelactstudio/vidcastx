@@ -16,6 +16,7 @@ export const LiveStreamResponse = t.Composite([
     "visibility",
     "status",
     "mode",
+    "latency",
     "playbackId",
     "playbackPolicy",
     "reconnectWindowSeconds",
@@ -64,6 +65,7 @@ export const LiveSessionResponse = t.Pick(_liveSessionSelect, [
   "startedAt",
   "endedAt",
   "endReason",
+  "latency",
   "recordingVideoId",
 ]);
 
@@ -73,6 +75,10 @@ const Visibility = t.Union([t.Literal("private"), t.Literal("public")], {
   description: "`public` plays with the playback ID alone; `private` needs a signed playback token.",
 });
 const Mode = t.Union([t.Literal("standard"), t.Literal("passthrough")]);
+const Latency = t.Union([t.Literal("standard"), t.Literal("low")], {
+  description:
+    "`standard` (default): 2 s segments, viewers about 6–10 s behind. `low`: Low-Latency HLS, about 2–4 s behind. Applies from the next session.",
+});
 const ReconnectWindowSeconds = t.Integer({
   minimum: 0,
   maximum: 1800,
@@ -93,6 +99,7 @@ export const CreateLiveStreamBody = t.Object({
   folderId: t.Optional(FolderId),
   visibility: t.Optional(Visibility),
   mode: t.Optional(Mode),
+  latency: t.Optional(Latency),
   reconnectWindowSeconds: t.Optional(ReconnectWindowSeconds),
   recordingEnabled: t.Optional(t.Boolean()),
   externalId: t.Optional(t.Nullable(ExternalId)),

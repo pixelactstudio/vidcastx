@@ -19,6 +19,7 @@ export function presentLiveStream(stream: LiveStream) {
     visibility: stream.visibility,
     status: stream.status,
     mode: stream.mode,
+    latency: stream.latency,
     playbackId: stream.playbackId,
     playbackPolicy: stream.playbackPolicy,
     // The same playback URL shape as videos; it plays while the stream is `active` (L4).
@@ -56,6 +57,7 @@ export function presentLiveSession(session: LiveSession) {
     startedAt: session.startedAt,
     endedAt: session.endedAt,
     endReason: session.endReason,
+    latency: session.latency,
     recordingVideoId: session.recordingVideoId,
   };
 }

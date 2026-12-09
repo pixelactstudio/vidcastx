@@ -56,7 +56,12 @@ async function applyMove(
   return db.transaction(async (tx) => {
     // Lock the row: concurrent ingest events and API calls apply one at a time, in order.
     const [current] = await tx
-      .select({ status: liveStreams.status, orgId: liveStreams.orgId, playbackId: liveStreams.playbackId })
+      .select({
+        status: liveStreams.status,
+        orgId: liveStreams.orgId,
+        playbackId: liveStreams.playbackId,
+        latency: liveStreams.latency,
+      })
       .from(liveStreams)
       .where(and(eq(liveStreams.id, liveStreamId), orgId === undefined ? undefined : eq(liveStreams.orgId, orgId)))
       .for("update");
@@ -71,7 +76,11 @@ async function applyMove(
     let openedSession: LiveSession | null = null;
     let endedSession: LiveSession | null = null;
     if (effect === "open") {
-      const [opened] = await tx.insert(liveSessions).values({ liveStreamId, orgId: current.orgId }).returning();
+      // The session keeps the latency it starts with: changing the stream's setting applies to the next one.
+      const [opened] = await tx
+        .insert(liveSessions)
+        .values({ liveStreamId, orgId: current.orgId, latency: current.latency })
+        .returning();
       openedSession = opened ?? null;
     } else if (effect === "close") {
       endedSession = await closeOpenSession(tx, liveStreamId, endReason);

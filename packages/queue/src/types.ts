@@ -54,6 +54,12 @@ export interface LiveJobData {
   sessionId: string;
   orgId: string;
   mode: "standard" | "passthrough";
+  /**
+   * The session's latency. `low`: the worker publishes its renditions back into MediaMTX, which
+   * packages Low-Latency HLS (a passthrough session needs nothing more: MediaMTX packages the
+   * encoder's own stream). Absent on jobs queued before it existed: `standard`.
+   */
+  latency?: "standard" | "low";
 }
 
 /**
