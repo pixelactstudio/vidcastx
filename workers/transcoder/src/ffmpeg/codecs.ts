@@ -186,7 +186,10 @@ function variantArgs(options: CodecLadderOptions, variant: StreamVariant, idx: n
 export function buildCodecLadderArgs(options: CodecLadderOptions): string[] {
   const { codec, inputPath, outputDir, variants, hasAudio } = options;
   const streamMap = variants
-    .map((variant, idx) => `v:${String(idx)}${hasAudio ? `,a:${String(idx)}` : ""},name:${codecVariantName(codec, variant)}`)
+    .map(
+      (variant, idx) =>
+        `v:${String(idx)}${hasAudio ? `,a:${String(idx)}` : ""},name:${codecVariantName(codec, variant)}`,
+    )
     .join(" ");
   return [
     "-i",

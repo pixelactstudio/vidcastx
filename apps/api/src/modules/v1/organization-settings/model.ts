@@ -124,7 +124,9 @@ export const OrganizationSettingsResponse = t.Composite([
       {
         captionLanguages: t.Array(t.String()),
         trashRetentionDays: t.Integer(),
-        sourceRetentionDays: t.Integer({ description: "`SOURCE_RETENTION_DAYS`; 0 when unset (sources kept for good)." }),
+        sourceRetentionDays: t.Integer({
+          description: "`SOURCE_RETENTION_DAYS`; 0 when unset (sources kept for good).",
+        }),
         playbackTokenTtlSeconds: t.Integer(),
         liveDvrMaxSeconds: t.Integer(),
       },

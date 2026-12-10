@@ -70,7 +70,9 @@ export async function processImageJob(job: Job<VideoImageJobData>): Promise<{ ou
     await fsp.rm(workspace, { recursive: true, force: true });
     await fsp.mkdir(workspace, { recursive: true });
     const input =
-      data.sourceKey === null ? await ladderInput(data, workspace, to) : await sourceInput(data.sourceKey, data, workspace);
+      data.sourceKey === null
+        ? await ladderInput(data, workspace, to)
+        : await sourceInput(data.sourceKey, data, workspace);
     // The ladder is already SDR and progressive; a source may need deinterlacing and tone mapping.
     const probe = input.fromSource ? await probeVideo(input.inputPath) : null;
     const picture = probe === null ? PLAIN_PICTURE : { interlaced: probe.interlaced, hdr: probe.hdr };

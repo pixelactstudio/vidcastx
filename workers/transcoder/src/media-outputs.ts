@@ -77,7 +77,9 @@ export async function renderSourceAudioTracks(
   const streams = context.probe.audioStreams;
   if (streams.length === 0) return [];
   // An audio-only source plays its first track alone: a player has no picture to pair alternates with.
-  const extra = context.probe.hasVideo ? streams.filter((stream) => stream.index > 0).map((stream) => stream.index) : [];
+  const extra = context.probe.hasVideo
+    ? streams.filter((stream) => stream.index > 0).map((stream) => stream.index)
+    : [];
   let packaged = extra.length > 0;
   if (packaged) {
     try {

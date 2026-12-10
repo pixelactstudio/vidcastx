@@ -10,8 +10,8 @@ import { startHealthServer } from "@vidcastx/worker-kit/health";
 
 import { env } from "./env";
 import { ffmpegRuns } from "./ffmpeg/capabilities";
-import { logger } from "./log";
 import { processImageJob } from "./image-job";
+import { logger } from "./log";
 import { processTranscodeJob } from "./process-job";
 import { readinessChecks } from "./readiness";
 import { sweepScratch } from "./scratch";

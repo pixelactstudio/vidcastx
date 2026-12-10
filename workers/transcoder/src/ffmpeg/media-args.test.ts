@@ -1,7 +1,12 @@
 import type { StreamVariant } from "@vidcastx/worker-kit/ffmpeg/variants";
 import { describe, expect, it } from "vitest";
 
-import { buildAudioLadderArgs, buildAudioTracksArgs, buildUploadedTrackArgs, sourceAudioPlaylistName } from "./audio-hls";
+import {
+  buildAudioLadderArgs,
+  buildAudioTracksArgs,
+  buildUploadedTrackArgs,
+  sourceAudioPlaylistName,
+} from "./audio-hls";
 import { buildClipArgs } from "./clip";
 import { buildCodecLadderArgs, codecVariantName, parseEncoderNames, pickEncoder } from "./codecs";
 import { buildImageArgs, sizeFilters } from "./image";
@@ -38,7 +43,13 @@ describe("audio HLS (TX-30, MKT-09)", () => {
   });
 
   it("writes one playlist per alternate source track", () => {
-    const args = buildAudioTracksArgs({ inputPath: "/in", outputDir: "/out", indexes: [1, 2], bitrateKbps: 128, segmentSeconds: 6 });
+    const args = buildAudioTracksArgs({
+      inputPath: "/in",
+      outputDir: "/out",
+      indexes: [1, 2],
+      bitrateKbps: 128,
+      segmentSeconds: 6,
+    });
     expect(args.filter((arg) => arg === "-map")).toHaveLength(2);
     expect(args).toContain("0:a:1");
     expect(args).toContain("0:a:2");
@@ -103,14 +114,28 @@ describe("waveform poster (TX-30)", () => {
 
 describe("clips (MKT-28)", () => {
   it("cuts the range exactly and keeps every audio track", () => {
-    const args = buildClipArgs({ inputPath: "/in", outputPath: "/out", start: 12.5, end: 20, hasVideo: true, hasAudio: true });
+    const args = buildClipArgs({
+      inputPath: "/in",
+      outputPath: "/out",
+      start: 12.5,
+      end: 20,
+      hasVideo: true,
+      hasAudio: true,
+    });
     expect(valueAfter(args, "-ss")).toBe("12.500");
     expect(valueAfter(args, "-t")).toBe("7.500");
     expect(args).toContain("0:a");
   });
 
   it("cuts an audio-only parent without a picture", () => {
-    const args = buildClipArgs({ inputPath: "/in", outputPath: "/out", start: 0, end: 5, hasVideo: false, hasAudio: true });
+    const args = buildClipArgs({
+      inputPath: "/in",
+      outputPath: "/out",
+      start: 0,
+      end: 5,
+      hasVideo: false,
+      hasAudio: true,
+    });
     expect(args).toContain("-vn");
     expect(args).not.toContain("0:v:0");
   });
@@ -178,7 +203,10 @@ describe("images (API-24)", () => {
 
   it("fits, fills or letterboxes a box given by both sides", () => {
     expect(sizeFilters(640, 360, "contain")).toEqual(["scale=640:360:force_original_aspect_ratio=decrease"]);
-    expect(sizeFilters(640, 360, "crop")).toEqual(["scale=640:360:force_original_aspect_ratio=increase", "crop=640:360"]);
+    expect(sizeFilters(640, 360, "crop")).toEqual([
+      "scale=640:360:force_original_aspect_ratio=increase",
+      "crop=640:360",
+    ]);
     expect(sizeFilters(640, 360, "pad")[1]).toContain("pad=640:360");
     expect(sizeFilters(640, undefined, "crop")).toEqual(["scale=640:-2"]);
     expect(sizeFilters(undefined, undefined, "contain")[0]).toContain("min(iw,1920)");

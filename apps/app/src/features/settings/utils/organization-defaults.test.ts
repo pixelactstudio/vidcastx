@@ -91,12 +91,20 @@ describe("trash and token section", () => {
   });
 
   it("refuses values out of range", () => {
-    expect(RetentionDefaultsSchema.safeParse({ trashRetentionDays: "0", sourceRetentionDays: "", playbackTokenTtlMinutes: "" }).success).toBe(
-      false,
-    );
-    expect(RetentionDefaultsSchema.safeParse({ trashRetentionDays: "2.5", sourceRetentionDays: "", playbackTokenTtlMinutes: "" }).success).toBe(
-      false,
-    );
+    expect(
+      RetentionDefaultsSchema.safeParse({
+        trashRetentionDays: "0",
+        sourceRetentionDays: "",
+        playbackTokenTtlMinutes: "",
+      }).success,
+    ).toBe(false);
+    expect(
+      RetentionDefaultsSchema.safeParse({
+        trashRetentionDays: "2.5",
+        sourceRetentionDays: "",
+        playbackTokenTtlMinutes: "",
+      }).success,
+    ).toBe(false);
   });
 });
 

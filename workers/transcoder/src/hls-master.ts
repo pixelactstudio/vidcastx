@@ -69,7 +69,8 @@ function levelFor(codec: ExtraCodec, height: number): string {
 
 /** RFC 6381 codec string of an extra codec's video: Main / Main 10 HEVC, Main profile AV1. */
 export function videoCodecString(codec: ExtraCodec, height: number, tenBit: boolean): string {
-  if (codec === "hevc") return tenBit ? `hvc1.2.4.L${levelFor(codec, height)}.90` : `hvc1.1.6.L${levelFor(codec, height)}.90`;
+  if (codec === "hevc")
+    return tenBit ? `hvc1.2.4.L${levelFor(codec, height)}.90` : `hvc1.1.6.L${levelFor(codec, height)}.90`;
   return `av01.0.${levelFor(codec, height)}M.${tenBit ? "10" : "08"}`;
 }
 

@@ -115,10 +115,7 @@ export async function notifyApiStoryboard(videoId: string, storyboardKey: string
 }
 
 /** Record the downloads a `static_renditions` job made for a ready video. */
-export async function notifyApiStaticRenditions(
-  videoId: string,
-  renditions: ReportedStaticRendition[],
-): Promise<void> {
+export async function notifyApiStaticRenditions(videoId: string, renditions: ReportedStaticRendition[]): Promise<void> {
   try {
     await retried(
       () =>

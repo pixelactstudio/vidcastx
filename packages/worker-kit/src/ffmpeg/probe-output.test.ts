@@ -139,7 +139,13 @@ describe("parseProbeOutput", () => {
     const result = parseProbeOutput(
       {
         streams: [
-          { codec_type: "audio", channels: 2, duration: "61.5", tags: { language: "eng" }, disposition: { default: 1 } },
+          {
+            codec_type: "audio",
+            channels: 2,
+            duration: "61.5",
+            tags: { language: "eng" },
+            disposition: { default: 1 },
+          },
           { codec_type: "audio", channels: 2, tags: { language: "spa", title: "Español" }, disposition: { dub: 1 } },
           { codec_type: "audio", channels: 1, tags: { language: "und" }, disposition: { visual_impaired: 1 } },
           // Cover art is an attached picture, not a video.

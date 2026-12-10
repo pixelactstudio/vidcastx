@@ -155,7 +155,10 @@ class FakeApi {
     if (request.method === "PUT" && storyboardOf !== undefined) return this.recordStoryboard(storyboardOf, request);
     const downloadsOf = /^\/api\/internal\/videos\/([^/]+)\/static-renditions$/.exec(pathname)?.[1];
     if (request.method === "PUT" && downloadsOf !== undefined) {
-      this.staticRenditions.push({ videoId: downloadsOf, body: StaticRenditionsBodySchema.parse(await request.json()) });
+      this.staticRenditions.push({
+        videoId: downloadsOf,
+        body: StaticRenditionsBodySchema.parse(await request.json()),
+      });
       return Response.json({ ok: true });
     }
     const track = /^\/api\/internal\/videos\/([^/]+)\/audio-tracks\/([^/]+)$/.exec(pathname);
@@ -1305,9 +1308,7 @@ describe("a video with its own outputs", () => {
     expect(files).toContain("hevc_240p_init.mp4");
     expect(files).toContain("hevc_240p_segment000.m4s");
     expect(files).not.toContain("hevc_master.m3u8");
-    expect((await storedBytes(processedKey(upload, "hevc_240p_segment000.m4s"))).contentType).toBe(
-      "video/iso.segment",
-    );
+    expect((await storedBytes(processedKey(upload, "hevc_240p_segment000.m4s"))).contentType).toBe("video/iso.segment");
   });
 });
 
