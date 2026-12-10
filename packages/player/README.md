@@ -57,6 +57,8 @@ The CDN file registers the element and exposes the module as the global `Vidcast
 | `playback-rate`     | The speed to start at, `0.25` to `4`.                                                               |
 | `disable-tracking`  | Count no view.                                                                                      |
 | `disable-viewer-id` | Count the view without storing a viewer ID in local storage.                                        |
+| `end-screen`        | Show Replay when the video ends.                                                                    |
+| `next-playback-id`  | Add "Up next" to the end screen for this video; `next-title` labels it, `next-token` signs it.      |
 
 Each attribute has a matching property (`playbackId`, `apiUrl`, `token`, `startTime`, `endTime`, `autoplay`, `muted`, `loop`, `poster`, `defaultCaptions`, `accentColor`); the others are read from the attribute. Changing `playback-id`, `api-url` or `token` loads the video again.
 
@@ -88,6 +90,7 @@ Each attribute has a matching property (`playbackId`, `apiUrl`, `token`, `startT
 | `ratechange`, `volumechange` | Speed, volume or mute changed.                                                                                                                                                                |
 | `qualitychange`              | The picture switched rendition: `event.width`, `event.height`.                                                                                                                                |
 | `milestone`                  | Playback passed 25, 50, 75 or 100 percent of a video, once each per load: `event.percent`, `event.currentTime`.                                                                               |
+| `next`                       | The viewer picked "Up next": `event.playbackId`. Cancelable: `preventDefault()` to navigate yourself instead of loading it in place.                                                         |
 | `chapterchange`              | Playback entered another chapter. `event.chapter` is the chapter, or `null` before the first one.                                                                                             |
 | `livestatechange`            | A live stream changed state: `event.state`.                                                                                                                                                   |
 | `error`                      | Nothing can be played. `event.code` (`not-found`, `needs-token`, `bad-token`, `not-ready`, `unavailable`, `invalid-attributes`, `playback`) and `event.message`, which the player also shows. |

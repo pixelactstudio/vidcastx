@@ -9,6 +9,7 @@ import type { VideoPlayerElement } from "@videojs/html/video";
 
 import type { LiveRecording, LiveView } from "../core/live";
 import type { PlaybackFailure, PlaybackMetadata } from "../core/metadata";
+import type { EndScreen } from "../core/end-screen";
 import type { CaptionsPreference } from "../core/options";
 import type { PlaybackEndpoints } from "../core/playback-api";
 import type { ResumeState } from "../core/resume";
@@ -18,6 +19,7 @@ import type { VidcastxChaptersElement } from "./chapters-menu";
 import type { VidcastxDvrBarElement } from "./dvr-bar";
 import type { PlayerChapter, PlayerErrorCode, PlayerLiveState } from "./events";
 import type { PlayerStore, TextTrackHandle } from "./player-store";
+import { endScreen } from "../core/end-screen";
 import { dvrBar, dvrSeekPosition, HlsResume, seekWindow, webrtcDvrBar, webrtcSeekBehind } from "../core/dvr";
 import { fatalErrorAction, hlsErrorStatus, hlsErrorType, RecoveryBudget } from "../core/hls-errors";
 import {
@@ -60,6 +62,7 @@ import {
   VidcastxChapterChangeEvent,
   VidcastxErrorEvent,
   VidcastxLiveStateEvent,
+  VidcastxNextEvent,
   VidcastxProgressEvent,
   VidcastxQualityChangeEvent,
   VidcastxTimeUpdateEvent,
@@ -165,11 +168,14 @@ function isAbort(error: unknown): boolean {
  * `preload` (`none`, `metadata`, `auto`), `max-resolution` (such as `720`),
  * `playback-rate` (the speed to start at), `disable-tracking` (counts no view)
  * and `disable-viewer-id` (counts the view without storing a viewer ID).
+ * `end-screen` shows Replay when the video ends; `next-playback-id` (with
+ * `next-title` and, for a signed video, `next-token`) adds "Up next", which
+ * fires a cancelable `next` event and then loads and plays that video.
  *
  * Events: `play`, `pause`, `ended`, `timeupdate`, `seeking`, `seeked`,
  * `ratechange`, `volumechange`, `waiting` (buffering), `playing`,
  * `qualitychange`, `milestone` (25, 50, 75 and 100 percent), `chapterchange`,
- * `error`, `livestatechange`.
+ * `error`, `livestatechange`, `next`.
  */
 export class VidcastxPlayerElement extends HTMLElement {
   static readonly tagName = "vidcastx-player";
@@ -185,6 +191,10 @@ export class VidcastxPlayerElement extends HTMLElement {
   #menu: VidcastxChaptersElement | null = null;
   #message: HTMLElement | null = null;
   #liveScreen: HTMLElement | null = null;
+  /** Replay and "Up next" after a video ends (`end-screen`, `next-playback-id`). */
+  #endScreen: HTMLElement | null = null;
+  /** Start playing as soon as the next video loads (the viewer picked it on the end screen). */
+  #playWhenLoaded = false;
   /** The DVR seek bar (live streams only). */
   #dvr: VidcastxDvrBarElement | null = null;
   /** Removes every listener and store subscription of the current build. */
@@ -486,13 +496,17 @@ export class VidcastxPlayerElement extends HTMLElement {
     liveScreen.className = "vidcastx-live-screen";
     liveScreen.setAttribute("role", "status");
     liveScreen.hidden = true;
-    this.replaceChildren(player, message, liveScreen);
+    const endScreenElement = document.createElement("div");
+    endScreenElement.className = "vidcastx-end-screen";
+    endScreenElement.hidden = true;
+    this.replaceChildren(player, message, liveScreen, endScreenElement);
 
     this.#player = player;
     this.#media = media;
     this.#menu = menu;
     this.#message = message;
     this.#liveScreen = liveScreen;
+    this.#endScreen = endScreenElement;
     this.#dvr = dvr;
     for (const flag of MEDIA_FLAGS) this.#syncMediaFlag(flag);
     this.#syncAccentColor();
@@ -514,12 +528,17 @@ export class VidcastxPlayerElement extends HTMLElement {
     });
     on(media, "ended", () => {
       this.dispatchEvent(new Event("ended"));
+      this.#showEndScreen();
+    });
+    on(media, "seeking", () => {
+      this.#hideEndScreen();
     });
     on(media, "timeupdate", () => {
       this.#onTimeUpdate();
       this.#syncDvr();
     });
     on(media, "loadedmetadata", () => {
+      this.#playNextIfPicked(media);
       this.#applyStartTime();
       this.#applyPlaybackRate();
       this.#applyCaptions();
@@ -621,6 +640,7 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#menu = null;
     this.#message = null;
     this.#liveScreen = null;
+    this.#endScreen = null;
     this.#dvr = null;
   }
 
@@ -1183,11 +1203,83 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#menu?.setChapters([]);
     if (this.#media?.source) this.#media.source = null;
     this.#hideMessage();
+    this.#hideEndScreen();
+  }
+
+  // ─── End screen ─────────────────────────────────────────────────────
+
+  #showEndScreen(): void {
+    const screen = endScreen({
+      live: this.#isLive(),
+      loop: this.loop,
+      enabled: this.hasAttribute("end-screen"),
+      nextPlaybackId: this.getAttribute("next-playback-id"),
+      nextTitle: this.getAttribute("next-title"),
+    });
+    const container = this.#endScreen;
+    if (!screen || !container) return;
+    container.replaceChildren(...this.#endScreenButtons(screen));
+    container.hidden = false;
+  }
+
+  #endScreenButtons(screen: EndScreen): HTMLButtonElement[] {
+    const replay = document.createElement("button");
+    replay.type = "button";
+    replay.className = "vidcastx-end-replay";
+    replay.textContent = "Replay";
+    replay.addEventListener("click", () => {
+      this.seekTo(0);
+    });
+    const next = screen.next;
+    if (!next) return [replay];
+
+    const up = document.createElement("button");
+    up.type = "button";
+    up.className = "vidcastx-end-next";
+    const label = document.createElement("span");
+    label.textContent = "Up next";
+    const title = document.createElement("strong");
+    title.textContent = next.title;
+    up.append(label, title);
+    up.addEventListener("click", () => {
+      this.#playNext(next.playbackId);
+    });
+    return [replay, up];
+  }
+
+  /** Loads the next video and plays it, unless a `next` listener handles it (`preventDefault()`). */
+  #playNext(playbackId: string): void {
+    if (!this.dispatchEvent(new VidcastxNextEvent(playbackId))) return;
+    this.#hideEndScreen();
+    this.#playWhenLoaded = true;
+    const nextToken = this.getAttribute("next-token");
+    this.removeAttribute("next-playback-id");
+    this.removeAttribute("next-title");
+    this.removeAttribute("next-token");
+    if (nextToken) this.setAttribute("token", nextToken);
+    else this.removeAttribute("token");
+    this.removeAttribute("start-time");
+    this.setAttribute("playback-id", playbackId);
+  }
+
+  #playNextIfPicked(media: HlsJsVideoElement): void {
+    if (!this.#playWhenLoaded) return;
+    this.#playWhenLoaded = false;
+    media.play().catch((error: unknown) => {
+      console.warn("[vidcastx-player] could not start the next video", error);
+    });
+  }
+
+  #hideEndScreen(): void {
+    if (!this.#endScreen || this.#endScreen.hidden) return;
+    this.#endScreen.hidden = true;
+    this.#endScreen.replaceChildren();
   }
 
   // ─── Media events ───────────────────────────────────────────────────
 
   #onPlay(): void {
+    this.#hideEndScreen();
     this.#viewerWasPlaying = true;
     void this.#reportView?.();
     this.dispatchEvent(new Event("play"));

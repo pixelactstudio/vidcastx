@@ -7,6 +7,7 @@ import {
   VidcastxChapterChangeEvent,
   VidcastxErrorEvent,
   VidcastxLiveStateEvent,
+  VidcastxNextEvent,
   VidcastxProgressEvent,
   VidcastxQualityChangeEvent,
   VidcastxTimeUpdateEvent,
@@ -43,6 +44,13 @@ export interface VidcastxPlayerOptions {
   disableTracking?: boolean;
   /** Counts the view without storing a viewer ID in the browser. */
   disableViewerId?: boolean;
+  /** Shows Replay when the video ends. */
+  endScreen?: boolean;
+  /** The video "Up next" on the end screen offers. */
+  nextPlaybackId?: string | null;
+  nextTitle?: string | null;
+  /** The playback token of the next video, when it is signed. */
+  nextToken?: string | null;
 }
 
 export interface VidcastxPlayerProps extends VidcastxPlayerOptions {
@@ -74,6 +82,11 @@ export interface VidcastxPlayerProps extends VidcastxPlayerOptions {
   onMilestone?: (percent: number, currentTime: number) => void;
   /** The picture switched to another rendition. */
   onQualityChange?: (size: { width: number; height: number }) => void;
+  /**
+   * The viewer picked "Up next". Call `preventDefault()` to handle it yourself (navigate); otherwise the
+   * player loads and plays that video.
+   */
+  onNext?: (next: { playbackId: string; preventDefault: () => void }) => void;
   ref?: Ref<VidcastxPlayerHandle>;
 }
 
@@ -88,6 +101,7 @@ type Handlers = Pick<
   | "onLiveStateChange"
   | "onMilestone"
   | "onQualityChange"
+  | "onNext"
 >;
 
 /** The element once its class is registered (before that it is a plain, method-less element). */
@@ -163,6 +177,20 @@ function listen(element: VidcastxPlayerElement, handlers: { current: Handlers })
     },
     { signal },
   );
+  element.addEventListener(
+    "next",
+    (event) => {
+      if (event instanceof VidcastxNextEvent) {
+        handlers.current.onNext?.({
+          playbackId: event.playbackId,
+          preventDefault: () => {
+            event.preventDefault();
+          },
+        });
+      }
+    },
+    { signal },
+  );
   return () => {
     controller.abort();
   };
@@ -184,6 +212,10 @@ function optionAttributes(options: VidcastxPlayerOptions): Record<string, string
     "playback-rate": text(options.playbackRate),
     "disable-tracking": options.disableTracking === true ? true : undefined,
     "disable-viewer-id": options.disableViewerId === true ? true : undefined,
+    "end-screen": options.endScreen === true ? true : undefined,
+    "next-playback-id": text(options.nextPlaybackId),
+    "next-title": text(options.nextTitle),
+    "next-token": text(options.nextToken),
   };
 }
 
@@ -213,6 +245,10 @@ export function VidcastxPlayer({
   playbackRate,
   disableTracking,
   disableViewerId,
+  endScreen,
+  nextPlaybackId,
+  nextTitle,
+  nextToken,
   ...handlers
 }: VidcastxPlayerProps) {
   const elementRef = useRef<VidcastxPlayerElement>(null);
@@ -271,6 +307,10 @@ export function VidcastxPlayer({
       playbackRate,
       disableTracking,
       disableViewerId,
+      endScreen,
+      nextPlaybackId,
+      nextTitle,
+      nextToken,
     }),
   });
 }

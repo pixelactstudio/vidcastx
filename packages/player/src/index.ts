@@ -25,6 +25,7 @@ export {
   VidcastxChapterChangeEvent,
   VidcastxErrorEvent,
   VidcastxLiveStateEvent,
+  VidcastxNextEvent,
   VidcastxProgressEvent,
   VidcastxQualityChangeEvent,
   VidcastxTimeUpdateEvent,

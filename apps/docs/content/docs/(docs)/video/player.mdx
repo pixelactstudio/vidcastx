@@ -134,6 +134,8 @@ For a `signed` video, set the `token` attribute. When the token expires, the pla
 | `playback-rate`     | The speed to start at, from `0.25` to `4`.                                                                                                    |
 | `disable-tracking`  | Count no view.                                                                                                                                |
 | `disable-viewer-id` | Count the view without storing a viewer ID in the browser (see [Privacy](#privacy)).                                                          |
+| `end-screen`        | Show **Replay** over the picture when the video ends.                                                                                         |
+| `next-playback-id`  | Add **Up next** to the end screen for that video. `next-title` labels it; `next-token` is its playback token when it is signed.              |
 
 Every attribute has a property: `playbackId`, `apiUrl`, `token`, `startTime`, `endTime`, `autoplay`, `muted`, `loop`, `poster`, `defaultCaptions` and `accentColor`; the others are read from the attribute.
 
@@ -162,6 +164,7 @@ Every attribute has a property: `playbackId`, `apiUrl`, `token`, `startTime`, `e
 | `ratechange`, `volumechange` | Speed, volume or mute changed.                                                                                  |
 | `qualitychange`              | The picture switched rendition. `event.width` and `event.height` are its size in pixels.                        |
 | `milestone`                  | Playback passed 25, 50, 75 or 100 percent of a video, once each per load. `event.percent`, `event.currentTime`. |
+| `next`                       | The viewer picked **Up next**. `event.playbackId`; call `preventDefault()` to navigate yourself instead.        |
 | `chapterchange`              | Playback enters another chapter. `event.chapter` is the chapter, or `null` before the first one.                |
 | `error`                      | Nothing can play. `event.code` says why and `event.message` is the text the player shows.                       |
 | `livestatechange`            | A live stream changed state. `event.state` is the new one.                                                      |
@@ -202,7 +205,7 @@ export function Lesson({ token }: { token?: string }) {
 }
 ```
 
-The props are the attributes in camel case, plus `className` and `style`, and the events as callbacks: `onPlay`, `onPause`, `onEnded`, `onTimeUpdate(currentTime, duration)`, `onChapterChange`, `onError`, `onLiveStateChange`, `onMilestone(percent, currentTime)` and `onQualityChange({ width, height })`. The ref handle has `element`, `seekTo`, `play` and `pause`. The component renders on the server and loads the player in the browser.
+The props are the attributes in camel case, plus `className` and `style`, and the events as callbacks: `onPlay`, `onPause`, `onEnded`, `onTimeUpdate(currentTime, duration)`, `onChapterChange`, `onError`, `onLiveStateChange`, `onMilestone(percent, currentTime)`, `onQualityChange({ width, height })` and `onNext({ playbackId, preventDefault })`. The ref handle has `element`, `seekTo`, `play` and `pause`. The component renders on the server and loads the player in the browser.
 
 ### Theme it
 

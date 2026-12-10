@@ -95,3 +95,16 @@ export class VidcastxQualityChangeEvent extends Event {
     this.height = height;
   }
 }
+
+/**
+ * `next`: the viewer picked "Up next" on the end screen. Cancelable: call `preventDefault()` to
+ * handle it yourself (navigate to another page); otherwise the player loads that playback ID and plays.
+ */
+export class VidcastxNextEvent extends Event {
+  readonly playbackId: string;
+
+  constructor(playbackId: string) {
+    super("next", { cancelable: true });
+    this.playbackId = playbackId;
+  }
+}
