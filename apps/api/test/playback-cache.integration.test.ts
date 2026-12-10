@@ -238,6 +238,13 @@ function playable(title: string): VideoPlayable {
     createdAt: new Date("2026-12-01T00:00:00.000Z"),
     captions: [],
     chapters: [],
+    videoId: "vid_race",
+    hasVideo: true,
+    encrypted: false,
+    audioTracks: [],
+    downloads: [],
+    sourceKey: "raw/org_race/vid_race.mp4",
+    storageId: "vid_race",
   };
 }
 
@@ -276,6 +283,30 @@ describe("cachedPlayable", () => {
           forced: false,
         },
       ],
+      encrypted: true,
+      audioTracks: [
+        {
+          id: "atr_main",
+          name: "English",
+          language: "en",
+          role: "main",
+          source: "source",
+          playlistKey: null,
+          isDefault: true,
+        },
+        {
+          id: "atr_ad",
+          name: "Audio description",
+          language: "en",
+          role: "description",
+          source: "source",
+          playlistKey: "processed/org/vid/audio1_playlist.m3u8",
+          isDefault: false,
+        },
+      ],
+      downloads: [{ name: "highest.mp4", storageKey: "downloads/org/vid/highest.mp4" }],
+      sourceKey: null,
+      storageId: "vid_other",
     };
     await cachedPlayable(playbackId, () => Promise.resolve(original));
 

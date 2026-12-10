@@ -15,6 +15,7 @@ import { discardRecordingVideos, queueRecordingBestEffort } from "@server/live/r
 import { liveSettings } from "@server/live/settings";
 import { signalLiveEndedBestEffort } from "@server/live/signals";
 import { isLive } from "@server/live/transitions";
+import { resolveOrgLimits } from "@server/modules/v1/organization-limits/service";
 import { resolveOrgDefaults } from "@server/modules/v1/organization-settings/service";
 import { invalidatePlayable } from "@server/modules/v1/playback/cache";
 import { playbackTokenTtl } from "@server/modules/v1/playback/settings";
@@ -139,7 +140,7 @@ const liveStreamItemController = new Elysia({
     {
       detail: operation("Live Streams", "Update a live stream", {
         description:
-          "Change the name, folder, visibility, mode, latency, reconnect window, DVR window, recording, live captions, WebRTC playback, `externalId` or `passthrough`. Mode, latency, DVR, recording and live caption changes apply from the next session; WebRTC playback from the next viewer. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`, when turning live captions on without a speech-to-text provider, or when the stream would have both live captions and `latency: low`. Sends `live_stream.updated`.",
+          "Change the name, folder, visibility, mode, latency, reconnect window, DVR window, recording, live captions, WebRTC playback, `externalId` or `passthrough`. Mode, latency, DVR, recording and live caption changes apply from the next session; WebRTC playback from the next viewer. 400 when `dvrWindowSeconds` is over the organization's DVR limit (`LIVE_DVR_MAX_SECONDS` unless an instance administrator set its own), when turning live captions on without a speech-to-text provider, or when the stream would have both live captions and `latency: low`. Sends `live_stream.updated`.",
       }),
       body: UpdateLiveStreamBody,
       response: { 200: LiveStreamResponse, 400: ErrorResponse, 404: ErrorResponse },
@@ -379,12 +380,18 @@ export const liveStreamController = new Elysia({
 
   .get(
     "/limits",
-    function getLiveStreamLimits() {
-      return { dvrMaxSeconds: liveSettings.dvrMaxSeconds };
+    async function getLiveStreamLimits({ principal }) {
+      const limits = await resolveOrgLimits(principal.orgId);
+      return {
+        dvrMaxSeconds: limits.liveDvrMaxSeconds,
+        maxLiveStreams: limits.maxLiveStreams,
+        maxSimulcastTargets: limits.maxSimulcastTargets,
+      };
     },
     {
       detail: operation("Live Streams", "Get the live stream limits", {
-        description: "This server's limits on live stream settings: the longest DVR window a stream may set.",
+        description:
+          "The limits on this organization's live streams: the longest DVR window a stream may set, how many streams the organization may have and how many simulcast targets each may have. The server's values, unless an instance administrator set the organization its own.",
       }),
       response: { 200: LiveStreamLimitsResponse },
     },
@@ -402,7 +409,7 @@ export const liveStreamController = new Elysia({
     {
       detail: operation("Live Streams", "Create a live stream", {
         description:
-          "Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`, when `liveCaptions` is on and no speech-to-text provider is configured, or with both `liveCaptions` and `latency: low`; 409 when the organization already has `LIVE_MAX_STREAMS_PER_ORG` streams (or the same `Idempotency-Key` is still running). Send an `Idempotency-Key` header to make retries safe: the same key and body within 24 hours returns the first response.",
+          "Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 400 when `dvrWindowSeconds` is over the organization's DVR limit (`LIVE_DVR_MAX_SECONDS` unless an instance administrator set its own), when `liveCaptions` is on and no speech-to-text provider is configured, or with both `liveCaptions` and `latency: low`; 409 when the organization already has its maximum of streams (`LIVE_MAX_STREAMS_PER_ORG` unless an instance administrator set its own), or the same `Idempotency-Key` is still running. Send an `Idempotency-Key` header to make retries safe: the same key and body within 24 hours returns the first response.",
       }),
       idempotent: true,
       body: CreateLiveStreamBody,

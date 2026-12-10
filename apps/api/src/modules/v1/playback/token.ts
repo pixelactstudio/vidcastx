@@ -5,6 +5,9 @@ import { decodeProtectedHeader, errors, jwtVerify, SignJWT } from "jose";
 
 import { shareLinkAllows } from "./revocation";
 
+/** What a `viewer` claim may hold; anything else names no viewer. */
+const VIEWER_ID = /^[A-Za-z0-9_.:@-]{1,128}$/;
+
 /** `aud` claim of every playback token; keeps them useless as any other JWT. */
 const PLAYBACK_AUDIENCE = "playback";
 /** Tokens the API mints: HMAC with the server's secret. */
@@ -28,16 +31,17 @@ export interface PlaybackTarget {
 /**
  * Mint a playback token for a `signed` playback ID: a JWT with `sub = playbackId`,
  * `aud = "playback"` and `exp = now + ttlSeconds`. `jti` ties it to a share link, which can be revoked.
+ * `viewer` names who watches (MKT-27): the player then records their progress under it.
  */
 export async function signPlaybackToken(
   playbackId: string,
   ttlSeconds: number,
   now: Date = new Date(),
-  options: { jti?: string } = {},
+  options: { jti?: string; viewer?: string } = {},
 ): Promise<{ token: string; expiresAt: Date }> {
   const issuedAt = Math.floor(now.getTime() / 1000);
   const expiresAtSeconds = issuedAt + ttlSeconds;
-  const jwt = new SignJWT({})
+  const jwt = new SignJWT(options.viewer === undefined ? {} : { viewer: options.viewer })
     .setProtectedHeader({ alg: SERVER_ALGORITHM })
     .setSubject(playbackId)
     .setAudience(PLAYBACK_AUDIENCE)
@@ -150,4 +154,16 @@ export async function playbackTokenExpiry(token: string, target: PlaybackTarget)
 /** True only for a valid token for exactly this playback ID (see `verifyPlaybackGrant`). */
 export async function verifyPlaybackToken(token: string, target: PlaybackTarget): Promise<boolean> {
   return (await playbackTokenExpiry(token, target)) !== null;
+}
+
+/**
+ * The viewer a valid token for exactly `target`'s playback ID names in its `viewer` claim, or `null`
+ * (no claim, or a token that does not play). Tokens an organization signs with its own signing key
+ * can carry one too.
+ */
+export async function playbackTokenViewer(token: string, target: PlaybackTarget): Promise<string | null> {
+  const verified = await verifiedClaims(token, target);
+  if (!verified || !(await shareLinkAllows(verified.payload.jti, target.playbackId))) return null;
+  const viewer = verified.payload.viewer;
+  return typeof viewer === "string" && VIEWER_ID.test(viewer) ? viewer : null;
 }

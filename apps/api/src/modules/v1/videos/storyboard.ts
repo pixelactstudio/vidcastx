@@ -20,7 +20,7 @@ export function setStoryboardEnqueuer(next: EnqueueStoryboard): void {
 
 export type StoryboardBackfillResult =
   | { ok: true }
-  | { ok: false; reason: "not_ready" | "trashed" | "no_source" | "unavailable" };
+  | { ok: false; reason: "not_ready" | "trashed" | "no_source" | "source_deleted" | "unavailable" };
 
 /**
  * Queue a storyboard-only job for a ready video, from the source file the
@@ -30,6 +30,7 @@ export type StoryboardBackfillResult =
 export async function scheduleStoryboard(video: Video): Promise<StoryboardBackfillResult> {
   if (video.deletedAt) return { ok: false, reason: "trashed" };
   if (video.status !== "ready") return { ok: false, reason: "not_ready" };
+  if (video.sourceDeletedAt) return { ok: false, reason: "source_deleted" };
   const source = video.masterAccessUrl;
   if (!source || !(await objectStorage().objectExists(source))) return { ok: false, reason: "no_source" };
 

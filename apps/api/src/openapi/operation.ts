@@ -8,6 +8,18 @@ export const API_TAGS = [
     description: "Direct uploads: a URL your server creates so a browser uploads a video without any key.",
   },
   { name: "Folders", description: "Organise videos into folders and browse the library." },
+  {
+    name: "Playlists",
+    description: "Ordered lists of videos, with a public page and embed for public ones.",
+  },
+  {
+    name: "Accessibility",
+    description: "The organization's accessibility report: captions, transcripts and audio description per video.",
+  },
+  {
+    name: "Abuse Reports",
+    description: "Reports viewers file from public pages, and taking videos down.",
+  },
   { name: "Search", description: "Find videos and moments across the library by text and by meaning." },
   { name: "Playback", description: "Public playback: metadata, HLS playlists, poster, preview and view counting." },
   {
@@ -28,7 +40,7 @@ export const API_TAGS = [
   {
     name: "Organization",
     description:
-      "The organization's settings (defaults for new videos and live streams, AI, trash, branding), its email domains, folder access and child organizations.",
+      "The organization's settings (defaults for new videos and live streams, media, AI, trash, branding), its limits, email domains, folder access and child organizations.",
   },
   {
     name: "Audit",
@@ -37,7 +49,8 @@ export const API_TAGS = [
   },
   {
     name: "Admin",
-    description: "Instance administration for the people `INSTANCE_ADMIN_EMAILS` names: users and organizations.",
+    description:
+      "Instance administration for the people `INSTANCE_ADMIN_EMAILS` names: users, organizations and per-organization limits.",
   },
   {
     name: "System",

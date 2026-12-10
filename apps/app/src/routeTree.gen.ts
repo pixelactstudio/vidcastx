@@ -25,6 +25,12 @@ import { Route as AuthenticatedTwoFactorSetupRouteImport } from './routes/_authe
 import { Route as AcceptInvitationInvitationIdRouteImport } from './routes/accept-invitation.$invitationId'
 import { Route as EmbedPlaybackIdRouteImport } from './routes/embed.$playbackId'
 import { Route as VPlaybackIdRouteImport } from './routes/v.$playbackId'
+import { Route as PPlaybackIdRouteImport } from './routes/p.$playbackId'
+import { Route as EmbedPPlaybackIdRouteImport } from './routes/embed.p.$playbackId'
+import { Route as AuthenticatedAppAccessibilityRouteImport } from './routes/_authenticated/_app/accessibility'
+import { Route as AuthenticatedAppReportsRouteImport } from './routes/_authenticated/_app/reports'
+import { Route as AuthenticatedAppPlaylistsPlaylistIdRouteImport } from './routes/_authenticated/_app/playlists/$playlistId'
+import { Route as AuthenticatedAppPlaylistsIndexRouteImport } from './routes/_authenticated/_app/playlists/index'
 import { Route as AuthenticatedAppHomeRouteImport } from './routes/_authenticated/_app/home'
 import { Route as AuthenticatedAppLibraryRouteImport } from './routes/_authenticated/_app/library'
 import { Route as AuthenticatedAppMembersRouteImport } from './routes/_authenticated/_app/members'
@@ -37,11 +43,12 @@ import { Route as AuthenticatedAppDevelopersWebhooksRouteImport } from './routes
 import { Route as AuthenticatedAppLiveLiveStreamIdRouteImport } from './routes/_authenticated/_app/live/$liveStreamId'
 import { Route as AuthenticatedAppLiveStreamsRouteImport } from './routes/_authenticated/_app/live/streams'
 import { Route as AuthenticatedAppSettingsAccountRouteImport } from './routes/_authenticated/_app/settings/account'
-import { Route as AuthenticatedAppSettingsLmsRouteImport } from './routes/_authenticated/_app/settings/lms'
 import { Route as AuthenticatedAppSettingsUsageRouteImport } from './routes/_authenticated/_app/settings/usage'
-import { Route as AuthenticatedAppAnalyticsRouteImport } from './routes/_authenticated/_app/analytics'
-import { Route as AuthenticatedAppSettingsDataRouteImport } from './routes/_authenticated/_app/settings/data'
 import { Route as AuthenticatedAppSettingsSystemRouteImport } from './routes/_authenticated/_app/settings/system'
+import { Route as AuthenticatedAppSettingsLmsRouteImport } from './routes/_authenticated/_app/settings/lms'
+import { Route as AuthenticatedAppSettingsDataRouteImport } from './routes/_authenticated/_app/settings/data'
+import { Route as AuthenticatedAppAnalyticsRouteImport } from './routes/_authenticated/_app/analytics'
+import { Route as AuthenticatedAppSettingsAiRouteImport } from './routes/_authenticated/_app/settings/ai'
 import { Route as AuthenticatedAppSettingsAuditLogRouteImport } from './routes/_authenticated/_app/settings/audit-log'
 import { Route as AuthenticatedAppSettingsDefaultsRouteImport } from './routes/_authenticated/_app/settings/defaults'
 import { Route as AuthenticatedAppSettingsOrganizationRouteImport } from './routes/_authenticated/_app/settings/organization'
@@ -130,6 +137,36 @@ const VPlaybackIdRoute = VPlaybackIdRouteImport.update({
   path: '/v/$playbackId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PPlaybackIdRoute = PPlaybackIdRouteImport.update({
+  id: '/p/$playbackId',
+  path: '/p/$playbackId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EmbedPPlaybackIdRoute = EmbedPPlaybackIdRouteImport.update({
+  id: '/embed/p/$playbackId',
+  path: '/embed/p/$playbackId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedAppAccessibilityRoute = AuthenticatedAppAccessibilityRouteImport.update({
+  id: '/accessibility',
+  path: '/accessibility',
+  getParentRoute: () => AuthenticatedAppRoute,
+} as any)
+const AuthenticatedAppReportsRoute = AuthenticatedAppReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => AuthenticatedAppRoute,
+} as any)
+const AuthenticatedAppPlaylistsPlaylistIdRoute = AuthenticatedAppPlaylistsPlaylistIdRouteImport.update({
+  id: '/playlists/$playlistId',
+  path: '/playlists/$playlistId',
+  getParentRoute: () => AuthenticatedAppRoute,
+} as any)
+const AuthenticatedAppPlaylistsIndexRoute = AuthenticatedAppPlaylistsIndexRouteImport.update({
+  id: '/playlists/',
+  path: '/playlists/',
+  getParentRoute: () => AuthenticatedAppRoute,
+} as any)
 const AuthenticatedAppHomeRoute = AuthenticatedAppHomeRouteImport.update({
   id: '/home',
   path: '/home',
@@ -197,22 +234,22 @@ const AuthenticatedAppSettingsAccountRoute =
     path: '/settings/account',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
-const AuthenticatedAppSettingsLmsRoute =
-  AuthenticatedAppSettingsLmsRouteImport.update({
-    id: '/settings/lms',
-    path: '/settings/lms',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
 const AuthenticatedAppSettingsUsageRoute =
   AuthenticatedAppSettingsUsageRouteImport.update({
     id: '/settings/usage',
     path: '/settings/usage',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
-const AuthenticatedAppAnalyticsRoute =
-  AuthenticatedAppAnalyticsRouteImport.update({
-    id: '/analytics',
-    path: '/analytics',
+const AuthenticatedAppSettingsSystemRoute =
+  AuthenticatedAppSettingsSystemRouteImport.update({
+    id: '/settings/system',
+    path: '/settings/system',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppSettingsLmsRoute =
+  AuthenticatedAppSettingsLmsRouteImport.update({
+    id: '/settings/lms',
+    path: '/settings/lms',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
 const AuthenticatedAppSettingsDataRoute =
@@ -221,10 +258,16 @@ const AuthenticatedAppSettingsDataRoute =
     path: '/settings/data',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
-const AuthenticatedAppSettingsSystemRoute =
-  AuthenticatedAppSettingsSystemRouteImport.update({
-    id: '/settings/system',
-    path: '/settings/system',
+const AuthenticatedAppAnalyticsRoute =
+  AuthenticatedAppAnalyticsRouteImport.update({
+    id: '/analytics',
+    path: '/analytics',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppSettingsAiRoute =
+  AuthenticatedAppSettingsAiRouteImport.update({
+    id: '/settings/ai',
+    path: '/settings/ai',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
 const AuthenticatedAppSettingsAuditLogRoute =
@@ -272,6 +315,12 @@ const AuthenticatedAppLiveLiveStreamIdBroadcastRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/p/$playbackId': typeof PPlaybackIdRoute
+  '/embed/p/$playbackId': typeof EmbedPPlaybackIdRoute
+  '/accessibility': typeof AuthenticatedAppAccessibilityRoute
+  '/reports': typeof AuthenticatedAppReportsRoute
+  '/playlists/$playlistId': typeof AuthenticatedAppPlaylistsPlaylistIdRoute
+  '/playlists/': typeof AuthenticatedAppPlaylistsIndexRoute
   '/oembed': typeof OembedRoute
   '/reset-password': typeof ResetPasswordRoute
   '/create-organization': typeof AuthenticatedCreateOrganizationRoute
@@ -296,11 +345,12 @@ export interface FileRoutesByFullPath {
   '/live/$liveStreamId': typeof AuthenticatedAppLiveLiveStreamIdRoute
   '/live/streams': typeof AuthenticatedAppLiveStreamsRoute
   '/settings/account': typeof AuthenticatedAppSettingsAccountRoute
-  '/settings/lms': typeof AuthenticatedAppSettingsLmsRoute
   '/settings/usage': typeof AuthenticatedAppSettingsUsageRoute
-  '/analytics': typeof AuthenticatedAppAnalyticsRoute
-  '/settings/data': typeof AuthenticatedAppSettingsDataRoute
   '/settings/system': typeof AuthenticatedAppSettingsSystemRoute
+  '/settings/lms': typeof AuthenticatedAppSettingsLmsRoute
+  '/settings/data': typeof AuthenticatedAppSettingsDataRoute
+  '/analytics': typeof AuthenticatedAppAnalyticsRoute
+  '/settings/ai': typeof AuthenticatedAppSettingsAiRoute
   '/settings/audit-log': typeof AuthenticatedAppSettingsAuditLogRoute
   '/settings/defaults': typeof AuthenticatedAppSettingsDefaultsRoute
   '/settings/sub-organizations': typeof AuthenticatedAppSettingsSubOrganizationsRoute
@@ -311,6 +361,12 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/p/$playbackId': typeof PPlaybackIdRoute
+  '/embed/p/$playbackId': typeof EmbedPPlaybackIdRoute
+  '/accessibility': typeof AuthenticatedAppAccessibilityRoute
+  '/reports': typeof AuthenticatedAppReportsRoute
+  '/playlists/$playlistId': typeof AuthenticatedAppPlaylistsPlaylistIdRoute
+  '/playlists': typeof AuthenticatedAppPlaylistsIndexRoute
   '/oembed': typeof OembedRoute
   '/reset-password': typeof ResetPasswordRoute
   '/create-organization': typeof AuthenticatedCreateOrganizationRoute
@@ -335,11 +391,12 @@ export interface FileRoutesByTo {
   '/live/$liveStreamId': typeof AuthenticatedAppLiveLiveStreamIdRoute
   '/live/streams': typeof AuthenticatedAppLiveStreamsRoute
   '/settings/account': typeof AuthenticatedAppSettingsAccountRoute
-  '/settings/lms': typeof AuthenticatedAppSettingsLmsRoute
   '/settings/usage': typeof AuthenticatedAppSettingsUsageRoute
-  '/analytics': typeof AuthenticatedAppAnalyticsRoute
-  '/settings/data': typeof AuthenticatedAppSettingsDataRoute
   '/settings/system': typeof AuthenticatedAppSettingsSystemRoute
+  '/settings/lms': typeof AuthenticatedAppSettingsLmsRoute
+  '/settings/data': typeof AuthenticatedAppSettingsDataRoute
+  '/analytics': typeof AuthenticatedAppAnalyticsRoute
+  '/settings/ai': typeof AuthenticatedAppSettingsAiRoute
   '/settings/audit-log': typeof AuthenticatedAppSettingsAuditLogRoute
   '/settings/defaults': typeof AuthenticatedAppSettingsDefaultsRoute
   '/settings/sub-organizations': typeof AuthenticatedAppSettingsSubOrganizationsRoute
@@ -351,6 +408,12 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/p/$playbackId': typeof PPlaybackIdRoute
+  '/embed/p/$playbackId': typeof EmbedPPlaybackIdRoute
+  '/_authenticated/_app/accessibility': typeof AuthenticatedAppAccessibilityRoute
+  '/_authenticated/_app/reports': typeof AuthenticatedAppReportsRoute
+  '/_authenticated/_app/playlists/$playlistId': typeof AuthenticatedAppPlaylistsPlaylistIdRoute
+  '/_authenticated/_app/playlists/': typeof AuthenticatedAppPlaylistsIndexRoute
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/_guest': typeof GuestRouteWithChildren
   '/oembed': typeof OembedRoute
@@ -378,11 +441,12 @@ export interface FileRoutesById {
   '/_authenticated/_app/live/$liveStreamId': typeof AuthenticatedAppLiveLiveStreamIdRoute
   '/_authenticated/_app/live/streams': typeof AuthenticatedAppLiveStreamsRoute
   '/_authenticated/_app/settings/account': typeof AuthenticatedAppSettingsAccountRoute
-  '/_authenticated/_app/settings/lms': typeof AuthenticatedAppSettingsLmsRoute
   '/_authenticated/_app/settings/usage': typeof AuthenticatedAppSettingsUsageRoute
-  '/_authenticated/_app/analytics': typeof AuthenticatedAppAnalyticsRoute
-  '/_authenticated/_app/settings/data': typeof AuthenticatedAppSettingsDataRoute
   '/_authenticated/_app/settings/system': typeof AuthenticatedAppSettingsSystemRoute
+  '/_authenticated/_app/settings/lms': typeof AuthenticatedAppSettingsLmsRoute
+  '/_authenticated/_app/settings/data': typeof AuthenticatedAppSettingsDataRoute
+  '/_authenticated/_app/analytics': typeof AuthenticatedAppAnalyticsRoute
+  '/_authenticated/_app/settings/ai': typeof AuthenticatedAppSettingsAiRoute
   '/_authenticated/_app/settings/audit-log': typeof AuthenticatedAppSettingsAuditLogRoute
   '/_authenticated/_app/settings/defaults': typeof AuthenticatedAppSettingsDefaultsRoute
   '/_authenticated/_app/settings/sub-organizations': typeof AuthenticatedAppSettingsSubOrganizationsRoute
@@ -395,6 +459,12 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/p/$playbackId'
+    | '/embed/p/$playbackId'
+    | '/accessibility'
+    | '/reports'
+    | '/playlists/$playlistId'
+    | '/playlists/'
     | '/oembed'
     | '/reset-password'
     | '/create-organization'
@@ -419,11 +489,12 @@ export interface FileRouteTypes {
     | '/live/$liveStreamId'
     | '/live/streams'
     | '/settings/account'
-    | '/settings/lms'
     | '/settings/usage'
-    | '/analytics'
-    | '/settings/data'
     | '/settings/system'
+    | '/settings/lms'
+    | '/settings/data'
+    | '/analytics'
+    | '/settings/ai'
     | '/settings/audit-log'
     | '/settings/defaults'
     | '/settings/sub-organizations'
@@ -434,6 +505,12 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/p/$playbackId'
+    | '/embed/p/$playbackId'
+    | '/accessibility'
+    | '/reports'
+    | '/playlists/$playlistId'
+    | '/playlists'
     | '/oembed'
     | '/reset-password'
     | '/create-organization'
@@ -458,11 +535,12 @@ export interface FileRouteTypes {
     | '/live/$liveStreamId'
     | '/live/streams'
     | '/settings/account'
-    | '/settings/lms'
     | '/settings/usage'
-    | '/analytics'
-    | '/settings/data'
     | '/settings/system'
+    | '/settings/lms'
+    | '/settings/data'
+    | '/analytics'
+    | '/settings/ai'
     | '/settings/audit-log'
     | '/settings/defaults'
     | '/settings/sub-organizations'
@@ -472,6 +550,12 @@ export interface FileRouteTypes {
     | '/live/$liveStreamId/broadcast'
   id:
     | '__root__'
+    | '/p/$playbackId'
+    | '/embed/p/$playbackId'
+    | '/_authenticated/_app/accessibility'
+    | '/_authenticated/_app/reports'
+    | '/_authenticated/_app/playlists/$playlistId'
+    | '/_authenticated/_app/playlists/'
     | '/'
     | '/_authenticated'
     | '/_guest'
@@ -500,11 +584,12 @@ export interface FileRouteTypes {
     | '/_authenticated/_app/live/$liveStreamId'
     | '/_authenticated/_app/live/streams'
     | '/_authenticated/_app/settings/account'
-    | '/_authenticated/_app/settings/lms'
     | '/_authenticated/_app/settings/usage'
-    | '/_authenticated/_app/analytics'
-    | '/_authenticated/_app/settings/data'
     | '/_authenticated/_app/settings/system'
+    | '/_authenticated/_app/settings/lms'
+    | '/_authenticated/_app/settings/data'
+    | '/_authenticated/_app/analytics'
+    | '/_authenticated/_app/settings/ai'
     | '/_authenticated/_app/settings/audit-log'
     | '/_authenticated/_app/settings/defaults'
     | '/_authenticated/_app/settings/sub-organizations'
@@ -523,10 +608,54 @@ export interface RootRouteChildren {
   AcceptInvitationInvitationIdRoute: typeof AcceptInvitationInvitationIdRoute
   EmbedPlaybackIdRoute: typeof EmbedPlaybackIdRoute
   VPlaybackIdRoute: typeof VPlaybackIdRoute
+  PPlaybackIdRoute: typeof PPlaybackIdRoute
+  EmbedPPlaybackIdRoute: typeof EmbedPPlaybackIdRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/p/$playbackId': {
+      id: '/p/$playbackId'
+      path: '/p/$playbackId'
+      fullPath: '/p/$playbackId'
+      preLoaderRoute: typeof PPlaybackIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/embed/p/$playbackId': {
+      id: '/embed/p/$playbackId'
+      path: '/embed/p/$playbackId'
+      fullPath: '/embed/p/$playbackId'
+      preLoaderRoute: typeof EmbedPPlaybackIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/_app/accessibility': {
+      id: '/_authenticated/_app/accessibility'
+      path: '/accessibility'
+      fullPath: '/accessibility'
+      preLoaderRoute: typeof AuthenticatedAppAccessibilityRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/_app/reports': {
+      id: '/_authenticated/_app/reports'
+      path: '/reports'
+      fullPath: '/reports'
+      preLoaderRoute: typeof AuthenticatedAppReportsRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/_app/playlists/$playlistId': {
+      id: '/_authenticated/_app/playlists/$playlistId'
+      path: '/playlists/$playlistId'
+      fullPath: '/playlists/$playlistId'
+      preLoaderRoute: typeof AuthenticatedAppPlaylistsPlaylistIdRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/_app/playlists/': {
+      id: '/_authenticated/_app/playlists/'
+      path: '/playlists'
+      fullPath: '/playlists/'
+      preLoaderRoute: typeof AuthenticatedAppPlaylistsIndexRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
     '/': {
       id: '/'
       path: '/'
@@ -723,13 +852,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppSettingsAccountRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
-    '/_authenticated/_app/settings/lms': {
-      id: '/_authenticated/_app/settings/lms'
-      path: '/settings/lms'
-      fullPath: '/settings/lms'
-      preLoaderRoute: typeof AuthenticatedAppSettingsLmsRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
     '/_authenticated/_app/settings/usage': {
       id: '/_authenticated/_app/settings/usage'
       path: '/settings/usage'
@@ -737,11 +859,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppSettingsUsageRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
-    '/_authenticated/_app/analytics': {
-      id: '/_authenticated/_app/analytics'
-      path: '/analytics'
-      fullPath: '/analytics'
-      preLoaderRoute: typeof AuthenticatedAppAnalyticsRouteImport
+    '/_authenticated/_app/settings/system': {
+      id: '/_authenticated/_app/settings/system'
+      path: '/settings/system'
+      fullPath: '/settings/system'
+      preLoaderRoute: typeof AuthenticatedAppSettingsSystemRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/_app/settings/lms': {
+      id: '/_authenticated/_app/settings/lms'
+      path: '/settings/lms'
+      fullPath: '/settings/lms'
+      preLoaderRoute: typeof AuthenticatedAppSettingsLmsRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
     '/_authenticated/_app/settings/data': {
@@ -751,11 +880,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppSettingsDataRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
-    '/_authenticated/_app/settings/system': {
-      id: '/_authenticated/_app/settings/system'
-      path: '/settings/system'
-      fullPath: '/settings/system'
-      preLoaderRoute: typeof AuthenticatedAppSettingsSystemRouteImport
+    '/_authenticated/_app/analytics': {
+      id: '/_authenticated/_app/analytics'
+      path: '/analytics'
+      fullPath: '/analytics'
+      preLoaderRoute: typeof AuthenticatedAppAnalyticsRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/_app/settings/ai': {
+      id: '/_authenticated/_app/settings/ai'
+      path: '/settings/ai'
+      fullPath: '/settings/ai'
+      preLoaderRoute: typeof AuthenticatedAppSettingsAiRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
     '/_authenticated/_app/settings/audit-log': {
@@ -811,6 +947,10 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedAppRouteChildren {
+  AuthenticatedAppAccessibilityRoute: typeof AuthenticatedAppAccessibilityRoute
+  AuthenticatedAppReportsRoute: typeof AuthenticatedAppReportsRoute
+  AuthenticatedAppPlaylistsPlaylistIdRoute: typeof AuthenticatedAppPlaylistsPlaylistIdRoute
+  AuthenticatedAppPlaylistsIndexRoute: typeof AuthenticatedAppPlaylistsIndexRoute
   AuthenticatedAppHomeRoute: typeof AuthenticatedAppHomeRoute
   AuthenticatedAppLibraryRoute: typeof AuthenticatedAppLibraryRoute
   AuthenticatedAppMembersRoute: typeof AuthenticatedAppMembersRoute
@@ -823,11 +963,12 @@ interface AuthenticatedAppRouteChildren {
   AuthenticatedAppLiveLiveStreamIdRoute: typeof AuthenticatedAppLiveLiveStreamIdRoute
   AuthenticatedAppLiveStreamsRoute: typeof AuthenticatedAppLiveStreamsRoute
   AuthenticatedAppSettingsAccountRoute: typeof AuthenticatedAppSettingsAccountRoute
-  AuthenticatedAppSettingsLmsRoute: typeof AuthenticatedAppSettingsLmsRoute
   AuthenticatedAppSettingsUsageRoute: typeof AuthenticatedAppSettingsUsageRoute
-  AuthenticatedAppAnalyticsRoute: typeof AuthenticatedAppAnalyticsRoute
-  AuthenticatedAppSettingsDataRoute: typeof AuthenticatedAppSettingsDataRoute
   AuthenticatedAppSettingsSystemRoute: typeof AuthenticatedAppSettingsSystemRoute
+  AuthenticatedAppSettingsLmsRoute: typeof AuthenticatedAppSettingsLmsRoute
+  AuthenticatedAppSettingsDataRoute: typeof AuthenticatedAppSettingsDataRoute
+  AuthenticatedAppAnalyticsRoute: typeof AuthenticatedAppAnalyticsRoute
+  AuthenticatedAppSettingsAiRoute: typeof AuthenticatedAppSettingsAiRoute
   AuthenticatedAppSettingsAuditLogRoute: typeof AuthenticatedAppSettingsAuditLogRoute
   AuthenticatedAppSettingsDefaultsRoute: typeof AuthenticatedAppSettingsDefaultsRoute
   AuthenticatedAppSettingsSubOrganizationsRoute: typeof AuthenticatedAppSettingsSubOrganizationsRoute
@@ -838,6 +979,10 @@ interface AuthenticatedAppRouteChildren {
 }
 
 const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
+  AuthenticatedAppAccessibilityRoute: AuthenticatedAppAccessibilityRoute,
+  AuthenticatedAppReportsRoute: AuthenticatedAppReportsRoute,
+  AuthenticatedAppPlaylistsPlaylistIdRoute: AuthenticatedAppPlaylistsPlaylistIdRoute,
+  AuthenticatedAppPlaylistsIndexRoute: AuthenticatedAppPlaylistsIndexRoute,
   AuthenticatedAppHomeRoute: AuthenticatedAppHomeRoute,
   AuthenticatedAppLibraryRoute: AuthenticatedAppLibraryRoute,
   AuthenticatedAppMembersRoute: AuthenticatedAppMembersRoute,
@@ -854,11 +999,12 @@ const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
   AuthenticatedAppLiveLiveStreamIdRoute: AuthenticatedAppLiveLiveStreamIdRoute,
   AuthenticatedAppLiveStreamsRoute: AuthenticatedAppLiveStreamsRoute,
   AuthenticatedAppSettingsAccountRoute: AuthenticatedAppSettingsAccountRoute,
-  AuthenticatedAppSettingsLmsRoute: AuthenticatedAppSettingsLmsRoute,
   AuthenticatedAppSettingsUsageRoute: AuthenticatedAppSettingsUsageRoute,
-  AuthenticatedAppAnalyticsRoute: AuthenticatedAppAnalyticsRoute,
-  AuthenticatedAppSettingsDataRoute: AuthenticatedAppSettingsDataRoute,
   AuthenticatedAppSettingsSystemRoute: AuthenticatedAppSettingsSystemRoute,
+  AuthenticatedAppSettingsLmsRoute: AuthenticatedAppSettingsLmsRoute,
+  AuthenticatedAppSettingsDataRoute: AuthenticatedAppSettingsDataRoute,
+  AuthenticatedAppAnalyticsRoute: AuthenticatedAppAnalyticsRoute,
+  AuthenticatedAppSettingsAiRoute: AuthenticatedAppSettingsAiRoute,
   AuthenticatedAppSettingsAuditLogRoute: AuthenticatedAppSettingsAuditLogRoute,
   AuthenticatedAppSettingsDefaultsRoute: AuthenticatedAppSettingsDefaultsRoute,
   AuthenticatedAppSettingsSubOrganizationsRoute:
@@ -917,6 +1063,8 @@ const rootRouteChildren: RootRouteChildren = {
   AcceptInvitationInvitationIdRoute: AcceptInvitationInvitationIdRoute,
   EmbedPlaybackIdRoute: EmbedPlaybackIdRoute,
   VPlaybackIdRoute: VPlaybackIdRoute,
+  PPlaybackIdRoute: PPlaybackIdRoute,
+  EmbedPPlaybackIdRoute: EmbedPPlaybackIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

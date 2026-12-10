@@ -24,8 +24,8 @@ describe("validateUploadFile", () => {
   });
 
   it("rejects other file types and names without an extension", () => {
-    expect(validateUploadFile({ ...ok, name: "notes.pdf" })).toMatch(/video file/);
-    expect(validateUploadFile({ ...ok, name: "mp4" })).toMatch(/video file/);
+    expect(validateUploadFile({ ...ok, name: "notes.pdf" })).toMatch(/video or audio file/);
+    expect(validateUploadFile({ ...ok, name: "mp4" })).toMatch(/video or audio file/);
   });
 
   it("rejects empty and oversized files", () => {

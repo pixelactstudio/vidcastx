@@ -23,6 +23,10 @@ interface AppPlayerProps {
   handle?: Ref<VidcastxPlayerHandle>;
   /** Called with the playhead position (seconds) as it moves. */
   onTimeUpdate?: (seconds: number) => void;
+  /** Called when the video plays to its end (a playlist moves on). */
+  onEnded?: () => void;
+  /** Called when playback pauses (progress is reported then). */
+  onPause?: () => void;
   /** Fill the parent (a full-viewport embed) instead of keeping the video's aspect ratio. */
   fill?: boolean;
   /** Count a view when playback starts. Off for the dashboard's previews, so the team does not inflate its own counts. */
@@ -42,6 +46,8 @@ export function AppPlayer({
   startAt,
   handle,
   onTimeUpdate,
+  onEnded,
+  onPause,
   fill = false,
   countViews = true,
   options = {},
@@ -55,6 +61,8 @@ export function AppPlayer({
       token={token}
       startTime={startAt}
       onTimeUpdate={onTimeUpdate}
+      onEnded={onEnded}
+      onPause={onPause}
       disableTracking={options.disableTracking === true || !countViews}
       // Square corners, like every other surface in the app; the player's skin rounds them by default.
       className={cn(

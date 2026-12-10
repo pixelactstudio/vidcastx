@@ -16,6 +16,11 @@ Vidcastx keeps every file in one private S3-compatible bucket, named by `S3_BUCK
 | `audio/{orgId}/{videoId}.mp3`                        | The transcoder                                  | The 16 kHz mono speech track, the input to transcription. Only for sources with audio.                                                                        | `audio`                              |
 | `storyboards/{orgId}/{videoId}/`                     | The transcoder                                  | `storyboard.vtt` and the `sheet-N.jpg` sprite sheets it points at.                                                                                            | `storyboard` (the VTT)               |
 | `captions/{orgId}/{videoId}/{language}.{source}.vtt` | The API                                         | One WebVTT file per caption track. `source` is `generated`, `translated` or `uploaded`.                                                                       | none (a `caption_track` row)         |
+| `downloads/{orgId}/{videoId}/{name}`                 | The transcoder                                  | The [downloads](/docs/video/downloads): `highest.mp4` and `audio.m4a`.                                                                                        | none (a `static_rendition` row)      |
+| `audio-tracks/{orgId}/{videoId}/{trackId}/`          | The browser, the transcoder                     | An [uploaded audio track](/docs/video/audio#add-an-audio-track): `source.{ext}`, then `playlist.m3u8` and its segments.                                       | none (an `audio_track` row)          |
+| `images/{orgId}/{storageId}/{hash}.{ext}`            | The transcoder                                  | [Images](/docs/video/images) rendered on request: stills and animated GIF/WebP.                                                                               | none                                 |
+
+`{storageId}` is the video's ID, until its file is [replaced](/docs/video/clips-and-replacing#replace-a-videos-file): the transcoder writes a replacement's files under the replacement's ID, and the video keeps that ID as its `storageId` after the swap, so its `processed/`, `storyboards/`, `downloads/` and `images/` folders can be under either ID. A source with several audio tracks adds `audio<N>_playlist.m3u8` and its segments to `processed/`; an encrypted video's segments are AES-128 encrypted there, and its key is only in the database (`video_hls_key`, sealed with `DATA_ENCRYPTION_KEY` when it is set).
 
 The `asset` table holds one row per type per video with the storage key, so a retried transcode replaces its rows. [Transcoding](/docs/architecture/transcoding) explains how each file is made, and [Data model](/docs/architecture/data-model) describes the tables.
 
@@ -92,7 +97,9 @@ No route presigns a `raw/` key for reading, and the video's `masterAccessUrl` co
 
 ## Lifecycle
 
-The original stays in `raw/` after the transcode. A storyboard made later for an older video ([`POST /api/v1/videos/{id}/storyboard`](/docs/api-reference/videos/generate-a-storyboard)) reads it from there.
+The original stays in `raw/` after the transcode. A storyboard made later for an older video ([`POST /api/v1/videos/{id}/storyboard`](/docs/api-reference/videos/generate-a-storyboard)) reads it from there, as do a retry, MP4 downloads added later and clips.
+
+With a source retention set (`SOURCE_RETENTION_DAYS`, or an organization's `sourceRetentionDays`), the hourly `source-retention` job deletes the original that many days after the video became ready, unless the video is marked `keepSource`. The video's `sourceDeletedAt` then holds the time; the renditions and every other file stay. See [Source retention](/docs/self-hosting/configuration#source-retention).
 
 Caption files change with their tracks. A video has one track per language: saving a track replaces that language's track and deletes the previous file when its key differs, except that a `generated` or `translated` track never replaces an `uploaded` one. Deleting a track deletes its file. When transcription writes a `generated` track, it deletes the `generated` tracks of other languages.
 
@@ -116,7 +123,8 @@ Moving a video to the trash ([`DELETE /api/v1/videos/{id}`](/docs/api-reference/
 
 A permanent delete removes the files first, then the row, so a storage failure leaves the row for a retry. It deletes:
 
-- everything under `processed/{orgId}/{videoId}/`, `captions/{orgId}/{videoId}/` and `storyboards/{orgId}/{videoId}/`, including files from earlier runs that no row points at;
+- everything under `processed/`, `storyboards/`, `downloads/` and `images/` for the video's ID and its `storageId`, and under `captions/{orgId}/{videoId}/` and `audio-tracks/{orgId}/{videoId}/`, including files from earlier runs that no row points at;
+- the files of a pending [replacement](/docs/video/clips-and-replacing#replace-a-videos-file);
 - every other key an `asset` row of the video names (the poster, the preview and the speech track);
 - the original in `raw/`;
 - the `video` row, which cascades to its assets, caption tracks, transcript, chapters, summary and embeddings.

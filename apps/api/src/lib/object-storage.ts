@@ -11,6 +11,7 @@ import {
   getObjectBytes,
   getObjectStream,
   getObjectText,
+  getUploadUrl,
   headObject,
   initMultipartUpload,
   listObjects,
@@ -33,8 +34,10 @@ export interface UploadedPart {
  * so tests can swap in an in-memory fake where S3 itself is not under test.
  */
 export interface ObjectStorage {
-  /** Presigned GET URL; `expiresInSeconds` defaults to 1 hour. */
-  signedGetUrl: (key: string, expiresInSeconds?: number) => Promise<string>;
+  /** Presigned GET URL; `expiresInSeconds` defaults to 1 hour. With `downloadName`, browsers save it as that file. */
+  signedGetUrl: (key: string, expiresInSeconds?: number, downloadName?: string) => Promise<string>;
+  /** Presigned PUT URL for one whole file; the client must send `Content-Type: <contentType>`. */
+  signedPutUrl: (key: string, contentType: string) => Promise<string>;
   /** A small text object's body (playlists), or `null` when it does not exist. */
   readText: (key: string) => Promise<string | null>;
   /** An object's bytes (speech tracks), or `null` when it does not exist. */
@@ -72,6 +75,7 @@ export interface ObjectStorage {
 
 export const s3ObjectStorage: ObjectStorage = {
   signedGetUrl: getDownloadUrl,
+  signedPutUrl: getUploadUrl,
   readText: getObjectText,
   readBytes: getObjectBytes,
   readStream: getObjectStream,

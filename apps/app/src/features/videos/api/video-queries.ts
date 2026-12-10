@@ -17,7 +17,9 @@ export function videoQueryOptions(orgId: string, videoId: string) {
     queryFn: async () => unwrap(await api.api.v1.videos({ id: videoId }).get()),
     refetchInterval: (query) => {
       const status: VideoStatus | undefined = query.state.data?.status;
-      return pollWhileProcessing(status ? [status] : undefined);
+      // A replacement on its way (MKT-44) swaps in when it is ready, so keep asking meanwhile.
+      const replacement: VideoStatus | undefined = query.state.data?.replacement?.status;
+      return pollWhileProcessing([status, replacement].filter((value): value is VideoStatus => value !== undefined));
     },
   });
 }
@@ -69,6 +71,9 @@ export interface VideoListFilters {
   createdAfter?: string | undefined;
   createdBefore?: string | undefined;
   externalId?: string | undefined;
+  tag?: string | undefined;
+  captions?: "none" | "auto" | "reviewed" | undefined;
+  accessibility?: "complete" | "incomplete" | undefined;
 }
 
 function listQuery(filters: VideoListFilters) {
@@ -79,7 +84,18 @@ function listQuery(filters: VideoListFilters) {
     ...(filters.createdAfter ? { createdAfter: filters.createdAfter } : {}),
     ...(filters.createdBefore ? { createdBefore: filters.createdBefore } : {}),
     ...(filters.externalId ? { externalId: filters.externalId } : {}),
+    ...(filters.tag ? { tag: filters.tag } : {}),
+    ...(filters.captions ? { captions: filters.captions } : {}),
+    ...(filters.accessibility ? { accessibility: filters.accessibility } : {}),
   };
+}
+
+/** The tags in use across the organization, most used first. */
+export function videoTagsQueryOptions(orgId: string) {
+  return queryOptions({
+    queryKey: [...queryKeys.library(orgId), "tags"] as const,
+    queryFn: async () => unwrap(await api.api.v1.videos.tags.get()).tags,
+  });
 }
 
 /** One page of the organization's videos, newest first, across every folder. */
@@ -125,6 +141,25 @@ export function captionsQueryOptions(orgId: string, videoId: string, poll = fals
   });
 }
 
+/** A caption track's cues, for the editor. */
+export function captionCuesQueryOptions(orgId: string, videoId: string, language: string) {
+  return queryOptions({
+    queryKey: [...queryKeys.videos(orgId), videoId, "captions", language, "cues"] as const,
+    queryFn: async () => unwrap(await api.api.v1.videos({ id: videoId }).captions({ language }).cues.get()),
+    // The editor owns the cues while it is open; never refetch under the person typing.
+    staleTime: Number.POSITIVE_INFINITY,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** A video's review status and history. */
+export function reviewQueryOptions(orgId: string, videoId: string) {
+  return queryOptions({
+    queryKey: [...queryKeys.videos(orgId), videoId, "review"] as const,
+    queryFn: async () => unwrap(await api.api.v1.videos({ id: videoId }).review.get()),
+  });
+}
+
 /** The video's signed share links that have not expired, newest first. */
 export function shareLinksQueryOptions(orgId: string, videoId: string, enabled = true) {
   return queryOptions({
@@ -139,5 +174,17 @@ export function playbackIdsQueryOptions(orgId: string, videoId: string) {
   return queryOptions({
     queryKey: [...queryKeys.videos(orgId), videoId, "playback-ids"] as const,
     queryFn: async () => unwrap(await api.api.v1.videos({ id: videoId })["playback-ids"].get()).playbackIds,
+  });
+}
+
+const AUDIO_TRACK_POLL_INTERVAL_MS = 4000;
+
+/** The audio tracks of a video: the uploaded file's, then the added ones (TX-30, MKT-09). */
+export function audioTracksQueryOptions(orgId: string, videoId: string) {
+  return queryOptions({
+    queryKey: [...queryKeys.videos(orgId), videoId, "audio-tracks"] as const,
+    queryFn: async () => unwrap(await api.api.v1.videos({ id: videoId })["audio-tracks"].get()).audioTracks,
+    refetchInterval: (query) =>
+      query.state.data?.some((track) => track.status === "preparing") ? AUDIO_TRACK_POLL_INTERVAL_MS : false,
   });
 }

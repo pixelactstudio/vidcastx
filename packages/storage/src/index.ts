@@ -83,17 +83,26 @@ export async function getUploadUrl(key: string, contentType: string) {
   );
 }
 
+/** A `Content-Disposition` that saves the file as `name`; quotes and control characters are dropped. */
+function attachmentDisposition(name: string): string {
+  // oxlint-disable-next-line no-control-regex -- control characters are what this strips
+  const safe = name.replaceAll(/["\\\u0000-\u001F]/g, "");
+  return `attachment; filename="${safe}"; filename*=UTF-8''${encodeURIComponent(safe)}`;
+}
+
 /**
  * Generates a presigned URL for downloading/viewing a file from S3.
  * @param key - The S3 key (file path).
  * @param expiresIn - URL lifetime in seconds (default 1 hour).
+ * @param downloadName - When set, browsers save the file under this name instead of showing it.
  * @returns A promise that resolves to the signed download URL.
  */
-export async function getDownloadUrl(key: string, expiresIn = DEFAULT_PRESIGN_SECONDS) {
+export async function getDownloadUrl(key: string, expiresIn = DEFAULT_PRESIGN_SECONDS, downloadName?: string) {
   return generatePresignedUrl(
     new GetObjectCommand({
       Bucket: BUCKET_NAME,
       Key: key,
+      ...(downloadName === undefined ? {} : { ResponseContentDisposition: attachmentDisposition(downloadName) }),
     }),
     expiresIn,
   );

@@ -1,3 +1,5 @@
+import type { ExtraCodec, StaticRenditionName } from "@vidcastx/queue/types";
+
 import { MachineClient } from "@vidcastx/m2m";
 
 import { env } from "./env";
@@ -10,6 +12,29 @@ const m2mClient = new MachineClient({
   clientSecret: env.TRANSCODER_SECRET,
 });
 
+/** One audio track of the source (TX-30): the first plays muxed in the renditions, the others have playlists. */
+export interface ReportedAudioTrack {
+  /** Its index among the source's audio streams. */
+  index: number;
+  language: string | null;
+  name: string;
+  role: "main" | "alternate" | "description" | "dub" | "commentary";
+  channels: number;
+  isDefault: boolean;
+  /** Null for the track muxed into the renditions. */
+  playlistKey: string | null;
+}
+
+/** One download (MKT-07) as the worker made it, or why not. */
+export interface ReportedStaticRendition {
+  name: StaticRenditionName;
+  status: "ready" | "skipped" | "failed";
+  key?: string;
+  bytes?: number;
+  width?: number;
+  height?: number;
+}
+
 export interface StatusDetails {
   errorReason?: string;
   thumbnailKey?: string;
@@ -19,6 +44,14 @@ export interface StatusDetails {
   storyboardKey?: string;
   duration?: number;
   resolution?: string;
+  audioTracks?: ReportedAudioTrack[];
+  staticRenditions?: ReportedStaticRendition[];
+  /** The AES-128 key of an encrypted ladder (MKT-04), hex; the API keeps it and serves it to viewers. */
+  encryptionKey?: string;
+  /** Extra codec ladders the master playlist carries (MKT-08). */
+  codecs?: ExtraCodec[];
+  /** False for an audio-only source. */
+  hasVideo?: boolean;
 }
 
 export interface ReportOptions {
@@ -77,6 +110,46 @@ export async function notifyApiStoryboard(videoId: string, storyboardKey: string
     logger.debug("recorded the storyboard", { videoId });
   } catch (error) {
     logger.error("could not record the storyboard", { videoId, error });
+    throw error;
+  }
+}
+
+/** Record the downloads a `static_renditions` job made for a ready video. */
+export async function notifyApiStaticRenditions(videoId: string, renditions: ReportedStaticRendition[]): Promise<void> {
+  try {
+    await retried(
+      () =>
+        m2mClient.request(`/api/internal/videos/${videoId}/static-renditions`, {
+          method: "PUT",
+          body: JSON.stringify({ renditions }),
+        }),
+      "static renditions",
+      {},
+    );
+  } catch (error) {
+    logger.error("could not record the static renditions", { videoId, error });
+    throw error;
+  }
+}
+
+/** Record how packaging an uploaded audio track went (MKT-09). */
+export async function notifyApiAudioTrack(
+  videoId: string,
+  trackId: string,
+  result: { status: "ready"; playlistKey: string; channels: number } | { status: "failed"; errorReason: string },
+): Promise<void> {
+  try {
+    await retried(
+      () =>
+        m2mClient.request(`/api/internal/videos/${videoId}/audio-tracks/${trackId}`, {
+          method: "PUT",
+          body: JSON.stringify(result),
+        }),
+      "audio track",
+      {},
+    );
+  } catch (error) {
+    logger.error("could not record the audio track", { videoId, trackId, error });
     throw error;
   }
 }

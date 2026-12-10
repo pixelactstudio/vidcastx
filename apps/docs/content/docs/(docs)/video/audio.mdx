@@ -1,0 +1,54 @@
+---
+title: Audio-only videos and audio tracks
+description: Upload an audio file, keep every audio track of a source, and add dubs, commentary or an audio description that viewers pick in the player.
+---
+
+## Audio-only videos
+
+Upload an audio file (MP3, WAV, M4A, AAC, FLAC, OGG or Opus) the same way as a video. It becomes an audio-only video:
+
+| What                | An audio-only video                                                               |
+| ------------------- | --------------------------------------------------------------------------------- |
+| HLS                 | One AAC rendition and a master playlist, so any HLS player plays it.              |
+| Poster              | A picture of the whole waveform, 1280 × 720.                                      |
+| Preview, storyboard | None.                                                                             |
+| `hasVideo`          | `false` on the video object and in the playback metadata. `resolution` is `null`. |
+| Downloads           | `audio.m4a` only. See [Downloads](/docs/video/downloads).                         |
+| Images              | Only the poster. Stills and animated images answer `404`.                         |
+| AI                  | Transcript, captions, chapters and summary work as for a video.                   |
+
+## Every track of the source
+
+A source with more than one audio track (a film with several languages, a recording with an audio description) keeps them all. The first track is muxed into every rendition. Each other track becomes an HLS audio rendition of its own, and the master playlist lists all of them, so the player shows an audio menu.
+
+The transcoder reads each track's language and title from the file. A track the file marks as for the visually impaired becomes an audio description: its role is `description`, and the master playlist tags it with `public.accessibility.describes-video`, so players offer it to people who ask for described audio and never pick it by language alone. Matroska and MOV keep track titles; MP4 does not, so a track there is named after its language.
+
+## Add an audio track
+
+Owners, admins and API keys can add tracks to any ready video that has a picture; a member only to the videos they uploaded. An encrypted video takes none.
+
+```bash
+# 1. Start the track: you get the track and a URL to upload the file to.
+curl -X POST "https://videos.example.com/api/v1/videos/$VIDEO_ID/audio-tracks" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"filename":"french.mp3","contentType":"audio/mpeg","language":"fr","name":"Français","role":"dub"}'
+
+# 2. PUT the file to upload.url with upload.headers.
+curl -X PUT "$UPLOAD_URL" -H "Content-Type: audio/mpeg" --data-binary @french.mp3
+
+# 3. Tell the API the file is there.
+curl -X POST "https://videos.example.com/api/v1/videos/$VIDEO_ID/audio-tracks/$TRACK_ID/complete" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+The track goes `waiting` → `preparing` → `ready` (or `failed`). The transcoder converts its first audio stream to AAC HLS. Once ready it shows in the player's audio menu. A video transcoded before Vidcastx recorded source tracks shows its own audio as **Original** next to the new one.
+
+| Field       | Values                                                                              |
+| ----------- | ----------------------------------------------------------------------------------- |
+| `role`      | `alternate` (default), `dub`, `commentary` or `description` (an audio description). |
+| `language`  | A BCP 47 tag such as `fr` or `pt-BR`, or `null`.                                    |
+| `name`      | What the audio menu shows; defaults to the language, else the file name.            |
+| `isDefault` | `PATCH` it to `true` to make the track the one players start with.                  |
+
+`GET /api/v1/videos/{id}/audio-tracks` lists every track, source ones first. `PATCH /api/v1/videos/{id}/audio-tracks/{trackId}` changes the name, language, role or default. `DELETE` removes an uploaded track and its files; a track of the source cannot be deleted (replace the file instead). The file counts against the organization's upload size limit.

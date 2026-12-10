@@ -17,6 +17,14 @@ describe("scopeForRequest (API-03)", () => {
     expect(scopeForRequest("POST", "/api/v1/videos/vid_1/captions")).toBe("videos:write");
   });
 
+  it("counts playlists, the accessibility report and abuse reports as videos", () => {
+    expect(scopeForRequest("GET", "/api/v1/playlists")).toBe("videos:read");
+    expect(scopeForRequest("PUT", "/api/v1/playlists/pls_1/videos")).toBe("videos:write");
+    expect(scopeForRequest("GET", "/api/v1/accessibility/report.csv")).toBe("videos:read");
+    expect(scopeForRequest("PATCH", "/api/v1/reports/rpt_1")).toBe("videos:write");
+    expect(scopeForRequest("GET", "/api/v1/videos/vid_1/viewers")).toBe("videos:read");
+  });
+
   it("puts playback tokens and share links under playback", () => {
     expect(scopeForRequest("POST", "/api/v1/videos/vid_1/playback-token")).toBe("playback:write");
     expect(scopeForRequest("GET", "/api/v1/videos/vid_1/share-links")).toBe("playback:read");
@@ -30,6 +38,12 @@ describe("scopeForRequest (API-03)", () => {
     expect(scopeForRequest("GET", "/api/v1/webhooks/wh_1/deliveries")).toBe("webhooks:read");
     expect(scopeForRequest("PATCH", "/api/v1/organization/settings")).toBe("organization:write");
     expect(scopeForRequest("POST", "/api/v1/system/test-email")).toBe("organization:write");
+  });
+
+  it("puts the organization's AI settings and usage under organization (AI-18)", () => {
+    expect(scopeForRequest("GET", "/api/v1/ai/usage")).toBe("organization:read");
+    expect(scopeForRequest("PATCH", "/api/v1/ai/settings")).toBe("organization:write");
+    expect(scopeForRequest("POST", "/api/v1/ai/backfill")).toBe("videos:write");
   });
 
   it("needs admin for anything no resource claims", () => {

@@ -19,6 +19,8 @@ import { relayPendingDeliveries } from "../../webhooks/emit";
 import { sealPlainSecrets } from "../../webhooks/secret-store";
 import { applyVideoRetention } from "../v1/retention/service";
 import { UploadService } from "../v1/uploads/service";
+import { publishScheduledVideos } from "../v1/videos/publishing";
+import { deleteExpiredSources } from "../v1/videos/source-retention";
 import { purgeAbandonedDrafts, purgeExpiredTrash } from "../v1/videos/trash";
 import { purgeDeletedOrganizations, purgeDeletedUsers } from "./account-purge";
 import { dispatchFairly } from "./dispatcher";
@@ -46,6 +48,15 @@ export async function purgeDeletedAccountsOnce(): Promise<void> {
     if (organizations + users > 0) {
       console.warn(`[Purge] Erased ${String(organizations)} organization(s) and ${String(users)} account(s)`);
     }
+  });
+}
+
+/** Make public the videos whose scheduled time has come (MKT-19), guarded by a Redis lock. */
+export async function publishScheduledOnce(): Promise<void> {
+  if (isReadOnly()) return;
+  await runExclusive("scheduled-publish:lock", 60, async () => {
+    const published = await publishScheduledVideos(new Date());
+    if (published > 0) console.warn(`[Publish] Published ${String(published)} scheduled video(s)`);
   });
 }
 
@@ -125,6 +136,15 @@ async function timeOutUploadsOnce(): Promise<void> {
   await runExclusive("upload-timeout:lock", 120, async () => {
     const timedOut = await UploadService.timeOutExpired(new Date());
     if (timedOut > 0) console.warn(`[Uploads] Timed out ${String(timedOut)} direct upload(s)`);
+  });
+}
+
+/** Delete the source files of ready videos past their source retention (CFGM-13), guarded by a Redis lock. */
+async function deleteExpiredSourcesOnce(): Promise<void> {
+  if (isReadOnly()) return;
+  await runExclusive("source-retention:lock", 600, async () => {
+    const deleted = await deleteExpiredSources(new Date());
+    if (deleted > 0) console.warn(`[SourceRetention] Deleted ${String(deleted)} source file(s)`);
   });
 }
 
@@ -268,6 +288,16 @@ export const dispatcherCronPlugin = new Elysia()
   )
   .use(
     cron({
+      name: "source-retention",
+      pattern: "0 53 * * * *", // hourly, away from the other purges
+      async run() {
+        const [, err] = await tryCatch(deleteExpiredSourcesOnce());
+        if (err) console.error("[CRON ERROR] Failed to delete expired source files:", err);
+      },
+    }),
+  )
+  .use(
+    cron({
       name: "maintenance",
       pattern: "20 * * * * *", // every minute
       async run() {
@@ -303,6 +333,16 @@ export const dispatcherCronPlugin = new Elysia()
       async run() {
         const [, err] = await tryCatch(measureStorageOnce());
         if (err) console.error("[CRON ERROR] Failed to measure storage:", err);
+      },
+    }),
+  )
+  .use(
+    cron({
+      name: "scheduled-publish",
+      pattern: "10 * * * * *", // every minute
+      async run() {
+        const [, err] = await tryCatch(publishScheduledOnce());
+        if (err) console.error("[CRON ERROR] Failed to publish scheduled videos:", err);
       },
     }),
   )

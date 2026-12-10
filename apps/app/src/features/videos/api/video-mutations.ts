@@ -21,6 +21,10 @@ export interface VideoPatch {
   pinned?: boolean;
   externalId?: string | null;
   passthrough?: string | null;
+  tags?: string[];
+  metadata?: Record<string, string>;
+  audioDescription?: "included" | "not_needed" | null;
+  scheduledAt?: Date | null;
 }
 
 /** `POST /v1/videos` with `input.url`: the API fetches the file itself. */
@@ -225,7 +229,7 @@ export function useRerunAi(videoId: string) {
 export function useUploadCaptions(videoId: string) {
   const invalidate = useInvalidateVideos();
   return useMutation({
-    mutationFn: async (body: { language: string; label?: string; vtt: string }) =>
+    mutationFn: async (body: { language: string; label?: string; vtt?: string; srt?: string }) =>
       unwrap(await api.api.v1.videos({ id: videoId }).captions.post(body)),
     onSuccess: async (track) => {
       toast.success(`${track.label} captions saved`);
@@ -254,6 +258,7 @@ export interface CaptionSettingsPatch {
   default?: boolean;
   forced?: boolean;
   kind?: "subtitles" | "captions";
+  reviewed?: boolean;
 }
 
 /** Makes a track the default, forced, or closed captions (SDH) (CFGO-05). */
@@ -291,7 +296,7 @@ export interface ShareLinkInput {
 }
 
 /** Refresh one video's list under `part` (`share-links`, `playback-ids`). */
-function useInvalidateVideoPart(videoId: string, part: "share-links" | "playback-ids") {
+function useInvalidateVideoPart(videoId: string, part: "share-links" | "playback-ids" | "audio-tracks") {
   const queryClient = useQueryClient();
   const { id: orgId } = useActiveOrg();
   return async () => {
@@ -361,6 +366,208 @@ export function useGenerateStoryboard(videoId: string) {
       toast.success("Storyboard queued. The video keeps playing meanwhile.");
     },
     onError: reportFailure("Could not queue the storyboard"),
+  });
+}
+
+/** The media settings `PATCH /v1/videos/:id` takes; each applies to the next transcode or replacement. */
+export interface MediaSettingsPatch {
+  mp4Support?: "none" | "capped-1080p" | "audio-only" | null;
+  maxResolution?: 720 | 1080 | 1440 | 2160 | null;
+  posterTime?: number | null;
+}
+
+/** Saves a video's downloads, tallest rendition and poster time (MKT-07, MKT-08). */
+export function useUpdateMediaSettings(videoId: string) {
+  const invalidate = useInvalidateVideos();
+  return useMutation({
+    mutationFn: async (patch: MediaSettingsPatch) => unwrap(await api.api.v1.videos({ id: videoId }).patch(patch)),
+    onSuccess: async () => {
+      toast.success("Media settings saved");
+      await invalidate();
+    },
+    onError: reportFailure("Could not save the media settings"),
+  });
+}
+
+/** What a clip is: a part of a ready video, in seconds (MKT-28). */
+export interface ClipInput {
+  videoId: string;
+  start: number;
+  end: number;
+  title?: string;
+}
+
+/** Makes a new video from part of a ready one; resolves with the new video, queued. */
+export function useCreateClip() {
+  const invalidate = useInvalidateVideos();
+  return useMutation({
+    mutationFn: async ({ videoId, start, end, title }: ClipInput) =>
+      unwrap(await api.api.v1.videos.post({ input: { videoId, start, end }, ...(title ? { title } : {}) })).data,
+    onSuccess: invalidate,
+    onError: reportFailure("Could not create the clip"),
+  });
+}
+
+/** Roles an uploaded audio track can have. */
+export type UploadedAudioRole = "alternate" | "description" | "dub" | "commentary";
+
+/** An audio file to add to a video, and how the player's audio menu shows it. */
+export interface AudioTrackInput {
+  file: File;
+  name?: string;
+  language?: string;
+  role: UploadedAudioRole;
+}
+
+/** The content type the API accepts for an audio file: its own when it says audio or video. */
+function audioContentType(file: File): string {
+  return /^(audio|video)\/[\w.+-]+$/.test(file.type) ? file.type : "application/octet-stream";
+}
+
+/**
+ * Adds an uploaded audio track (MKT-09): creates it, sends the file to the presigned storage
+ * URL the API returns (storage, not the API, so not through the typed client), then completes it.
+ */
+export function useAddAudioTrack(videoId: string) {
+  const invalidate = useInvalidateVideoPart(videoId, "audio-tracks");
+  return useMutation({
+    mutationFn: async ({ file, name, language, role }: AudioTrackInput) => {
+      const tracks = api.api.v1.videos({ id: videoId })["audio-tracks"];
+      const created = unwrap(
+        await tracks.post({
+          filename: file.name,
+          contentType: audioContentType(file),
+          size: file.size,
+          role,
+          ...(name ? { name } : {}),
+          ...(language ? { language } : {}),
+        }),
+      );
+      const upload = await fetch(created.upload.url, { method: "PUT", headers: created.upload.headers, body: file });
+      if (!upload.ok) throw new Error(`The file upload failed (${String(upload.status)})`);
+      unwrap(await tracks({ trackId: created.audioTrack.id }).complete.post());
+      return created.audioTrack;
+    },
+    onSuccess: async (track) => {
+      toast.success(`${track.name} uploaded; it shows in the player once it is ready`);
+      await invalidate();
+    },
+    onError: async (error: unknown) => {
+      reportFailure("Could not add the audio track")(error);
+      await invalidate();
+    },
+  });
+}
+
+/** What `PATCH /v1/videos/:id/audio-tracks/:trackId` changes. */
+export interface AudioTrackPatch {
+  name?: string;
+  isDefault?: boolean;
+}
+
+export function useUpdateAudioTrack(videoId: string) {
+  const invalidate = useInvalidateVideoPart(videoId, "audio-tracks");
+  return useMutation({
+    mutationFn: async (input: { trackId: string; patch: AudioTrackPatch }) =>
+      unwrap(await api.api.v1.videos({ id: videoId })["audio-tracks"]({ trackId: input.trackId }).patch(input.patch)),
+    onSuccess: async () => {
+      toast.success("Audio track updated");
+      await invalidate();
+    },
+    onError: reportFailure("Could not update the audio track"),
+  });
+}
+
+export function useDeleteAudioTrack(videoId: string) {
+  const invalidate = useInvalidateVideoPart(videoId, "audio-tracks");
+  return useMutation({
+    mutationFn: async (trackId: string) =>
+      unwrap(await api.api.v1.videos({ id: videoId })["audio-tracks"]({ trackId }).delete()),
+    onSuccess: async () => {
+      toast.success("Audio track deleted");
+      await invalidate();
+    },
+    onError: reportFailure("Could not delete the audio track"),
+  });
+}
+
+/** Discards a pending file replacement; the video keeps its current file (MKT-44). */
+export function useCancelReplacement(videoId: string) {
+  const invalidate = useInvalidateVideos();
+  return useMutation({
+    mutationFn: async () => unwrap(await api.api.v1.videos({ id: videoId }).replacement.delete()),
+    onSuccess: async () => {
+      toast.success("Replacement cancelled");
+      await invalidate();
+    },
+    onError: reportFailure("Could not cancel the replacement"),
+  });
+}
+
+/** Saves the caption editor's cues: the track becomes an uploaded, reviewed one. */
+export function useSaveCaptionCues(videoId: string) {
+  const invalidate = useInvalidateVideos();
+  return useMutation({
+    mutationFn: async (input: {
+      language: string;
+      cues: { start: number; end: number; text: string; settings?: string }[];
+    }) =>
+      unwrap(
+        await api.api.v1.videos({ id: videoId }).captions({ language: input.language }).cues.put({ cues: input.cues }),
+      ),
+    onSuccess: async (track) => {
+      toast.success(`${track.label} captions saved`);
+      await invalidate();
+    },
+    onError: reportFailure("Could not save the captions"),
+  });
+}
+
+/** Downloads a caption track as a WebVTT or SRT file. */
+export function useDownloadCaptions(videoId: string) {
+  return useMutation({
+    mutationFn: async (input: { language: string; format: "vtt" | "srt" }) => {
+      const text = unwrap(
+        await api.api.v1
+          .videos({ id: videoId })
+          .captions({ language: input.language })
+          .file.get({ query: { format: input.format } }),
+      );
+      const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${videoId}.${input.language}.${input.format}`;
+      link.click();
+      URL.revokeObjectURL(url);
+    },
+    onError: reportFailure("Could not download the captions"),
+  });
+}
+
+/** Asks for review, approves, sends back or comments (MKT-19). */
+export function useReviewStep(videoId: string) {
+  const invalidate = useInvalidateVideos();
+  return useMutation({
+    mutationFn: async (input: { action: "request" | "approve" | "request_changes" | "comment"; comment?: string }) =>
+      unwrap(await api.api.v1.videos({ id: videoId }).review.post(input)),
+    onSuccess: invalidate,
+    onError: reportFailure("Could not update the review"),
+  });
+}
+
+/** Takes a video down (it stops playing everywhere) or reinstates it (MKT-36). */
+export function useTakedown(videoId: string) {
+  const invalidate = useInvalidateVideos();
+  return useMutation({
+    mutationFn: async (input: { action: "takedown"; reason: string } | { action: "reinstate" }) =>
+      input.action === "takedown"
+        ? unwrap(await api.api.v1.videos({ id: videoId }).takedown.post({ reason: input.reason }))
+        : unwrap(await api.api.v1.videos({ id: videoId }).reinstate.post()),
+    onSuccess: async (_result, input) => {
+      toast.success(input.action === "takedown" ? "Video taken down" : "Video reinstated");
+      await invalidate();
+    },
+    onError: reportFailure("Could not change the takedown"),
   });
 }
 

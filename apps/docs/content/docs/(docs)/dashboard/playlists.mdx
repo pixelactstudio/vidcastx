@@ -1,0 +1,30 @@
+---
+title: Playlists
+description: Put videos in a playing order, share the playlist as a page or an embed, and add videos from their own page.
+---
+
+**Playlists** (sidebar, **Media**) lists the organization's playlists with their visibility and number of videos. Every member can create one; its creator and the owners and admins can change it. For the API side, see [Playlists](/docs/video/playlists).
+
+## Create a playlist
+
+**Create playlist** asks for a **Title**, an optional **Description** and the visibility: **Private** (only your team) or **Public** (anyone with the link). The new playlist opens on its own page.
+
+## A playlist's page
+
+| Part                | What it does                                                                                             |
+| ------------------- | -------------------------------------------------------------------------------------------------------- |
+| **Details**         | Change the title, description and visibility.                                                            |
+| Videos              | The videos in playing order. The arrows move a video up or down; the cross removes it from the playlist. |
+| **Add videos**      | Pick ready videos, filtered by title, and add them at the end.                                           |
+| **Share**           | For a public playlist: **Link** to its page and **Embed** code for an `<iframe>`.                        |
+| **Delete playlist** | Deletes the playlist. Its videos stay in the library.                                                    |
+
+A video in the trash shows **In the trash** and is skipped on the public page.
+
+## From a video's page
+
+**Add to a playlist** in the video page's header lists every playlist, with a check next to those that hold the video. Choose one to add the video at the end, or to remove it.
+
+## What viewers see
+
+The playlist page at `/p/{playbackId}` plays the first video, shows the list with **Now playing** and **Up next**, and starts the next video when one ends. The embed shows the same rail next to the player. Only public, ready videos appear. See [Watch page and embed](/docs/dashboard/sharing).

@@ -54,6 +54,9 @@ const RESOURCE_BY_SEGMENT: Record<string, ApiKeyResource> = {
   folders: "videos",
   search: "videos",
   ai: "videos",
+  playlists: "videos",
+  accessibility: "videos",
+  reports: "videos",
   uploads: "uploads",
   "live-streams": "live",
   webhooks: "webhooks",
@@ -63,6 +66,9 @@ const RESOURCE_BY_SEGMENT: Record<string, ApiKeyResource> = {
 
 /** Routes under `/v1/videos/:id/` that hand out playback rights rather than change the video. */
 const PLAYBACK_SUBRESOURCES = new Set(["playback-token", "share-links"]);
+
+/** Routes under `/v1/ai/` about the organization's AI spend and settings rather than its videos (AI-18). */
+const ORGANIZATION_AI_SUBRESOURCES = new Set(["settings", "usage"]);
 
 const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -78,8 +84,10 @@ export function scopeForRequest(method: string, pathname: string): ApiKeyScope {
   const owner = segment === undefined ? undefined : RESOURCE_BY_SEGMENT[segment];
   if (owner === undefined) return "admin";
   const sub = parts[v1 + 3];
-  const resource: ApiKeyResource =
-    owner === "videos" && sub !== undefined && PLAYBACK_SUBRESOURCES.has(sub) ? "playback" : owner;
+  const aiSub = segment === "ai" ? parts[v1 + 2] : undefined;
+  let resource: ApiKeyResource = owner;
+  if (owner === "videos" && sub !== undefined && PLAYBACK_SUBRESOURCES.has(sub)) resource = "playback";
+  if (aiSub !== undefined && ORGANIZATION_AI_SUBRESOURCES.has(aiSub)) resource = "organization";
   const access: Access = READ_METHODS.has(method.toUpperCase()) ? "read" : "write";
   return `${resource}:${access}` as const;
 }

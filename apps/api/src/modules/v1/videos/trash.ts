@@ -9,6 +9,7 @@ import { videos } from "@vidcastx/database/schema/video-schema";
 import { cancelPendingTranscodeJob } from "@vidcastx/queue";
 import { redis } from "@vidcastx/redis";
 
+import { audioTracksPrefix, downloadsPrefix, imagesPrefix } from "../media/keys";
 import { DEFAULT_TRASH_RETENTION_DAYS } from "../organization-settings/service";
 import { emitVideoDeleted } from "./events";
 import { storyboardPrefix } from "./service";
@@ -46,14 +47,22 @@ async function expiredTrashIds(now: Date, instanceDays: number, limit: number): 
 
 /**
  * Prefixes owned by one video: every HLS rendition and storyboard sheet the
- * transcoder wrote, and every caption file the AI pipeline wrote (including
- * ones from earlier runs that no asset row points at any more).
+ * transcoder wrote, every caption file the AI pipeline wrote (including
+ * ones from earlier runs that no asset row points at any more), its
+ * downloads, uploaded audio tracks and rendered images. A video whose file
+ * was replaced (MKT-44) keeps its media under its replacement's id too.
  */
-function videoPrefixes(video: Pick<DeletableVideo, "id" | "orgId">): string[] {
+function videoPrefixes(video: Pick<DeletableVideo, "id" | "orgId" | "storageId">): string[] {
+  const storageIds = video.storageId && video.storageId !== video.id ? [video.id, video.storageId] : [video.id];
   return [
-    `processed/${video.orgId}/${video.id}/`,
+    ...storageIds.flatMap((storageId) => [
+      `processed/${video.orgId}/${storageId}/`,
+      storyboardPrefix(video.orgId, storageId),
+      downloadsPrefix(video.orgId, storageId),
+      imagesPrefix(video.orgId, storageId),
+    ]),
     `captions/${video.orgId}/${video.id}/`,
-    storyboardPrefix(video.orgId, video.id),
+    audioTracksPrefix(video.orgId, video.id),
   ];
 }
 
@@ -62,6 +71,7 @@ function transcodeOutputPrefixes(video: Pick<DeletableVideo, "id" | "orgId">): s
   return [
     `processed/${video.orgId}/${video.id}/`,
     storyboardPrefix(video.orgId, video.id),
+    downloadsPrefix(video.orgId, video.id),
     `thumbnails/${video.orgId}/${video.id}.`,
     `previews/${video.orgId}/${video.id}.`,
     `audio/${video.orgId}/${video.id}.`,
@@ -115,6 +125,21 @@ export async function cleanUpAfterDeletedTranscode(videoId: string, reported: st
  * Emits `video.deleted`.
  */
 export async function deleteVideoPermanently(video: DeletableVideo): Promise<void> {
+  // Its pending file replacements (MKT-44) go with it; their rows cascade, their files do not.
+  const replacements = await db.query.videos.findMany({
+    where: eq(videos.replacesVideoId, video.id),
+    with: { assets: { columns: { storageKey: true } } },
+  });
+  for (const replacement of replacements) await deleteStoredMedia(replacement);
+  await deleteStoredMedia(video);
+  await db.delete(videos).where(and(eq(videos.id, video.id), eq(videos.orgId, video.orgId)));
+  await invalidatePlayable(video.playbackId);
+
+  await emitVideoDeleted(video);
+}
+
+/** Stop a video's transcode and delete every file it has: its folders, asset files and source. */
+async function deleteStoredMedia(video: DeletableVideo): Promise<void> {
   await stopTranscodeOfDeleted(video);
   const storage = objectStorage();
   const prefixes = videoPrefixes(video);
@@ -125,10 +150,6 @@ export async function deleteVideoPermanently(video: DeletableVideo): Promise<voi
 
   await Promise.all(prefixes.map(async (prefix) => storage.deletePrefix(prefix)));
   await Promise.all([...keys].map(async (key) => storage.deleteObject(key)));
-  await db.delete(videos).where(and(eq(videos.id, video.id), eq(videos.orgId, video.orgId)));
-  await invalidatePlayable(video.playbackId);
-
-  await emitVideoDeleted(video);
 }
 
 /**

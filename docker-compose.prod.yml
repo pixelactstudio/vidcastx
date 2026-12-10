@@ -218,6 +218,7 @@ services:
       CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
       RATE_LIMIT_VIEWS_PER_MINUTE: ${RATE_LIMIT_VIEWS_PER_MINUTE:-}
       RATE_LIMIT_WATCH_PER_MINUTE: ${RATE_LIMIT_WATCH_PER_MINUTE:-}
+      RATE_LIMIT_IMAGES_PER_MINUTE: ${RATE_LIMIT_IMAGES_PER_MINUTE:-}
       RATE_LIMIT_MCP_PER_MINUTE: ${RATE_LIMIT_MCP_PER_MINUTE:-}
       RATE_LIMIT_WORKER_TOKENS_PER_MINUTE: ${RATE_LIMIT_WORKER_TOKENS_PER_MINUTE:-}
       RATE_LIMIT_LIVE_AUTH_FAILURES_PER_MINUTE: ${RATE_LIMIT_LIVE_AUTH_FAILURES_PER_MINUTE:-}
@@ -250,6 +251,8 @@ services:
       RETENTION_AUDIT_EVENT_DAYS: ${RETENTION_AUDIT_EVENT_DAYS:-}
       TRASH_RETENTION_DAYS: ${TRASH_RETENTION_DAYS:-}
       EXPORT_RETENTION_DAYS: ${EXPORT_RETENTION_DAYS:-}
+      # Days a ready video's original upload is kept (empty: for good)
+      SOURCE_RETENTION_DAYS: ${SOURCE_RETENTION_DAYS:-}
       # Upload from a URL: size limit (bytes), timeouts (seconds) and the SSRF guard off-switch
       INGEST_MAX_BYTES: ${INGEST_MAX_BYTES:-10737418240}
       INGEST_CONNECT_TIMEOUT_SECONDS: ${INGEST_CONNECT_TIMEOUT_SECONDS:-30}
@@ -270,6 +273,8 @@ services:
       LIVE_MAX_SESSION_SECONDS: ${LIVE_MAX_SESSION_SECONDS:-43200}
       # Longest DVR window a stream may set (seconds); the live worker keeps that much on live_hls
       LIVE_DVR_MAX_SECONDS: ${LIVE_DVR_MAX_SECONDS:-14400}
+      # Streaming platforms one live stream may restream to
+      LIVE_MAX_SIMULCAST_TARGETS: ${LIVE_MAX_SIMULCAST_TARGETS:-5}
       # Live ingest: MediaMTX's control API, the live worker's read password, and the ingest addresses
       # shown to encoders (default: the API's host on 1935 and 8890; RTMPS only when a certificate is set)
       MEDIAMTX_API_URL: http://mediamtx:9997
@@ -350,6 +355,12 @@ services:
       AI_LLM_CONTEXT_TOKENS: ${AI_LLM_CONTEXT_TOKENS:-}
       AI_TRANSLATION_BATCH_SIZE: ${AI_TRANSLATION_BATCH_SIZE:-}
       AI_EMBEDDINGS_TIMEOUT_SECONDS: ${AI_EMBEDDINGS_TIMEOUT_SECONDS:-}
+      AI_PRICE_STT_PER_MINUTE: ${AI_PRICE_STT_PER_MINUTE:-}
+      AI_PRICE_LLM_INPUT_PER_MILLION_TOKENS: ${AI_PRICE_LLM_INPUT_PER_MILLION_TOKENS:-}
+      AI_PRICE_LLM_OUTPUT_PER_MILLION_TOKENS: ${AI_PRICE_LLM_OUTPUT_PER_MILLION_TOKENS:-}
+      AI_PRICE_EMBEDDINGS_PER_MILLION_TOKENS: ${AI_PRICE_EMBEDDINGS_PER_MILLION_TOKENS:-}
+      AI_MONTHLY_MINUTES_LIMIT: ${AI_MONTHLY_MINUTES_LIMIT:-}
+      AI_MONTHLY_COST_LIMIT_USD: ${AI_MONTHLY_COST_LIMIT_USD:-}
       # Logs: level, json or text, and an optional Sentry-compatible DSN for errors
       LOG_LEVEL: ${LOG_LEVEL:-info}
       LOG_FORMAT: ${LOG_FORMAT:-json}
@@ -461,6 +472,7 @@ services:
       # TRANSCODER_HW_ENCODER sets the transcoder alone; HW_ENCODER still sets both workers.
       HW_ENCODER: ${TRANSCODER_HW_ENCODER:-${HW_ENCODER:-libx264}}
       CONCURRENT_JOBS: ${CONCURRENT_JOBS:-2}
+      IMAGE_CONCURRENT_JOBS: ${IMAGE_CONCURRENT_JOBS:-2}
       SHUTDOWN_GRACE_SECONDS: ${SHUTDOWN_GRACE_SECONDS:-30}
       HEALTH_PORT: "4100"
       # Empty means the worker's default (see the docs' configuration page).

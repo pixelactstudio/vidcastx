@@ -3,22 +3,42 @@ import type { Principal } from "@server/auth/principal";
 import type { ApiKeyScope } from "@server/auth/scopes";
 import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
 import { videoInsights, videoTranscript } from "@server/ai/read";
-import { scheduleCaptionTranslation } from "@server/ai/schedule";
+import { RERUN_REFUSALS, scheduleCaptionTranslation, scheduleVideoAi } from "@server/ai/schedule";
 import { searchLibrary } from "@server/ai/search";
+import { AI_STAGES } from "@server/ai/stages";
+import { monthOf, parseMonth } from "@server/ai/usage";
 import { canEditVideo, canManage, EDIT_VIDEO_FORBIDDEN, hasScope, VIEWER_FORBIDDEN } from "@server/auth/principal";
 import { deleteCaptionTrack, listCaptionTracks, saveCaptionTrack } from "@server/captions/store";
 import { checkWebVtt, LANGUAGE_PATTERN, MAX_CAPTIONS_BYTES } from "@server/captions/webvtt";
 import { startIngest } from "@server/ingest/enqueue";
+import { readLiveStreamHealth } from "@server/live/health";
+import { presentLiveStream } from "@server/live/presenter";
+import { liveSettings } from "@server/live/settings";
+import { isLive } from "@server/live/transitions";
+import { aiUsageReport } from "@server/modules/v1/ai/usage-report";
 import { FolderService, presentFolder } from "@server/modules/v1/folders/service";
-import { playbackSettings } from "@server/modules/v1/playback/settings";
+import { LiveStreamService } from "@server/modules/v1/live-streams/service";
+import { MediaService } from "@server/modules/v1/media/service";
+import { resolveOrgDefaults } from "@server/modules/v1/organization-settings/service";
+import { playbackSettings, playbackTokenTtl } from "@server/modules/v1/playback/settings";
 import { signPlaybackToken } from "@server/modules/v1/playback/token";
+import { masterPlaylistUrl } from "@server/modules/v1/playback/urls";
 import { presentTrack, TRANSLATE_REFUSALS } from "@server/modules/v1/videos/captions";
 import { emitVideoEvent } from "@server/modules/v1/videos/events";
+import {
+  MAX_METADATA_VALUE_LENGTH,
+  MAX_TAG_LENGTH,
+  MAX_TAGS,
+  METADATA_KEY_PATTERN,
+  parseTagFilter,
+} from "@server/modules/v1/videos/labels";
 import { decodeListCursor } from "@server/modules/v1/videos/list-cursor";
 import { presentVideo } from "@server/modules/v1/videos/presenter";
+import { mustStartPrivate, publishRefusal } from "@server/modules/v1/videos/publishing";
 import { VideoService } from "@server/modules/v1/videos/service";
 import { z } from "zod";
 
+import { liveStreamStatusEnum } from "@vidcastx/database/schema/live-stream-schema";
 import { videoStatusEnum } from "@vidcastx/database/schema/video-schema";
 
 import { toInputSchema } from "./input-schema";
@@ -129,6 +149,13 @@ const Language = z
   .describe("BCP 47 language tag, e.g. `en` or `pt-BR`");
 const ExternalId = z.string().min(1).max(128).describe("Your own ID for the video, such as a record ID. Not unique.");
 const Passthrough = z.string().max(1000).describe("Up to 1,000 characters of your own data, returned untouched");
+const Tags = z
+  .array(z.string().min(1).max(MAX_TAG_LENGTH))
+  .max(MAX_TAGS)
+  .describe("Labels for organizing the library; stored lowercase. Sending them replaces the video's tags.");
+const Metadata = z
+  .record(z.string().regex(new RegExp(METADATA_KEY_PATTERN)), z.string().max(MAX_METADATA_VALUE_LENGTH))
+  .describe("Your own key-value data (string values). Sending it replaces the whole object.");
 
 /** Owners and admins (and API keys) only: the REST routes behind these tools need the same. */
 const MANAGER_ONLY = "This needs an owner or admin role";
@@ -167,6 +194,8 @@ const listVideos = defineTool({
     externalId: z.string().min(1).max(128).optional().describe("Only videos with this external ID (your own ID)"),
     createdAfter: Timestamp.optional().describe("Only videos created strictly after this time (ISO 8601)"),
     createdBefore: Timestamp.optional().describe("Only videos created strictly before this time (ISO 8601)"),
+    tag: z.string().min(1).max(1000).optional().describe("Comma-separated tags; only videos carrying every one"),
+    metadata: Metadata.optional().describe("Only videos whose metadata holds every one of these key-value pairs"),
     limit: z.number().int().min(1).max(100).default(20).describe("Videos per page"),
     cursor: z.string().min(1).optional().describe("`nextCursor` from the previous page"),
   }),
@@ -185,6 +214,8 @@ const listVideos = defineTool({
       externalId: input.externalId,
       createdAfter: input.createdAfter === undefined ? undefined : new Date(input.createdAfter),
       createdBefore: input.createdBefore === undefined ? undefined : new Date(input.createdBefore),
+      tags: parseTagFilter(input.tag),
+      metadata: input.metadata,
     });
     return ok({ total, nextCursor, videos });
   },
@@ -237,7 +268,7 @@ const getInsights = defineTool({
   name: "get_insights",
   title: "Get AI insights",
   description:
-    "What the AI pipeline produced for a video: a summary with key points, its topics and chapters (start seconds and title). `status` is `disabled` when the server has no AI configured, and `completed` once everything is ready." +
+    "What the AI pipeline produced for a video: a summary with key points, its topics, chapters (start seconds and title), AI tags (`aiTags`) and the organization's structured extraction (`extraction`, shaped by its own schema; null when it has none). `status` is `disabled` when the server has no AI configured, and `completed` once everything is ready." +
     USER_CONTENT,
   input: z.object({ videoId: VideoId }),
   scope: "videos:read",
@@ -255,6 +286,8 @@ const getInsights = defineTool({
         : null,
       topics: insights.summary?.topics ?? [],
       chapters: insights.chapters,
+      aiTags: insights.aiTags,
+      extraction: insights.extraction,
     });
   },
 });
@@ -309,14 +342,49 @@ const createVideoFromUrl = defineTool({
     folderId: FolderId.optional().describe("Folder to put the video in (from list_folders); the root by default"),
     externalId: ExternalId.optional(),
     passthrough: Passthrough.optional(),
+    tags: Tags.optional(),
+    metadata: Metadata.optional(),
   }),
   scope: "videos:write",
   hints: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   run: async ({ url, ...settings }, { principal }) => {
-    const created = await VideoService.createDraft(principal.userId, principal.orgId, { input: { url }, ...settings });
+    const reviewFirst = await mustStartPrivate(principal);
+    const created = await VideoService.createDraft(principal.userId, principal.orgId, {
+      input: { url },
+      ...settings,
+      ...(reviewFirst ? { visibility: "private" as const } : {}),
+    });
     if (!created.ok) return refuse(created.error.replace("input.url", "url"));
     await emitVideoEvent("video.created", created.video.id);
     await startIngest({ videoId: created.video.id, orgId: principal.orgId, url });
+    return ok(created.video);
+  },
+});
+
+const createClip = defineTool({
+  name: "create_clip",
+  title: "Create a clip",
+  description:
+    "Make a new video from part of a ready video: from `start` to `end` seconds, cut on the server from its kept source file and then processed like an upload. Returns the new video, queued; check progress with get_video. It starts private unless its folder makes new videos public. Fails when the video is not ready or its source file was deleted by the retention policy.",
+  input: z.object({
+    videoId: VideoId.describe("The ready video to clip (vid_…)"),
+    start: z.number().min(0).describe("Seconds into the video the clip starts at"),
+    end: z.number().positive().describe("Seconds into the video the clip ends at, at least a second after start"),
+    title: z.string().trim().min(1).max(200).optional().describe("Title; defaults to the video's title with (clip)"),
+    description: z.string().max(5000).optional().describe("Description"),
+    folderId: FolderId.optional().describe("Folder to put the clip in (from list_folders); the root by default"),
+  }),
+  scope: "videos:write",
+  hints: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  run: async ({ videoId, start, end, ...settings }, { principal }) => {
+    const created = await MediaService.createClip(
+      principal.userId,
+      principal.orgId,
+      { ...settings, input: { videoId, start, end } },
+      principal.folderIds,
+    );
+    if (!created.ok) return refuse(created.error);
+    await emitVideoEvent("video.created", created.video.id);
     return ok(created.video);
   },
 });
@@ -328,10 +396,13 @@ async function patchVideo(videoId: string, patch: VideoPatch, context: ToolConte
   const found = await ownVideo(videoId, context);
   if (!found) return refuse(VIDEO_NOT_FOUND);
   if (!canEditVideo(context.principal, found)) return refuse(EDIT_VIDEO_FORBIDDEN);
+  const refusal = await publishRefusal(context.principal, found, patch);
+  if (refusal) return refuse(refusal.error);
 
   const updated = await VideoService.updateMetadata(found.id, context.principal.orgId, patch);
   if (!updated.ok) return refuse(updated.error);
   await emitVideoEvent("video.updated", found.id);
+  if (updated.published) await emitVideoEvent("video.published", found.id);
 
   const current = await ownVideo(found.id, context);
   if (!current) return refuse(VIDEO_NOT_FOUND);
@@ -343,7 +414,7 @@ const updateVideo = defineTool({
   name: "update_video",
   title: "Update a video",
   description:
-    "Change a video's title, description, folder, pin, external ID or passthrough data. Who may watch it is set_video_visibility's job. Returns the updated video.",
+    "Change a video's title, description, folder, pin, tags, metadata, external ID or passthrough data. Who may watch it is set_video_visibility's job. Returns the updated video.",
   input: z.object({
     videoId: VideoId,
     title: z.string().trim().min(1).max(200).optional().describe("New title"),
@@ -352,6 +423,8 @@ const updateVideo = defineTool({
     pinned: z.boolean().optional().describe("Pin the video at the top of its folder"),
     externalId: ExternalId.nullable().optional(),
     passthrough: Passthrough.nullable().optional(),
+    tags: Tags.optional(),
+    metadata: Metadata.optional(),
   }),
   scope: "videos:write",
   hints: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -545,6 +618,142 @@ const translateCaptions = defineTool({
   },
 });
 
+const rerunAi = defineTool({
+  name: "rerun_ai",
+  title: "Re-run AI on a video",
+  description:
+    "Queue the AI pipeline for a ready video again: transcript and captions, chapters and summary, tags, extraction and search index, replacing what the previous run made (uploaded captions are kept). Pass `stages` to redo only some; `embed` re-indexes search without transcribing again. Each run is paid provider usage and counts toward the organization's monthly AI limit (see get_ai_usage). Check progress with get_insights. Needs an owner or admin role.",
+  input: z.object({
+    videoId: VideoId,
+    stages: z
+      .array(z.enum(AI_STAGES))
+      .min(1)
+      .optional()
+      .describe("Only these stages; the others keep their outputs. Default: every stage the organization runs"),
+    language: Language.nullable()
+      .optional()
+      .describe("Transcribe as this spoken language instead of detecting it; null goes back to detection"),
+  }),
+  scope: "videos:write",
+  hints: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  run: async ({ videoId, stages, language }, context) => {
+    if (!canManage(context.principal.role)) return refuse(MANAGER_ONLY);
+    const found = await ownVideo(videoId, context);
+    if (!found) return refuse(VIDEO_NOT_FOUND);
+    const result = await scheduleVideoAi(found.id, {
+      trigger: "request",
+      stages: stages ? [...new Set(stages)] : undefined,
+      language,
+    });
+    if (result.ok) return ok({ videoId: found.id, status: "queued", stages: result.stages });
+    if (result.reason === "not_found") return refuse(VIDEO_NOT_FOUND);
+    return refuse(RERUN_REFUSALS[result.reason]);
+  },
+});
+
+const createPlaybackToken = defineTool({
+  name: "create_playback_token",
+  title: "Create a playback token",
+  description:
+    "Mint a short-lived token that lets anyone holding it play a private (`signed`) video, with the HLS `playbackUrl` that carries it, for a player or an app. It cannot be revoked before it expires (`expiresAt`), so only mint one for a person or system that may watch the video. For a link to the watch page use get_watch_link instead.",
+  input: z.object({
+    videoId: VideoId,
+    ttlSeconds: z
+      .number()
+      .int()
+      .min(60)
+      .optional()
+      .describe("Lifetime in seconds; the organization's default (else one hour) when omitted"),
+  }),
+  scope: "playback:write",
+  hints: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  run: async ({ videoId, ttlSeconds }, context) => {
+    const found = await ownVideo(videoId, context);
+    if (!found) return refuse(VIDEO_NOT_FOUND);
+    if (found.deletedAt) return refuse("The video is in the trash");
+    const lifetime = playbackTokenTtl(ttlSeconds, (await resolveOrgDefaults(found.orgId)).playbackTokenTtlSeconds);
+    if (!lifetime.ok) return refuse(lifetime.error);
+    const { token, expiresAt } = await signPlaybackToken(found.playbackId, lifetime.ttlSeconds);
+    return ok({
+      videoId: found.id,
+      playbackPolicy: found.playbackPolicy,
+      token,
+      playbackUrl: masterPlaylistUrl(found.playbackId, token),
+      expiresAt: expiresAt.toISOString(),
+    });
+  },
+});
+
+const LIVE_OFF = "Live streaming is not enabled on this server";
+const LiveStreamId = z
+  .string()
+  .regex(/^ls_/, "A live stream ID starts with ls_")
+  .describe("The live stream's ID (ls_…)");
+
+const listLiveStreams = defineTool({
+  name: "list_live_streams",
+  title: "List live streams",
+  description:
+    "The organization's live streams, newest first, with their status (`idle`, `active`, `disabled`, …), playback ID and settings. Stream keys are never shown. Pass the previous result's `nextCursor` as `cursor` for the next page.",
+  input: z.object({
+    status: z.enum(liveStreamStatusEnum.enumValues).optional().describe("Only streams in this status"),
+    limit: z.number().int().min(1).max(100).default(20).describe("Streams per page"),
+    cursor: z.string().min(1).optional().describe("`nextCursor` from the previous page"),
+  }),
+  scope: "live:read",
+  hints: READ_ONLY,
+  run: async ({ status, limit, cursor: rawCursor }, { principal }) => {
+    if (!liveSettings.enabled) return refuse(LIVE_OFF);
+    const cursor = rawCursor === undefined ? undefined : decodeListCursor(rawCursor, "ls");
+    if (cursor === null) return refuse("Invalid cursor");
+    const { liveStreams, total, nextCursor } = await LiveStreamService.list(principal.orgId, {
+      page: 1,
+      limit,
+      cursor,
+      status,
+    });
+    return ok({ total, nextCursor, liveStreams });
+  },
+});
+
+const getLiveStream = defineTool({
+  name: "get_live_stream",
+  title: "Get a live stream",
+  description:
+    "A live stream's settings and status, and while it is live what the encoder sends (`health`: resolution, frame rate, bitrate, keyframe interval). `health` is null when the stream is not live. The stream key is never shown.",
+  input: z.object({ liveStreamId: LiveStreamId }),
+  scope: "live:read",
+  hints: READ_ONLY,
+  run: async ({ liveStreamId }, { principal }) => {
+    if (!liveSettings.enabled) return refuse(LIVE_OFF);
+    const stream = await LiveStreamService.get(liveStreamId, principal.orgId);
+    if (!stream) return refuse("Live stream not found");
+    const health = isLive(stream.status) ? await readLiveStreamHealth(stream.id) : null;
+    return ok({ ...presentLiveStream(stream), health });
+  },
+});
+
+const getAiUsage = defineTool({
+  name: "get_ai_usage",
+  title: "Get AI usage",
+  description:
+    "What the organization's AI spent in a calendar month (UTC): audio minutes, tokens and the estimated cost in US dollars, in total and by stage, with its monthly limits and which one is reached (`limitReached`; new AI runs are refused until the next month). Costs are estimates from the server's unit prices; `priced` says which parts have one.",
+  input: z.object({
+    month: z
+      .string()
+      .regex(/^\d{4}-\d{2}$/, "A month as YYYY-MM")
+      .optional()
+      .describe("Calendar month as YYYY-MM; this month by default"),
+  }),
+  scope: "organization:read",
+  hints: READ_ONLY,
+  run: async ({ month }, { principal }) => {
+    const parsed = month === undefined ? monthOf(new Date()) : parseMonth(month);
+    if (!parsed) return refuse("month must be YYYY-MM");
+    return ok(await aiUsageReport(principal.orgId, parsed));
+  },
+});
+
 /**
  * Every tool the server offers. None trashes or deletes a video; the ones
  * that publish a video or replace or remove captions say `destructiveHint`.
@@ -559,6 +768,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
   listFolders,
   listCaptions,
   createVideoFromUrl,
+  createClip,
   updateVideo,
   setVideoVisibility,
   createFolder,
@@ -566,6 +776,11 @@ export const MCP_TOOLS: readonly McpTool[] = [
   deleteCaptions,
   translateCaptions,
   retryVideo,
+  rerunAi,
+  createPlaybackToken,
+  listLiveStreams,
+  getLiveStream,
+  getAiUsage,
 ];
 
 const TOOLS_BY_NAME = new Map(MCP_TOOLS.map((tool) => [tool.descriptor.name, tool]));

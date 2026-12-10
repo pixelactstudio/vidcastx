@@ -246,7 +246,7 @@ describe("event fan-out", () => {
     // Same allowlist as the API response: no internal columns.
     const payload = delivery?.payload as { data: Record<string, unknown> } | undefined;
     const data = payload?.data ?? {};
-    for (const internal of ["orgId", "uploaderId", "errorReason", "masterAccessUrl", "metadata"]) {
+    for (const internal of ["orgId", "uploaderId", "errorReason", "masterAccessUrl"]) {
       expect(Object.keys(data)).not.toContain(internal);
     }
     expect(data.thumbnailUrl).toBeTypeOf("string");

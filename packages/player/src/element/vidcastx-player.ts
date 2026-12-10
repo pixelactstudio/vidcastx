@@ -7,6 +7,7 @@ import type { LiveVideoPlayerElement } from "@videojs/html/live-video";
 import type { HlsJsVideoElement } from "@videojs/html/media/hlsjs-video";
 import type { VideoPlayerElement } from "@videojs/html/video";
 
+import type { AudioEngine } from "../core/audio-tracks";
 import type { CallToAction } from "../core/calls-to-action";
 import type { EndScreen } from "../core/end-screen";
 import type { LiveRecording, LiveView } from "../core/live";
@@ -17,10 +18,12 @@ import type { ResumeState } from "../core/resume";
 import type { ChapterCue } from "../core/tracks";
 import type { WatchMeter } from "../core/watch-meter";
 import type { WhepSession } from "../core/whep";
+import type { VidcastxAudioMenuElement } from "./audio-menu";
 import type { VidcastxChaptersElement } from "./chapters-menu";
 import type { VidcastxDvrBarElement } from "./dvr-bar";
 import type { PlayerChapter, PlayerErrorCode, PlayerLiveState } from "./events";
 import type { PlayerStore, TextTrackHandle } from "./player-store";
+import { audioMenuLabels } from "../core/audio-tracks";
 import { endCallToAction, overlayAt } from "../core/calls-to-action";
 import { dvrBar, dvrSeekPosition, HlsResume, seekWindow, webrtcDvrBar, webrtcSeekBehind } from "../core/dvr";
 import { endScreen } from "../core/end-screen";
@@ -197,6 +200,7 @@ export class VidcastxPlayerElement extends HTMLElement {
   #store: PlayerStore | null = null;
   #media: HlsJsVideoElement | null = null;
   #menu: VidcastxChaptersElement | null = null;
+  #audioMenu: VidcastxAudioMenuElement | null = null;
   #message: HTMLElement | null = null;
   #liveScreen: HTMLElement | null = null;
   /** Replay and "Up next" after a video ends (`end-screen`, `next-playback-id`). */
@@ -499,9 +503,10 @@ export class VidcastxPlayerElement extends HTMLElement {
     if (kind === "live") media.setAttribute("preload", "auto");
     else this.#syncPreload(media);
     const menu = document.createElement("vidcastx-chapters");
+    const audioMenu = document.createElement("vidcastx-audio-menu");
     // Only the live preset gets the DVR bar; it stays hidden unless the stream has a DVR window.
     const dvr = kind === "live" ? document.createElement("vidcastx-dvr-bar") : null;
-    skin.append(media, menu, ...(dvr ? [dvr] : []));
+    skin.append(media, menu, audioMenu, ...(dvr ? [dvr] : []));
     player.append(skin);
 
     const message = document.createElement("div");
@@ -523,6 +528,7 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#player = player;
     this.#media = media;
     this.#menu = menu;
+    this.#audioMenu = audioMenu;
     this.#message = message;
     this.#liveScreen = liveScreen;
     this.#endScreen = endScreenElement;
@@ -569,7 +575,11 @@ export class VidcastxPlayerElement extends HTMLElement {
       this.#applyStartTime();
       this.#applyPlaybackRate();
       this.#applyCaptions();
+      this.#syncAudioTracks();
       this.#syncControls();
+    });
+    on(audioMenu, "vidcastx-audio-select", (event) => {
+      if (event instanceof CustomEvent) this.#selectAudioTrack(event.detail);
     });
     on(media, "seeked", () => {
       const end = parseStartTime(this.endTime);
@@ -619,12 +629,15 @@ export class VidcastxPlayerElement extends HTMLElement {
     }
     const syncMenuVisibility = () => {
       menu.toggleAttribute("data-hidden", !store.controlsVisible && !menu.open);
+      audioMenu.toggleAttribute("data-hidden", !store.controlsVisible && !audioMenu.open);
     };
-    menu.onOpenChange = (open) => {
+    const lockControlsWhileOpen = (open: boolean) => {
       this.#releaseControls?.();
       this.#releaseControls = open ? store.requestControlsLock() : null;
       syncMenuVisibility();
     };
+    menu.onOpenChange = lockControlsWhileOpen;
+    audioMenu.onOpenChange = lockControlsWhileOpen;
     const unsubscribe = store.subscribe(() => {
       syncMenuVisibility();
       this.#syncDvr();
@@ -660,11 +673,13 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#built?.abort();
     this.#built = null;
     if (this.#menu) this.#menu.onOpenChange = null;
+    if (this.#audioMenu) this.#audioMenu.onOpenChange = null;
     this.replaceChildren();
     this.#player = null;
     this.#store = null;
     this.#media = null;
     this.#menu = null;
+    this.#audioMenu = null;
     this.#message = null;
     this.#liveScreen = null;
     this.#endScreen = null;
@@ -792,6 +807,7 @@ export class VidcastxPlayerElement extends HTMLElement {
     }
     this.#chapters = tracks.chapters;
     menu.setChapters(tracks.chapters);
+    this.#audioMenu?.toggleAttribute("data-below-chapters", tracks.chapters.length > 0);
 
     this.#reportView = resume ? resume.reportView : this.#viewBeacon(viewsUrl);
     this.#watchMeter = this.#meter(viewsUrl);
@@ -1233,11 +1249,34 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#stayOnHls = false;
     this.#stopLive();
     this.#menu?.setChapters([]);
+    this.#audioMenu?.setTracks([], -1);
     if (this.#media?.source) this.#media.source = null;
     this.#hideMessage();
     this.#hideEndScreen();
     this.#ctaDismissed = new Set();
     this.#showOverlay(null);
+  }
+
+  // ─── Audio tracks ─────────────────────────────────────────────────
+
+  /** The stream's audio renditions in the audio menu, once hls.js has read the master playlist. */
+  #syncAudioTracks(): void {
+    const audioMenu = this.#audioMenu;
+    if (!audioMenu) return;
+    const engine: AudioEngine | null = this.#media?.engine ?? null;
+    if (!engine) {
+      // The browser's own HLS (Safari) switches audio in its own controls.
+      audioMenu.setTracks([], -1);
+      return;
+    }
+    audioMenu.setTracks(audioMenuLabels(engine.audioTracks), engine.audioTrack);
+  }
+
+  /** Plays the audio rendition the viewer picked. */
+  #selectAudioTrack(detail: unknown): void {
+    const engine: AudioEngine | null = this.#media?.engine ?? null;
+    if (!engine || typeof detail !== "object" || detail === null || !("index" in detail)) return;
+    if (typeof detail.index === "number") engine.audioTrack = detail.index;
   }
 
   // ─── End screen ─────────────────────────────────────────────────────

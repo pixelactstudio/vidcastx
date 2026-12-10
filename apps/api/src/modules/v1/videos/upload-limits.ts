@@ -23,16 +23,16 @@ export function formatBytes(bytes: number): string {
   return `${rounded} ${UNITS[unit] ?? "bytes"}`;
 }
 
-/** The refusal for a file over the limit. */
-export function fileTooLarge() {
+/** The refusal for a file over `maxBytes` (the organization's limit, by default the server's). */
+export function fileTooLarge(maxBytes: number = uploadSettings.maxBytes) {
   return {
     ok: false as const,
     code: 413 as const,
-    error: `The file is larger than this server accepts (${formatBytes(uploadSettings.maxBytes)})`,
+    error: `The file is larger than this server accepts (${formatBytes(maxBytes)})`,
   };
 }
 
-/** The refusal for a declared size over the limit, or null when it fits (or was not declared). */
-export function refuseDeclaredSize(size: number | undefined) {
-  return size !== undefined && size > uploadSettings.maxBytes ? fileTooLarge() : null;
+/** The refusal for a declared size over `maxBytes`, or null when it fits (or was not declared). */
+export function refuseDeclaredSize(size: number | undefined, maxBytes: number = uploadSettings.maxBytes) {
+  return size !== undefined && size > maxBytes ? fileTooLarge(maxBytes) : null;
 }

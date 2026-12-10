@@ -198,6 +198,17 @@ describe("presigned URLs", () => {
     expect(short.searchParams.get("X-Amz-Expires")).toBe("90");
   });
 
+  it("makes the browser save the file under the name given, without quotes or control characters", async () => {
+    await putObject("downloads/clip.mp4", "movie", "video/mp4");
+
+    const response = await fetch(await getDownloadUrl("downloads/clip.mp4", 60, 'My "best"\u0007 clip.mp4'));
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-disposition")).toBe(
+      `attachment; filename="My best clip.mp4"; filename*=UTF-8''My%20best%20clip.mp4`,
+    );
+  });
+
   it("refuses a download URL whose key was changed", async () => {
     await putObject("downloads/private.txt", "secret", "text/plain");
     await putObject("downloads/other.txt", "other", "text/plain");

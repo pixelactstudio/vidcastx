@@ -27,11 +27,15 @@ To open the page with the video parked at a given second, add `?t=` to its addre
 
 Under the player, every member can edit the video's title, description and visibility. **Save changes** becomes available once you change something.
 
-| Field           | Meaning                                                             |
-| --------------- | ------------------------------------------------------------------- |
-| **Title**       | Required, up to 200 characters.                                     |
-| **Description** | Up to 5,000 characters. Shown on the public watch page.             |
-| **Visibility**  | **Private (signed playback)** or **Public (anyone with the link)**. |
+| Field               | Meaning                                                                                                            |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| **Title**           | Required, up to 200 characters.                                                                                    |
+| **Description**     | Up to 5,000 characters. Shown on the public watch page.                                                            |
+| **Visibility**      | **Private (signed playback)** or **Public (anyone with the link)**.                                                |
+| **Tags**            | Labels separated by commas, at most 20. **All videos** can filter by them.                                         |
+| **Publish on**      | A private video only: the date and time it becomes public. Clear it to cancel.                                     |
+| **Accessibility**   | Audio description: **Not stated**, **Included** or **Not needed**. See [Accessibility](/docs/video/accessibility). |
+| **Custom metadata** | Key-value pairs, one per line as `key=value`, at most 50.                                                          |
 
 **Public** videos play for anyone who has the link. **Private** videos need a playback token, which the dashboard creates for itself and which you can hand out as a [signed link](#signed-links). The **About this video** card shows the result as the playback policy: **Signed** for private, **Public** for public. See [Signed playback](/docs/video/signed-playback) for how tokens work.
 
@@ -108,15 +112,15 @@ The trash button next to one removes it. A video has up to 10. See [Calls to act
 
 The card at the top of the right column has three tabs, filled by [AI processing](/docs/video/ai) once the video is ready:
 
-| Tab            | What it shows                                                                                           |
-| -------------- | ------------------------------------------------------------------------------------------------------- |
-| **Chapters**   | Titled sections with their start time. Click one to jump there. The chapter playing now is highlighted. |
-| **Summary**    | A one-line summary, a longer one, **Key points** and topic tags.                                        |
-| **Transcript** | The spoken words in timed lines. Click a line to jump there; the line playing now is highlighted.       |
+| Tab            | What it shows                                                                                                                                             |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Chapters**   | Titled sections with their start time. Click one to jump there. The chapter playing now is highlighted.                                                   |
+| **Summary**    | A one-line summary, a longer one, **Key points**, topic tags, and the organization's **AI tags** and **Extraction** when [turned on](/docs/dashboard/ai). |
+| **Transcript** | The spoken words in timed lines. Click a line to jump there; the line playing now is highlighted.                                                         |
 
 Before the video is ready, the card says **Chapters, summary and transcript appear once the video is ready.** After that, each tab says **No chapters yet.**, **No summary yet.** or **No transcript yet.** until there is something to show.
 
-The **AI processing** card below shows the state of the run: **AI is not configured on this server.**, **Nothing has been generated yet.**, **Queued: waiting to start.**, **Working on the transcript, chapters and summary.**, **Transcript, captions, chapters and summary are ready.** or **Something went wrong. You can run it again.** It lists each stage with its state: **Transcript and captions**, **Chapters and summary**, **Search index**, and one line per caption translation (such as **Spanish captions**).
+The **AI processing** card below shows the state of the run: **AI is not configured on this server.**, **Nothing has been generated yet.**, **Queued: waiting to start.**, **Working on the transcript, chapters and summary.**, **Transcript, captions, chapters and summary are ready.** or **Something went wrong. You can run it again.** It lists each stage with its state: **Transcript and captions**, **Chapters and summary**, **Tags**, **Extraction**, **Search index**, and one line per caption translation (such as **Spanish captions**). When the server sets unit prices, the card also shows the run's estimated cost.
 
 **Re-run AI** queues the whole run again and replaces the previous results. It is for owners and admins, and works once the video is ready and no run is queued or running. Whether AI runs at all is up to whoever runs the server; see [AI providers](/docs/self-hosting/ai).
 
@@ -139,6 +143,22 @@ Owners and admins can change the tracks; members see **Only owners and admins ca
 To upload a track, enter the **Language** (a code such as `en`, `es` or `pt-BR`), an optional **Label** such as "English", choose a WebVTT (`.vtt`) file of at most 1 MB and choose **Upload captions**. A track you upload replaces the track in that language. The trash icon on a track deletes it after you confirm.
 
 Once the video has a track, **Translate into** asks the AI for more languages: enter up to 20 codes separated by commas, such as `es, fr`, and choose **Translate captions**. Every cue keeps its timing, and tracks you uploaded are never replaced. The card shows **Translating…** until the new tracks arrive. Translation needs a language model set up on the server; without one the request is refused with a message. See [Captions](/docs/video/captions).
+
+### Review and edit captions
+
+A track a person checked shows **Reviewed**. Owners and admins turn **Reviewed** on or off in the track's **…** menu. The download button saves the track as WebVTT or SRT.
+
+The pencil button opens **Edit captions**: a list of cues, each with its start, end and text. Add, remove or change cues, then choose **Save captions**. Saved captions count as reviewed and become **Uploaded**, so AI runs never replace them. You can upload an `.srt` file as well as a `.vtt` file.
+
+## Review
+
+The **Review** card asks a teammate to check the video before it goes public. **Ask for review** sets it to **Waiting for review**. Owners and admins then choose **Approve** or **Request changes** (with a comment). Anyone can add a comment. The history shows who did what. When the organization requires review, a member can make the video public only once it is approved. See [Review before publishing](/docs/video/videos#review-before-publishing).
+
+## Playlists and takedown
+
+**Add to a playlist** in the header lists the organization's playlists with a check next to the ones holding the video. See [Playlists](/docs/dashboard/playlists).
+
+Owners and admins also see **Take down**. After you enter a reason and confirm, the video stops playing everywhere and the page shows **This video is taken down**, with **Reinstate**. See [Abuse reports and takedown](/docs/video/abuse-reports).
 
 ## About this video
 

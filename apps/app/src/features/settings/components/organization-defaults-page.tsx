@@ -26,6 +26,8 @@ import {
   brandingValues,
   livePatch,
   liveValues,
+  mediaPatch,
+  mediaValues,
   restrictionsPatch,
   restrictionsValues,
   retentionPatch,
@@ -39,6 +41,7 @@ import {
   AiDefaultsSchema,
   BrandingSchema,
   LiveDefaultsSchema,
+  MediaDefaultsSchema,
   PlaybackRestrictionsSchema,
   RetentionDefaultsSchema,
   VideoDefaultsSchema,
@@ -171,6 +174,141 @@ function VideoSection({ settings, canEdit }: SectionProps) {
               <FolderPicker value={field.state.value} onChange={field.handleChange} />
               <FieldDescription>The library root when no folder is chosen.</FieldDescription>
             </Field>
+          )}
+        </form.Field>
+        <form.Field name="requireReview">
+          {(field) => (
+            <SwitchRow
+              id="require-review"
+              label="Review before publishing"
+              description="A member's video stays private until an owner or admin approves it. Owners, admins and API keys publish directly."
+              checked={field.state.value}
+              onChange={field.handleChange}
+            />
+          )}
+        </form.Field>
+      </fieldset>
+    </SettingsSection>
+  );
+}
+
+const MP4_SUPPORT_OPTIONS = ["none", "capped-1080p", "audio-only"] as const;
+const MAX_RESOLUTION_OPTIONS = ["", "720", "1080", "1440", "2160"] as const;
+
+function MediaSection({ settings, canEdit }: SectionProps) {
+  const save = useSave();
+  const form = useAppForm({
+    defaultValues: mediaValues(settings),
+    validators: { onSubmit: MediaDefaultsSchema },
+    onSubmit: async ({ value, formApi }) => {
+      await save(mediaPatch(value), () => {
+        formApi.reset(value);
+      });
+    },
+  });
+
+  return (
+    <SettingsSection
+      title="Media"
+      description="What the transcoder makes of new uploads: downloads, the tallest rendition, extra codecs and encryption."
+      onSubmit={() => {
+        void form.handleSubmit();
+      }}
+      footer={
+        <Footer canEdit={canEdit} hint="Applies to the next transcode of each video. A video can still set its own.">
+          <form.AppForm>
+            <form.Subscribe selector={(state) => state.isDirty}>
+              {(isDirty) => (
+                <form.SubmitButton disabled={!isDirty} pendingLabel="Saving...">
+                  Save
+                </form.SubmitButton>
+              )}
+            </form.Subscribe>
+          </form.AppForm>
+        </Footer>
+      }
+    >
+      <fieldset disabled={!canEdit} className="flex flex-col gap-4">
+        <form.Field name="defaultMp4Support">
+          {(field) => (
+            <Field>
+              <FieldLabel htmlFor="default-mp4-support">Downloads</FieldLabel>
+              <NativeSelect
+                id="default-mp4-support"
+                className="w-full"
+                value={field.state.value}
+                onChange={(event) => {
+                  field.handleChange(MP4_SUPPORT_OPTIONS.find((option) => option === event.target.value) ?? "none");
+                }}
+              >
+                <NativeSelectOption value="none">None</NativeSelectOption>
+                <NativeSelectOption value="capped-1080p">MP4 (up to 1080p) and M4A audio</NativeSelectOption>
+                <NativeSelectOption value="audio-only">M4A audio only</NativeSelectOption>
+              </NativeSelect>
+              <FieldDescription>
+                Files viewers can save, served through the playback API under the video&apos;s playback rules.
+              </FieldDescription>
+            </Field>
+          )}
+        </form.Field>
+        <form.Field name="maxResolution">
+          {(field) => (
+            <Field>
+              <FieldLabel htmlFor="max-resolution">Highest resolution</FieldLabel>
+              <NativeSelect
+                id="max-resolution"
+                className="w-full"
+                value={field.state.value}
+                onChange={(event) => {
+                  field.handleChange(MAX_RESOLUTION_OPTIONS.find((option) => option === event.target.value) ?? "");
+                }}
+              >
+                <NativeSelectOption value="">This server&apos;s default</NativeSelectOption>
+                <NativeSelectOption value="720">720p</NativeSelectOption>
+                <NativeSelectOption value="1080">1080p</NativeSelectOption>
+                <NativeSelectOption value="1440">1440p</NativeSelectOption>
+                <NativeSelectOption value="2160">2160p (4K)</NativeSelectOption>
+              </NativeSelect>
+              <FieldDescription>
+                Never above the source. 1440p and 4K take far longer to encode and use more storage.
+              </FieldDescription>
+            </Field>
+          )}
+        </form.Field>
+        <form.Field name="hevcEnabled">
+          {(field) => (
+            <SwitchRow
+              id="hevc-enabled"
+              disabled={!canEdit}
+              label="HEVC renditions"
+              description="Smaller files for players that support HEVC, next to H.264. HDR sources keep HDR in them."
+              checked={field.state.value}
+              onChange={field.handleChange}
+            />
+          )}
+        </form.Field>
+        <form.Field name="av1Enabled">
+          {(field) => (
+            <SwitchRow
+              id="av1-enabled"
+              disabled={!canEdit}
+              label="AV1 renditions"
+              description="Smaller still, but slow to encode. Skipped when this server's FFmpeg has no AV1 encoder."
+              checked={field.state.value}
+              onChange={field.handleChange}
+            />
+          )}
+        </form.Field>
+        <form.Field name="hlsEncryption">
+          {(field) => (
+            <SwitchRow
+              id="hls-encryption"
+              disabled={!canEdit}
+              label="Encrypt segments (AES-128)"
+              description="The key is served by the playback API under the video's rules. Not DRM. Encrypted videos get no HEVC or AV1."
+              checked={field.state.value}
+              onChange={field.handleChange}
+            />
           )}
         </form.Field>
       </fieldset>
@@ -326,17 +464,18 @@ function RetentionSection({ settings, canEdit }: SectionProps) {
       });
     },
   });
-  const { trashRetentionDays, playbackTokenTtlSeconds } = settings.instanceDefaults;
+  const { trashRetentionDays, sourceRetentionDays, playbackTokenTtlSeconds } = settings.instanceDefaults;
+  const sourceDefault = sourceRetentionDays === 0 ? "kept for good" : `${String(sourceRetentionDays)} days`;
 
   return (
     <SettingsSection
-      title="Trash and playback tokens"
+      title="Retention and playback tokens"
       description="Leave a field empty to use the server's default."
       onSubmit={() => {
         void form.handleSubmit();
       }}
       footer={
-        <Footer canEdit={canEdit} hint="Retention applies at the next purge, which runs daily.">
+        <Footer canEdit={canEdit} hint="Retention applies at the next purge, which runs hourly.">
           <form.AppForm>
             <form.Subscribe selector={(state) => state.isDirty}>
               {(isDirty) => (
@@ -356,6 +495,15 @@ function RetentionSection({ settings, canEdit }: SectionProps) {
               label="Keep trashed videos for (days)"
               placeholder={String(trashRetentionDays)}
               description={`1 to 365. Empty: ${String(trashRetentionDays)} days.`}
+            />
+          )}
+        </form.AppField>
+        <form.AppField name="sourceRetentionDays">
+          {(field) => (
+            <field.TextField
+              label="Keep source files for (days)"
+              placeholder={sourceRetentionDays === 0 ? "Forever" : String(sourceRetentionDays)}
+              description={`After a video is ready, its original upload is deleted; the playable renditions stay. 0 keeps sources for good. Retrying, downloads and clips need the source, so after it is deleted you replace the file. Empty: ${sourceDefault}.`}
             />
           )}
         </form.AppField>
@@ -748,6 +896,7 @@ export function OrganizationDefaultsPage() {
       {settings.data ? (
         <div className="flex flex-col gap-6">
           <VideoSection settings={settings.data} canEdit={canEdit} />
+          <MediaSection settings={settings.data} canEdit={canEdit} />
           <AiSection settings={settings.data} canEdit={canEdit} />
           <RetentionSection settings={settings.data} canEdit={canEdit} />
           <LiveSection settings={settings.data} canEdit={canEdit} />

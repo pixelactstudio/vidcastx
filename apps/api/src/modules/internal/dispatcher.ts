@@ -2,12 +2,15 @@ import type { TranscodeJobData } from "@vidcastx/queue/types";
 import { env } from "@server/env";
 import { isReadOnly } from "@server/lib/maintenance";
 import { runExclusive } from "@server/lib/redis-lock";
+import { transcodeJobMedia } from "@server/modules/v1/media/options";
+import { instanceLimitSettings } from "@server/modules/v1/organization-limits/service";
 import { failVideo } from "@server/modules/v1/videos/events";
 import { tryCatch } from "@server/utils/try-catch";
 import { resolveWatermark } from "@server/watermark/service";
 
-import { and, count, eq, inArray, isNull, lte, sql } from "@vidcastx/database";
+import { and, count, eq, inArray, isNotNull, isNull, lte, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
+import { organizationLimits } from "@vidcastx/database/schema/organization-limits-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
 import { transcodeQueue } from "@vidcastx/queue";
 import { transcodeJobId } from "@vidcastx/queue/types";
@@ -31,7 +34,8 @@ const enqueueOnBullMq: EnqueueTranscode = (job, jobId) =>
 
 /**
  * Fairness rule: each organization may have `maxPerOrg` transcodes active
- * (dispatched or processing) at once. Organizations fill their free slots in
+ * (dispatched or processing) at once: one number for all, or each
+ * organization's own (its `maxConcurrentTranscodes` limit). Organizations fill their free slots in
  * turns: every organization's oldest queued video goes first, then every
  * organization's second oldest, and so on. Inside a turn the oldest video goes
  * first, so one organization with a long line cannot starve the others.
@@ -39,14 +43,15 @@ const enqueueOnBullMq: EnqueueTranscode = (job, jobId) =>
 export function planDispatch<T extends { orgId: string; createdAt: Date }>(
   queued: readonly T[],
   runningByOrg: ReadonlyMap<string, number>,
-  maxPerOrg: number,
+  maxPerOrg: number | ((orgId: string) => number),
 ): T[] {
+  const limitOf = typeof maxPerOrg === "number" ? () => maxPerOrg : maxPerOrg;
   const oldestFirst = queued.toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
   const turnsTaken = new Map<string, number>();
   const picks: { video: T; turn: number }[] = [];
   for (const video of oldestFirst) {
     const turn = turnsTaken.get(video.orgId) ?? 0;
-    if ((runningByOrg.get(video.orgId) ?? 0) + turn >= maxPerOrg) continue;
+    if ((runningByOrg.get(video.orgId) ?? 0) + turn >= limitOf(video.orgId)) continue;
     turnsTaken.set(video.orgId, turn + 1);
     picks.push({ video, turn });
   }
@@ -84,7 +89,8 @@ async function dispatchOne(video: QueuedVideo, enqueue: EnqueueTranscode): Promi
 
   const [, enqueueError] = await tryCatch(
     (async () => {
-      // Resolved now, so a change to the setting reaches every video transcoded after it (MKT-37).
+      // Read now, so a change to the video's or organization's settings before dispatch applies (MKT-37 too).
+      const media = await transcodeJobMedia(video.id);
       const watermark = await resolveWatermark(video.orgId, video.id);
       return enqueue(
         {
@@ -92,6 +98,7 @@ async function dispatchOne(video: QueuedVideo, enqueue: EnqueueTranscode): Promi
           orgId: video.orgId,
           userId: video.uploaderId,
           s3InputKey: source,
+          ...media,
           ...(watermark ? { watermark } : {}),
         },
         transcodeJobId(video.id, video.requeueCount),
@@ -113,8 +120,16 @@ async function dispatchOne(video: QueuedVideo, enqueue: EnqueueTranscode): Promi
 /** One dispatch pass (no locking). Exported for tests; production goes through `dispatchFairly`. */
 export async function dispatchQueuedVideos(
   enqueue: EnqueueTranscode,
-  maxPerOrg: number = env.MAX_TRANSCODES_PER_ORG,
+  maxPerOrg: number = instanceLimitSettings.maxConcurrentTranscodes,
 ): Promise<void> {
+  // Organizations an instance administrator gave their own limit (CFGM-09); the rest use `maxPerOrg`.
+  const overrides = await db
+    .select({ orgId: organizationLimits.orgId, max: organizationLimits.maxConcurrentTranscodes })
+    .from(organizationLimits)
+    .where(isNotNull(organizationLimits.maxConcurrentTranscodes));
+  const limitByOrg = new Map(overrides.map((row) => [row.orgId, row.max ?? maxPerOrg]));
+  const limitOf = (orgId: string): number => limitByOrg.get(orgId) ?? maxPerOrg;
+
   const active = await db
     .select({ orgId: videos.orgId, running: count() })
     .from(videos)
@@ -149,9 +164,10 @@ export async function dispatchQueuedVideos(
       requeueCount: ranked.requeueCount,
     })
     .from(ranked)
-    .where(lte(ranked.place, maxPerOrg));
+    .leftJoin(organizationLimits, eq(organizationLimits.orgId, ranked.orgId))
+    .where(lte(ranked.place, sql`coalesce(${organizationLimits.maxConcurrentTranscodes}, ${maxPerOrg})`));
 
-  const plan = planDispatch(queued, new Map(active.map((row) => [row.orgId, row.running])), maxPerOrg);
+  const plan = planDispatch(queued, new Map(active.map((row) => [row.orgId, row.running])), limitOf);
   if (plan.length === 0) return;
 
   console.warn(`[Dispatcher] Found ${String(plan.length)} fair jobs to dispatch...`);
@@ -160,7 +176,7 @@ export async function dispatchQueuedVideos(
 
 /**
  * Runs every few seconds to safely move videos from the DB into BullMQ,
- * keeping each organization within MAX_TRANSCODES_PER_ORG active transcodes.
+ * keeping each organization within its active transcodes (MAX_TRANSCODES_PER_ORG, or its own limit).
  * A Redis lock keeps multiple API instances from dispatching at once.
  */
 export async function dispatchFairly(): Promise<void> {

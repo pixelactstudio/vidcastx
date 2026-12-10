@@ -9,6 +9,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
 import { app } from "@server/app";
 import { setIngestEnqueuer } from "@server/ingest/enqueue";
+import { liveSettings } from "@server/live/settings";
 import { mcpRateLimiter } from "@server/modules/mcp/rate-limit";
 import { MCP_TOOLS } from "@server/modules/mcp/tools";
 import { verifyPlaybackToken } from "@server/modules/v1/playback/token";
@@ -17,19 +18,22 @@ import { z } from "zod";
 
 import { eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
+import { aiUsage } from "@vidcastx/database/schema/ai-schema";
+import { liveStreams } from "@vidcastx/database/schema/live-stream-schema";
 import { transcripts, videoChapters, videoSummaries } from "@vidcastx/database/schema/transcript-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
 import { insertAsset, insertVideo } from "@vidcastx/testing/fixtures";
 
 import { api, useTestApp } from "../helpers/app";
 import { createSession } from "../helpers/auth";
+import { insertLiveStream } from "../live/helpers";
 
 const { storage } = useTestApp();
 
 const MCP_URL = "http://localhost:4001/mcp";
 
 /** Fields of the video row that must never reach a client. */
-const INTERNAL_FIELDS = ["orgId", "uploaderId", "errorReason", "masterAccessUrl", "metadata"];
+const INTERNAL_FIELDS = ["orgId", "uploaderId", "errorReason", "masterAccessUrl"];
 
 const VideoShape = z.object({
   id: z.string(),
@@ -164,6 +168,7 @@ describe("MCP server: connecting", () => {
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).toSorted()).toEqual(
       [
+        "create_clip",
         "create_folder",
         "create_video_from_url",
         "delete_captions",
@@ -180,6 +185,11 @@ describe("MCP server: connecting", () => {
         "update_video",
         "upload_captions",
         "retry_video",
+        "rerun_ai",
+        "create_playback_token",
+        "list_live_streams",
+        "get_live_stream",
+        "get_ai_usage",
       ].toSorted(),
     );
     for (const tool of tools) {
@@ -418,6 +428,8 @@ describe("MCP tools", () => {
         { start: 0, end: 4, title: "Welcome" },
         { start: 4, end: null, title: "Orange penguins" },
       ],
+      aiTags: [],
+      extraction: null,
     });
     expectNoInternalFields(insights, orgId);
 
@@ -483,6 +495,24 @@ describe("MCP tools", () => {
       await callOk(client, "create_video_from_url", { url: "https://media.example.com/clips/intro.mov" }),
     );
     expect(untitled.title).toBe("intro.mov");
+  });
+
+  it("create_clip queues a clip of a ready video and refuses one whose source is gone", async () => {
+    const { client, orgId } = await tenant();
+    const parent = await insertReadyVideo(orgId, { title: "Keynote" });
+    storage().objects.add(`raw/${orgId}/${parent.id}.mp4`);
+
+    const created = await callOk(client, "create_clip", { videoId: parent.id, start: 10, end: 25 });
+    const clip = VideoShape.parse(created);
+    expect(clip).toEqual(expect.objectContaining({ title: "Keynote (clip)", status: "queued" }));
+    expect(created).toEqual(expect.objectContaining({ clipOf: parent.id, clipStart: 10, clipEnd: 25 }));
+    expectNoInternalFields(created, orgId);
+
+    const gone = await insertReadyVideo(orgId, { sourceDeletedAt: new Date() });
+    expect(await callError(client, "create_clip", { videoId: gone.id, start: 0, end: 5 })).toContain(
+      "no longer stored",
+    );
+    expect(await callError(client, "create_clip", { videoId: parent.id, start: 5, end: 5.5 })).toContain("at least");
   });
 
   it("create_video_from_url refuses a URL that is not http(s)", async () => {
@@ -649,6 +679,91 @@ describe("MCP tools", () => {
     const retried = await callOk(client, "retry_video", { videoId: failed.id });
     expect(VideoShape.parse(retried)).toEqual(expect.objectContaining({ id: failed.id, status: "queued" }));
     expect(await callError(client, "retry_video", { videoId: ready.id })).toBe("The video is ready, not failed");
+  });
+
+  it("rerun_ai refuses without AI on the server and for members", async () => {
+    const { client, owner } = await tenant();
+    const video = await insertReadyVideo(owner.orgId);
+
+    // No AI provider in the test server.
+    expect(await callError(client, "rerun_ai", { videoId: video.id })).toBe("AI is not configured on this server");
+    const member = await connect((await createSession({ role: "member", orgId: owner.orgId })).headers);
+    expect(await callError(member, "rerun_ai", { videoId: video.id })).toBe("This needs an owner or admin role");
+    const stranger = await tenant();
+    expect(await callError(stranger.client, "rerun_ai", { videoId: video.id })).toBe("Video not found");
+  });
+
+  it("create_playback_token mints a token and the playlist URL that carries it", async () => {
+    const { client, orgId } = await tenant();
+    const secret = await insertReadyVideo(orgId, { visibility: "private" });
+
+    const minted = await callOk(client, "create_playback_token", { videoId: secret.id, ttlSeconds: 600 });
+    const token = z.string().parse(minted.token);
+    expect(await verifyPlaybackToken(token, secret)).toBe(true);
+    expect(z.string().parse(minted.playbackUrl)).toContain(`/api/v1/playback/${secret.playbackId}/`);
+    expect(z.string().parse(minted.playbackUrl)).toContain(`token=${token}`);
+    const expiresAt = new Date(z.string().parse(minted.expiresAt)).getTime();
+    expect(expiresAt - Date.now()).toBeLessThanOrEqual(600 * 1000);
+    expectNoInternalFields(minted, orgId);
+
+    expect(await callError(client, "create_playback_token", { videoId: secret.id, ttlSeconds: 100_000_000 })).toContain(
+      "longer than this server allows",
+    );
+    const stranger = await tenant();
+    expect(await callError(stranger.client, "create_playback_token", { videoId: secret.id })).toBe("Video not found");
+  });
+
+  it("list_live_streams and get_live_stream show the organization's streams without keys", async () => {
+    const { client, orgId } = await tenant();
+    expect(await callError(client, "list_live_streams", {})).toBe("Live streaming is not enabled on this server");
+
+    liveSettings.enabled = true;
+    try {
+      const stream = await insertLiveStream(orgId);
+      const other = await createSession();
+      const foreign = await insertLiveStream(other.orgId);
+
+      const second = await insertLiveStream(orgId);
+      const firstPage = await callOk(client, "list_live_streams", { limit: 1 });
+      expect(firstPage.total).toBe(2);
+      const nextPage = await callOk(client, "list_live_streams", { limit: 1, cursor: firstPage.nextCursor });
+      expect(
+        [firstPage, nextPage]
+          .flatMap((page) => z.array(z.object({ id: z.string() })).parse(page.liveStreams))
+          .map((s) => s.id)
+          .toSorted(),
+      ).toEqual([stream.id, second.id].toSorted());
+      await db.delete(liveStreams).where(eq(liveStreams.id, second.id));
+
+      const listed = await callOk(client, "list_live_streams", {});
+      expect(listed.total).toBe(1);
+      expect(listed.liveStreams).toEqual([expect.objectContaining({ id: stream.id, status: stream.status })]);
+      expect(JSON.stringify(listed)).not.toMatch(/streamKey|stream_key/);
+
+      const one = await callOk(client, "get_live_stream", { liveStreamId: stream.id });
+      expect(one).toEqual(expect.objectContaining({ id: stream.id, health: null }));
+      expectNoInternalFields(one, orgId);
+      expect(await callError(client, "get_live_stream", { liveStreamId: foreign.id })).toBe("Live stream not found");
+    } finally {
+      liveSettings.enabled = false;
+    }
+  });
+
+  it("get_ai_usage reports the month's AI spend for the caller's organization", async () => {
+    const { client, orgId } = await tenant();
+    await db.insert(aiUsage).values({ orgId, stage: "transcribe", provider: "openai-compatible", audioSeconds: 120 });
+
+    const usage = await callOk(client, "get_ai_usage", {});
+    expect(usage).toEqual(
+      expect.objectContaining({ runs: 1, audioSeconds: 120, limitReached: null, byStage: [expect.anything()] }),
+    );
+    expect(await callOk(client, "get_ai_usage", { month: "2020-01" })).toEqual(
+      expect.objectContaining({ month: "2020-01", runs: 0 }),
+    );
+    expect(await callError(client, "get_ai_usage", { month: "2020-13" })).toBe("month must be YYYY-MM");
+
+    const stranger = await tenant();
+    expect(await callOk(stranger.client, "get_ai_usage", {})).toEqual(expect.objectContaining({ runs: 0 }));
   });
 
   it("reports an unknown tool as a protocol error", async () => {

@@ -11,10 +11,14 @@ import {
 import {
   aiPatch,
   aiValues,
+  videoPatch,
+  videoValues,
   brandingPatch,
   brandingValues,
   livePatch,
   liveValues,
+  mediaPatch,
+  mediaValues,
   parseLanguages,
   restrictionsPatch,
   restrictionsValues,
@@ -27,6 +31,7 @@ import {
 const settings: OrganizationSettings = {
   defaultVisibility: "private",
   defaultFolderId: null,
+  requireReview: false,
   aiEnabled: true,
   aiCaptions: true,
   aiChapters: true,
@@ -34,7 +39,13 @@ const settings: OrganizationSettings = {
   aiTranslation: true,
   captionLanguages: null,
   trashRetentionDays: null,
+  sourceRetentionDays: null,
   playbackTokenTtlSeconds: 1800,
+  defaultMp4Support: null,
+  maxResolution: null,
+  hevcEnabled: false,
+  av1Enabled: false,
+  hlsEncryption: false,
   liveLatency: "standard",
   liveDvrWindowSeconds: 600,
   liveRecordingEnabled: true,
@@ -54,6 +65,7 @@ const settings: OrganizationSettings = {
   instanceDefaults: {
     captionLanguages: ["es", "fr"],
     trashRetentionDays: 30,
+    sourceRetentionDays: 0,
     playbackTokenTtlSeconds: 3600,
     liveDvrMaxSeconds: 14_400,
   },
@@ -62,6 +74,28 @@ const settings: OrganizationSettings = {
 describe("parseLanguages", () => {
   it("keeps distinct, trimmed tags in order", () => {
     expect(parseLanguages(" es, fr ,es,, pt-BR ")).toEqual(["es", "fr", "pt-BR"]);
+  });
+});
+
+describe("Media section", () => {
+  it("reads unset defaults as no downloads and the server's resolution", () => {
+    expect(mediaValues(settings)).toEqual({
+      defaultMp4Support: "none",
+      maxResolution: "",
+      hevcEnabled: false,
+      av1Enabled: false,
+      hlsEncryption: false,
+    });
+    expect(mediaPatch(mediaValues(settings))).toMatchObject({ defaultMp4Support: null, maxResolution: null });
+  });
+
+  it("round-trips every resolution and download choice", () => {
+    for (const height of [720, 1080, 1440, 2160] as const) {
+      const values = mediaValues({ ...settings, maxResolution: height, defaultMp4Support: "audio-only" });
+      expect(values.maxResolution).toBe(String(height));
+      expect(mediaPatch(values)).toMatchObject({ maxResolution: height, defaultMp4Support: "audio-only" });
+    }
+    expect(mediaValues({ ...settings, maxResolution: 480 }).maxResolution).toBe("");
   });
 });
 
@@ -85,27 +119,41 @@ describe("AI section", () => {
 
 describe("trash and token section", () => {
   it("shows empty for the server default and minutes for the token lifetime", () => {
-    expect(retentionValues(settings)).toEqual({ trashRetentionDays: "", playbackTokenTtlMinutes: "30" });
+    expect(retentionValues(settings)).toEqual({
+      trashRetentionDays: "",
+      sourceRetentionDays: "",
+      playbackTokenTtlMinutes: "30",
+    });
   });
 
   it("sends null for empty fields and seconds for the token lifetime", () => {
-    expect(retentionPatch({ trashRetentionDays: "", playbackTokenTtlMinutes: "15" })).toEqual({
+    expect(retentionPatch({ trashRetentionDays: "", sourceRetentionDays: "", playbackTokenTtlMinutes: "15" })).toEqual({
       trashRetentionDays: null,
+      sourceRetentionDays: null,
       playbackTokenTtlSeconds: 900,
     });
-    expect(retentionPatch({ trashRetentionDays: "7", playbackTokenTtlMinutes: "" })).toEqual({
+    expect(retentionPatch({ trashRetentionDays: "7", sourceRetentionDays: "0", playbackTokenTtlMinutes: "" })).toEqual({
       trashRetentionDays: 7,
+      sourceRetentionDays: 0,
       playbackTokenTtlSeconds: null,
     });
   });
 
   it("refuses values out of range", () => {
-    expect(RetentionDefaultsSchema.safeParse({ trashRetentionDays: "0", playbackTokenTtlMinutes: "" }).success).toBe(
-      false,
-    );
-    expect(RetentionDefaultsSchema.safeParse({ trashRetentionDays: "2.5", playbackTokenTtlMinutes: "" }).success).toBe(
-      false,
-    );
+    expect(
+      RetentionDefaultsSchema.safeParse({
+        trashRetentionDays: "0",
+        sourceRetentionDays: "",
+        playbackTokenTtlMinutes: "",
+      }).success,
+    ).toBe(false);
+    expect(
+      RetentionDefaultsSchema.safeParse({
+        trashRetentionDays: "2.5",
+        sourceRetentionDays: "",
+        playbackTokenTtlMinutes: "",
+      }).success,
+    ).toBe(false);
   });
 });
 
@@ -136,6 +184,17 @@ describe("branding section", () => {
     expect(BrandingSchema.safeParse({ ...brandingValues(settings), brandLogoUrl: "http://x.dev/l.png" }).success).toBe(
       false,
     );
+  });
+});
+
+describe("video section", () => {
+  it("carries the review requirement both ways", () => {
+    expect(videoValues({ ...settings, requireReview: true })).toMatchObject({ requireReview: true });
+    expect(videoPatch({ defaultVisibility: "public", defaultFolderId: null, requireReview: true })).toEqual({
+      defaultVisibility: "public",
+      defaultFolderId: null,
+      requireReview: true,
+    });
   });
 });
 

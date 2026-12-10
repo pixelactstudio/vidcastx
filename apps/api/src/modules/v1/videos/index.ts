@@ -1,7 +1,7 @@
 import type { AuditChange } from "@server/audit/record";
 import type { Principal } from "@server/auth/principal";
 import { videoInsights, videoTranscript } from "@server/ai/read";
-import { scheduleVideoAi } from "@server/ai/schedule";
+import { RERUN_REFUSALS, scheduleVideoAi } from "@server/ai/schedule";
 import { recordAudit } from "@server/audit/record";
 import { accessControl } from "@server/auth";
 import { inFolderScope, OUTSIDE_FOLDER_SCOPE } from "@server/auth/folder-scope";
@@ -10,14 +10,21 @@ import { startIngest } from "@server/ingest/enqueue";
 import { operation } from "@server/openapi/operation";
 import { Elysia } from "elysia";
 
+import { presentStaticRenditions } from "../media/presenter";
+import { presentReplacement } from "../media/replace";
+import { MediaService } from "../media/service";
+import { resolveOrgLimits } from "../organization-limits/service";
 import { resolveOrgDefaults } from "../organization-settings/service";
 import { playbackTokenTtl } from "../playback/settings";
 import { signPlaybackToken } from "../playback/token";
 import { isUnderHold } from "../retention/service";
 import { videoAnalyticsController } from "./analytics";
+import { trackAccessibility } from "./accessibility-events";
 import { captionsController } from "./captions";
 import { emitVideoEvent } from "./events";
+import { parseMetadataFilter, parseTagFilter } from "./labels";
 import { decodeListCursor } from "./list-cursor";
+import { audioTrackItemController, videoMediaController } from "./media-routes";
 import {
   AiRerunBody,
   AiRerunResponse,
@@ -34,7 +41,7 @@ import {
   MultipartPartsResponse,
   MultipartSignQuery,
   MultipartSignResponse,
-  PlaybackTokenBody,
+  VideoPlaybackTokenBody,
   PlaybackTokenResponse,
   RetryVideoResponse,
   StoryboardBackfillResponse,
@@ -44,33 +51,28 @@ import {
   VideoIdParam,
   VideoListResponse,
   VideoDetailResponse,
+  VideoTagsResponse,
 } from "./model";
+import { moderationController } from "./moderation";
 import { PlaybackIdService, playbackIdsController } from "./playback-ids";
 import { presentVideo } from "./presenter";
+import { mustStartPrivate, publishRefusal, REVIEW_REQUIRED } from "./publishing";
+import { reviewController } from "./review";
 import { VideoService } from "./service";
 import { shareLinksController } from "./share-links";
+import { SOURCE_DELETED_MESSAGE } from "./source-retention";
 import { scheduleStoryboard } from "./storyboard";
 import { deleteVideoPermanently } from "./trash";
 import { refuseDeclaredSize } from "./upload-limits";
 import { videoWatermarkController } from "./watermark";
-
-/** Why an AI re-run was refused, as the client sees it. */
-const RERUN_REFUSALS = {
-  disabled: "AI is not configured on this server",
-  on_request: "AI runs only on request on this server",
-  opted_out: "AI is turned off for this video",
-  no_transcript: "The video has no transcript yet; run transcribe first",
-  org_disabled: "AI is turned off in this organization's settings",
-  not_ready: "The video is not ready",
-  no_audio: "The video has no audio track",
-  running: "An AI run is already in progress",
-} as const;
+import { viewersController } from "./viewers";
 
 /** Why a storyboard backfill was refused, as the client sees it. */
 const STORYBOARD_REFUSALS = {
   not_ready: "The video is not ready",
   trashed: "The video is in the trash",
   no_source: "The video's source file is no longer stored",
+  source_deleted: SOURCE_DELETED_MESSAGE,
 } as const;
 
 interface AuditedVideo {
@@ -138,12 +140,17 @@ const videoItemController = new Elysia({
     "/",
     async function getVideo({ video: { assets, ...video } }) {
       const progress = video.status === "processing" ? await VideoService.transcodeProgress(video) : null;
-      return { ...(await presentVideo(video, assets)), progress };
+      const [presented, staticRenditions, replacement] = await Promise.all([
+        presentVideo(video, assets),
+        presentStaticRenditions(video.id, video.playbackId),
+        presentReplacement(video.id),
+      ]);
+      return { ...presented, progress, staticRenditions, replacement };
     },
     {
       detail: operation("Videos", "Get a video", {
         description:
-          "The video. While it is `processing`, `progress` is how far its transcode is, from 0 to 100; it is null otherwise.",
+          "The video. While it is `processing`, `progress` is how far its transcode is, from 0 to 100; it is null otherwise. `staticRenditions` lists its downloads (MP4, M4A), and `replacement` a new file on its way.",
       }),
       response: { 200: VideoDetailResponse, 404: ErrorResponse },
     },
@@ -216,7 +223,7 @@ const videoItemController = new Elysia({
     {
       detail: operation("Videos", "Generate a storyboard", {
         description:
-          "Queues a storyboard-only job that renders the scrub-preview storyboard from the kept source file, for videos transcoded before storyboards existed. The video stays ready and playable meanwhile; once done, playback metadata carries `storyboardUrl`. Needs an owner or admin role (API keys qualify).",
+          "Queues a storyboard-only job that renders the scrub-preview storyboard from the kept source file, for videos transcoded before storyboards existed. Refused with 409 once the source retention policy deleted the source. The video stays ready and playable meanwhile; once done, playback metadata carries `storyboardUrl`. Needs an owner or admin role (API keys qualify).",
       }),
       requireManager: true,
       response: {
@@ -240,7 +247,7 @@ const videoItemController = new Elysia({
     {
       detail: operation("Videos", "Retry a failed video", {
         description:
-          "Queues a `failed` video for transcoding again from the source file its upload kept, for a failure with a passing cause (a restart, a full disk, a storage outage). `failureReason` is cleared, and the video goes on to send `video.processing` and `video.ready` or `video.failed`. Refused with 409 when the video is not failed, is in the trash, or its source is gone (an aborted upload). Needs an owner or admin role (API keys qualify), or the member who uploaded the video.",
+          "Queues a `failed` video for transcoding again from the source file its upload kept, for a failure with a passing cause (a restart, a full disk, a storage outage). `failureReason` is cleared, and the video goes on to send `video.processing` and `video.ready` or `video.failed`. Refused with 409 when the video is not failed, is in the trash, or its source is gone (an aborted upload, or deleted by the source retention policy: replace the file instead). Needs an owner or admin role (API keys qualify), or the member who uploaded the video.",
       }),
       beforeHandle: function requireManagerOrUploader({ video, principal, status }) {
         return canManage(principal.role) || (principal.userId !== null && video.uploaderId === principal.userId)
@@ -254,20 +261,29 @@ const videoItemController = new Elysia({
   // Update metadata
   .patch(
     "/",
-    async ({ video, body, principal, request, status }) => {
+    async function updateVideo({ video, body, principal, request, status }) {
+      // The schema's `minProperties` is not enforced once a field decodes (`scheduledAt` is a t.Date).
+      if (Object.keys(body).length === 0) return status(400, { error: "Send at least one field to change" });
       if (body.folderId !== undefined && !inFolderScope(principal.folderIds, body.folderId)) {
         return status(400, { error: OUTSIDE_FOLDER_SCOPE });
       }
-      const result = await VideoService.updateMetadata(video.id, principal.orgId, body);
+      const refusal = await publishRefusal(principal, video, body);
+      if (refusal) return status(refusal.code, { error: refusal.error });
+      const update = async () => VideoService.updateMetadata(video.id, principal.orgId, body);
+      // Stating or clearing the audio description can complete a video's accessibility, or end it.
+      const result = body.audioDescription === undefined ? await update() : await trackAccessibility(video.id, update);
       if (!result.ok) return status(400, { error: result.error });
+      // Downloads follow the new setting on a ready video: missing ones are queued, unwanted ones deleted.
+      if (body.mp4Support !== undefined) await MediaService.applyMp4Support(video, body.mp4Support);
       await emitVideoEvent("video.updated", video.id);
+      if (result.published) await emitVideoEvent("video.published", video.id);
       await recordVideoChanges(principal, video, body, request);
       return { status: "updated", videoId: video.id };
     },
     {
       detail: operation("Videos", "Update a video", {
         description:
-          "Change the title, description, visibility, folder, pin state, schedule, `externalId`, `passthrough`, or the AI settings (`aiEnabled`, `aiLanguage`). Making a video public switches its playback policy to `public`. Sends `video.updated`. Owners, admins and API keys can change any video; a member only the videos they uploaded.",
+          "Change the title, description, visibility, folder, pin state, schedule, `tags`, `metadata`, `audioDescription`, `externalId`, `passthrough`, the AI settings (`aiEnabled`, `aiLanguage`), or the media settings (`mp4Support`, `maxResolution`, `posterTime`). Making a video public switches its playback policy to `public`, drops its schedule and sends `video.published`. `scheduledAt` (a future time) publishes a private video then; null cancels it. In an organization with `requireReview` on, a member publishes or schedules only an approved video (403 otherwise). Changing `mp4Support` on a ready video makes the missing downloads from the kept source (`video.static_renditions.ready` follows) and deletes the ones no longer wanted; `maxResolution` and `posterTime` apply the next time the video is transcoded or replaced. Sends `video.updated`. Owners, admins and API keys can change any video; a member only the videos they uploaded.",
       }),
       beforeHandle: function requireEditor({ video, principal, status }) {
         return canEditVideo(principal, video) ? undefined : status(403, { error: EDIT_VIDEO_FORBIDDEN });
@@ -290,15 +306,21 @@ const videoItemController = new Elysia({
       if ((await PlaybackIdService.policyOf(video, playbackId)) === null) {
         return status(400, { error: "playbackId is not one of the video's playback IDs" });
       }
-      const { token, expiresAt } = await signPlaybackToken(playbackId, lifetime.ttlSeconds);
+      const viewer = body?.viewerId;
+      const { token, expiresAt } = await signPlaybackToken(
+        playbackId,
+        lifetime.ttlSeconds,
+        new Date(),
+        viewer === undefined ? {} : { viewer },
+      );
       return { token, expiresAt: expiresAt.toISOString() };
     },
     {
       detail: operation("Videos", "Create a playback token", {
         description:
-          "Mint a short-lived JWT for playing a `signed` (private) video. Pass it as `?token=` on every playback URL. The lifetime defaults to the organization's `playbackTokenTtlSeconds` setting (else the server's `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, one hour) and is at most the server's `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (seven days unless changed). Pass `playbackId` to mint it for one of the video's extra playback IDs instead of its own. To list and revoke what you hand out, create a share link instead.",
+          "Mint a short-lived JWT for playing a `signed` (private) video. Pass it as `?token=` on every playback URL. The lifetime defaults to the organization's `playbackTokenTtlSeconds` setting (else the server's `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, one hour) and is at most the server's `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (seven days unless changed). Pass `playbackId` to mint it for one of the video's extra playback IDs instead of its own. To list and revoke what you hand out, create a share link instead. With `viewerId` the token names the viewer: the player records their progress and resumes it (see `GET /v1/videos/:id/viewers`).",
       }),
-      body: PlaybackTokenBody,
+      body: VideoPlaybackTokenBody,
       response: { 200: PlaybackTokenResponse, 400: ErrorResponse, 404: ErrorResponse },
     },
   )
@@ -376,7 +398,8 @@ const videoItemController = new Elysia({
         "/init",
         async function initUpload({ video, body, status }) {
           // Uploading only makes sense for a draft; once queued the source file is the transcoder's.
-          const refusal = VideoService.requireDraft(video) ?? refuseDeclaredSize(body.size);
+          const { maxUploadBytes } = await resolveOrgLimits(video.orgId);
+          const refusal = VideoService.requireDraft(video) ?? refuseDeclaredSize(body.size, maxUploadBytes);
           if (refusal) return status(refusal.code, { error: refusal.error });
           return await VideoService.initMultipart(video, body.contentType);
         },
@@ -473,9 +496,12 @@ export const videoController = new Elysia({
   // List videos (filters; page or cursor paging)
   .get(
     "/",
-    async ({ query, principal, status }) => {
+    async ({ query, principal, request, status }) => {
       const cursor = query.cursor === undefined ? undefined : decodeListCursor(query.cursor);
       if (cursor === null) return status(400, { error: "Invalid cursor" });
+      // `metadata[key]=value` pairs are not part of the query schema: their keys are the caller's own.
+      const metadata = parseMetadataFilter(new URL(request.url).searchParams);
+      if (!metadata.ok) return status(400, { error: metadata.error });
       const page = query.page ?? 1;
       const limit = query.limit ?? 10;
       const { videos, total, nextCursor } = await VideoService.listByOrg(principal.orgId, {
@@ -489,16 +515,37 @@ export const videoController = new Elysia({
         externalId: query.externalId,
         createdAfter: query.createdAfter === undefined ? undefined : new Date(query.createdAfter),
         createdBefore: query.createdBefore === undefined ? undefined : new Date(query.createdBefore),
+        tags: parseTagFilter(query.tag),
+        metadata: metadata.value,
+        captions: query.captions,
+        accessibility: query.accessibility,
+        review: query.review,
+        scheduled: query.scheduled,
+        takenDown: query.takenDown,
       });
       return { page, limit, total, nextCursor, videos };
     },
     {
       detail: operation("Videos", "List videos", {
         description:
-          "Newest first. Filter by `status`, `folderId`, `externalId`, `createdAfter` and `createdBefore` (both exclusive). Page with `page`, or pass the previous response's `nextCursor` as `cursor`. Pass `trashed=true` to list the trash instead.",
+          "Newest first. Filter by `status`, `folderId`, `externalId`, `createdAfter` and `createdBefore` (both exclusive), `tag` (comma-separated; every tag must match), `metadata[key]=value` (repeat for more keys; every pair must match), `captions` (`none`, `auto`, `reviewed`), `accessibility` (`complete`, `incomplete`), `review`, `scheduled=true` and `takenDown`. Page with `page`, or pass the previous response's `nextCursor` as `cursor`. Pass `trashed=true` to list the trash instead.",
       }),
       query: ListVideosQuery,
       response: { 200: VideoListResponse, 400: ErrorResponse },
+    },
+  )
+
+  // The organization's tags, most used first (filters and autocomplete)
+  .get(
+    "/tags",
+    async function listVideoTags({ principal }) {
+      return { tags: await VideoService.tagCounts(principal.orgId) };
+    },
+    {
+      detail: operation("Videos", "List the tags in use", {
+        description: "Every tag on the organization's videos (outside the trash), most used first, with its count.",
+      }),
+      response: { 200: VideoTagsResponse },
     },
   )
 
@@ -506,20 +553,49 @@ export const videoController = new Elysia({
   .post(
     "/",
     async ({ body, principal, status }) => {
-      const result = await VideoService.createDraft(principal.userId, principal.orgId, body, principal.folderIds);
+      // A member's video in an organization that reviews videos starts private, whatever the defaults say.
+      const reviewFirst = await mustStartPrivate(principal);
+      if (reviewFirst && body.visibility === "public") return status(403, { error: REVIEW_REQUIRED });
+      const { input, ...requested } = body;
+      const settings = reviewFirst ? { ...requested, visibility: "private" as const } : requested;
+      if (input && "videoId" in input) {
+        if (body.filename !== undefined) return status(400, { error: "Send either filename or input, not both" });
+        const clip = await MediaService.createClip(
+          principal.userId,
+          principal.orgId,
+          { ...settings, input },
+          principal.folderIds,
+        );
+        if (!clip.ok) return status(clip.code, { error: clip.error });
+        await emitVideoEvent("video.created", clip.video.id);
+        return { status: "created", data: clip.video };
+      }
+      const result = await VideoService.createDraft(
+        principal.userId,
+        principal.orgId,
+        { ...settings, input },
+        principal.folderIds,
+      );
       if (!result.ok) return status(400, { error: result.error });
       await emitVideoEvent("video.created", result.video.id);
-      if (body.input) await startIngest({ videoId: result.video.id, orgId: principal.orgId, url: body.input.url });
+      if (input) await startIngest({ videoId: result.video.id, orgId: principal.orgId, url: input.url });
       return { status: "created", data: result.video };
     },
     {
       detail: operation("Videos", "Create a video", {
         description:
-          'Creates a draft video and sends `video.created`. With `filename`, upload the file with the multipart routes to start processing. With `input.url` instead, the API fetches the file: the video stays `draft` while fetching, then is queued like an upload, or becomes `failed` with `failureReason` "Could not fetch the source URL" and sends `video.failed`. Send an `Idempotency-Key` header to make retries safe: the same key and body within 24 hours returns the first response.',
+          'Creates a draft video and sends `video.created`. With `filename`, upload the file with the multipart routes to start processing; an audio file makes an audio-only video. With `input.url` instead, the API fetches the file: the video stays `draft` while fetching, then is queued like an upload, or becomes `failed` with `failureReason` "Could not fetch the source URL" and sends `video.failed`. With `input: { videoId, start, end }`, the video is a clip of another ready video of the organization: it is cut on the server from that video\'s kept source and queued at once (404 when that video is not found, 409 when it is not ready or its source was deleted). Send an `Idempotency-Key` header to make retries safe: the same key and body within 24 hours returns the first response.',
       }),
       idempotent: true,
       body: CreateVideoBody,
-      response: { 200: CreateVideoResponse, 400: ErrorResponse, 409: ErrorResponse, 422: ErrorResponse },
+      response: {
+        200: CreateVideoResponse,
+        400: ErrorResponse,
+        403: ErrorResponse,
+        404: ErrorResponse,
+        409: ErrorResponse,
+        422: ErrorResponse,
+      },
     },
   )
 
@@ -529,6 +605,14 @@ export const videoController = new Elysia({
 
   // Caption tracks: /:id/captions and /:id/captions/:language
   .use(captionsController)
+
+  // Audio tracks and file replacement: /:id/audio-tracks, /:id/replace, /:id/replacement
+  .use(videoMediaController)
+  .use(audioTrackItemController)
+  // Review before publishing: /:id/review
+  .use(reviewController)
+  .use(viewersController)
+  .use(moderationController)
 
   // Extra playback IDs: /:id/playback-ids and /:id/playback-ids/:playbackId
   .use(playbackIdsController)

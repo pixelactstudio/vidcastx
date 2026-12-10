@@ -1,4 +1,5 @@
 import type { PublicLiveSession, PublicLiveStream, PublicSimulcastTarget } from "@server/live/presenter";
+import type { PublicStaticRendition } from "@server/modules/v1/media/presenter";
 import type { PublicUpload } from "@server/modules/v1/uploads/presenter";
 import type { PublicVideo } from "@server/modules/v1/videos/presenter";
 import type { CaptionSource } from "@vidcastx/database/schema/caption-schema";
@@ -9,6 +10,31 @@ export interface CaptionTrackEvent {
   language: string;
   label: string;
   source: CaptionSource;
+}
+
+/** The review step a `video.review.updated` event is about (MKT-19). */
+export interface ReviewEvent {
+  action: "requested" | "approved" | "changes_requested" | "comment";
+  comment: string | null;
+  /** The user who acted; null for an API key. */
+  actorId: string | null;
+}
+
+/** An identified viewer's progress, as `video.viewer.completed` carries it (MKT-27). */
+export interface ViewerProgressEvent {
+  viewerId: string;
+  position: number;
+  watchedSeconds: number;
+  completedAt: string;
+}
+
+/** A viewer's abuse report, as `abuse_report.created` carries it (MKT-36). */
+export interface AbuseReportEvent {
+  id: string;
+  videoId: string;
+  reason: string;
+  details: string | null;
+  createdAt: string;
 }
 
 /**
@@ -32,10 +58,28 @@ export interface WebhookEventData {
   "video.ai.ready": PublicVideo;
   /** An AI run gave up: its retries ran out, or a failure would repeat (a refusal, a bad key). */
   "video.ai.failed": PublicVideo;
+  /** A video's downloads (MKT-07) are ready: after its transcode, or after `mp4Support` was turned on. */
+  "video.static_renditions.ready": { video: PublicVideo; staticRenditions: PublicStaticRendition[] };
   /** A caption track was added or replaced (generated, translated or uploaded). */
   "video.captions.ready": { video: PublicVideo; track: CaptionTrackEvent };
   /** A caption track was deleted. */
   "video.captions.deleted": { video: PublicVideo; track: CaptionTrackEvent };
+  /** The video became public: its visibility changed, or its scheduled time came. */
+  "video.published": PublicVideo;
+  /** A review step: requested, approved, changes requested, or a comment. */
+  "video.review.updated": { video: PublicVideo; review: ReviewEvent };
+  /** The video's accessibility became complete (reviewed captions and a stated audio description). */
+  "video.accessibility.complete": PublicVideo;
+  /** A complete video fell out of compliance: its reviewed captions went, or the audio description statement was cleared. */
+  "video.accessibility.incomplete": PublicVideo;
+  /** An identified viewer watched 90% of the video, the first time. */
+  "video.viewer.completed": { video: PublicVideo; viewer: ViewerProgressEvent };
+  /** An owner or admin took the video down; it no longer plays. */
+  "video.taken_down": PublicVideo;
+  /** A taken-down video was reinstated and plays again. */
+  "video.reinstated": PublicVideo;
+  /** A viewer reported a video from its watch page or embed. */
+  "abuse_report.created": { video: PublicVideo; report: AbuseReportEvent };
   /** A direct upload was created; its draft video exists and the URL is live. */
   "upload.created": PublicUpload;
   /** The browser finished a direct upload; its video is queued for processing. */
@@ -98,6 +142,15 @@ export const SUBSCRIBABLE_EVENT_TYPES = [
   "video.ai.failed",
   "video.captions.ready",
   "video.captions.deleted",
+  "video.static_renditions.ready",
+  "video.published",
+  "video.review.updated",
+  "video.accessibility.complete",
+  "video.accessibility.incomplete",
+  "video.viewer.completed",
+  "video.taken_down",
+  "video.reinstated",
+  "abuse_report.created",
   "upload.created",
   "upload.completed",
   "upload.cancelled",

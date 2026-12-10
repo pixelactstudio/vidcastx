@@ -106,6 +106,8 @@ export const env = createEnv({
     RATE_LIMIT_VIEWS_PER_MINUTE: z.coerce.number().int().min(1).default(30),
     // A player reports watch time every 15 seconds: 4 a minute per viewer, many viewers behind one address.
     RATE_LIMIT_WATCH_PER_MINUTE: z.coerce.number().int().min(1).default(240),
+    // New images rendered on request (thumbnails at a time, animated GIF/WebP) per minute per client address.
+    RATE_LIMIT_IMAGES_PER_MINUTE: z.coerce.number().int().min(1).default(30),
     RATE_LIMIT_MCP_PER_MINUTE: z.coerce.number().int().min(1).default(120),
     RATE_LIMIT_WORKER_TOKENS_PER_MINUTE: z.coerce.number().int().min(1).default(10),
     RATE_LIMIT_LIVE_AUTH_FAILURES_PER_MINUTE: z.coerce.number().int().min(1).default(10),
@@ -121,6 +123,21 @@ export const env = createEnv({
     // A draft whose upload never finished is deleted after this many hours (default 7 days), with its open
     // multipart sessions. Direct uploads keep their own timeout.
     DRAFT_RETENTION_HOURS: z.coerce.number().int().min(1).default(168),
+    // Days a ready video's original upload is kept, after which it is deleted (the HLS renditions stay).
+    // Unset keeps every original for good. Organizations can set their own, and a video can be marked to keep it.
+    SOURCE_RETENTION_DAYS: z.coerce.number().int().min(1).max(36_500).optional(),
+    // Email addresses of the instance administrators, comma-separated, counted once verified: signed in, they
+    // open /admin (`/v1/admin`: users, organizations, domains) and change any organization's media limits
+    // (`/v1/admin/organizations/:orgId/limits`). Unset: nobody can.
+    INSTANCE_ADMIN_EMAILS: z
+      .string()
+      .optional()
+      .transform((value) =>
+        (value ?? "")
+          .split(",")
+          .map((email) => email.trim().toLowerCase())
+          .filter((email) => email !== ""),
+      ),
     // Transcodes one organization may have active (dispatched or processing) at once. Workers still cap the total.
     MAX_TRANSCODES_PER_ORG: z.coerce.number().int().min(1).default(2),
     // Live streaming (off by default): with it off, /v1/live-streams answers 404.
@@ -142,6 +159,8 @@ export const env = createEnv({
       .min(0)
       .max(24 * 3600)
       .default(4 * 3600),
+    // Simulcast targets one live stream may have. An instance administrator can raise it per organization.
+    LIVE_MAX_SIMULCAST_TARGETS: z.coerce.number().int().min(1).max(100).default(5),
     // MediaMTX's control API (internal network only): the API checks hook events against it and reconciles.
     MEDIAMTX_API_URL: z
       .url()
@@ -305,6 +324,14 @@ export const env = createEnv({
     AI_LLM_CONTEXT_TOKENS: z.coerce.number().int().min(2000).max(2_000_000).optional(),
     AI_TRANSLATION_BATCH_SIZE: z.coerce.number().int().min(1).max(500).optional(),
     AI_EMBEDDINGS_TIMEOUT_SECONDS: z.coerce.number().int().min(5).max(3600).optional(),
+    // Unit prices (US dollars) for the AI cost estimate; unset counts that part as free (AI-18).
+    AI_PRICE_STT_PER_MINUTE: z.coerce.number().min(0).max(1000).optional(),
+    AI_PRICE_LLM_INPUT_PER_MILLION_TOKENS: z.coerce.number().min(0).max(10_000).optional(),
+    AI_PRICE_LLM_OUTPUT_PER_MILLION_TOKENS: z.coerce.number().min(0).max(10_000).optional(),
+    AI_PRICE_EMBEDDINGS_PER_MILLION_TOKENS: z.coerce.number().min(0).max(10_000).optional(),
+    // Monthly AI limits per organization: past either, new AI runs are refused until the next month (UTC).
+    AI_MONTHLY_MINUTES_LIMIT: z.coerce.number().int().min(0).max(10_000_000).optional(),
+    AI_MONTHLY_COST_LIMIT_USD: z.coerce.number().min(0).max(10_000_000).optional(),
     // Webhook deliveries one API process sends at once.
     WEBHOOK_WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(200).default(10),
     // Deliveries in flight to one endpoint at once, across every API process: a slow endpoint cannot hold

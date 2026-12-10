@@ -20,8 +20,20 @@ const LANGUAGE_TAG = /^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$/;
 export const VideoDefaultsSchema = z.object({
   defaultVisibility: z.enum(["private", "public"]),
   defaultFolderId: z.string().nullable(),
+  /** Members' videos need an owner's or admin's approval before they go public. */
+  requireReview: z.boolean(),
 });
 export type VideoDefaultsValues = z.infer<typeof VideoDefaultsSchema>;
+
+export const MediaDefaultsSchema = z.object({
+  defaultMp4Support: z.enum(["none", "capped-1080p", "audio-only"]),
+  /** "" is the transcoder's own `TRANSCODE_MAX_HEIGHT`. */
+  maxResolution: z.enum(["", "720", "1080", "1440", "2160"]),
+  hevcEnabled: z.boolean(),
+  av1Enabled: z.boolean(),
+  hlsEncryption: z.boolean(),
+});
+export type MediaDefaultsValues = z.infer<typeof MediaDefaultsSchema>;
 
 export const AiDefaultsSchema = z.object({
   aiEnabled: z.boolean(),
@@ -49,6 +61,8 @@ export type AiDefaultsValues = z.infer<typeof AiDefaultsSchema>;
 
 export const RetentionDefaultsSchema = z.object({
   trashRetentionDays: optionalWholeNumber(1, 365, "days"),
+  /** "0" keeps source files for good. */
+  sourceRetentionDays: optionalWholeNumber(0, 36_500, "days"),
   playbackTokenTtlMinutes: optionalWholeNumber(1, 7 * 24 * 60, "minutes"),
 });
 export type RetentionDefaultsValues = z.infer<typeof RetentionDefaultsSchema>;
