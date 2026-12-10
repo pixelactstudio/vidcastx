@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import type { PlaybackFailure } from "#app/features/watch/utils/playback-load";
 import type { publicApi } from "#app/lib/public-api";
-import { failureForStatus } from "#app/features/watch/utils/playback-load";
+import { failureForStatus, PLAYBACK_ID_PATTERN } from "#app/features/watch/utils/playback-load";
 import { serverPublicApi } from "#app/lib/public-api.server";
 
 type PlaybackRoute = ReturnType<typeof publicApi.api.v1.playback>;
@@ -15,7 +15,7 @@ export type PlaybackInfo = Treaty.Data<PlaybackRoute["get"]>;
 export type PlaybackLoad = { ok: true; playback: PlaybackInfo } | { ok: false; failure: PlaybackFailure };
 
 const PlaybackInputSchema = z.object({
-  playbackId: z.string().regex(/^pb_[A-Za-z0-9]+$/),
+  playbackId: z.string().regex(PLAYBACK_ID_PATTERN),
   token: z.string().max(4096).optional(),
 });
 

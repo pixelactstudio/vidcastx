@@ -6,9 +6,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@vidcastx/ui/component
 
 import type { VideoDetail } from "#app/features/videos/types";
 import { CopyButton } from "#app/components/copy-button";
+import { LocalDate } from "#app/components/local-date";
 import { Spinner } from "#app/components/spinner";
 import { useGenerateStoryboard } from "#app/features/videos/api/video-mutations";
-import { formatDate, formatDuration } from "#app/lib/format";
+import { formatDuration } from "#app/lib/format";
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -51,8 +52,12 @@ export function VideoInfoCard({ video, canManage }: { video: VideoDetail; canMan
           <Row label="Duration">{formatDuration(video.duration)}</Row>
           {video.resolution ? <Row label="Resolution">{video.resolution}</Row> : null}
           {video.aspectRatio ? <Row label="Aspect ratio">{video.aspectRatio}</Row> : null}
-          <Row label="Created">{formatDate(video.createdAt)}</Row>
-          <Row label="Updated">{formatDate(video.updatedAt)}</Row>
+          <Row label="Created">
+            <LocalDate value={video.createdAt} />
+          </Row>
+          <Row label="Updated">
+            <LocalDate value={video.updatedAt} />
+          </Row>
         </dl>
         {canManage && video.status === "ready" && !video.deletedAt ? (
           <div className="flex flex-col gap-2 border-t pt-4">

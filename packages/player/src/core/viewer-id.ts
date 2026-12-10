@@ -55,3 +55,15 @@ export function browserViewerId(openStorage: () => ViewerStorage = () => globalT
   }
   return getViewerId(storage);
 }
+
+let pageId: string | null = null;
+
+/**
+ * A viewer ID that lives only as long as the page: nothing is stored, so `disable-viewer-id`
+ * players count views without keeping anything in the viewer's browser. Every player on the page
+ * shares it, so the page still counts one viewer once.
+ */
+export function pageViewerId(generate: () => string = () => crypto.randomUUID()): string {
+  pageId ??= generate();
+  return pageId;
+}

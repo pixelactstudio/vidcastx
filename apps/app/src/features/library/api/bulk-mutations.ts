@@ -5,6 +5,7 @@ import { countLabel } from "#app/features/library/utils/browse";
 import { useActiveOrg } from "#app/features/organizations";
 import { api } from "#app/lib/api";
 import { unwrap } from "#app/lib/api-error";
+import { mapSettled } from "#app/lib/concurrency";
 import { queryKeys } from "#app/lib/query-keys";
 
 /** One change applied to every selected video. */
@@ -49,13 +50,16 @@ async function apply(videoId: string, action: BulkAction): Promise<unknown> {
   }
 }
 
+/** Requests a bulk action keeps in flight at once, so a large selection does not flood the API. */
+const BULK_CONCURRENCY = 6;
+
 interface BulkOutcome {
   done: number;
   failed: number;
 }
 
 async function applyToAll(videoIds: readonly string[], action: BulkAction): Promise<BulkOutcome> {
-  const results = await Promise.allSettled(videoIds.map((videoId) => apply(videoId, action)));
+  const results = await mapSettled(videoIds, BULK_CONCURRENCY, (videoId) => apply(videoId, action));
   const failures = results.filter((result) => result.status === "rejected");
   for (const failure of failures) console.error(`bulk ${action.kind} failed for a video`, failure.reason);
   return { done: results.length - failures.length, failed: failures.length };
@@ -100,8 +104,8 @@ function useBulkMutation<TInput>(
 }
 
 /**
- * Applies one action to many videos, one request each (the API has no batch endpoint). Every request runs even
- * when some fail; the toast says how many worked and how many did not.
+ * Applies one action to many videos, one request each (the API has no batch endpoint), six at a time.
+ * Every request runs even when some fail; the toast says how many worked and how many did not.
  */
 export function useBulkVideoAction() {
   return useBulkMutation(

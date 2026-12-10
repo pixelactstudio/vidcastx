@@ -94,7 +94,7 @@ export function ShareCard({ video }: { video: VideoDetail }) {
         {isPublic ? (
           <>
             <CopyField id="watch-link" label="Public link" value={watchUrl} />
-            <EmbedSnippets playbackId={video.playbackId} />
+            <EmbedSnippets playbackId={video.playbackId} title={video.title} aspectRatio={video.aspectRatio} />
           </>
         ) : null}
         {!isPublic && !video.deletedAt && video.status === "ready" ? (
