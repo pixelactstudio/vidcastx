@@ -1,7 +1,7 @@
 import type { CaptionKind, CaptionSource } from "@vidcastx/database/schema/caption-schema";
 import { objectStorage } from "@server/lib/object-storage";
 import { invalidatePlayable } from "@server/modules/v1/playback/cache";
-import { emitCaptionsReady } from "@server/modules/v1/videos/events";
+import { emitCaptionsDeleted, emitCaptionsReady } from "@server/modules/v1/videos/events";
 
 import { and, asc, eq, ne } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -172,6 +172,7 @@ export async function deleteCaptionTrack(videoId: string, language: string): Pro
   await objectStorage().deleteObject(track.storageKey);
   await db.delete(captionTracks).where(and(eq(captionTracks.videoId, videoId), eq(captionTracks.language, language)));
   await forgetPlayback(videoId);
+  await emitCaptionsDeleted(videoId, { language, label: languageLabel(language), source: track.source });
   return true;
 }
 

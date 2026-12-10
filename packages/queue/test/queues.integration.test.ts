@@ -155,12 +155,12 @@ describe("retry policy of each queue", () => {
     await videoAiQueue.obliterate({ force: true });
   });
 
-  it("webhook delivery: 8 attempts from 30 seconds apart, failures kept for 7 days", async () => {
+  it("webhook delivery: 31 attempts from 30 seconds apart (about a day), failures kept for 7 days", async () => {
     const job = await webhookDeliveryQueue.add("deliver", { deliveryId: "whd_1" });
 
     expect(job.opts).toMatchObject({
-      attempts: 8,
-      backoff: { type: "exponential", delay: 30_000 },
+      attempts: 31,
+      backoff: { type: "webhook", delay: 30_000 },
       removeOnComplete: true,
       removeOnFail: { age: WEEK_IN_SECONDS },
     });

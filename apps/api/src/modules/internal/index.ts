@@ -4,7 +4,6 @@ import { Elysia } from "elysia";
 import { scheduleVideoAi } from "../../ai/schedule";
 import { env } from "../../env";
 import { tryCatch } from "../../utils/try-catch";
-import { emitVideoEvent } from "../v1/videos/events";
 import { VideoService } from "../v1/videos/service";
 import { cleanUpAfterDeletedTranscode } from "../v1/videos/trash";
 import { requestClientIp } from "./client-ip";
@@ -108,6 +107,7 @@ export default new Elysia({
           storyboardKey: body.storyboardKey,
         },
       });
+      // The status change recorded its webhook event in the same transaction.
       if (!result.ok) {
         if (result.code === 404) {
           const [, cleanupError] = await tryCatch(cleanUpAfterDeletedTranscode(params.id, body.status));
@@ -115,17 +115,9 @@ export default new Elysia({
         }
         return status(result.code, { error: result.error });
       }
-
-      if (body.status === "ready" || body.status === "failed") {
-        await emitVideoEvent(`video.${body.status}`, params.id);
-      }
-      // Heartbeats repeat `processing`; only the first report is news.
-      if (body.status === "processing" && result.previous !== "processing") {
-        await emitVideoEvent("video.processing", params.id);
-      }
       if (body.status === "ready") {
         // AI is optional: a failure to plan it never fails the transcoder's report.
-        const [, error] = await tryCatch(scheduleVideoAi(params.id));
+        const [, error] = await tryCatch(scheduleVideoAi(params.id, { trigger: "auto" }));
         if (error) console.error(`[ai] Could not schedule AI for ${params.id}`, error);
       }
       return { success: true };

@@ -164,5 +164,5 @@ export function liveRecordingQueueFor(serverId: string): Queue<LiveRecordingJobD
 export const liveRecordingQueue = liveRecordingQueueFor(DEFAULT_INGEST_SERVER_ID);
 
 // Consumers build workers through this package, so BullMQ stays a dependency of one workspace.
-export { Queue, QueueEvents, UnrecoverableError, Worker } from "bullmq";
+export { DelayedError, Queue, QueueEvents, UnrecoverableError, Worker } from "bullmq";
 export type { Job } from "bullmq";

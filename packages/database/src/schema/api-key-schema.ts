@@ -28,7 +28,7 @@ export const apiKeys = pgTable(
     revokedAt: timestamp("revoked_at"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
-  (table) => [index("api_key_orgId_idx").on(table.orgId)],
+  (table) => [index("api_key_orgId_idx").on(table.orgId), index("api_key_createdBy_idx").on(table.createdBy)],
 );
 
 export const apiKeysRelations = relations(apiKeys, ({ one }) => ({

@@ -8,7 +8,7 @@ export const API_TAGS = [
     description: "Direct uploads: a URL your server creates so a browser uploads a video without any key.",
   },
   { name: "Folders", description: "Organise videos into folders and browse the library." },
-  { name: "Search", description: "Find moments across the library by meaning or by text." },
+  { name: "Search", description: "Find videos and moments across the library by text and by meaning." },
   { name: "Playback", description: "Public playback: metadata, HLS playlists, poster, preview and view counting." },
   {
     name: "Live Streams",

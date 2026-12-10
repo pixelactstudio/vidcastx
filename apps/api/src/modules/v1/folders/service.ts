@@ -284,11 +284,25 @@ export const FolderService = {
     return updated ? { ok: true, folder: updated } : null;
   },
 
-  async delete(folderId: string, orgId: string): Promise<boolean> {
-    const [deleted] = await db
-      .delete(folders)
-      .where(and(eq(folders.id, folderId), eq(folders.orgId, orgId)))
-      .returning({ id: folders.id });
-    return !!deleted;
+  /**
+   * Delete the folder and its subfolders (cascade). Their videos move to
+   * the library root; returns those videos' ids (for `video.updated`), or
+   * null when there was no such folder.
+   */
+  async delete(folderId: string, orgId: string): Promise<string[] | null> {
+    return db.transaction(async (tx) => {
+      const moved = await tx.execute<{ id: string }>(sql`
+        WITH RECURSIVE tree AS (
+          SELECT ${folders.id} AS id FROM ${folders} WHERE ${folders.id} = ${folderId} AND ${folders.orgId} = ${orgId}
+          UNION ALL
+          SELECT f.id FROM ${folders} f JOIN tree ON f.parent_id = tree.id
+        )
+        SELECT v.id FROM ${videos} v WHERE v.folder_id IN (SELECT id FROM tree) AND v.org_id = ${orgId}`);
+      const [deleted] = await tx
+        .delete(folders)
+        .where(and(eq(folders.id, folderId), eq(folders.orgId, orgId)))
+        .returning({ id: folders.id });
+      return deleted ? moved.rows.map((row) => row.id) : null;
+    });
   },
 };

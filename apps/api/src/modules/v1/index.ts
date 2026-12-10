@@ -1,5 +1,6 @@
 import { Elysia } from "elysia";
 
+import { aiController } from "./ai";
 import { apiKeyController } from "./api-keys";
 import { folderController } from "./folders";
 import { liveStreamController } from "./live-streams";
@@ -27,6 +28,7 @@ const v1Router = new Elysia({
   .use(folderController)
   .use(playbackController)
   .use(searchController)
+  .use(aiController)
   .use(liveStreamController)
   .use(apiKeyController)
   .use(webhookController)

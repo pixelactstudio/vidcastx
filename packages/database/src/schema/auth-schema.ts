@@ -41,7 +41,11 @@ export const session = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     activeOrganizationId: text("active_organization_id"),
   },
-  (table) => [index("session_userId_idx").on(table.userId)],
+  (table) => [
+    index("session_userId_idx").on(table.userId),
+    // The retention job removes sessions past their expiry.
+    index("session_expiresAt_idx").on(table.expiresAt),
+  ],
 );
 
 export const account = pgTable(
@@ -81,7 +85,10 @@ export const verification = pgTable(
       .$onUpdate(() => /* @__PURE__ */ new Date())
       .notNull(),
   },
-  (table) => [index("verification_identifier_idx").on(table.identifier)],
+  (table) => [
+    index("verification_identifier_idx").on(table.identifier),
+    index("verification_expiresAt_idx").on(table.expiresAt),
+  ],
 );
 
 export const organization = pgTable("organization", {
@@ -134,6 +141,9 @@ export const invitation = pgTable(
   (table) => [
     index("invitation_organizationId_idx").on(table.organizationId),
     index("invitation_email_idx").on(table.email),
+    index("invitation_inviterId_idx").on(table.inviterId),
+    // The retention job removes invitations past their expiry.
+    index("invitation_expiresAt_idx").on(table.expiresAt),
     // One pending invitation per address and organization (Better Auth
     // stores invited addresses in lower case); expired ones are cancelled
     // before an address is invited again.

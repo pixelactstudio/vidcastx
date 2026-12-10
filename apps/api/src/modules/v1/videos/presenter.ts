@@ -1,6 +1,6 @@
 import type { AssetType, videos } from "@vidcastx/database/schema/video-schema";
 import { objectStorage } from "@server/lib/object-storage";
-import { masterPlaylistUrl } from "@server/modules/v1/playback/urls";
+import { masterPlaylistUrl, posterUrl, previewUrl as previewRouteUrl } from "@server/modules/v1/playback/urls";
 
 import { transcoderFailureMessage } from "./failure-reasons";
 
@@ -42,13 +42,29 @@ async function signedUrlFor(assetsByType: Map<AssetType, AssetRef>, type: AssetT
   return asset ? objectStorage().signedGetUrl(asset.storageKey) : null;
 }
 
-/** Build the public video shape: an explicit allowlist plus derived URLs. */
-export async function presentVideo(video: Video, assetRefs: AssetRef[] = []) {
-  const assetsByType = new Map(assetRefs.map((a) => [a.type, a]));
+/**
+ * The image URLs: presigned (they expire after an hour), or with `stable`
+ * the playback routes that redirect to a fresh one, for payloads that are
+ * stored and sent later, such as webhook events (AI-28).
+ */
+async function imageUrls(video: Video, assetsByType: Map<AssetType, AssetRef>, stable: boolean) {
+  if (stable) {
+    return {
+      thumbnailUrl: assetsByType.has("thumbnail") ? posterUrl(video.playbackId) : null,
+      previewUrl: assetsByType.has("preview_gif") ? previewRouteUrl(video.playbackId) : null,
+    };
+  }
   const [thumbnailUrl, previewUrl] = await Promise.all([
     signedUrlFor(assetsByType, "thumbnail"),
     signedUrlFor(assetsByType, "preview_gif"),
   ]);
+  return { thumbnailUrl, previewUrl };
+}
+
+/** Build the public video shape: an explicit allowlist plus derived URLs. */
+export async function presentVideo(video: Video, assetRefs: AssetRef[] = [], { stableUrls = false } = {}) {
+  const assetsByType = new Map(assetRefs.map((a) => [a.type, a]));
+  const { thumbnailUrl, previewUrl } = await imageUrls(video, assetsByType, stableUrls);
   // Players stream through the API proxy, never straight from the bucket.
   const playbackUrl = assetsByType.has("hls_playlist") ? masterPlaylistUrl(video.playbackId) : null;
 
@@ -58,6 +74,8 @@ export async function presentVideo(video: Video, assetRefs: AssetRef[] = []) {
     description: video.description,
     externalId: video.externalId,
     passthrough: video.passthrough,
+    aiEnabled: video.aiEnabled,
+    aiLanguage: video.aiLanguage,
     folderId: video.folderId,
     visibility: video.visibility,
     pinned: video.pinned,
