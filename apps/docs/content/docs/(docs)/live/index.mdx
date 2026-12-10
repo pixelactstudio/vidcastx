@@ -1,215 +1,365 @@
 ---
 title: Live streams
-description: Live streams an encoder publishes to, their stream keys, statuses, sessions and webhooks.
+description: Create a live stream, give its key to an encoder, and play it through a playback ID. Statuses, sessions, modes, limits and webhooks.
 ---
 
-A **live stream** is a long-lived ingest point. You create it once, give its stream key to an encoder such as OBS or FFmpeg, and every time the encoder goes live, viewers watch through the stream's playback ID, with the same URLs and player as an on-demand video. When a broadcast ends, its recording becomes a normal video.
+A live stream is a long-lived place an encoder publishes to. You create it once and give its stream key to OBS, FFmpeg, a hardware encoder or a browser. Every time the encoder goes live, a session starts, and viewers watch through the stream's playback ID with the same URLs and player as an on-demand video. When the session ends, its recording becomes a normal video in your library.
 
-Live streaming is **off by default**. Set `LIVE_ENABLED=true` on the API to turn it on (see [Self-hosting](/docs/self-hosting#api-behavior)); while it is off, every `/api/v1/live-streams` route answers `404`. Ingest also needs MediaMTX: see [Live streaming](/docs/configuration/live). Encoders connect as described in [Going live](/docs/concepts/going-live), and viewers watch as described in [Playback](#playback) below.
+This page is the reference for the live stream object. The pages below cover each part of a broadcast.
 
-Manage streams with the [Live Streams API](/docs/api-reference/live-streams). Every route takes an API key or a signed-in session, like the videos API.
+<Cards>
+  <Card title="Going live with an encoder" href="/docs/live/going-live" description="OBS and FFmpeg over RTMP, RTMPS and SRT." />
+  <Card title="Going live from the browser" href="/docs/live/going-live-from-the-browser" description="A camera or a screen over WebRTC (WHIP)." />
+  <Card title="Low latency" href="/docs/live/low-latency" description="Low-Latency HLS and WebRTC playback." />
+  <Card title="Live captions" href="/docs/live/live-captions" description="Speech-to-text as a subtitles track while live." />
+  <Card title="Recordings" href="/docs/live/recordings" description="How each session becomes a video." />
+  <Card title="Simulcast" href="/docs/live/simulcast" description="Forward the stream to YouTube, Twitch or any RTMP server." />
+  <Card title="Stream health" href="/docs/live/health" description="Bitrate, frame rate and keyframes of what the encoder sends." />
+</Cards>
 
-## Creating a stream
+## Turning live on
+
+Live streaming is off by default. The server's owner turns it on with `LIVE_ENABLED=true` and the `live` profile of the Compose file, which starts MediaMTX (the ingest server encoders connect to) and the live worker (which runs FFmpeg for each session). While it is off, every `/api/v1/live-streams` route answers `404` and MediaMTX refuses every encoder. See [Live streaming setup](/docs/self-hosting/live).
+
+<Mermaid chart={`
+flowchart LR
+  E[Encoder or browser] -->|RTMP, SRT, WHIP| M[MediaMTX]
+  M -->|asks: may it publish?| A[API]
+  M -->|RTSP, internal| W[Live worker]
+  W -->|HLS segments| A
+  A -->|HLS, playback ID| V[Viewers]
+  W -->|RTMP copy| S[Simulcast targets]
+  M -->|recording| W
+`} />
+
+The API decides who may publish and keeps every stream's status. Viewers never reach MediaMTX or the worker: the API serves every playlist and segment under the stream's playback ID. The [live worker](/docs/architecture/live-worker) page explains the internals.
+
+## Create a live stream
+
+Manage live streams with the [Live Streams API](/docs/api-reference/live-streams/create-a-live-stream). Every route takes an [API key](/docs/authentication) or a signed-in session.
+
+<Tabs items={["curl", "TypeScript"]}>
+  <Tab value="curl">
 
 ```bash
-curl -X POST https://api.example.com/api/v1/live-streams \
+curl -X POST https://videos.example.com/api/v1/live-streams \
   -H "Authorization: Bearer $VIDCASTX_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"name": "Weekly town hall", "visibility": "private", "mode": "standard"}'
+  -d '{"name": "Weekly town hall", "visibility": "public"}'
 ```
 
-The response is the stream plus its `streamKey` and a `publish` object with ready-made OBS, RTMP and SRT settings ([Going live](/docs/concepts/going-live)). **This is the only time the key is shown.** Store it where your encoder can read it; if you lose it, [reset it](#stream-keys).
+  </Tab>
+  <Tab value="TypeScript">
 
-| Setting                  | Default    | Meaning                                                                                                                                          |
-| ------------------------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `name`                   | (required) | A name for people, up to 200 characters.                                                                                                         |
-| `folderId`               | none       | The folder its recordings are saved in.                                                                                                          |
-| `visibility`             | `private`  | `public` plays with the playback ID alone; `private` has the `signed` policy and needs a [playback token](/docs/concepts/signed-playback).       |
-| `mode`                   | `standard` | `standard` transcodes to the same quality ladder as on-demand video. `passthrough` sends the encoder's stream as it is: cheapest, one quality.   |
-| `latency`                | `standard` | `low` serves [Low-Latency HLS](/docs/concepts/low-latency): a few seconds behind the encoder instead of about fifteen.                           |
-| `reconnectWindowSeconds` | `60`       | How long an encoder may be gone (0 to 1800 seconds) before the session ends. A reconnect within it continues the same session and recording.     |
-| `dvrWindowSeconds`       | `0`        | How far back viewers can seek while the stream is live ([DVR](#dvr)). `0` is off; at most the server's `LIVE_DVR_MAX_SECONDS` (4 hours).         |
-| `recordingEnabled`       | `true`     | Whether each session's recording becomes a video.                                                                                                |
-| `webrtcPlayback`         | `false`    | Also play over WebRTC, under a second behind, for small audiences. Needs the install's [WebRTC setup](/docs/configuration/live#webrtc-playback). |
-| `externalId`             | none       | Your own ID for the stream, up to 128 characters. Not unique; filter the list by it.                                                             |
-| `passthrough`            | none       | Up to 1,000 characters of your own data, returned untouched in responses and webhooks.                                                           |
-
-Change any of them with `PATCH /api/v1/live-streams/{id}`. Changes to `mode`, `latency` and `recordingEnabled` apply from the next session.
-
-An organization may have `LIVE_MAX_STREAMS_PER_ORG` streams (default 10). Creating one more answers `409`; delete a stream to free a slot.
-
-## Stream keys
-
-A stream key looks like this:
-
-```text
-ls_V1StGXR8Z5jdHi6BmyT2a_Q7xWm2Lp9RtYc4Vn8Bk3Hs6Jd1Fg5Za0
-└──── live stream id ───┘ └──────────── secret ─────────────┘
+```ts title="create-live-stream.ts"
+const response = await fetch("https://videos.example.com/api/v1/live-streams", {
+  method: "POST",
+  headers: {
+    Authorization: `Bearer ${process.env.VIDCASTX_API_KEY}`,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({ name: "Weekly town hall", visibility: "public" }),
+});
+const stream = await response.json();
+// Save stream.streamKey now: no other response contains it.
 ```
 
-It is the stream's ID, an underscore, then a 32-character secret. Both parts are letters and digits only, so the key needs no escaping in an RTMP URL, an SRT stream ID or a query string, and the stream it belongs to can be read straight from it.
+  </Tab>
+</Tabs>
 
-VidcastX stores only a SHA-256 hash of the secret, never the key, and no response or webhook contains the key or its hash after the create or reset response. `POST /api/v1/live-streams/{id}/reset-stream-key` replaces the key and returns the new one, once. The old key stops working for new connections at once; an encoder that is already streaming is not cut off. Resetting a key needs an owner or admin role (API keys qualify).
+The stream starts `idle`. The response is the [live stream object](#the-live-stream-object) plus `streamKey` and a `publish` object with ready-made OBS, RTMP and SRT settings ([Going live](/docs/live/going-live#where-to-connect)). This and a key reset are the only responses that contain the key.
 
-## Statuses
+Every setting is optional except `name`:
 
-| Status         | Meaning                                                               |
-| -------------- | --------------------------------------------------------------------- |
-| `idle`         | No encoder is connected. Ready to go live.                            |
-| `connected`    | An encoder is publishing; there is no playable output yet.            |
-| `active`       | Viewers can watch.                                                    |
-| `disconnected` | The encoder dropped. The session stays open for the reconnect window. |
-| `disabled`     | The stream refuses encoders until it is enabled again.                |
+| Setting                  | Default    | Meaning                                                                                                                                                                       |
+| ------------------------ | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                   | (required) | A name for people, 1 to 200 characters. Recordings are titled after it.                                                                                                      |
+| `folderId`               | `null`     | The folder (`fld_...`) each session's [recording](/docs/live/recordings) is saved in. `null` is the library root.                                                            |
+| `visibility`             | `private`  | `public` plays with the playback ID alone. `private` gives the stream the `signed` playback policy: viewers need a [playback token](#signed-streams).                         |
+| `mode`                   | `standard` | `standard` re-encodes into a quality ladder; `passthrough` sends the encoder's stream as it is. See [Modes](#modes).                                                          |
+| `latency`                | `standard` | `standard`: viewers about 6 to 10 seconds behind. `low`: [Low-Latency HLS](/docs/live/low-latency), about 2 to 4 seconds behind.                                              |
+| `reconnectWindowSeconds` | `60`       | How long, 0 to 1800 seconds, an encoder may be gone before the session ends. A reconnect inside it continues the same session and recording.                                 |
+| `dvrWindowSeconds`       | `0`        | How far back viewers can seek while the stream is live. `0` is off. At most the server's limit (4 hours unless configured otherwise). See [DVR](#dvr).                       |
+| `recordingEnabled`       | `true`     | Whether each session's recording becomes a video.                                                                                                                            |
+| `liveCaptions`           | `false`    | [Live captions](/docs/live/live-captions) while live. Needs a speech-to-text provider on the server and `latency: standard`.                                                  |
+| `liveCaptionsLanguage`   | `en`       | Two-letter ISO 639-1 code of the spoken language, for live captions.                                                                                                          |
+| `webrtcPlayback`         | `false`    | Also offer sub-second playback over WebRTC (WHEP) next to HLS. For small audiences; needs WebRTC set up on the server. See [Low latency](/docs/live/low-latency#webrtc-playback). |
+| `externalId`             | `null`     | Your own ID for the stream, 1 to 128 characters, such as a record ID in your app. Not unique; filter the list by it.                                                         |
+| `passthrough`            | `null`     | Up to 1,000 characters of your own data, stored and returned untouched in responses and webhooks.                                                                             |
 
-```text
-idle ──encoder connects──▶ connected ──first segments──▶ active
- ▲                           │   ▲                         │
- │                  encoder  │   │ encoder back            │ encoder
- │                    drops  ▼   │ (same session)          │ drops
- └──window over / complete── disconnected ◀────────────────┘
+Change any of them with [`PATCH /api/v1/live-streams/{id}`](/docs/api-reference/live-streams/update-a-live-stream), which sends `live_stream.updated`. A name or visibility change reaches viewers at once. Changes to the mode, latency, DVR window, recording and live captions apply from the next session, and a WebRTC playback change from the next viewer.
 
-any status ──disable──▶ disabled ──enable──▶ idle
-```
+Create and update answer `400` when `dvrWindowSeconds` is over the server's limit, when `liveCaptions` is turned on without a speech-to-text provider, when a stream would have both `liveCaptions` and `latency: low`, and when `folderId` is not one of your organization's folders.
 
-`connected` and `active` go straight back to `idle` when the encoder leaves and the reconnect window is 0. Three routes move a stream themselves, and need an owner or admin role:
+## The live stream object
 
-- `POST …/disable` disables the stream. If it was live, the session ends with the reason `disabled`. On a disabled stream it does nothing.
-- `POST …/enable` makes a disabled stream `idle`. On any other stream it does nothing.
-- `POST …/complete` ends the current session now, without waiting for the encoder or the reconnect window, with the reason `completed`. It answers `409` when the stream is not live.
-
-Deleting a live stream ends its session first, with the reason `deleted`, and discards that session's recording. Its session history goes with it; recordings already saved stay in the library as videos, while recordings still being saved (their videos still `draft`) are discarded too, and their videos deleted (`video.deleted`).
-
-## Sessions
-
-Every time a stream goes live from `idle`, a **session** starts. A drop and a reconnect within the reconnect window stay in the same session. `GET /api/v1/live-streams/{id}/sessions` lists them, newest first:
-
-| Field              | Meaning                                                                                                  |
-| ------------------ | -------------------------------------------------------------------------------------------------------- |
-| `startedAt`        | When the encoder connected.                                                                              |
-| `endedAt`          | When the session ended; `null` while it is live.                                                         |
-| `endReason`        | `disconnected` (the encoder left and the window ran out), `completed`, `disabled`, `deleted` or `error`. |
-| `recordingVideoId` | The video the session's recording becomes; set when the session ends, `null` without a recording.        |
-
-A stream has at most one open session at a time.
-
-## Recordings
-
-MediaMTX records a live stream as it arrives while its session has recording on (`recordingEnabled`, as the stream had it when the session opened); a session with recording off writes nothing to disk. When a session ends, its recording becomes a normal video:
-
-1. The video is created as the session ends, in the stream's folder, with the stream's visibility, titled after the stream and the session's start (`Town hall · 2026-12-09 14:03 UTC`), and sent as `video.created`. Its ID is the session's `recordingVideoId`, so `live_session.ended` carries it.
-2. While it is `draft`, the live worker joins the session's recorded parts into one MP4 without re-encoding. A drop and a reconnect within the reconnect window are one session, so they give one recording; after the window, a second session and a second recording.
-3. The file is uploaded like an upload and the video is `queued`. The transcoder then makes it `ready` with a poster, preview, storyboard and, with AI on, its transcript, captions, chapters and summary, and sends `video.ready`.
-
-If the recording cannot be saved, the video becomes `failed` with `failureReason` "Could not save the live recording" and `video.failed` is sent.
-
-`recordingEnabled` is read when a session starts: a session started with it off makes no video, and turning it on or off mid-session applies from the next one. The recording of a stream deleted while live is discarded.
-
-Recordings wait on the live server's disk until they are uploaded. While that disk is nearly full, new sessions are refused (an encoder inside its reconnect window still gets back in); see [Live streaming](/docs/configuration/live#recordings).
-
-## Health
-
-While a stream is live, `GET /api/v1/live-streams/{id}/health` returns what the encoder sends, measured by the live worker from a few seconds of its video:
+`GET /api/v1/live-streams/{id}` returns the stream without its key:
 
 ```json
 {
-  "status": "active",
-  "health": {
-    "measuredAt": "2026-12-09T10:00:06.000Z",
-    "sampleSeconds": 6,
-    "width": 1920,
-    "height": 1080,
-    "frameRate": 30,
-    "videoBitrateKbps": 5980,
-    "keyframeIntervalSeconds": 2
-  }
+  "id": "ls_V1StGXR8Z5jdHi6BmyT2a",
+  "name": "Weekly town hall",
+  "folderId": null,
+  "visibility": "public",
+  "status": "idle",
+  "mode": "standard",
+  "latency": "standard",
+  "playbackId": "pb_PfwAuu8TgCFuPIWJhMtg2",
+  "playbackPolicy": "public",
+  "playbackUrl": "https://videos.example.com/api/v1/playback/pb_PfwAuu8TgCFuPIWJhMtg2/master.m3u8",
+  "ingest": {
+    "serverId": "default",
+    "rtmpUrl": "rtmp://live.example.com:1935/live",
+    "rtmpsUrl": null,
+    "srtUrl": "srt://live.example.com:8890"
+  },
+  "reconnectWindowSeconds": 60,
+  "dvrWindowSeconds": 0,
+  "recordingEnabled": true,
+  "liveCaptions": false,
+  "liveCaptionsLanguage": "en",
+  "webrtcPlayback": false,
+  "externalId": null,
+  "passthrough": null,
+  "createdAt": "2026-12-09T13:58:12.000Z",
+  "updatedAt": "2026-12-09T13:58:12.000Z"
 }
 ```
 
-`health` is `null` while the stream is not live and for the first seconds of a session. A sample is taken about every 10 seconds while someone asks. `keyframeIntervalSeconds` is `null` when the sample held fewer than two keyframes; it should be 2 (see [Going live](/docs/concepts/going-live#obs)).
+Besides the settings above:
 
-## In the dashboard
+| Field            | Meaning                                                                                                                                                      |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`             | `ls_` and 21 letters and digits.                                                                                                                             |
+| `status`         | Where the stream is in its life: see [Statuses](#statuses).                                                                                                  |
+| `playbackId`     | The public handle in playback URLs (`pb_...`). It never changes and is never the stream ID.                                                                  |
+| `playbackPolicy` | `public` or `signed`, derived from `visibility`.                                                                                                             |
+| `playbackUrl`    | The HLS master playlist. It plays while the stream is `active` or `disconnected`; see [Playback](#playback).                                                 |
+| `ingest`         | Where encoders connect, without the key. `serverId` is the ingest server the stream was placed on when it was created; it keeps it. `rtmpsUrl` is `null` when the server has no certificate. |
 
-**Live streams** in the web app lists the organization's streams and creates new ones (name, folder for recordings, visibility, mode, reconnect window and recording). The stream key is shown once, right after the stream is created or its key is reset, with the server address, the full RTMP and SRT URLs and the OBS settings to copy. A stream's page shows its status and health, a preview in the [player](/docs/player), its sessions with links to their recordings, and, for owners and admins, **End now**, **Disable** or **Enable**, **Reset key** and **Delete**.
+[`GET /api/v1/live-streams`](/docs/api-reference/live-streams/list-live-streams) lists streams newest first, 10 per page by default and up to 100. Filter with `status`, `folderId`, `externalId`, `createdAfter` and `createdBefore`, and page with `page` or with the previous response's `nextCursor` passed as `cursor`.
+
+## Stream keys
+
+A stream key is the stream's ID, an underscore and a 32-character secret:
+
+```text
+ls_V1StGXR8Z5jdHi6BmyT2a_Q7xWm2Lp9RtYc4Vn8Bk3Hs6Jd1Fg5Za0
+```
+
+Both parts are letters and digits only, so the key needs no escaping in an RTMP URL, an SRT stream ID or a query string. Encoders send it as the connection's password, apart from the path, so it stays out of the ingest server's path names, logs and file names.
+
+VidcastX stores only a SHA-256 hash of the secret. No response or webhook contains the key after the create response, so store it where your encoder can read it. If you lose it, reset it:
+
+```bash
+curl -X POST https://videos.example.com/api/v1/live-streams/ls_V1StGXR8Z5jdHi6BmyT2a/reset-stream-key \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+[Reset the stream key](/docs/api-reference/live-streams/reset-the-stream-key) returns the stream with a new `streamKey` and `publish` object, once. The old key stops working for new connections at once; an encoder that is already streaming is not cut off. A reset also voids every [publish token](/docs/live/going-live-from-the-browser) handed out for the stream. It needs an owner or admin role (API keys qualify).
+
+## Modes
+
+| Mode          | What viewers get                                                                                                                                                         | Cost on the server                    |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
+| `standard`    | An H.264 and AAC quality ladder: 1080p at 5 Mbit/s, 720p at 2.8 Mbit/s and 480p at 1.4 Mbit/s, never above the input's height. A 720p or 1080p input at 58 fps or more also gets 60 fps renditions. Keyframes every 2 seconds in every rendition. | One FFmpeg encode per session.        |
+| `passthrough` | The encoder's own video and audio, copied into HLS: one quality, cut at the encoder's keyframes.                                                                        | No encoding: the cheapest.            |
+
+Use `standard` when viewers are on mixed networks and devices, so their players can switch quality. Use `passthrough` when the encoder already sends what viewers should get and you want to save CPU. A browser can [go live](/docs/live/going-live-from-the-browser) only to a `standard` stream, because browsers send Opus audio, which only the re-encode turns into playable HLS.
+
+The live worker's `HW_ENCODER` decides which H.264 encoder `standard` uses: `libx264` on the CPU by default, or a GPU encoder such as `h264_nvenc`. See [Live streaming setup](/docs/self-hosting/live).
+
+## Statuses
+
+| Status         | Meaning                                                                                       | Webhook                    |
+| -------------- | --------------------------------------------------------------------------------------------- | -------------------------- |
+| `idle`         | No encoder is connected. Ready to go live.                                                    | `live_stream.idle`         |
+| `connected`    | An encoder is publishing; the live worker has no playable output yet.                         | `live_stream.connected`    |
+| `active`       | The worker has written the first segments. Viewers can watch.                                 | `live_stream.active`       |
+| `disconnected` | The encoder dropped. The session stays open for the reconnect window, and viewers keep the URL. | `live_stream.disconnected` |
+| `disabled`     | The stream refuses encoders until it is enabled again.                                        | `live_stream.disabled`     |
+
+<Mermaid chart={`
+stateDiagram-v2
+  [*] --> idle
+  idle --> connected: encoder connects
+  connected --> active: first segments
+  connected --> disconnected: encoder drops
+  active --> disconnected: encoder drops
+  disconnected --> connected: encoder back in the window
+  disconnected --> idle: window over, or complete
+  connected --> idle: complete, error, or drop with no window
+  active --> idle: complete, error, or drop with no window
+  idle --> disabled: disable
+  connected --> disabled: disable
+  active --> disabled: disable
+  disconnected --> disabled: disable
+  disabled --> idle: enable
+`} />
+
+Every status change goes through one state machine in the API, which opens and closes sessions and sends the webhook for the status the stream enters. Moves it does not allow, such as `disabled` to `connected`, are refused. With `reconnectWindowSeconds` at `0`, a stream goes from `connected` or `active` straight back to `idle` when the encoder leaves. The API checks for reconnect windows that ran out every 5 seconds, so a session can end a few seconds after its window.
+
+## Sessions
+
+A session starts each time a stream goes from `idle` to `connected`, and ends when the stream goes back to `idle` or to `disabled`. A drop and a reconnect inside the reconnect window stay in the same session. A stream has at most one open session.
+
+[`GET /api/v1/live-streams/{id}/sessions`](/docs/api-reference/live-streams/list-a-live-stream-s-sessions) lists them, newest first, 20 per page by default (up to 100), with `nextCursor` for the next page:
+
+| Field              | Meaning                                                                                                    |
+| ------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `id`               | `lss_...`.                                                                                                 |
+| `liveStreamId`     | The stream.                                                                                                |
+| `startedAt`        | When the encoder connected.                                                                                |
+| `endedAt`          | When the session ended; `null` while it is open.                                                           |
+| `endReason`        | Why it ended (below); `null` while it is open.                                                             |
+| `latency`          | The latency the session ran at: the stream's `latency` when it opened.                                     |
+| `recordingVideoId` | The video the session's [recording](/docs/live/recordings) became (`vid_...`). `null` when recording was off. |
+
+| `endReason`    | Cause                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------ |
+| `disconnected` | The encoder left and did not come back within the reconnect window.                                    |
+| `completed`    | Someone called [End the current session](/docs/api-reference/live-streams/end-the-current-session).    |
+| `disabled`     | The stream was disabled while live.                                                                    |
+| `deleted`      | The stream was deleted while live.                                                                     |
+| `error`        | The live worker could not keep FFmpeg running for the session. See [Stream health](/docs/live/health#sessions-that-end-with-error). |
+
+## Ending, disabling and deleting
+
+Three routes move a stream themselves. They need an owner or admin role (API keys qualify):
+
+| Route                                                                                       | What it does                                                                                                                                          |
+| ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`POST .../complete`](/docs/api-reference/live-streams/end-the-current-session)             | Ends the session now, without waiting for the encoder or the reconnect window, with the reason `completed`. The stream becomes `idle`. `409` when it is not live. |
+| [`POST .../disable`](/docs/api-reference/live-streams/disable-a-live-stream)                | The stream refuses encoders. A live session ends with the reason `disabled`. Does nothing on a disabled stream.                                       |
+| [`POST .../enable`](/docs/api-reference/live-streams/enable-a-live-stream)                  | A disabled stream becomes `idle` and accepts encoders again. Does nothing on any other stream.                                                        |
+
+<Callout type="warn" title="Stop the encoder before you end a session">
+`complete` ends the session, but the encoder may keep sending. The API then disconnects it, and an encoder set to reconnect on its own (OBS does by default) comes back and starts a new session. To keep a stream off the air, stop the encoder or disable the stream.
+</Callout>
+
+[Deleting a stream](/docs/api-reference/live-streams/delete-a-live-stream) (owner or admin) ends a live session first, with the reason `deleted`, and discards that session's recording. The session history goes with the stream. Recordings already saved stay in the library as videos; recordings still being saved (their videos still `draft`) are discarded and their videos deleted, with `video.deleted`.
+
+## Limits
+
+| Limit                                   | Value                                                       | Set by                                                         |
+| --------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------- |
+| Live streams per organization           | 10                                                          | `LIVE_MAX_STREAMS_PER_ORG`. One more answers `409`.            |
+| Longest DVR window                      | 4 hours (14,400 s)                                          | `LIVE_DVR_MAX_SECONDS`; `0` turns DVR off.                     |
+| Reconnect window                        | 0 to 1,800 s                                                | Fixed.                                                         |
+| Simulcast targets per stream            | 5                                                           | Fixed. See [Simulcast](/docs/live/simulcast).                  |
+| Sessions one live worker runs at once   | 4                                                           | `LIVE_MAX_STREAMS_PER_WORKER`, on each worker.                 |
+| Refused encoder connections             | 10 a minute from one address; after that, every attempt gets `429` until the oldest refusal is a minute old | Fixed.                                                         |
+
+Clients that offer the settings can read the server's own limits from [Get the live stream limits](/docs/api-reference/live-streams/get-the-live-stream-limits):
+
+```bash
+curl https://videos.example.com/api/v1/live-streams/limits \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+```json
+{ "dvrMaxSeconds": 14400 }
+```
+
+`dvrMaxSeconds` is the longest `dvrWindowSeconds` a stream may set on this server; `0` means DVR is off. The dashboard's create form uses it.
 
 ## Playback
 
-A stream has its own `playbackId` and `playbackUrl`, shaped like a video's (`/api/v1/playback/{playbackId}/master.m3u8`), so any HLS player plays it with nothing new. The `playbackPolicy` follows `visibility` exactly as for videos: a `private` stream needs a [playback token](/docs/concepts/signed-playback), minted with `POST /api/v1/live-streams/{id}/playback-token` and passed as `?token=` on every playback URL.
+A live stream plays like a video. Its `playbackUrl` is `/api/v1/playback/{playbackId}/master.m3u8`, so any HLS player plays it, and the [VidcastX player](/docs/video/player), the watch page and the embed take the stream's playback ID as they take a video's.
 
-The metadata route, `GET /api/v1/playback/{playbackId}`, answers for a live stream with the same shape as for a video, plus five fields (videos have them too, as `false` and `null`):
+### Signed streams
 
-| Field                 | Meaning                                                                                                |
-| --------------------- | ------------------------------------------------------------------------------------------------------ |
-| `live`                | `true` for a live stream.                                                                              |
-| `liveStatus`          | The stream's status: `idle`, `connected`, `active`, `disconnected` or `disabled`.                      |
-| `dvrWindowSeconds`    | How far back viewers can seek while the stream is live, in seconds; `0` without DVR.                   |
-| `lastSessionEndedAt`  | When the most recent session ended; `null` if the stream never went live, or while a session is open.  |
-| `recordingPlaybackId` | The playback ID of the most recent ended session's recording, once that video is `ready`; else `null`. |
-| `recordingToken`      | A playback token for that recording when it is `signed`; else `null`. See below.                       |
+A `private` stream has the `signed` playback policy, exactly like a [signed video](/docs/video/signed-playback). Mint a token on your server and pass it as `?token=` on the playback URLs:
 
-A recording is a video with its own playback ID, so a token for a signed stream does not play it. When the recording is `signed` and the metadata request carried a valid token for the stream, the API mints `recordingToken` for the recording, expiring no later than the stream's token; the player passes it as `?token=` when it switches to the recording. Without a valid stream token (a public stream, or no token) it is `null`, and a public recording needs none.
+```bash
+curl -X POST https://videos.example.com/api/v1/live-streams/ls_V1StGXR8Z5jdHi6BmyT2a/playback-token \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"ttlSeconds": 7200}'
+```
 
-`playbackUrl` is set while the stream is `active`, and stays set while it is `disconnected` (the encoder may come back within the reconnect window). It is `null` otherwise. `duration` is `null`, and `chapters` and `captions` are empty ([live captions](/docs/concepts/live-captions), when on, come as a subtitles track in the HLS stream). A player treats `idle` with a `lastSessionEndedAt` as "the broadcast has ended" and polls the metadata to notice the next one.
+`ttlSeconds` is 60 seconds to 7 days, one hour by default. A recording is a video with its own playback ID, so a stream's token does not play it; see [Recordings](/docs/live/recordings#playing-the-recording-after-the-broadcast).
 
-While a stream has nothing to play, its playlists answer `404` with the reason: `The live stream is not live` (never went live), `The live stream is starting` (`connected`), `The live stream has ended` or `The live stream is disabled`. If the live worker is briefly away, for example while FFmpeg restarts, they answer `503` with `Retry-After: 1`.
+### Playback metadata
 
-The metadata also has `webrtcUrl`: the stream's [WHEP](https://www.rfc-editor.org/rfc/rfc9725) endpoint, `/api/v1/playback/{playbackId}/whep` (with `?token=` for a signed stream), when the stream has `webrtcPlayback` on, the install has WebRTC set up, and the stream is `active` or `disconnected`. It is `null` otherwise, and always for videos. Any WHEP player can use it; the [VidcastX player](/docs/player#live-streams) does on its own. See [WebRTC playback](/docs/configuration/live#webrtc-playback) for the limits.
+[`GET /api/v1/playback/{playbackId}`](/docs/api-reference/playback/get-playback-metadata) answers for a live stream with the same shape as for a video. `duration` is `null`, `chapters` and `captions` are empty, and these fields carry the live state (videos have them too, as `false` or `null`):
 
-How it is served:
+| Field                 | Meaning                                                                                                                       |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `live`                | `true` for a live stream.                                                                                                     |
+| `liveStatus`          | The stream's status.                                                                                                          |
+| `liveLatency`         | The open session's latency while it plays (`standard` or `low`); else `null`. Players tune for it.                           |
+| `dvrWindowSeconds`    | How far back viewers can seek while live; `0` without DVR.                                                                    |
+| `lastSessionEndedAt`  | When the last session ended; `null` if the stream never went live, or while a session is open.                               |
+| `recordingPlaybackId` | The playback ID of the last ended session's recording, once that video is `ready`; else `null`.                              |
+| `recordingToken`      | A playback token for that recording when it is signed and the request carried a valid stream token; else `null`.             |
+| `webrtcUrl`           | The [WHEP](/docs/live/low-latency#webrtc-playback) endpoint while the stream plays and offers WebRTC; else `null`.             |
 
-- The API proxies the playlists and segments from the [live worker](/docs/architecture/live-worker) that runs the stream; viewers never reach a worker. Variants in the master playlist point back at `/api/v1/playback/{playbackId}/{rendition}.m3u8`, and segments at `/api/v1/playback/{playbackId}/segments/{public|signed}/{sessionId}/{file}.ts`.
-- Live playlists are cached for one second, in Redis and (for public streams) by browsers and shared caches: the worker gets at most one request per playlist per second, however many viewers there are.
-- Segment names carry the session, so a segment never changes: public segments are sent with `Cache-Control: public, max-age=31536000, immutable`, signed ones with `private, max-age=<until the token expires>`.
-- With [CDN delivery](/docs/configuration/cdn) (`PLAYBACK_DELIVERY=cdn`), segment URLs point at `PLAYBACK_CDN_URL` instead, with the session ID as the version, and the CDN fetches each segment once from the API. Signed streams follow the same rules as signed videos: their segments go through the CDN only when it checks tokens (`PLAYBACK_CDN_EDGE_AUTH`), and otherwise stay on the API with the token in the URL. Playlists always come from the API.
-- Responses for signed streams carry the token in every URL and are never stored by shared caches.
-- The stream's lookup is cached for one second, apart from the long-lived video cache, and every status change clears it at once.
-- Live streams have no view counts: `POST /views` answers `{ "counted": false }`.
+`playbackUrl` is set while the stream is `active` or `disconnected` (the encoder may come back within the window), and `null` otherwise. A player treats `idle` with a `lastSessionEndedAt` as "the broadcast has ended" and polls the metadata to notice the next one; the VidcastX player switches to the recording once `recordingPlaybackId` is set.
+
+### Playlists and segments
+
+While a stream has nothing to play, its playlists answer `404` with the reason in `error`:
+
+| `error`                         | When                                                    |
+| ------------------------------- | ------------------------------------------------------- |
+| `The live stream is not live`   | It never went live.                                     |
+| `The live stream is starting`   | `connected`: the first segments are not out yet.        |
+| `The live stream has ended`     | The last session ended.                                 |
+| `The live stream is disabled`   | `disabled`.                                             |
+
+When the live worker is briefly away, for example while it restarts FFmpeg, they answer `503` with `Retry-After: 1`.
+
+The API proxies playlists and segments from the worker that runs the session. Live playlists are cached for one second (`public, max-age=1`, or `private, no-store` for a signed stream), so the worker gets about one request per playlist per second whatever the audience. Segment names carry the session ID and never change: public segments are sent with `Cache-Control: public, max-age=31536000, immutable`, signed ones as `private` until the token expires. With [CDN delivery](/docs/self-hosting/cdn) on, segment URLs point at the CDN, which fetches each segment from the API once; playlists always come from the API.
+
+Live streams have no view counts: `POST /api/v1/playback/{playbackId}/views` answers `{ "counted": false }`.
 
 ## DVR
 
-With `dvrWindowSeconds` set, viewers can pause, seek back and return to live while the stream runs. The live playlists then list the last `dvrWindowSeconds` of the stream, not only the last 12 seconds. They are still ordinary sliding live playlists, so any HLS player can seek in them. Video older than the window is deleted as the stream goes on. The window is counted in whole 2-second segments, and is never shorter than the 12 seconds every stream has.
+With `dvrWindowSeconds` set, viewers can pause, seek back and return to live while the stream runs. The live playlists then list the last `dvrWindowSeconds` of the stream instead of the last 12 seconds. They are still ordinary sliding live playlists, so any HLS player can seek in them, and the VidcastX player shows a seek bar over the window with a button back to live.
 
 ```bash
-curl -X PATCH https://api.example.com/api/v1/live-streams/ls_… \
-  -H "Authorization: Bearer vcx_live_…" -H "Content-Type: application/json" \
-  -d '{ "dvrWindowSeconds": 3600 }'
+curl -X PATCH https://videos.example.com/api/v1/live-streams/ls_V1StGXR8Z5jdHi6BmyT2a \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"dvrWindowSeconds": 3600}'
 ```
 
-- The window can be up to the server's `LIVE_DVR_MAX_SECONDS` (4 hours unless the server sets it otherwise; `0` there turns DVR off). Create and update answer `400` above it. `GET /api/v1/live-streams/limits` returns it as `dvrMaxSeconds`, and the dashboard's create form offers the window up to it.
-- A change applies from the next session, like `mode`: a stream that is live keeps the window it started with.
-- At the start of a session the window holds only what has been streamed so far, then grows to its full length.
-- The [player](/docs/player#live-streams) shows a seek bar over the window; the **Live** badge returns to live.
-- DVR is separate from the recording: the recording keeps the whole session, whatever the window.
-
-## Simulcast
-
-A stream can be forwarded, as it arrives, to up to 5 other platforms (YouTube, Twitch, Facebook, any RTMP or RTMPS server). Each target is a server URL and a stream key:
-
-```bash
-curl -X POST "$API/api/v1/live-streams/$LIVE_STREAM_ID/simulcast-targets" \
-  -H "Authorization: Bearer $VCX_API_KEY" -H "Content-Type: application/json" \
-  -d '{"name":"YouTube","url":"rtmp://a.rtmp.youtube.com/live2","streamKey":"xxxx-xxxx-xxxx-xxxx"}'
-```
-
-- **The key stays secret.** It is encrypted at rest with `SIMULCAST_ENCRYPTION_KEY` and never returned: responses carry `streamKeyHint`, its last characters behind dots. To change it, send a new `streamKey` with `PATCH`. Without `SIMULCAST_ENCRYPTION_KEY` the API refuses new targets with `503`.
-- **The URL** must start with `rtmp://` or `rtmps://`, have a host, and carry no credentials. Hosts on loopback, private and link-local networks are refused (the SSRF guard) unless `SIMULCAST_ALLOW_PRIVATE_URLS=true`.
-- **No re-encoding.** While a session runs, the live worker copies the incoming video and audio to every enabled target as they are. The encoder's settings must suit the platforms you forward to.
-- **Status.** Each target has a `status`: `idle`, `starting`, `live`, `retrying` (the connection dropped and the worker is trying again, with `lastError`) or `failed` (it gave up for this session). Targets go back to `idle` when the session ends. Adding, changing or disabling a target during a session takes effect within about 10 seconds.
-- **Who.** Every member can list targets; owners and admins (and API keys) create, change and delete them.
-
-In the web app, open a live stream's page (`/live/{id}`) to manage its targets and watch their status.
+- The window is counted in 2-second segments and is never shorter than the 12 seconds every stream has. At the start of a session it holds only what was streamed so far, then grows to its full length.
+- Video older than the window is deleted as the stream goes on. The live worker keeps the whole window on its disk, about the stream's bitrate times the window: a 6 Mbit/s stream with a 4-hour window keeps about 11 GB. Size the volume for it ([Live streaming setup](/docs/self-hosting/live)).
+- DVR is separate from the recording, which keeps the whole session whatever the window.
+- DVR works at both latencies. A viewer watching over WebRTC who seeks back moves to HLS, since WebRTC plays only the newest video.
 
 ## Webhooks
 
-Subscribe a [webhook](/docs/webhooks) endpoint to `live_stream.created`, `.updated`, `.connected`, `.active`, `.disconnected`, `.idle`, `.disabled`, `.deleted` and `live_session.ended`, and its simulcast targets to the `simulcast_target.*` [events](/docs/webhooks). Each status event is sent when the stream enters that status, with the live stream object as `data`. `live_session.ended` carries the session, with the stream under `liveStream`, and is sent before the stream's own event (`live_stream.idle`, `.disabled` or `.deleted`).
+Subscribe a [webhook endpoint](/docs/integrations/webhooks) to these events. Each `live_stream.*` event carries the live stream object as `data`, without the key.
 
-## How the pieces fit
+| Event                      | Sent when                                                                                                     |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `live_stream.created`      | A stream was created.                                                                                         |
+| `live_stream.updated`      | Its settings changed through `PATCH`.                                                                         |
+| `live_stream.connected`    | An encoder connected: a new session, or a dropped encoder came back.                                          |
+| `live_stream.active`       | The stream became playable.                                                                                   |
+| `live_stream.disconnected` | The encoder dropped; the reconnect window runs.                                                               |
+| `live_stream.idle`         | The session ended, or the stream was enabled again.                                                           |
+| `live_stream.disabled`     | The stream was disabled.                                                                                      |
+| `live_stream.deleted`      | The stream was deleted.                                                                                       |
+| `live_session.ended`       | A session ended. `data` is the session, with the stream under `liveStream`; `recordingVideoId` is already set. |
 
-These are the contracts the ingest server, the live worker and live playback are built on.
+`live_session.ended` is sent before the event of the status the stream ended in (`live_stream.idle`, `.disabled` or `.deleted`). Simulcast targets have their own `simulcast_target.*` events ([Simulcast](/docs/live/simulcast#webhooks)), and recordings send the usual `video.*` events ([Recordings](/docs/live/recordings#webhooks)). Payloads are in the [webhook event reference](/docs/integrations/webhook-events).
 
-- **Ingest.** [MediaMTX](https://github.com/bluenviron/mediamtx) receives RTMP, RTMPS and SRT, and asks the API whether a publisher may connect. The stream's path in MediaMTX is `live/{live stream id}`; the key travels as the connection's password (`?pass=` over RTMP, the SRT stream ID's password), so it never appears in paths, logs or file names. The API splits a key into its ID and secret, checks the ID matches the path, and compares the secret's SHA-256 with the stored hash in constant time. MediaMTX reports streams going online and offline, and the API checks each report against MediaMTX before it changes a status ([how](/docs/configuration/live#how-it-works)).
-- **Worker signals.** When a stream goes online the API queues the session's connection on `live` (job ID = `{sessionId}-{connection}`, so a reconnect within the window gets a job of its own). When its encoder leaves, the API sets `live:ended:{sessionId}` in Redis for an hour and publishes the session ID on the `live:ended` channel, so the live worker can tell a finished stream from an FFmpeg crash; a reconnect within the window clears it.
-- **Statuses.** Ingest and the live worker change a stream's status only through the API's state machine, which opens and closes sessions and sends the webhooks above. Moves it does not allow (for example `disabled` to `connected`) are refused.
-- **Queue.** The API puts one job per connection of a session on a BullMQ queue named `live` when a stream goes online (job ID: `{sessionId}-{connection}`); a live worker reads the stream from MediaMTX over RTSP inside the network, runs FFmpeg for it and keeps the HLS segments on its local disk, never in the bucket.
-- **Live worker.** It turns the stream `active` once its first segments exist, restarts FFmpeg after a crash, and serves the playlists on the internal network from the address it registers in Redis as `live:owner:{live stream id}`. See [Live worker](/docs/architecture/live-worker).
-- **Recording.** MediaMTX records nothing by default. When a recording session's encoder comes online, the API gives the path a MediaMTX configuration of its own with `record: true` (`POST /v3/config/paths/replace/live/{live stream id}`; the rest comes from `pathDefaults`, so MediaMTX switches the online path over without dropping it), and the reconciliation cron drops it once the session is over. MediaMTX then records the path to fMP4 segments on a volume it shares with the live worker, at `live/{live stream id}/{start in UTC}.mp4` (a new file on every reconnect and every hour). When a session ends the API creates its video (`draft`) and queues a job on `live-recording` (job ID: the session ID) with the session's start and end. The worker takes the segments MediaMTX started in that time, joins them with FFmpeg's concat demuxer and `-c copy`, uploads the file, reports it to `POST /api/internal/live/sessions/{sessionId}/recording`, and deletes the segments.
-- **Storage.** A finished recording is uploaded to `raw/{orgId}/{videoId}.mp4`, like an upload, and transcoded by the existing pipeline into the usual `processed/`, `thumbnails/`, `previews/`, `audio/` and `captions/` keys.
+## Roles
+
+Every member of the organization can list, read, create and update live streams, read their health and sessions, and mint playback tokens. These need an owner or admin role, which API keys have:
+
+- resetting the stream key and minting publish tokens
+- `complete`, `disable`, `enable` and deleting a stream
+- adding, changing and deleting simulcast targets
+
+See [Organizations and members](/docs/organizations) for the roles.
+
+## In the dashboard
+
+**Live streams** in the web app lists the organization's streams and creates new ones. A stream's page shows its status and [health](/docs/live/health), a preview in the player, the encoder settings to copy, its sessions with links to their recordings, its [simulcast targets](/docs/live/simulcast), and its settings. Owners and admins also get **Go live from the browser**, **End now**, **Disable** or **Enable**, **Reset key**, **Delete**, and **Edit** on the settings. The stream key is shown once, right after the stream is created or its key is reset.
+
+![A live stream's page in the dashboard: an idle player, the sessions and simulcast cards, and the encoder settings with the RTMP and SRT servers, a hidden stream key and the OBS settings](/images/dashboard/live-stream.webp)

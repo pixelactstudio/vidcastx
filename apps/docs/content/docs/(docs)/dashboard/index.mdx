@@ -1,0 +1,111 @@
+---
+title: Dashboard tour
+description: Find your way around the VidcastX web app, from signing in and the home page to the sidebar, command palette, organizations and themes.
+---
+
+The dashboard is the web app that ships with every VidcastX install. Your team uses it to upload and organize videos, run live streams, share links, and manage API keys, webhooks and members. It runs at the address the person who installed VidcastX gave it (`APP_URL`), for example `https://videos.example.com`, and calls the same API your servers use. This section describes it screen by screen; the [concept pages](/docs/how-it-works) explain what happens underneath.
+
+## Signing in
+
+![The sign-in page with GitHub and Discord buttons, email and password fields, and a link to sign up](/images/dashboard/sign-in.webp)
+
+Sign in with your email and password. **Continue with GitHub** and **Continue with Discord** appear only when the server has credentials for those providers (see [GitHub and Discord sign-in](/docs/self-hosting/sign-in-providers)).
+
+To create an account, choose **Sign up** and enter your name, email and a password of 8 to 32 characters, then **Create account**. When the server requires a verified email address (by default it does once email is set up), a **Check your email** screen asks you to open the link it sent; the link works for 24 hours, and **Resend the email** sends another. If you forgot your password, see [Account settings](/docs/dashboard/account#forgot-your-password).
+
+If you opened a dashboard link while signed out, you go back to that page after signing in. Otherwise you land on **Home**.
+
+Everything in the dashboard belongs to an [organization](/docs/organizations). If you are not in one yet, the dashboard asks you to **Create your organization**: give it a name and choose **Create organization**. If someone invited you, open the link in the invitation email instead (see [Members](/docs/dashboard/members#accepting-an-invitation)).
+
+## The home page
+
+![The home page with counters for videos, processing, failed and live streams, recent videos, a getting-started checklist and links to the API](/images/dashboard/home.webp)
+
+**Home** greets you by name and has **Import from URL** and **Upload video** at the top. Below them are four counters:
+
+| Counter    | What it shows                                                                                                                              |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Videos     | Every video in the organization, and how many are ready to play. Opens **All videos**.                                                     |
+| Processing | Videos queued or transcoding right now. Opens **All videos** filtered to **Processing**.                                                   |
+| Failed     | Videos whose processing failed. Opens **All videos** filtered to **Failed**.                                                               |
+| Live now   | Streams with an encoder connected, and how many streams there are in all. Opens **Live streams**. Says **Live streaming is off on this server** when it is not on. |
+
+Under the counters:
+
+- **Recent videos** shows the six newest uploads across every folder, with **View all**.
+- **Get started** is a checklist: upload your first video, create an API key, add a webhook endpoint, invite a teammate and create a live stream. The API key and webhook steps show only for owners and admins, and the card disappears once every step is done.
+- **Live now** lists the streams that are live, each linking to its page.
+- **Build with the API** links to **API keys**, **Webhooks** and the API reference. The API reference link works only when the server knows where the docs site is (`DOCS_URL`).
+
+## The sidebar
+
+Pages are grouped like this:
+
+| Group        | Pages                                     |
+| ------------ | ----------------------------------------- |
+| (no heading) | Home, Search                              |
+| Media        | Library, All videos, Live streams, Trash  |
+| Developers   | API keys, Webhooks                        |
+| Settings     | Organization, Members, Account            |
+
+The organization's name and your role sit at the top of the sidebar. Your name and email sit at the bottom: click them for **Account settings**, **Organization settings**, **Theme** and **Sign out**.
+
+The **API keys** and **Webhooks** pages are for owners and admins. A member who opens them sees **Owners and admins only** instead. See [Members](/docs/dashboard/members#roles) for what each role can do.
+
+The button at the left of the top bar hides and shows the sidebar, and the dashboard remembers your choice for a week.
+
+## The top bar
+
+From left to right:
+
+- the sidebar button,
+- **Search or jump to…**, which opens the command palette,
+- **Docs**, a link to the documentation, present only when the server sets `DOCS_URL`,
+- **New**, a menu to upload a video, import one from a URL, create a folder or create a live stream (see [Uploading](/docs/dashboard/uploading#where-to-start)).
+
+## Command palette
+
+![The command palette with Create, Go to and Media groups](/images/dashboard/command-palette.webp)
+
+Reach any page or action from the keyboard. Open the palette with <kbd>Ctrl</kbd> <kbd>K</kbd>, or <kbd>⌘</kbd> <kbd>K</kbd> on a Mac, iPhone or iPad, or click **Search or jump to…**. The same keys close it.
+
+It lists **Create** (**Upload video**, **Import from URL**, **New folder**, **New live stream**), then every page of the sidebar under **Go to**, **Media**, **Developers** and **Settings**. Type to narrow the list: an item stays when its name contains every word you typed. Once you type something, the last item is **Search videos for "…"**, which opens the [Search](/docs/dashboard/search) page with your words. Pick an item with the arrow keys and <kbd>Enter</kbd>, or click it.
+
+## Keyboard shortcuts
+
+| Shortcut                                                                | Action                         |
+| ----------------------------------------------------------------------- | ------------------------------ |
+| <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> on Apple devices) | Open or close the command palette |
+| <kbd>Ctrl</kbd> <kbd>B</kbd> (<kbd>⌘</kbd> <kbd>B</kbd> on Apple devices) | Hide or show the sidebar          |
+
+## Switching organizations
+
+Click the organization's name at the top of the sidebar. The **Organizations** menu lists every organization you belong to, with a check next to the active one. Choose another and the dashboard switches to it and opens **Home**. **Create organization** at the bottom of the menu starts a new one, and you become its owner.
+
+Videos, folders, live streams, API keys and webhooks all belong to one organization, so switching changes everything you see. Your account settings stay the same in every organization.
+
+## Light and dark mode
+
+![The home page in light mode](/images/dashboard/light-home.webp)
+
+Open the menu under your name at the bottom of the sidebar and choose **Theme**: **Light**, **Dark** or **System**. The dashboard starts in dark mode. **System** follows your operating system's setting and changes when it does. The choice is saved in this browser only.
+
+## On a phone
+
+![The home page on a phone, with the counters stacked in one column](/images/dashboard/mobile-home.webp)
+
+On screens narrower than 768 pixels, the sidebar becomes a panel that slides in when you tap the sidebar button. The top bar keeps the search box and **New**, and **Docs** shrinks to an icon. Tables drop their less important columns, such as duration, views and dates, to fit.
+
+## Pages in this section
+
+<Cards>
+  <Card title="Library and folders" href="/docs/dashboard/library" description="Browse, organize, select and restore videos." />
+  <Card title="Uploading" href="/docs/dashboard/uploading" description="Upload files or import from a URL, and follow processing." />
+  <Card title="The video page" href="/docs/dashboard/video-page" description="Play, edit, caption and share one video." />
+  <Card title="Search" href="/docs/dashboard/search" description="Find the moment something was said." />
+  <Card title="Live streams" href="/docs/dashboard/live" description="Create streams, connect an encoder, go live from the browser." />
+  <Card title="API keys and webhooks" href="/docs/dashboard/developers" description="Keys for your servers and events for your endpoints." />
+  <Card title="Members and organization" href="/docs/dashboard/members" description="Invite people, set roles, rename the organization." />
+  <Card title="Account settings" href="/docs/dashboard/account" description="Profile, password, sign-in methods and sessions." />
+  <Card title="Watch page and embed" href="/docs/dashboard/sharing" description="What viewers see when you share a video." />
+</Cards>

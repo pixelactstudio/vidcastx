@@ -1,93 +1,148 @@
 ---
-title: Signed playback tokens
-description: Let only the people you choose play a private video, with short-lived tokens your server mints.
+title: Signed playback
+description: Play private videos only for the viewers you choose, with short-lived playback tokens that your server creates.
 ---
 
-A `private` video has the `signed` [playback policy](/docs/concepts/playback): it only plays for a request that carries a **playback token**. The token is a short-lived JWT that your backend asks VidcastX to mint, then hands to your viewer.
+A `private` video has the `signed` playback policy: every playback request must carry a playback token in `?token=`. A token is a short-lived JWT for one video. Your server asks VidcastX for it after your own access check (a login, a purchase, an invite) and hands it to the viewer's page. The API key never leaves your server, and the viewer gets something that plays one video until a set time.
 
-## The flow
+## Create a token
 
-1. Your backend decides the viewer may watch the video (your own login, a purchase, an invite).
-2. Your backend calls `POST /api/v1/videos/{id}/playback-token` with its [API key](/docs/api-reference) (for a private live stream, `POST /api/v1/live-streams/{id}/playback-token`; its metadata then carries a `recordingToken` for the stream's signed [recording](/docs/concepts/live-streams#playback)).
-3. VidcastX returns a token and its expiry.
-4. Your page passes the token to the player: `?token=…` on every playback URL, or on the `/v/{playbackId}` and `/embed/{playbackId}` pages.
-
-The API key stays on your server. The viewer only ever sees a token that works for one video and expires.
-
-## Minting a token
-
-`ttlSeconds` is optional. The default is one hour, the minimum is 60 seconds and the maximum is 7 days.
+`POST /api/v1/videos/{id}/playback-token` takes an optional `ttlSeconds`: 60 to 604,800 (seven days), one hour by default.
 
 ```bash
-curl -X POST "$VIDCASTX_URL/api/v1/videos/vid_abc123/playback-token" \
+curl -X POST https://videos.example.com/api/v1/videos/vid_4f9KqZ2xLm7Rt0WbN8cYe/playback-token \
   -H "Authorization: Bearer $VIDCASTX_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{ "ttlSeconds": 900 }'
+  -d '{"ttlSeconds":900}'
 ```
 
 ```json
-{ "token": "eyJhbGciOiJIUzI1NiJ9…", "expiresAt": "2026-01-01T12:15:00.000Z" }
+{ "token": "eyJhbGciOiJIUzI1NiJ9.…", "expiresAt": "2026-12-10T12:15:00.000Z" }
 ```
 
-Minting a token needs an owner or admin role, which an API key has. The video must belong to the key's organization.
+Any member of the organization can create a token, and so can an API key. The video must belong to that organization, or the call answers `404`. Request details: [Create a playback token](/docs/api-reference/videos/create-a-playback-token).
 
-## Using it from your server
+For a private live stream, call `POST /api/v1/live-streams/{id}/playback-token` instead. Its playback metadata then also carries a `recordingToken` for the stream's signed recording; see [Recordings](/docs/live/recordings).
 
-A Node.js route that mints a token and renders an embed for a signed-in user of your app:
+## Use the token
 
-```ts
-const VIDCASTX_URL = process.env.VIDCASTX_URL; // your API's public address
-const VIDCASTX_API_KEY = process.env.VIDCASTX_API_KEY; // never sent to the browser
+Put the token on the first URL the viewer loads. Every URL the API returns from there (rendition playlists, subtitles, poster, storyboard, captions) already carries it.
 
+| Where                                | URL                                                                     |
+| ------------------------------------ | ----------------------------------------------------------------------- |
+| Your own HLS player                  | `https://videos.example.com/api/v1/playback/{playbackId}/master.m3u8?token=…` |
+| Playback metadata                    | `https://videos.example.com/api/v1/playback/{playbackId}?token=…`          |
+| Poster in an `<img>` or `poster=`    | `https://videos.example.com/api/v1/playback/{playbackId}/thumbnail.jpg?token=…` |
+| Watch page                           | `https://videos.example.com/v/{playbackId}?token=…`                     |
+| Embed                                | `https://videos.example.com/embed/{playbackId}?token=…`                 |
+| `<vidcastx-player>` web component    | The `token` attribute                                                   |
+
+A token on a `public` video is ignored.
+
+A server route that checks access, creates a token and returns an embed URL:
+
+```ts title="embed-url.ts"
 interface PlaybackToken {
   token: string;
   expiresAt: string;
 }
 
-async function mintPlaybackToken(videoId: string, ttlSeconds = 900): Promise<PlaybackToken> {
-  const response = await fetch(`${VIDCASTX_URL}/api/v1/videos/${videoId}/playback-token`, {
+async function createPlaybackToken(videoId: string, ttlSeconds = 3600): Promise<PlaybackToken> {
+  const response = await fetch(`https://videos.example.com/api/v1/videos/${videoId}/playback-token`, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${VIDCASTX_API_KEY}`,
+      Authorization: `Bearer ${process.env.VIDCASTX_API_KEY}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({ ttlSeconds }),
   });
   if (!response.ok) throw new Error(`VidcastX answered ${response.status}`);
-  return response.json();
+  return (await response.json()) as PlaybackToken;
 }
 
-// In your request handler, after you have checked the viewer's access:
-const { token } = await mintPlaybackToken("vid_abc123");
-const embedUrl = `${APP_URL}/embed/${playbackId}?token=${encodeURIComponent(token)}`;
-// Render: <iframe src={embedUrl} allowfullscreen />
+// Call this only after your own check that the viewer may watch the video.
+export async function embedUrl(videoId: string, playbackId: string): Promise<string> {
+  const { token } = await createPlaybackToken(videoId);
+  return `https://videos.example.com/embed/${playbackId}?token=${encodeURIComponent(token)}`;
+}
 ```
 
-To play with your own player instead, append the token to the master playlist URL:
+## What is in a token
 
-```ts
-const playbackUrl = `${VIDCASTX_URL}/api/v1/playback/${playbackId}/master.m3u8?token=${encodeURIComponent(token)}`;
+A token is a JWT signed with HS256 and the server's `PLAYBACK_SIGNING_SECRET`:
+
+| Claim | Value                                                  |
+| ----- | ------------------------------------------------------ |
+| `sub` | The video's playback ID (`pb_…`), not its video ID.    |
+| `aud` | `playback`                                             |
+| `iat` | When it was created.                                   |
+| `exp` | When it stops working. Required.                       |
+
+VidcastX accepts a token only when the algorithm is HS256, the signature checks out with the secret, `aud` is `playback`, `sub` is the playback ID being requested and `exp` has not passed. A token for one video does not play another, and no other JWT (a session, a worker token) passes as a playback token.
+
+A token is not tied to a viewer, an IP address or a number of uses. Anyone who has it can play that video until `exp`. It also cannot be revoked on its own: making the video public and private again does not cancel it. Keep lifetimes short, and create tokens only behind your own access check.
+
+### Signing tokens yourself
+
+Because VidcastX checks only the claims above, whoever runs the server can sign tokens without calling the API, for example in a backend that shares the configuration:
+
+```ts title="sign-token.ts"
+import { SignJWT } from "jose";
+
+const secret = new TextEncoder().encode(process.env.PLAYBACK_SIGNING_SECRET);
+
+export async function signPlaybackToken(playbackId: string): Promise<string> {
+  return await new SignJWT({})
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject(playbackId)
+    .setAudience("playback")
+    .setIssuedAt()
+    .setExpirationTime("1h")
+    .sign(secret);
+}
 ```
 
-The playlist the API returns already carries the token on every URL it links to, so the player does not need to add it again.
+<Callout type="warn">
+`PLAYBACK_SIGNING_SECRET` is one secret for the whole server. Whoever holds it can play every private video of every organization. Give it only to systems you would trust with all of them, and never to a browser.
+</Callout>
 
-## What a token is
+## Choose a lifetime
 
-A token is an HS256 JWT signed with `PLAYBACK_SIGNING_SECRET`:
+The API checks the token on every playlist and metadata request: when the page loads, when the player fetches the master playlist, and each time it loads a rendition playlist (at the start and on a quality switch). With the default delivery, segments come from presigned URLs that stay valid for two hours, whatever the token's expiry. Behind a CDN that checks tokens (`PLAYBACK_CDN_EDGE_AUTH`), segment URLs stop working when the token does; see [CDN](/docs/self-hosting/cdn).
 
-| Claim | Value                                     |
-| ----- | ----------------------------------------- |
-| `sub` | The video's **playback ID** (not its ID). |
-| `aud` | `playback`                                |
-| `iat` | When it was minted.                       |
-| `exp` | When it stops working.                    |
+A token therefore has to outlast the page load and the first minutes of playback, not the whole video. A fresh token on every page load, valid for an hour, suits most sites. Raise it for long videos viewers pause and come back to, and lower it for links that might be forwarded.
 
-VidcastX accepts a token only if the signature is valid, it has not expired, and `sub` equals the playback ID being requested. A token for one video is useless for another, and a JWT minted for any other purpose is rejected because of its audience.
+The token travels in the query string, so it shows up in access logs of proxies in front of your API. Another reason to keep it short-lived.
 
-Because tokens are verified with a shared secret, anyone holding `PLAYBACK_SIGNING_SECRET` can mint tokens, and rotating the secret invalidates every token issued so far. Keep it in your secrets store like any other credential.
+## Rotate the signing secret
 
-## Choosing a lifetime
+There is one secret and no key ID, so rotating it is a hard cut:
 
-The token is checked every time a playlist is requested: the page or embed load, the master playlist and each rendition playlist. By default the segments themselves are fetched through presigned URLs that stay valid for two hours, independent of the token. Behind a CDN that checks tokens (`PLAYBACK_CDN_EDGE_AUTH`), segment URLs carry the token instead and stop working when it expires; see [Serving video through a CDN](/docs/configuration/cdn#signed-videos). So the token must still be valid when the player starts and when it loads each playlist, such as after a quality switch or a seek into a part it has not loaded.
+<Steps>
+<Step>
 
-Tokens are not single-use: anyone who obtains one can use it until it expires. Keep the lifetime short, and mint tokens only from a page or endpoint behind your own access check. A fresh token on every page load, valid for an hour or so, suits most cases.
+Generate a new value of at least 32 characters, for example with `openssl rand -hex 32`.
+
+</Step>
+<Step>
+
+Set it as `PLAYBACK_SIGNING_SECRET` and restart the API. If you run several API instances, give them all the new value at once.
+
+</Step>
+<Step>
+
+Every token issued before stops working at once and answers `403`. Viewers on an open page need a new token: reload pages that create one on load, and send new links for links you shared with a token.
+
+</Step>
+</Steps>
+
+## Errors
+
+| Status | Error                               | Cause                                                                                              |
+| ------ | ----------------------------------- | -------------------------------------------------------------------------------------------------- |
+| 401    | `Playback token required`           | A `signed` video was requested without `?token=`.                                                  |
+| 403    | `Invalid or expired playback token` | The token expired, belongs to another video, was signed with an old secret, or was cut short when copied. |
+| 404    | `Playback not found`                | The playback ID does not exist, the video is not `ready`, or it is in the trash. A valid token does not change this. |
+| 404    | `Video not found`                   | When creating a token: the video ID is wrong or belongs to another organization.                   |
+
+The watch page and the embed turn these into messages for viewers: "This video is private" without a token, and "This link has expired" for a rejected one. See [Player, watch page and embed](/docs/video/player).

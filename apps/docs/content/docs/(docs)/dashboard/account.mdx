@@ -1,0 +1,47 @@
+---
+title: Account settings
+description: Change your name and password, connect GitHub or Discord, sign out other devices, reset a forgotten password, leave an organization or delete your account.
+---
+
+**Account** (sidebar, **Settings**), or **Account settings** in the menu under your name, holds your own profile and sign-in. Unlike the organization pages, it is the same in every organization you belong to.
+
+![The account settings page with the profile and password sections](/images/dashboard/account.webp)
+
+## Profile
+
+Change your **Name** (up to 100 characters) and choose **Save profile**. Your name shows in member lists and invitations. **Email** is read-only: it is the address you sign in with and receive invitations at.
+
+## Password
+
+This section shows only when your account has a password. Enter the **Current password**, the **New password** (8 to 32 characters) and **Confirm the new password**, then choose **Change password**.
+
+**Sign out every other device** is on by default: every other browser signed in to your account is signed out when the password changes. Turn it off to keep them signed in.
+
+## Sign-in methods
+
+![The sign-in methods and sessions sections, with GitHub and Discord not connected and three signed-in devices](/images/dashboard/account-sign-in-and-sessions.webp)
+
+**Email and password** says **Set** when you have a password, or that you sign in with a connected account. GitHub and Discord appear only when the server has credentials for them ([GitHub and Discord sign-in](/docs/self-hosting/sign-in-providers)):
+
+- **Connect GitHub** or **Connect Discord** sends you to that site to approve, then lets you sign in with it as well as with your email.
+- **Disconnect** removes a connected account. Your last way to sign in cannot be removed, so the button is disabled when it is the only one.
+
+## Sessions
+
+Every device signed in to your account has a row, yours first with **This device**. Each shows the browser and system (such as "Chrome on Linux"), the IP address when known, and when it signed in. **Sign out** signs one device out; **Sign out other devices** signs out all but this one. Sign out any device you do not recognize.
+
+## Forgot your password
+
+On the sign-in page, choose **Forgot your password?**, enter your email and choose **Send reset link**. If the address has an account, VidcastX emails a link to choose a new password. The link works once, for one hour. If nothing arrives, check your spam folder, or ask whoever runs the server whether email is set up ([Email](/docs/self-hosting/email)).
+
+The link opens **Choose a new password**. Enter it twice and choose **Update password**; every other device is signed out, and you sign in with the new password. An expired or used link shows **This link no longer works**, with **Send me a new link**.
+
+## Leaving an organization
+
+Open **Organization settings** and, under **Your membership**, choose **Leave organization**, then confirm. You lose access to its videos, live streams and keys until someone invites you again. The dashboard switches you to another of your organizations, or asks you to create one if you have none left.
+
+An organization's only owner cannot leave it. Make someone else an owner first (see [Members](/docs/dashboard/members)), or delete the organization.
+
+## Deleting your account
+
+**Delete account** at the bottom of the page asks you to type `delete my account`, and your password if you have one. You are signed out on every device at once, and the account is removed for good after 30 days.

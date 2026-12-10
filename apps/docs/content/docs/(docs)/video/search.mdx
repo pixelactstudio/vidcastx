@@ -1,0 +1,74 @@
+---
+title: Search the library
+description: Search an organization's videos by what is said in them, with semantic search over transcripts or a plain text match.
+---
+
+`GET /api/v1/search` finds moments in your organization's videos. With an embeddings provider configured, it ranks stretches of transcript by meaning, so `pricing changes` also finds a passage about "the new plans cost more". Each result says which second to jump to. Without embeddings, it matches the query as text against titles and transcripts. The dashboard's search page uses the same endpoint.
+
+## Search the library
+
+```bash
+curl -G https://videos.example.com/api/v1/search \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  --data-urlencode "q=how do refunds work" \
+  -d limit=5
+```
+
+```json
+{
+  "mode": "semantic",
+  "results": [
+    {
+      "videoId": "vid_4f9KqZ2xLm7Rt0WbN8cYe",
+      "title": "Support onboarding",
+      "playbackId": "pb_Xc3Lp9QzR2mT7vKw1nB5d",
+      "startSeconds": 754.2,
+      "endSeconds": 801.6,
+      "snippet": "A customer can ask for a refund within 30 days. You open the order, choose Refund…",
+      "score": 0.83
+    }
+  ]
+}
+```
+
+| Parameter | Value                                                                  |
+| --------- | ---------------------------------------------------------------------- |
+| `q`       | What to look for: 1 to 500 characters. Spaces at either end are trimmed. |
+| `limit`   | How many results: 1 to 50, 10 by default.                              |
+
+Any member of the organization can search, and so can an API key. Results come only from that organization's videos, and never from the trash. Request details: [Search the library](/docs/api-reference/search/search-the-library).
+
+## Results
+
+| Field          | Meaning                                                                                        |
+| -------------- | ---------------------------------------------------------------------------------------------- |
+| `videoId`      | The video (`vid_…`).                                                                           |
+| `title`        | Its title.                                                                                     |
+| `playbackId`   | Its playback ID, to build a player or watch link.                                              |
+| `startSeconds` | Where the matching passage starts. Seek the player here.                                       |
+| `endSeconds`   | Where it ends, or `null` for a title-only match.                                               |
+| `snippet`      | The passage, up to 300 characters, or `null` for a title-only match.                           |
+| `score`        | Cosine similarity, from about 0 to 1 (higher is closer). Semantic mode only; `null` in text mode. |
+
+To open a result at its moment, use the `t` parameter of the watch page or the embed, for example `https://videos.example.com/v/pb_Xc3Lp9QzR2mT7vKw1nB5d?t=754`, or `seekTo(startSeconds)` on the [player](/docs/video/player).
+
+## Semantic mode
+
+`mode` is `semantic` when the server has an embeddings provider. The [AI](/docs/video/ai) run's `embed` stage splits each transcript into windows of 30 to 60 seconds and stores one vector per window (1,536 dimensions, in Postgres with pgvector). A search embeds the query with the same model and returns the windows closest to it by cosine distance, with `score` = 1 − distance.
+
+Things to know:
+
+- Results are passages, not videos. One video can appear several times when several of its passages match.
+- Only videos whose AI run reached the `embed` stage are found. A video without sound, one uploaded before embeddings were configured, or one still in its AI run is invisible to semantic search. Run AI again on older videos to index them.
+- Titles are not searched in this mode.
+- Every query is sent to the embeddings provider.
+
+There is no minimum score: the closest passages always come back, even when none is a good match. Filter on `score` in your app if you need a cut-off; the right threshold depends on the embeddings model.
+
+## Text mode
+
+`mode` is `text` when no embeddings provider is configured, or when a semantic search fails because the provider errors, times out or cannot be reached. In that case the API logs the failure and answers in text mode instead of failing.
+
+Text mode matches the query as a case-insensitive substring of the title or of the full transcript. Videos whose title matches come first, then the newest. For a transcript match, `startSeconds` and `snippet` come from the first transcript segment that contains the query; a match that spans two segments starts at 0 with no snippet. There is no `score`.
+
+Without any AI provider there are no transcripts, so text mode matches titles only.

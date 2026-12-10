@@ -1,0 +1,15 @@
+{
+  "title": "Dashboard",
+  "pages": [
+    "index",
+    "library",
+    "uploading",
+    "video-page",
+    "search",
+    "live",
+    "developers",
+    "members",
+    "account",
+    "sharing"
+  ]
+}

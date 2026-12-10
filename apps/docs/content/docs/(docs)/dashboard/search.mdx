@@ -1,0 +1,35 @@
+---
+title: Searching videos
+description: Search titles and transcripts across the organization from the Search page or the command palette, and jump to the second something was said.
+---
+
+**Search** looks through every video in the organization (trashed videos excepted) and takes you to the moment that matched. How it matches depends on the server: with an embeddings provider set up, it ranks transcript passages by meaning; without one, it matches your words against titles and transcripts as text. The page tells you which one you got. For how the index is built, see [Search](/docs/video/search) and [AI](/docs/video/ai).
+
+## The search page
+
+![Search results for a phrase, with posters, titles, a Title badge on title matches and upload dates](/images/dashboard/search.webp)
+
+Open **Search** in the sidebar, type a topic or a phrase (up to 500 characters) in **Search your videos** and choose **Search**, or press <kbd>Enter</kbd>.
+
+A line above the results names the mode:
+
+| Line                                 | Mode                                                                                                  |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| **Ranked by meaning**                | Semantic search. Results are transcript passages, best match first, so a search can find a passage that uses other words than yours. |
+| **Matching titles and transcripts**  | Text search. Results are videos whose title, or a transcript passage, contains your words.             |
+
+If the embeddings provider fails to answer, the server falls back to text search for that query, and the line says so.
+
+Each result shows the video's poster and duration, its title, its upload date and, for a transcript match, the time the passage starts and its text. A title match has a **Title** badge instead of a time. Click a result to open the [video page](/docs/dashboard/video-page) with the player parked at that second.
+
+The page shows 20 results first. When there may be more, **Show more results** loads up to 50.
+
+The search is part of the page address (`/search?q=…`), so you can bookmark it or send it to a teammate in the same organization.
+
+## When nothing matches
+
+**No matches** means nothing in the library matched. Transcript matches need a transcript, which only exists once a video is ready and the server has a transcription provider; until then only titles can match, and only in text mode. See [AI providers](/docs/self-hosting/ai) for what the server needs.
+
+## From the command palette
+
+Open the [command palette](/docs/dashboard#command-palette) with <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> on Apple devices) and type. Below the pages and actions that match, the last item is **Search videos for "…"** with what you typed; choose it to open the search page with those words.
