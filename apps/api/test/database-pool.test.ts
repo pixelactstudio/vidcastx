@@ -52,6 +52,8 @@ describe("migrationPoolConfig (DATA-26)", () => {
   });
 
   it("waits for locks without limit when the timeout is 0", () => {
-    expect(migrationPoolConfig({ DATABASE_URL: settings.DATABASE_URL, MIGRATIONS_LOCK_TIMEOUT_MS: 0 }).lock_timeout).toBeUndefined();
+    expect(
+      migrationPoolConfig({ DATABASE_URL: settings.DATABASE_URL, MIGRATIONS_LOCK_TIMEOUT_MS: 0 }).lock_timeout,
+    ).toBeUndefined();
   });
 });

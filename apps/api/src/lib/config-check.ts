@@ -72,7 +72,9 @@ export function checkConfig(settings: ConfigCheckSettings): ConfigCheck {
     ];
     for (const [name, url] of publicUrls) {
       if (url && isPlainHttpPublic(url)) {
-        warnings.push(`${name} uses http:// in production: session cookies are not Secure and browsers block mixed content.`);
+        warnings.push(
+          `${name} uses http:// in production: session cookies are not Secure and browsers block mixed content.`,
+        );
       }
     }
   }
@@ -80,7 +82,9 @@ export function checkConfig(settings: ConfigCheckSettings): ConfigCheck {
     warnings.push("TRUST_PROXY and TRUSTED_PROXIES are both set: TRUSTED_PROXIES wins.");
   }
   if (settings.LIVE_ENABLED && !settings.LIVE_READ_SECRET) {
-    warnings.push("LIVE_ENABLED=true without LIVE_READ_SECRET: no live worker can read a stream, so nothing goes live.");
+    warnings.push(
+      "LIVE_ENABLED=true without LIVE_READ_SECRET: no live worker can read a stream, so nothing goes live.",
+    );
   }
   return { errors, warnings };
 }

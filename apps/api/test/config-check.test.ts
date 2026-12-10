@@ -52,7 +52,10 @@ describe("checkConfig (CFGP-19)", () => {
 
   it("allows plain http on localhost and outside production", () => {
     const local = { ...good, API_PUBLIC_URL: "http://localhost:4001", APP_URL: "http://localhost:4000" };
-    expect(checkConfig({ ...local, BETTER_AUTH_URL: "http://localhost:4001", TRUSTED_ORIGINS: ["http://localhost:4000"] }).warnings).toEqual([]);
+    expect(
+      checkConfig({ ...local, BETTER_AUTH_URL: "http://localhost:4001", TRUSTED_ORIGINS: ["http://localhost:4000"] })
+        .warnings,
+    ).toEqual([]);
   });
 
   it("falls back to the first trusted origin when APP_URL is unset", () => {

@@ -3,7 +3,13 @@ import { authLogLevel, formatTextLine, requestLogger, routeConsoleToLogger } fro
 import { Elysia } from "elysia";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const original = { error: console.error, warn: console.warn, info: console.info, log: console.log, debug: console.debug };
+const original = {
+  error: console.error,
+  warn: console.warn,
+  info: console.info,
+  log: console.log,
+  debug: console.debug,
+};
 afterEach(() => {
   Object.assign(console, original);
 });
@@ -16,7 +22,9 @@ describe("log settings (CFGP-18)", () => {
   it("writes readable lines with LOG_FORMAT=text, still without tokens", async () => {
     const lines: string[] = [];
     const app = new Elysia()
-      .use(requestLogger({ stream: { write: (line) => lines.push(line) }, settings: { level: "info", format: "text" } }))
+      .use(
+        requestLogger({ stream: { write: (line) => lines.push(line) }, settings: { level: "info", format: "text" } }),
+      )
       .get("/api/v1/videos", () => "ok");
 
     await app.handle(new Request("http://localhost/api/v1/videos?token=SECRET"));
@@ -29,7 +37,9 @@ describe("log settings (CFGP-18)", () => {
   it("drops lines below LOG_LEVEL", async () => {
     const lines: string[] = [];
     const app = new Elysia()
-      .use(requestLogger({ stream: { write: (line) => lines.push(line) }, settings: { level: "warn", format: "json" } }))
+      .use(
+        requestLogger({ stream: { write: (line) => lines.push(line) }, settings: { level: "warn", format: "json" } }),
+      )
       .get("/x", () => "ok");
 
     await app.handle(new Request("http://localhost/x"));

@@ -5,12 +5,12 @@ import { sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { requestRedis } from "@vidcastx/redis";
 
+import type { QueueStatus } from "./status";
 import { env } from "../../env";
 import { maintenance } from "../../lib/maintenance";
 import { objectStorage } from "../../lib/object-storage";
 import { parseApiRoles } from "../../lib/roles";
 import { runningVersion } from "../../lib/version";
-import type { QueueStatus } from "./status";
 import { queuesStatus } from "./status";
 
 type Check = () => Promise<unknown>;

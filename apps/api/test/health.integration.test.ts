@@ -12,7 +12,11 @@ function get(server: { handle: (request: Request) => Response | Promise<Response
 const up = () => Promise.resolve();
 const failing = () => Promise.reject(new Error("must not be called"));
 
-function serverWith(checks: { postgres: () => Promise<unknown>; redis: () => Promise<unknown>; storage?: () => Promise<unknown> }) {
+function serverWith(checks: {
+  postgres: () => Promise<unknown>;
+  redis: () => Promise<unknown>;
+  storage?: () => Promise<unknown>;
+}) {
   return new Elysia().use(createHealthController({ storage: up, ...checks }));
 }
 
@@ -52,7 +56,10 @@ describe("GET /ready with a dependency down", () => {
     const body = await res.text();
 
     expect(res.status).toBe(503);
-    expect(JSON.parse(body)).toEqual({ status: "unavailable", checks: { postgres: "up", redis: "down", storage: "up" } });
+    expect(JSON.parse(body)).toEqual({
+      status: "unavailable",
+      checks: { postgres: "up", redis: "down", storage: "up" },
+    });
     expect(body).not.toContain("10.0.0.5");
     expect(error).toHaveBeenCalled();
     error.mockRestore();
@@ -65,20 +72,29 @@ describe("GET /ready with a dependency down", () => {
     const res = await get(server, "/ready");
 
     expect(res.status).toBe(503);
-    expect(await res.json()).toEqual({ status: "unavailable", checks: { postgres: "down", redis: "up", storage: "up" } });
+    expect(await res.json()).toEqual({
+      status: "unavailable",
+      checks: { postgres: "down", redis: "up", storage: "up" },
+    });
     error.mockRestore();
   });
 
   it("treats a check that never answers as down", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const server = new Elysia().use(
-      createHealthController({ postgres: up, redis: () => new Promise(() => undefined), storage: up }, { timeoutMs: 20 }),
+      createHealthController(
+        { postgres: up, redis: () => new Promise(() => undefined), storage: up },
+        { timeoutMs: 20 },
+      ),
     );
 
     const res = await get(server, "/ready");
 
     expect(res.status).toBe(503);
-    expect(await res.json()).toEqual({ status: "unavailable", checks: { postgres: "up", redis: "down", storage: "up" } });
+    expect(await res.json()).toEqual({
+      status: "unavailable",
+      checks: { postgres: "up", redis: "down", storage: "up" },
+    });
     error.mockRestore();
   });
 });
@@ -91,7 +107,10 @@ describe("GET /ready with object storage down (API-31)", () => {
     const res = await get(server, "/ready");
 
     expect(res.status).toBe(503);
-    expect(await res.json()).toEqual({ status: "unavailable", checks: { postgres: "up", redis: "up", storage: "down" } });
+    expect(await res.json()).toEqual({
+      status: "unavailable",
+      checks: { postgres: "up", redis: "up", storage: "down" },
+    });
     error.mockRestore();
   });
 });
@@ -107,7 +126,10 @@ describe("GET /status (OPS-09)", () => {
   const queues = () =>
     Promise.resolve({ "video-transcode": { waiting: 3, active: 1, delayed: 0, failed: 2, workers: 1 }, live: null });
   const server = new Elysia().use(
-    createHealthController({ postgres: failing, redis: failing, storage: failing }, { statusToken: "s".repeat(32), queues }),
+    createHealthController(
+      { postgres: failing, redis: failing, storage: failing },
+      { statusToken: "s".repeat(32), queues },
+    ),
   );
 
   it("reports queue depth, failed jobs and workers with the token", async () => {
@@ -124,7 +146,9 @@ describe("GET /status (OPS-09)", () => {
   });
 
   it("answers 404 without the right token, and when no token is set", async () => {
-    const wrong = await server.handle(new Request("http://localhost/status", { headers: { authorization: "Bearer nope" } }));
+    const wrong = await server.handle(
+      new Request("http://localhost/status", { headers: { authorization: "Bearer nope" } }),
+    );
     expect(wrong.status).toBe(404);
     expect((await get(app, "/status")).status).toBe(404);
   });
@@ -138,6 +162,8 @@ describe("GET /status (OPS-09)", () => {
 describe("public OpenAPI document", () => {
   it("does not list the health endpoints", async () => {
     const doc = await buildOpenApiDocument();
-    expect(Object.keys(doc.paths).filter((path) => ["/health", "/ready", "/version", "/status"].includes(path))).toEqual([]);
+    expect(
+      Object.keys(doc.paths).filter((path) => ["/health", "/ready", "/version", "/status"].includes(path)),
+    ).toEqual([]);
   });
 });
