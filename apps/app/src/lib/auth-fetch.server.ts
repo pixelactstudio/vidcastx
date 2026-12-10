@@ -3,7 +3,8 @@ import { getRequestHeader } from "@tanstack/react-start/server";
 
 import { env } from "#app/env";
 
-function forwardedHeaders(): Record<string, string> {
+/** The caller's cookie and authorization header, for a server-side call made on their behalf. */
+export function forwardedHeaders(): Record<string, string> {
   const headers: Record<string, string> = {};
   const cookie = getRequestHeader("cookie");
   const authorization = getRequestHeader("authorization");

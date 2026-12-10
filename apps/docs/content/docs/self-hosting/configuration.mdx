@@ -44,17 +44,18 @@ These variables live in `prod.env` and are used by the compose file itself. Vari
 
 ### Public addresses and ports
 
-| Variable             | Required | Default   | Description                                                                                                                                                          |
-| -------------------- | -------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `APP_URL`            | Yes      | none      | Where browsers reach the web app. Becomes the API's `APP_URL` (and `TRUSTED_ORIGINS` unless set) and the web app's `VITE_APP_URL`.                                   |
-| `TRUSTED_ORIGINS`    | No       | `APP_URL` | Browser origins allowed to call the API with cookies, comma-separated, for a second web front end. Keep `APP_URL` first: invitation emails link to the first origin. |
-| `API_PUBLIC_URL`     | Yes      | none      | Where browsers reach the API. Becomes the API's `API_PUBLIC_URL` and `BETTER_AUTH_URL` and the web app's `VITE_API_URL`. Same host name as `APP_URL`.                |
-| `S3_PUBLIC_ENDPOINT` | Yes      | none      | Where browsers reach the bucket. Presigned upload and segment URLs are signed for this host. See [Storage](/docs/self-hosting/storage).                              |
-| `DOCS_URL`           | No       | empty     | A docs site, such as `https://vidcastx.damnlabs.com`. The developer pages then link to its API reference. Becomes the web app's `VITE_DOCS_URL`.                     |
-| `APP_PORT`           | No       | `4000`    | Host side of the web app's port mapping. `127.0.0.1:4000` publishes it on the loopback interface only, for a proxy on the same machine.                              |
-| `API_PORT`           | No       | `4001`    | Host side of the API's port mapping. Accepts `127.0.0.1:4001` the same way.                                                                                          |
-| `MINIO_PORT`         | No       | `9000`    | Host side of MinIO's S3 port. Accepts `127.0.0.1:9000` the same way.                                                                                                 |
-| `MINIO_CONSOLE_PORT` | No       | `9001`    | MinIO's web console, always on `127.0.0.1`.                                                                                                                          |
+| Variable             | Required | Default    | Description                                                                                                                                                                    |
+| -------------------- | -------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `APP_URL`            | Yes      | none       | Where browsers reach the web app. Becomes the API's `APP_URL` (and `TRUSTED_ORIGINS` unless set) and the web app's `VITE_APP_URL`.                                             |
+| `TRUSTED_ORIGINS`    | No       | `APP_URL`  | Browser origins allowed to call the API with cookies, comma-separated, for a second web front end. Keep `APP_URL` first: invitation emails link to the first origin.           |
+| `API_PUBLIC_URL`     | Yes      | none       | Where browsers reach the API. Becomes the API's `API_PUBLIC_URL` and `BETTER_AUTH_URL` and the web app's `VITE_API_URL`. Same host name as `APP_URL`.                          |
+| `S3_PUBLIC_ENDPOINT` | Yes      | none       | Where browsers reach the bucket. Presigned upload and segment URLs are signed for this host. See [Storage](/docs/self-hosting/storage).                                        |
+| `DOCS_URL`           | No       | empty      | A docs site, such as `https://vidcastx.damnlabs.com`. The developer pages then link to its API reference. Becomes the web app's `VITE_DOCS_URL`.                               |
+| `PRODUCT_NAME`       | No       | `Vidcastx` | The product name viewers see on the watch page, page titles and oEmbed. An organization's brand name replaces it on its own videos. Becomes the web app's `VITE_PRODUCT_NAME`. |
+| `APP_PORT`           | No       | `4000`     | Host side of the web app's port mapping. `127.0.0.1:4000` publishes it on the loopback interface only, for a proxy on the same machine.                                        |
+| `API_PORT`           | No       | `4001`     | Host side of the API's port mapping. Accepts `127.0.0.1:4001` the same way.                                                                                                    |
+| `MINIO_PORT`         | No       | `9000`     | Host side of MinIO's S3 port. Accepts `127.0.0.1:9000` the same way.                                                                                                           |
+| `MINIO_CONSOLE_PORT` | No       | `9001`     | MinIO's web console, always on `127.0.0.1`.                                                                                                                                    |
 
 ### Data stores
 
@@ -393,15 +394,16 @@ See [AI providers](/docs/self-hosting/ai). With none of these set, AI is off and
 
 The `app` service (`vidcastx-app` image). It reads these when the container starts, so one image serves every install.
 
-| Variable        | Required | Default                 | Description                                                                                                               |
-| --------------- | -------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `API_URL`       | No       | `http://localhost:4001` | Where the web app's server reaches the API, for server-side rendering and session checks. Compose sets `http://api:4001`. |
-| `VITE_APP_URL`  | No       | `http://localhost:4000` | Public URL of the web app, handed to the browser. Compose sets it to `APP_URL`.                                           |
-| `VITE_API_URL`  | No       | `http://localhost:4001` | Public URL of the API the browser calls. Compose sets it to `API_PUBLIC_URL`.                                             |
-| `VITE_DOCS_URL` | No       | none                    | A docs site; the developer pages link to its API reference. Compose sets it to `DOCS_URL`.                                |
-| `PORT`          | No       | `4000`                  | Port the web app listens on. Compose sets `4000`.                                                                         |
-| `HOST`          | No       | `0.0.0.0`               | Address the web app listens on.                                                                                           |
-| `NODE_ENV`      | No       | none                    | The image and Compose set `production`.                                                                                   |
+| Variable            | Required | Default                 | Description                                                                                                               |
+| ------------------- | -------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `API_URL`           | No       | `http://localhost:4001` | Where the web app's server reaches the API, for server-side rendering and session checks. Compose sets `http://api:4001`. |
+| `VITE_APP_URL`      | No       | `http://localhost:4000` | Public URL of the web app, handed to the browser. Compose sets it to `APP_URL`.                                           |
+| `VITE_API_URL`      | No       | `http://localhost:4001` | Public URL of the API the browser calls. Compose sets it to `API_PUBLIC_URL`.                                             |
+| `VITE_DOCS_URL`     | No       | none                    | A docs site; the developer pages link to its API reference. Compose sets it to `DOCS_URL`.                                |
+| `VITE_PRODUCT_NAME` | No       | `Vidcastx`              | Product name on the watch page, page titles and oEmbed. Compose sets it to `PRODUCT_NAME`.                                |
+| `PORT`              | No       | `4000`                  | Port the web app listens on. Compose sets `4000`.                                                                         |
+| `HOST`              | No       | `0.0.0.0`               | Address the web app listens on.                                                                                           |
+| `NODE_ENV`          | No       | none                    | The image and Compose set `production`.                                                                                   |
 
 ## Transcoder worker
 

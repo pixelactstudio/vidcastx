@@ -4,6 +4,7 @@ import { createElement, useEffect, useImperativeHandle, useRef } from "react";
 import type { PlayerChapter, PlayerErrorCode, PlayerLiveState } from "./element/events";
 import type { VidcastxPlayerElement } from "./element/vidcastx-player";
 import {
+  VidcastxCallToActionEvent,
   VidcastxChapterChangeEvent,
   VidcastxErrorEvent,
   VidcastxLiveStateEvent,
@@ -87,6 +88,8 @@ export interface VidcastxPlayerProps extends VidcastxPlayerOptions {
    * player loads and plays that video.
    */
   onNext?: (next: { playbackId: string; preventDefault: () => void }) => void;
+  /** The viewer clicked a call to action's button (its link opens in a new tab). */
+  onCallToAction?: (cta: { id: string; placement: "overlay" | "end"; url: string }) => void;
   ref?: Ref<VidcastxPlayerHandle>;
 }
 
@@ -102,6 +105,7 @@ type Handlers = Pick<
   | "onMilestone"
   | "onQualityChange"
   | "onNext"
+  | "onCallToAction"
 >;
 
 /** The element once its class is registered (before that it is a plain, method-less element). */
@@ -187,6 +191,15 @@ function listen(element: VidcastxPlayerElement, handlers: { current: Handlers })
             event.preventDefault();
           },
         });
+      }
+    },
+    { signal },
+  );
+  element.addEventListener(
+    "calltoaction",
+    (event) => {
+      if (event instanceof VidcastxCallToActionEvent) {
+        handlers.current.onCallToAction?.({ id: event.id, placement: event.placement, url: event.url });
       }
     },
     { signal },

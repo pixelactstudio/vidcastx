@@ -4,7 +4,8 @@ import { useRef, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 
 import type { AppPlayerOptions } from "#app/components/app-player";
-import type { PlaybackLoad } from "#app/features/watch/api/playback.functions";
+import type { PlaybackLoad, ViewerPage } from "#app/features/watch/api/playback.functions";
+import type { PageBranding } from "#app/features/watch/utils/viewer-page";
 import { ChaptersList } from "#app/components/chapters-list";
 import { CopyField } from "#app/components/copy-field";
 import { EmbedSnippets } from "#app/components/embed-snippets";
@@ -13,11 +14,22 @@ import { env } from "#app/env";
 import { PlaybackUnavailable } from "#app/features/watch/components/playback-unavailable";
 import { PublicPlayer } from "#app/features/watch/components/public-player";
 import { PublicTranscript } from "#app/features/watch/components/public-transcript";
+import { ViewerGate } from "#app/features/watch/components/viewer-gate";
+import { isGateFailure } from "#app/features/watch/utils/playback-load";
+import { accentVariables, brandedPlayerOptions, siteName } from "#app/features/watch/utils/viewer-page";
 import { formatDuration } from "#app/lib/format";
 import { buildShareLinks } from "#app/lib/share-links";
 
 interface WatchPageProps {
-  load: PlaybackLoad;
+  page: ViewerPage;
+  startAt: number | undefined;
+  options?: AppPlayerOptions;
+  /** Reloads the page with the token a password bought. */
+  onUnlock: (token: string) => void;
+}
+
+interface WatchContentProps {
+  playback: Extract<PlaybackLoad, { ok: true }>["playback"];
   token: string | undefined;
   startAt: number | undefined;
   options?: AppPlayerOptions;
@@ -47,12 +59,7 @@ function ShareSection({
   );
 }
 
-function WatchContent({
-  playback,
-  token,
-  startAt,
-  options,
-}: { playback: Extract<PlaybackLoad, { ok: true }>["playback"] } & Omit<WatchPageProps, "load">) {
+function WatchContent({ playback, token, startAt, options }: WatchContentProps) {
   const playerHandle = useRef<VidcastxPlayerHandle>(null);
   const [currentTime, setCurrentTime] = useState(0);
   const chapters = playback.chapters ?? [];
@@ -106,13 +113,48 @@ function WatchContent({
   );
 }
 
-/** The public watch page: no sign-in, no app shell. */
-export function WatchPage({ load, token, startAt, options }: WatchPageProps) {
+/** The organization's logo and name, else this install's product name. */
+function BrandHeader({ branding }: { branding: PageBranding | null | undefined }) {
+  const name = siteName(branding, env.VITE_PRODUCT_NAME);
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-4xl flex-col gap-6 px-4 py-6">
-      <p className="text-muted-foreground text-xs font-medium tracking-wide">Vidcastx</p>
+    <header className="flex items-center gap-2">
+      {branding?.logoUrl ? (
+        <img
+          src={branding.logoUrl}
+          alt=""
+          className="h-6 w-auto max-w-32 object-contain"
+          referrerPolicy="no-referrer"
+        />
+      ) : null}
+      <p className="text-muted-foreground text-xs font-medium tracking-wide">{name}</p>
+    </header>
+  );
+}
+
+/** The public watch page: no sign-in, no app shell, in the organization's branding. */
+export function WatchPage({ page, startAt, options = {}, onUnlock }: WatchPageProps) {
+  const { load, settings, token } = page;
+  const branding = settings?.branding;
+  return (
+    <div
+      className="mx-auto flex min-h-dvh w-full max-w-4xl flex-col gap-6 px-4 py-6"
+      style={accentVariables(branding?.accentColor)}
+    >
+      <BrandHeader branding={branding} />
       {load.ok ? (
-        <WatchContent playback={load.playback} token={token} startAt={startAt} options={options} />
+        <WatchContent
+          playback={load.playback}
+          token={token}
+          startAt={startAt}
+          options={brandedPlayerOptions(options, branding)}
+        />
+      ) : isGateFailure(load.failure) && settings ? (
+        <ViewerGate
+          failure={load.failure}
+          playbackId={page.playbackId}
+          returnTo={`/v/${page.playbackId}`}
+          onUnlock={onUnlock}
+        />
       ) : (
         <PlaybackUnavailable failure={load.failure} />
       )}

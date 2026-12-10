@@ -22,6 +22,7 @@ definePlayer();
 
 export { VidcastxPlayerElement } from "./element/vidcastx-player";
 export {
+  VidcastxCallToActionEvent,
   VidcastxChapterChangeEvent,
   VidcastxErrorEvent,
   VidcastxLiveStateEvent,
@@ -32,4 +33,5 @@ export {
 } from "./element/events";
 export type { PlayerChapter, PlayerErrorCode, PlayerLiveState } from "./element/events";
 export type { PlaybackCaption, PlaybackChapter, PlaybackFailure, PlaybackMetadata } from "./core/metadata";
+export type { CallToAction } from "./core/calls-to-action";
 export type { LiveStatus } from "./core/live";

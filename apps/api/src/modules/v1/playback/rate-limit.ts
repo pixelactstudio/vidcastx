@@ -18,3 +18,9 @@ export const viewRateLimiter: Limiter = new RedisRateLimiter("views", {
  * makes one per watch, and falls back to HLS when refused.
  */
 export const whepRateLimiter: Limiter = new RedisRateLimiter("whep", { limit: 10, windowMs: 60_000 });
+
+/**
+ * `POST /v1/playback/:playbackId/unlock`: 10 password tries per minute per client address, so a
+ * video's password cannot be guessed by brute force.
+ */
+export const unlockRateLimiter: Limiter = new RedisRateLimiter("unlock", { limit: 10, windowMs: 60_000 });

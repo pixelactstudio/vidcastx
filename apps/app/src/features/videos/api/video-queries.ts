@@ -109,6 +109,14 @@ export function trashQueryOptions(orgId: string, page: number, limit: number) {
 }
 
 /** `poll` refreshes the list while translations are running, so each new track shows up. */
+/** Who may watch the video and where, and its calls to action. */
+export function viewerSettingsQueryOptions(orgId: string, videoId: string) {
+  return queryOptions({
+    queryKey: [...queryKeys.videos(orgId), videoId, "viewer-settings"] as const,
+    queryFn: async () => unwrap(await api.api.v1.videos({ id: videoId })["viewer-settings"].get()),
+  });
+}
+
 export function captionsQueryOptions(orgId: string, videoId: string, poll = false) {
   return queryOptions({
     queryKey: [...queryKeys.videos(orgId), videoId, "captions"] as const,

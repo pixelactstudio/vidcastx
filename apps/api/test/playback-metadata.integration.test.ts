@@ -69,6 +69,7 @@ describe("GET /api/v1/playback/:playbackId", () => {
       recordingPlaybackId: null,
       recordingToken: null,
       webrtcUrl: null,
+      callsToAction: [],
     });
   });
 
