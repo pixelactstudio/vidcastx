@@ -46,6 +46,8 @@ export interface VariantEncodeOptions {
   toneMapping?: ToneMapping;
   /** An audio filter chain run on every rendition's audio (loudness normalisation). */
   audioFilter?: string;
+  /** A filter drawn on each rendition after it is scaled (a watermark sized for that rendition). */
+  overlayFilter?: (variant: StreamVariant) => string;
 }
 
 /** Frames between keyframes for a variant: `GOP_SECONDS` of video at its frame rate. */
@@ -96,7 +98,7 @@ export function variantEncodeArgs(variant: StreamVariant, idx: number, options: 
     `-bufsize:v:${idx}`,
     `${Math.round(variant.bitrate * 1.5)}k`,
     `-filter:v:${idx}`,
-    pictureFilterChain(picture, [rungScale(variant)], toneMapping),
+    [pictureFilterChain(picture, [rungScale(variant)], toneMapping), ...(options.overlayFilter ? [options.overlayFilter(variant)] : [])].join(","),
     `-r:v:${idx}`,
     variant.frameRate ?? `${variant.fps}`,
     // 8-bit 4:2:0 is the only pixel format every browser/TV decodes for H.264.

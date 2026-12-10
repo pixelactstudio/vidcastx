@@ -17,6 +17,18 @@ export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
  */
 export type TranscodeJobKind = "transcode" | "storyboard";
 
+/** Where a watermark sits on the picture (MKT-37). */
+export const WATERMARK_POSITIONS = ["top-left", "top-right", "bottom-left", "bottom-right", "center"] as const;
+export type WatermarkPosition = (typeof WATERMARK_POSITIONS)[number];
+
+/** Text burned into every rendition of a video (MKT-37). */
+export interface TranscodeWatermark {
+  text: string;
+  position: WatermarkPosition;
+  /** 10 to 100: how opaque the text is, in percent. */
+  opacity: number;
+}
+
 // Define specific job payloads
 export interface TranscodeJobData {
   videoId: string;
@@ -26,6 +38,8 @@ export interface TranscodeJobData {
   userId: string | null;
   /** Absent on jobs queued before storyboards existed, which are full transcodes. */
   kind?: TranscodeJobKind;
+  /** Text to burn into every rendition; absent: none. Resolved when the job is queued. */
+  watermark?: TranscodeWatermark;
 }
 
 /**

@@ -102,4 +102,23 @@ describe("buildTranscodeArgs", () => {
     expect(valueAfter(args, "-filter:a:0")).toBe(LOUDNORM_FILTER);
     expect(valueAfter(args, "-filter:a:1")).toBe(LOUDNORM_FILTER);
   });
+
+  it("draws an overlay after each rendition's scale, sized for that rendition", () => {
+    const args = buildTranscodeArgs({
+      ...BASE,
+      variants: [V1080, V720_60],
+      overlayFilter: (variant) => `drawtext=textfile=/w.txt:fontsize=${String(variant.height)}`,
+    });
+
+    const first = valueAfter(args, "-filter:v:0") ?? "";
+    const second = valueAfter(args, "-filter:v:1") ?? "";
+    expect(first.endsWith(",drawtext=textfile=/w.txt:fontsize=1080")).toBe(true);
+    expect(second.endsWith(",drawtext=textfile=/w.txt:fontsize=720")).toBe(true);
+    expect(first.indexOf("scale")).toBeLessThan(first.indexOf("drawtext"));
+  });
+
+  it("draws nothing without an overlay", () => {
+    const args = buildTranscodeArgs({ ...BASE, variants: [V1080] });
+    expect(valueAfter(args, "-filter:v:0")).not.toContain("drawtext");
+  });
 });

@@ -45,6 +45,8 @@ interface TranscodeOptions {
   toneMapping: ToneMapping;
   limits: RunLimits;
   onProgress?: (percent: number) => void;
+  /** Drawn on each rendition after scaling: the watermark (MKT-37). */
+  overlayFilter?: (variant: StreamVariant) => string;
 }
 
 /**
@@ -66,6 +68,7 @@ export async function runFFmpegTranscode(options: TranscodeOptions): Promise<voi
     picture: { interlaced: probe.interlaced, hdr: probe.hdr },
     toneMapping,
     loudnorm: encoding.loudnorm,
+    ...(options.overlayFilter ? { overlayFilter: options.overlayFilter } : {}),
   });
 
   await runFfmpeg(args, {

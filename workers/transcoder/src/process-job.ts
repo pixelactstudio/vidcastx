@@ -30,6 +30,7 @@ import {
 import { detectToneMapping } from "./ffmpeg/capabilities";
 import { limitsFor } from "./ffmpeg/limits";
 import { planRenditions } from "./ffmpeg/transcode";
+import { prepareWatermark } from "./ffmpeg/watermark";
 import { checkSource, checkSourceSize } from "./guardrails";
 import { playlistDurationSeconds } from "./hls";
 import { Liveness } from "./liveness";
@@ -333,6 +334,7 @@ async function transcodeVideo(
       },
     };
     const logProgress = progressLogger(log);
+    const overlayFilter = job.data.watermark ? await prepareWatermark(job.data.watermark, jobWorkspace) : undefined;
     await runFFmpegTranscode({
       inputPath,
       outputDir,
@@ -341,6 +343,7 @@ async function transcodeVideo(
       encoding: settings.encoding,
       toneMapping,
       limits,
+      ...(overlayFilter ? { overlayFilter } : {}),
       onProgress: (percent) => {
         logProgress(percent);
         void job.updateProgress(transcodeProgress(percent));

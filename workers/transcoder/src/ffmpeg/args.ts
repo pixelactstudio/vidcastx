@@ -30,6 +30,8 @@ export interface TranscodeArgsOptions {
   picture?: SourcePicture;
   toneMapping?: ToneMapping;
   loudnorm?: boolean;
+  /** A filter drawn on each rendition after scaling, such as a watermark (MKT-37). */
+  overlayFilter?: (variant: StreamVariant) => string;
 }
 
 /** Builds the full FFmpeg argument list for a multi-rendition HLS (ABR) transcode. */
@@ -45,6 +47,7 @@ export function buildTranscodeArgs(options: TranscodeArgsOptions): string[] {
     ...(options.picture ? { picture: options.picture } : {}),
     ...(options.toneMapping ? { toneMapping: options.toneMapping } : {}),
     ...(options.loudnorm === true ? { audioFilter: LOUDNORM_FILTER } : {}),
+    ...(options.overlayFilter ? { overlayFilter: options.overlayFilter } : {}),
   };
 
   return [
