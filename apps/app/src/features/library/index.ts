@@ -3,7 +3,7 @@ export { TrashPage } from "./components/trash-page";
 export { AllVideosPage } from "./components/all-videos-page";
 export { FOLDER_ID_PATTERN } from "./utils/browse";
 export { ACCESS_FILTERS, CREATED_RANGES, LIBRARY_SORTS, LIBRARY_VIEWS, PAGE_SIZES } from "./utils/library-view";
-export type { AllVideosFilters } from "./utils/library-view";
+export type { AccessFilter, AllVideosFilters } from "./utils/library-view";
 export { FolderPicker } from "./components/folder-picker";
 export { MoveVideoButton } from "./components/move-video-button";
 export { NewFolderDialog } from "./components/new-folder-dialog";
