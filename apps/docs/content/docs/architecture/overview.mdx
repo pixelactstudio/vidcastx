@@ -127,7 +127,7 @@ Workers never talk to each other. Each one reports to the API:
 | `POST /api/internal/live/auth`                                              | MediaMTX     | May this connection publish or read this path.                                                       |
 | `POST /api/internal/live/events`                                            | MediaMTX     | A hint that a path went online or offline. The API reads the real state from MediaMTX's control API. |
 
-Both workers share `TRANSCODER_SECRET` as their client secret. The token is an HS256 JWT signed with `JWT_SECRET`, valid for an hour, and `packages/m2m` caches it until a minute before it expires.
+The transcoder's client secret is `TRANSCODER_SECRET`; the live worker's is `LIVE_WORKER_SECRET`, or the same `TRANSCODER_SECRET` while that is unset. Only the transcoder's token may report on videos. The token is an HS256 JWT signed with `JWT_SECRET`, valid for an hour, and `packages/m2m` caches it until a minute before it expires.
 
 ## Scheduled jobs
 

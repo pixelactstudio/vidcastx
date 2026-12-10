@@ -224,6 +224,7 @@ export const directUploadController = new Elysia({ prefix: "/direct-uploads/:tok
         404: ErrorResponse,
         409: ErrorResponse,
         410: ErrorResponse,
+        413: ErrorResponse,
       },
     },
   )

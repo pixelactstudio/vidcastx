@@ -79,6 +79,7 @@ A video's ID and its playback ID are different on purpose. The video ID is for y
 | `thumbnailUrl`   | string or null  | A presigned URL of the poster JPEG, valid for one hour. `null` until there is a poster.                                                                                          |
 | `previewUrl`     | string or null  | A presigned URL of the six-second hover preview (WebM, no sound), valid for one hour.                                                                                            |
 | `playbackUrl`    | string or null  | The HLS master playlist on your API, once the video has renditions. For a `signed` video, add `?token=`; see [Signed playback](/docs/video/signed-playback).                     |
+| `progress`       | integer or null | Only on `GET /api/v1/videos/{id}`: while `processing`, how far the transcode is, from 0 to 100, as the worker reports it. `null` otherwise.                                      |
 
 `thumbnailUrl` and `previewUrl` point straight at storage and expire. Use them in your own dashboards right after you fetch the video. For public pages, use the stable playback routes instead (`/thumbnail.jpg`, `/preview.webm`), described in [Playback](/docs/video/playback).
 
@@ -155,7 +156,7 @@ stateDiagram-v2
 `}
 />
 
-A `ready` video stays `ready`. Trash is separate from the status: a trashed video keeps its status and gets a `deletedAt`.
+A `ready` video stays `ready`. Trash is separate from the status: a trashed video keeps its status and gets a `deletedAt`, except one still being transcoded: trashing a `dispatched` or `processing` video cancels its transcode and puts it back to `queued`, and it transcodes again once restored.
 
 Follow the status with the `video.processing`, `video.ready` and `video.failed` [webhooks](/docs/integrations/webhooks), or poll `GET /api/v1/videos/{id}`. The API reports no percentage while a video is `processing`.
 
@@ -167,7 +168,7 @@ The total number of parallel transcodes is set by the transcoder workers (`CONCU
 
 ### Failures and retries
 
-A transcode job runs up to three times, with an exponential delay between attempts. The video stays `processing` between attempts and becomes `failed` only after the last one.
+A transcode job runs up to three times by default, 30 seconds apart and then twice as long each time (the server's `TRANSCODE_MAX_ATTEMPTS` and `TRANSCODE_RETRY_BASE_SECONDS`). The video stays `processing` between attempts and becomes `failed` only after the last one.
 
 A worker reports in at least once a minute while it works. If a video sits in `dispatched` or `processing` without any report for `STALE_JOB_TIMEOUT_MINUTES` (default 180), the API assumes the worker died and puts the video back in the queue, up to `STALE_JOB_MAX_REQUEUES` times (default 2). After that it marks the video `failed`.
 
@@ -180,7 +181,7 @@ A worker reports in at least once a minute while it works. If a video sits in `d
 | `Could not save the live recording` | A live session's recording could not be joined or stored.                             |
 | `Processing failed`                 | Anything else: the transcode failed on every attempt, or timed out.                   |
 
-A failed video is not processed again. Create a new video and upload the file again; [Renditions and transcoding](/docs/video/transcoding) lists what makes a transcode fail.
+Retry a failed video with `POST /api/v1/videos/{id}/retry` (or **Retry** on its page): it is queued again from the source file its upload kept. When the source is gone, as after an aborted upload, create a new video and upload the file again; [Renditions and transcoding](/docs/video/transcoding) lists what makes a transcode fail.
 
 ## Listing and filtering
 
@@ -263,7 +264,7 @@ Changing `visibility` changes who can play the video on the next request: a publ
 
 ## Trash and permanent delete
 
-`DELETE /api/v1/videos/{id}` moves the video to the trash and sends `video.trashed`. It stops playing at once, leaves the library and search, and can be restored with `POST /api/v1/videos/{id}/restore` for 30 days. After that, an hourly job deletes it for good. `DELETE /api/v1/videos/{id}/permanent` deletes it at once: the row and every stored file, and it sends `video.deleted`.
+`DELETE /api/v1/videos/{id}` moves the video to the trash and sends `video.trashed`. It stops playing at once, leaves the library and search, and can be restored with `POST /api/v1/videos/{id}/restore` for 30 days. After that, an hourly job deletes it for good. `DELETE /api/v1/videos/{id}/permanent` deletes it at once: the row and every stored file, and it sends `video.deleted`. A transcode still waiting for a worker is cancelled; one already running stops at its next report, and the files it wrote after the delete are removed then.
 
 Trashing and permanent deletes need an owner or admin role (API keys have it). [Folders and trash](/docs/video/folders-and-trash) has the details.
 

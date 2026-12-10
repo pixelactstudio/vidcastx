@@ -10,6 +10,7 @@ import { MAINTENANCE_RESPONSE, refusedByMaintenance } from "./lib/maintenance";
 import { apiSecurityHeaders } from "./lib/security-headers";
 import { authProvidersController } from "./modules/config";
 import { healthController } from "./modules/health";
+import { refusePublicInternalCalls } from "./modules/internal/network-guard";
 import { mcpController } from "./modules/mcp";
 import { answerPlaybackPreflight, answerSegmentHead } from "./modules/v1/playback";
 import { answerDirectUploadPreflight } from "./modules/v1/uploads";
@@ -27,6 +28,8 @@ export const app = new Elysia({ name: "api-app" })
   .onRequest(function addSecurityHeaders({ set }) {
     Object.assign(set.headers, securityHeaders);
   })
+  // Workers and MediaMTX reach /api/internal over a private network; the internet never needs it.
+  .onRequest(refusePublicInternalCalls)
   // Better Auth rate-limits sign-in on this address; a client cannot choose it.
   .onRequest((context) => {
     stampAuthClientIp(context);

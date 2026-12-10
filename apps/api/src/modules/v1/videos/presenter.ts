@@ -13,6 +13,8 @@ export interface AssetRef {
 
 /** `errorReason` written when a client aborts its multipart upload. */
 export const UPLOAD_ABORTED_REASON = "Upload aborted";
+/** A completed upload over MAX_UPLOAD_BYTES; the file was deleted. */
+export const UPLOAD_TOO_LARGE_REASON = "File is larger than the upload limit";
 
 /** `errorReason` written when an upload from a URL fails; already client-safe, the cause is only logged. */
 export const INGEST_FAILED_REASON = "Could not fetch the source URL";
@@ -31,6 +33,7 @@ export function toFailureReason(video: Pick<Video, "status" | "errorReason">): s
   if (video.errorReason === UPLOAD_ABORTED_REASON) return "Upload was cancelled";
   if (video.errorReason === INGEST_FAILED_REASON) return INGEST_FAILED_REASON;
   if (video.errorReason === RECORDING_FAILED_REASON) return RECORDING_FAILED_REASON;
+  if (video.errorReason === UPLOAD_TOO_LARGE_REASON) return UPLOAD_TOO_LARGE_REASON;
   return transcoderFailureMessage(video.errorReason);
 }
 

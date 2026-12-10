@@ -193,7 +193,13 @@ export function VideoPage({ videoId, startAt, moveAction }: VideoPageProps) {
 
         <div className="flex min-w-0 flex-col gap-4">
           {data.status === "ready" || data.deletedAt ? null : (
-            <ProcessingCard status={data.status} failureReason={data.failureReason} />
+            <ProcessingCard
+              videoId={data.id}
+              status={data.status}
+              failureReason={data.failureReason}
+              progress={data.progress}
+              canRetry={canManage}
+            />
           )}
           <Card>
             <CardContent>

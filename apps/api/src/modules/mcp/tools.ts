@@ -3,6 +3,7 @@ import type { Principal } from "@server/auth/principal";
 import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
 import { videoInsights, videoTranscript } from "@server/ai/read";
 import { searchLibrary } from "@server/ai/search";
+import { canManage } from "@server/auth/principal";
 import { startIngest } from "@server/ingest/enqueue";
 import { signPlaybackToken } from "@server/modules/v1/playback/token";
 import { emitVideoEvent } from "@server/modules/v1/videos/events";
@@ -292,6 +293,30 @@ const updateVideo = defineTool({
   },
 });
 
+const retryVideo = defineTool({
+  name: "retry_video",
+  title: "Retry a failed video",
+  description:
+    "Transcode a failed video again from the source file its upload kept, for a failure with a passing cause (a restart, a storage outage). Only a `failed` video whose source is still stored can be retried. Returns the video, now `queued`; check progress with get_video.",
+  input: z.object({ videoId: VideoId }),
+  hints: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
+  run: async ({ videoId }, context) => {
+    const found = await ownVideo(videoId, context);
+    if (!found) return refuse(VIDEO_NOT_FOUND);
+    const { principal } = context;
+    if (!canManage(principal.role) && (principal.userId === null || found.uploaderId !== principal.userId)) {
+      return refuse("Only an owner or admin, or the member who uploaded it, can retry this video");
+    }
+    const retried = await VideoService.retry(found);
+    if (!retried.ok) return refuse(retried.error);
+
+    const current = await ownVideo(found.id, context);
+    if (!current) return refuse(VIDEO_NOT_FOUND);
+    const { assets, ...video } = current;
+    return ok(await presentVideo(video, assets));
+  },
+});
+
 /** Every tool the server offers. Nothing destructive: no trash, no delete. */
 export const MCP_TOOLS: readonly McpTool[] = [
   searchVideos,
@@ -302,6 +327,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
   getWatchLink,
   createVideoFromUrl,
   updateVideo,
+  retryVideo,
 ];
 
 const TOOLS_BY_NAME = new Map(MCP_TOOLS.map((tool) => [tool.descriptor.name, tool]));

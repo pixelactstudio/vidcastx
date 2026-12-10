@@ -498,7 +498,8 @@
                     "type": "string"
                   },
                   "contentType": {
-                    "pattern": "^video/",
+                    "pattern": "^(video/[A-Za-z0-9.+-]+|application/(mxf|octet-stream))$",
+                    "maxLength": 255,
                     "type": "string"
                   },
                   "input": {
@@ -573,7 +574,8 @@
                     "type": "string"
                   },
                   "contentType": {
-                    "pattern": "^video/",
+                    "pattern": "^(video/[A-Za-z0-9.+-]+|application/(mxf|octet-stream))$",
+                    "maxLength": 255,
                     "type": "string"
                   },
                   "input": {
@@ -648,7 +650,8 @@
                     "type": "string"
                   },
                   "contentType": {
-                    "pattern": "^video/",
+                    "pattern": "^(video/[A-Za-z0-9.+-]+|application/(mxf|octet-stream))$",
+                    "maxLength": 255,
                     "type": "string"
                   },
                   "input": {
@@ -932,6 +935,7 @@
           "Videos"
         ],
         "summary": "Get a video",
+        "description": "The video. While it is `processing`, `progress` is how far its transcode is, from 0 to 100; it is null otherwise.",
         "security": [
           {
             "apiKey": []
@@ -982,7 +986,8 @@
                     "failureReason",
                     "thumbnailUrl",
                     "previewUrl",
-                    "playbackUrl"
+                    "playbackUrl",
+                    "progress"
                   ],
                   "properties": {
                     "id": {
@@ -1121,6 +1126,30 @@
                       "type": [
                         "string",
                         "null"
+                      ]
+                    },
+                    "progress": {
+                      "nullable": true,
+                      "anyOf": [
+                        {
+                          "minimum": 0,
+                          "maximum": 100,
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "minimum": 0,
+                              "maximum": 100,
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     }
                   }
@@ -2061,6 +2090,114 @@
         "operationId": "postApiV1VideosByIdStoryboard"
       }
     },
+    "/api/v1/videos/{id}/retry": {
+      "post": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "Retry a failed video",
+        "description": "Queues a `failed` video for transcoding again from the source file its upload kept, for a failure with a passing cause (a restart, a full disk, a storage outage). `failureReason` is cleared, and the video goes on to send `video.processing` and `video.ready` or `video.failed`. Refused with 409 when the video is not failed, is in the trash, or its source is gone (an aborted upload). Needs an owner or admin role (API keys qualify), or the member who uploaded the video.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "videoId"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "queued",
+                      "type": "string"
+                    },
+                    "videoId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1VideosByIdRetry"
+      }
+    },
     "/api/v1/videos/{id}/playback-token": {
       "post": {
         "tags": [
@@ -2421,7 +2558,8 @@
                 ],
                 "properties": {
                   "contentType": {
-                    "pattern": "^video/",
+                    "pattern": "^(video/[A-Za-z0-9.+-]+|application/(mxf|octet-stream))$",
+                    "maxLength": 255,
                     "type": "string"
                   }
                 }
@@ -2435,7 +2573,8 @@
                 ],
                 "properties": {
                   "contentType": {
-                    "pattern": "^video/",
+                    "pattern": "^(video/[A-Za-z0-9.+-]+|application/(mxf|octet-stream))$",
+                    "maxLength": 255,
                     "type": "string"
                   }
                 }
@@ -2449,7 +2588,8 @@
                 ],
                 "properties": {
                   "contentType": {
-                    "pattern": "^video/",
+                    "pattern": "^(video/[A-Za-z0-9.+-]+|application/(mxf|octet-stream))$",
+                    "maxLength": 255,
                     "type": "string"
                   }
                 }
@@ -2651,7 +2791,7 @@
           "Videos"
         ],
         "summary": "Complete a multipart upload",
-        "description": "Stitches the uploaded parts together and queues the video for transcoding.",
+        "description": "Stitches the uploaded parts together and queues the video for transcoding. A file over the server's upload limit (50 GiB by default) is deleted and the video failed, with 413.",
         "security": [
           {
             "apiKey": []
@@ -2842,6 +2982,24 @@
           },
           "409": {
             "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Response for status 413",
             "content": {
               "application/json": {
                 "schema": {
@@ -4871,7 +5029,8 @@
                 ],
                 "properties": {
                   "contentType": {
-                    "pattern": "^video/",
+                    "pattern": "^(video/[A-Za-z0-9.+-]+|application/(mxf|octet-stream))$",
+                    "maxLength": 255,
                     "type": "string"
                   }
                 }
@@ -4885,7 +5044,8 @@
                 ],
                 "properties": {
                   "contentType": {
-                    "pattern": "^video/",
+                    "pattern": "^(video/[A-Za-z0-9.+-]+|application/(mxf|octet-stream))$",
+                    "maxLength": 255,
                     "type": "string"
                   }
                 }
@@ -4899,7 +5059,8 @@
                 ],
                 "properties": {
                   "contentType": {
-                    "pattern": "^video/",
+                    "pattern": "^(video/[A-Za-z0-9.+-]+|application/(mxf|octet-stream))$",
+                    "maxLength": 255,
                     "type": "string"
                   }
                 }
@@ -5607,6 +5768,24 @@
           },
           "410": {
             "description": "Response for status 410",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Response for status 413",
             "content": {
               "application/json": {
                 "schema": {
@@ -14181,6 +14360,7 @@
                         "upload.completed",
                         "upload.cancelled",
                         "upload.timed_out",
+                        "upload.errored",
                         "live_stream.created",
                         "live_stream.updated",
                         "live_stream.connected",
@@ -14248,6 +14428,7 @@
                         "upload.completed",
                         "upload.cancelled",
                         "upload.timed_out",
+                        "upload.errored",
                         "live_stream.created",
                         "live_stream.updated",
                         "live_stream.connected",
@@ -14315,6 +14496,7 @@
                         "upload.completed",
                         "upload.cancelled",
                         "upload.timed_out",
+                        "upload.errored",
                         "live_stream.created",
                         "live_stream.updated",
                         "live_stream.connected",
@@ -14762,6 +14944,7 @@
                         "upload.completed",
                         "upload.cancelled",
                         "upload.timed_out",
+                        "upload.errored",
                         "live_stream.created",
                         "live_stream.updated",
                         "live_stream.connected",
@@ -14826,6 +15009,7 @@
                         "upload.completed",
                         "upload.cancelled",
                         "upload.timed_out",
+                        "upload.errored",
                         "live_stream.created",
                         "live_stream.updated",
                         "live_stream.connected",
@@ -14890,6 +15074,7 @@
                         "upload.completed",
                         "upload.cancelled",
                         "upload.timed_out",
+                        "upload.errored",
                         "live_stream.created",
                         "live_stream.updated",
                         "live_stream.connected",

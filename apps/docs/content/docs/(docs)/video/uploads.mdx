@@ -22,7 +22,7 @@ A multipart upload sends the file in numbered parts, each to its own presigned U
 
 ### Create the video
 
-`POST /api/v1/videos` with the file's name. The extension must be one of `3gp`, `avi`, `flv`, `m2ts`, `m4v`, `mkv`, `mov`, `mp4`, `mpeg`, `mpg`, `mts`, `ogv`, `webm` or `wmv`; anything else answers `400 Unsupported file type`. The other fields (`title`, `folderId`, `visibility`, `externalId` and more) are on [Videos and statuses](/docs/video/videos).
+`POST /api/v1/videos` with the file's name. The extension must be one of `3gp`, `avi`, `dv`, `f4v`, `flv`, `m2ts`, `m4v`, `mkv`, `mov`, `mp4`, `mpeg`, `mpg`, `mts`, `mxf`, `ogv`, `ts`, `vob`, `webm` or `wmv`; anything else answers `400 Unsupported file type`. The dashboard checks the same list before it uploads. A `contentType`, when you send one, must be a `video/*` type, `application/mxf` or `application/octet-stream`. The other fields (`title`, `folderId`, `visibility`, `externalId` and more) are on [Videos and statuses](/docs/video/videos).
 
 </Step>
 <Step>
@@ -312,15 +312,15 @@ A failed fetch is not retried. The video becomes `failed` with `failureReason` `
 
 ## Limits
 
-| Limit                         | Value                                                                                           |
-| ----------------------------- | ----------------------------------------------------------------------------------------------- |
-| File types                    | The 14 extensions listed under [Multipart upload](#multipart-upload). FFmpeg reads the content. |
-| File size (multipart, direct) | None set by Vidcastx. Storage allows 10,000 parts, so choose a part size to fit the file.       |
-| File size (from a URL)        | `INGEST_MAX_BYTES`, 10 GiB by default.                                                          |
-| Part size                     | At least 5 MiB, except the last part.                                                           |
-| Part URL lifetime             | One hour.                                                                                       |
-| Direct upload lifetime        | 60 seconds to one week, one hour by default.                                                    |
-| Direct upload part signing    | 100 signatures per 5 seconds per upload.                                                        |
+| Limit                         | Value                                                                                                                             |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| File types                    | The 19 extensions listed under [Multipart upload](#multipart-upload). FFmpeg reads the content.                                   |
+| File size (multipart, direct) | `MAX_UPLOAD_BYTES`, 50 GiB by default, checked on `complete`. Storage allows 10,000 parts, so choose a part size to fit the file. |
+| File size (from a URL)        | `INGEST_MAX_BYTES`, 10 GiB by default.                                                                                            |
+| Part size                     | At least 5 MiB, except the last part.                                                                                             |
+| Part URL lifetime             | One hour.                                                                                                                         |
+| Direct upload lifetime        | 60 seconds to one week, one hour by default.                                                                                      |
+| Direct upload part signing    | 100 signatures per 5 seconds per upload.                                                                                          |
 
 ## Bucket CORS
 
@@ -343,24 +343,25 @@ Presigned URLs are signed for the host in `S3_PUBLIC_ENDPOINT`, so it must be an
 
 Errors come back as `{ "error": "…" }`.
 
-| Status | Error                                                                        | Cause                                                               |
-| ------ | ---------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| 400    | `Unsupported file type`                                                      | The `filename` has no extension, or one that is not on the list.    |
-| 400    | `Send either filename or input, not both`                                    | Both were sent.                                                     |
-| 400    | `Send filename to upload a file, or input.url to fetch one`                  | Neither was sent.                                                   |
-| 400    | `input.url must use http or https`, `input.url must not contain credentials` | The URL failed its shape check.                                     |
-| 400    | `Folder not found`                                                           | `folderId` is not a folder of your organization.                    |
-| 400    | `corsOrigin must be an http(s) origin, without a path`                       | `corsOrigin` has a path, or another scheme.                         |
-| 400    | `Uploaded file not found in storage`                                         | `complete` was called but storage has no file.                      |
-| 400    | `Unknown uploadId for this upload`                                           | A direct upload got an `uploadId` from another session.             |
-| 403    | `This origin may not use this upload`                                        | The browser's origin is not the upload's `corsOrigin`.              |
-| 404    | `Upload not found`                                                           | The direct upload `url` or ID does not exist.                       |
-| 409    | `Upload already completed or video not in draft`                             | The video is past `draft`.                                          |
-| 409    | `Start the upload before signing parts`                                      | `sign-part` was called before `init`.                               |
-| 409    | `This upload is already complete`, `This upload was aborted`                 | The direct upload is `completed` or `errored`.                      |
-| 409    | `Only a waiting upload can be cancelled`                                     | `cancel` on an upload that is not `waiting`.                        |
-| 410    | `This upload was cancelled`, `This upload has expired`                       | The direct upload is `cancelled`, `timed_out`, or past `expiresAt`. |
-| 429    | `Too many part signatures; slow down`                                        | More than 100 part signatures in 5 seconds for one direct upload.   |
+| Status | Error                                                                        | Cause                                                                                       |
+| ------ | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| 400    | `Unsupported file type`                                                      | The `filename` has no extension, or one that is not on the list.                            |
+| 400    | `Send either filename or input, not both`                                    | Both were sent.                                                                             |
+| 400    | `Send filename to upload a file, or input.url to fetch one`                  | Neither was sent.                                                                           |
+| 400    | `input.url must use http or https`, `input.url must not contain credentials` | The URL failed its shape check.                                                             |
+| 400    | `Folder not found`                                                           | `folderId` is not a folder of your organization.                                            |
+| 400    | `corsOrigin must be an http(s) origin, without a path`                       | `corsOrigin` has a path, or another scheme.                                                 |
+| 400    | `Uploaded file not found in storage`                                         | `complete` was called but storage has no file.                                              |
+| 400    | `Unknown uploadId for this upload`                                           | A direct upload got an `uploadId` from another session.                                     |
+| 403    | `This origin may not use this upload`                                        | The browser's origin is not the upload's `corsOrigin`.                                      |
+| 404    | `Upload not found`                                                           | The direct upload `url` or ID does not exist.                                               |
+| 413    | `The file is larger than … bytes`                                            | The finished file is over `MAX_UPLOAD_BYTES`. It is deleted and the video becomes `failed`. |
+| 409    | `Upload already completed or video not in draft`                             | The video is past `draft`.                                                                  |
+| 409    | `Start the upload before signing parts`                                      | `sign-part` was called before `init`.                                                       |
+| 409    | `This upload is already complete`, `This upload was aborted`                 | The direct upload is `completed` or `errored`.                                              |
+| 409    | `Only a waiting upload can be cancelled`                                     | `cancel` on an upload that is not `waiting`.                                                |
+| 410    | `This upload was cancelled`, `This upload has expired`                       | The direct upload is `cancelled`, `timed_out`, or past `expiresAt`.                         |
+| 429    | `Too many part signatures; slow down`                                        | More than 100 part signatures in 5 seconds for one direct upload.                           |
 
 ## Webhooks
 

@@ -221,7 +221,10 @@ describe("event fan-out", () => {
     await insertAsset(video.id, "thumbnail", `processed/${owner.orgId}/${video.id}/thumb.jpg`);
     const { status } = await api.internal
       .videos({ id: video.id })
-      .status.patch({ status: "ready", duration: 12, playbackKey: "processed/x/master.m3u8" }, worker());
+      .status.patch(
+        { status: "ready", duration: 12, playbackKey: `processed/${owner.orgId}/${video.id}/master.m3u8` },
+        worker(),
+      );
     expect(status).toBe(200);
 
     expect(await deliveriesOf(all.id)).toHaveLength(1);
@@ -258,7 +261,7 @@ describe("event fan-out", () => {
     const video = await insertVideo(owner.orgId, { status: "processing" });
     const { status } = await api.internal
       .videos({ id: video.id })
-      .status.patch({ status: "ready", playbackKey: "processed/x/master.m3u8" }, worker());
+      .status.patch({ status: "ready", playbackKey: `processed/${owner.orgId}/${video.id}/master.m3u8` }, worker());
     expect(status).toBe(200);
 
     expect(await deliveriesOf(endpoint.id)).toHaveLength(0);

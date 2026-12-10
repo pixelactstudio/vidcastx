@@ -1,0 +1,5 @@
+{
+  "extends": "@vidcastx/typescript-config/library.json",
+  "include": ["**/*.ts", "**/*.mts"],
+  "exclude": ["node_modules"]
+}
