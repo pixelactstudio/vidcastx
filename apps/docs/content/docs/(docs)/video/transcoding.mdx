@@ -83,7 +83,7 @@ To transcode more at once, run more workers or raise `CONCURRENT_JOBS` on machin
 | The worker cannot download the source                               | The attempt fails.                                                                                                  |
 | The worker stops reporting (crash, out of memory, killed)           | After `STALE_JOB_TIMEOUT_MINUTES` the API re-queues the video, up to `STALE_JOB_MAX_REQUEUES` times, then fails it. |
 
-A failed attempt is retried: a job gets three attempts, with an exponential delay between them. Only after the last one does the video become `failed`, with `failureReason` `Processing failed`, and Vidcastx sends `video.failed`. The FFmpeg output stays in the transcoder's log; the API response never includes it.
+A failed attempt is retried: a job gets three attempts by default (`TRANSCODE_MAX_ATTEMPTS`), the first retry 30 seconds later and each next one twice as long (`TRANSCODE_RETRY_BASE_SECONDS`), so a storage or API restart does not fail the video. Only after the last one does the video become `failed`, with `failureReason` `Processing failed`, and Vidcastx sends `video.failed`. The FFmpeg output stays in the transcoder's log; the API response never includes it.
 
 ## Processing a video again
 

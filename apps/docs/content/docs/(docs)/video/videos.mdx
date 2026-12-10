@@ -168,7 +168,7 @@ The total number of parallel transcodes is set by the transcoder workers (`CONCU
 
 ### Failures and retries
 
-A transcode job runs up to three times, with an exponential delay between attempts. The video stays `processing` between attempts and becomes `failed` only after the last one.
+A transcode job runs up to three times by default, 30 seconds apart and then twice as long each time (the server's `TRANSCODE_MAX_ATTEMPTS` and `TRANSCODE_RETRY_BASE_SECONDS`). The video stays `processing` between attempts and becomes `failed` only after the last one.
 
 A worker reports in at least once a minute while it works. If a video sits in `dispatched` or `processing` without any report for `STALE_JOB_TIMEOUT_MINUTES` (default 180), the API assumes the worker died and puts the video back in the queue, up to `STALE_JOB_MAX_REQUEUES` times (default 2). After that it marks the video `failed`.
 

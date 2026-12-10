@@ -25,16 +25,28 @@ interface ReapCandidate {
 
 export type ReapAction = "keep" | "requeue" | "fail";
 
-/** True while BullMQ still holds the job: waiting for a worker, delayed for a retry or running. */
-export type IsJobPending = (jobId: string) => Promise<boolean>;
+/** The BullMQ state of a job (`waiting`, `delayed`, `active`, `failed`…), or null when it is gone. */
+export type JobStateOf = (jobId: string) => Promise<string | null>;
 
-const PENDING_JOB_STATES = new Set(["waiting", "delayed", "prioritized", "active", "waiting-children"]);
+/** States in which a job will still run: in line for a worker, or waiting out a retry delay. */
+const WAITING_JOB_STATES = new Set(["waiting", "delayed", "prioritized", "waiting-children"]);
 
-const isPendingOnBullMq: IsJobPending = async (jobId) => {
+const jobStateOnBullMq: JobStateOf = async (jobId) => {
   const job = await transcodeQueue.getJob(jobId);
-  if (!job) return false;
-  return PENDING_JOB_STATES.has(await job.getState());
+  return job ? await job.getState() : null;
 };
+
+/**
+ * Whether a stale-looking video is only waiting on BullMQ. A dispatched video
+ * whose job is in line or running is not lost; a processing video whose job
+ * waits out a retry delay (TRANSCODE_RETRY_BASE_SECONDS) is not either. A
+ * processing video whose job is active but sends no heartbeat is stuck.
+ */
+function waitsOnQueue(status: string, state: string | null): boolean {
+  if (state === null) return false;
+  if (WAITING_JOB_STATES.has(state)) return true;
+  return status === "dispatched" && state === "active";
+}
 
 /** Decide what to do with one video. Pure: all the reaper's policy lives here. */
 export function planStaleVideo(video: ReapCandidate, now: Date, config: ReaperConfig): ReapAction {
@@ -48,8 +60,7 @@ export function planStaleVideo(video: ReapCandidate, now: Date, config: ReaperCo
  * A worker that crashed or lost its job leaves the video `dispatched` or
  * `processing` forever, which also blocks the rest of its organization's
  * queue. Put such videos back in the queue (bounded), then fail them. A
- * `dispatched` video whose BullMQ job is still pending is only waiting for a
- * worker and is left alone.
+ * video whose BullMQ job is still waiting (`waitsOnQueue`) is left alone.
  *
  * The updates repeat the staleness check in SQL, so a worker that reports in
  * between the read and the write wins.
@@ -57,7 +68,7 @@ export function planStaleVideo(video: ReapCandidate, now: Date, config: ReaperCo
 export async function reapStaleVideos(
   config: ReaperConfig,
   now: Date = new Date(),
-  isJobPending: IsJobPending = isPendingOnBullMq,
+  jobStateOf: JobStateOf = jobStateOnBullMq,
 ): Promise<{ requeued: number; failed: number }> {
   const cutoff = new Date(now.getTime() - config.timeoutMs);
   const candidates = await db
@@ -78,9 +89,9 @@ export async function reapStaleVideos(
   for (const video of candidates) {
     const action = planStaleVideo(video, now, config);
     if (action === "keep") continue;
-    // A dispatched video whose job still waits in BullMQ is in line, not lost: when more organizations have work
-    // than the workers have slots, a job can wait longer than the timeout. Re-queueing it would run it twice.
-    if (video.status === "dispatched" && (await isJobPending(transcodeJobId(video.id, video.requeueCount)))) continue;
+    // A job still in BullMQ is in line, not lost: when more organizations have work than the workers have
+    // slots, a job can wait longer than the timeout. Re-queueing it would run it twice.
+    if (waitsOnQueue(video.status, await jobStateOf(transcodeJobId(video.id, video.requeueCount)))) continue;
 
     if (action === "requeue") {
       const rows = await db

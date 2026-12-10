@@ -15,8 +15,17 @@ const DISPATCHER_LOCK = "dispatcher:lock";
 /** Puts one transcode job on the queue. Injected so the dispatch rules can be tested without BullMQ. */
 export type EnqueueTranscode = (job: TranscodeJobData, jobId: string) => Promise<unknown>;
 
-// A fixed job id per dispatch round: BullMQ ignores a second add of the same id, so a video never runs twice.
-const enqueueOnBullMq: EnqueueTranscode = (job, jobId) => transcodeQueue.add("process-video", job, { jobId });
+/**
+ * A fixed job id per dispatch round: BullMQ ignores a second add of the same id, so a video never runs twice.
+ * Attempts and backoff come from TRANSCODE_MAX_ATTEMPTS and TRANSCODE_RETRY_BASE_SECONDS: a retry waits
+ * long enough (30 s, then 60 s… by default) to ride out a storage or API restart.
+ */
+const enqueueOnBullMq: EnqueueTranscode = (job, jobId) =>
+  transcodeQueue.add("process-video", job, {
+    jobId,
+    attempts: env.TRANSCODE_MAX_ATTEMPTS,
+    backoff: { type: "exponential", delay: env.TRANSCODE_RETRY_BASE_SECONDS * 1000 },
+  });
 
 /**
  * Fairness rule: each organization may have `maxPerOrg` transcodes active
