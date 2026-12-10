@@ -1,7 +1,15 @@
 /**
- * Transactional email templates. Pure functions: data in, `{ subject, text, html }` out.
- * No styling beyond inline basics, so they render the same in every mail client.
+ * Transactional email templates: every email's wording lives in this file.
+ * Pure functions: data in, `{ subject, text, html }` out. Every email has a
+ * plain-text body next to the HTML one, and the HTML uses inline styles
+ * only, so it renders the same in every mail client.
+ *
+ * To change the wording, edit the template functions at the bottom. To
+ * change the look of every email, edit `renderHtml`. The product name, logo
+ * and footer line come from the instance's settings (`EmailBranding`).
  */
+
+import type { EmailBranding } from "./settings";
 
 export interface EmailContent {
   subject: string;
@@ -10,10 +18,10 @@ export interface EmailContent {
 }
 
 interface Layout {
-  appName: string;
   heading: string;
   paragraphs: string[];
-  action: { label: string; url: string };
+  /** A button (and the same link in plain text); omitted for notices that need no action. */
+  action?: { label: string; url: string };
   footnote: string;
 }
 
@@ -38,36 +46,58 @@ function assertHttpUrl(value: string): string {
   return value;
 }
 
-function renderText({ appName, heading, paragraphs, action, footnote }: Layout): string {
-  return [heading, ...paragraphs, `${action.label}:\n${action.url}`, footnote, appName].join("\n\n") + "\n";
+function renderText(brand: EmailBranding, { heading, paragraphs, action, footnote }: Layout): string {
+  const parts = [heading, ...paragraphs];
+  if (action) parts.push(`${action.label}:\n${action.url}`);
+  parts.push(footnote, brand.productName);
+  if (brand.footerText) parts.push(brand.footerText);
+  return parts.join("\n\n") + "\n";
 }
 
-function renderHtml({ appName, heading, paragraphs, action, footnote }: Layout): string {
+function renderLogo(brand: EmailBranding): string {
+  if (!brand.logoUrl) return "";
+  const src = escapeHtml(assertHttpUrl(brand.logoUrl));
+  return `<img src="${src}" alt="${escapeHtml(brand.productName)}" height="32" style="display:block;height:32px;width:auto;margin:0 0 16px;border:0">\n      `;
+}
+
+function renderAction(action: Layout["action"]): string {
+  if (!action) return "";
+  const url = escapeHtml(action.url);
+  return `<p style="margin:24px 0">
+        <a href="${url}" style="display:inline-block;padding:10px 16px;background:#18181b;color:#ffffff;text-decoration:none;border-radius:6px">${escapeHtml(action.label)}</a>
+      </p>
+      <p style="margin:0 0 16px;font-size:13px;color:#52525b">Or paste this link into your browser:<br><a href="${url}" style="color:#52525b;word-break:break-all">${url}</a></p>
+      `;
+}
+
+function renderFooter(brand: EmailBranding): string {
+  const lines = [brand.productName, brand.footerText].filter((line) => line !== null).map(escapeHtml);
+  return lines.join("<br>");
+}
+
+function renderHtml(brand: EmailBranding, { heading, paragraphs, action, footnote }: Layout): string {
   const body = paragraphs
     .map((paragraph) => `<p style="margin:0 0 16px">${escapeHtml(paragraph)}</p>`)
     .join("\n      ");
-  const url = escapeHtml(action.url);
   return `<!doctype html>
 <html lang="en">
   <body style="margin:0;padding:24px;background:#f4f4f5;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#18181b">
     <div style="max-width:480px;margin:0 auto;padding:24px;background:#ffffff;border-radius:8px">
-      <h1 style="margin:0 0 16px;font-size:18px">${escapeHtml(heading)}</h1>
+      ${renderLogo(brand)}<h1 style="margin:0 0 16px;font-size:18px">${escapeHtml(heading)}</h1>
       ${body}
-      <p style="margin:24px 0">
-        <a href="${url}" style="display:inline-block;padding:10px 16px;background:#18181b;color:#ffffff;text-decoration:none;border-radius:6px">${escapeHtml(action.label)}</a>
-      </p>
-      <p style="margin:0 0 16px;font-size:13px;color:#52525b">Or paste this link into your browser:<br><a href="${url}" style="color:#52525b;word-break:break-all">${url}</a></p>
-      <p style="margin:0;font-size:13px;color:#52525b">${escapeHtml(footnote)}</p>
+      ${renderAction(action)}<p style="margin:0;font-size:13px;color:#52525b">${escapeHtml(footnote)}</p>
     </div>
-    <p style="max-width:480px;margin:12px auto 0;font-size:12px;color:#71717a">${escapeHtml(appName)}</p>
+    <p style="max-width:480px;margin:12px auto 0;font-size:12px;color:#71717a">${renderFooter(brand)}</p>
   </body>
 </html>
 `;
 }
 
-function render(subject: string, layout: Layout): EmailContent {
-  const checked = { ...layout, action: { ...layout.action, url: assertHttpUrl(layout.action.url) } };
-  return { subject, text: renderText(checked), html: renderHtml(checked) };
+function render(brand: EmailBranding, subject: string, layout: Layout): EmailContent {
+  const checked: Layout = layout.action
+    ? { ...layout, action: { ...layout.action, url: assertHttpUrl(layout.action.url) } }
+    : layout;
+  return { subject, text: renderText(brand, checked), html: renderHtml(brand, checked) };
 }
 
 function greeting(name: string | null | undefined): string {
@@ -86,20 +116,32 @@ export function describeDuration(seconds: number): string {
   return plural(seconds, "second");
 }
 
+/** A date in words, in UTC so every reader sees the same day ("12 January 2027"). */
+export function describeDate(date: Date): string {
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(
+    date,
+  );
+}
+
+const NOT_YOU = "If it was not you, reset your password now and tell the owner of your organization.";
+
+// -----------------------------------------------------------------------------
+// Links: verification, password reset, invitation
+// -----------------------------------------------------------------------------
+
 export interface VerificationEmailInput {
-  appName: string;
+  brand: EmailBranding;
   userName?: string | null | undefined;
   url: string;
   expiresInSeconds: number;
 }
 
-export function verificationEmail(input: VerificationEmailInput): EmailContent {
-  return render(`Verify your email for ${input.appName}`, {
-    appName: input.appName,
+export function verificationEmail({ brand, ...input }: VerificationEmailInput): EmailContent {
+  return render(brand, `Verify your email for ${brand.productName}`, {
     heading: "Verify your email",
     paragraphs: [
       greeting(input.userName),
-      `Confirm your email address to finish creating your ${input.appName} account.`,
+      `Confirm your email address to finish creating your ${brand.productName} account.`,
     ],
     action: { label: "Verify email", url: input.url },
     footnote: `This link expires in ${describeDuration(input.expiresInSeconds)}. If you did not create an account, you can ignore this email.`,
@@ -107,24 +149,23 @@ export function verificationEmail(input: VerificationEmailInput): EmailContent {
 }
 
 export interface ResetPasswordEmailInput {
-  appName: string;
+  brand: EmailBranding;
   userName?: string | null | undefined;
   url: string;
   expiresInSeconds: number;
 }
 
-export function resetPasswordEmail(input: ResetPasswordEmailInput): EmailContent {
-  return render(`Reset your ${input.appName} password`, {
-    appName: input.appName,
+export function resetPasswordEmail({ brand, ...input }: ResetPasswordEmailInput): EmailContent {
+  return render(brand, `Reset your ${brand.productName} password`, {
     heading: "Reset your password",
-    paragraphs: [greeting(input.userName), `Someone asked to reset the password of your ${input.appName} account.`],
+    paragraphs: [greeting(input.userName), `Someone asked to reset the password of your ${brand.productName} account.`],
     action: { label: "Choose a new password", url: input.url },
     footnote: `This link expires in ${describeDuration(input.expiresInSeconds)}. If it was not you, you can ignore this email and your password stays the same.`,
   });
 }
 
 export interface InvitationEmailInput {
-  appName: string;
+  brand: EmailBranding;
   inviterName: string;
   organizationName: string;
   role: string;
@@ -132,16 +173,121 @@ export interface InvitationEmailInput {
   expiresInSeconds: number;
 }
 
-export function invitationEmail(input: InvitationEmailInput): EmailContent {
-  return render(`${input.inviterName} invited you to ${input.organizationName} on ${input.appName}`, {
-    appName: input.appName,
+export function invitationEmail({ brand, ...input }: InvitationEmailInput): EmailContent {
+  return render(brand, `${input.inviterName} invited you to ${input.organizationName} on ${brand.productName}`, {
     heading: `Join ${input.organizationName}`,
     paragraphs: [
       "Hi,",
-      `${input.inviterName} invited you to join ${input.organizationName} on ${input.appName} as ${input.role}.`,
+      `${input.inviterName} invited you to join ${input.organizationName} on ${brand.productName} as ${input.role}.`,
       "Sign in with this email address, or create an account with it, to accept the invitation.",
     ],
     action: { label: "Accept invitation", url: input.url },
     footnote: `This invitation expires in ${describeDuration(input.expiresInSeconds)}. If you were not expecting it, you can ignore this email.`,
+  });
+}
+
+// -----------------------------------------------------------------------------
+// Security notices: sent after a change, so a stolen account does not go unnoticed
+// -----------------------------------------------------------------------------
+
+export interface PasswordChangedEmailInput {
+  brand: EmailBranding;
+  userName?: string | null | undefined;
+  /** The web app's forgot-password page. */
+  resetUrl: string;
+}
+
+export function passwordChangedEmail({ brand, ...input }: PasswordChangedEmailInput): EmailContent {
+  return render(brand, `Your ${brand.productName} password was changed`, {
+    heading: "Your password was changed",
+    paragraphs: [
+      greeting(input.userName),
+      `The password of your ${brand.productName} account was just changed, and your other sessions were signed out.`,
+    ],
+    action: { label: "Reset your password", url: input.resetUrl },
+    footnote: `If you changed it, you can ignore this email. ${NOT_YOU}`,
+  });
+}
+
+export interface EmailChangedEmailInput {
+  brand: EmailBranding;
+  userName?: string | null | undefined;
+  /** The address the account uses from now on; this email goes to the previous one. */
+  newEmail: string;
+  resetUrl: string;
+}
+
+export function emailChangedEmail({ brand, ...input }: EmailChangedEmailInput): EmailContent {
+  return render(brand, `The email address of your ${brand.productName} account was changed`, {
+    heading: "Your email address was changed",
+    paragraphs: [
+      greeting(input.userName),
+      `Your ${brand.productName} account now signs in with ${input.newEmail}. Emails about the account go to that address from now on.`,
+    ],
+    action: { label: "Reset your password", url: input.resetUrl },
+    footnote: `If you changed it, you can ignore this email. ${NOT_YOU}`,
+  });
+}
+
+export interface AccountDeletionScheduledEmailInput {
+  brand: EmailBranding;
+  userName?: string | null | undefined;
+  /** When the account and its data are erased for good. */
+  deleteAt: Date;
+}
+
+export function accountDeletionScheduledEmail({ brand, ...input }: AccountDeletionScheduledEmailInput): EmailContent {
+  return render(brand, `Your ${brand.productName} account will be deleted`, {
+    heading: "Your account is scheduled for deletion",
+    paragraphs: [
+      greeting(input.userName),
+      `Your ${brand.productName} account was deleted and every session was signed out. Its data is erased for good on ${describeDate(input.deleteAt)}.`,
+    ],
+    footnote: `If you did not ask for this, contact the owner of your organization or the administrator of this ${brand.productName} instance before that date.`,
+  });
+}
+
+export interface RoleChangedEmailInput {
+  brand: EmailBranding;
+  userName?: string | null | undefined;
+  organizationName: string;
+  role: string;
+  /** Who made the change, when known. */
+  changedBy?: string | null | undefined;
+  /** The web app, where the new role applies. */
+  appUrl: string;
+}
+
+export function roleChangedEmail({ brand, ...input }: RoleChangedEmailInput): EmailContent {
+  const by = input.changedBy?.trim() ? ` by ${input.changedBy.trim()}` : "";
+  return render(brand, `Your role in ${input.organizationName} is now ${input.role}`, {
+    heading: `Your role in ${input.organizationName} changed`,
+    paragraphs: [
+      greeting(input.userName),
+      `You were made ${input.role} of ${input.organizationName} on ${brand.productName}${by}.`,
+    ],
+    action: { label: `Open ${brand.productName}`, url: input.appUrl },
+    footnote: "If you think this is a mistake, contact the owner of the organization.",
+  });
+}
+
+// -----------------------------------------------------------------------------
+// Setup check
+// -----------------------------------------------------------------------------
+
+export interface TestEmailInput {
+  brand: EmailBranding;
+  /** The transport it went through (`smtp`, `resend`, …). */
+  provider: string;
+}
+
+export function testEmail({ brand, provider }: TestEmailInput): EmailContent {
+  return render(brand, `Test email from ${brand.productName}`, {
+    heading: "Email works",
+    paragraphs: [
+      "Hi,",
+      `This test email was sent through ${provider}. Verification, password reset and invitation emails take the same way.`,
+    ],
+    footnote: "Check that it arrived in the inbox and not in spam, and that the sender address and logo look right.",
   });
 }
