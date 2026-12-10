@@ -23,20 +23,14 @@ export interface OrganizationWatermark {
 /** A video's choice: the organization's watermark, its own text, or none. */
 export type VideoWatermarkMode = "organization" | "custom" | "off";
 
-/** C0 and C1 control characters: line breaks, tabs, escapes. */
-function isControlCharacter(character: string): boolean {
-  const code = character.codePointAt(0) ?? 0;
-  return code <= 0x1f || (code >= 0x7f && code <= 0x9f);
-}
-
 /**
  * One line of plain text: control characters (line breaks, tabs) become
  * spaces and runs of spaces one. Empty after that: null.
  */
 export function cleanWatermarkText(text: string): string | null {
-  const cleaned = [...text]
-    .map((character) => (isControlCharacter(character) ? " " : character))
-    .join("")
+  // \p{Cc}: the C0 and C1 control characters (line breaks, tabs, escapes).
+  const cleaned = text
+    .replaceAll(/\p{Cc}+/gu, " ")
     .replaceAll(/\s+/g, " ")
     .trim();
   return cleaned === "" ? null : cleaned.slice(0, MAX_WATERMARK_TEXT);
