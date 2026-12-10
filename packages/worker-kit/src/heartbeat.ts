@@ -10,16 +10,26 @@ export const HEARTBEAT_INTERVAL_MS = 60_000;
  *
  * `stop` settles only once a beat already in flight has finished, so a caller
  * that awaits it before its final report never has a late beat land after it.
+ *
+ * With `isAlive`, a beat is only sent when it answers true: a job whose work
+ * has stopped moving (a hung FFmpeg, a stuck read) stops beating, so the
+ * API's reaper can take the video back instead of the job holding it forever.
  */
 export function startHeartbeat(
   beat: () => Promise<void>,
   intervalMs: number = HEARTBEAT_INTERVAL_MS,
+  isAlive: () => Promise<boolean> = () => Promise.resolve(true),
 ): () => Promise<void> {
   let inFlight: Promise<void> | undefined;
 
+  const beatIfAlive = async (): Promise<void> => {
+    if (await isAlive()) await beat();
+    else console.warn("[Heartbeat] The job made no progress since the last beat; not reporting it alive.");
+  };
+
   const timer = setInterval(() => {
     if (inFlight) return;
-    inFlight = beat()
+    inFlight = beatIfAlive()
       .catch((error: unknown) => {
         console.error("[Heartbeat] Could not report progress to the API:", error);
       })

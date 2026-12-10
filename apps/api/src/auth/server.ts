@@ -2,6 +2,7 @@ import { initAuth } from "@vidcastx/auth";
 import { createMailer, resolveEmailSettings } from "@vidcastx/auth/email";
 
 import { env } from "../env";
+import { authLogLevel } from "../lib/request-logger";
 import { invalidatePlayable } from "../modules/v1/playback/cache";
 import { organizationPlaybackIds } from "../modules/v1/playback/live-organization";
 import { webAppOrigin } from "./app-origin";
@@ -49,4 +50,5 @@ export const auth = initAuth({
     appUrl: appOrigin,
     verificationRequired: emailSettings.verificationRequired,
   },
+  logLevel: authLogLevel(env.LOG_LEVEL),
 });

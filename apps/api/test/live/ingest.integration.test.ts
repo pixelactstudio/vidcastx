@@ -54,7 +54,7 @@ afterAll(async () => {
 beforeEach(async () => {
   mediaMtx = new FakeMediaMtx();
   setMediaMtxClient(mediaMtx);
-  liveAuthRateLimiter.clear();
+  await liveAuthRateLimiter.clear();
   liveSettings.readSecret = READ_SECRET;
   endedMessages.length = 0;
   await liveQueue.obliterate({ force: true });

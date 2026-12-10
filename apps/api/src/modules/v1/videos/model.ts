@@ -116,7 +116,7 @@ export const ListVideosQuery = t.Object({
   ),
 });
 
-// Mint a playback token; TTL defaults to one hour, at most seven days
+// Mint a playback token; TTL defaults to the organization's setting (one hour unless changed), at most seven days
 export const PlaybackTokenBody = t.Optional(
   t.Object({
     ttlSeconds: t.Optional(t.Integer({ minimum: 60, maximum: 7 * 24 * 60 * 60 })),

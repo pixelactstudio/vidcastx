@@ -25,7 +25,7 @@ import {
   organization as organizationTable,
   user as userTable,
 } from "@vidcastx/database/schema/auth-schema";
-import { redis } from "@vidcastx/redis";
+import { requestRedis } from "@vidcastx/redis";
 
 import type { Mailer } from "./email";
 import type { SignUpMode } from "./sign-up-policy";
@@ -149,6 +149,8 @@ export interface InitAuthOptions {
     /** Block email/password sign-in until the address is verified. */
     verificationRequired: boolean;
   };
+  /** Better Auth's own log (OAuth callbacks, rate limits, misconfiguration). Unset or `off`: silent. */
+  logLevel?: "debug" | "info" | "warn" | "error" | "off" | undefined;
 }
 
 // -----------------------------------------------------------------------------
@@ -226,24 +228,24 @@ export function initAuth(options: InitAuthOptions) {
     // doesn't hit Postgres on every request.
     secondaryStorage: {
       get: async (key) => {
-        return redis.get(key);
+        return requestRedis.get(key);
       },
       set: async (key, value, ttl) => {
         // `ttl` is in seconds. `"EX"` tells ioredis to apply it as a TTL.
-        await (ttl ? redis.set(key, value, "EX", ttl) : redis.set(key, value));
+        await (ttl ? requestRedis.set(key, value, "EX", ttl) : requestRedis.set(key, value));
       },
       delete: async (key) => {
-        await redis.del(key);
+        await requestRedis.del(key);
       },
       // Atomic read-and-delete (one-time tokens, verification codes).
       getAndDelete: async (key) => {
-        return redis.getdel(key);
+        return requestRedis.getdel(key);
       },
       // Atomic counter for rate limiting. `EXPIRE ... NX` (Redis >= 7) applies
       // the TTL only on creation so the window is fixed, and MULTI keeps both
       // commands in one atomic step.
       increment: async (key, ttl) => {
-        const results = await redis.multi().incr(key).expire(key, ttl, "NX").exec();
+        const results = await requestRedis.multi().incr(key).expire(key, ttl, "NX").exec();
         const count = results?.[0]?.[1];
         if (typeof count !== "number") {
           throw new TypeError(`Redis INCR on "${key}" did not return a number`);
@@ -600,14 +602,15 @@ export function initAuth(options: InitAuthOptions) {
     // Logging
     // -------------------------------------------------------------------------
     //
-    // Warnings and errors only, such as a request whose client address
-    // could not be resolved. The mailer logs on its own.
+    // Silent unless the consumer passes a level (the API derives it from LOG_LEVEL), such as warnings
+    // about a request whose client address could not be resolved. The mailer logs on its own.
     logger: {
-      disabled: false,
-      disableColors: false,
-      level: "warn",
+      disabled: (options.logLevel ?? "off") === "off",
+      disableColors: true,
+      level: options.logLevel === "off" ? "error" : (options.logLevel ?? "warn"),
       log: (level, message, ...args: unknown[]) => {
-        console.warn(`[${level}] ${message}`, ...args);
+        if (level === "error") console.error(`[auth] ${message}`, ...args);
+        else console.warn(`[auth] [${level}] ${message}`, ...args);
       },
     },
 

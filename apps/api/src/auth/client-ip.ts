@@ -15,7 +15,7 @@ interface IncomingRequest {
 
 /**
  * Write the client's address, resolved like every other rate limit in the API
- * (`TRUST_PROXY`), into `AUTH_CLIENT_IP_HEADER`. Better Auth would otherwise
+ * (`TRUST_PROXY`, `TRUSTED_PROXIES`, `CLIENT_IP_HEADER`), into `AUTH_CLIENT_IP_HEADER`. Better Auth would otherwise
  * key its sign-in limits on a single-value `X-Forwarded-For` the client
  * chooses, so a new random value per request would get a fresh bucket each time.
  */
@@ -25,6 +25,7 @@ export function stampAuthClientIp({ request, server }: IncomingRequest, trustPro
     socketIp: server?.requestIP(request)?.address,
     forwardedFor: request.headers.get("x-forwarded-for"),
     realIp: request.headers.get("x-real-ip"),
+    headerIp: env.CLIENT_IP_HEADER ? request.headers.get(env.CLIENT_IP_HEADER) : undefined,
     trustProxy,
   });
   // Without a known address Better Auth falls back to one shared bucket.

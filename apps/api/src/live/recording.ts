@@ -1,6 +1,7 @@
 import type { LiveRecordingJobData, RecordingDiskReport } from "@vidcastx/queue/types";
 import { markQueued } from "@server/ingest/ingest";
 import { objectStorage } from "@server/lib/object-storage";
+import { resolveOrgDefaults } from "@server/modules/v1/organization-settings/service";
 import { emitVideoDeleted, emitVideoEvent } from "@server/modules/v1/videos/events";
 import { RECORDING_FAILED_REASON } from "@server/modules/v1/videos/presenter";
 import { tryCatch } from "@server/utils/try-catch";
@@ -80,13 +81,14 @@ export async function attachRecordingVideo(
 ): Promise<LiveSession> {
   if (!session.recordingEnabled || session.recordingVideoId !== null) return session;
   const videoId = generateId("vid");
+  const { recordingVisibility } = (await resolveOrgDefaults(stream.orgId, tx)).live;
   await tx.insert(videos).values({
     id: videoId,
     orgId: stream.orgId,
     uploaderId: stream.createdBy,
     folderId: stream.folderId,
     title: recordingTitle(stream.name, session.startedAt),
-    visibility: stream.visibility,
+    visibility: recordingVisibility ?? stream.visibility,
     status: "draft",
     masterAccessUrl: recordingKey(stream.orgId, videoId),
   });

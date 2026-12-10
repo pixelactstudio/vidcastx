@@ -66,6 +66,20 @@ Postgres and Redis are not published. Keep it that way, or publish them on a pri
 
 Docker writes its own firewall rules for published ports, so `ufw` and similar host firewalls do not block them. Behind a proxy, publish the app, the API and MinIO on `127.0.0.1`, as in [Close the direct ports](/docs/self-hosting/domains-and-tls#close-the-direct-ports). The workers and MediaMTX call `/api/internal/*`, always inside the Compose network or your private network, so your proxy can refuse that path.
 
+## Security headers
+
+The web app and the API send their own security headers, so the proxy needs to add none.
+
+| Header                      | Web app                                                                                                                                  | API                                                    |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `Content-Security-Policy`   | A baseline: `frame-ancestors 'self'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`. The embed keeps `frame-ancestors *`. | none: it serves no pages                               |
+| `X-Frame-Options`           | `SAMEORIGIN`, except on `/embed/*`                                                                                                       | `DENY`                                                 |
+| `X-Content-Type-Options`    | `nosniff`                                                                                                                                | `nosniff`                                              |
+| `Referrer-Policy`           | `strict-origin-when-cross-origin`                                                                                                        | `strict-origin-when-cross-origin`                      |
+| `Strict-Transport-Security` | `max-age=31536000` when the request came over HTTPS (`X-Forwarded-Proto: https`)                                                         | `max-age=31536000` when `API_PUBLIC_URL` is `https://` |
+
+The CSP still allows inline scripts (the server-rendered pages carry their hydration data inline) and media, images and API calls on any host, because the bucket, a CDN and the API can each have their own. Add `includeSubDomains` or `preload` to HSTS at your proxy only when every subdomain serves HTTPS.
+
 ## The bucket stays private
 
 Nothing in the bucket is public. Players get each segment through a presigned URL that the API hands out, or through your CDN, and the API checks the playback policy first. Do not add a public-read policy to the bucket: it would bypass signed playback. [Storage](/docs/self-hosting/storage#keep-the-bucket-private) has the details.
@@ -107,22 +121,28 @@ Compose sets the API's `TRUSTED_ORIGINS` to `APP_URL`. Only that origin may call
 
 ## Client addresses and TRUST_PROXY
 
-The API's rate limits key on the client's address. By default it is the address of the TCP connection. Behind a proxy, that is the proxy's address for everyone, so set `TRUST_PROXY=true` and have the proxy replace `X-Forwarded-For` with the client's address. Leave it `false` when nothing sits in front of the API: anyone could then send their own `X-Forwarded-For` and dodge the limits.
+The API's rate limits key on the client's address. By default it is the address of the TCP connection. Behind a proxy, that is the proxy's address for everyone, so tell the API which peers are yours:
+
+- `TRUSTED_PROXIES`: the addresses or CIDR ranges your proxies and your CDN send from, comma-separated, for example `172.16.0.0/12` for the Compose network plus your CDN's published ranges. Only a peer inside them is believed, and `X-Forwarded-For` is read from the right, past every trusted hop, so Cloudflare → Caddy → API finds the viewer and not a Cloudflare edge.
+- `CLIENT_IP_HEADER`: a header your CDN sets to the client's address, such as `CF-Connecting-IP`. It is read first, and only from a trusted peer.
+- `TRUST_PROXY=true`: the simple case of one proxy you control in front of the API. Any peer is believed, and the API reads the last `X-Forwarded-For` entry, the one your proxy appended. `TRUSTED_PROXIES` replaces it when set.
+
+Leave all three unset when nothing sits in front of the API: anyone could then send their own `X-Forwarded-For` and dodge the limits.
 
 ## Rate limits
 
-| What                                   | Limit                                                |
-| -------------------------------------- | ---------------------------------------------------- |
-| View counting                          | 30 per minute per client address                     |
-| MCP requests                           | 120 per minute per client address                    |
-| Worker tokens (`/api/internal/token`)  | 10 per minute per client address                     |
-| Refused stream keys                    | 10 per minute per encoder address                    |
-| Upload part signing                    | 100 per 5 seconds per upload                         |
-| Sign-in, sign-up, password changes     | 3 per 10 seconds per client address, in production   |
-| Password reset and verification emails | 3 per minute per client address, in production       |
-| Other auth routes                      | 100 per 10 seconds per client address, in production |
+| What                                   | Limit                                 | Setting                                    |
+| -------------------------------------- | ------------------------------------- | ------------------------------------------ |
+| View counting                          | 30 per minute per client address      | `RATE_LIMIT_VIEWS_PER_MINUTE`              |
+| MCP requests                           | 120 per minute per client address     | `RATE_LIMIT_MCP_PER_MINUTE`                |
+| Worker tokens (`/api/internal/token`)  | 10 per minute per client address      | `RATE_LIMIT_WORKER_TOKENS_PER_MINUTE`      |
+| Refused stream keys                    | 10 per minute per encoder address     | `RATE_LIMIT_LIVE_AUTH_FAILURES_PER_MINUTE` |
+| Upload part signing                    | 100 per 5 seconds per upload          | `RATE_LIMIT_UPLOAD_PARTS_PER_5_SECONDS`    |
+| Sign-in, sign-up, password changes     | 3 per 10 seconds per client address, in production |                                |
+| Password reset and verification emails | 3 per minute per client address, in production |                                    |
+| Other auth routes                      | 100 per 10 seconds per client address, in production |                              |
 
-The first five are counted in each API process's memory. The auth limits are counted in Redis, so every API process shares them, and use the same client address as the others: the connection's address, or with `TRUST_PROXY=true` the one your proxy appended. A client cannot pick a new address per attempt by sending its own `X-Forwarded-For`. Other API routes have no rate limit: put one in your proxy if you need it.
+All of them are counted in Redis, so every API process shares one count per client and a restart resets nothing. If Redis does not answer, the request is let through and the error is logged. The auth limits use the same client address as the others (see Client addresses above), so a client cannot pick a new address per attempt by sending its own `X-Forwarded-For`. Other API routes have no rate limit: put one in your proxy if you need it.
 
 ## Outgoing requests
 
