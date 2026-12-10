@@ -68,7 +68,12 @@ describe("Captions card", () => {
     });
     expect(await screen.findByText("Default")).toBeVisible();
 
-    await user.click(screen.getByRole("button", { name: "Settings of the English captions" }));
+    const settings = screen.getByRole("button", { name: "Settings of the English captions" });
+    // The trigger stays disabled until the first change has settled.
+    await waitFor(() => {
+      expect(settings).toBeEnabled();
+    });
+    await user.click(settings);
     await user.click(await screen.findByRole("menuitemcheckbox", { name: "Closed captions (SDH)" }));
     expect(await screen.findByText("SDH")).toBeVisible();
     expect(api.requestsTo("PATCH", `${CAPTIONS}/:language`).at(-1)?.body).toEqual({ kind: "captions" });
