@@ -42,7 +42,13 @@ export async function joinOrganizationsByDomain(person: VerifiedUser): Promise<s
   for (const claim of claims) {
     const inserted = await db
       .insert(member)
-      .values({ id: generateId("mem"), organizationId: claim.orgId, userId: person.id, role: claim.role, createdAt: new Date() })
+      .values({
+        id: generateId("mem"),
+        organizationId: claim.orgId,
+        userId: person.id,
+        role: claim.role,
+        createdAt: new Date(),
+      })
       .onConflictDoNothing()
       .returning({ id: member.id });
     const [created] = inserted;

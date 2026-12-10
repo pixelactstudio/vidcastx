@@ -18,9 +18,7 @@ const OrganizationEntrySchema = z.object({
 const MeSchema = z.object({
   user: z.object({ twoFactorEnabled: z.boolean(), instanceAdmin: z.boolean() }),
   organization: z.object({ id: z.string(), role: z.enum(ORG_ROLES), folderLimited: z.boolean() }).nullable(),
-  blocked: z
-    .enum(["no_active_org", "not_a_member", "org_deleted", "org_suspended", "two_factor_required"])
-    .nullable(),
+  blocked: z.enum(["no_active_org", "not_a_member", "org_deleted", "org_suspended", "two_factor_required"]).nullable(),
   organizations: z.array(OrganizationEntrySchema),
 });
 
@@ -82,6 +80,6 @@ export const listOrganizations = createServerFn({ method: "GET" }).handler(
 );
 
 /** The organizations, the caller's role in the active one, and why it may be blocked (`GET /v1/me`). */
-export const getOrganizationContext = createServerFn({ method: "GET" }).handler(
-  (): Promise<OrganizationContext> => fetchContext(),
+export const getOrganizationContext = createServerFn({ method: "GET" }).handler((): Promise<OrganizationContext> =>
+  fetchContext(),
 );

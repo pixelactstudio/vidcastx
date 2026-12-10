@@ -17,8 +17,12 @@ export const AuditEventResponse = t.Object({
 });
 
 const Filters = {
-  action: t.Optional(t.String({ minLength: 1, maxLength: 100, description: "Exact action, such as `api_key.created`" })),
-  targetType: t.Optional(t.String({ minLength: 1, maxLength: 50, description: "Such as `member`, `video`, `webhook`" })),
+  action: t.Optional(
+    t.String({ minLength: 1, maxLength: 100, description: "Exact action, such as `api_key.created`" }),
+  ),
+  targetType: t.Optional(
+    t.String({ minLength: 1, maxLength: 50, description: "Such as `member`, `video`, `webhook`" }),
+  ),
   targetId: t.Optional(t.String({ minLength: 1, maxLength: 100 })),
   actorUserId: t.Optional(t.String({ minLength: 1, maxLength: 100 })),
   since: t.Optional(t.String({ format: "date-time", description: "Only events at or after this time (ISO 8601)" })),
@@ -41,4 +45,3 @@ export const AuditEventListResponse = t.Object({
 export const CsvResponse = t.String({ description: "CSV, one event per row, newest first" });
 
 export const ErrorResponse = t.Object({ error: t.String() });
-

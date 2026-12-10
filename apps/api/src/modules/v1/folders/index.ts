@@ -122,7 +122,8 @@ export const folderController = new Elysia({
   .post(
     "/",
     async ({ body, principal, status }) => {
-      if (!inFolderScope(principal.folderIds, body.parentId ?? null)) return status(400, { error: OUTSIDE_FOLDER_SCOPE });
+      if (!inFolderScope(principal.folderIds, body.parentId ?? null))
+        return status(400, { error: OUTSIDE_FOLDER_SCOPE });
       const result = await FolderService.create(principal.orgId, principal.userId, body);
       if (!result.ok) return status(400, { error: result.error });
       return presentFolder(result.folder);

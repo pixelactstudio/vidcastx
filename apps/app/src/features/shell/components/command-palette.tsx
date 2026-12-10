@@ -14,8 +14,8 @@ import {
 } from "@vidcastx/ui/components/command";
 
 import type { CreateActions } from "#app/features/shell/context/create-actions-context";
-import { CREATE_ITEMS } from "#app/features/shell/constants/create-items";
 import { useCanManage } from "#app/features/organizations";
+import { CREATE_ITEMS } from "#app/features/shell/constants/create-items";
 import { navGroupsFor } from "#app/features/shell/constants/nav-items";
 
 interface CommandPaletteProps {

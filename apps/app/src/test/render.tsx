@@ -49,9 +49,7 @@ export async function renderInApp(
             viaParent: false,
             folderLimited,
             instanceAdmin,
-            organizations: [
-              { ...TEST_ORG, slug: "acme", role, viaParent: false, parentName: null, suspended: false },
-            ],
+            organizations: [{ ...TEST_ORG, slug: "acme", role, viaParent: false, parentName: null, suspended: false }],
           }}
         >
           {ui}

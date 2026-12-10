@@ -167,10 +167,12 @@ export async function sessionStanding(userId: string, orgId: string): Promise<Pr
   const ownRole = row.role === null ? null : parseOrgRole(row.role);
   const parentRole = row.parentDeletedAt === null ? inheritedRole(row.parentRole) : null;
   // A parent owner or admin who is also a member of the child keeps the higher of the two roles.
-  const viaParent = parentRole !== null && (ownRole === null || ORG_ROLES.indexOf(parentRole) > ORG_ROLES.indexOf(ownRole));
+  const viaParent =
+    parentRole !== null && (ownRole === null || ORG_ROLES.indexOf(parentRole) > ORG_ROLES.indexOf(ownRole));
   const role = viaParent ? parentRole : ownRole;
   if (!role) return { ok: false, reason: "not_a_member" };
-  if (row.requireTwoFactor === true && row.twoFactorEnabled !== true) return { ok: false, reason: "two_factor_required" };
+  if (row.requireTwoFactor === true && row.twoFactorEnabled !== true)
+    return { ok: false, reason: "two_factor_required" };
 
   const limited = !canManage(role) && row.folderRestricted === true;
   const folderIds = limited ? await grantedFolderScope(userId, orgId) : null;

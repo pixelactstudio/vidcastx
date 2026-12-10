@@ -58,9 +58,7 @@ async function present(orgId: string, rows: Awaited<ReturnType<typeof membersOf>
   }));
 }
 
-export type SetFolderAccessResult =
-  | { ok: true; access: FolderAccess }
-  | { ok: false; code: 400 | 404; error: string };
+export type SetFolderAccessResult = { ok: true; access: FolderAccess } | { ok: false; code: 400 | 404; error: string };
 
 export const FolderAccessService = {
   /** Every member and viewer, with whether they are limited to folders and which (MKT-16). */

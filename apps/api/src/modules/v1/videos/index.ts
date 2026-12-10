@@ -1,9 +1,9 @@
-import { videoInsights, videoTranscript } from "@server/ai/read";
-import { scheduleVideoAi } from "@server/ai/schedule";
-import { accessControl } from "@server/auth";
 import type { AuditChange } from "@server/audit/record";
 import type { Principal } from "@server/auth/principal";
+import { videoInsights, videoTranscript } from "@server/ai/read";
+import { scheduleVideoAi } from "@server/ai/schedule";
 import { recordAudit } from "@server/audit/record";
+import { accessControl } from "@server/auth";
 import { inFolderScope, OUTSIDE_FOLDER_SCOPE } from "@server/auth/folder-scope";
 import { canEditVideo, canManage, EDIT_VIDEO_FORBIDDEN } from "@server/auth/principal";
 import { startIngest } from "@server/ingest/enqueue";
@@ -96,7 +96,11 @@ async function recordVideoChanges(
     );
   }
   if (body.folderId !== undefined && body.folderId !== video.folderId) {
-    await recordAudit(principal, request, videoChange(video, "video.moved", { from: video.folderId, to: body.folderId }));
+    await recordAudit(
+      principal,
+      request,
+      videoChange(video, "video.moved", { from: video.folderId, to: body.folderId }),
+    );
   }
 }
 

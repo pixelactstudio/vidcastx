@@ -46,7 +46,9 @@ export function ChildOrganizationDialog({ open, onOpenChange, onSave, renaming }
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{renaming === undefined ? "Create a child organization" : "Rename the organization"}</DialogTitle>
+          <DialogTitle>
+            {renaming === undefined ? "Create a child organization" : "Rename the organization"}
+          </DialogTitle>
           <DialogDescription>
             {renaming === undefined
               ? "It has its own library, members, keys and settings. You become its owner; this organization's owners and admins manage it too."

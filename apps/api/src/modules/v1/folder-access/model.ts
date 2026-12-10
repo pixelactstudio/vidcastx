@@ -8,7 +8,9 @@ export const FolderAccessEntry = t.Object({
   name: t.String(),
   email: t.String(),
   role: t.String({ description: "`member` or `viewer`" }),
-  restricted: t.Boolean({ description: "Limited to `folders` (and the folders inside them); false sees the whole library" }),
+  restricted: t.Boolean({
+    description: "Limited to `folders` (and the folders inside them); false sees the whole library",
+  }),
   folders: t.Array(FolderRef),
 });
 

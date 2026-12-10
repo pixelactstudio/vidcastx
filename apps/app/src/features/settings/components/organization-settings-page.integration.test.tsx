@@ -31,7 +31,12 @@ const settings = {
   brandAccentColor: null,
   brandLogoUrl: null,
   updatedAt: "2026-12-10T00:00:00.000Z",
-  instanceDefaults: { captionLanguages: [], trashRetentionDays: 30, playbackTokenTtlSeconds: 3600, liveDvrMaxSeconds: 0 },
+  instanceDefaults: {
+    captionLanguages: [],
+    trashRetentionDays: 30,
+    playbackTokenTtlSeconds: 3600,
+    liveDvrMaxSeconds: 0,
+  },
 };
 
 const pendingDomain = {

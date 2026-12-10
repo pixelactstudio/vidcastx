@@ -1,11 +1,11 @@
 import type { BetterAuthPlugin } from "better-auth";
 import { createAuthMiddleware, getSessionFromCtx, isAPIError } from "better-auth/api";
 
-import type { AuditActor, AuditEventInput } from "./audit";
 import { eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { user as userTable } from "@vidcastx/database/schema/auth-schema";
 
+import type { AuditActor, AuditEventInput } from "./audit";
 import { personLabel, recordAuditEvent } from "./audit";
 
 type Fields = Record<string, unknown>;
@@ -49,7 +49,10 @@ async function userLabel(userId: string | null): Promise<string | null> {
 }
 
 /** What one Better Auth organization route changed, read from its body and its answer; null when nothing to record. */
-type Describe = (body: Fields | undefined, returned: Fields) => Promise<Omit<AuditEventInput, "actor" | "ipAddress"> | null>;
+type Describe = (
+  body: Fields | undefined,
+  returned: Fields,
+) => Promise<Omit<AuditEventInput, "actor" | "ipAddress"> | null>;
 
 const memberEvent =
   (action: string): Describe =>
@@ -87,7 +90,13 @@ const DESCRIBERS: Record<string, Describe> = {
     const orgId = text(returned, "id");
     return Promise.resolve(
       orgId
-        ? { orgId, action: "organization.created", targetType: "organization", targetId: orgId, targetLabel: text(returned, "name") }
+        ? {
+            orgId,
+            action: "organization.created",
+            targetType: "organization",
+            targetId: orgId,
+            targetLabel: text(returned, "name"),
+          }
         : null,
     );
   },

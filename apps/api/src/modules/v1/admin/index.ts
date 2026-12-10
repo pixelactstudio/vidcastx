@@ -1,9 +1,11 @@
 import type { AuditCaller } from "@server/audit/record";
 import type { SignedIn } from "@server/auth/session";
-
 import { recordAudit } from "@server/audit/record";
 import { sessionAccess } from "@server/auth/session";
-import { OrganizationDomainListResponse, OrganizationDomainResponse } from "@server/modules/v1/organization-domains/model";
+import {
+  OrganizationDomainListResponse,
+  OrganizationDomainResponse,
+} from "@server/modules/v1/organization-domains/model";
 import { OrganizationDomainService, presentDomain } from "@server/modules/v1/organization-domains/service";
 import { operation } from "@server/openapi/operation";
 import { Elysia } from "elysia";
@@ -25,7 +27,12 @@ function adminCaller(signedIn: SignedIn): AuditCaller {
 }
 
 /** Note an administrator's action on a person in the log of every organization they belong to. */
-async function auditUser(signedIn: SignedIn, request: Request, target: { id: string; name: string; email: string }, action: string) {
+async function auditUser(
+  signedIn: SignedIn,
+  request: Request,
+  target: { id: string; name: string; email: string },
+  action: string,
+) {
   const orgIds = await organizationsOfUser(target.id);
   await Promise.all(
     orgIds.map(async (orgId) =>
@@ -81,7 +88,10 @@ export const adminController = new Elysia({ prefix: "/admin", name: "admin-contr
       return AdminService.listUsers(query);
     },
     {
-      detail: operation("Admin", "List users", { auth: "session", description: "Newest first; `search` matches a name or email." }),
+      detail: operation("Admin", "List users", {
+        auth: "session",
+        description: "Newest first; `search` matches a name or email.",
+      }),
       query: AdminListQuery,
       response: { 200: AdminUserListResponse, 401: ErrorResponse, 403: ErrorResponse },
     },
@@ -105,7 +115,13 @@ export const adminController = new Elysia({ prefix: "/admin", name: "admin-contr
       }),
       params: IdParam,
       body: ReasonBody,
-      response: { 200: AdminActionResponse, 400: ErrorResponse, 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse },
+      response: {
+        200: AdminActionResponse,
+        400: ErrorResponse,
+        401: ErrorResponse,
+        403: ErrorResponse,
+        404: ErrorResponse,
+      },
     },
   )
 
@@ -259,7 +275,8 @@ export const adminController = new Elysia({ prefix: "/admin", name: "admin-contr
     {
       detail: operation("Admin", "Verify an organization's email domain", {
         auth: "session",
-        description: "Marks the domain verified without a DNS check, for domains the administrator knows the organization owns.",
+        description:
+          "Marks the domain verified without a DNS check, for domains the administrator knows the organization owns.",
       }),
       params: DomainParams,
       response: {

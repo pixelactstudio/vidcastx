@@ -100,7 +100,11 @@ export function FolderAccessDialog({ entry, folders, onOpenChange, onSave }: Fol
                     ) : (
                       <ul className="flex max-h-72 flex-col gap-2 overflow-y-auto border p-3" aria-label="Folders">
                         {lines.map((line) => (
-                          <li key={line.id} className="flex items-center gap-2" style={{ paddingLeft: line.depth * 16 }}>
+                          <li
+                            key={line.id}
+                            className="flex items-center gap-2"
+                            style={{ paddingLeft: line.depth * 16 }}
+                          >
                             <Checkbox
                               aria-label={line.name}
                               checked={field.state.value.includes(line.id)}

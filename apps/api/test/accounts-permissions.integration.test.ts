@@ -82,7 +82,10 @@ describe("folder access (MKT-16)", () => {
     expect(root.data?.videos).toEqual([]);
 
     // Creating at the root, or a direct upload (not filed by folder), is refused.
-    const atRootCreate = await api.v1.videos.post({ filename: "clip.mp4", title: "Root" }, { headers: limited.headers });
+    const atRootCreate = await api.v1.videos.post(
+      { filename: "clip.mp4", title: "Root" },
+      { headers: limited.headers },
+    );
     expect(atRootCreate.status).toBe(400);
     expect(message(atRootCreate.error)).toMatch(/folders you have access to/);
     const inFolder = await api.v1.videos.post(
@@ -132,7 +135,9 @@ describe("the audit log (MKT-15)", () => {
     await api.v1["api-keys"].post({ name: "Deploy" }, { headers: owner.headers });
     await api.v1.videos({ id: video.id }).patch({ visibility: "public" }, { headers: owner.headers });
     await api.v1.videos({ id: video.id }).delete(undefined, { headers: owner.headers });
-    expect((await api.v1.webhooks.post({ url: "https://93.184.216.34/hook" }, { headers: owner.headers })).status).toBe(200);
+    expect((await api.v1.webhooks.post({ url: "https://93.184.216.34/hook" }, { headers: owner.headers })).status).toBe(
+      200,
+    );
 
     const all = await api.v1["audit-events"].get({ query: {}, headers: owner.headers });
     expect(all.status).toBe(200);
@@ -241,7 +246,9 @@ describe("sub-organizations (MKT-21)", () => {
     const childId = created.data?.id ?? "";
     const video = await insertVideo(childId, { status: "ready" });
 
-    const inChild = await api.v1.videos({ id: video.id }).get({ headers: { ...key, "vidcastx-organization": childId } });
+    const inChild = await api.v1
+      .videos({ id: video.id })
+      .get({ headers: { ...key, "vidcastx-organization": childId } });
     expect(inChild.status).toBe(200);
     expect((await api.v1.videos({ id: video.id }).get({ headers: key })).status).toBe(404);
 
@@ -252,7 +259,10 @@ describe("sub-organizations (MKT-21)", () => {
   it("refuses to open an organization the person has no way into", async () => {
     const owner = await createSession();
     const stranger = await createOrganization("Stranger");
-    const refused = await api.v1.me["active-organization"].put({ organizationId: stranger }, { headers: owner.headers });
+    const refused = await api.v1.me["active-organization"].put(
+      { organizationId: stranger },
+      { headers: owner.headers },
+    );
     expect(refused.status).toBe(403);
   });
 });
@@ -274,7 +284,12 @@ describe("email domains and auto-join (CFGP-12)", () => {
 
     const [person] = await db
       .insert(user)
-      .values({ id: "usr_autojoin", name: "New Person", email: "new.person@vidcastx-test.invalid", emailVerified: true })
+      .values({
+        id: "usr_autojoin",
+        name: "New Person",
+        email: "new.person@vidcastx-test.invalid",
+        emailVerified: true,
+      })
       .returning({ id: user.id, email: user.email, emailVerified: user.emailVerified });
     if (!person) throw new Error("user was not created");
     expect(await joinOrganizationsByDomain(person)).toEqual([]);

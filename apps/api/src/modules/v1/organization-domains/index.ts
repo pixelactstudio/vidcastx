@@ -1,5 +1,4 @@
 import type { AuditCaller } from "@server/audit/record";
-
 import { recordAudit } from "@server/audit/record";
 import { accessControl } from "@server/auth";
 import { operation } from "@server/openapi/operation";

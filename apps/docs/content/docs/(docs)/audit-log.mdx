@@ -7,30 +7,30 @@ Every organization keeps an audit log: one event for each change to its people, 
 
 ## What an event holds
 
-| Field                           | What it is                                                                                         |
-| ------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `createdAt`                     | When it happened.                                                                                  |
-| `actorType`                     | `user` (a signed-in person), `api_key`, `instance_admin` or `system`.                              |
-| `actorLabel`                    | The person's name and email, or the key's name and prefix, as they were at the time.               |
-| `actorUserId`, `actorApiKeyId`  | The person or the key, when there is one.                                                          |
-| `action`                        | What happened, such as `member.role_changed`.                                                      |
-| `targetType`, `targetId`        | What it happened to: `member`, `invitation`, `api_key`, `webhook`, `video`, `live_stream`, `organization`, `domain`, `user`. |
-| `targetLabel`                   | The target's name or email at the time.                                                            |
-| `details`                       | What changed, such as `{"from":"member","to":"admin"}`. Never a secret.                            |
-| `ipAddress`                     | The address the request came from, when known.                                                     |
+| Field                          | What it is                                                                                                                   |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `createdAt`                    | When it happened.                                                                                                            |
+| `actorType`                    | `user` (a signed-in person), `api_key`, `instance_admin` or `system`.                                                        |
+| `actorLabel`                   | The person's name and email, or the key's name and prefix, as they were at the time.                                         |
+| `actorUserId`, `actorApiKeyId` | The person or the key, when there is one.                                                                                    |
+| `action`                       | What happened, such as `member.role_changed`.                                                                                |
+| `targetType`, `targetId`       | What it happened to: `member`, `invitation`, `api_key`, `webhook`, `video`, `live_stream`, `organization`, `domain`, `user`. |
+| `targetLabel`                  | The target's name or email at the time.                                                                                      |
+| `details`                      | What changed, such as `{"from":"member","to":"admin"}`. Never a secret.                                                      |
+| `ipAddress`                    | The address the request came from, when known.                                                                               |
 
 ## What is recorded
 
-| Area          | Actions                                                                                                         |
-| ------------- | --------------------------------------------------------------------------------------------------------------- |
-| Members       | Invited, invitation cancelled, joined, joined through an email domain, role changed, folder access changed, removed, left |
-| API keys      | Created, renamed, revoked                                                                                       |
-| Settings      | Organization renamed, settings changed (which ones), email domain added, verified, changed and removed          |
-| Videos        | Visibility changed, moved to the trash, restored, deleted for good                                              |
-| Webhooks      | Created, changed, secret rotated, deleted                                                                       |
-| Live streams  | Created, changed, stream key reset, disabled, enabled, deleted                                                  |
-| Organization  | Created, deleted, child organization created, changed and deleted, suspended and restored by the administrator  |
-| Accounts      | A member's account suspended, restored or deleted by the instance administrator                                 |
+| Area         | Actions                                                                                                                   |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| Members      | Invited, invitation cancelled, joined, joined through an email domain, role changed, folder access changed, removed, left |
+| API keys     | Created, renamed, revoked                                                                                                 |
+| Settings     | Organization renamed, settings changed (which ones), email domain added, verified, changed and removed                    |
+| Videos       | Visibility changed, moved to the trash, restored, deleted for good                                                        |
+| Webhooks     | Created, changed, secret rotated, deleted                                                                                 |
+| Live streams | Created, changed, stream key reset, disabled, enabled, deleted                                                            |
+| Organization | Created, deleted, child organization created, changed and deleted, suspended and restored by the administrator            |
+| Accounts     | A member's account suspended, restored or deleted by the instance administrator                                           |
 
 The web app's **Audit log** page shows the real action names next to a readable label, so you can filter by one.
 

@@ -9,6 +9,7 @@ import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Switch } from "@vidcastx/ui/components/switch";
 
 import type { AutoJoinRole, OrganizationDomain } from "#app/features/settings/api/organization-domains";
+import type { OrganizationDomainValues } from "#app/features/settings/validator/settings-schema";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { CopyField } from "#app/components/copy-field";
 import { ErrorState } from "#app/components/error-state";
@@ -23,7 +24,6 @@ import {
   useVerifyOrganizationDomain,
 } from "#app/features/settings/api/organization-domains";
 import { SectionHint, SettingsSection } from "#app/features/settings/components/settings-section";
-import type { OrganizationDomainValues } from "#app/features/settings/validator/settings-schema";
 import { OrganizationDomainSchema } from "#app/features/settings/validator/settings-schema";
 
 const JOIN_ROLE_LABELS: Record<AutoJoinRole, string> = { member: "Member", viewer: "Viewer" };
@@ -66,7 +66,9 @@ export function RequireTwoFactorSection({ twoFactorEnabled }: { twoFactorEnabled
           />
           <FieldContent>
             <FieldLabel htmlFor="require-two-factor">Require two-factor sign-in for every member</FieldLabel>
-            <FieldDescription>Applies to sign-in with a password. Provider sign-in follows the provider.</FieldDescription>
+            <FieldDescription>
+              Applies to sign-in with a password. Provider sign-in follows the provider.
+            </FieldDescription>
           </FieldContent>
         </Field>
       ) : null}

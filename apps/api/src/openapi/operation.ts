@@ -27,7 +27,8 @@ export const API_TAGS = [
   },
   {
     name: "Audit",
-    description: "The organization's audit log: who changed members, keys, settings, videos, webhooks and live streams.",
+    description:
+      "The organization's audit log: who changed members, keys, settings, videos, webhooks and live streams.",
   },
   {
     name: "Admin",

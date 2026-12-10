@@ -125,9 +125,9 @@ On a server for one team, set `invite-only` once your own account exists. The si
 
 ### Sign-in policy
 
-| Variable                   | Default | What it does                                                                                                                                                          |
-| -------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PASSWORD_SIGN_IN_ENABLED` | `true`  | `false` turns email and password sign-in and sign-up off. Only the [sign-in providers](/docs/self-hosting/sign-in-providers) remain, so the API refuses to start without one. |
+| Variable                   | Default | What it does                                                                                                                                                                                 |
+| -------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PASSWORD_SIGN_IN_ENABLED` | `true`  | `false` turns email and password sign-in and sign-up off. Only the [sign-in providers](/docs/self-hosting/sign-in-providers) remain, so the API refuses to start without one.                |
 | `SIGN_UP_ALLOWED_DOMAINS`  | empty   | Comma-separated email domains new accounts may use, such as `example.com,*.example.org`. `*.` matches the domain and its subdomains. Empty: any domain. An invited address is always let in. |
 
 The sign-in pages follow both: without passwords they show only the provider buttons, and the sign-up page names the allowed domains. The API refuses other sign-ups with `403`, for providers too.

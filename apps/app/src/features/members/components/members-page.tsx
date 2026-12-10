@@ -9,6 +9,7 @@ import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
 
+import type { FolderAccessEntry } from "#app/features/members/api/folder-access";
 import type { OrgRole } from "#app/lib/permissions";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { CopyButton } from "#app/components/copy-button";
@@ -16,6 +17,7 @@ import { ErrorState } from "#app/components/error-state";
 import { LocalDate } from "#app/components/local-date";
 import { PageHeader } from "#app/components/page-header";
 import { env } from "#app/env";
+import { folderAccessQueryOptions, useSetFolderAccess } from "#app/features/members/api/folder-access";
 import {
   useCancelInvitation,
   useChangeMemberRole,
@@ -23,8 +25,6 @@ import {
   useRemoveMember,
   useResendInvitation,
 } from "#app/features/members/api/member-mutations";
-import type { FolderAccessEntry } from "#app/features/members/api/folder-access";
-import { folderAccessQueryOptions, useSetFolderAccess } from "#app/features/members/api/folder-access";
 import { invitationsQueryOptions, membersQueryOptions } from "#app/features/members/api/member-queries";
 import { FolderAccessDialog } from "#app/features/members/components/folder-access-dialog";
 import { InviteMemberDialog } from "#app/features/members/components/invite-member-dialog";

@@ -118,7 +118,10 @@ describe("sessionStanding", () => {
       .where(and(eq(member.userId, session.userId), eq(member.organizationId, session.orgId)));
 
     // Restricted with no folder left: nothing, never everything.
-    expect(await sessionStanding(session.userId, session.orgId)).toMatchObject({ ok: true, principal: { folderIds: [] } });
+    expect(await sessionStanding(session.userId, session.orgId)).toMatchObject({
+      ok: true,
+      principal: { folderIds: [] },
+    });
 
     await db.insert(memberFolderAccess).values({ orgId: session.orgId, userId: session.userId, folderId: granted });
     const standing = await sessionStanding(session.userId, session.orgId);
@@ -134,6 +137,9 @@ describe("sessionStanding", () => {
       .set({ folderRestricted: true })
       .where(and(eq(member.userId, session.userId), eq(member.organizationId, session.orgId)));
 
-    expect(await sessionStanding(session.userId, session.orgId)).toMatchObject({ ok: true, principal: { folderIds: null } });
+    expect(await sessionStanding(session.userId, session.orgId)).toMatchObject({
+      ok: true,
+      principal: { folderIds: null },
+    });
   });
 });

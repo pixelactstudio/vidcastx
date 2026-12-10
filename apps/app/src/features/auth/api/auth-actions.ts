@@ -54,9 +54,11 @@ export async function signInWithEmail(
  * The second step of a sign-in (DATA-09): a code from the authenticator app, or a backup code. With
  * `trustDevice`, this browser skips the step for 30 days.
  */
-export function verifySecondFactor(
-  input: { code: string; method: "totp" | "backup"; trustDevice: boolean },
-): Promise<AuthResult> {
+export function verifySecondFactor(input: {
+  code: string;
+  method: "totp" | "backup";
+  trustDevice: boolean;
+}): Promise<AuthResult> {
   const path = input.method === "totp" ? "/two-factor/verify-totp" : "/two-factor/verify-backup-code";
   return run(
     () => auth.$fetch(path, { method: "POST", body: { code: input.code, trustDevice: input.trustDevice } }),

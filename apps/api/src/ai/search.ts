@@ -91,7 +91,9 @@ function videoFilters(orgId: string, options: SearchOptions): SQL[] {
     eq(videos.orgId, orgId),
     isNull(videos.deletedAt),
     ...(options.folderId ? [eq(videos.folderId, options.folderId)] : []),
-    ...(options.folderIds ? [options.folderIds.length > 0 ? inArray(videos.folderId, [...options.folderIds]) : sql`false`] : []),
+    ...(options.folderIds
+      ? [options.folderIds.length > 0 ? inArray(videos.folderId, [...options.folderIds]) : sql`false`]
+      : []),
     ...(options.createdAfter ? [gt(videos.createdAt, options.createdAfter)] : []),
     ...(options.createdBefore ? [lt(videos.createdAt, options.createdBefore)] : []),
   ];

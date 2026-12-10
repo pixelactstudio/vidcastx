@@ -56,7 +56,10 @@ export const OrganizationDomainSchema = z.object({
     .string()
     .trim()
     .toLowerCase()
-    .regex(/^(?=.{3,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/, "Enter a domain such as example.com"),
+    .regex(
+      /^(?=.{3,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/,
+      "Enter a domain such as example.com",
+    ),
   autoJoinRole: z.enum(["member", "viewer"]),
 });
 export type OrganizationDomainValues = z.infer<typeof OrganizationDomainSchema>;

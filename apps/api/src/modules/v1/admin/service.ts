@@ -1,6 +1,7 @@
-import { isInstanceAdmin } from "@server/auth/session";
 import { auth } from "@server/auth/server";
+import { isInstanceAdmin } from "@server/auth/session";
 import { refreshOrganizationPlayback } from "@server/modules/v1/playback/organization-offline";
+
 import { organizationsOnlyOwnedBy } from "@vidcastx/auth";
 import { alias, and, count, desc, eq, ilike, inArray, isNull, or, sql, sum } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -29,10 +30,7 @@ async function revokeSessions(userId: string): Promise<void> {
 
 /** The organizations a person belongs to, to note an administrator's action in each one's log. */
 export async function organizationsOfUser(userId: string): Promise<string[]> {
-  const rows = await db
-    .select({ orgId: member.organizationId })
-    .from(member)
-    .where(eq(member.userId, userId));
+  const rows = await db.select({ orgId: member.organizationId }).from(member).where(eq(member.userId, userId));
   return rows.map((row) => row.orgId);
 }
 
@@ -68,7 +66,9 @@ async function orgTotals(orgIds: string[]) {
 export const AdminService = {
   /** Every account on the server, newest first, with how many organizations each belongs to (DATA-20). */
   async listUsers(page: AdminPage) {
-    const where = page.search ? or(ilike(user.name, pattern(page.search)), ilike(user.email, pattern(page.search))) : undefined;
+    const where = page.search
+      ? or(ilike(user.name, pattern(page.search)), ilike(user.email, pattern(page.search)))
+      : undefined;
     const memberships = db
       .select({ userId: member.userId, total: count().as("total") })
       .from(member)
@@ -218,7 +218,9 @@ export const AdminService = {
   async setSuspended(orgId: string, suspended: boolean, reason: string | null): Promise<AdminResult> {
     const [row] = await db
       .update(organization)
-      .set(suspended ? { suspendedAt: new Date(), suspendedReason: reason } : { suspendedAt: null, suspendedReason: null })
+      .set(
+        suspended ? { suspendedAt: new Date(), suspendedReason: reason } : { suspendedAt: null, suspendedReason: null },
+      )
       .where(eq(organization.id, orgId))
       .returning({ id: organization.id });
     if (!row) return { ok: false, code: 404, error: "Organization not found" };

@@ -50,7 +50,13 @@ describe("retention (AI-03, DATA-17)", () => {
 
   it("prunes audit events older than the window (MKT-15)", async () => {
     const orgId = await createOrganization();
-    const event = { orgId, actorType: "system" as const, actorLabel: "Vidcastx", action: "member.joined", targetType: "member" };
+    const event = {
+      orgId,
+      actorType: "system" as const,
+      actorLabel: "Vidcastx",
+      action: "member.joined",
+      targetType: "member",
+    };
     await db.insert(auditEvents).values([
       { ...event, createdAt: daysAgo(400) },
       { ...event, createdAt: daysAgo(10) },

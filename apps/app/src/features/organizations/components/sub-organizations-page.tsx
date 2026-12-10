@@ -193,11 +193,7 @@ export function SubOrganizationsPage() {
         />
       ) : null}
 
-      <ChildOrganizationDialog
-        open={creating}
-        onOpenChange={setCreating}
-        onSave={(name) => create.mutateAsync(name)}
-      />
+      <ChildOrganizationDialog open={creating} onOpenChange={setCreating} onSave={(name) => create.mutateAsync(name)} />
       <ChildOrganizationDialog
         open={renaming !== null}
         onOpenChange={(isOpen) => {

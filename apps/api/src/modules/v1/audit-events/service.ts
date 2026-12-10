@@ -1,7 +1,7 @@
 import type { ListCursor } from "@server/modules/v1/videos/list-cursor";
 import type { SQL } from "@vidcastx/database";
-
 import { encodeListCursor } from "@server/modules/v1/videos/list-cursor";
+
 import { and, desc, eq, gte, lt, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { auditEvents } from "@vidcastx/database/schema/audit-schema";
@@ -67,7 +67,17 @@ function csvField(value: string | null): string {
   return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 
-const CSV_HEADER = ["time", "actor_type", "actor", "action", "target_type", "target_id", "target", "details", "ip_address"];
+const CSV_HEADER = [
+  "time",
+  "actor_type",
+  "actor",
+  "action",
+  "target_type",
+  "target_id",
+  "target",
+  "details",
+  "ip_address",
+];
 
 function csvRow(event: AuditEventRow): string {
   return [

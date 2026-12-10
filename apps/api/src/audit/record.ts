@@ -1,11 +1,11 @@
 import type { AuditActor, AuditDetail } from "@vidcastx/auth/audit";
 import { AUTH_CLIENT_IP_HEADER } from "@server/auth/client-ip";
 
+import { personLabel, recordAuditEvent } from "@vidcastx/auth/audit";
 import { eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { apiKeys } from "@vidcastx/database/schema/api-key-schema";
 import { user } from "@vidcastx/database/schema/auth-schema";
-import { personLabel, recordAuditEvent } from "@vidcastx/auth/audit";
 
 /** The caller as the audit log needs it: a principal, or an instance administrator. */
 export interface AuditCaller {

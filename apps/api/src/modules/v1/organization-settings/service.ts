@@ -133,11 +133,7 @@ export async function resolveOrgDefaults(orgId: string, executor: Executor = db)
 /** Whether the signed-in caller has two-factor authentication on; API keys (no user) pass. */
 async function callerHasTwoFactor(userId: string | null): Promise<boolean> {
   if (userId === null) return true;
-  const [row] = await db
-    .select({ enabled: user.twoFactorEnabled })
-    .from(user)
-    .where(eq(user.id, userId))
-    .limit(1);
+  const [row] = await db.select({ enabled: user.twoFactorEnabled }).from(user).where(eq(user.id, userId)).limit(1);
   return row?.enabled === true;
 }
 

@@ -95,34 +95,38 @@ export function SignUpForm({
           {passwordEnabled ? <OrDivider /> : null}
         </>
       )}
-      {passwordEnabled ? <form
-        className="flex flex-col gap-4"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          void form.handleSubmit();
-        }}
-      >
-        <form.AppField name="name">{(field) => <field.TextField label="Name" autoComplete="name" />}</form.AppField>
-        <form.AppField name="email">
-          {(field) => <field.TextField label="Email" type="email" autoComplete="email" placeholder="you@example.com" />}
-        </form.AppField>
-        <form.AppField name="password">
-          {(field) => (
-            <field.TextField
-              label="Password"
-              type="password"
-              autoComplete="new-password"
-              description="8 to 128 characters."
-            />
-          )}
-        </form.AppField>
-        {captcha && <CaptchaWidget key={answer.attempt} captcha={captcha} onToken={answer.setToken} />}
-        <FormError message={submitError} />
-        <form.AppForm>
-          <form.SubmitButton pendingLabel="Creating account...">Create account</form.SubmitButton>
-        </form.AppForm>
-      </form> : null}
+      {passwordEnabled ? (
+        <form
+          className="flex flex-col gap-4"
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            void form.handleSubmit();
+          }}
+        >
+          <form.AppField name="name">{(field) => <field.TextField label="Name" autoComplete="name" />}</form.AppField>
+          <form.AppField name="email">
+            {(field) => (
+              <field.TextField label="Email" type="email" autoComplete="email" placeholder="you@example.com" />
+            )}
+          </form.AppField>
+          <form.AppField name="password">
+            {(field) => (
+              <field.TextField
+                label="Password"
+                type="password"
+                autoComplete="new-password"
+                description="8 to 128 characters."
+              />
+            )}
+          </form.AppField>
+          {captcha && <CaptchaWidget key={answer.attempt} captcha={captcha} onToken={answer.setToken} />}
+          <FormError message={submitError} />
+          <form.AppForm>
+            <form.SubmitButton pendingLabel="Creating account...">Create account</form.SubmitButton>
+          </form.AppForm>
+        </form>
+      ) : null}
     </AuthLayout>
   );
 }

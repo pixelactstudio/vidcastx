@@ -1,9 +1,9 @@
 import type { OrgRole } from "@server/auth/principal";
 import type { SignedIn } from "@server/auth/session";
-
 import { canManage, parseOrgRole, sessionStanding } from "@server/auth/principal";
-import { isInstanceAdmin } from "@server/auth/session";
 import { auth } from "@server/auth/server";
+import { isInstanceAdmin } from "@server/auth/session";
+
 import { alias, and, eq, inArray, isNull } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { member, organization } from "@vidcastx/database/schema/auth-schema";
@@ -73,7 +73,9 @@ async function organizationsOf(userId: string): Promise<OrganizationEntry[]> {
     if (role) entries.set(row.id, entry(row, role, false));
   }
 
-  const managed = [...entries.values()].filter((org) => canManage(org.role) && org.parent === null).map((org) => org.id);
+  const managed = [...entries.values()]
+    .filter((org) => canManage(org.role) && org.parent === null)
+    .map((org) => org.id);
   if (managed.length === 0) return [...entries.values()];
 
   const children = await db

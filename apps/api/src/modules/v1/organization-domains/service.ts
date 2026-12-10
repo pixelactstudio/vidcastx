@@ -87,7 +87,12 @@ export const OrganizationDomainService = {
   },
 
   /** Claim a domain. It does nothing until it is verified. */
-  async add(orgId: string, raw: string, autoJoinRole: AutoJoinRole, createdBy: string | null): Promise<DomainResult<400 | 409>> {
+  async add(
+    orgId: string,
+    raw: string,
+    autoJoinRole: AutoJoinRole,
+    createdBy: string | null,
+  ): Promise<DomainResult<400 | 409>> {
     const domain = normalizeDomain(raw);
     if (!domain) return { ok: false, code: 400, error: "Enter a domain such as example.com" };
     if (await takenElsewhere(orgId, domain)) return { ok: false, code: 409, error: DOMAIN_TAKEN };
@@ -96,7 +101,9 @@ export const OrganizationDomainService = {
       .values({ orgId, domain, autoJoinRole, createdBy, verificationToken: randomBytes(16).toString("hex") })
       .onConflictDoNothing()
       .returning();
-    return row ? { ok: true, domain: row } : { ok: false, code: 409, error: "This organization already added that domain" };
+    return row
+      ? { ok: true, domain: row }
+      : { ok: false, code: 409, error: "This organization already added that domain" };
   },
 
   /**

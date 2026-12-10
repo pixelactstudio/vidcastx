@@ -5,13 +5,7 @@ import { ArrowLeft } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@vidcastx/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@vidcastx/ui/components/dialog";
 import { Input } from "@vidcastx/ui/components/input";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
@@ -46,15 +40,7 @@ interface PendingAction {
   run: () => Promise<unknown>;
 }
 
-function Pager({
-  offset,
-  total,
-  onChange,
-}: {
-  offset: number;
-  total: number;
-  onChange: (offset: number) => void;
-}) {
+function Pager({ offset, total, onChange }: { offset: number; total: number; onChange: (offset: number) => void }) {
   if (total <= ADMIN_PAGE_SIZE) return null;
   const last = Math.min(offset + ADMIN_PAGE_SIZE, total);
   return (
@@ -88,7 +74,17 @@ function Pager({
   );
 }
 
-function SearchBox({ id, label, value, onChange }: { id: string; label: string; value: string; onChange: (value: string) => void }) {
+function SearchBox({
+  id,
+  label,
+  value,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
   return (
     <Input
       id={id}
@@ -114,7 +110,10 @@ function UsersTab({ onConfirm }: { onConfirm: (action: PendingAction) => void })
   const [search, setSearch] = useState("");
   const [offset, setOffset] = useState(0);
   const searched = useDebouncedValue(search, 300);
-  const users = useQuery({ ...adminUsersQueryOptions({ search: searched, offset }), placeholderData: keepPreviousData });
+  const users = useQuery({
+    ...adminUsersQueryOptions({ search: searched, offset }),
+    placeholderData: keepPreviousData,
+  });
   const suspend = useSuspendUser();
   const unsuspend = useUnsuspendUser();
   const remove = useDeleteUser();
@@ -191,7 +190,8 @@ function UsersTab({ onConfirm }: { onConfirm: (action: PendingAction) => void })
                             onClick={() => {
                               onConfirm({
                                 title: `Suspend ${user.email}?`,
-                                description: "They are signed out everywhere and cannot sign in until you restore them.",
+                                description:
+                                  "They are signed out everywhere and cannot sign in until you restore them.",
                                 confirmLabel: "Suspend account",
                                 run: () => suspend.mutateAsync(user.id),
                               });
@@ -248,8 +248,8 @@ function OrganizationDomainsDialog({
         <DialogHeader>
           <DialogTitle>Email domains of {organization?.name ?? ""}</DialogTitle>
           <DialogDescription>
-            Verify a domain here when its owner cannot add the DNS record. People who sign up with a verified address
-            at it join the organization.
+            Verify a domain here when its owner cannot add the DNS record. People who sign up with a verified address at
+            it join the organization.
           </DialogDescription>
         </DialogHeader>
         {domains.isPending ? <Skeleton className="h-16 w-full" /> : null}

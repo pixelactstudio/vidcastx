@@ -13,7 +13,12 @@ export interface SignInPolicy {
 /** The domain of an address, lower case; empty when the address has none. */
 export function emailDomain(email: string): string {
   const at = email.lastIndexOf("@");
-  return at === -1 ? "" : email.slice(at + 1).trim().toLowerCase();
+  return at === -1
+    ? ""
+    : email
+        .slice(at + 1)
+        .trim()
+        .toLowerCase();
 }
 
 /**

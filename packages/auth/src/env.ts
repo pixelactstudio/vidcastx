@@ -33,7 +33,12 @@ export function authEnv() {
       SIGN_UP_ALLOWED_DOMAINS: z
         .string()
         .optional()
-        .transform((value) => (value ?? "").split(",").map((domain) => domain.trim()).filter(Boolean))
+        .transform((value) =>
+          (value ?? "")
+            .split(",")
+            .map((domain) => domain.trim())
+            .filter(Boolean),
+        )
         .pipe(z.array(z.string().regex(/^@?(\*\.)?[a-z0-9.-]+\.[a-z]{2,}$/i, "a domain such as example.com"))),
       // Comma-separated addresses of the instance administrators: they list,
       // suspend and remove users and organizations from /admin once they sign
@@ -41,7 +46,12 @@ export function authEnv() {
       INSTANCE_ADMIN_EMAILS: z
         .string()
         .optional()
-        .transform((value) => (value ?? "").split(",").map((email) => email.trim().toLowerCase()).filter(Boolean))
+        .transform((value) =>
+          (value ?? "")
+            .split(",")
+            .map((email) => email.trim().toLowerCase())
+            .filter(Boolean),
+        )
         .pipe(z.array(z.email())),
       // OAuth providers are optional: a provider is enabled only when both its
       // id and secret are set. Without any, email + password is the only sign-in.

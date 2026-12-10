@@ -29,7 +29,9 @@ export function useSetFolderAccess() {
     mutationFn: async ({ userId, ...body }: { userId: string; restricted: boolean; folderIds: string[] }) =>
       unwrap(await api.api.v1["folder-access"]({ userId }).put(body)),
     onSuccess: async (access) => {
-      toast.success(access.restricted ? `${access.name} now sees the chosen folders` : `${access.name} sees everything`);
+      toast.success(
+        access.restricted ? `${access.name} now sees the chosen folders` : `${access.name} sees everything`,
+      );
       await queryClient.invalidateQueries({ queryKey: folderAccessQueryOptions(orgId).queryKey });
     },
     onError: (error) => {

@@ -35,8 +35,8 @@ import { auditPlugin, rememberPreviousRole } from "./audit-hooks";
 import { joinOrganizationsByDomain } from "./auto-join";
 import { createAuthEmails, EMAIL_LINK_TTL_SECONDS } from "./email";
 import { assertOrganizationLive, cancelExpiredInvitations } from "./organization-guards";
-import { previousEmail, sendNotice, signedOutOtherSessions } from "./security-notices";
 import { organizationAccess } from "./roles";
+import { previousEmail, sendNotice, signedOutOtherSessions } from "./security-notices";
 import { emailDomainAllowed } from "./sign-in-policy";
 import { hasLiveInvitation, mayCreateOrganization, maySignUp } from "./sign-up-policy";
 import { isPastGracePeriod, purgeDate, SOFT_DELETE_GRACE_DAYS } from "./soft-delete";
@@ -435,10 +435,14 @@ export function initAuth(options: InitAuthOptions) {
               });
             }
             // An invitation lets an address outside the allowed domains in: someone chose to invite it.
-            if (!emailDomainAllowed(signInPolicy, newUser.email) && !(await hasLiveInvitation(newUser.email, new Date()))) {
+            if (
+              !emailDomainAllowed(signInPolicy, newUser.email) &&
+              !(await hasLiveInvitation(newUser.email, new Date()))
+            ) {
               throw new APIError("FORBIDDEN", {
                 code: "SIGN_UP_DOMAIN_NOT_ALLOWED",
-                message: "Sign-up on this server is limited to some email domains. Use your work address or ask for an invitation.",
+                message:
+                  "Sign-up on this server is limited to some email domains. Use your work address or ask for an invitation.",
               });
             }
             return { data: newUser };

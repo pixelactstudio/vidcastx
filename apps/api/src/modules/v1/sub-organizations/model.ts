@@ -6,7 +6,9 @@ export const ChildOrganizationResponse = t.Object({
   slug: t.String(),
   logo: t.Nullable(t.String()),
   suspended: t.Boolean(),
-  memberCount: t.Number({ description: "People who belong to the child itself; the parent's owners and admins come on top" }),
+  memberCount: t.Number({
+    description: "People who belong to the child itself; the parent's owners and admins come on top",
+  }),
   videoCount: t.Number(),
   createdAt: t.Date(),
 });

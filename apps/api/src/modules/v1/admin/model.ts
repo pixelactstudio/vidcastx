@@ -32,7 +32,9 @@ export const AdminOrganization = t.Object({
   deletedAt: t.Nullable(t.Date({ description: "Scheduled for deletion" })),
   memberCount: t.Number(),
   videoCount: t.Number(),
-  storageBytes: t.Number({ description: "Bytes of every file of its videos: originals, renditions, posters, captions" }),
+  storageBytes: t.Number({
+    description: "Bytes of every file of its videos: originals, renditions, posters, captions",
+  }),
   createdAt: t.Date(),
 });
 

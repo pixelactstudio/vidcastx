@@ -29,7 +29,12 @@ import { WebhookService } from "./service";
 const errors = { 401: ErrorResponse, 403: ErrorResponse };
 
 /** An audit entry about a webhook endpoint (MKT-15). */
-function webhookChange(orgId: string, endpoint: { id: string; url: string }, action: string, details?: Record<string, string | number | boolean | null>) {
+function webhookChange(
+  orgId: string,
+  endpoint: { id: string; url: string },
+  action: string,
+  details?: Record<string, string | number | boolean | null>,
+) {
   return { orgId, action, targetType: "webhook", targetId: endpoint.id, targetLabel: endpoint.url, details };
 }
 
@@ -74,7 +79,9 @@ const webhookItemController = new Elysia({
       await recordAudit(
         principal,
         request,
-        webhookChange(principal.orgId, result.endpoint, "webhook.updated", { changed: Object.keys(body).toSorted().join(",") }),
+        webhookChange(principal.orgId, result.endpoint, "webhook.updated", {
+          changed: Object.keys(body).toSorted().join(","),
+        }),
       );
 
       return result.endpoint;
@@ -109,7 +116,9 @@ const webhookItemController = new Elysia({
       await recordAudit(
         principal,
         request,
-        webhookChange(principal.orgId, endpoint, "webhook.secret_rotated", { overlapSeconds: body?.expiresInSeconds ?? 0 }),
+        webhookChange(principal.orgId, endpoint, "webhook.secret_rotated", {
+          overlapSeconds: body?.expiresInSeconds ?? 0,
+        }),
       );
       return { secret };
     },
