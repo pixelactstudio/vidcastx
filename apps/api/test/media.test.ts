@@ -26,7 +26,12 @@ describe("transcodeOutputFor", () => {
   });
 
   it("takes the organization's defaults, and the video's own settings over them", () => {
-    const media: OrgDefaults["media"] = { mp4Support: "audio-only", maxResolution: 1440, codecs: ["hevc"], encrypt: true };
+    const media: OrgDefaults["media"] = {
+      mp4Support: "audio-only",
+      maxResolution: 1440,
+      codecs: ["hevc"],
+      encrypt: true,
+    };
 
     expect(transcodeOutputFor(UNSET, media)).toEqual({
       maxHeight: 1440,
@@ -61,7 +66,14 @@ describe("clipRange (MKT-28)", () => {
 });
 
 describe("misplacedMediaKey", () => {
-  const track = { index: 1, language: null, name: "Track 2", role: "alternate", channels: 2, isDefault: false } as const;
+  const track = {
+    index: 1,
+    language: null,
+    name: "Track 2",
+    role: "alternate",
+    channels: 2,
+    isDefault: false,
+  } as const;
 
   it("accepts audio playlists in the ladder and downloads under their own name", () => {
     expect(
@@ -143,9 +155,9 @@ describe("addAudioRenditions (TX-30, MKT-09)", () => {
     expect(lines[3]).toBe(
       `#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="Audio 'described'",LANGUAGE="en",DEFAULT=NO,AUTOSELECT=NO,CHARACTERISTICS="public.accessibility.describes-video",URI="https://api.test/ad.m3u8"`,
     );
-    expect(lines.filter((line) => line.startsWith("#EXT-X-STREAM-INF:")).every((line) => line.endsWith(',AUDIO="aud"'))).toBe(
-      true,
-    );
+    expect(
+      lines.filter((line) => line.startsWith("#EXT-X-STREAM-INF:")).every((line) => line.endsWith(',AUDIO="aud"')),
+    ).toBe(true);
   });
 });
 

@@ -12,8 +12,8 @@ import { organizationSettings } from "@vidcastx/database/schema/organization-set
 import { assets, videos } from "@vidcastx/database/schema/video-schema";
 import { insertAsset, insertVideo } from "@vidcastx/testing/fixtures";
 
-import type { FakeObjectStorage } from "./helpers/fake-storage";
 import type { TestSession } from "./helpers/auth";
+import type { FakeObjectStorage } from "./helpers/fake-storage";
 import { api, useTestApp } from "./helpers/app";
 import { createSession } from "./helpers/auth";
 import { addWebhookEndpoint, deliveredEventTypes, useRecordedWebhooks } from "./helpers/webhook-events";
@@ -26,7 +26,10 @@ const PLAYBACK = "http://localhost:4001/api/v1/playback";
 // The token endpoint is rate-limited per client IP, so the file reuses one token.
 let token = "";
 beforeAll(async () => {
-  const { data } = await api.internal.token.post({ clientId: "worker-transcoder", clientSecret: env.TRANSCODER_SECRET });
+  const { data } = await api.internal.token.post({
+    clientId: "worker-transcoder",
+    clientSecret: env.TRANSCODER_SECRET,
+  });
   if (!data?.access_token) throw new Error("failed to obtain test token");
   token = data.access_token;
 });
@@ -68,7 +71,11 @@ segment000.ts
 `;
 
 /** A ready, public video with its ladder in (fake) storage and its source kept. */
-async function readyVideo(fake: FakeObjectStorage, session: TestSession, overrides: Partial<typeof videos.$inferInsert> = {}) {
+async function readyVideo(
+  fake: FakeObjectStorage,
+  session: TestSession,
+  overrides: Partial<typeof videos.$inferInsert> = {},
+) {
   const video = await insertVideo(session.orgId, {
     status: "ready",
     visibility: "public",
@@ -466,7 +473,9 @@ describe("replacing a video's file (MKT-44)", () => {
     const { video, dir } = await readyVideo(storage(), session, { title: "Launch" });
     storage().objects.add(`${dir}/480p_segment000.ts`);
 
-    const started = await api.v1.videos({ id: video.id }).replace.post({ filename: "v2.mov" }, { headers: session.headers });
+    const started = await api.v1
+      .videos({ id: video.id })
+      .replace.post({ filename: "v2.mov" }, { headers: session.headers });
     expect(started.status).toBe(200);
     const replacementId = started.data?.replacementId ?? "";
     expect(started.data?.status).toBe("draft");

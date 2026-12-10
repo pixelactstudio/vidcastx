@@ -47,8 +47,8 @@ import {
 import { PlaybackIdService, playbackIdsController } from "./playback-ids";
 import { presentVideo } from "./presenter";
 import { VideoService } from "./service";
-import { SOURCE_DELETED_MESSAGE } from "./source-retention";
 import { shareLinksController } from "./share-links";
+import { SOURCE_DELETED_MESSAGE } from "./source-retention";
 import { scheduleStoryboard } from "./storyboard";
 import { deleteVideoPermanently } from "./trash";
 import { refuseDeclaredSize } from "./upload-limits";
@@ -488,7 +488,13 @@ export const videoController = new Elysia({
       }),
       idempotent: true,
       body: CreateVideoBody,
-      response: { 200: CreateVideoResponse, 400: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse, 422: ErrorResponse },
+      response: {
+        200: CreateVideoResponse,
+        400: ErrorResponse,
+        404: ErrorResponse,
+        409: ErrorResponse,
+        422: ErrorResponse,
+      },
     },
   )
 
