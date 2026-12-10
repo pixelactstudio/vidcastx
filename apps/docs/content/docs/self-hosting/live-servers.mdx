@@ -120,6 +120,8 @@ services:
 
 Then start the stack with `-f docker-compose.prod.yml -f docker-compose.override.yml`. Never publish Redis, the control API (`9997`), RTSP (`8554`), Low-Latency HLS (`8888`) or the live worker (`4200`) on a public address.
 
+The control API lets only the API in (as `vidcastx-api` with `LIVE_READ_SECRET`; MediaMTX asks the API about every call), and RTSP and Low-Latency HLS take the read secret too. They still travel as plain HTTP and RTSP, so on a network you share with other machines (a cloud VPC, an office LAN), firewall these ports to the main machine and the live nodes, or run them over WireGuard or Tailscale.
+
 ## Secrets
 
 Every machine uses the main machine's secrets, and none of them leaves the private network:

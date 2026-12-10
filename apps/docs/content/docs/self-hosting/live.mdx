@@ -53,7 +53,7 @@ To turn live streaming off again, set `LIVE_ENABLED=false`, stop the live servic
 | `1936/tcp` | RTMPS    | Encoders, with TLS only | RTMP over TLS, once a certificate is configured (below).                                                                                          |
 | `8189/udp` | WebRTC   | Browsers (the internet) | [WebRTC](#webrtc) media: browsers going live and viewers watching. The same number inside and outside, because MediaMTX announces it to browsers. |
 | `8554/tcp` | RTSP     | Never published         | The live worker reads streams here, inside the network.                                                                                           |
-| `9997/tcp` | HTTP     | Never published         | MediaMTX's control API, which the API reads.                                                                                                      |
+| `9997/tcp` | HTTP     | Never published         | MediaMTX's control API, which the API reads. Only the API's own user (`vidcastx-api` with `LIVE_READ_SECRET`) is let in.                           |
 | `8888/tcp` | HTTP     | Never published         | Low-Latency HLS, read only by the API and the live worker.                                                                                        |
 | `8889/tcp` | HTTP     | Never published         | MediaMTX's WHIP and WHEP endpoints, which the API proxies.                                                                                        |
 

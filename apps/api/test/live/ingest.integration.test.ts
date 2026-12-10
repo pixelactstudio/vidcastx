@@ -2,7 +2,7 @@ import type { LiveStreamStatus } from "@vidcastx/database/schema/live-stream-sch
 import type { LiveJobData } from "@vidcastx/queue/types";
 import { ONLINE_GRACE_MS, reconcileLiveStreams } from "@server/live/ingest-sync";
 import { moveLiveStream } from "@server/live/lifecycle";
-import { setMediaMtxClient } from "@server/live/mediamtx";
+import { MEDIAMTX_API_USER, setMediaMtxClient } from "@server/live/mediamtx";
 import { signPublishToken } from "@server/live/publish-token";
 import { liveSettings } from "@server/live/settings";
 import { generateStreamKey } from "@server/live/stream-key";
@@ -328,7 +328,28 @@ describe("POST /internal/live/auth: read and other actions", () => {
     expect(status).toBe(401);
   });
 
-  it("refuses playback, api and every other action", async () => {
+  it("lets only the API's own user into MediaMTX's control API (LIVE-05)", async () => {
+    const { streamKey } = await streamWithKey(await createOrganization());
+
+    expect((await auth({ action: "api", path: "", user: MEDIAMTX_API_USER, password: READ_SECRET })).status).toBe(200);
+    const refused = [
+      { user: MEDIAMTX_API_USER, password: "x".repeat(40) },
+      { user: "live-worker", password: READ_SECRET },
+      { user: "", password: "" },
+      { user: MEDIAMTX_API_USER, password: streamKey },
+    ];
+    for (const credentials of refused) {
+      expect((await auth({ action: "api", path: "", ...credentials })).status).toBe(401);
+    }
+  });
+
+  it("refuses the control API to everyone while no read secret is configured", async () => {
+    liveSettings.readSecret = undefined;
+
+    expect((await auth({ action: "api", path: "", user: MEDIAMTX_API_USER, password: "" })).status).toBe(401);
+  });
+
+  it("refuses playback, metrics and every other action", async () => {
     const { stream, streamKey } = await streamWithKey(await createOrganization());
 
     for (const action of ["playback", "api", "metrics", "pprof"]) {

@@ -2,6 +2,14 @@ import type { LiveIngestProtocol } from "@vidcastx/queue/types";
 import { z } from "zod";
 
 import type { IngestServer } from "./ingest-servers";
+import { liveSettings } from "./settings";
+
+/**
+ * The user the API calls MediaMTX's control API as, with `LIVE_READ_SECRET` as its password. MediaMTX
+ * asks the API's auth hook about every control API call (`action: api`), and the hook lets only this
+ * user in: a neighbour on the private network cannot rewrite paths or kick publishers (LIVE-05).
+ */
+export const MEDIAMTX_API_USER = "vidcastx-api";
 
 /**
  * MediaMTX's control API (v3), reached on the internal network only. The API
@@ -130,14 +138,26 @@ function expectOk(response: Response, what: string, alsoFine: number[] = []): vo
   }
 }
 
-/** The client for a MediaMTX control API at `baseUrl`. */
-export function createMediaMtxClient(baseUrl: string): MediaMtxClient {
+/**
+ * The client for a MediaMTX control API at `baseUrl`. With `credentials`, every call sends them as
+ * basic auth: MediaMTX asks the API's auth hook about each control API call (LIVE-05), which lets
+ * only the API's own user (`ingest-auth.ts`) in.
+ */
+export function createMediaMtxClient(
+  baseUrl: string,
+  credentials?: { user: string; password: string },
+): MediaMtxClient {
+  const authorization =
+    credentials === undefined
+      ? {}
+      : { authorization: `Basic ${Buffer.from(`${credentials.user}:${credentials.password}`).toString("base64")}` };
   async function call(method: "GET" | "POST" | "DELETE", path: string, body?: string): Promise<Response> {
     try {
       return await fetch(`${baseUrl}${path}`, {
         method,
         signal: AbortSignal.timeout(TIMEOUT_MS),
-        ...(body === undefined ? {} : { body, headers: { "content-type": "application/json" } }),
+        headers: { ...authorization, ...(body === undefined ? {} : { "content-type": "application/json" }) },
+        ...(body === undefined ? {} : { body }),
       });
     } catch (error) {
       throw new MediaMtxError(`MediaMTX ${method} ${path} failed`, { cause: error });
@@ -196,7 +216,13 @@ export function createMediaMtxClient(baseUrl: string): MediaMtxClient {
 
 /** The control API client of each ingest server, by its control API URL. */
 const clients = new Map<string, MediaMtxClient>();
-let factory: (server: IngestServer) => MediaMtxClient = (server) => createMediaMtxClient(server.apiUrl);
+let factory: (server: IngestServer) => MediaMtxClient = (server) => {
+  const secret = liveSettings.readSecret;
+  return createMediaMtxClient(
+    server.apiUrl,
+    secret === undefined ? undefined : { user: MEDIAMTX_API_USER, password: secret },
+  );
+};
 
 /** The control API of `server`. */
 export function mediaMtxFor(server: IngestServer): MediaMtxClient {

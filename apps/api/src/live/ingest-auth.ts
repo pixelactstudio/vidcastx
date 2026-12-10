@@ -6,6 +6,7 @@ import { safeEqual } from "../modules/internal/credentials";
 import { verifyPlaybackToken } from "../modules/v1/playback/token";
 import { liveWorkersFull } from "./capacity";
 import { livePath, liveStreamIdFromPath, liveStreamIdFromRenditionPath, liveStreamIdFromWebrtcPath } from "./ingest";
+import { MEDIAMTX_API_USER } from "./mediamtx";
 import { ingestServerOf } from "./placement";
 import { verifyPublishToken } from "./publish-token";
 import { recordingStorageFull } from "./recording";
@@ -243,7 +244,15 @@ export function countsTowardRateLimit(request: Pick<IngestAuthRequest, "action" 
   return !(request.action === "publish" && request.protocol === "webrtc");
 }
 
-/** Decide one MediaMTX authentication request. Everything but publish and read is refused. */
+/**
+ * MediaMTX's control API (`action: api`): only the API itself, as `MEDIAMTX_API_USER` with the read
+ * secret (LIVE-05). Metrics and pprof stay off, so nothing else is let in.
+ */
+function authorizeControlApi(user: string, password: string): IngestAuthDecision {
+  return isInternal([MEDIAMTX_API_USER], user, password) ? { allowed: true, liveStreamId: "" } : NOT_ALLOWED;
+}
+
+/** Decide one MediaMTX authentication request. Everything but publish, read and the API's own control calls is refused. */
 export async function authorizeIngest(request: IngestAuthRequest): Promise<IngestAuthDecision> {
   if (request.action === "publish") {
     const relayed = liveStreamIdFromWebrtcPath(request.path);
@@ -257,5 +266,6 @@ export async function authorizeIngest(request: IngestAuthRequest): Promise<Inges
   if (request.action === "read") {
     return authorizeRead(request.path, request.user, request.password, request.serverId);
   }
+  if (request.action === "api") return authorizeControlApi(request.user, request.password);
   return NOT_ALLOWED;
 }

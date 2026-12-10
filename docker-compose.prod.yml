@@ -372,7 +372,13 @@ services:
       live-worker:
         condition: service_started
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9997/v3/paths/list"]
+      # The control API asks the API about every caller (LIVE-05): check it as the API's own user, and
+      # count any answer (a 401 too, as when the API is down) as MediaMTX being up.
+      test:
+        [
+          "CMD-SHELL",
+          "wget -S --spider -T 4 \"http://vidcastx-api:$${LIVE_READ_SECRET}@127.0.0.1:9997/v3/paths/list\" 2>&1 | grep -q 'HTTP/1.1 [24]0'",
+        ]
       interval: 10s
       timeout: 5s
       retries: 6

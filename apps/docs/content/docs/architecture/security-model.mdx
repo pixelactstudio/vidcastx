@@ -120,6 +120,7 @@ Encoders talk to MediaMTX, never to the API. MediaMTX asks the API about every c
 | A browser going live (WHIP) | A publish token from the API, valid for 5 minutes by default.                                                   |
 | The live worker             | The user `live-worker` with `LIVE_READ_SECRET`, allowed to read, and to publish low-latency renditions.         |
 | MediaMTX's WebRTC relay     | The user `live-relay` with `LIVE_READ_SECRET`.                                                                  |
+| The API (control API)       | The user `vidcastx-api` with `LIVE_READ_SECRET`: the only caller MediaMTX's control API (`9997`) lets in.        |
 
 Refused attempts that presented a credential count toward a limit of 10 a minute per client address and encoder. `POST /api/internal/live/events` carries no credential: the API treats it as a hint and reads the real state from MediaMTX's control API. The live worker strips `LIVE_READ_SECRET` from everything it logs and reports.
 
