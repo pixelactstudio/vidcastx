@@ -57,7 +57,7 @@ Compose recreates the API with the new settings. Reload the sign-in page: the ne
 
 The **Sign in** and **Sign up** pages show **Continue with GitHub** and **Continue with Discord** above the email form, one button per provider that is on. A person approves Vidcastx on the provider's page and comes back signed in. The first time, that creates their account, with no verification email. Someone without an organization then creates one, or accepts an invitation.
 
-Accounts are matched by email address. Someone who signs up with email and password and later uses GitHub with the same address signs in to the same account, and the same goes for Discord. A provider account with a different address becomes a separate Vidcastx account.
+Accounts are matched by email address, but only when both sides proved it. Someone who signs up with email and password, verifies the address, and later uses GitHub with the same address signs in to the same account, as long as GitHub reports the address as verified. The same goes for Discord. When either side is unverified, the provider sign-in is refused with "account not linked": otherwise anyone could register your address unverified at a provider and sign in as you. A provider account with a different address becomes a separate Vidcastx account.
 
 ## When it fails
 

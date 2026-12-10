@@ -213,14 +213,16 @@ export function initAuth(options: InitAuthOptions) {
       sendVerificationEmail: emails.sendVerificationEmail,
     },
 
-    // When someone signs in with GitHub using the same email they used with
-    // Discord, link both accounts to the same user record. `trustedProviders`
-    // bypasses the normal "prove you own both" dance for providers we treat
-    // as trustworthy identity sources.
+    // When someone signs in with a provider using the email of an existing
+    // account, link the two only when both sides proved the address: the
+    // provider says the email is verified and the local account is verified
+    // (`requireLocalEmailVerified`, on by default). No provider is trusted by
+    // name: a trusted provider skips the first check, so an attacker who
+    // registers the victim's address unverified at that provider would be
+    // linked to the victim's account.
     account: {
       accountLinking: {
         enabled: true,
-        trustedProviders: ["google", "github", "discord", "email-password"],
         allowDifferentEmails: false,
       },
     },
