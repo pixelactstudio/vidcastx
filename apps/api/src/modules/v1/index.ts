@@ -1,5 +1,6 @@
 import { Elysia } from "elysia";
 
+import { accessibilityController } from "./accessibility";
 import { aiController } from "./ai";
 import { apiKeyController } from "./api-keys";
 import { folderController } from "./folders";
@@ -33,6 +34,7 @@ const v1Router = new Elysia({
   .use(apiKeyController)
   .use(webhookController)
   .use(organizationSettingsController)
+  .use(accessibilityController)
   .use(whipController)
   .use(systemController);
 
