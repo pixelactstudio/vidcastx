@@ -5,6 +5,17 @@ import { buildShareLinks } from "#app/lib/share-links";
 
 type Meta = Record<string, string>;
 type HeadLink = Record<string, string>;
+/** A `<script>` in the head: here only the VideoObject JSON-LD. */
+interface HeadScript {
+  type: string;
+  children: string;
+}
+
+export interface WatchHead {
+  meta: Meta[];
+  links: HeadLink[];
+  scripts: HeadScript[];
+}
 
 /** The address of the page the head is for, which link cards need to point at the embed. */
 export interface LinkCardSource {
@@ -39,21 +50,52 @@ function linkCard(playback: PlaybackInfo, appUrl: string): { meta: Meta[]; links
   };
 }
 
+/** Seconds as an ISO 8601 duration (`PT1H2M3S`), which schema.org wants. */
+export function isoDuration(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
+  const parts = [hours > 0 ? `${String(hours)}H` : "", minutes > 0 ? `${String(minutes)}M` : "", secs > 0 || total === 0 ? `${String(secs)}S` : ""];
+  return `PT${parts.join("")}`;
+}
+
+/** JSON for a `<script>` element: `<` escaped so a title cannot close the script. */
+function scriptJson(value: unknown): string {
+  return JSON.stringify(value).replaceAll("<", String.raw`\u003c`);
+}
+
+/** The schema.org VideoObject search engines read for video results. */
+function videoObject(playback: PlaybackInfo, watchUrl: string, embedUrl: string, summary: string): HeadScript {
+  const data: Record<string, string> = {
+    "@context": "https://schema.org",
+    "@type": "VideoObject",
+    name: playback.title,
+    description: summary,
+    uploadDate: new Date(playback.createdAt).toISOString(),
+    embedUrl,
+    url: watchUrl,
+  };
+  if (playback.posterUrl) data.thumbnailUrl = playback.posterUrl;
+  if (playback.duration !== null && playback.duration > 0) data.duration = isoDuration(playback.duration);
+  return { type: "application/ld+json", children: scriptJson(data) };
+}
+
 /**
  * Document title and social preview tags for a public page. The poster is
  * the `og:image`. Unplayable videos are kept out of search engines. With
  * `source`, a public video also gets link cards: the oEmbed discovery link,
- * Open Graph video tags and a Twitter player card, all pointing at the embed.
+ * Open Graph video tags and a Twitter player card, all pointing at the embed, plus the canonical
+ * link, `og:url` and VideoObject JSON-LD for search engines. A link with a token (a private video)
+ * is never indexed.
  */
-export function watchHead(
-  load: PlaybackLoad | undefined,
-  source?: LinkCardSource,
-): { meta: Meta[]; links: HeadLink[] } {
-  if (!load) return { meta: [{ title: "Vidcastx" }], links: [] };
+export function watchHead(load: PlaybackLoad | undefined, source?: LinkCardSource): WatchHead {
+  if (!load) return { meta: [{ title: "Vidcastx" }], links: [], scripts: [] };
   if (!load.ok) {
     return {
       meta: [{ title: `${FAILURE_COPY[load.failure].title} · Vidcastx` }, { name: "robots", content: "noindex" }],
       links: [],
+      scripts: [],
     };
   }
 
@@ -61,6 +103,7 @@ export function watchHead(
   const summary = shorten(description ?? `Watch ${title} on Vidcastx`);
   // A signed video is only reachable with its token, so a link without one is for a public video.
   const card = source && !source.token ? linkCard(load.playback, source.appUrl) : undefined;
+  const urls = source && !source.token ? buildShareLinks(source.appUrl, load.playback.playbackId) : undefined;
   return {
     meta: [
       { title: `${title} · Vidcastx` },
@@ -76,7 +119,10 @@ export function watchHead(
         : []),
       ...(card?.meta ?? [{ name: "twitter:card", content: posterUrl ? "summary_large_image" : "summary" }]),
       { name: "twitter:title", content: title },
+      ...(urls ? [{ property: "og:url", content: urls.watchUrl }] : []),
+      ...(source?.token ? [{ name: "robots", content: "noindex" }] : []),
     ],
-    links: card?.links ?? [],
+    links: [...(urls ? [{ rel: "canonical", href: urls.watchUrl }] : []), ...(card?.links ?? [])],
+    scripts: urls ? [videoObject(load.playback, urls.watchUrl, urls.embedUrl, summary)] : [],
   };
 }
