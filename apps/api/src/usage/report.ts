@@ -1,4 +1,6 @@
-import { and, asc, desc, eq, gte, isNotNull, lte } from "@vidcastx/database";
+import { resolveOrgLimits } from "@server/modules/v1/organization-limits/service";
+
+import { and, asc, desc, eq, gte, isNotNull, lte, sum } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { organization } from "@vidcastx/database/schema/auth-schema";
 import { organizationUsageDaily } from "@vidcastx/database/schema/usage-schema";
@@ -78,7 +80,7 @@ function totalsOf(daily: DayUsage[]) {
 }
 
 /** The organization's latest storage measurement, whatever the period. */
-async function latestStorage(orgId: string) {
+export async function latestStorage(orgId: string) {
   const [row] = await db
     .select({ day: organizationUsageDaily.day, storageBytes: organizationUsageDaily.storageBytes })
     .from(organizationUsageDaily)
@@ -88,13 +90,32 @@ async function latestStorage(orgId: string) {
   return { bytes: row?.storageBytes ?? null, measuredOn: row?.day ?? null };
 }
 
+/** Seconds of video an organization had transcoded this calendar month (UTC). */
+export async function encodedSecondsThisMonth(orgId: string, now = new Date()): Promise<number> {
+  const [row] = await db
+    .select({ seconds: sum(organizationUsageDaily.encodedSeconds).mapWith(Number) })
+    .from(organizationUsageDaily)
+    .where(and(eq(organizationUsageDaily.orgId, orgId), gte(organizationUsageDaily.day, monthStart(now))));
+  return row?.seconds ?? 0;
+}
+
+/** The organization's quotas (null: none) and this month's transcoded time, which the encoding quota counts. */
+async function quotasOf(orgId: string) {
+  const [limits, encodedThisMonth] = await Promise.all([resolveOrgLimits(orgId), encodedSecondsThisMonth(orgId)]);
+  return {
+    storageBytes: limits.maxStorageBytes > 0 ? limits.maxStorageBytes : null,
+    encodedMinutesPerMonth: limits.maxEncodedMinutesPerMonth > 0 ? limits.maxEncodedMinutesPerMonth : null,
+    encodedSecondsThisMonth: encodedThisMonth,
+  };
+}
+
 /**
  * What an organization used over a period (MKT-20): transcoded time,
  * delivered time and views per day, storage as measured each day, and the
- * totals a bill is made from (storage in byte-days).
+ * totals a bill is made from (storage in byte-days), and its quotas.
  */
 export async function organizationUsage(orgId: string, period: UsagePeriod, days: number) {
-  const [rows, storage] = await Promise.all([
+  const [rows, storage, quotas] = await Promise.all([
     db
       .select({
         day: organizationUsageDaily.day,
@@ -113,9 +134,10 @@ export async function organizationUsage(orgId: string, period: UsagePeriod, days
       )
       .orderBy(asc(organizationUsageDaily.day)),
     latestStorage(orgId),
+    quotasOf(orgId),
   ]);
   const daily = fillDays(period, days, rows);
-  return { ...period, storage, totals: totalsOf(daily), daily };
+  return { ...period, storage, quotas, totals: totalsOf(daily), daily };
 }
 
 /** Whether an organization exists, deleted or not: an administrator can read a deleted one's usage. */

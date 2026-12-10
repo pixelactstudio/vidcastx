@@ -8,6 +8,7 @@ import { objectStorage } from "@server/lib/object-storage";
 import { misplacedAssetKey } from "@server/modules/internal/asset-keys";
 import { invalidatePlayable } from "@server/modules/v1/playback/cache";
 import { notifyVideoOutcome } from "@server/notifications/notify";
+import { refuseOverStorageQuota } from "@server/usage/quota";
 import { tryCatch } from "@server/utils/try-catch";
 import { enqueueDeliveries } from "@server/webhooks/emit";
 
@@ -623,12 +624,16 @@ export const VideoService = {
     if (!stored) {
       return { ok: false as const, code: 400 as const, error: "Uploaded file not found in storage" };
     }
-    const { maxUploadBytes } = await resolveOrgLimits(video.orgId);
-    if (stored.size > maxUploadBytes) {
-      // Parts are not size-checked as they arrive: the assembled file is, and one over the limit is not kept.
+    const limits = await resolveOrgLimits(video.orgId);
+    // Parts are not size-checked as they arrive: the assembled file is, and one over a limit is not kept.
+    const refusal =
+      stored.size > limits.maxUploadBytes
+        ? fileTooLarge(limits.maxUploadBytes)
+        : await refuseOverStorageQuota(video.orgId, stored.size, limits);
+    if (refusal) {
       await objectStorage().deleteObject(video.masterAccessUrl);
-      console.warn(`[VideoService] Deleted the ${String(stored.size)}-byte upload of ${video.id}: over the limit`);
-      return fileTooLarge(maxUploadBytes);
+      console.warn(`[VideoService] Deleted the ${String(stored.size)}-byte upload of ${video.id}: ${refusal.error}`);
+      return refusal;
     }
 
     const [uploaded] = await db

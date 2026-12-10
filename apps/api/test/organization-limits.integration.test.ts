@@ -49,6 +49,8 @@ describe("GET /api/v1/organization/limits", () => {
       liveDvrMaxSeconds: null,
       maxSimulcastTargets: null,
       maxUploadBytes: null,
+      maxStorageBytes: null,
+      maxEncodedMinutesPerMonth: null,
     });
     expect(data?.effective).toEqual(data?.instance);
   });

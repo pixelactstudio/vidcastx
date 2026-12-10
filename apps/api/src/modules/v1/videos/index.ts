@@ -64,6 +64,7 @@ import { SOURCE_DELETED_MESSAGE } from "./source-retention";
 import { scheduleStoryboard } from "./storyboard";
 import { deleteVideoPermanently } from "./trash";
 import { refuseDeclaredSize } from "./upload-limits";
+import { refuseOverStorageQuota } from "@server/usage/quota";
 import { viewersController } from "./viewers";
 import { videoWatermarkController } from "./watermark";
 
@@ -398,15 +399,18 @@ const videoItemController = new Elysia({
         "/init",
         async function initUpload({ video, body, status }) {
           // Uploading only makes sense for a draft; once queued the source file is the transcoder's.
-          const { maxUploadBytes } = await resolveOrgLimits(video.orgId);
-          const refusal = VideoService.requireDraft(video) ?? refuseDeclaredSize(body.size, maxUploadBytes);
+          const limits = await resolveOrgLimits(video.orgId);
+          const refusal =
+            VideoService.requireDraft(video) ??
+            refuseDeclaredSize(body.size, limits.maxUploadBytes) ??
+            (await refuseOverStorageQuota(video.orgId, body.size, limits));
           if (refusal) return status(refusal.code, { error: refusal.error });
           return await VideoService.initMultipart(video, body.contentType);
         },
         {
           detail: operation("Videos", "Start a multipart upload", {
             description:
-              "Begins an S3 multipart upload of the video file. Then upload each part to a URL from `sign-part` and finish with `complete`. Files over the server's upload limit (`UPLOAD_MAX_BYTES`) are refused with 413: at once when you send `size`, otherwise at `complete`.",
+              "Begins an S3 multipart upload of the video file. Then upload each part to a URL from `sign-part` and finish with `complete`. Files over the server's upload limit (`UPLOAD_MAX_BYTES`) are refused with 413: at once when you send `size`, otherwise at `complete`. So is an upload that would take the organization past its storage quota.",
           }),
           body: MultipartInitBody,
           response: { 200: MultipartInitResponse, 400: ErrorResponse, 409: ErrorResponse, 413: ErrorResponse },

@@ -39,6 +39,21 @@ export const UsageResponse = t.Object({
     bytes: t.Nullable(t.Integer({ description: "Bytes in object storage at the latest measurement." })),
     measuredOn: t.Nullable(t.String({ description: "The day of that measurement, `YYYY-MM-DD`." })),
   }),
+  quotas: t.Object(
+    {
+      storageBytes: t.Nullable(t.Integer({ description: "The storage quota in bytes; null: none." })),
+      encodedMinutesPerMonth: t.Nullable(
+        t.Integer({ description: "Minutes of video the organization may transcode per calendar month; null: none." }),
+      ),
+      encodedSecondsThisMonth: t.Integer({
+        description: "Seconds transcoded this calendar month (UTC), whatever the period: what the encoding quota counts.",
+      }),
+    },
+    {
+      description:
+        "Over the storage quota, uploads are refused with 413; over the encoding quota, queued videos wait for the next month.",
+    },
+  ),
   totals: t.Object({
     ...Counts,
     storageByteDays: t.Integer({

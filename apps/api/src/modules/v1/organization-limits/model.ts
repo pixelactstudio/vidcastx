@@ -26,6 +26,16 @@ const limitFields = {
     minimum: 1,
     description: "Largest upload, in bytes. Instance default: `UPLOAD_MAX_BYTES`.",
   }),
+  maxStorageBytes: t.Integer({
+    minimum: 0,
+    description: "Storage quota in bytes; 0 for none. Instance default: `STORAGE_QUOTA_BYTES_PER_ORG`.",
+  }),
+  maxEncodedMinutesPerMonth: t.Integer({
+    minimum: 0,
+    maximum: 100_000_000,
+    description:
+      "Minutes of video transcoded per calendar month (UTC); 0 for none. Instance default: `ENCODING_QUOTA_MINUTES_PER_ORG`.",
+  }),
 };
 
 const Limits = t.Object({
@@ -34,6 +44,8 @@ const Limits = t.Object({
   liveDvrMaxSeconds: t.Integer(),
   maxSimulcastTargets: t.Integer(),
   maxUploadBytes: t.Integer(),
+  maxStorageBytes: t.Integer(),
+  maxEncodedMinutesPerMonth: t.Integer(),
 });
 
 const Overrides = t.Object({
@@ -42,6 +54,8 @@ const Overrides = t.Object({
   liveDvrMaxSeconds: t.Nullable(t.Integer()),
   maxSimulcastTargets: t.Nullable(t.Integer()),
   maxUploadBytes: t.Nullable(t.Integer()),
+  maxStorageBytes: t.Nullable(t.Integer()),
+  maxEncodedMinutesPerMonth: t.Nullable(t.Integer()),
 });
 
 /** What `PATCH /v1/admin/organizations/:id/limits` takes: any subset; null returns a limit to the instance's. */
@@ -52,6 +66,8 @@ export const UpdateOrganizationLimitsBody = t.Partial(
     liveDvrMaxSeconds: t.Nullable(limitFields.liveDvrMaxSeconds),
     maxSimulcastTargets: t.Nullable(limitFields.maxSimulcastTargets),
     maxUploadBytes: t.Nullable(limitFields.maxUploadBytes),
+    maxStorageBytes: t.Nullable(limitFields.maxStorageBytes),
+    maxEncodedMinutesPerMonth: t.Nullable(limitFields.maxEncodedMinutesPerMonth),
   }),
 );
 

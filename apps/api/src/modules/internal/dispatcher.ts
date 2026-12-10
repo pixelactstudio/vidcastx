@@ -5,6 +5,7 @@ import { runExclusive } from "@server/lib/redis-lock";
 import { transcodeJobMedia } from "@server/modules/v1/media/options";
 import { instanceLimitSettings } from "@server/modules/v1/organization-limits/service";
 import { failVideo } from "@server/modules/v1/videos/events";
+import { organizationsOverEncodingQuota } from "@server/usage/quota";
 import { tryCatch } from "@server/utils/try-catch";
 import { resolveWatermark } from "@server/watermark/service";
 
@@ -167,7 +168,10 @@ export async function dispatchQueuedVideos(
     .leftJoin(organizationLimits, eq(organizationLimits.orgId, ranked.orgId))
     .where(lte(ranked.place, sql`coalesce(${organizationLimits.maxConcurrentTranscodes}, ${maxPerOrg})`));
 
-  const plan = planDispatch(queued, new Map(active.map((row) => [row.orgId, row.running])), limitOf);
+  // An organization past its monthly encoding quota (MKT-20) keeps its videos queued until the month ends.
+  const overQuota = await organizationsOverEncodingQuota();
+  const eligible = overQuota.size === 0 ? queued : queued.filter((video) => !overQuota.has(video.orgId));
+  const plan = planDispatch(eligible, new Map(active.map((row) => [row.orgId, row.running])), limitOf);
   if (plan.length === 0) return;
 
   console.warn(`[Dispatcher] Found ${String(plan.length)} fair jobs to dispatch...`);

@@ -265,6 +265,9 @@ services:
       STALE_JOB_MAX_REQUEUES: ${STALE_JOB_MAX_REQUEUES:-2}
       # Transcodes one organization may have running at once; workers still cap the total (CONCURRENT_JOBS)
       MAX_TRANSCODES_PER_ORG: ${MAX_TRANSCODES_PER_ORG:-2}
+      # Quotas, 0 for none: bytes stored, and minutes transcoded per month, per organization
+      STORAGE_QUOTA_BYTES_PER_ORG: ${STORAGE_QUOTA_BYTES_PER_ORG:-0}
+      ENCODING_QUOTA_MINUTES_PER_ORG: ${ENCODING_QUOTA_MINUTES_PER_ORG:-0}
       # Live streaming (off by default) and the live streams one organization may have
       LIVE_ENABLED: ${LIVE_ENABLED:-false}
       LIVE_MAX_STREAMS_PER_ORG: ${LIVE_MAX_STREAMS_PER_ORG:-10}

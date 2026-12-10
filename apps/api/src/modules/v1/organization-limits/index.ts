@@ -25,7 +25,7 @@ export const organizationLimitsController = new Elysia({
     {
       detail: operation("Organization", "Get the organization's media limits", {
         description:
-          "Transcodes at once, live streams, DVR window, simulcast targets per stream and upload size. `effective` is what applies; `overrides` are the values an instance administrator set for this organization, `instance` the server's own. Any member can read them.",
+          "Transcodes at once, live streams, DVR window, simulcast targets per stream, upload size and the storage and monthly encoding quotas (0: none). `effective` is what applies; `overrides` are the values an instance administrator set for this organization, `instance` the server's own. Any member can read them.",
       }),
       response: { 200: OrganizationLimitsResponse, 401: ErrorResponse, 404: ErrorResponse },
     },

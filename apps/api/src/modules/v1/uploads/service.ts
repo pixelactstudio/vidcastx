@@ -15,6 +15,7 @@ import { resolveOrgDefaults } from "../organization-settings/service";
 import { emitVideoEvent } from "../videos/events";
 import { VideoService } from "../videos/service";
 import { deleteVideoPermanently } from "../videos/trash";
+import { refuseOverStorageQuota } from "@server/usage/quota";
 import { refuseDeclaredSize } from "../videos/upload-limits";
 import { DEFAULT_TIMEOUT_SECONDS } from "./model";
 import { presentUpload } from "./presenter";
@@ -207,8 +208,11 @@ export const UploadService = {
    * session the browser started before is aborted first.
    */
   async startMultipart(upload: Upload, video: Video, contentType: string, size?: number) {
-    const { maxUploadBytes } = await resolveOrgLimits(video.orgId);
-    const refusal = VideoService.requireDraft(video) ?? refuseDeclaredSize(size, maxUploadBytes);
+    const limits = await resolveOrgLimits(video.orgId);
+    const refusal =
+      VideoService.requireDraft(video) ??
+      refuseDeclaredSize(size, limits.maxUploadBytes) ??
+      (await refuseOverStorageQuota(video.orgId, size, limits));
     if (refusal) return refusal;
     if (upload.multipartUploadId && video.masterAccessUrl) {
       const [, error] = await tryCatch(

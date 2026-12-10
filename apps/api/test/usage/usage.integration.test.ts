@@ -1,10 +1,15 @@
 import { utcDay } from "@server/analytics/collect";
+import type { TranscodeJobData } from "@vidcastx/queue/types";
+import { dispatchQueuedVideos } from "@server/modules/internal/dispatcher";
+import { instanceLimitSettings } from "@server/modules/v1/organization-limits/service";
 import { measureStorage, organizationOfKey, recordEncoding } from "@server/usage/meter";
+import { organizationsOverEncodingQuota, storageQuotaRefusal } from "@server/usage/quota";
 import { monthStart, usagePeriod } from "@server/usage/report";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
+import { organizationLimits } from "@vidcastx/database/schema/organization-limits-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
 import { insertVideo } from "@vidcastx/testing/fixtures";
 
@@ -73,6 +78,7 @@ describe("organization usage (MKT-20)", () => {
       from: asRead(today),
       to: asRead(today),
       storage: { bytes: 2000, measuredOn: asRead(today) },
+      quotas: { storageBytes: null, encodedMinutesPerMonth: null, encodedSecondsThisMonth: 185 },
       totals: { encodedSeconds: 185, deliveredSeconds: 0, views: 0, storageByteDays: 2000, peakStorageBytes: 2000 },
       daily: [{ day: asRead(today), storageBytes: 2000, encodedSeconds: 185, deliveredSeconds: 0, views: 0 }],
     });
@@ -133,5 +139,75 @@ describe("organization usage (MKT-20)", () => {
       headers: owner.headers,
     });
     expect(refused.status).toBe(403);
+  });
+});
+
+describe("storageQuotaRefusal", () => {
+  it("has no quota at 0, and refuses what would pass the quota or anything once it is reached", () => {
+    expect(storageQuotaRefusal(0, 10_000, 10_000)).toBeNull();
+    expect(storageQuotaRefusal(1000, 400, 600)).toBeNull();
+    expect(storageQuotaRefusal(1000, 400, 601)?.code).toBe(413);
+    expect(storageQuotaRefusal(1000, 1000)?.error).toMatch(/storage quota/);
+    expect(storageQuotaRefusal(1000, 999)).toBeNull();
+  });
+});
+
+describe("quotas (MKT-20)", () => {
+  afterEach(() => {
+    instanceLimitSettings.maxEncodedMinutesPerMonth = 0;
+  });
+
+  it("refuses an upload that would pass the organization's storage quota, and deletes one completed past it", async () => {
+    const owner = await createSession();
+    await db.insert(organizationLimits).values({ orgId: owner.orgId, maxStorageBytes: 1000 });
+    storage().putBytes(`processed/${owner.orgId}/vid_old/seg-0.ts`, new Uint8Array(900));
+    await measureStorage();
+
+    const video = await insertVideo(owner.orgId);
+    const multipart = api.v1.videos({ id: video.id }).multipart;
+
+    const declared = await multipart.init.post({ contentType: "video/mp4", size: 200 }, { headers: owner.headers });
+    expect(declared.status).toBe(413);
+    expect(declared.error?.value).toMatchObject({ error: expect.stringMatching(/storage quota/) });
+
+    // Undeclared, it starts; the assembled file is checked when the upload completes.
+    const init = await multipart.init.post({ contentType: "video/mp4" }, { headers: owner.headers });
+    expect(init.status).toBe(200);
+    storage().completedObjectSize = 200;
+    const completed = await multipart.complete.post(
+      { uploadId: init.data?.uploadId ?? "", parts: [{ ETag: "etag-1", PartNumber: 1 }] },
+      { headers: owner.headers },
+    );
+    expect(completed.status).toBe(413);
+    expect(storage().objects.has(video.masterAccessUrl ?? "")).toBe(false);
+
+    const report = await api.v1.organization.usage.get({ query: {}, headers: owner.headers });
+    expect(report.data?.quotas).toMatchObject({ storageBytes: 1000, encodedMinutesPerMonth: null });
+  });
+
+  it("keeps an organization's videos queued once its monthly encoding quota is used up", async () => {
+    const owner = await createSession();
+    const other = await createSession();
+    instanceLimitSettings.maxEncodedMinutesPerMonth = 1;
+    const done = await insertVideo(owner.orgId, { status: "ready", duration: 60 });
+    await recordEncoding(done.id, 60);
+    const waiting = await insertVideo(owner.orgId, { status: "queued", uploaderId: owner.userId });
+    const theirs = await insertVideo(other.orgId, { status: "queued", uploaderId: other.userId });
+
+    expect(await organizationsOverEncodingQuota()).toEqual(new Set([owner.orgId]));
+    const jobs: TranscodeJobData[] = [];
+    await dispatchQueuedVideos(async (job) => {
+      jobs.push(job);
+      await Promise.resolve();
+    });
+    expect(jobs.map((job) => job.videoId)).toEqual([theirs.id]);
+    const [row] = await db.select({ status: videos.status }).from(videos).where(eq(videos.id, waiting.id));
+    expect(row?.status).toBe("queued");
+
+    // Its own override of 0 lifts the quota for that organization.
+    await db.insert(organizationLimits).values({ orgId: owner.orgId, maxEncodedMinutesPerMonth: 0 });
+    expect(await organizationsOverEncodingQuota()).toEqual(new Set());
+    const report = await api.v1.organization.usage.get({ query: {}, headers: owner.headers });
+    expect(report.data?.quotas).toEqual({ storageBytes: null, encodedMinutesPerMonth: null, encodedSecondsThisMonth: 60 });
   });
 });

@@ -140,6 +140,11 @@ export const env = createEnv({
       ),
     // Transcodes one organization may have active (dispatched or processing) at once. Workers still cap the total.
     MAX_TRANSCODES_PER_ORG: z.coerce.number().int().min(1).default(2),
+    // Quotas (MKT-20), 0 for none: bytes one organization may store (measured hourly), and minutes of
+    // video it may transcode per calendar month (UTC). Over the storage quota uploads are refused with
+    // 413; over the encoding quota its queued videos wait for the next month.
+    STORAGE_QUOTA_BYTES_PER_ORG: z.coerce.number().int().min(0).default(0),
+    ENCODING_QUOTA_MINUTES_PER_ORG: z.coerce.number().int().min(0).default(0),
     // Live streaming (off by default): with it off, /v1/live-streams answers 404.
     LIVE_ENABLED: z.stringbool().default(false),
     // Live streams one organization may have (idle or live).
