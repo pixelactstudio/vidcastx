@@ -120,10 +120,7 @@ describe("an FFmpeg child that writes more to stderr than a pipe holds", () => {
   });
 
   it("does not block the storyboard, which then finds no frames", async () => {
-    const settled = await settleWithin(
-      outputs.generateStoryboard(input(), output("storyboard"), 10),
-      SETTLE_WITHIN_MS,
-    );
+    const settled = await settleWithin(outputs.generateStoryboard(input(), output("storyboard"), 10), SETTLE_WITHIN_MS);
     expect(settled.outcome).toBe("rejected");
     expect(settled.outcome === "rejected" && String(settled.error)).toMatch(/no storyboard frames/);
   });
