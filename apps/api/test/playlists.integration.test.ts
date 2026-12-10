@@ -1,0 +1,141 @@
+import { describe, expect, it } from "vitest";
+
+import { insertAsset, insertVideo } from "@vidcastx/testing/fixtures";
+
+import { useTestApp } from "./helpers/app";
+import { createSession } from "./helpers/auth";
+import { call } from "./helpers/http";
+
+useTestApp();
+
+interface PlaylistBody {
+  id: string;
+  playbackId: string;
+  videoCount: number;
+  videos: { id: string; position: number }[];
+}
+
+async function json<T>(response: Response): Promise<T> {
+  return (await response.json()) as T;
+}
+
+describe("playlists", () => {
+  it("creates a playlist, reorders, inserts and removes videos", async () => {
+    const owner = await createSession();
+    const [a, b, c] = await Promise.all([
+      insertVideo(owner.orgId, { status: "ready" }),
+      insertVideo(owner.orgId, { status: "ready" }),
+      insertVideo(owner.orgId, { status: "ready" }),
+    ]);
+    if (!a || !b || !c) throw new Error("fixtures missing");
+
+    const created = await call("POST", "/playlists", {
+      headers: owner.headers,
+      body: { title: "Course", videoIds: [a.id, b.id] },
+    });
+    expect(created.status).toBe(200);
+    const playlist = await json<PlaylistBody>(created);
+    expect(playlist.playbackId).toMatch(/^plb_/);
+    expect(playlist.videos.map((video) => video.id)).toEqual([a.id, b.id]);
+
+    const reordered = await call("PUT", `/playlists/${playlist.id}/videos`, {
+      headers: owner.headers,
+      body: { videoIds: [b.id, a.id] },
+    });
+    expect((await json<PlaylistBody>(reordered)).videos.map((video) => video.id)).toEqual([b.id, a.id]);
+
+    const inserted = await call("POST", `/playlists/${playlist.id}/videos`, {
+      headers: owner.headers,
+      body: { videoId: c.id, position: 1 },
+    });
+    const withC = await json<PlaylistBody>(inserted);
+    expect(withC.videos.map((video) => [video.id, video.position])).toEqual([
+      [b.id, 0],
+      [c.id, 1],
+      [a.id, 2],
+    ]);
+
+    const removed = await call("DELETE", `/playlists/${playlist.id}/videos/${b.id}`, { headers: owner.headers });
+    expect((await json<PlaylistBody>(removed)).videos.map((video) => video.id)).toEqual([c.id, a.id]);
+
+    const listed = await call("GET", `/playlists?videoId=${a.id}`, { headers: owner.headers });
+    expect(await listed.json()).toMatchObject({ playlists: [{ id: playlist.id, videoCount: 2, containsVideo: true }] });
+  });
+
+  it("refuses videos of another organization and duplicates", async () => {
+    const owner = await createSession();
+    const other = await createSession();
+    const mine = await insertVideo(owner.orgId);
+    const theirs = await insertVideo(other.orgId);
+
+    const foreign = await call("POST", "/playlists", {
+      headers: owner.headers,
+      body: { title: "X", videoIds: [theirs.id] },
+    });
+    expect(foreign.status).toBe(400);
+    const twice = await call("POST", "/playlists", {
+      headers: owner.headers,
+      body: { title: "X", videoIds: [mine.id, mine.id] },
+    });
+    expect(twice.status).toBe(400);
+  });
+
+  it("lets a member change only the playlists they made", async () => {
+    const owner = await createSession();
+    const member = await createSession({ role: "member", orgId: owner.orgId });
+    const ownersPlaylist = await json<PlaylistBody>(
+      await call("POST", "/playlists", { headers: owner.headers, body: { title: "Owner's" } }),
+    );
+    const membersPlaylist = await json<PlaylistBody>(
+      await call("POST", "/playlists", { headers: member.headers, body: { title: "Member's" } }),
+    );
+
+    const refused = await call("PATCH", `/playlists/${ownersPlaylist.id}`, {
+      headers: member.headers,
+      body: { title: "Mine now" },
+    });
+    expect(refused.status).toBe(403);
+    const allowed = await call("PATCH", `/playlists/${membersPlaylist.id}`, {
+      headers: member.headers,
+      body: { title: "Renamed" },
+    });
+    expect(allowed.status).toBe(200);
+  });
+
+  it("shows a public playlist's public, ready videos to anyone, and hides private playlists", async () => {
+    const owner = await createSession();
+    const shown = await insertVideo(owner.orgId, { status: "ready", visibility: "public", title: "Lesson 1" });
+    await insertAsset(shown.id, "thumbnail", `thumbnails/${owner.orgId}/${shown.id}.jpg`);
+    const privateVideo = await insertVideo(owner.orgId, { status: "ready", visibility: "private" });
+    const processing = await insertVideo(owner.orgId, { status: "processing", visibility: "public" });
+    const takenDown = await insertVideo(owner.orgId, {
+      status: "ready",
+      visibility: "public",
+      takenDownAt: new Date(),
+    });
+    const playlist = await json<PlaylistBody>(
+      await call("POST", "/playlists", {
+        headers: owner.headers,
+        body: { title: "Showcase", videoIds: [privateVideo.id, shown.id, processing.id, takenDown.id] },
+      }),
+    );
+
+    const hidden = await call("GET", `/playback/playlists/${playlist.playbackId}`);
+    expect(hidden.status).toBe(404);
+
+    await call("PATCH", `/playlists/${playlist.id}`, { headers: owner.headers, body: { visibility: "public" } });
+    const page = await call("GET", `/playback/playlists/${playlist.playbackId}`, {
+      headers: { origin: "https://elsewhere.example" },
+    });
+    expect(page.status).toBe(200);
+    expect(page.headers.get("access-control-allow-origin")).toBe("*");
+    const body = await json<{ title: string; videos: { playbackId: string; title: string; posterUrl: string | null }[] }>(
+      page,
+    );
+    expect(body.title).toBe("Showcase");
+    expect(body.videos).toHaveLength(1);
+    expect(body.videos[0]).toMatchObject({ playbackId: shown.playbackId, title: "Lesson 1" });
+    expect(body.videos[0]?.posterUrl).toContain(`/playback/${shown.playbackId}/thumbnail.jpg`);
+    expect(JSON.stringify(body)).not.toContain(shown.id);
+  });
+});
