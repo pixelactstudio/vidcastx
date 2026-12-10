@@ -33,8 +33,8 @@ COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /repo
 # Manifests first: this layer (and the install below) only changes when dependencies do.
 COPY --from=pruner /repo/out/json/ .
-# The root `postinstall` (workspace lint) and `prepare` (git hooks) are for development.
-RUN npm pkg delete scripts.postinstall scripts.prepare
+# The root `prepare` (git hooks) is for development.
+RUN npm pkg delete scripts.prepare
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --frozen-lockfile --store-dir=/pnpm/store
 COPY --from=pruner /repo/out/full/ .
 RUN pnpm exec turbo run build --filter=api

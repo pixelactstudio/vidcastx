@@ -62,10 +62,10 @@ These scripts go through `apps/studio`, which runs `drizzle-kit` inside `package
 | `pnpm db:migrate`  | `drizzle-kit migrate`  | Applies the committed migrations to `DATABASE_URL`.                     |
 | `pnpm db:studio`   | `drizzle-kit studio`   | Opens Drizzle Studio to browse the database. `pnpm dev` also starts it. |
 | `pnpm db:generate` | `drizzle-kit generate` | CI only. Autofix generates the migration and names it after the branch. |
-| `pnpm db:push`     | `drizzle-kit push`     | Never used.                                                             |
 
-<Callout type="warn" title="Don't use db:push">
-  `db:push` changes the database without a migration file, so environments drift apart. The repository rules forbid it.
+<Callout type="warn" title="No db:push">
+  There is no `db:push` script: `drizzle-kit push` changes the database without a migration file, so environments drift
+  apart, and the repository rules forbid it.
   Change the schema, commit and push: CI's Autofix job generates the migration and commits it on your branch as
   `build(db): generate migration`.
 </Callout>
@@ -92,4 +92,4 @@ The docs site renders one page per operation from that file at build time, so no
 | `pnpm bump-deps`        | `npx npm-check-updates --deep -i`                        | Interactive dependency upgrades across all workspaces. |
 | `pnpm bump-ui`          | `npx shadcn@canary add --all --overwrite -c packages/ui` | Pulls every shadcn component into `packages/ui` again. |
 
-Dependency changes need the maintainer's approval first, and CI updates the lockfile. `postinstall` runs `pnpm lint:ws`, and `prepare` installs the Vite+ git hooks (`vp config`), which run the scripts in `.vite-hooks/`.
+Dependency changes need the maintainer's approval first, and CI updates the lockfile. `prepare` installs the Vite+ git hooks (`vp config`), which run the scripts in `.vite-hooks/`.

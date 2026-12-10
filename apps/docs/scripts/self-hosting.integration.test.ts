@@ -425,3 +425,20 @@ describe("the build context", () => {
     }
   });
 });
+
+describe("the repository scripts", () => {
+  it("have no db:push and run nothing on install (OPS-28)", async () => {
+    const scriptsOf = (text: string): Record<string, string> => {
+      const parsed: unknown = JSON.parse(text);
+      assert.ok(typeof parsed === "object" && parsed !== null && "scripts" in parsed);
+      const { scripts } = parsed;
+      assert.ok(typeof scripts === "object" && scripts !== null);
+      return Object.fromEntries(Object.entries(scripts).map(([name, value]) => [name, String(value)]));
+    };
+    for (const file of ["package.json", "apps/studio/package.json"]) {
+      const scripts = scriptsOf(await readRepositoryFile(file));
+      assert.equal(scripts["db:push"], undefined, file);
+      assert.equal(scripts.postinstall, undefined, file);
+    }
+  });
+});
