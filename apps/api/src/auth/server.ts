@@ -1,9 +1,8 @@
 import { initAuth } from "@vidcastx/auth";
-import { createMailer, resolveEmailSettings } from "@vidcastx/auth/email";
 
+import { emailSettings } from "../email/mailer";
+import { queuedMailSender } from "../email/sender";
 import { env } from "../env";
-
-const emailSettings = resolveEmailSettings(env);
 
 /**
  * The web app's origin: the first trusted origin, which is where invitation links lead.
@@ -27,12 +26,9 @@ export const auth = initAuth({
   discordClientId: env.DISCORD_CLIENT_ID,
   discordClientSecret: env.DISCORD_CLIENT_SECRET,
   email: {
-    mailer: createMailer({
-      smtp: emailSettings.smtp,
-      from: emailSettings.from,
-      // Log mode prints the one-time links, so only while developing locally.
-      logMessageBodies: env.NODE_ENV === "development",
-    }),
+    // Emails are queued; the email worker delivers them with retries.
+    mailer: queuedMailSender(),
+    branding: emailSettings.branding,
     appUrl: appOrigin.replace(/\/+$/, ""),
     verificationRequired: emailSettings.verificationRequired,
   },

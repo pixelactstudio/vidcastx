@@ -4,6 +4,7 @@ import { Queue } from "bullmq";
 import { redis } from "@vidcastx/redis";
 
 import type {
+  EmailJobData,
   LiveJobData,
   LiveRecordingJobData,
   TranscodeJobData,
@@ -12,6 +13,7 @@ import type {
   WebhookDeliveryJobData,
 } from "./types";
 import { DEFAULT_INGEST_SERVER_ID, liveRecordingQueueName, QUEUES } from "./types";
+import { EMAIL_JOB_OPTIONS } from "./email";
 import { WEBHOOK_JOB_OPTIONS } from "./webhooks";
 
 const defaultOptions: QueueOptions = {
@@ -32,6 +34,12 @@ export const transcodeQueue = new Queue<TranscodeJobData>(QUEUES.VIDEO_TRANSCODE
 export const webhookDeliveryQueue = new Queue<WebhookDeliveryJobData>(QUEUES.WEBHOOK_DELIVERY, {
   connection: redis,
   defaultJobOptions: WEBHOOK_JOB_OPTIONS,
+});
+
+/** Outgoing email (verification, password reset, invitations, notices), delivered by the API with retries. */
+export const emailQueue = new Queue<EmailJobData>(QUEUES.EMAIL, {
+  connection: redis,
+  defaultJobOptions: EMAIL_JOB_OPTIONS,
 });
 
 /**

@@ -10,6 +10,9 @@ import { registerWorkerShutdown } from "@vidcastx/queue/shutdown";
 import { aiCapabilities, aiConfig } from "./ai/config";
 import { createAiWorker } from "./ai/worker";
 import { app } from "./app";
+import { mailer } from "./email/mailer";
+import { verifyEmailTransport } from "./email/verify";
+import { createEmailWorker } from "./email/worker";
 import { env } from "./env";
 import { createIngestWorker } from "./ingest/worker";
 import { dispatcherCronPlugin } from "./modules/internal/cron";
@@ -27,8 +30,9 @@ const server = new Elysia({ name: "api-server" })
 
 console.warn(`🦊 API server is running at ${server.server?.hostname}:${server.server?.port}`);
 
-// Webhook deliveries, uploads from a URL (and AI runs, when configured) are processed in-process.
-const workers: Pick<Worker, "close">[] = [createWebhookWorker(), createIngestWorker()];
+// Webhook deliveries, uploads from a URL, emails (and AI runs, when configured) are processed in-process.
+const workers: Pick<Worker, "close">[] = [createWebhookWorker(), createIngestWorker(), createEmailWorker()];
+void verifyEmailTransport(mailer());
 const ai = aiCapabilities(aiConfig());
 // An LLM alone can still translate uploaded caption tracks.
 if (env.AI_WORKER_ENABLED && (ai.transcription || ai.translation)) {
@@ -36,7 +40,7 @@ if (env.AI_WORKER_ENABLED && (ai.transcription || ai.translation)) {
   console.warn("[ai] AI worker started");
 }
 
-// On SIGTERM every worker drains together: in-flight webhook POSTs (10s timeout), source fetches and AI stages
+// On SIGTERM every worker drains together: in-flight webhook POSTs (10s timeout), emails, source fetches and AI stages
 // finish first; a fetch still running after the grace period is abandoned and its video stays a draft.
 registerWorkerShutdown(
   {
