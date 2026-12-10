@@ -52,7 +52,7 @@ describe("a backup restored onto empty volumes", () => {
     // The empty database and bucket, with the bucket user: Postgres, MinIO and minio-init only.
     await stack.compose(["up", "--detach", "--no-build", "--wait", "postgres", "minio"]);
     await stack.compose(["run", "--rm", "--no-deps", "minio-init"]);
-    const [dump] = (await readdir(path.join(backups, "db"))).filter((file) => file.endsWith(".dump"));
+    const dump = (await readdir(path.join(backups, "db"))).find((file) => file.endsWith(".dump"));
     expect(dump).toBeDefined();
     await runBackupJob("backup-db", ["restore", `/backups/db/${dump ?? ""}`]);
     await runBackupJob("backup-bucket", ["restore"]);
