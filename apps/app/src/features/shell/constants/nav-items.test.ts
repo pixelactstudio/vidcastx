@@ -7,14 +7,15 @@ function labels(canManage: boolean): string[] {
 }
 
 describe("navGroupsFor", () => {
-  test("shows owners and admins the audit log and child organizations", () => {
-    expect(labels(true)).toEqual(expect.arrayContaining(["Audit log", "Child organizations", "Members"]));
+  test("shows owners and admins the audit log, child organizations and usage", () => {
+    expect(labels(true)).toEqual(expect.arrayContaining(["Audit log", "Child organizations", "Usage", "Members"]));
   });
 
   test("leaves them out for members and viewers, keeping the rest", () => {
     const shown = labels(false);
     expect(shown).not.toContain("Audit log");
     expect(shown).not.toContain("Child organizations");
+    expect(shown).not.toContain("Usage");
     expect(shown).toEqual(expect.arrayContaining(["Home", "Library", "Members", "Account"]));
   });
 });

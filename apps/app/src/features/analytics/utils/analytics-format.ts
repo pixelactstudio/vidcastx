@@ -35,3 +35,9 @@ export function deviceLabel(device: keyof typeof DEVICE_LABELS): string {
 export function formatDay(day: string): string {
   return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 }
+
+/** `12.34 GB-days`: storage over time, in decimal gigabytes as a bill counts it. */
+export function formatGigabyteDays(byteDays: number): string {
+  const value = Math.max(0, byteDays) / 1e9;
+  return `${value.toLocaleString("en-US", { maximumFractionDigits: 2, minimumFractionDigits: value > 0 && value < 10 ? 2 : 0 })} GB-days`;
+}

@@ -37,6 +37,7 @@ import { Route as AuthenticatedAppDevelopersWebhooksRouteImport } from './routes
 import { Route as AuthenticatedAppLiveLiveStreamIdRouteImport } from './routes/_authenticated/_app/live/$liveStreamId'
 import { Route as AuthenticatedAppLiveStreamsRouteImport } from './routes/_authenticated/_app/live/streams'
 import { Route as AuthenticatedAppSettingsAccountRouteImport } from './routes/_authenticated/_app/settings/account'
+import { Route as AuthenticatedAppSettingsUsageRouteImport } from './routes/_authenticated/_app/settings/usage'
 import { Route as AuthenticatedAppAnalyticsRouteImport } from './routes/_authenticated/_app/analytics'
 import { Route as AuthenticatedAppSettingsDataRouteImport } from './routes/_authenticated/_app/settings/data'
 import { Route as AuthenticatedAppSettingsSystemRouteImport } from './routes/_authenticated/_app/settings/system'
@@ -195,6 +196,12 @@ const AuthenticatedAppSettingsAccountRoute =
     path: '/settings/account',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
+const AuthenticatedAppSettingsUsageRoute =
+  AuthenticatedAppSettingsUsageRouteImport.update({
+    id: '/settings/usage',
+    path: '/settings/usage',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
 const AuthenticatedAppAnalyticsRoute =
   AuthenticatedAppAnalyticsRouteImport.update({
     id: '/analytics',
@@ -282,6 +289,7 @@ export interface FileRoutesByFullPath {
   '/live/$liveStreamId': typeof AuthenticatedAppLiveLiveStreamIdRoute
   '/live/streams': typeof AuthenticatedAppLiveStreamsRoute
   '/settings/account': typeof AuthenticatedAppSettingsAccountRoute
+  '/settings/usage': typeof AuthenticatedAppSettingsUsageRoute
   '/analytics': typeof AuthenticatedAppAnalyticsRoute
   '/settings/data': typeof AuthenticatedAppSettingsDataRoute
   '/settings/system': typeof AuthenticatedAppSettingsSystemRoute
@@ -319,6 +327,7 @@ export interface FileRoutesByTo {
   '/live/$liveStreamId': typeof AuthenticatedAppLiveLiveStreamIdRoute
   '/live/streams': typeof AuthenticatedAppLiveStreamsRoute
   '/settings/account': typeof AuthenticatedAppSettingsAccountRoute
+  '/settings/usage': typeof AuthenticatedAppSettingsUsageRoute
   '/analytics': typeof AuthenticatedAppAnalyticsRoute
   '/settings/data': typeof AuthenticatedAppSettingsDataRoute
   '/settings/system': typeof AuthenticatedAppSettingsSystemRoute
@@ -360,6 +369,7 @@ export interface FileRoutesById {
   '/_authenticated/_app/live/$liveStreamId': typeof AuthenticatedAppLiveLiveStreamIdRoute
   '/_authenticated/_app/live/streams': typeof AuthenticatedAppLiveStreamsRoute
   '/_authenticated/_app/settings/account': typeof AuthenticatedAppSettingsAccountRoute
+  '/_authenticated/_app/settings/usage': typeof AuthenticatedAppSettingsUsageRoute
   '/_authenticated/_app/analytics': typeof AuthenticatedAppAnalyticsRoute
   '/_authenticated/_app/settings/data': typeof AuthenticatedAppSettingsDataRoute
   '/_authenticated/_app/settings/system': typeof AuthenticatedAppSettingsSystemRoute
@@ -399,6 +409,7 @@ export interface FileRouteTypes {
     | '/live/$liveStreamId'
     | '/live/streams'
     | '/settings/account'
+    | '/settings/usage'
     | '/analytics'
     | '/settings/data'
     | '/settings/system'
@@ -436,6 +447,7 @@ export interface FileRouteTypes {
     | '/live/$liveStreamId'
     | '/live/streams'
     | '/settings/account'
+    | '/settings/usage'
     | '/analytics'
     | '/settings/data'
     | '/settings/system'
@@ -476,6 +488,7 @@ export interface FileRouteTypes {
     | '/_authenticated/_app/live/$liveStreamId'
     | '/_authenticated/_app/live/streams'
     | '/_authenticated/_app/settings/account'
+    | '/_authenticated/_app/settings/usage'
     | '/_authenticated/_app/analytics'
     | '/_authenticated/_app/settings/data'
     | '/_authenticated/_app/settings/system'
@@ -697,6 +710,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppSettingsAccountRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
+    '/_authenticated/_app/settings/usage': {
+      id: '/_authenticated/_app/settings/usage'
+      path: '/settings/usage'
+      fullPath: '/settings/usage'
+      preLoaderRoute: typeof AuthenticatedAppSettingsUsageRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
     '/_authenticated/_app/analytics': {
       id: '/_authenticated/_app/analytics'
       path: '/analytics'
@@ -783,6 +803,7 @@ interface AuthenticatedAppRouteChildren {
   AuthenticatedAppLiveLiveStreamIdRoute: typeof AuthenticatedAppLiveLiveStreamIdRoute
   AuthenticatedAppLiveStreamsRoute: typeof AuthenticatedAppLiveStreamsRoute
   AuthenticatedAppSettingsAccountRoute: typeof AuthenticatedAppSettingsAccountRoute
+  AuthenticatedAppSettingsUsageRoute: typeof AuthenticatedAppSettingsUsageRoute
   AuthenticatedAppAnalyticsRoute: typeof AuthenticatedAppAnalyticsRoute
   AuthenticatedAppSettingsDataRoute: typeof AuthenticatedAppSettingsDataRoute
   AuthenticatedAppSettingsSystemRoute: typeof AuthenticatedAppSettingsSystemRoute
@@ -812,6 +833,7 @@ const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
   AuthenticatedAppLiveLiveStreamIdRoute: AuthenticatedAppLiveLiveStreamIdRoute,
   AuthenticatedAppLiveStreamsRoute: AuthenticatedAppLiveStreamsRoute,
   AuthenticatedAppSettingsAccountRoute: AuthenticatedAppSettingsAccountRoute,
+  AuthenticatedAppSettingsUsageRoute: AuthenticatedAppSettingsUsageRoute,
   AuthenticatedAppAnalyticsRoute: AuthenticatedAppAnalyticsRoute,
   AuthenticatedAppSettingsDataRoute: AuthenticatedAppSettingsDataRoute,
   AuthenticatedAppSettingsSystemRoute: AuthenticatedAppSettingsSystemRoute,

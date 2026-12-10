@@ -1,0 +1,86 @@
+// @vitest-environment jsdom
+import { screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, test, vi } from "vitest";
+
+import { usageRange } from "#app/features/analytics/api/usage";
+import { UsagePage } from "#app/features/analytics/components/usage-page";
+import { installFakeApi, reply } from "#app/test/fake-api";
+import { renderInApp } from "#app/test/render";
+
+const USAGE = "/api/v1/organization/usage";
+
+const REPORT = {
+  from: "2026-12-01",
+  to: "2026-12-03",
+  storage: { bytes: 5 * 1024 ** 3, measuredOn: "2026-12-03" },
+  totals: {
+    encodedSeconds: 2 * 3600,
+    deliveredSeconds: 45 * 60,
+    views: 1234,
+    storageByteDays: 12_500_000_000,
+    peakStorageBytes: 5 * 1024 ** 3,
+  },
+  daily: [
+    { day: "2026-12-01", storageBytes: null, encodedSeconds: 0, deliveredSeconds: 0, views: 0 },
+    { day: "2026-12-02", storageBytes: 4 * 1024 ** 3, encodedSeconds: 3600, deliveredSeconds: 600, views: 34 },
+    { day: "2026-12-03", storageBytes: 5 * 1024 ** 3, encodedSeconds: 3600, deliveredSeconds: 2100, views: 1200 },
+  ],
+};
+
+describe("usageRange", () => {
+  const now = new Date("2026-03-15T12:00:00Z");
+
+  test("covers this month, last month, 90 days and 12 months, today included", () => {
+    expect(usageRange("this-month", now)).toEqual({ from: "2026-03-01", to: "2026-03-15" });
+    expect(usageRange("last-month", now)).toEqual({ from: "2026-02-01", to: "2026-02-28" });
+    expect(usageRange("last-90-days", now)).toEqual({ from: "2025-12-16", to: "2026-03-15" });
+    expect(usageRange("last-12-months", now)).toEqual({ from: "2025-03-16", to: "2026-03-15" });
+  });
+});
+
+describe("Usage page (MKT-20)", () => {
+  test("shows storage, transcoded and played time and the days anything was used", async () => {
+    const api = installFakeApi().on("GET", USAGE, reply(REPORT));
+    const onPeriodChange = vi.fn();
+    const { user } = await renderInApp(<UsagePage period="this-month" onPeriodChange={onPeriodChange} />);
+
+    expect(await screen.findByText("12.5 GB-days")).toBeVisible();
+    expect(screen.getAllByText("5.0 GB").length).toBeGreaterThan(0);
+    expect(screen.getByText("2 h 00 min")).toBeVisible();
+    expect(screen.getByText("45 min")).toBeVisible();
+    expect(screen.getByText("1,234")).toBeVisible();
+    // The day with nothing used is left out.
+    expect(within(screen.getByRole("table", { name: "Usage per day" })).getAllByRole("row")).toHaveLength(3);
+
+    const [request] = api.requestsTo("GET", USAGE);
+    expect(request?.query.get("from")).toMatch(/^\d{4}-\d{2}-01$/);
+
+    await user.selectOptions(screen.getByLabelText("Period"), "Last month");
+    expect(onPeriodChange).toHaveBeenCalledWith("last-month");
+  });
+
+  test("says when nothing was used", async () => {
+    installFakeApi().on(
+      "GET",
+      USAGE,
+      reply({
+        ...REPORT,
+        storage: { bytes: null, measuredOn: null },
+        totals: { encodedSeconds: 0, deliveredSeconds: 0, views: 0, storageByteDays: 0, peakStorageBytes: null },
+        daily: REPORT.daily.map((day) => ({ ...day, storageBytes: null, encodedSeconds: 0, deliveredSeconds: 0, views: 0 })),
+      }),
+    );
+    await renderInApp(<UsagePage period="this-month" onPeriodChange={vi.fn()} />);
+    expect(await screen.findByText("Nothing was used in this period.")).toBeVisible();
+    expect(screen.getByText("0 GB-days")).toBeVisible();
+  });
+
+  test("is only for owners and admins", async () => {
+    const api = installFakeApi();
+    await renderInApp(<UsagePage period="this-month" onPeriodChange={vi.fn()} />, { role: "member" });
+    expect(await screen.findByText("Only owners and admins can see the usage.")).toBeVisible();
+    await waitFor(() => {
+      expect(api.requestsTo("GET", USAGE)).toHaveLength(0);
+    });
+  });
+});
