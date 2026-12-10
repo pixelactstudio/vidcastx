@@ -138,7 +138,8 @@ describe("caption tracks", () => {
       (await captionsOf(video.id)({ language: "fr" }).patch({ default: true }, { headers: owner.headers })).status,
     ).toBe(404);
     await captionsOf(video.id).post({ language: "en", vtt: ENGLISH }, { headers: owner.headers });
-    expect((await captionsOf(video.id)({ language: "en" }).patch({}, { headers: owner.headers })).status).toBe(400);
+    const empty = await captionsOf(video.id)({ language: "en" }).patch({}, { headers: owner.headers });
+    expect({ status: empty.status, data: empty.data }).toEqual({ status: 400, data: null });
   });
 
   it("deletes a track and its file", async () => {
