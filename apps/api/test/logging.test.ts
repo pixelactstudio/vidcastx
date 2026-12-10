@@ -3,13 +3,8 @@ import { authLogLevel, formatTextLine, requestLogger, routeConsoleToLogger } fro
 import { Elysia } from "elysia";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const original = {
-  error: console.error,
-  warn: console.warn,
-  info: console.info,
-  log: console.log,
-  debug: console.debug,
-};
+// Every console method, so each test can put back what routeConsoleToLogger replaced.
+const original = { ...console };
 afterEach(() => {
   Object.assign(console, original);
 });
@@ -59,6 +54,7 @@ describe("log settings (CFGP-18)", () => {
 
     console.warn("[Trash] Purged %s expired video(s)", "3");
     console.error("[db] failed", new Error("boom"));
+    // oxlint-disable-next-line no-console -- checks that debug output is dropped at the info level
     console.debug("hidden at info");
 
     const entries = lines.map((line): unknown => JSON.parse(line));
