@@ -994,6 +994,8 @@ describe("live worker capacity (LIVE-02)", () => {
     expect(await liveQueue.getJob(liveJobId(session?.id ?? "", 1))).toBeUndefined();
     expect((await eventsSentTo(endpoint)).map((e) => e.type)).toEqual([
       "live_stream.connected",
+      // Recording is on: the session's recording becomes a video, created as the session closes.
+      "video.created",
       "live_session.ended",
       "live_stream.idle",
     ]);

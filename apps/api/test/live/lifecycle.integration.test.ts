@@ -116,7 +116,7 @@ describe("moveLiveStream", () => {
     const stream = await insertLiveStream(await createOrganization());
     await moveLiveStream(stream.id, "connected");
     const [read] = await db
-      .select({ status: liveStreams.status, updatedAt: liveStreams.updatedAt })
+      .select({ status: liveStreams.status, statusChangedAt: liveStreams.statusChangedAt })
       .from(liveStreams)
       .where(eq(liveStreams.id, stream.id));
     if (!read) throw new Error("stream not found");

@@ -31,7 +31,7 @@ describe("sweepStaleOutput (LIVE-11)", () => {
     const now = Date.now();
     await folder("ls_gone", "ses_a:1", STALE_OUTPUT_MS + 60_000, now);
     await folder("ls_live", "ses_b:1", STALE_OUTPUT_MS + 60_000, now);
-    await folder("ls_live", "ses_b:2", 5_000, now);
+    await folder("ls_live", "ses_b:2", 5000, now);
 
     expect((await sweepStaleOutput(root, STALE_OUTPUT_MS, now)).toSorted()).toEqual([
       "ls_gone/ses_a:1",

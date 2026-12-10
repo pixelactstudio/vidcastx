@@ -443,8 +443,8 @@ describe("the live worker's simulcast endpoints", () => {
 
       expect(data?.targets.find((t) => t.id === youtube.id)?.streamKey).toBe(STREAM_KEY);
       const stored = await storedRow(youtube.id);
-      expect(decryptStreamKey(stored?.streamKeyEncrypted ?? "", current, youtube.id)).toBe(STREAM_KEY);
-      expect(stored?.status).not.toBe("failed");
+      expect(decryptStreamKey(stored.streamKeyEncrypted, current, youtube.id)).toBe(STREAM_KEY);
+      expect(stored.status).not.toBe("failed");
     } finally {
       liveSettings.simulcastPreviousKeys = [];
     }
