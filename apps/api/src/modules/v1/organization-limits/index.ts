@@ -33,7 +33,7 @@ export const organizationLimitsController = new Elysia({
 
 /** Any organization's limits, for the instance's administrators (`INSTANCE_ADMIN_EMAILS`), signed in. */
 export const adminOrganizationLimitsController = new Elysia({
-  prefix: "/admin/organizations/:orgId/limits",
+  prefix: "/admin/organizations/:id/limits",
   name: "admin-organization-limits-controller",
 })
   .use(accessControl)
@@ -45,7 +45,7 @@ export const adminOrganizationLimitsController = new Elysia({
   .get(
     "/",
     async function getAnyOrganizationLimits({ params, status }) {
-      const limits = await OrganizationLimitsService.get(params.orgId);
+      const limits = await OrganizationLimitsService.get(params.id);
       if (!limits) return status(404, { error: "Organization not found" });
       return limits;
     },
@@ -61,9 +61,9 @@ export const adminOrganizationLimitsController = new Elysia({
   .patch(
     "/",
     async function updateAnyOrganizationLimits({ params, body, status }) {
-      const limits = await OrganizationLimitsService.update(params.orgId, body);
+      const limits = await OrganizationLimitsService.update(params.id, body);
       if (!limits) return status(404, { error: "Organization not found" });
-      console.warn(`[admin] Changed the media limits of organization ${params.orgId}`, body);
+      console.warn(`[admin] Changed the media limits of organization ${params.id}`, body);
       return limits;
     },
     {

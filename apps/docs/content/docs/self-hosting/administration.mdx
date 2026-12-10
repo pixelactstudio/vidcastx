@@ -50,5 +50,6 @@ The same actions are under `/api/v1/admin`, for a signed-in administrator's sess
 | `DELETE /api/v1/admin/organizations/{id}`                         | Delete an organization.             |
 | `GET /api/v1/admin/organizations/{id}/domains`                    | List an organization's domains.     |
 | `POST /api/v1/admin/organizations/{id}/domains/{domainId}/verify` | Verify a domain without DNS.        |
+| `GET`, `PATCH /api/v1/admin/organizations/{id}/limits` | Read or change an organization's media limits. |
 
 `ban` and `suspend` take an optional `{"reason": "…"}`, kept with the account or organization.

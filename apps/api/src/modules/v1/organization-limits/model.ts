@@ -44,7 +44,7 @@ const Overrides = t.Object({
   maxUploadBytes: t.Nullable(t.Integer()),
 });
 
-/** What `PATCH /v1/admin/organizations/:orgId/limits` takes: any subset; null returns a limit to the instance's. */
+/** What `PATCH /v1/admin/organizations/:id/limits` takes: any subset; null returns a limit to the instance's. */
 export const UpdateOrganizationLimitsBody = t.Partial(
   t.Object({
     maxConcurrentTranscodes: t.Nullable(limitFields.maxConcurrentTranscodes),
@@ -65,6 +65,6 @@ export const OrganizationLimitsResponse = t.Object({
   instance: t.Composite([Limits], { description: "The install-wide values (env vars)." }),
 });
 
-export const OrgIdParam = t.Object({ orgId: t.String({ pattern: "^[A-Za-z0-9_-]{1,64}$" }) });
+export const OrgIdParam = t.Object({ id: t.String({ pattern: "^[A-Za-z0-9_-]{1,64}$" }) });
 
 export const ErrorResponse = t.Object({ error: t.String() });

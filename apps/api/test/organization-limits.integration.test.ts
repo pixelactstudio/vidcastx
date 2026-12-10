@@ -34,7 +34,7 @@ afterEach(() => {
   instanceAdminSettings.emails = new Set();
 });
 
-const adminLimits = (orgId: string) => api.v1.admin.organizations({ orgId }).limits;
+const adminLimits = (orgId: string) => api.v1.admin.organizations({ id: orgId }).limits;
 
 describe("GET /api/v1/organization/limits", () => {
   it("shows any member the instance's limits when the organization has no overrides", async () => {
