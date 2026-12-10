@@ -113,7 +113,7 @@ describe("the live worker's job", () => {
     liveCaptions: true,
     liveCaptionsLanguage: "de",
     dvrWindowSeconds: 0,
-    updatedAt: new Date(),
+    statusChangedAt: new Date(),
     ingestServerId: "eu-1",
   };
   const session = { id: "lss_1", connections: 2, latency: "standard" as const };

@@ -103,6 +103,13 @@ export const env = createEnv({
     LIVE_ENABLED: z.stringbool().default(false),
     // Live streams one organization may have (idle or live).
     LIVE_MAX_STREAMS_PER_ORG: z.coerce.number().int().min(1).default(10),
+    // Seconds a published stream may wait for a live worker to start it before its session ends with an error.
+    LIVE_START_TIMEOUT_SECONDS: z.coerce.number().int().min(10).max(3600).default(120),
+    // Longest a live session runs (seconds, default 12 h): then it ends, its recording is saved, and the
+    // encoder's reconnect starts a new one. 0: no limit.
+    LIVE_MAX_SESSION_SECONDS: z.coerce.number().int().min(0).max(604_800).default(43_200),
+    // WebRTC (WHEP) viewers one live stream may have at once; more are told to play over HLS.
+    LIVE_WEBRTC_MAX_VIEWERS: z.coerce.number().int().min(1).max(10_000).default(100),
     // Longest DVR window a live stream may ask for, in seconds (default 4 h). 0 turns DVR off for every stream.
     // The live worker keeps that much of each stream on disk: plan for its bitrate times this.
     LIVE_DVR_MAX_SECONDS: z.coerce
@@ -154,6 +161,12 @@ export const env = createEnv({
     SIMULCAST_ENCRYPTION_KEY: z
       .string()
       .regex(/^[0-9a-fA-F]{64}$/, "64 hex characters (openssl rand -hex 32)")
+      .optional(),
+    // Earlier SIMULCAST_ENCRYPTION_KEYs, comma-separated: stored keys they encrypted still decrypt, and are
+    // encrypted again with the current key when read. Drop an old key once every target was read.
+    SIMULCAST_PREVIOUS_ENCRYPTION_KEYS: z
+      .string()
+      .regex(/^[0-9a-fA-F]{64}(,[0-9a-fA-F]{64})*$/, "64 hex characters per key, comma-separated")
       .optional(),
     // SSRF guard off-switch for simulcast targets: allow RTMP servers on loopback/private networks (local dev only).
     SIMULCAST_ALLOW_PRIVATE_URLS: z.stringbool().default(false),

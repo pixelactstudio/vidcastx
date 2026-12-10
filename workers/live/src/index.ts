@@ -10,12 +10,14 @@ import { deleteFile, uploadFile } from "@vidcastx/storage";
 import { startHealthServer } from "@vidcastx/worker-kit/health";
 
 import { createLiveApi } from "./api";
+import { SessionSlots, startCapacityReporter } from "./capacity";
 import { createTranscriber, resolveSttConfig } from "./captions/stt";
 import { env, internalBaseUrl } from "./env";
 import { ingestHlsUrlOf, ingestHostOf, liveInputUrl, liveRenditionUrl, redactSecret } from "./ffmpeg/live-args";
 import { killAllFfmpeg } from "./ffmpeg/process";
 import { LiveFiles } from "./live-files";
-import { createLiveProcessor } from "./live-session";
+import { createLiveProcessor, runPendingCleanups } from "./live-session";
+import { startOutputSweeper } from "./output-sweeper";
 import { startDiskReporter } from "./recording/disk";
 import { startRecordingWorker } from "./recording/recording-worker";
 import { EndAnnouncements } from "./session-end";
@@ -47,38 +49,45 @@ const health = new StreamHealthMonitor({
   redact: (text) => redactSecret(redactSecret(text, env.LIVE_READ_SECRET), encodeURIComponent(env.LIVE_READ_SECRET)),
 });
 
+// The session slots ingest checks before it lets a new encoder in (LIVE-02).
+const slots = new SessionSlots(env.LIVE_MAX_STREAMS_PER_WORKER);
+
+const processLive = createLiveProcessor({
+  api,
+  redis,
+  announcements,
+  files,
+  outputRoot: env.LIVE_OUTPUT_DIR,
+  baseUrl: internalBaseUrl(),
+  inputUrl: ({ streamId, ingest }) => {
+    ingestOfStream.set(streamId, ingest);
+    return inputUrl(streamId);
+  },
+  readSecret: env.LIVE_READ_SECRET,
+  encoder: env.HW_ENCODER,
+  preset: env.LIVE_PRESET,
+  maxHeight: env.LIVE_MAX_HEIGHT,
+  // Low latency goes through the session's own ingest server too: its renditions are published
+  // back there, and its LL-HLS is read there.
+  lowLatency: {
+    publishUrl: ({ streamId, ingest }, rendition) =>
+      liveRenditionUrl({
+        ...ingestHostOf(ingest, { host: env.MEDIAMTX_HOST, port: env.MEDIAMTX_RTSP_PORT }),
+        readSecret: env.LIVE_READ_SECRET,
+        streamId,
+        rendition,
+      }),
+    hls: ({ ingest }) => ({
+      url: ingestHlsUrlOf(ingest, { host: env.MEDIAMTX_HOST, port: env.MEDIAMTX_HLS_PORT }),
+      secret: env.LIVE_READ_SECRET,
+    }),
+  },
+  transcribe: stt ? createTranscriber(stt) : undefined,
+});
+
 const liveWorker = new Worker<LiveJobData>(
   QUEUES.LIVE,
-  createLiveProcessor({
-    api,
-    redis,
-    announcements,
-    files,
-    outputRoot: env.LIVE_OUTPUT_DIR,
-    baseUrl: internalBaseUrl(),
-    inputUrl: ({ streamId, ingest }) => {
-      ingestOfStream.set(streamId, ingest);
-      return inputUrl(streamId);
-    },
-    readSecret: env.LIVE_READ_SECRET,
-    encoder: env.HW_ENCODER,
-    // Low latency goes through the session's own ingest server too: its renditions are published
-    // back there, and its LL-HLS is read there.
-    lowLatency: {
-      publishUrl: ({ streamId, ingest }, rendition) =>
-        liveRenditionUrl({
-          ...ingestHostOf(ingest, { host: env.MEDIAMTX_HOST, port: env.MEDIAMTX_RTSP_PORT }),
-          readSecret: env.LIVE_READ_SECRET,
-          streamId,
-          rendition,
-        }),
-      hls: ({ ingest }) => ({
-        url: ingestHlsUrlOf(ingest, { host: env.MEDIAMTX_HOST, port: env.MEDIAMTX_HLS_PORT }),
-        secret: env.LIVE_READ_SECRET,
-      }),
-    },
-    transcribe: stt ? createTranscriber(stt) : undefined,
-  }),
+  (job) => slots.hold(() => processLive(job)),
   // A session runs for hours: concurrency is the number of streams, not throughput.
   { connection: redis, concurrency: env.LIVE_MAX_STREAMS_PER_WORKER },
 );
@@ -116,6 +125,11 @@ const stopDiskReporter = startDiskReporter({
   key: liveRecordingDiskKey(env.LIVE_INGEST_SERVER_ID),
 });
 
+const stopCapacityReporter = startCapacityReporter({ redis, workerId: internalBaseUrl(), slots });
+
+// Session folders a restart or crash left behind, before their cleanup ran (LIVE-11).
+const stopOutputSweeper = startOutputSweeper(env.LIVE_OUTPUT_DIR);
+
 // A worker that exits leaves its FFmpeg processes behind otherwise; the sessions' jobs stall and move on.
 process.once("exit", killAllFfmpeg);
 
@@ -149,7 +163,15 @@ registerWorkerShutdown(
   {
     name: "live",
     close: async (force?: boolean) => {
-      await Promise.all([liveWorker.close(force), recordingWorker.close(force), stopDiskReporter()]);
+      stopOutputSweeper();
+      await Promise.all([
+        stopCapacityReporter(),
+        liveWorker.close(force),
+        recordingWorker.close(force),
+        stopDiskReporter(),
+      ]);
+      // The sessions that just ended would keep their folders: their linger outlasts the grace.
+      await runPendingCleanups();
     },
   },
   { label: "live", graceMs: env.SHUTDOWN_GRACE_SECONDS * 1000 },

@@ -3,7 +3,8 @@ import { accessControl } from "@server/auth";
 import { emitLiveSessionEnded, emitLiveStreamDeleted, emitLiveStreamEvent } from "@server/live/events";
 import { readLiveStreamHealth } from "@server/live/health";
 import { iceServersFor } from "@server/live/ice-servers";
-import { WEBRTC_NEEDS_STANDARD } from "@server/live/ingest-auth";
+import { startCompleteCooldown, WEBRTC_NEEDS_STANDARD } from "@server/live/ingest-auth";
+import { disconnectPublisherBestEffort } from "@server/live/ingest-sync";
 import { moveLiveStream } from "@server/live/lifecycle";
 import { ingestServerOf } from "@server/live/placement";
 import { presentLiveStream } from "@server/live/presenter";
@@ -271,12 +272,16 @@ const liveStreamItemController = new Elysia({
     async function completeLiveStream({ liveStream, principal, status }) {
       if (!isLive(liveStream.status)) return status(409, { error: `The live stream is ${liveStream.status}` });
       const result = await moveTo(liveStream.id, principal.orgId, "idle", "completed");
-      return result.ok ? result.stream : status(result.code, { error: result.error });
+      if (!result.ok) return status(result.code, { error: result.error });
+      // The encoder goes now, and its automatic reconnect does not open a new session right away (LIVE-25).
+      await startCompleteCooldown(liveStream.id);
+      await disconnectPublisherBestEffort(liveStream.id);
+      return result.stream;
     },
     {
       detail: operation("Live Streams", "End the current session", {
         description:
-          "Ends the live session now, without waiting for the encoder or the reconnect window: the stream becomes `idle` and its recording is finished. Sends `live_session.ended` (reason `completed`) and `live_stream.idle`. 409 when the stream is not live. Needs an owner or admin role (API keys qualify).",
+          "Ends the live session now, without waiting for the encoder or the reconnect window: the stream becomes `idle`, its recording is finished and the encoder is disconnected. For 30 seconds the stream refuses a new session, so an encoder that reconnects on its own does not start one; to keep it off longer, disable the stream. Sends `live_session.ended` (reason `completed`) and `live_stream.idle`. 409 when the stream is not live. Needs an owner or admin role (API keys qualify).",
       }),
       requireManager: true,
       response: MOVE_RESPONSES,

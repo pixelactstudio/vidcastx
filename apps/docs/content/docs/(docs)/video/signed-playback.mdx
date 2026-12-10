@@ -113,6 +113,8 @@ The API checks the token on every playlist and metadata request: when the page l
 
 A token therefore has to outlast the page load and the first minutes of playback, not the whole video. A fresh token on every page load, valid for an hour, suits most sites. Raise it for long videos viewers pause and come back to, and lower it for links that might be forwarded.
 
+A live stream is different: players reload its playlists every few seconds for as long as viewers watch, and each reload checks the token. A viewer whose token expires during the broadcast is cut off with "This link has expired". For a signed live stream, issue the token with `POST /api/v1/live-streams/{id}/playback-token` and a `ttlSeconds` that covers the whole event plus a margin (a 3-hour event: `14400`). To give a viewer a fresh token without a new page, set the player's `token` attribute to it: the player loads the stream again with it.
+
 The token travels in the query string, so it shows up in access logs of proxies in front of your API. Another reason to keep it short-lived.
 
 ## Rotate the signing secret
