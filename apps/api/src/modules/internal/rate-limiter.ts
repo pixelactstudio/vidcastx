@@ -186,3 +186,20 @@ export const liveAuthRateLimiter: Limiter = new RedisRateLimiter("live-auth", {
   limit: env.RATE_LIMIT_LIVE_AUTH_FAILURES_PER_MINUTE,
   windowMs: 60_000,
 });
+
+/**
+ * `POST /internal/live/auth`: 120 refused attempts per minute per caller, whatever encoder address it
+ * reports (LIVE-24). The per-encoder limit above keys on `ip` from the body, which a direct caller
+ * could change on every attempt; this one keys on the socket alone. MediaMTX forwards every encoder
+ * of its server, so it is set well above what encoders with a wrong key send.
+ */
+export const liveAuthCallerRateLimiter: Limiter = new RedisRateLimiter("live-auth-caller", {
+  limit: 120,
+  windowMs: 60_000,
+});
+
+/**
+ * `POST /internal/live/events`: 600 hook calls per minute per caller (LIVE-24). Each call reads the
+ * stream and asks MediaMTX's control API; MediaMTX sends two per session (online, offline).
+ */
+export const liveEventsRateLimiter: Limiter = new RedisRateLimiter("live-events", { limit: 600, windowMs: 60_000 });

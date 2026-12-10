@@ -7,7 +7,7 @@ import { generateId } from "@vidcastx/database/utils/id";
 
 import { presentSimulcastTarget } from "./presenter";
 import { liveSettings } from "./settings";
-import { decryptStreamKey, encryptStreamKey, StreamKeyDecryptionError, streamKeyHint } from "./simulcast-crypto";
+import { decryptStreamKeyWithAny, encryptStreamKey, StreamKeyDecryptionError, streamKeyHint } from "./simulcast-crypto";
 import { emitSimulcastTargetEvent, SIMULCAST_STATUS_EVENTS } from "./simulcast-events";
 import { checkSimulcastUrl, publishUrlOf } from "./simulcast-url";
 
@@ -37,6 +37,8 @@ export interface WorkerSimulcastTarget {
   id: string;
   publishUrl: string;
   streamKey: string;
+  /** Changes when someone asks to reconnect: the worker restarts the target's forwarder (KNOWN-05). */
+  reconnects: number;
 }
 
 export type WorkerTargetsResult =
@@ -70,11 +72,29 @@ async function setStatus(target: SimulcastTarget, status: SimulcastTargetStatus,
   return changed;
 }
 
+/** Store a key an earlier encryption key opened under the current one (LIVE-28). A failure is logged. */
+async function reencrypt(target: SimulcastTarget, streamKey: string, key: Buffer): Promise<void> {
+  try {
+    await db
+      .update(simulcastTargets)
+      .set({ streamKeyEncrypted: encryptStreamKey(streamKey, key, target.id) })
+      .where(eq(simulcastTargets.id, target.id));
+  } catch (error) {
+    console.error("[simulcast] Could not encrypt the stream key of %s with the current key", target.id, error);
+  }
+}
+
 /** Decrypt a target's key and re-check its server; a target that fails either is marked `failed`. */
 async function workerTarget(target: SimulcastTarget, key: Buffer): Promise<WorkerSimulcastTarget | null> {
   let streamKey: string;
   try {
-    streamKey = decryptStreamKey(target.streamKeyEncrypted, key, target.id);
+    const opened = decryptStreamKeyWithAny(
+      target.streamKeyEncrypted,
+      [key, ...liveSettings.simulcastPreviousKeys],
+      target.id,
+    );
+    streamKey = opened.streamKey;
+    if (opened.keyIndex > 0) await reencrypt(target, streamKey, key);
   } catch (error) {
     if (!(error instanceof StreamKeyDecryptionError)) throw error;
     console.error("[simulcast] Could not decrypt the stream key of %s", target.id, error);
@@ -86,7 +106,7 @@ async function workerTarget(target: SimulcastTarget, key: Buffer): Promise<Worke
     await setStatus(target, "failed", url.error);
     return null;
   }
-  return { id: target.id, publishUrl: publishUrlOf(url.url, streamKey), streamKey };
+  return { id: target.id, publishUrl: publishUrlOf(url.url, streamKey), streamKey, reconnects: target.reconnects };
 }
 
 export const SimulcastService = {
@@ -154,9 +174,9 @@ export const SimulcastService = {
   },
 
   /**
-   * Change a target. A new server or key clears a `failed` status (back to
-   * `idle`), so the worker tries it again; a live stream picks the change up
-   * within seconds.
+   * Change a target. Saving a `failed` target, changed or not, is a request
+   * to reconnect it (KNOWN-05): back to `idle`, and the worker tries again. A
+   * live stream picks the change up within seconds.
    */
   async update(target: SimulcastTarget, patch: UpdateSimulcastTarget) {
     const set: Partial<typeof simulcastTargets.$inferInsert> = {};
@@ -173,8 +193,15 @@ export const SimulcastService = {
       set.streamKeyEncrypted = encryptStreamKey(patch.streamKey, key, target.id);
       set.streamKeyHint = streamKeyHint(patch.streamKey);
     }
-    const retry = (set.url !== undefined || set.streamKeyEncrypted !== undefined) && target.status === "failed";
-    if (retry) Object.assign(set, { status: "idle", lastError: null, statusChangedAt: new Date() });
+    const retry = target.status === "failed";
+    if (retry) {
+      Object.assign(set, {
+        status: "idle",
+        lastError: null,
+        statusChangedAt: new Date(),
+        reconnects: sql`${simulcastTargets.reconnects} + 1`,
+      });
+    }
 
     const [updated] =
       Object.keys(set).length === 0
@@ -184,6 +211,27 @@ export const SimulcastService = {
     await emitSimulcastTargetEvent("simulcast_target.updated", updated);
     if (retry) await emitSimulcastTargetEvent("simulcast_target.idle", updated);
     return { ok: true as const, target: presentSimulcastTarget(updated) };
+  },
+
+  /**
+   * Reconnect a target now, whatever its status (KNOWN-05): it goes back to
+   * `idle` and the live worker restarts its forwarder within seconds, with a
+   * fresh retry budget. Sends `simulcast_target.idle` when the status changed.
+   */
+  async reconnect(target: SimulcastTarget) {
+    const [updated] = await db
+      .update(simulcastTargets)
+      .set({
+        status: "idle",
+        lastError: null,
+        reconnects: sql`${simulcastTargets.reconnects} + 1`,
+        ...(target.status === "idle" ? {} : { statusChangedAt: new Date() }),
+      })
+      .where(eq(simulcastTargets.id, target.id))
+      .returning();
+    if (!updated) throw new Error(`Reconnect of simulcast target ${target.id} returned no row`);
+    if (target.status !== "idle") await emitSimulcastTargetEvent("simulcast_target.idle", updated);
+    return presentSimulcastTarget(updated);
   },
 
   /** Remove a target; a live stream stops forwarding to it within seconds. */

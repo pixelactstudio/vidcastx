@@ -2,21 +2,25 @@ import type { LiveStreamStatus } from "@vidcastx/database/schema/live-stream-sch
 import type { LiveJobData } from "@vidcastx/queue/types";
 import { ONLINE_GRACE_MS, reconcileLiveStreams } from "@server/live/ingest-sync";
 import { moveLiveStream } from "@server/live/lifecycle";
-import { setMediaMtxClient } from "@server/live/mediamtx";
+import { MEDIAMTX_API_USER, setMediaMtxClient } from "@server/live/mediamtx";
 import { signPublishToken } from "@server/live/publish-token";
 import { liveSettings } from "@server/live/settings";
 import { generateStreamKey } from "@server/live/stream-key";
 import { dispatcherCronPlugin, reconcileLiveOnce } from "@server/modules/internal/cron";
-import { liveAuthRateLimiter } from "@server/modules/internal/rate-limiter";
+import {
+  liveAuthCallerRateLimiter,
+  liveAuthRateLimiter,
+  liveEventsRateLimiter,
+} from "@server/modules/internal/rate-limiter";
 import { signPlaybackToken } from "@server/modules/v1/playback/token";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 
 import { and, asc, eq, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream-schema";
 import { generateId } from "@vidcastx/database/utils/id";
 import { liveQueue, Worker } from "@vidcastx/queue";
-import { LIVE_ENDED_CHANNEL, liveEndedKey, liveJobId, QUEUES } from "@vidcastx/queue/types";
+import { LIVE_ENDED_CHANNEL, liveCapacityKey, liveEndedKey, liveJobId, QUEUES } from "@vidcastx/queue/types";
 import { redis } from "@vidcastx/redis";
 
 import { api, useTestApp } from "../helpers/app";
@@ -55,6 +59,8 @@ beforeEach(async () => {
   mediaMtx = new FakeMediaMtx();
   setMediaMtxClient(mediaMtx);
   await liveAuthRateLimiter.clear();
+  await liveAuthCallerRateLimiter.clear();
+  await liveEventsRateLimiter.clear();
   liveSettings.readSecret = READ_SECRET;
   endedMessages.length = 0;
   await liveQueue.obliterate({ force: true });
@@ -101,7 +107,7 @@ async function openSession(liveStreamId: string) {
 async function ageStatus(liveStreamId: string, seconds: number): Promise<void> {
   // Raw SQL: Drizzle's `$onUpdate` would set updated_at back to now.
   await db.execute(
-    sql`UPDATE live_stream SET updated_at = now() - make_interval(secs => ${seconds}) WHERE id = ${liveStreamId}`,
+    sql`UPDATE live_stream SET status_changed_at = now() - make_interval(secs => ${seconds}) WHERE id = ${liveStreamId}`,
   );
 }
 
@@ -328,7 +334,28 @@ describe("POST /internal/live/auth: read and other actions", () => {
     expect(status).toBe(401);
   });
 
-  it("refuses playback, api and every other action", async () => {
+  it("lets only the API's own user into MediaMTX's control API (LIVE-05)", async () => {
+    const { streamKey } = await streamWithKey(await createOrganization());
+
+    expect((await auth({ action: "api", path: "", user: MEDIAMTX_API_USER, password: READ_SECRET })).status).toBe(200);
+    const refused = [
+      { user: MEDIAMTX_API_USER, password: "x".repeat(40) },
+      { user: "live-worker", password: READ_SECRET },
+      { user: "", password: "" },
+      { user: MEDIAMTX_API_USER, password: streamKey },
+    ];
+    for (const credentials of refused) {
+      expect((await auth({ action: "api", path: "", ...credentials })).status).toBe(401);
+    }
+  });
+
+  it("refuses the control API to everyone while no read secret is configured", async () => {
+    liveSettings.readSecret = undefined;
+
+    expect((await auth({ action: "api", path: "", user: MEDIAMTX_API_USER, password: "" })).status).toBe(401);
+  });
+
+  it("refuses playback, metrics and every other action", async () => {
     const { stream, streamKey } = await streamWithKey(await createOrganization());
 
     for (const action of ["playback", "api", "metrics", "pprof"]) {
@@ -364,6 +391,30 @@ describe("POST /internal/live/auth: rate limit", () => {
       expect((await auth({ action: "read", path, user: "live-worker", password: READ_SECRET })).status).toBe(200);
     }
     expect((await auth({ action: "publish", path, password: streamKey })).status).toBe(200);
+  });
+
+  it("limits a caller that reports a new encoder address on every attempt (LIVE-24)", async () => {
+    const { stream } = await streamWithKey(await createOrganization());
+    const path = `live/${stream.id}`;
+    const wrong = `${stream.id}_${"x".repeat(32)}`;
+
+    for (let index = 0; index < 120; index++) {
+      const ip = `198.51.100.${String(index % 250)}-${String(index)}`;
+      expect((await auth({ action: "publish", path, password: wrong, ip })).status).toBe(401);
+    }
+
+    expect((await auth({ action: "publish", path, password: wrong, ip: "192.0.2.1" })).status).toBe(429);
+  });
+});
+
+describe("POST /internal/live/events: rate limit (LIVE-24)", () => {
+  it("answers 429 after 600 calls a minute from one caller", async () => {
+    // Test requests have no socket address: the route keys them as "unknown".
+    for (let index = 0; index < 599; index++) await liveEventsRateLimiter.isAllowed("unknown");
+    const { stream } = await streamWithKey(await createOrganization());
+
+    expect((await event(`live/${stream.id}`, "offline")).status).toBe(200);
+    expect((await event(`live/${stream.id}`, "offline")).status).toBe(429);
   });
 });
 
@@ -630,6 +681,19 @@ describe("reconciliation", () => {
     expect((await sessionsOf(stream.id))[0]).toMatchObject({ endReason: "disconnected" });
   });
 
+  it("times the reconnect window from the disconnect, not from a later edit of the stream (LIVE-21)", async () => {
+    const { stream } = await streamWithKey(await createOrganization(), { reconnectWindowSeconds: 30 });
+    await moveLiveStream(stream.id, "connected");
+    await moveLiveStream(stream.id, "disconnected");
+    await ageStatus(stream.id, 31);
+
+    // Renaming the stream bumps updated_at, not the time the window counts from.
+    await db.update(liveStreams).set({ name: "Renamed while away" }).where(eq(liveStreams.id, stream.id));
+
+    expect(await reconcile()).toEqual({ idle: 1 });
+    expect(await statusOf(stream.id)).toBe("idle");
+  });
+
   it("disconnects an unexpected publisher once it has been online past the grace period", async () => {
     const { stream } = await streamWithKey(await createOrganization());
     // Online, but the stream is idle: the online hook was lost (or the session was ended through the API).
@@ -685,6 +749,48 @@ describe("reconciliation", () => {
     liveSettings.enabled = true;
     await reconcileLiveOnce();
     expect(await statusOf(stream.id)).toBe("idle");
+  });
+});
+
+describe("reconciliation racing the ingest hooks", () => {
+  it("leaves a stream alone when its encoder came back after the pass read MediaMTX", async () => {
+    const { stream } = await streamWithKey(await createOrganization(), { reconnectWindowSeconds: 30 });
+    await moveLiveStream(stream.id, "connected");
+    await moveLiveStream(stream.id, "disconnected");
+    await ageStatus(stream.id, 31);
+    // The pass reads MediaMTX (no publisher); then the encoder reconnects and its hook runs.
+    mediaMtx.afterNextList = async () => {
+      mediaMtx.publish(stream.id, new Date());
+      expect((await event(`live/${stream.id}`, "online")).data).toEqual({ outcome: "connected" });
+    };
+
+    await reconcile();
+
+    expect(await statusOf(stream.id)).toBe("connected");
+    const sessions = await sessionsOf(stream.id);
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0]).toMatchObject({ endedAt: null, connections: 2 });
+    expect(mediaMtx.kicked).toEqual([]);
+  });
+});
+
+describe("reconciliation racing the ingest hooks, after the pass's second reading", () => {
+  it("does not end a session the encoder resumed while the pass moved it", async () => {
+    const { stream } = await streamWithKey(await createOrganization(), { reconnectWindowSeconds: 30 });
+    await moveLiveStream(stream.id, "connected");
+    await moveLiveStream(stream.id, "disconnected");
+    await ageStatus(stream.id, 31);
+    // The pass reads the stream and its path again; the encoder reconnects right after that reading.
+    mediaMtx.afterNextGetPath = async () => {
+      mediaMtx.publish(stream.id, new Date());
+      expect((await event(`live/${stream.id}`, "online")).data).toEqual({ outcome: "connected" });
+    };
+
+    expect(await reconcile()).toEqual({ unchanged: 1 });
+
+    expect(await statusOf(stream.id)).toBe("connected");
+    expect(await sessionsOf(stream.id)).toHaveLength(1);
+    expect((await openSession(stream.id))?.connections).toBe(2);
   });
 });
 
@@ -823,5 +929,149 @@ describe("MediaMTX recording, per session", () => {
     mediaMtx.refuseRecording = false;
     await reconcile();
     expect(mediaMtx.records(stream.id)).toBe(true);
+  });
+});
+
+/** A live worker's report of its session slots, as `workers/live/src/capacity.ts` writes it. */
+async function reportCapacity(workerId: string, slots: number, busy: number): Promise<void> {
+  const report = { slots, busy, reportedAt: new Date().toISOString() };
+  await redis.set(liveCapacityKey(workerId), JSON.stringify(report), "EX", 30);
+}
+
+describe("live worker capacity (LIVE-02)", () => {
+  afterEach(async () => {
+    await redis.del(liveCapacityKey("worker-a"), liveCapacityKey("worker-b"));
+  });
+
+  it("refuses a new session while every live worker is full, and says why", async () => {
+    const { stream, streamKey } = await streamWithKey(await createOrganization());
+    await reportCapacity("worker-a", 2, 2);
+    await reportCapacity("worker-b", 1, 1);
+
+    const { status, error } = await auth({ action: "publish", path: `live/${stream.id}`, password: streamKey });
+
+    expect(status).toBe(403);
+    expect(error?.value).toEqual({ error: "No live worker is free to process the stream" });
+  });
+
+  it("lets a new session in while a worker has a free slot, or while no worker has reported", async () => {
+    const { stream, streamKey } = await streamWithKey(await createOrganization());
+
+    expect((await auth({ action: "publish", path: `live/${stream.id}`, password: streamKey })).status).toBe(200);
+
+    await reportCapacity("worker-a", 2, 2);
+    await reportCapacity("worker-b", 2, 1);
+    expect((await auth({ action: "publish", path: `live/${stream.id}`, password: streamKey })).status).toBe(200);
+  });
+
+  it("lets an encoder back in during the reconnect window even when every worker is full", async () => {
+    const { stream, streamKey } = await streamWithKey(await createOrganization(), { status: "disconnected" });
+    await reportCapacity("worker-a", 1, 1);
+
+    expect((await auth({ action: "publish", path: `live/${stream.id}`, password: streamKey })).status).toBe(200);
+  });
+
+  it("ends a session no live worker started in time: reason error, a webhook, the encoder disconnected", async () => {
+    const orgId = await createOrganization();
+    const endpoint = await subscribeToEverything(orgId);
+    const { stream } = await streamWithKey(orgId);
+    mediaMtx.publish(stream.id);
+    await event(`live/${stream.id}`, "online");
+    const session = await openSession(stream.id);
+    // No worker takes the job: the stream stays `connected`.
+
+    expect(await reconcile(new Date(Date.now() + 30_000))).toEqual({ unchanged: 1 });
+    expect(await statusOf(stream.id)).toBe("connected");
+
+    await reconcile(new Date(Date.now() + 10 * 60_000));
+
+    expect(await statusOf(stream.id)).toBe("idle");
+    expect((await sessionsOf(stream.id))[0]).toMatchObject({
+      endReason: "error",
+      endMessage: "No live worker started the stream in time",
+    });
+    expect(mediaMtx.kicked).toHaveLength(1);
+    expect(await liveQueue.getJob(liveJobId(session?.id ?? "", 1))).toBeUndefined();
+    expect((await eventsSentTo(endpoint)).map((e) => e.type)).toEqual([
+      "live_stream.connected",
+      // Recording is on: the session's recording becomes a video, created as the session closes.
+      "video.created",
+      "live_session.ended",
+      "live_stream.idle",
+    ]);
+  });
+});
+
+describe("complete ends the encoder's connection (LIVE-25)", () => {
+  it("kicks the encoder and refuses its automatic reconnect for a short while", async () => {
+    const session = await createSession();
+    const { stream, streamKey } = await streamWithKey(session.orgId);
+    const source = mediaMtx.publish(stream.id);
+    await moveLiveStream(stream.id, "connected");
+    await moveLiveStream(stream.id, "active");
+
+    const { status } = await api.v1["live-streams"]({ id: stream.id }).complete.post(undefined, {
+      headers: session.headers,
+    });
+
+    expect(status).toBe(200);
+    expect(await statusOf(stream.id)).toBe("idle");
+    expect(mediaMtx.kicked).toEqual([source]);
+
+    const retry = await auth({ action: "publish", path: `live/${stream.id}`, password: streamKey });
+    expect(retry.status).toBe(403);
+    expect(retry.error?.value).toEqual({ error: "The live stream was just ended; reconnect in a moment" });
+
+    await redis.del(`live:completed:${stream.id}`);
+    expect((await auth({ action: "publish", path: `live/${stream.id}`, password: streamKey })).status).toBe(200);
+  });
+});
+
+describe("maximum session length (LIVE-08)", () => {
+  it("ends a session past LIVE_MAX_SESSION_SECONDS and disconnects the encoder, whose reconnect starts the next", async () => {
+    const { stream } = await streamWithKey(await createOrganization());
+    const source = mediaMtx.publish(stream.id);
+    await event(`live/${stream.id}`, "online");
+    await moveLiveStream(stream.id, "active");
+    const session = await openSession(stream.id);
+    const longAgo = new Date(Date.now() - (liveSettings.maxSessionSeconds + 60) * 1000);
+    await db
+      .update(liveSessions)
+      .set({ startedAt: longAgo })
+      .where(eq(liveSessions.id, session?.id ?? ""));
+
+    await reconcile();
+
+    expect(await statusOf(stream.id)).toBe("idle");
+    expect((await sessionsOf(stream.id))[0]).toMatchObject({
+      endReason: "completed",
+      endMessage: "The session reached its maximum length; the next one starts when the encoder reconnects",
+    });
+    expect(mediaMtx.kicked).toEqual([source]);
+
+    // No cooldown, unlike `complete`: the encoder comes straight back as a new session.
+    mediaMtx.publish(stream.id);
+    await event(`live/${stream.id}`, "online");
+    expect(await sessionsOf(stream.id)).toHaveLength(2);
+  });
+
+  it("leaves sessions alone with LIVE_MAX_SESSION_SECONDS=0", async () => {
+    const max = liveSettings.maxSessionSeconds;
+    liveSettings.maxSessionSeconds = 0;
+    onTestFinished(() => {
+      liveSettings.maxSessionSeconds = max;
+    });
+    const { stream } = await streamWithKey(await createOrganization());
+    mediaMtx.publish(stream.id);
+    await event(`live/${stream.id}`, "online");
+    await moveLiveStream(stream.id, "active");
+    await db
+      .update(liveSessions)
+      .set({ startedAt: new Date(Date.now() - 30 * 24 * 3600 * 1000) })
+      .where(eq(liveSessions.liveStreamId, stream.id));
+
+    await reconcile();
+
+    expect(await statusOf(stream.id)).toBe("active");
   });
 });

@@ -1,6 +1,6 @@
 {
-  "id": "3f5c0f8f-45e1-4f40-92b8-5acb906e619b",
-  "prevId": "09b546ca-c816-4753-a239-4a33f391d4ed",
+  "id": "beed221c-ba23-4b23-9dc4-d17fa0a3154f",
+  "prevId": "4edabf38-6cc0-40a4-a491-5dba91198cd6",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -207,28 +207,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "invitation_pending_organizationId_email_uidx": {
-          "name": "invitation_pending_organizationId_email_uidx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "email",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"invitation\".\"status\" = 'pending'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -320,27 +298,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "member_organizationId_userId_uidx": {
-          "name": "member_organizationId_userId_uidx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -1136,22 +1093,6 @@
           ],
           "isUnique": false,
           "where": "\"video\".\"pinned\" = true",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "video_deletedAt_idx": {
-          "name": "video_deletedAt_idx",
-          "columns": [
-            {
-              "expression": "deleted_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"video\".\"deleted_at\" IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -2762,6 +2703,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "end_message": {
+          "name": "end_message",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "latency": {
           "name": "latency",
           "type": "live_stream_latency",
@@ -2950,6 +2897,13 @@
           "notNull": true,
           "default": "'idle'"
         },
+        "status_changed_at": {
+          "name": "status_changed_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
         "mode": {
           "name": "mode",
           "type": "live_stream_mode",
@@ -2992,6 +2946,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": true
+        },
+        "recording_visibility": {
+          "name": "recording_visibility",
+          "type": "visibility",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
         },
         "live_captions": {
           "name": "live_captions",
@@ -3249,6 +3210,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "reconnects": {
+          "name": "reconnects",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         },
         "status_changed_at": {
           "name": "status_changed_at",

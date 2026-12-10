@@ -221,7 +221,7 @@ stateDiagram-v2
 `}
 />
 
-Every status change goes through one state machine in the API, which opens and closes sessions and sends the webhook for the status the stream enters. Moves it does not allow, such as `disabled` to `connected`, are refused. With `reconnectWindowSeconds` at `0`, a stream goes from `connected` or `active` straight back to `idle` when the encoder leaves. The API checks for reconnect windows that ran out every 5 seconds, so a session can end a few seconds after its window.
+Every status change goes through one state machine in the API, which opens and closes sessions and sends the webhook for the status the stream enters. Moves it does not allow, such as `disabled` to `connected`, are refused. With `reconnectWindowSeconds` at `0`, a stream goes from `connected` or `active` straight back to `idle` when the encoder leaves. The API checks for reconnect windows that ran out every 5 seconds, so a session can end a few seconds after its window. The window counts from the moment the stream went `disconnected`; editing the stream meanwhile does not extend it.
 
 ## Sessions
 
@@ -236,16 +236,17 @@ A session starts each time a stream goes from `idle` to `connected`, and ends wh
 | `startedAt`        | When the encoder connected.                                                                                   |
 | `endedAt`          | When the session ended; `null` while it is open.                                                              |
 | `endReason`        | Why it ended (below); `null` while it is open.                                                                |
+| `endMessage`       | For an `error` end, what went wrong in a sentence; `null` otherwise.                                          |
 | `latency`          | The latency the session ran at: the stream's `latency` when it opened.                                        |
 | `recordingVideoId` | The video the session's [recording](/docs/live/recordings) became (`vid_...`). `null` when recording was off. |
 
-| `endReason`    | Cause                                                                                                                               |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `disconnected` | The encoder left and did not come back within the reconnect window.                                                                 |
-| `completed`    | Someone called [End the current session](/docs/api-reference/live-streams/end-the-current-session).                                 |
-| `disabled`     | The stream was disabled while live.                                                                                                 |
-| `deleted`      | The stream was deleted while live.                                                                                                  |
-| `error`        | The live worker could not keep FFmpeg running for the session. See [Stream health](/docs/live/health#sessions-that-end-with-error). |
+| `endReason`    | Cause                                                                                                                                                                                       |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `disconnected` | The encoder left and did not come back within the reconnect window.                                                                                                                         |
+| `completed`    | Someone called [End the current session](/docs/api-reference/live-streams/end-the-current-session).                                                                                         |
+| `disabled`     | The stream was disabled while live.                                                                                                                                                         |
+| `deleted`      | The stream was deleted while live.                                                                                                                                                          |
+| `error`        | The live worker could not keep FFmpeg running, or no live worker started the session in time. `endMessage` says which. See [Stream health](/docs/live/health#sessions-that-end-with-error). |
 
 ## Ending, disabling and deleting
 
@@ -333,6 +334,8 @@ While a stream has nothing to play, its playlists answer `404` with the reason i
 | `The live stream is starting` | `connected`: the first segments are not out yet. |
 | `The live stream has ended`   | The last session ended.                          |
 | `The live stream is disabled` | `disabled`.                                      |
+
+For one minute after a session ends, viewers who were watching it get its last playlists instead, with `#EXT-X-ENDLIST` at the end of each media playlist, and its last segments while the worker still has them (30 seconds). hls.js, Safari, ExoPlayer and other standard players then play to the end and stop, instead of failing on a `404`. This applies to standard-latency sessions; a [low-latency](/docs/live/low-latency) session's playlists answer `404` at once.
 
 When the live worker is briefly away, for example while it restarts FFmpeg, they answer `503` with `Retry-After: 1`.
 

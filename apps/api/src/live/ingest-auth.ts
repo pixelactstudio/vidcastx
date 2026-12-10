@@ -1,11 +1,14 @@
 import { and, eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { liveStreams } from "@vidcastx/database/schema/live-stream-schema";
+import { redis } from "@vidcastx/redis";
 
 import { safeEqual } from "../modules/internal/credentials";
 import { inLiveOrganization } from "../modules/v1/playback/live-organization";
 import { verifyPlaybackToken } from "../modules/v1/playback/token";
+import { liveWorkersFull } from "./capacity";
 import { livePath, liveStreamIdFromPath, liveStreamIdFromRenditionPath, liveStreamIdFromWebrtcPath } from "./ingest";
+import { MEDIAMTX_API_USER } from "./mediamtx";
 import { ingestServerOf } from "./placement";
 import { verifyPublishToken } from "./publish-token";
 import { recordingStorageFull } from "./recording";
@@ -55,6 +58,26 @@ export const WEBRTC_NEEDS_STANDARD = {
 } as const;
 const NOT_ALLOWED = { allowed: false, status: 401, error: "Not allowed" } as const;
 
+/**
+ * After a session is ended through the API (`complete`), its encoder is disconnected, and a new
+ * session is refused for this long: encoders such as OBS reconnect on their own, which would
+ * otherwise open a fresh session (and recording) at once (LIVE-25).
+ */
+export const COMPLETE_COOLDOWN_SECONDS = 30;
+
+function completedKey(liveStreamId: string): string {
+  return `live:completed:${liveStreamId}`;
+}
+
+/** Refuse new sessions of the stream for `COMPLETE_COOLDOWN_SECONDS`; a Redis failure is logged. */
+export async function startCompleteCooldown(liveStreamId: string): Promise<void> {
+  try {
+    await redis.set(completedKey(liveStreamId), "1", "EX", COMPLETE_COOLDOWN_SECONDS);
+  } catch (error) {
+    console.error("[live] Could not start the cooldown of %s after complete", liveStreamId, error);
+  }
+}
+
 async function findStream(liveStreamId: string) {
   const [stream] = await db
     .select({
@@ -76,7 +99,8 @@ type PublishingStream = NonNullable<Awaited<ReturnType<typeof findStream>>>;
  * stream's ingest server, and the stream is neither disabled nor already live
  * (a stream inside its reconnect window, `disconnected`, takes its encoder
  * back). A new session is refused while the recordings volume is nearly full
- * (the live worker reports it); a reconnect continues its session and is let in.
+ * (the live worker reports it), or while every live worker is full (LIVE-02);
+ * a reconnect continues its session and is let in.
  */
 async function checkPublishable(
   liveStreamId: string,
@@ -95,6 +119,13 @@ async function checkPublishable(
   // The recordings volume that fills up is the one next to the stream's ingest server.
   if (stream.status === "idle" && (await recordingStorageFull(ingestServerOf(stream).id))) {
     return { allowed: false, status: 403, error: "Recording storage is nearly full" };
+  }
+  if (stream.status === "idle" && (await redis.exists(completedKey(liveStreamId))) === 1) {
+    return { allowed: false, status: 403, error: "The live stream was just ended; reconnect in a moment" };
+  }
+  if (stream.status === "idle" && (await liveWorkersFull())) {
+    console.warn("[live] Refused a new session of %s: every live worker is full", liveStreamId);
+    return { allowed: false, status: 403, error: "No live worker is free to process the stream" };
   }
   return { allowed: true, liveStreamId };
 }
@@ -239,7 +270,15 @@ export function countsTowardRateLimit(request: Pick<IngestAuthRequest, "action" 
   return !(request.action === "publish" && request.protocol === "webrtc");
 }
 
-/** Decide one MediaMTX authentication request. Everything but publish and read is refused. */
+/**
+ * MediaMTX's control API (`action: api`): only the API itself, as `MEDIAMTX_API_USER` with the read
+ * secret (LIVE-05). Metrics and pprof stay off, so nothing else is let in.
+ */
+function authorizeControlApi(user: string, password: string): IngestAuthDecision {
+  return isInternal([MEDIAMTX_API_USER], user, password) ? { allowed: true, liveStreamId: "" } : NOT_ALLOWED;
+}
+
+/** Decide one MediaMTX authentication request. Everything but publish, read and the API's own control calls is refused. */
 export async function authorizeIngest(request: IngestAuthRequest): Promise<IngestAuthDecision> {
   if (request.action === "publish") {
     const relayed = liveStreamIdFromWebrtcPath(request.path);
@@ -253,5 +292,6 @@ export async function authorizeIngest(request: IngestAuthRequest): Promise<Inges
   if (request.action === "read") {
     return authorizeRead(request.path, request.user, request.password, request.serverId);
   }
+  if (request.action === "api") return authorizeControlApi(request.user, request.password);
   return NOT_ALLOWED;
 }

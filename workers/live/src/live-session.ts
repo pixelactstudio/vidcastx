@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Job } from "@vidcastx/queue";
@@ -16,6 +17,7 @@ import type { LiveSource } from "./ffmpeg/live-args";
 import type { SpawnFfmpeg } from "./ffmpeg/process";
 import type { LiveFiles } from "./live-files";
 import type { ArchivedPath } from "./low-latency-archive";
+import type { StreamClaim } from "./ownership";
 import type { MediaMtxHls } from "./readiness";
 import type { RestartPolicy } from "./restart-policy";
 import type { EndAnnouncements } from "./session-end";
@@ -36,7 +38,7 @@ import {
 } from "./ffmpeg/live-args";
 import { startFfmpeg } from "./ffmpeg/process";
 import { LowLatencyArchive } from "./low-latency-archive";
-import { claimStream, OWNER_REFRESH_MS, OWNER_TTL_SECONDS, releaseStream } from "./ownership";
+import { claimStream, OWNER_REFRESH_MS, OWNER_TTL_SECONDS, refreshClaim, releaseStream } from "./ownership";
 import { mediaMtxIsPlayable, outputIsPlayable } from "./readiness";
 import { DEFAULT_RESTART_POLICY, failuresAfterRun, restartDelayMs } from "./restart-policy";
 import { pruneSegments } from "./segment-pruner";
@@ -60,6 +62,10 @@ export interface LiveWorkerDeps {
   readSecret: string;
   /** FFmpeg video encoder for standard mode. */
   encoder: string;
+  /** x264 preset of standard mode (`LIVE_PRESET`). */
+  preset?: string;
+  /** The tallest rendition standard mode encodes (`LIVE_MAX_HEIGHT`); unset: the input's height. */
+  maxHeight?: number | undefined;
   /**
    * Low-Latency HLS (L9): where a rendition is published back into MediaMTX
    * (`rtsp://…/live/<id>/<rendition>`, with the worker's credentials), and MediaMTX's HLS server.
@@ -175,6 +181,7 @@ class LiveSession {
       sessionId: this.data.sessionId,
       arrivalTimestamps: this.data.protocol === "webrtc",
       encoder: this.deps.encoder,
+      preset: this.deps.preset,
       // The DVR window, or the plain 12 s one: how far back viewers can seek.
       playlistSegments: liveWindowSegments(this.data.dvrWindowSeconds),
     };
@@ -200,7 +207,7 @@ class LiveSession {
     }
 
     const source = await (this.deps.probe ?? defaultProbe)(options.inputUrl);
-    const variants = liveVariants(source);
+    const variants = liveVariants(source, this.deps.maxHeight);
     const renditions = variants.map((variant) => variant.name);
     console.log("%s %sp input, renditions %s", this.tag, String(source.height), renditions.join(", "));
     if (lowLatency) {
@@ -457,24 +464,41 @@ function watchArchive(session: LiveSession): () => void {
   };
 }
 
+/** The cleanups waiting out their linger, so a shutdown can run them at once (LIVE-11). */
+const pendingCleanups = new Map<NodeJS.Timeout, () => Promise<void>>();
+
+/**
+ * Run every cleanup still waiting out its linger now: on shutdown the timers would never fire, and
+ * the session folders would stay on the volume.
+ */
+export async function runPendingCleanups(): Promise<void> {
+  const cleanups = [...pendingCleanups];
+  pendingCleanups.clear();
+  for (const [timer] of cleanups) clearTimeout(timer);
+  await Promise.all(cleanups.map(([, cleanup]) => cleanup()));
+}
+
 /** After the linger, stop serving the session, drop the owner registration and delete the files. */
-function scheduleCleanup(session: LiveSession): void {
+function scheduleCleanup(session: LiveSession, claim: StreamClaim): void {
   const { deps, data, directory } = session;
-  const timer = setTimeout(() => {
-    void (async () => {
-      try {
-        // A reconnect within the window may already serve the stream from the session's next connection.
-        if (deps.files.sessionOf(data.streamId) === session.connectionId) {
-          deps.files.withdraw(data.streamId, session.connectionId);
-          await releaseStream(deps.redis, data.streamId, deps.baseUrl);
-        }
-        await rm(directory, { recursive: true, force: true });
-      } catch (error) {
-        console.error("%s could not clean up after the session", session.tag, error);
+  const cleanup = async (): Promise<void> => {
+    try {
+      // A reconnect within the window may already serve the stream from the session's next connection.
+      if (deps.files.sessionOf(data.streamId) === session.connectionId) {
+        deps.files.withdraw(data.streamId, session.connectionId);
+        await releaseStream(deps.redis, claim);
       }
-    })();
+      await rm(directory, { recursive: true, force: true });
+    } catch (error) {
+      console.error("%s could not clean up after the session", session.tag, error);
+    }
+  };
+  const timer = setTimeout(() => {
+    pendingCleanups.delete(timer);
+    void cleanup();
   }, deps.lingerMs ?? DEFAULT_LINGER_MS);
   timer.unref();
+  pendingCleanups.set(timer, cleanup);
 }
 
 /** Forward the session to its simulcast targets, each by its own FFmpeg, alongside the HLS output. */
@@ -484,6 +508,7 @@ function startSimulcast(session: LiveSession): SessionSimulcast {
     api: deps.api,
     sessionId: data.sessionId,
     inputUrl: deps.inputUrl(data),
+    browserSource: data.protocol === "webrtc",
     redact: session.redact,
     policy: deps.simulcast?.policy ?? SIMULCAST_RETRY_POLICY,
     refreshMs: deps.simulcast?.refreshMs,
@@ -511,11 +536,15 @@ export async function runLiveSession(data: LiveJobData, deps: LiveWorkerDeps): P
   const ownerTtl = deps.ownerTtlSeconds ?? OWNER_TTL_SECONDS;
 
   deps.files.publish(data.streamId, connectionId, directory);
-  await claimStream(deps.redis, data.streamId, deps.baseUrl, ownerTtl);
-  const stopHeartbeat = startHeartbeat(
-    () => claimStream(deps.redis, data.streamId, deps.baseUrl, ownerTtl),
-    deps.ownerRefreshMs ?? OWNER_REFRESH_MS,
-  );
+  const claim: StreamClaim = { streamId: data.streamId, baseUrl: deps.baseUrl, run: randomUUID() };
+  await claimStream(deps.redis, claim, ownerTtl);
+  const stopHeartbeat = startHeartbeat(async () => {
+    if (await refreshClaim(deps.redis, claim, ownerTtl)) return;
+    // Another run serves the stream now (this job stalled and was run again): stop, or two FFmpegs
+    // would write the stream and simulcast it twice (LIVE-23).
+    console.warn("%s another run claimed the stream; stopping", session.tag);
+    end.supersede();
+  }, deps.ownerRefreshMs ?? OWNER_REFRESH_MS);
   const stopReadiness = watchReadiness(session);
   const stopPruning = watchDisk(session);
   const stopArchiving = watchArchive(session);
@@ -549,7 +578,7 @@ export async function runLiveSession(data: LiveJobData, deps: LiveWorkerDeps): P
     await Promise.all([simulcast.stop(), session.stopCaptions()]);
     await stopHeartbeat();
     end.close();
-    scheduleCleanup(session);
+    scheduleCleanup(session, claim);
   }
 }
 
