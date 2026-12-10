@@ -75,7 +75,18 @@ describe("the install guide's first step", () => {
   async function tag(name: string): Promise<void> {
     const { stdout } = await run(
       "git",
-      ["-c", "user.name=Test", "-c", "user.email=test@example.com", "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", name],
+      [
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.com",
+        "commit-tree",
+        "HEAD^{tree}",
+        "-p",
+        "HEAD",
+        "-m",
+        name,
+      ],
       { cwd: checkout },
     );
     await run("git", ["tag", name, stdout.trim()], { cwd: checkout });
@@ -463,7 +474,8 @@ describe("the bundled Postgres", () => {
   });
 });
 
-const devConfig = (overrides?: Record<string, string>) => composeConfig("docker-compose.yml", ".env.example", overrides);
+const devConfig = (overrides?: Record<string, string>) =>
+  composeConfig("docker-compose.yml", ".env.example", overrides);
 
 /** The host addresses a service publishes its ports on. */
 function hostAddresses(definition: ComposeService): string[] {
@@ -486,7 +498,10 @@ describe("the development data stores", () => {
 
 describe("the API's trusted origins", () => {
   it("default to APP_URL and pass through from the settings file (CFGP-21)", async () => {
-    assert.equal(environmentOf(await prodConfig({ APP_URL: "https://video.example.com" }), "api").TRUSTED_ORIGINS, "https://video.example.com");
+    assert.equal(
+      environmentOf(await prodConfig({ APP_URL: "https://video.example.com" }), "api").TRUSTED_ORIGINS,
+      "https://video.example.com",
+    );
     const origins = "https://video.example.com,https://portal.example.com";
     assert.equal(environmentOf(await prodConfig({ TRUSTED_ORIGINS: origins }), "api").TRUSTED_ORIGINS, origins);
   });

@@ -20,9 +20,9 @@ Redis, `transcoder_tmp`, `live_hls` and `live_recordings` hold work in progress.
 
 The compose file has a `backup` profile, off by default. It adds two services that run on a schedule:
 
-| Service         | Does                                                                                                                                                          |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `backup-db`     | Dumps the database to `BACKUP_DIRECTORY/db` every `BACKUP_INTERVAL_HOURS` (default `24`) and deletes dumps older than `BACKUP_KEEP_DAYS` (default `14`).          |
+| Service         | Does                                                                                                                                                                                     |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `backup-db`     | Dumps the database to `BACKUP_DIRECTORY/db` every `BACKUP_INTERVAL_HOURS` (default `24`) and deletes dumps older than `BACKUP_KEEP_DAYS` (default `14`).                                 |
 | `backup-bucket` | Copies the bundled bucket to `BACKUP_DIRECTORY/bucket` on the same schedule, then, with `BACKUP_S3_URL` and `BACKUP_S3_PATH` set, all of `BACKUP_DIRECTORY` to a bucket off the machine. |
 
 ```bash title="prod.env"

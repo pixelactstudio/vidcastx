@@ -1,10 +1,9 @@
 import { createEnv } from "@t3-oss/env-core";
 import { z } from "zod";
 
-import { withFileSecrets } from "@vidcastx/env-files";
-
 import { authEnv } from "@vidcastx/auth/env";
 import { env as databaseEnv } from "@vidcastx/database/env";
+import { withFileSecrets } from "@vidcastx/env-files";
 import { env as redisEnv } from "@vidcastx/redis/env";
 import { env as storageEnv } from "@vidcastx/storage/env";
 

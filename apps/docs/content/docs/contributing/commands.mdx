@@ -65,9 +65,8 @@ These scripts go through `apps/studio`, which runs `drizzle-kit` inside `package
 
 <Callout type="warn" title="No db:push">
   There is no `db:push` script: `drizzle-kit push` changes the database without a migration file, so environments drift
-  apart, and the repository rules forbid it.
-  Change the schema, commit and push: CI's Autofix job generates the migration and commits it on your branch as
-  `build(db): generate migration`.
+  apart, and the repository rules forbid it. Change the schema, commit and push: CI's Autofix job generates the
+  migration and commits it on your branch as `build(db): generate migration`.
 </Callout>
 
 ## API reference
