@@ -1,5 +1,6 @@
 import { Elysia } from "elysia";
 
+import { accessibilityController } from "./accessibility";
 import { adminController } from "./admin";
 import { aiController } from "./ai";
 import { apiKeyController } from "./api-keys";
@@ -11,6 +12,8 @@ import { meController } from "./me";
 import { organizationDomainController } from "./organization-domains";
 import { organizationSettingsController } from "./organization-settings";
 import { playbackController } from "./playback";
+import { playlistController, publicPlaylistController } from "./playlists";
+import { reportController } from "./reports";
 import { searchController } from "./search";
 import { signingKeyController } from "./signing-keys";
 import { subOrganizationController } from "./sub-organizations";
@@ -35,6 +38,8 @@ const v1Router = new Elysia({
   .use(directUploadController)
   .use(folderController)
   .use(playbackController)
+  .use(publicPlaylistController)
+  .use(playlistController)
   .use(memberPlaybackController)
   .use(videoViewerSettingsController)
   .use(searchController)
@@ -45,6 +50,8 @@ const v1Router = new Elysia({
   .use(signingKeyController)
   .use(webhookController)
   .use(organizationSettingsController)
+  .use(accessibilityController)
+  .use(reportController)
   .use(organizationDomainController)
   .use(subOrganizationController)
   .use(folderAccessController)

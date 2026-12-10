@@ -110,7 +110,7 @@ describe("Captions card", () => {
 
     await user.type(await screen.findByLabelText("Language"), "es");
     await user.click(screen.getByRole("button", { name: "Upload captions" }));
-    expect(await screen.findByText("Choose a WebVTT (.vtt) file")).toBeVisible();
+    expect(await screen.findByText("Choose a WebVTT (.vtt) or SubRip (.srt) file")).toBeVisible();
 
     await user.clear(screen.getByLabelText("Language"));
     await user.type(screen.getByLabelText("Language"), "Spanish");

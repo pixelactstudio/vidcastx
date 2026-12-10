@@ -35,11 +35,19 @@ export function parseLanguages(value: string): string[] {
 }
 
 export function videoValues(settings: OrganizationSettings): VideoDefaultsValues {
-  return { defaultVisibility: settings.defaultVisibility, defaultFolderId: settings.defaultFolderId };
+  return {
+    defaultVisibility: settings.defaultVisibility,
+    defaultFolderId: settings.defaultFolderId,
+    requireReview: settings.requireReview,
+  };
 }
 
 export function videoPatch(values: VideoDefaultsValues): OrganizationSettingsPatch {
-  return { defaultVisibility: values.defaultVisibility, defaultFolderId: values.defaultFolderId };
+  return {
+    defaultVisibility: values.defaultVisibility,
+    defaultFolderId: values.defaultFolderId,
+    requireReview: values.requireReview,
+  };
 }
 
 export function aiValues(settings: OrganizationSettings): AiDefaultsValues {

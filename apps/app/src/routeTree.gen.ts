@@ -25,6 +25,12 @@ import { Route as AuthenticatedTwoFactorSetupRouteImport } from './routes/_authe
 import { Route as AcceptInvitationInvitationIdRouteImport } from './routes/accept-invitation.$invitationId'
 import { Route as EmbedPlaybackIdRouteImport } from './routes/embed.$playbackId'
 import { Route as VPlaybackIdRouteImport } from './routes/v.$playbackId'
+import { Route as PPlaybackIdRouteImport } from './routes/p.$playbackId'
+import { Route as EmbedPPlaybackIdRouteImport } from './routes/embed.p.$playbackId'
+import { Route as AuthenticatedAppAccessibilityRouteImport } from './routes/_authenticated/_app/accessibility'
+import { Route as AuthenticatedAppReportsRouteImport } from './routes/_authenticated/_app/reports'
+import { Route as AuthenticatedAppPlaylistsPlaylistIdRouteImport } from './routes/_authenticated/_app/playlists/$playlistId'
+import { Route as AuthenticatedAppPlaylistsIndexRouteImport } from './routes/_authenticated/_app/playlists/index'
 import { Route as AuthenticatedAppHomeRouteImport } from './routes/_authenticated/_app/home'
 import { Route as AuthenticatedAppLibraryRouteImport } from './routes/_authenticated/_app/library'
 import { Route as AuthenticatedAppMembersRouteImport } from './routes/_authenticated/_app/members'
@@ -125,6 +131,36 @@ const VPlaybackIdRoute = VPlaybackIdRouteImport.update({
   id: '/v/$playbackId',
   path: '/v/$playbackId',
   getParentRoute: () => rootRouteImport,
+} as any)
+const PPlaybackIdRoute = PPlaybackIdRouteImport.update({
+  id: '/p/$playbackId',
+  path: '/p/$playbackId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EmbedPPlaybackIdRoute = EmbedPPlaybackIdRouteImport.update({
+  id: '/embed/p/$playbackId',
+  path: '/embed/p/$playbackId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedAppAccessibilityRoute = AuthenticatedAppAccessibilityRouteImport.update({
+  id: '/accessibility',
+  path: '/accessibility',
+  getParentRoute: () => AuthenticatedAppRoute,
+} as any)
+const AuthenticatedAppReportsRoute = AuthenticatedAppReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => AuthenticatedAppRoute,
+} as any)
+const AuthenticatedAppPlaylistsPlaylistIdRoute = AuthenticatedAppPlaylistsPlaylistIdRouteImport.update({
+  id: '/playlists/$playlistId',
+  path: '/playlists/$playlistId',
+  getParentRoute: () => AuthenticatedAppRoute,
+} as any)
+const AuthenticatedAppPlaylistsIndexRoute = AuthenticatedAppPlaylistsIndexRouteImport.update({
+  id: '/playlists/',
+  path: '/playlists/',
+  getParentRoute: () => AuthenticatedAppRoute,
 } as any)
 const AuthenticatedAppHomeRoute = AuthenticatedAppHomeRouteImport.update({
   id: '/home',
@@ -244,6 +280,12 @@ const AuthenticatedAppLiveLiveStreamIdBroadcastRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/p/$playbackId': typeof PPlaybackIdRoute
+  '/embed/p/$playbackId': typeof EmbedPPlaybackIdRoute
+  '/accessibility': typeof AuthenticatedAppAccessibilityRoute
+  '/reports': typeof AuthenticatedAppReportsRoute
+  '/playlists/$playlistId': typeof AuthenticatedAppPlaylistsPlaylistIdRoute
+  '/playlists/': typeof AuthenticatedAppPlaylistsIndexRoute
   '/oembed': typeof OembedRoute
   '/reset-password': typeof ResetPasswordRoute
   '/create-organization': typeof AuthenticatedCreateOrganizationRoute
@@ -279,6 +321,12 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/p/$playbackId': typeof PPlaybackIdRoute
+  '/embed/p/$playbackId': typeof EmbedPPlaybackIdRoute
+  '/accessibility': typeof AuthenticatedAppAccessibilityRoute
+  '/reports': typeof AuthenticatedAppReportsRoute
+  '/playlists/$playlistId': typeof AuthenticatedAppPlaylistsPlaylistIdRoute
+  '/playlists': typeof AuthenticatedAppPlaylistsIndexRoute
   '/oembed': typeof OembedRoute
   '/reset-password': typeof ResetPasswordRoute
   '/create-organization': typeof AuthenticatedCreateOrganizationRoute
@@ -315,6 +363,12 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/p/$playbackId': typeof PPlaybackIdRoute
+  '/embed/p/$playbackId': typeof EmbedPPlaybackIdRoute
+  '/_authenticated/_app/accessibility': typeof AuthenticatedAppAccessibilityRoute
+  '/_authenticated/_app/reports': typeof AuthenticatedAppReportsRoute
+  '/_authenticated/_app/playlists/$playlistId': typeof AuthenticatedAppPlaylistsPlaylistIdRoute
+  '/_authenticated/_app/playlists/': typeof AuthenticatedAppPlaylistsIndexRoute
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/_guest': typeof GuestRouteWithChildren
   '/oembed': typeof OembedRoute
@@ -355,6 +409,12 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/p/$playbackId'
+    | '/embed/p/$playbackId'
+    | '/accessibility'
+    | '/reports'
+    | '/playlists/$playlistId'
+    | '/playlists/'
     | '/oembed'
     | '/reset-password'
     | '/create-organization'
@@ -390,6 +450,12 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/p/$playbackId'
+    | '/embed/p/$playbackId'
+    | '/accessibility'
+    | '/reports'
+    | '/playlists/$playlistId'
+    | '/playlists'
     | '/oembed'
     | '/reset-password'
     | '/create-organization'
@@ -424,6 +490,12 @@ export interface FileRouteTypes {
     | '/live/$liveStreamId/broadcast'
   id:
     | '__root__'
+    | '/p/$playbackId'
+    | '/embed/p/$playbackId'
+    | '/_authenticated/_app/accessibility'
+    | '/_authenticated/_app/reports'
+    | '/_authenticated/_app/playlists/$playlistId'
+    | '/_authenticated/_app/playlists/'
     | '/'
     | '/_authenticated'
     | '/_guest'
@@ -471,10 +543,54 @@ export interface RootRouteChildren {
   AcceptInvitationInvitationIdRoute: typeof AcceptInvitationInvitationIdRoute
   EmbedPlaybackIdRoute: typeof EmbedPlaybackIdRoute
   VPlaybackIdRoute: typeof VPlaybackIdRoute
+  PPlaybackIdRoute: typeof PPlaybackIdRoute
+  EmbedPPlaybackIdRoute: typeof EmbedPPlaybackIdRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/p/$playbackId': {
+      id: '/p/$playbackId'
+      path: '/p/$playbackId'
+      fullPath: '/p/$playbackId'
+      preLoaderRoute: typeof PPlaybackIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/embed/p/$playbackId': {
+      id: '/embed/p/$playbackId'
+      path: '/embed/p/$playbackId'
+      fullPath: '/embed/p/$playbackId'
+      preLoaderRoute: typeof EmbedPPlaybackIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/_app/accessibility': {
+      id: '/_authenticated/_app/accessibility'
+      path: '/accessibility'
+      fullPath: '/accessibility'
+      preLoaderRoute: typeof AuthenticatedAppAccessibilityRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/_app/reports': {
+      id: '/_authenticated/_app/reports'
+      path: '/reports'
+      fullPath: '/reports'
+      preLoaderRoute: typeof AuthenticatedAppReportsRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/_app/playlists/$playlistId': {
+      id: '/_authenticated/_app/playlists/$playlistId'
+      path: '/playlists/$playlistId'
+      fullPath: '/playlists/$playlistId'
+      preLoaderRoute: typeof AuthenticatedAppPlaylistsPlaylistIdRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/_app/playlists/': {
+      id: '/_authenticated/_app/playlists/'
+      path: '/playlists'
+      fullPath: '/playlists/'
+      preLoaderRoute: typeof AuthenticatedAppPlaylistsIndexRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
     '/': {
       id: '/'
       path: '/'
@@ -731,6 +847,10 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedAppRouteChildren {
+  AuthenticatedAppAccessibilityRoute: typeof AuthenticatedAppAccessibilityRoute
+  AuthenticatedAppReportsRoute: typeof AuthenticatedAppReportsRoute
+  AuthenticatedAppPlaylistsPlaylistIdRoute: typeof AuthenticatedAppPlaylistsPlaylistIdRoute
+  AuthenticatedAppPlaylistsIndexRoute: typeof AuthenticatedAppPlaylistsIndexRoute
   AuthenticatedAppHomeRoute: typeof AuthenticatedAppHomeRoute
   AuthenticatedAppLibraryRoute: typeof AuthenticatedAppLibraryRoute
   AuthenticatedAppMembersRoute: typeof AuthenticatedAppMembersRoute
@@ -754,6 +874,10 @@ interface AuthenticatedAppRouteChildren {
 }
 
 const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
+  AuthenticatedAppAccessibilityRoute: AuthenticatedAppAccessibilityRoute,
+  AuthenticatedAppReportsRoute: AuthenticatedAppReportsRoute,
+  AuthenticatedAppPlaylistsPlaylistIdRoute: AuthenticatedAppPlaylistsPlaylistIdRoute,
+  AuthenticatedAppPlaylistsIndexRoute: AuthenticatedAppPlaylistsIndexRoute,
   AuthenticatedAppHomeRoute: AuthenticatedAppHomeRoute,
   AuthenticatedAppLibraryRoute: AuthenticatedAppLibraryRoute,
   AuthenticatedAppMembersRoute: AuthenticatedAppMembersRoute,
@@ -829,6 +953,8 @@ const rootRouteChildren: RootRouteChildren = {
   AcceptInvitationInvitationIdRoute: AcceptInvitationInvitationIdRoute,
   EmbedPlaybackIdRoute: EmbedPlaybackIdRoute,
   VPlaybackIdRoute: VPlaybackIdRoute,
+  PPlaybackIdRoute: PPlaybackIdRoute,
+  EmbedPPlaybackIdRoute: EmbedPPlaybackIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -72,6 +72,8 @@ export interface OrgDefaults {
     recordingVisibility: Visibility | null;
   };
   branding: { name: string | null; accentColor: string | null; logoUrl: string | null };
+  /** A member's video goes public only once approved (MKT-19). */
+  requireReview: boolean;
 }
 
 /** The defaults a settings row resolves to. Pure, so the fallbacks and caps are testable without a database. */
@@ -102,6 +104,7 @@ export function defaultsFromRow(
       recordingVisibility: row.liveRecordingVisibility,
     },
     branding: { name: row.brandName, accentColor: row.brandAccentColor, logoUrl: row.brandLogoUrl },
+    requireReview: row.requireReview,
   };
 }
 

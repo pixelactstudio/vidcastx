@@ -1,0 +1,118 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Search } from "lucide-react";
+
+import { Button } from "@vidcastx/ui/components/button";
+import { Checkbox } from "@vidcastx/ui/components/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@vidcastx/ui/components/dialog";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@vidcastx/ui/components/input-group";
+import { Skeleton } from "@vidcastx/ui/components/skeleton";
+
+import { ErrorState } from "#app/components/error-state";
+import { useActiveOrg } from "#app/features/organizations";
+import { pickableVideosQueryOptions } from "#app/features/playlists/api/playlist-queries";
+import { VideoThumbnail } from "#app/features/videos";
+import { formatDuration } from "#app/lib/format";
+
+interface AddVideosDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Videos the playlist holds already: shown ticked and disabled. */
+  existing: readonly string[];
+  pending: boolean;
+  onAdd: (videoIds: string[]) => void;
+}
+
+/** Picks ready videos to add to the end of a playlist, newest first. */
+export function AddVideosDialog({ open, onOpenChange, existing, pending, onAdd }: AddVideosDialogProps) {
+  const { id: orgId } = useActiveOrg();
+  const videos = useQuery(pickableVideosQueryOptions(orgId, open));
+  const [query, setQuery] = useState("");
+  const [picked, setPicked] = useState<string[]>([]);
+  const held = new Set(existing);
+  const needle = query.trim().toLowerCase();
+  const shown = (videos.data ?? []).filter((video) => video.title.toLowerCase().includes(needle));
+
+  const close = (next: boolean) => {
+    if (!next) {
+      setPicked([]);
+      setQuery("");
+    }
+    onOpenChange(next);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={close}>
+      <DialogContent className="sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Add videos</DialogTitle>
+          <DialogDescription>Ready videos, newest first. They go to the end of the playlist.</DialogDescription>
+        </DialogHeader>
+        <InputGroup>
+          <InputGroupAddon>
+            <Search />
+          </InputGroupAddon>
+          <InputGroupInput
+            type="search"
+            aria-label="Filter by title"
+            placeholder="Filter by title"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+            }}
+          />
+        </InputGroup>
+        <div className="flex max-h-96 flex-col overflow-y-auto border">
+          {videos.isPending ? <Skeleton className="h-24 w-full" /> : null}
+          {videos.isError ? <ErrorState title="Could not load the videos" error={videos.error} /> : null}
+          {videos.data && shown.length === 0 ? (
+            <p className="text-muted-foreground p-4 text-sm">No ready videos match.</p>
+          ) : null}
+          {shown.map((video) => {
+            const inPlaylist = held.has(video.id);
+            const checked = inPlaylist || picked.includes(video.id);
+            return (
+              <div key={video.id} className="hover:bg-muted/40 flex items-center gap-3 border-b p-2 last:border-b-0">
+                <Checkbox
+                  aria-label={`Add ${video.title}`}
+                  checked={checked}
+                  disabled={inPlaylist}
+                  onCheckedChange={(next) => {
+                    setPicked((current) =>
+                      next ? [...current, video.id] : current.filter((pickedId) => pickedId !== video.id),
+                    );
+                  }}
+                />
+                <VideoThumbnail url={video.thumbnailUrl} className="w-20" />
+                <span className="min-w-0 flex-1 truncate text-sm">{video.title}</span>
+                <span className="text-muted-foreground text-xs tabular-nums">
+                  {inPlaylist ? "In playlist" : formatDuration(video.duration)}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+        <DialogFooter>
+          <Button
+            disabled={picked.length === 0 || pending}
+            onClick={() => {
+              onAdd(picked);
+              close(false);
+            }}
+          >
+            {picked.length === 0
+              ? "Add videos"
+              : `Add ${String(picked.length)} ${picked.length === 1 ? "video" : "videos"}`}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

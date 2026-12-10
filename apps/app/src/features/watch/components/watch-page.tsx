@@ -14,7 +14,10 @@ import { env } from "#app/env";
 import { PlaybackUnavailable } from "#app/features/watch/components/playback-unavailable";
 import { PublicPlayer } from "#app/features/watch/components/public-player";
 import { PublicTranscript } from "#app/features/watch/components/public-transcript";
+import { ReportVideoDialog } from "#app/features/watch/components/report-video-dialog";
+import { ResumePrompt } from "#app/features/watch/components/resume-prompt";
 import { ViewerGate } from "#app/features/watch/components/viewer-gate";
+import { useViewerProgress } from "#app/features/watch/hooks/use-viewer-progress";
 import { isGateFailure } from "#app/features/watch/utils/playback-load";
 import { accentVariables, brandedPlayerOptions, siteName } from "#app/features/watch/utils/viewer-page";
 import { formatDuration } from "#app/lib/format";
@@ -63,6 +66,9 @@ function WatchContent({ playback, token, startAt, options }: WatchContentProps) 
   const playerHandle = useRef<VidcastxPlayerHandle>(null);
   const [currentTime, setCurrentTime] = useState(0);
   const chapters = playback.chapters ?? [];
+  const progress = useViewerProgress(playback.playbackId, token, playback.duration);
+  // A link that asks for a start time wins over the saved place.
+  const resumeAt = playback.live || startAt !== undefined ? null : progress.resumeAt;
 
   return (
     <article className="flex flex-col gap-6">
@@ -74,14 +80,30 @@ function WatchContent({ playback, token, startAt, options }: WatchContentProps) 
         handle={playerHandle}
         onTimeUpdate={(seconds) => {
           setCurrentTime(Math.floor(seconds));
+          if (!playback.live) progress.onTimeUpdate(seconds);
         }}
+        onPause={progress.flush}
+        onEnded={progress.flush}
       />
-      <header className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold tracking-tight">{playback.title}</h1>
-        <p className="text-muted-foreground text-xs">
-          {playback.duration === null ? null : `${formatDuration(playback.duration)} · `}
-          <LocalDate value={playback.createdAt} />
-        </p>
+      {resumeAt === null ? null : (
+        <ResumePrompt
+          at={resumeAt}
+          onResume={() => {
+            playerHandle.current?.seekTo(resumeAt);
+            progress.dismiss();
+          }}
+          onDismiss={progress.dismiss}
+        />
+      )}
+      <header className="flex items-start justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-xl font-semibold tracking-tight">{playback.title}</h1>
+          <p className="text-muted-foreground text-xs">
+            {playback.duration === null ? null : `${formatDuration(playback.duration)} · `}
+            <LocalDate value={playback.createdAt} />
+          </p>
+        </div>
+        {playback.live ? null : <ReportVideoDialog playbackId={playback.playbackId} token={token} />}
       </header>
       {playback.description ? <p className="text-sm whitespace-pre-wrap">{playback.description}</p> : null}
       {chapters.length > 0 ? (

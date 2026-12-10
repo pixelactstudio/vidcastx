@@ -172,6 +172,17 @@ function VideoSection({ settings, canEdit }: SectionProps) {
             </Field>
           )}
         </form.Field>
+        <form.Field name="requireReview">
+          {(field) => (
+            <SwitchRow
+              id="require-review"
+              label="Review before publishing"
+              description="A member's video stays private until an owner or admin approves it. Owners, admins and API keys publish directly."
+              checked={field.state.value}
+              onChange={field.handleChange}
+            />
+          )}
+        </form.Field>
       </fieldset>
     </SettingsSection>
   );

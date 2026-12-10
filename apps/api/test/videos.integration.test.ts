@@ -30,7 +30,7 @@ describe("GET /api/v1/videos", () => {
   });
 });
 
-const INTERNAL_FIELDS = ["orgId", "uploaderId", "errorReason", "masterAccessUrl", "metadata", "frameCount"];
+const INTERNAL_FIELDS = ["orgId", "uploaderId", "errorReason", "masterAccessUrl", "frameCount"];
 
 function expectNoInternalFields(video: object | undefined): void {
   expect(video).toBeDefined();

@@ -15,6 +15,7 @@ import { liveSettings } from "../../live/settings";
 import { relayPendingDeliveries } from "../../webhooks/emit";
 import { sealPlainSecrets } from "../../webhooks/secret-store";
 import { UploadService } from "../v1/uploads/service";
+import { publishScheduledVideos } from "../v1/videos/publishing";
 import { purgeAbandonedDrafts, purgeExpiredTrash } from "../v1/videos/trash";
 import { purgeDeletedOrganizations, purgeDeletedUsers } from "./account-purge";
 import { dispatchFairly } from "./dispatcher";
@@ -42,6 +43,15 @@ export async function purgeDeletedAccountsOnce(): Promise<void> {
     if (organizations + users > 0) {
       console.warn(`[Purge] Erased ${String(organizations)} organization(s) and ${String(users)} account(s)`);
     }
+  });
+}
+
+/** Make public the videos whose scheduled time has come (MKT-19), guarded by a Redis lock. */
+export async function publishScheduledOnce(): Promise<void> {
+  if (isReadOnly()) return;
+  await runExclusive("scheduled-publish:lock", 60, async () => {
+    const published = await publishScheduledVideos(new Date());
+    if (published > 0) console.warn(`[Publish] Published ${String(published)} scheduled video(s)`);
   });
 }
 
@@ -239,6 +249,16 @@ export const dispatcherCronPlugin = new Elysia()
       async run() {
         const [, err] = await tryCatch(maintainOnce());
         if (err) console.error("[CRON ERROR] Failed to run maintenance:", err);
+      },
+    }),
+  )
+  .use(
+    cron({
+      name: "scheduled-publish",
+      pattern: "10 * * * * *", // every minute
+      async run() {
+        const [, err] = await tryCatch(publishScheduledOnce());
+        if (err) console.error("[CRON ERROR] Failed to publish scheduled videos:", err);
       },
     }),
   )

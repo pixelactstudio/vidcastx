@@ -3,8 +3,9 @@ import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
-import { Globe, Lock, Pin, PinOff } from "lucide-react";
+import { CalendarClock, Globe, Lock, Pin, PinOff } from "lucide-react";
 
+import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
@@ -16,13 +17,17 @@ import { PageHeader } from "#app/components/page-header";
 import { useActiveOrg, useCanEdit, useCanManage } from "#app/features/organizations";
 import { usePinVideo } from "#app/features/videos/api/video-mutations";
 import { insightsQueryOptions, videoQueryOptions } from "#app/features/videos/api/video-queries";
+import { AccessibilityBadge } from "#app/features/videos/components/accessibility-badge";
 import { AiStatusCard } from "#app/features/videos/components/ai-status-card";
 import { CallsToActionCard } from "#app/features/videos/components/calls-to-action-card";
+import { CaptionEditor } from "#app/features/videos/components/caption-editor";
 import { CaptionsCard } from "#app/features/videos/components/captions-card";
 import { InsightsTabs } from "#app/features/videos/components/insights-tabs";
 import { PlaybackIdsCard } from "#app/features/videos/components/playback-ids-card";
 import { ProcessingCard } from "#app/features/videos/components/processing-card";
+import { ReviewCard } from "#app/features/videos/components/review-card";
 import { ShareCard } from "#app/features/videos/components/share-card";
+import { TakedownButton, TakenDownBanner } from "#app/features/videos/components/takedown";
 import { TrashVideoButton } from "#app/features/videos/components/trash-video-button";
 import { BackToLibrary, TrashedBanner } from "#app/features/videos/components/trashed-banner";
 import { VideoDetailsForm } from "#app/features/videos/components/video-details-form";
@@ -30,6 +35,7 @@ import { VideoInfoCard } from "#app/features/videos/components/video-info-card";
 import { VideoPlayerPanel } from "#app/features/videos/components/video-player-panel";
 import { VideoStatusBadge } from "#app/features/videos/components/video-status-badge";
 import { ViewerAccessCard } from "#app/features/videos/components/viewer-access-card";
+import { REVIEW_STATUS_LABELS } from "#app/features/videos/utils/review";
 import { ApiError } from "#app/lib/api-error";
 import { formatDuration, formatViews } from "#app/lib/format";
 
@@ -79,6 +85,19 @@ function VideoMeta({ video }: { video: VideoDetail }) {
       <span>
         Uploaded <LocalDate value={video.createdAt} />
       </span>
+      {video.scheduledAt ? (
+        <span className="inline-flex items-center gap-1">
+          <CalendarClock className="size-3.5" />
+          Publishes <LocalDate value={video.scheduledAt} />
+        </span>
+      ) : null}
+      {video.status === "ready" ? <AccessibilityBadge accessibility={video.accessibility} /> : null}
+      {video.reviewStatus ? <Badge variant="outline">{REVIEW_STATUS_LABELS[video.reviewStatus]}</Badge> : null}
+      {video.tags.map((tag) => (
+        <Badge key={tag} variant="secondary">
+          {tag}
+        </Badge>
+      ))}
     </div>
   );
 }
@@ -104,18 +123,23 @@ interface VideoPageProps {
   startAt?: number;
   /** The Move button, supplied by the route (the folder picker lives in the library feature). */
   moveAction?: (video: VideoDetail) => ReactNode;
+  /** The "Add to playlist" menu, supplied by the route (it lives in the playlists feature). */
+  playlistAction?: (video: VideoDetail) => ReactNode;
 }
 
-export function VideoPage({ videoId, startAt, moveAction }: VideoPageProps) {
+export function VideoPage({ videoId, startAt, moveAction, playlistAction }: VideoPageProps) {
   const { id: orgId } = useActiveOrg();
   const canManage = useCanManage();
   const canEdit = useCanEdit();
   const router = useRouter();
   const playerHandle = useRef<VidcastxPlayerHandle>(null);
   const [currentTime, setCurrentTime] = useState(0);
+  // Precise time for the caption editor; the transcript only needs whole seconds.
+  const [preciseTime, setPreciseTime] = useState(0);
+  const [editingCaptions, setEditingCaptions] = useState<string | null>(null);
 
   const video = useQuery(videoQueryOptions(orgId, videoId));
-  const ready = video.data?.status === "ready" && !video.data.deletedAt;
+  const ready = video.data?.status === "ready" && !video.data.deletedAt && !video.data.takenDownAt;
   const insights = useQuery({ ...insightsQueryOptions(orgId, videoId), enabled: ready });
   useRefreshInsightsWhenReady(orgId, video.data);
 
@@ -156,6 +180,8 @@ export function VideoPage({ videoId, startAt, moveAction }: VideoPageProps) {
               <>
                 <PinButton video={data} />
                 {moveAction?.(data)}
+                {playlistAction?.(data)}
+                {canManage && !data.takenDownAt ? <TakedownButton videoId={data.id} /> : null}
                 {canManage ? (
                   <TrashVideoButton
                     videoId={data.id}
@@ -172,19 +198,36 @@ export function VideoPage({ videoId, startAt, moveAction }: VideoPageProps) {
         <VideoMeta video={data} />
       </div>
       {data.deletedAt ? <TrashedBanner videoId={data.id} title={data.title} canManage={canManage} /> : null}
+      {data.takenDownAt && !data.deletedAt ? (
+        <TakenDownBanner videoId={data.id} reason={data.takedownReason} canManage={canManage} />
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-4">
-          {data.deletedAt ? null : (
+          {data.deletedAt || data.takenDownAt ? null : (
             <VideoPlayerPanel
               video={data}
               handle={playerHandle}
               startAt={startAt}
               onTimeUpdate={(seconds) => {
                 setCurrentTime(Math.floor(seconds));
+                setPreciseTime(seconds);
               }}
             />
           )}
+          {editingCaptions && !data.deletedAt ? (
+            <CaptionEditor
+              key={editingCaptions}
+              orgId={orgId}
+              videoId={data.id}
+              language={editingCaptions}
+              currentTime={preciseTime}
+              onSeek={seek}
+              onClose={() => {
+                setEditingCaptions(null);
+              }}
+            />
+          ) : null}
           <Card>
             <CardHeader>
               <CardTitle>Details</CardTitle>
@@ -232,7 +275,11 @@ export function VideoPage({ videoId, startAt, moveAction }: VideoPageProps) {
               videoId={data.id}
               canManage={canManage}
               translating={isTranslating(insights.data)}
+              onEdit={setEditingCaptions}
             />
+          )}
+          {data.deletedAt ? null : (
+            <ReviewCard orgId={orgId} videoId={data.id} status={data.reviewStatus} canDecide={canManage} canRequest />
           )}
           <ShareCard video={data} />
           {data.deletedAt ? null : (

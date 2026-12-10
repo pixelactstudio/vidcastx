@@ -28,6 +28,7 @@ function presentSettings(row: OrganizationSettingsRow) {
     liveRecordingEnabled: row.liveRecordingEnabled,
     liveReconnectWindowSeconds: row.liveReconnectWindowSeconds,
     liveRecordingVisibility: row.liveRecordingVisibility,
+    requireReview: row.requireReview,
     requireTwoFactor: row.requireTwoFactor,
     watchPageEnabled: row.watchPageEnabled,
     embedEnabled: row.embedEnabled,
