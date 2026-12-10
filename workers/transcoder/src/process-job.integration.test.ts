@@ -26,6 +26,17 @@ const run = promisify(execFile);
 vi.setConfig({ testTimeout: 180_000 });
 
 const ORG_ID = "org_test";
+
+/** How the one sine track of a fixture is reported: muxed in the renditions, so no playlist of its own. */
+const MAIN_TRACK = {
+  index: 0,
+  language: null,
+  name: "Track 1",
+  role: "main",
+  channels: 1,
+  isDefault: true,
+  playlistKey: null,
+};
 const ACCESS_TOKEN = "test-access-token";
 // The transcoder's client id is fixed (`worker-transcoder`); the API seeds that client.
 const CLIENT_ID = "worker-transcoder";
@@ -43,6 +54,23 @@ const ReportBodySchema = z.strictObject({
   storyboardKey: z.string().optional(),
   duration: z.number().optional(),
   resolution: z.string().optional(),
+  hasVideo: z.boolean().optional(),
+  audioTracks: z
+    .array(
+      z.strictObject({
+        index: z.number(),
+        language: z.string().nullable(),
+        name: z.string(),
+        role: z.string(),
+        channels: z.number(),
+        isDefault: z.boolean(),
+        playlistKey: z.string().nullable(),
+      }),
+    )
+    .optional(),
+  staticRenditions: z.array(z.record(z.string(), z.unknown())).optional(),
+  encryptionKey: z.string().optional(),
+  codecs: z.array(z.string()).optional(),
 });
 
 type ReportBody = z.infer<typeof ReportBodySchema>;
@@ -53,6 +81,24 @@ interface StatusReport {
 }
 
 const StoryboardBodySchema = z.strictObject({ storyboardKey: z.string() });
+
+const StaticRenditionsBodySchema = z.strictObject({
+  renditions: z.array(
+    z.strictObject({
+      name: z.string(),
+      status: z.string(),
+      key: z.string().optional(),
+      bytes: z.number().optional(),
+      width: z.number().optional(),
+      height: z.number().optional(),
+    }),
+  ),
+});
+
+const AudioTrackBodySchema = z.union([
+  z.strictObject({ status: z.literal("ready"), playlistKey: z.string(), channels: z.number() }),
+  z.strictObject({ status: z.literal("failed"), errorReason: z.string() }),
+]);
 
 interface StoryboardReport {
   videoId: string;
@@ -66,6 +112,10 @@ class FakeApi {
   readonly reports: StatusReport[] = [];
   /** `PUT /videos/:id/storyboard` calls from storyboard-only jobs. */
   readonly storyboards: StoryboardReport[] = [];
+  /** `PUT /videos/:id/static-renditions` calls from downloads-only jobs. */
+  readonly staticRenditions: { videoId: string; body: z.infer<typeof StaticRenditionsBodySchema> }[] = [];
+  /** `PUT /videos/:id/audio-tracks/:trackId` calls from audio track jobs. */
+  readonly audioTracks: { videoId: string; trackId: string; body: z.infer<typeof AudioTrackBodySchema> }[] = [];
   /** Answer a storyboard report with something other than 200; `undefined` lets it through. */
   answerStoryboard: (report: StoryboardReport) => Response | undefined = () => undefined;
   tokenRequests = 0;
@@ -103,6 +153,20 @@ class FakeApi {
     }
     const storyboardOf = /^\/api\/internal\/videos\/([^/]+)\/storyboard$/.exec(pathname)?.[1];
     if (request.method === "PUT" && storyboardOf !== undefined) return this.recordStoryboard(storyboardOf, request);
+    const downloadsOf = /^\/api\/internal\/videos\/([^/]+)\/static-renditions$/.exec(pathname)?.[1];
+    if (request.method === "PUT" && downloadsOf !== undefined) {
+      this.staticRenditions.push({ videoId: downloadsOf, body: StaticRenditionsBodySchema.parse(await request.json()) });
+      return Response.json({ ok: true });
+    }
+    const track = /^\/api\/internal\/videos\/([^/]+)\/audio-tracks\/([^/]+)$/.exec(pathname);
+    if (request.method === "PUT" && track?.[1] !== undefined && track[2] !== undefined) {
+      this.audioTracks.push({
+        videoId: track[1],
+        trackId: track[2],
+        body: AudioTrackBodySchema.parse(await request.json()),
+      });
+      return Response.json({ ok: true });
+    }
 
     const videoId = /^\/api\/internal\/videos\/([^/]+)\/status$/.exec(pathname)?.[1];
     if (request.method !== "PATCH" || videoId === undefined) return new Response("not found", { status: 404 });
@@ -196,6 +260,8 @@ interface JobOptions {
   kind?: TranscodeJobData["kind"];
   /** Change the environment's settings for this job. */
   settings?: (defaults: TranscoderSettings) => TranscoderSettings;
+  /** The video's own output options, clip range or uploaded audio track. */
+  extra?: Pick<TranscodeJobData, "output" | "clip" | "audioTrack">;
 }
 
 interface Outcome {
@@ -219,7 +285,7 @@ const QUIET_HEARTBEAT_MS = 3_600_000;
 
 async function runJob(
   upload: Upload,
-  { attempts = 1, heartbeatIntervalMs = QUIET_HEARTBEAT_MS, kind, settings }: JobOptions = {},
+  { attempts = 1, heartbeatIntervalMs = QUIET_HEARTBEAT_MS, kind, settings, extra }: JobOptions = {},
 ): Promise<Outcome> {
   const queueName = `transcode-test-${randomUUID()}`;
   const connection = fileRedisConnection();
@@ -252,7 +318,7 @@ async function runJob(
     await Promise.all([worker.waitUntilReady(), events.waitUntilReady()]);
     const job = await queue.add(
       "process-video",
-      { videoId: upload.videoId, orgId: upload.orgId, s3InputKey: upload.sourceKey, userId: null, kind },
+      { videoId: upload.videoId, orgId: upload.orgId, s3InputKey: upload.sourceKey, userId: null, kind, ...extra },
       { jobId: upload.jobId, attempts, backoff: { type: "fixed", delay: 10 } },
     );
     try {
@@ -437,6 +503,9 @@ describe("a 720p clip with sound, seven seconds long", () => {
         storyboardKey: storyboardKey(upload),
         duration: 7,
         resolution: "720p",
+        hasVideo: true,
+        // The source's one track plays muxed in the renditions: no playlist of its own.
+        audioTracks: [MAIN_TRACK],
       },
     ]);
 
@@ -815,6 +884,8 @@ describe("the operator's settings", () => {
       thumbnailKey: `thumbnails/${ORG_ID}/${upload.videoId}.jpg`,
       duration: 1,
       resolution: "240p",
+      hasVideo: true,
+      audioTracks: [MAIN_TRACK],
     });
     const stored = await storedOutputKeys(upload);
     expect(stored.some((key) => key.startsWith("previews/") || key.startsWith("audio/"))).toBe(false);
@@ -974,22 +1045,6 @@ describe("a source FFmpeg cannot read", () => {
     expect(workspaceExists(upload)).toBe(false);
   });
 
-  it("fails a file that has sound but no picture", async () => {
-    const directory = await mkdtemp(path.join(tmpdir(), "vidcastx-audio-only-"));
-    scratchDirectories.push(directory);
-    const file = path.join(directory, "sound.m4a");
-    await run("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "sine=duration=1", "-c:a", "aac", "-y", file]);
-    const upload = await uploadSource(await readFile(file));
-
-    await runJob(upload);
-
-    expect(api.statusesFor(upload.videoId)).toEqual(["processing", "failed"]);
-    const reason = api.reportsFor(upload.videoId).at(-1)?.body.errorReason;
-    expectClientSafe(reason, upload);
-    expect(reason).toMatch(/^no_video_stream: /);
-    expect(await storedOutputKeys(upload)).toEqual([]);
-  });
-
   it("is failed at once instead of being downloaded and retried, since another attempt cannot help (TX-12)", async () => {
     const upload = await uploadSource(crypto.getRandomValues(new Uint8Array(4096)));
 
@@ -1057,5 +1112,296 @@ describe("a storyboard-only job", () => {
     expect(outcome.failedReason).toBeTruthy();
     expect(api.reportsFor(upload.videoId)).toEqual([]);
     expect(workspaceExists(upload)).toBe(false);
+  });
+});
+
+// --- the media pipeline (R2 W2-C) -----------------------------------------------------------------------------
+
+/** Render a file with FFmpeg on this machine into a scratch directory that goes away after the run. */
+async function renderWith(name: string, args: string[]): Promise<Uint8Array> {
+  const directory = await mkdtemp(path.join(tmpdir(), "vidcastx-media-"));
+  scratchDirectories.push(directory);
+  const file = path.join(directory, name);
+  await run("ffmpeg", ["-v", "error", ...args, "-y", file]);
+  return readFile(file);
+}
+
+/** A 640x360 clip with two audio tracks: English, and a Spanish audio description. */
+function twoTrackClip(seconds: number): Promise<Uint8Array> {
+  const duration = String(seconds);
+  return renderWith("two-tracks.mp4", [
+    "-f",
+    "lavfi",
+    "-i",
+    `testsrc2=size=640x360:rate=25:duration=${duration}`,
+    "-f",
+    "lavfi",
+    "-i",
+    `sine=frequency=440:duration=${duration}`,
+    "-f",
+    "lavfi",
+    "-i",
+    `sine=frequency=660:duration=${duration}`,
+    "-map",
+    "0:v",
+    "-map",
+    "1:a",
+    "-map",
+    "2:a",
+    "-c:v",
+    "libx264",
+    "-preset",
+    "ultrafast",
+    "-c:a",
+    "aac",
+    "-metadata:s:a:0",
+    "language=eng",
+    "-metadata:s:a:1",
+    "language=spa",
+    "-metadata:s:a:1",
+    "title=Audio description",
+    "-disposition:a:1",
+    "visual_impaired",
+    "-shortest",
+  ]);
+}
+
+describe("an audio-only source (TX-30)", () => {
+  it("becomes an audio-only HLS ladder with a waveform poster, and no preview or storyboard", async () => {
+    const bytes = await renderWith("sound.m4a", ["-f", "lavfi", "-i", "sine=duration=3", "-c:a", "aac"]);
+    const upload = await uploadSource(bytes);
+
+    const outcome = await runJob(upload);
+
+    expect(outcome.result).toEqual({ status: "success", playbackUrl: processedKey(upload, "master.m3u8") });
+    const ready = api.reportsFor(upload.videoId).at(-1)?.body;
+    expect(ready).toMatchObject({
+      status: "ready",
+      hasVideo: false,
+      duration: 3,
+      thumbnailKey: `thumbnails/${ORG_ID}/${upload.videoId}.jpg`,
+      audioKey: `audio/${ORG_ID}/${upload.videoId}.mp3`,
+    });
+    expect(ready?.resolution).toBeUndefined();
+    expect(ready?.previewKey).toBeUndefined();
+    expect(ready?.storyboardKey).toBeUndefined();
+    expect(await storedFiles(upload)).toEqual(["audio_playlist.m3u8", "audio_segment000.ts", "master.m3u8"]);
+    const segment = await inspectMedia((await storedBytes(processedKey(upload, "audio_segment000.ts"))).body, "ts");
+    expect(segment.video).toBeUndefined();
+    expect(segment.audio).toMatchObject({ codec: "aac", channels: 2 });
+    const poster = await inspectMedia((await storedBytes(`thumbnails/${ORG_ID}/${upload.videoId}.jpg`)).body, "jpg");
+    expect(poster.video).toMatchObject({ width: 1280, height: 720 });
+  });
+});
+
+describe("a source with two audio tracks (TX-30, MKT-09)", () => {
+  it("keeps the second track as its own playlist, with its language and role", async () => {
+    const upload = await uploadSource(await twoTrackClip(2));
+
+    await runJob(upload);
+
+    const ready = api.reportsFor(upload.videoId).at(-1)?.body;
+    expect(ready?.audioTracks).toEqual([
+      { index: 0, language: "eng", name: "eng", role: "main", channels: 1, isDefault: true, playlistKey: null },
+      {
+        index: 1,
+        language: "spa",
+        name: "Audio description",
+        role: "description",
+        channels: 1,
+        isDefault: false,
+        playlistKey: processedKey(upload, "audio1_playlist.m3u8"),
+      },
+    ]);
+    const playlist = parseMediaPlaylist(await storedText(processedKey(upload, "audio1_playlist.m3u8")));
+    expect(playlist.segmentUris).toEqual(["audio1_segment000.ts"]);
+    const segment = await inspectMedia((await storedBytes(processedKey(upload, "audio1_segment000.ts"))).body, "ts");
+    expect(segment.video).toBeUndefined();
+    expect(segment.audio?.codec).toBe("aac");
+  });
+});
+
+describe("a video with its own outputs", () => {
+  it("stops at the video's tallest rendition (MKT-08)", async () => {
+    const clip = await renderClip({ durationSeconds: 1, width: 1280, height: 720 });
+    const upload = await uploadSource(await readFile(clip));
+
+    await runJob(upload, { extra: { output: { maxHeight: 480 } } });
+
+    expect(api.reportsFor(upload.videoId).at(-1)?.body.resolution).toBe("480p");
+    expect((await storedFiles(upload)).filter((file) => file.endsWith("_playlist.m3u8"))).toEqual([
+      "360p_playlist.m3u8",
+      "480p_playlist.m3u8",
+    ]);
+  });
+
+  it("encrypts every segment with AES-128 and reports the key (MKT-04)", async () => {
+    const clip = await renderClip({ durationSeconds: 1, width: 320, height: 240 });
+    const upload = await uploadSource(await readFile(clip));
+
+    await runJob(upload, { extra: { output: { encrypt: true, codecs: ["hevc"] } } });
+
+    const ready = api.reportsFor(upload.videoId).at(-1)?.body;
+    expect(ready?.encryptionKey).toMatch(/^[\da-f]{32}$/);
+    // Extra codecs are never made for an encrypted video.
+    expect(ready?.codecs).toBeUndefined();
+    const playlist = await storedText(processedKey(upload, "240p_playlist.m3u8"));
+    expect(playlist).toContain('#EXT-X-KEY:METHOD=AES-128,URI="vidcastx-key"');
+    // The key itself never reaches the bucket.
+    expect((await storedFiles(upload)).some((file) => file.includes("key"))).toBe(false);
+  });
+
+  it("renders the MP4 and M4A downloads and reports them (MKT-07)", async () => {
+    const clip = await renderClip({ durationSeconds: 2, width: 640, height: 360 });
+    const upload = await uploadSource(await readFile(clip));
+
+    await runJob(upload, { extra: { output: { staticRenditions: ["highest.mp4", "audio.m4a"] } } });
+
+    const ready = api.reportsFor(upload.videoId).at(-1)?.body;
+    const mp4Key = `downloads/${ORG_ID}/${upload.videoId}/highest.mp4`;
+    const m4aKey = `downloads/${ORG_ID}/${upload.videoId}/audio.m4a`;
+    expect(ready?.staticRenditions).toEqual([
+      { name: "highest.mp4", status: "ready", key: mp4Key, bytes: expect.any(Number), width: 640, height: 360 },
+      { name: "audio.m4a", status: "ready", key: m4aKey, bytes: expect.any(Number) },
+    ]);
+    const mp4 = await storedBytes(mp4Key);
+    expect(mp4.contentType).toBe("video/mp4");
+    expect((await inspectMedia(mp4.body, "mp4")).video).toMatchObject({ codec: "h264", width: 640, height: 360 });
+    const m4a = await inspectMedia((await storedBytes(m4aKey)).body, "m4a");
+    expect(m4a.video).toBeUndefined();
+    expect(m4a.audio?.codec).toBe("aac");
+  });
+
+  it("skips the M4A of a silent source and says so", async () => {
+    const clip = await renderClip({ durationSeconds: 1, width: 320, height: 240, audio: false });
+    const upload = await uploadSource(await readFile(clip));
+
+    await runJob(upload, { extra: { output: { staticRenditions: ["audio.m4a"] } } });
+
+    expect(api.reportsFor(upload.videoId).at(-1)?.body.staticRenditions).toEqual([
+      { name: "audio.m4a", status: "skipped" },
+    ]);
+  });
+
+  it("adds HEVC renditions to the master playlist when this FFmpeg can encode them (MKT-08)", async () => {
+    const clip = await renderClip({ durationSeconds: 1, width: 320, height: 240 });
+    const upload = await uploadSource(await readFile(clip));
+    const { availableEncoders } = await import("./ffmpeg/codecs");
+    const canEncode = (await availableEncoders()).has("libx265");
+
+    await runJob(upload, { extra: { output: { codecs: ["hevc"] } } });
+
+    const ready = api.reportsFor(upload.videoId).at(-1)?.body;
+    const variants = parseMasterPlaylist(await storedText(processedKey(upload, "master.m3u8")));
+    if (!canEncode) {
+      expect(ready?.codecs).toBeUndefined();
+      expect(variants.every((variant) => variant.codecs.startsWith("avc1"))).toBe(true);
+      return;
+    }
+    expect(ready?.codecs).toEqual(["hevc"]);
+    expect(variants.map((variant) => variant.uri)).toEqual(["240p_playlist.m3u8", "hevc_240p_playlist.m3u8"]);
+    expect(variants[1]?.codecs).toMatch(/^hvc1\./);
+    const files = await storedFiles(upload);
+    expect(files).toContain("hevc_240p_init.mp4");
+    expect(files).toContain("hevc_240p_segment000.m4s");
+    expect(files).not.toContain("hevc_master.m3u8");
+    expect((await storedBytes(processedKey(upload, "hevc_240p_segment000.m4s"))).contentType).toBe(
+      "video/iso.segment",
+    );
+  });
+});
+
+describe("a clip of another video (MKT-28)", () => {
+  it("cuts its own source from the parent's on the first attempt, then transcodes it", async () => {
+    const parent = await renderClip({ durationSeconds: 6, width: 320, height: 240 });
+    const parentUpload = await uploadSource(await readFile(parent));
+    const clip: Upload = {
+      videoId: `vid_${randomUUID()}`,
+      orgId: ORG_ID,
+      jobId: randomUUID(),
+      sourceKey: "",
+    };
+    clip.sourceKey = `raw/${ORG_ID}/${clip.videoId}/source.mp4`;
+
+    const outcome = await runJob(clip, {
+      extra: { clip: { sourceKey: parentUpload.sourceKey, start: 1, end: 3 } },
+    });
+
+    expect(outcome.result).toEqual({ status: "success", playbackUrl: processedKey(clip, "master.m3u8") });
+    expect(api.reportsFor(clip.videoId).at(-1)?.body).toMatchObject({ status: "ready", duration: 2 });
+    const cut = await inspectMedia((await storedBytes(clip.sourceKey)).body, "mp4");
+    expect(cut.duration).toBeGreaterThan(1.8);
+    expect(cut.duration).toBeLessThan(2.3);
+  });
+});
+
+describe("a downloads-only job (MKT-07)", () => {
+  it("renders the downloads from the kept source without touching the video's status", async () => {
+    const clip = await renderClip({ durationSeconds: 1, width: 320, height: 240 });
+    const upload = await uploadSource(await readFile(clip));
+
+    const outcome = await runJob(upload, {
+      kind: "static_renditions",
+      extra: { output: { staticRenditions: ["audio.m4a"] } },
+    });
+
+    expect(outcome.result).toEqual({ status: "static_renditions", ready: 1 });
+    expect(api.statusesFor(upload.videoId)).toEqual([]);
+    expect(api.staticRenditions.filter((report) => report.videoId === upload.videoId)).toEqual([
+      {
+        videoId: upload.videoId,
+        body: {
+          renditions: [
+            {
+              name: "audio.m4a",
+              status: "ready",
+              key: `downloads/${ORG_ID}/${upload.videoId}/audio.m4a`,
+              bytes: expect.any(Number),
+            },
+          ],
+        },
+      },
+    ]);
+  });
+});
+
+describe("an uploaded audio track (MKT-09)", () => {
+  it("is packaged as an AAC playlist in the track's folder and reported ready", async () => {
+    const bytes = await renderWith("dub.mp3", ["-f", "lavfi", "-i", "sine=duration=2", "-c:a", "libmp3lame"]);
+    const upload = await uploadSource(bytes);
+    const outputPrefix = `audio-tracks/${ORG_ID}/${upload.videoId}/atr_test`;
+
+    const outcome = await runJob(upload, {
+      kind: "audio_track",
+      extra: { audioTrack: { trackId: "atr_test", uploadKey: upload.sourceKey, outputPrefix } },
+    });
+
+    expect(outcome.result).toEqual({ status: "audio_track", playlistKey: `${outputPrefix}/playlist.m3u8` });
+    expect(api.statusesFor(upload.videoId)).toEqual([]);
+    expect(api.audioTracks.filter((report) => report.videoId === upload.videoId)).toEqual([
+      {
+        videoId: upload.videoId,
+        trackId: "atr_test",
+        body: { status: "ready", playlistKey: `${outputPrefix}/playlist.m3u8`, channels: 2 },
+      },
+    ]);
+    const playlist = parseMediaPlaylist(await storedText(`${outputPrefix}/playlist.m3u8`));
+    expect(playlist.segmentUris).toEqual(["segment000.ts"]);
+  });
+
+  it("fails the track, not the video, when the file has no sound", async () => {
+    const clip = await renderClip({ durationSeconds: 1, width: 320, height: 240, audio: false });
+    const upload = await uploadSource(await readFile(clip));
+
+    const outcome = await runJob(upload, {
+      kind: "audio_track",
+      extra: { audioTrack: { trackId: "atr_mute", uploadKey: upload.sourceKey, outputPrefix: "audio-tracks/x" } },
+    });
+
+    expect(outcome.result).toEqual({ status: "audio_track", playlistKey: null });
+    expect(api.audioTracks.find((report) => report.trackId === "atr_mute")?.body).toEqual({
+      status: "failed",
+      errorReason: "no_audio_stream: The file has no audio track",
+    });
   });
 });

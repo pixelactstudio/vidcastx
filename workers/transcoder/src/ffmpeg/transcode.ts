@@ -21,11 +21,20 @@ export interface EncodingSettings {
   loudnorm: boolean;
 }
 
-/** The renditions a source gets: the ladder up to its short side and `maxHeight`, at its own frame rate. */
-export function planRenditions(probe: ProbeResult, encoding: Pick<EncodingSettings, "ladder" | "maxHeight">) {
+/**
+ * The renditions a source gets: the ladder up to its short side and
+ * `maxHeight` (the video's or organization's choice, else the operator's),
+ * at its own frame rate. An audio-only source gets none.
+ */
+export function planRenditions(
+  probe: ProbeResult,
+  encoding: Pick<EncodingSettings, "ladder" | "maxHeight">,
+  maxHeight: number = encoding.maxHeight,
+) {
+  if (!probe.hasVideo) return [];
   return buildStreamVariants(probe.height, probe.frameRate, {
     ladder: encoding.ladder,
-    maxHeight: encoding.maxHeight,
+    maxHeight,
     sourceWidth: probe.width,
   });
 }
@@ -45,6 +54,7 @@ interface TranscodeOptions {
   toneMapping: ToneMapping;
   limits: RunLimits;
   onProgress?: (percent: number) => void;
+  keyInfoPath?: string;
 }
 
 /**
@@ -66,6 +76,7 @@ export async function runFFmpegTranscode(options: TranscodeOptions): Promise<voi
     picture: { interlaced: probe.interlaced, hdr: probe.hdr },
     toneMapping,
     loudnorm: encoding.loudnorm,
+    ...(options.keyInfoPath === undefined ? {} : { keyInfoPath: options.keyInfoPath }),
   });
 
   await runFfmpeg(args, {

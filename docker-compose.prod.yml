@@ -456,6 +456,7 @@ services:
       # TRANSCODER_HW_ENCODER sets the transcoder alone; HW_ENCODER still sets both workers.
       HW_ENCODER: ${TRANSCODER_HW_ENCODER:-${HW_ENCODER:-libx264}}
       CONCURRENT_JOBS: ${CONCURRENT_JOBS:-2}
+      IMAGE_CONCURRENT_JOBS: ${IMAGE_CONCURRENT_JOBS:-2}
       SHUTDOWN_GRACE_SECONDS: ${SHUTDOWN_GRACE_SECONDS:-30}
       HEALTH_PORT: "4100"
       # Empty means the worker's default (see the docs' configuration page).
