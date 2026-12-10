@@ -51,7 +51,9 @@ export type ScheduleResult = { ok: true; stages: AiStage[] } | { ok: false; reas
 type Planned<Reason> = { ok: true; ids: string[]; orgId: string } | { ok: false; reason: Reason };
 
 /** A planned AI run: also the stages it runs once the organization's switches applied. */
-type PlannedRun = { ok: true; ids: string[]; orgId: string; stages: AiStage[] } | { ok: false; reason: ScheduleRefusal };
+type PlannedRun =
+  | { ok: true; ids: string[]; orgId: string; stages: AiStage[] }
+  | { ok: false; reason: ScheduleRefusal };
 
 export interface ScheduleOptions {
   /**

@@ -110,12 +110,8 @@
           "name": "account_user_id_user_id_fk",
           "tableFrom": "account",
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -248,12 +244,8 @@
           "name": "invitation_organization_id_organization_id_fk",
           "tableFrom": "invitation",
           "tableTo": "organization",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["organization_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -261,12 +253,8 @@
           "name": "invitation_inviter_id_user_id_fk",
           "tableFrom": "invitation",
           "tableTo": "user",
-          "columnsFrom": [
-            "inviter_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["inviter_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -350,12 +338,8 @@
           "name": "member_organization_id_organization_id_fk",
           "tableFrom": "member",
           "tableTo": "organization",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["organization_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -363,12 +347,8 @@
           "name": "member_user_id_user_id_fk",
           "tableFrom": "member",
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -433,9 +413,7 @@
         "organization_slug_unique": {
           "name": "organization_slug_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "slug"
-          ]
+          "columns": ["slug"]
         }
       },
       "policies": {},
@@ -539,12 +517,8 @@
           "name": "session_user_id_user_id_fk",
           "tableFrom": "session",
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -554,9 +528,7 @@
         "session_token_unique": {
           "name": "session_token_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "token"
-          ]
+          "columns": ["token"]
         }
       },
       "policies": {},
@@ -643,12 +615,8 @@
           "name": "user_last_active_organization_id_organization_id_fk",
           "tableFrom": "user",
           "tableTo": "organization",
-          "columnsFrom": [
-            "last_active_organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["last_active_organization_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -658,9 +626,7 @@
         "user_email_unique": {
           "name": "user_email_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "email"
-          ]
+          "columns": ["email"]
         }
       },
       "policies": {},
@@ -875,12 +841,8 @@
           "name": "asset_video_id_video_id_fk",
           "tableFrom": "asset",
           "tableTo": "video",
-          "columnsFrom": [
-            "video_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["video_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1243,12 +1205,8 @@
           "name": "video_org_id_organization_id_fk",
           "tableFrom": "video",
           "tableTo": "organization",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["org_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1256,12 +1214,8 @@
           "name": "video_uploader_id_user_id_fk",
           "tableFrom": "video",
           "tableTo": "user",
-          "columnsFrom": [
-            "uploader_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["uploader_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -1269,12 +1223,8 @@
           "name": "video_folder_id_folder_id_fk",
           "tableFrom": "video",
           "tableTo": "folder",
-          "columnsFrom": [
-            "folder_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["folder_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1284,9 +1234,7 @@
         "video_playback_id_unique": {
           "name": "video_playback_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "playback_id"
-          ]
+          "columns": ["playback_id"]
         }
       },
       "policies": {},
@@ -1384,12 +1332,8 @@
           "name": "caption_track_video_id_video_id_fk",
           "tableFrom": "caption_track",
           "tableTo": "video",
-          "columnsFrom": [
-            "video_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["video_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1570,12 +1514,8 @@
           "name": "ai_job_org_id_organization_id_fk",
           "tableFrom": "ai_job",
           "tableTo": "organization",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["org_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1583,12 +1523,8 @@
           "name": "ai_job_video_id_video_id_fk",
           "tableFrom": "ai_job",
           "tableTo": "video",
-          "columnsFrom": [
-            "video_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["video_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -1596,12 +1532,8 @@
           "name": "ai_job_output_asset_id_asset_id_fk",
           "tableFrom": "ai_job",
           "tableTo": "asset",
-          "columnsFrom": [
-            "output_asset_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["output_asset_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1758,12 +1690,8 @@
           "name": "transcript_embedding_transcript_id_transcript_id_fk",
           "tableFrom": "transcript_embedding",
           "tableTo": "transcript",
-          "columnsFrom": [
-            "transcript_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["transcript_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1771,12 +1699,8 @@
           "name": "transcript_embedding_video_id_video_id_fk",
           "tableFrom": "transcript_embedding",
           "tableTo": "video",
-          "columnsFrom": [
-            "video_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["video_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1784,12 +1708,8 @@
           "name": "transcript_embedding_org_id_organization_id_fk",
           "tableFrom": "transcript_embedding",
           "tableTo": "organization",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["org_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1968,12 +1888,8 @@
           "name": "transcript_video_id_video_id_fk",
           "tableFrom": "transcript",
           "tableTo": "video",
-          "columnsFrom": [
-            "video_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["video_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2114,12 +2030,8 @@
           "name": "video_chapter_video_id_video_id_fk",
           "tableFrom": "video_chapter",
           "tableTo": "video",
-          "columnsFrom": [
-            "video_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["video_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2273,12 +2185,8 @@
           "name": "video_summary_video_id_video_id_fk",
           "tableFrom": "video_summary",
           "tableTo": "video",
-          "columnsFrom": [
-            "video_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["video_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2474,12 +2382,8 @@
           "name": "folder_org_id_organization_id_fk",
           "tableFrom": "folder",
           "tableTo": "organization",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["org_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2487,12 +2391,8 @@
           "name": "folder_created_by_id_user_id_fk",
           "tableFrom": "folder",
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -2500,12 +2400,8 @@
           "name": "folders_parent_id_fk",
           "tableFrom": "folder",
           "tableTo": "folder",
-          "columnsFrom": [
-            "parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2613,12 +2509,8 @@
           "name": "api_key_org_id_organization_id_fk",
           "tableFrom": "api_key",
           "tableTo": "organization",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["org_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2626,12 +2518,8 @@
           "name": "api_key_created_by_user_id_fk",
           "tableFrom": "api_key",
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -2641,9 +2529,7 @@
         "api_key_hash_unique": {
           "name": "api_key_hash_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "hash"
-          ]
+          "columns": ["hash"]
         }
       },
       "policies": {},
@@ -2807,12 +2693,8 @@
           "name": "webhook_delivery_endpoint_id_webhook_id_fk",
           "tableFrom": "webhook_delivery",
           "tableTo": "webhook",
-          "columnsFrom": [
-            "endpoint_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["endpoint_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2939,12 +2821,8 @@
           "name": "webhook_org_id_organization_id_fk",
           "tableFrom": "webhook",
           "tableTo": "organization",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["org_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3100,12 +2978,8 @@
           "name": "upload_org_id_organization_id_fk",
           "tableFrom": "upload",
           "tableTo": "organization",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["org_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3113,12 +2987,8 @@
           "name": "upload_video_id_video_id_fk",
           "tableFrom": "upload",
           "tableTo": "video",
-          "columnsFrom": [
-            "video_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["video_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -3128,9 +2998,7 @@
         "upload_token_hash_unique": {
           "name": "upload_token_hash_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "token_hash"
-          ]
+          "columns": ["token_hash"]
         }
       },
       "policies": {},
@@ -3286,12 +3154,8 @@
           "name": "live_session_live_stream_id_live_stream_id_fk",
           "tableFrom": "live_session",
           "tableTo": "live_stream",
-          "columnsFrom": [
-            "live_stream_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["live_stream_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3299,12 +3163,8 @@
           "name": "live_session_org_id_organization_id_fk",
           "tableFrom": "live_session",
           "tableTo": "organization",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["org_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3312,12 +3172,8 @@
           "name": "live_session_recording_video_id_video_id_fk",
           "tableFrom": "live_session",
           "tableTo": "video",
-          "columnsFrom": [
-            "recording_video_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["recording_video_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -3621,12 +3477,8 @@
           "name": "live_stream_org_id_organization_id_fk",
           "tableFrom": "live_stream",
           "tableTo": "organization",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["org_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3634,12 +3486,8 @@
           "name": "live_stream_created_by_user_id_fk",
           "tableFrom": "live_stream",
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -3647,12 +3495,8 @@
           "name": "live_stream_folder_id_folder_id_fk",
           "tableFrom": "live_stream",
           "tableTo": "folder",
-          "columnsFrom": [
-            "folder_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["folder_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -3662,9 +3506,7 @@
         "live_stream_playback_id_unique": {
           "name": "live_stream_playback_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "playback_id"
-          ]
+          "columns": ["playback_id"]
         }
       },
       "policies": {},
@@ -3788,12 +3630,8 @@
           "name": "simulcast_target_live_stream_id_live_stream_id_fk",
           "tableFrom": "simulcast_target",
           "tableTo": "live_stream",
-          "columnsFrom": [
-            "live_stream_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["live_stream_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3801,12 +3639,8 @@
           "name": "simulcast_target_org_id_organization_id_fk",
           "tableFrom": "simulcast_target",
           "tableTo": "organization",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["org_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3969,12 +3803,8 @@
           "name": "organization_settings_org_id_organization_id_fk",
           "tableFrom": "organization_settings",
           "tableTo": "organization",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["org_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3982,12 +3812,8 @@
           "name": "organization_settings_default_folder_id_folder_id_fk",
           "tableFrom": "organization_settings",
           "tableTo": "folder",
-          "columnsFrom": [
-            "default_folder_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["default_folder_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -4018,132 +3844,67 @@
     "public.video_status": {
       "name": "video_status",
       "schema": "public",
-      "values": [
-        "draft",
-        "uploaded",
-        "queued",
-        "dispatched",
-        "processing",
-        "ready",
-        "failed"
-      ]
+      "values": ["draft", "uploaded", "queued", "dispatched", "processing", "ready", "failed"]
     },
     "public.visibility": {
       "name": "visibility",
       "schema": "public",
-      "values": [
-        "public",
-        "private"
-      ]
+      "values": ["public", "private"]
     },
     "public.caption_source": {
       "name": "caption_source",
       "schema": "public",
-      "values": [
-        "generated",
-        "translated",
-        "uploaded"
-      ]
+      "values": ["generated", "translated", "uploaded"]
     },
     "public.ai_job_status": {
       "name": "ai_job_status",
       "schema": "public",
-      "values": [
-        "pending",
-        "processing",
-        "completed",
-        "failed"
-      ]
+      "values": ["pending", "processing", "completed", "failed"]
     },
     "public.ai_job_type": {
       "name": "ai_job_type",
       "schema": "public",
-      "values": [
-        "transcribe",
-        "translate",
-        "dub",
-        "clean_mode",
-        "generate_metadata",
-        "embed"
-      ]
+      "values": ["transcribe", "translate", "dub", "clean_mode", "generate_metadata", "embed"]
     },
     "public.transcript_status": {
       "name": "transcript_status",
       "schema": "public",
-      "values": [
-        "pending",
-        "processing",
-        "completed",
-        "failed"
-      ]
+      "values": ["pending", "processing", "completed", "failed"]
     },
     "public.folder_visibility": {
       "name": "folder_visibility",
       "schema": "public",
-      "values": [
-        "private",
-        "public"
-      ]
+      "values": ["private", "public"]
     },
     "public.upload_status": {
       "name": "upload_status",
       "schema": "public",
-      "values": [
-        "waiting",
-        "completed",
-        "cancelled",
-        "timed_out",
-        "errored"
-      ]
+      "values": ["waiting", "completed", "cancelled", "timed_out", "errored"]
     },
     "public.live_session_end_reason": {
       "name": "live_session_end_reason",
       "schema": "public",
-      "values": [
-        "disconnected",
-        "completed",
-        "disabled",
-        "deleted",
-        "error"
-      ]
+      "values": ["disconnected", "completed", "disabled", "deleted", "error"]
     },
     "public.live_stream_latency": {
       "name": "live_stream_latency",
       "schema": "public",
-      "values": [
-        "standard",
-        "low"
-      ]
+      "values": ["standard", "low"]
     },
     "public.live_stream_mode": {
       "name": "live_stream_mode",
       "schema": "public",
-      "values": [
-        "standard",
-        "passthrough"
-      ]
+      "values": ["standard", "passthrough"]
     },
     "public.live_stream_status": {
       "name": "live_stream_status",
       "schema": "public",
-      "values": [
-        "idle",
-        "connected",
-        "active",
-        "disconnected",
-        "disabled"
-      ]
+      "values": ["idle", "connected", "active", "disconnected", "disabled"]
     },
     "public.simulcast_target_status": {
       "name": "simulcast_target_status",
       "schema": "public",
-      "values": [
-        "idle",
-        "starting",
-        "live",
-        "retrying",
-        "failed"
-      ]
+      "values": ["idle", "starting", "live", "retrying", "failed"]
     }
   },
   "schemas": {},

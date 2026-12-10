@@ -10,8 +10,8 @@ import { generateId } from "@vidcastx/database/utils/id";
 
 import type { OrgDefaults } from "../organization-settings/service";
 import type { ListCursor } from "./list-cursor";
-import { stageVideoEvent } from "./events";
 import { resolveOrgDefaults } from "../organization-settings/service";
+import { stageVideoEvent } from "./events";
 import { videoFileExtension } from "./file-extension";
 import { encodeListCursor } from "./list-cursor";
 import { presentVideo, UPLOAD_ABORTED_REASON } from "./presenter";
