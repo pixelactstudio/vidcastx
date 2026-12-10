@@ -144,14 +144,14 @@ Playback itself needs no API key or session. A `public` video plays with its pla
 
 Authentication errors have the same `{ "error": "…" }` body as every other API error:
 
-| Status | `error`                                                        | When                                                                                                                       |
-| ------ | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `401`  | `Unauthorized`                                                 | No key and no session, a key that does not exist or was revoked, an expired session, or an account scheduled for deletion. |
-| `400`  | `No active organization. Please select an organization first.` | A signed-in user with no active organization.                                                                              |
-| `403`  | `You are not a member of this organization`                    | The session's active organization is one the user no longer belongs to.                                                    |
-| `403`  | `This organization has been deleted`                           | The organization was deleted. Its keys and sessions stop working at once.                                                  |
-| `403`  | `This action requires an owner or admin role`                  | A member called a route for owners and admins.                                                                             |
-| `403`  | `API keys cannot perform this action; sign in instead`         | A key called the API key routes.                                                                                           |
+| Status | `error`                                                        | When                                                                                                                               |
+| ------ | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `401`  | `Unauthorized`                                                 | No key and no session, a key that does not exist or was revoked, an expired session, or an account scheduled for deletion.         |
+| `400`  | `No active organization. Please select an organization first.` | A signed-in user with no active organization.                                                                                      |
+| `403`  | `You are not a member of this organization`                    | The session's active organization is one the user no longer belongs to.                                                            |
+| `403`  | `This organization has been deleted`                           | The organization was deleted. Its keys and sessions stop working at once.                                                          |
+| `403`  | `This action requires an owner or admin role`                  | A member called a route for owners and admins.                                                                                     |
+| `403`  | `API keys cannot perform this action; sign in instead`         | A key called the API key routes.                                                                                                   |
 | `429`  | `Too many requests for this organization. Try again later.`    | The organization made more than `API_RATE_LIMIT_PER_MINUTE` calls this minute. See [Rate limits](/docs/api-reference#rate-limits). |
 
 For example:

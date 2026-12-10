@@ -1,7 +1,6 @@
+import { app } from "@server/app";
 import { apiRateLimitSettings, consumeOrgRequest } from "@server/auth/rate-limit";
 import { afterEach, describe, expect, it } from "vitest";
-
-import { app } from "@server/app";
 
 import { useTestApp } from "./helpers/app";
 import { createSession } from "./helpers/auth";

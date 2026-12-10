@@ -98,17 +98,17 @@ The `api` service (`vidcastx-api` image). It also runs the scheduled jobs and th
 
 ### Server
 
-| Variable            | Required | Default                     | Description                                                                                                                                                                     |
-| ------------------- | -------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PORT`              | No       | `3001`                      | Port the API listens on. The image and Compose set `4001`.                                                                                                                      |
-| `NODE_ENV`          | No       | `development`               | `development`, `test` or `production`. The image and Compose set `production`, which turns on the sign-in rate limits and keeps email bodies out of the log.                    |
-| `API_PUBLIC_URL`    | Yes      | none                        | Public base URL of the API. Playback, caption, storyboard and WHIP URLs are built from it, and so are the default ingest addresses. A trailing slash is removed.                |
-| `APP_URL`           | No       | the first `TRUSTED_ORIGINS` | Public base URL of the web app, used for the watch links the MCP server hands out.                                                                                              |
-| `TRUSTED_ORIGINS`   | Yes      | none                        | Browser origins allowed to call the API with cookies (CORS) and to start sign-in flows, comma-separated. Invitation emails link to the first one. Compose sets it to `APP_URL`. |
-| `TRUST_PROXY`       | No       | `false`                     | `true` makes the API's rate limits read the client address from the last `X-Forwarded-For` entry. Set it only behind a reverse proxy you control.                               |
-| `API_RATE_LIMIT_PER_MINUTE` | No | `1200` | Authenticated `/api/v1` requests one organization may make per minute, API keys and sessions together, counted in Redis so every API replica shares the count. Over it the API answers `429` with `Retry-After`. `0` turns the limit off. |
-| `DATABASE_URL`      | Yes      | none                        | Postgres connection URL. Compose builds it from `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB`.                                                                         |
-| `MIGRATIONS_FOLDER` | No       | the image's `/app/drizzle`  | Folder of database migrations. Only the migrate job reads it.                                                                                                                   |
+| Variable                    | Required | Default                     | Description                                                                                                                                                                                                                               |
+| --------------------------- | -------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`                      | No       | `3001`                      | Port the API listens on. The image and Compose set `4001`.                                                                                                                                                                                |
+| `NODE_ENV`                  | No       | `development`               | `development`, `test` or `production`. The image and Compose set `production`, which turns on the sign-in rate limits and keeps email bodies out of the log.                                                                              |
+| `API_PUBLIC_URL`            | Yes      | none                        | Public base URL of the API. Playback, caption, storyboard and WHIP URLs are built from it, and so are the default ingest addresses. A trailing slash is removed.                                                                          |
+| `APP_URL`                   | No       | the first `TRUSTED_ORIGINS` | Public base URL of the web app, used for the watch links the MCP server hands out.                                                                                                                                                        |
+| `TRUSTED_ORIGINS`           | Yes      | none                        | Browser origins allowed to call the API with cookies (CORS) and to start sign-in flows, comma-separated. Invitation emails link to the first one. Compose sets it to `APP_URL`.                                                           |
+| `TRUST_PROXY`               | No       | `false`                     | `true` makes the API's rate limits read the client address from the last `X-Forwarded-For` entry. Set it only behind a reverse proxy you control.                                                                                         |
+| `API_RATE_LIMIT_PER_MINUTE` | No       | `1200`                      | Authenticated `/api/v1` requests one organization may make per minute, API keys and sessions together, counted in Redis so every API replica shares the count. Over it the API answers `429` with `Retry-After`. `0` turns the limit off. |
+| `DATABASE_URL`              | Yes      | none                        | Postgres connection URL. Compose builds it from `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB`.                                                                                                                                   |
+| `MIGRATIONS_FOLDER`         | No       | the image's `/app/drizzle`  | Folder of database migrations. Only the migrate job reads it.                                                                                                                                                                             |
 
 ### Redis
 
@@ -178,16 +178,16 @@ See [Signed playback](/docs/video/signed-playback) and [CDN](/docs/self-hosting/
 
 ### Uploads from a URL
 
-| Variable                         | Required | Default       | Description                                                                                                                              |
-| -------------------------------- | -------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `UPLOAD_MAX_BYTES`               | No       | `21474836480` | Largest file a multipart or direct upload may store (20 GiB). A larger file is deleted when the upload completes and refused with `413`. |
-| `DIRECT_UPLOAD_TRANSFER_SECONDS` | No       | `86400`       | Seconds a direct upload has to finish once the browser starts it (24 hours; 600 to 604800), even past the upload URL's expiry.           |
-| `INGEST_MAX_BYTES`               | No       | `10737418240` | Largest source file `POST /api/v1/videos` with `input.url` fetches, counted while streaming (10 GiB).                                    |
-| `INGEST_CONNECT_TIMEOUT_SECONDS` | No       | `30`          | Seconds to connect and receive the response headers, per request, redirects included.                                                    |
-| `INGEST_TIMEOUT_SECONDS`         | No       | `3600`        | Seconds for the whole fetch, body included.                                                                                              |
-| `INGEST_CONCURRENCY` | No | `3` | Fetches each API process runs at once (1 to 50). |
-| `INGEST_MAX_PER_ORG` | No | `2` | Fetches one organization may run at once across every API process; the rest wait their turn, so one organization's bulk import cannot hold every slot. `0` means no cap. |
-| `INGEST_ALLOW_PRIVATE_URLS`      | No       | `false`       | Allow source URLs on loopback and private networks. Keep `false` on a public instance.                                                   |
+| Variable                         | Required | Default       | Description                                                                                                                                                              |
+| -------------------------------- | -------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `UPLOAD_MAX_BYTES`               | No       | `21474836480` | Largest file a multipart or direct upload may store (20 GiB). A larger file is deleted when the upload completes and refused with `413`.                                 |
+| `DIRECT_UPLOAD_TRANSFER_SECONDS` | No       | `86400`       | Seconds a direct upload has to finish once the browser starts it (24 hours; 600 to 604800), even past the upload URL's expiry.                                           |
+| `INGEST_MAX_BYTES`               | No       | `10737418240` | Largest source file `POST /api/v1/videos` with `input.url` fetches, counted while streaming (10 GiB).                                                                    |
+| `INGEST_CONNECT_TIMEOUT_SECONDS` | No       | `30`          | Seconds to connect and receive the response headers, per request, redirects included.                                                                                    |
+| `INGEST_TIMEOUT_SECONDS`         | No       | `3600`        | Seconds for the whole fetch, body included.                                                                                                                              |
+| `INGEST_CONCURRENCY`             | No       | `3`           | Fetches each API process runs at once (1 to 50).                                                                                                                         |
+| `INGEST_MAX_PER_ORG`             | No       | `2`           | Fetches one organization may run at once across every API process; the rest wait their turn, so one organization's bulk import cannot hold every slot. `0` means no cap. |
+| `INGEST_ALLOW_PRIVATE_URLS`      | No       | `false`       | Allow source URLs on loopback and private networks. Keep `false` on a public instance.                                                                                   |
 
 ### Transcoding jobs
 

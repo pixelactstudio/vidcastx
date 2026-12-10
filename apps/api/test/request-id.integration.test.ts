@@ -14,11 +14,7 @@ function get(path: string, headers: Record<string, string> = {}): Promise<Respon
 // API-25: every response names its request, so a caller can quote it to whoever runs the server.
 describe("X-Request-Id", () => {
   it("is on successes and errors alike", async () => {
-    for (const response of [
-      await get("/health"),
-      await get("/api/v1/videos"),
-      await get("/api/v1/no-such-route"),
-    ]) {
+    for (const response of [await get("/health"), await get("/api/v1/videos"), await get("/api/v1/no-such-route")]) {
       expect(response.headers.get("x-request-id")).toMatch(UUID);
     }
   });

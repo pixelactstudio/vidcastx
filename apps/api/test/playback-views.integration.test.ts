@@ -192,7 +192,8 @@ describe("POST /api/v1/playback/:playbackId/views", () => {
     const options = { userAgent: "Mozilla/5.0 (a script)" };
 
     const flags: boolean[] = [];
-    for (let i = 0; i < 5; i += 1) flags.push(await counted(await postView(video.playbackId, newViewer(), "", undefined, options)));
+    for (let i = 0; i < 5; i += 1)
+      flags.push(await counted(await postView(video.playbackId, newViewer(), "", undefined, options)));
 
     expect(flags).toEqual([true, false, false, false, false]);
     expect(await dashboardViews(session, video.id)).toBe(1);
