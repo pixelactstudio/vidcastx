@@ -2,7 +2,7 @@ import { Elysia } from "elysia";
 
 import type { PrincipalResult } from "./principal";
 import type { RateLimitDecision } from "./rate-limit";
-import { canManage, resolvePrincipal } from "./principal";
+import { canManage, missingScope, resolvePrincipal } from "./principal";
 import { consumeOrgRequest } from "./rate-limit";
 
 /**
@@ -11,9 +11,10 @@ import { consumeOrgRequest } from "./rate-limit";
  * - `principal: true` resolves `{ userId, orgId, role }` for the caller, or
  *   answers 401 (no credentials, or the user is deleted), 400 (no active org),
  *   403 (not a member, or the organization is deleted) or 429 (the
- *   organization is over its request rate).
+ *   organization is over its request rate). An API key also needs the scope
+ *   the path and method call for (`scopeForRequest`), else 403.
  * - `requireManager: true` additionally requires an owner or admin role.
- *   Use it on destructive routes. API keys carry the admin role.
+ *   Use it on destructive routes. API keys carry the admin role, within their scopes.
  * - `requireSession: true` additionally rejects API keys (a key must not
  *   mint or revoke keys).
  */
@@ -49,6 +50,8 @@ export const accessControl = new Elysia({ name: "access-control" })
     async resolve({ request, set, status }) {
       const result = await principalFor(request);
       if (result.ok) {
+        const lacking = missingScope(result.principal, request.method, new URL(request.url).pathname);
+        if (lacking) return status(403, { error: `This API key lacks the ${lacking} scope` });
         const limit = await rateLimitFor(request, result.principal.orgId);
         if (limit) {
           set.headers["ratelimit-limit"] = String(limit.limit);

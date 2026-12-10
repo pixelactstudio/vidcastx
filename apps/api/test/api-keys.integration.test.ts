@@ -219,3 +219,126 @@ describe("naming keys and their creators", () => {
     expect(data?.keys[0]?.name).toBe("CI key");
   });
 });
+
+// API-03: keys carry scopes and an optional expiry; keys made before keep full access.
+describe("scopes and expiry", () => {
+  async function createScopedKey(
+    headers: { cookie: string },
+    body: Parameters<(typeof api.v1)["api-keys"]["post"]>[0],
+  ) {
+    const { data, status } = await api.v1["api-keys"].post(body, { headers });
+    if (status !== 200 || !data) throw new Error(`could not create API key (status ${String(status)})`);
+    return data;
+  }
+
+  it("gives a key created without scopes full access, as before", async () => {
+    const owner = await createSession();
+    const key = await createKey(owner.headers);
+
+    expect(key.scopes).toEqual(["admin"]);
+    expect(key.expiresAt).toBeNull();
+  });
+
+  it("keeps a key made before scopes existed at full access", async () => {
+    const owner = await createSession();
+    const key = await createKey(owner.headers);
+    const [stored] = await db.select({ scopes: apiKeys.scopes }).from(apiKeys).where(eq(apiKeys.id, key.id));
+
+    expect(stored?.scopes).toEqual(["admin"]);
+    const video = await insertVideo(owner.orgId);
+    expect((await api.v1.videos({ id: video.id }).delete(undefined, bearer(key.secret))).status).toBe(200);
+  });
+
+  it("lets a read-only key read but not change anything", async () => {
+    const owner = await createSession();
+    const key = await createScopedKey(owner.headers, { name: "Reports", scopes: ["videos:read"] });
+    const video = await insertVideo(owner.orgId);
+
+    expect((await api.v1.videos.get({ query: {}, ...bearer(key.secret) })).status).toBe(200);
+    expect((await api.v1.videos({ id: video.id }).get(bearer(key.secret))).status).toBe(200);
+    const trash = await api.v1.videos({ id: video.id }).delete(undefined, bearer(key.secret));
+    expect(trash.status).toBe(403);
+    expect(trash.error?.value).toEqual({ error: "This API key lacks the videos:write scope" });
+    expect(
+      (await api.v1.videos.post({ filename: "clip.mp4", contentType: "video/mp4" }, bearer(key.secret))).status,
+    ).toBe(403);
+    expect((await api.v1.webhooks.get(bearer(key.secret))).status).toBe(403);
+  });
+
+  it("lets an upload-only key create direct uploads and nothing else", async () => {
+    const owner = await createSession();
+    const key = await createScopedKey(owner.headers, { name: "Uploader", scopes: ["uploads:write"] });
+
+    expect((await api.v1.uploads.post({ corsOrigin: "https://app.example.com" }, bearer(key.secret))).status).toBe(200);
+    expect((await api.v1.uploads.get({ query: {}, ...bearer(key.secret) })).status).toBe(200);
+    expect((await api.v1.videos.get({ query: {}, ...bearer(key.secret) })).status).toBe(403);
+  });
+
+  it("lets a playback key mint tokens without reading the library", async () => {
+    const owner = await createSession();
+    const key = await createScopedKey(owner.headers, { name: "Player", scopes: ["playback:write"] });
+    const video = await insertVideo(owner.orgId, { status: "ready" });
+
+    const minted = await api.v1.videos({ id: video.id })["playback-token"].post({}, bearer(key.secret));
+    expect(minted.status).toBe(200);
+    expect((await api.v1.videos({ id: video.id }).get(bearer(key.secret))).status).toBe(403);
+  });
+
+  it("stores admin alone when it is asked for with other scopes", async () => {
+    const owner = await createSession();
+    const key = await createScopedKey(owner.headers, { name: "Wide", scopes: ["videos:read", "admin"] });
+    expect(key.scopes).toEqual(["admin"]);
+  });
+
+  it("changes a key's scopes, from its next request", async () => {
+    const owner = await createSession();
+    const key = await createKey(owner.headers);
+
+    const { data, status } = await api.v1["api-keys"]({ id: key.id }).patch(
+      { scopes: ["videos:read"] },
+      { headers: owner.headers },
+    );
+    expect(status).toBe(200);
+    expect(data?.scopes).toEqual(["videos:read"]);
+    expect(data?.name).toBe("CI key");
+    expect(
+      (await api.v1.videos.post({ filename: "clip.mp4", contentType: "video/mp4" }, bearer(key.secret))).status,
+    ).toBe(403);
+  });
+
+  it("refuses an empty update and unknown scopes", async () => {
+    const owner = await createSession();
+    const key = await createKey(owner.headers);
+
+    expect((await api.v1["api-keys"]({ id: key.id }).patch({}, { headers: owner.headers })).status).toBe(400);
+    const unknown = await api.v1["api-keys"].post(
+      // @ts-expect-error -- an unknown scope, which the schema must refuse
+      { name: "Bad", scopes: ["teleport:write"] },
+      { headers: owner.headers },
+    );
+    expect(unknown.status).toBe(400);
+    expect((await api.v1["api-keys"].post({ name: "None", scopes: [] }, { headers: owner.headers })).status).toBe(400);
+  });
+
+  it("stops authenticating a key once it expires", async () => {
+    const owner = await createSession();
+    const soon = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    const key = await createScopedKey(owner.headers, { name: "Temporary", expiresAt: soon });
+
+    expect(key.expiresAt).toEqual(new Date(soon));
+    expect((await api.v1.videos.get({ query: {}, ...bearer(key.secret) })).status).toBe(200);
+
+    await db.update(apiKeys).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(apiKeys.id, key.id));
+    expect((await api.v1.videos.get({ query: {}, ...bearer(key.secret) })).status).toBe(401);
+  });
+
+  it("refuses an expiry in the past", async () => {
+    const owner = await createSession();
+    const { status, error } = await api.v1["api-keys"].post(
+      { name: "Late", expiresAt: "2020-01-01T00:00:00.000Z" },
+      { headers: owner.headers },
+    );
+    expect(status).toBe(400);
+    expect(error?.value).toEqual({ error: "expiresAt must be in the future" });
+  });
+});
