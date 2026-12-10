@@ -15365,19 +15365,9 @@
             "in": "query",
             "required": false,
             "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "date-time"
-                },
-                {
-                  "format": "date",
-                  "type": "string"
-                },
-                {
-                  "type": "number"
-                }
-              ]
+              "format": "date-time",
+              "description": "Only deliveries created at or after this time",
+              "type": "string"
             }
           },
           {
@@ -15588,19 +15578,9 @@
                 ],
                 "properties": {
                   "since": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      {
-                        "format": "date",
-                        "type": "string"
-                      },
-                      {
-                        "type": "number"
-                      }
-                    ]
+                    "format": "date-time",
+                    "description": "Resend failed deliveries created at or after this time",
+                    "type": "string"
                   }
                 }
               }
@@ -15613,19 +15593,9 @@
                 ],
                 "properties": {
                   "since": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      {
-                        "format": "date",
-                        "type": "string"
-                      },
-                      {
-                        "type": "number"
-                      }
-                    ]
+                    "format": "date-time",
+                    "description": "Resend failed deliveries created at or after this time",
+                    "type": "string"
                   }
                 }
               }
@@ -15638,19 +15608,9 @@
                 ],
                 "properties": {
                   "since": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      {
-                        "format": "date",
-                        "type": "string"
-                      },
-                      {
-                        "type": "number"
-                      }
-                    ]
+                    "format": "date-time",
+                    "description": "Resend failed deliveries created at or after this time",
+                    "type": "string"
                   }
                 }
               }
