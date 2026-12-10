@@ -10,7 +10,8 @@ import { liveSettings } from "@server/live/settings";
 import { defaultChecks, runAllChecks } from "@server/modules/health/checks";
 import { queuesStatus, STATUS_QUEUES } from "@server/modules/health/status";
 
-import { emailQueue, QUEUES } from "@vidcastx/queue";
+import { emailQueue } from "@vidcastx/queue";
+import { QUEUES } from "@vidcastx/queue/types";
 
 /** How bad an issue is: `error` stops something working, `warning` degrades it, `info` is a choice worth knowing. */
 export type IssueSeverity = "error" | "warning" | "info";

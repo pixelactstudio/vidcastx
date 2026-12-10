@@ -16,7 +16,8 @@ describe("GET /v1/system/status (WEB-32)", () => {
     expect(Object.keys(data?.queues ?? {})).toEqual(
       expect.arrayContaining(["video-transcode", "video-ai", "webhook-delivery", "email"]),
     );
-    expect(data?.services.email).toEqual({ provider: expect.any(String), delivering: expect.any(Boolean) });
+    expect(typeof data?.services.email.provider).toBe("string");
+    expect(typeof data?.services.email.delivering).toBe("boolean");
     expect(data?.issues.every((issue) => issue.docsPath.startsWith("/docs/"))).toBe(true);
   });
 
