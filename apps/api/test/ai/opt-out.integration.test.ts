@@ -22,7 +22,7 @@ let enqueued: VideoAiJobData[] = [];
 let token = "";
 
 beforeAll(async () => {
-  tokenRateLimiter.clear();
+  await tokenRateLimiter.clear();
   await fake.start();
   const { data } = await api.internal.token.post({
     clientId: "worker-transcoder",
