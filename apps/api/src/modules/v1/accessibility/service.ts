@@ -8,10 +8,10 @@ import { videos } from "@vidcastx/database/schema/video-schema";
 /** Most rows the CSV export holds. */
 export const MAX_REPORT_ROWS = 50_000;
 
-/** A finished, not deleted transcript exists (raw names: see `captionStatusSql`). */
+/** A finished, not deleted transcript exists (raw names and the derived table: see `captionStatusSql`). */
 function hasTranscriptSql() {
   return sql<boolean>`EXISTS (${sql.raw(
-    `SELECT 1 FROM "transcript" tr WHERE tr."status" = 'completed' AND tr."deleted_at" IS NULL AND tr."video_id" = `,
+    `SELECT 1 FROM (SELECT "video_id", "status", "deleted_at" FROM "transcript") tr WHERE tr."status" = 'completed' AND tr."deleted_at" IS NULL AND tr."video_id" = `,
   )}${videos.id})`;
 }
 
