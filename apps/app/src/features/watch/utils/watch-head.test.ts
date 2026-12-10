@@ -68,6 +68,15 @@ describe("watchHead", () => {
     expect(find(meta, "name", "robots")).toBe("noindex");
   });
 
+  it("ends titles with the site name it is given: the organization's brand", () => {
+    const { meta } = watchHead(ready({ description: null }), undefined, "Acme");
+    expect(meta[0]).toEqual({ title: "Launch keynote · Acme" });
+    expect(find(meta, "property", "og:description")).toContain("on Acme");
+    expect(watchHead({ ok: false, failure: "password" }, undefined, "Acme").meta[0]).toEqual({
+      title: "This video is protected · Acme",
+    });
+  });
+
   describe("link cards", () => {
     const APP = "https://vidcast.example.com";
     const card = { appUrl: APP, token: undefined };

@@ -6,7 +6,7 @@ import { handleOembed } from "#app/features/watch";
 export const Route = createFileRoute("/oembed")({
   server: {
     handlers: {
-      GET: ({ request }) => handleOembed(request, { appUrl: env.VITE_APP_URL }),
+      GET: ({ request }) => handleOembed(request, { appUrl: env.VITE_APP_URL, productName: env.VITE_PRODUCT_NAME }),
     },
   },
 });
