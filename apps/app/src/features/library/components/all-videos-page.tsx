@@ -8,7 +8,12 @@ import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { SegmentedControl } from "@vidcastx/ui/sdk/segmented-control";
 
-import type { AllVideosFilters, CreatedRange, PageSize } from "#app/features/library/utils/library-view";
+import type {
+  AccessFilter,
+  AllVideosFilters,
+  CreatedRange,
+  PageSize,
+} from "#app/features/library/utils/library-view";
 import type { VideoStatus } from "#app/features/videos";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
@@ -19,6 +24,9 @@ import { UploadDialog } from "#app/features/library/components/upload-dialog";
 import { VideoActionsMenu } from "#app/features/library/components/video-actions-menu";
 import { useSelection } from "#app/features/library/hooks/use-selection";
 import {
+  ACCESS_FILTER_LABELS,
+  ACCESS_FILTERS,
+  accessQuery,
   CREATED_RANGE_LABELS,
   CREATED_RANGES,
   createdAfterFor,
@@ -26,7 +34,13 @@ import {
   pageRangeLabel,
 } from "#app/features/library/utils/library-view";
 import { useActiveOrg, useCanManage } from "#app/features/organizations";
-import { STATUS_LABELS, VIDEO_STATUSES, VideoCard, videoListQueryOptions } from "#app/features/videos";
+import {
+  STATUS_LABELS,
+  VIDEO_STATUSES,
+  VideoCard,
+  videoListQueryOptions,
+  videoTagsQueryOptions,
+} from "#app/features/videos";
 
 interface AllVideosPageProps {
   filters: AllVideosFilters;
@@ -44,6 +58,10 @@ function isStatus(value: string): value is VideoStatus {
 
 function isRange(value: string): value is CreatedRange {
   return (CREATED_RANGES as readonly string[]).includes(value);
+}
+
+function isAccessFilter(value: string): value is AccessFilter {
+  return (ACCESS_FILTERS as readonly string[]).includes(value);
 }
 
 function isPageSize(value: number): value is PageSize {
@@ -99,13 +117,21 @@ export function AllVideosPage({ filters, onFiltersChange }: AllVideosPageProps) 
       status: filters.status,
       createdAfter: createdAfterFor(filters.created, now),
       externalId: filters.externalId,
+      tag: filters.tag,
+      ...accessQuery(filters.access),
     }),
   );
+  const tags = useQuery(videoTagsQueryOptions(orgId));
   const videos = list.data?.videos ?? [];
   const total = list.data?.total ?? 0;
   const lastPage = Math.max(1, Math.ceil(total / filters.limit));
   const selection = useSelection(videos.map((video) => video.id));
-  const filtered = filters.status !== undefined || filters.created !== "any" || filters.externalId !== undefined;
+  const filtered =
+    filters.status !== undefined ||
+    filters.created !== "any" ||
+    filters.externalId !== undefined ||
+    filters.tag !== undefined ||
+    filters.access !== undefined;
 
   return (
     <div className="flex flex-col gap-6">
@@ -153,6 +179,38 @@ export function AllVideosPage({ filters, onFiltersChange }: AllVideosPageProps) 
             </NativeSelectOption>
           ))}
         </NativeSelect>
+        <NativeSelect
+          aria-label="Tag"
+          value={filters.tag ?? ""}
+          onChange={(event) => {
+            onFiltersChange({ tag: event.target.value || undefined, page: 1 });
+          }}
+        >
+          <NativeSelectOption value="">Any tag</NativeSelectOption>
+          {filters.tag && !tags.data?.some((entry) => entry.tag === filters.tag) ? (
+            <NativeSelectOption value={filters.tag}>{filters.tag}</NativeSelectOption>
+          ) : null}
+          {(tags.data ?? []).map((entry) => (
+            <NativeSelectOption key={entry.tag} value={entry.tag}>
+              {entry.tag} ({entry.count})
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+        <NativeSelect
+          aria-label="Accessibility"
+          value={filters.access ?? ""}
+          onChange={(event) => {
+            const value = event.target.value;
+            onFiltersChange({ access: isAccessFilter(value) ? value : undefined, page: 1 });
+          }}
+        >
+          <NativeSelectOption value="">Any accessibility</NativeSelectOption>
+          {ACCESS_FILTERS.map((access) => (
+            <NativeSelectOption key={access} value={access}>
+              {ACCESS_FILTER_LABELS[access]}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
         <ExternalIdFilter
           key={filters.externalId ?? ""}
           value={filters.externalId}
@@ -165,7 +223,14 @@ export function AllVideosPage({ filters, onFiltersChange }: AllVideosPageProps) 
             variant="ghost"
             size="sm"
             onClick={() => {
-              onFiltersChange({ status: undefined, created: "any", externalId: undefined, page: 1 });
+              onFiltersChange({
+                status: undefined,
+                created: "any",
+                externalId: undefined,
+                tag: undefined,
+                access: undefined,
+                page: 1,
+              });
             }}
           >
             Clear filters
