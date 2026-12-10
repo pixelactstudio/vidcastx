@@ -13,6 +13,15 @@ export const Route = createFileRoute("/_guest/sign-up")({
 
 function SignUpRoute() {
   const { redirect } = Route.useSearch();
-  const { providers, captcha, signUp } = Route.useLoaderData();
-  return <SignUpForm redirectTo={redirect} socialProviders={providers} captcha={captcha} signUpMode={signUp} />;
+  const { providers, captcha, signUp, password, signUpDomains } = Route.useLoaderData();
+  return (
+    <SignUpForm
+      redirectTo={redirect}
+      socialProviders={providers}
+      captcha={captcha}
+      signUpMode={signUp}
+      passwordEnabled={password}
+      allowedDomains={signUpDomains}
+    />
+  );
 }

@@ -4,7 +4,13 @@ import { createAuthProvidersController } from "@server/modules/config";
 import { Elysia } from "elysia";
 import { describe, expect, it } from "vitest";
 
-const OPEN: AuthPageSettings = { signUp: "open", captcha: null, emailDelivery: "smtp" };
+const OPEN: AuthPageSettings = {
+  signUp: "open",
+  captcha: null,
+  emailDelivery: "smtp",
+  password: true,
+  signUpDomains: [],
+};
 
 async function listed(server: { handle: (request: Request) => Response | Promise<Response> }) {
   const res = await server.handle(new Request("http://localhost/api/auth-providers"));
@@ -39,6 +45,8 @@ describe("GET /api/auth-providers", () => {
       signUp: "invite-only",
       captcha: { provider: "turnstile", siteKey: "0x4AAA" },
       emailDelivery: "log",
+      password: false,
+      signUpDomains: ["example.com"],
     };
     const server = new Elysia().use(createAuthProvidersController({}, settings));
     const { body } = await listed(server);

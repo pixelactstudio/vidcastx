@@ -15,9 +15,11 @@ useTestApp();
  * - a member may read, upload, and change the videos they uploaded (including their visibility);
  * - a member may not change other people's videos, trash, restore or delete for good (except their own
  *   unfinished draft), re-run AI, generate storyboards, edit captions, delete folders, or manage keys and webhooks;
+ * - a viewer may list and watch (including minting a playback token) but change nothing (MKT-16);
+ * - the audit log, folder access, email domains and sub-organizations are for managers only;
  * - no credentials answer 401; another organization's resources answer 404.
  */
-type Caller = "owner" | "admin" | "member" | "uploader" | "apiKey" | "anonymous" | "otherOrg";
+type Caller = "owner" | "admin" | "member" | "uploader" | "viewer" | "apiKey" | "anonymous" | "otherOrg";
 
 interface World {
   orgId: string;
@@ -28,10 +30,11 @@ interface World {
 
 async function createWorld(): Promise<World> {
   const owner = await createSession({ role: "owner" });
-  const [admin, member, uploader, otherOrg] = await Promise.all([
+  const [admin, member, uploader, viewer, otherOrg] = await Promise.all([
     createSession({ role: "admin", orgId: owner.orgId }),
     createSession({ role: "member", orgId: owner.orgId }),
     createSession({ role: "member", orgId: owner.orgId }),
+    createSession({ role: "viewer", orgId: owner.orgId }),
     createSession({ role: "owner" }),
   ]);
   const { data } = await api.v1["api-keys"].post({ name: "Roles" }, { headers: owner.headers });
@@ -43,6 +46,7 @@ async function createWorld(): Promise<World> {
       admin: admin.headers,
       member: member.headers,
       uploader: uploader.headers,
+      viewer: viewer.headers,
       apiKey: { authorization: `Bearer ${data?.secret ?? ""}` },
       anonymous: {},
       otherOrg: otherOrg.headers,
@@ -62,11 +66,68 @@ interface RouteCase {
 }
 
 const MANAGERS = ["owner", "admin", "apiKey"] as const;
+const EVERYONE = [...MANAGERS, "member", "uploader", "viewer"] as const;
 
 const ownVideo = async (world: World, overrides: Parameters<typeof insertVideo>[1] = {}) =>
   insertVideo(world.orgId, { uploaderId: world.uploaderId, status: "ready", ...overrides });
 
 const ROUTES: RouteCase[] = [
+  {
+    name: "list videos",
+    method: "GET",
+    prepare: () => Promise.resolve({ path: "/api/v1/videos" }),
+    allowed: EVERYONE,
+    scoped: false,
+  },
+  {
+    name: "mint a playback token",
+    method: "POST",
+    prepare: async (world) => ({ path: `/api/v1/videos/${(await ownVideo(world)).id}/playback-token`, body: {} }),
+    allowed: EVERYONE,
+    scoped: true,
+  },
+  {
+    name: "create a video",
+    method: "POST",
+    prepare: () => Promise.resolve({ path: "/api/v1/videos", body: { filename: "new.mp4" } }),
+    allowed: [...MANAGERS, "member", "uploader"],
+    scoped: false,
+  },
+  {
+    name: "create a folder",
+    method: "POST",
+    prepare: () => Promise.resolve({ path: "/api/v1/folders", body: { name: "New" } }),
+    allowed: [...MANAGERS, "member", "uploader"],
+    scoped: false,
+  },
+  {
+    name: "list audit events",
+    method: "GET",
+    prepare: () => Promise.resolve({ path: "/api/v1/audit-events" }),
+    allowed: MANAGERS,
+    scoped: false,
+  },
+  {
+    name: "list folder access",
+    method: "GET",
+    prepare: () => Promise.resolve({ path: "/api/v1/folder-access" }),
+    allowed: MANAGERS,
+    scoped: false,
+  },
+  {
+    name: "list email domains",
+    method: "GET",
+    prepare: () => Promise.resolve({ path: "/api/v1/organization/domains" }),
+    allowed: MANAGERS,
+    scoped: false,
+  },
+  {
+    name: "list sub-organizations",
+    method: "GET",
+    prepare: () => Promise.resolve({ path: "/api/v1/organization/children" }),
+    allowed: MANAGERS,
+    scoped: false,
+  },
   {
     name: "edit a video's title",
     method: "PATCH",
@@ -187,7 +248,16 @@ const ROUTES: RouteCase[] = [
   },
 ];
 
-const CALLERS: readonly Caller[] = ["owner", "admin", "member", "uploader", "apiKey", "anonymous", "otherOrg"];
+const CALLERS: readonly Caller[] = [
+  "owner",
+  "admin",
+  "member",
+  "uploader",
+  "viewer",
+  "apiKey",
+  "anonymous",
+  "otherOrg",
+];
 
 function expected(route: RouteCase, caller: Caller): "allowed" | 401 | 403 | 404 {
   if (caller === "anonymous") return 401;

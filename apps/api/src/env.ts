@@ -331,6 +331,8 @@ export const env = createEnv({
     RETENTION_LIVE_SESSION_DAYS: z.coerce.number().int().min(0).default(365),
     // AI job rows of videos that no longer exist.
     RETENTION_AI_JOB_DAYS: z.coerce.number().int().min(0).default(30),
+    // Audit log entries (who changed members, keys, settings, videos, webhooks and live streams).
+    RETENTION_AUDIT_EVENT_DAYS: z.coerce.number().int().min(0).default(365),
     // Trashed videos are deleted for good after this many days (0: never, a legal hold).
     TRASH_RETENTION_DAYS: z.coerce.number().int().min(0).default(30),
     // Comma-separated browser origins allowed to call the API with

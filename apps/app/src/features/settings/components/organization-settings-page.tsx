@@ -14,11 +14,15 @@ import {
   useLeaveOrganization,
   useUpdateOrganization,
 } from "#app/features/settings/api/organization-mutations";
+import {
+  EmailDomainsSection,
+  RequireTwoFactorSection,
+} from "#app/features/settings/components/organization-access-sections";
 import { SectionHint, SettingsSection } from "#app/features/settings/components/settings-section";
 import { TypeToConfirmDialog } from "#app/features/settings/components/type-to-confirm-dialog";
 import { OrganizationSchema } from "#app/features/settings/validator/settings-schema";
 
-const ROLE_LABELS = { owner: "Owner", admin: "Admin", member: "Member" } as const;
+const ROLE_LABELS = { owner: "Owner", admin: "Admin", member: "Member", viewer: "Viewer" } as const;
 
 function GeneralSection({ name, slug, canEdit }: { name: string; slug: string; canEdit: boolean }) {
   const { id } = useActiveOrg();
@@ -183,8 +187,11 @@ function DeleteOrganizationSection() {
   );
 }
 
-/** The active organization's settings: its name and slug, leaving it, and (for owners) deleting it. */
-export function OrganizationSettingsPage() {
+/**
+ * The active organization's settings: its name and slug, two-factor and email domains (managers),
+ * leaving it, and (for owners) deleting it.
+ */
+export function OrganizationSettingsPage({ twoFactorEnabled = false }: { twoFactorEnabled?: boolean }) {
   const { id, organizations, role } = useActiveOrg();
   const canManage = useCanManage();
   const active = organizations.find((organization) => organization.id === id);
@@ -198,6 +205,8 @@ export function OrganizationSettingsPage() {
         slug={active?.slug ?? ""}
         canEdit={canManage}
       />
+      {canManage ? <RequireTwoFactorSection twoFactorEnabled={twoFactorEnabled} /> : null}
+      {canManage ? <EmailDomainsSection /> : null}
       <MembershipSection />
       {role === "owner" ? <DeleteOrganizationSection /> : null}
     </div>
