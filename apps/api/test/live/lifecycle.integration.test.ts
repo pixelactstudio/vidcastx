@@ -181,3 +181,30 @@ describe("moveLiveStream", () => {
     await expect(db.insert(liveSessions).values({ liveStreamId: stream.id, orgId })).rejects.toThrow();
   });
 });
+
+describe("webhooks of quick moves (LIVE-22)", () => {
+  it("each status event carries the stream as its own move left it", async () => {
+    const orgId = await createOrganization();
+    const endpoint = await subscribeToEverything(orgId);
+    const stream = await insertLiveStream(orgId);
+
+    // The second move commits while the first still sends its webhooks.
+    await Promise.all([moveLiveStream(stream.id, "connected"), moveLiveStream(stream.id, "active")]);
+    await moveLiveStream(stream.id, "active");
+
+    const events = await eventsSentTo(endpoint);
+    for (const event of events) {
+      const status = event.type.replace("live_stream.", "");
+      expect(JSON.stringify(event.payload)).toContain(`"status":"${status}"`);
+    }
+    expect(events.map((event) => event.type)).toContain("live_stream.connected");
+  });
+
+  it("returns the stream as the move left it", async () => {
+    const stream = await insertLiveStream(await createOrganization());
+
+    const result = await moveLiveStream(stream.id, "connected");
+
+    expect(result.ok && result.stream.status).toBe("connected");
+  });
+});

@@ -7,7 +7,7 @@ import { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream
 
 import type { LiveStreamEventType } from "./events";
 import { invalidatePlayable } from "../modules/v1/playback/cache";
-import { emitLiveSessionEnded, emitLiveStreamEvent } from "./events";
+import { emitLiveSessionEnded, emitLiveStreamEventWith } from "./events";
 import { ingestServerOf } from "./placement";
 import { attachRecordingVideo, queueRecordingBestEffort } from "./recording";
 import { signalLiveEndedBestEffort } from "./signals";
@@ -31,6 +31,8 @@ export type MoveResult =
       ok: true;
       previous: LiveStreamStatus;
       playbackId: string;
+      /** The stream as the move left it: what its webhooks carry, even if it moves again meanwhile (LIVE-22). */
+      stream: typeof liveStreams.$inferSelect;
       openedSession: LiveSession | null;
       /** The open session the encoder came back to within the reconnect window, its `connections` counted up. */
       resumedSession: LiveSession | null;
@@ -147,10 +149,12 @@ async function applyMove(liveStreamId: string, to: LiveStreamStatus, options: Mo
     }
 
     // The reconnect window and the start timeout count from the status change, not from other edits.
-    await tx
+    const [moved] = await tx
       .update(liveStreams)
       .set({ status: to, statusChangedAt: new Date() })
-      .where(eq(liveStreams.id, liveStreamId));
+      .where(eq(liveStreams.id, liveStreamId))
+      .returning();
+    if (!moved) return { ok: false as const, reason: "not_found" as const };
 
     const effect = sessionEffect(current.status, to);
     let openedSession: LiveSession | null = null;
@@ -185,6 +189,7 @@ async function applyMove(liveStreamId: string, to: LiveStreamStatus, options: Mo
       ok: true as const,
       previous: current.status,
       playbackId: current.playbackId,
+      stream: moved,
       openedSession,
       resumedSession,
       endedSession,
@@ -220,12 +225,11 @@ export async function moveLiveStream(
     // The live worker stops producing output for a closed session (L3), then joins its recording (L7).
     await signalLiveEndedBestEffort(result.endedSession.id);
     await queueRecordingBestEffort(result.endedSession, { withVideo: true });
-    const stream = await db.query.liveStreams.findFirst({ where: eq(liveStreams.id, liveStreamId) });
-    if (stream) await emitLiveSessionEnded(result.endedSession, stream);
+    await emitLiveSessionEnded(result.endedSession, result.stream);
     // Simulcast stops with the session; the targets show idle even if the worker could not say so.
     const [, error] = await tryCatch(SimulcastService.resetAfterSession(liveStreamId));
     if (error) console.error("[simulcast] Could not reset the targets of %s", liveStreamId, error);
   }
-  await emitLiveStreamEvent(STATUS_EVENTS[to], liveStreamId);
+  await emitLiveStreamEventWith(STATUS_EVENTS[to], result.stream);
   return result;
 }

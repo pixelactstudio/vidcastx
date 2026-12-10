@@ -612,7 +612,7 @@ Each transition sends the event of the status the stream enters.
 
 ### The live stream object
 
-`data` of every `live_stream.*` event is the stream as `GET /api/v1/live-streams/{id}` returns it ([Get a live stream](/docs/api-reference/live-streams/get-a-live-stream)).
+`data` of every `live_stream.*` event is the stream as `GET /api/v1/live-streams/{id}` returns it ([Get a live stream](/docs/api-reference/live-streams/get-a-live-stream)). A status event carries the stream as that change left it, so `live_stream.connected` always says `connected`, even when the stream went `active` a moment later.
 
 | Field                    | Type           | Description                                                                                                              |
 | ------------------------ | -------------- | ------------------------------------------------------------------------------------------------------------------------ |
