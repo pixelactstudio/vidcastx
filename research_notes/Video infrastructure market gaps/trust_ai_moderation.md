@@ -5,9 +5,11 @@ Research date: 2026-10-26. About 21 searches and fetches. Many hits were seconda
 ## 1. Scale and harm of deepfake and synthetic video
 
 ### Takeaway
+
 Deepfake-enabled fraud is real, measurable and growing fast. The FBI logged $893M in AI-linked losses in 2025, its first year tracking the category, and calls that a floor. The anchor case is Arup's ~US$25M loss on a fully deepfaked video call. Growth percentages from vendors are large but use different baselines, so they are not comparable with each other.
 
 ### Cited Findings
+
 - **FBI IC3 2025 Annual Report:** first report in IC3's 25-year history with a dedicated AI section. It logged 22,364 complaints with an AI-related descriptor and $893M in adjusted losses, and says the figure is a floor because attribution depends on victims recognising AI. — [IC3 2025 Annual Report (PDF)](https://www.ic3.gov/AnnualReport/Reports/2025_IC3Report.pdf); [SecureWorld summary](https://www.secureworld.io/industry-news/ai-enabled-fraud-topped-893m-fbi)
 - **FBI IC3 2025, by category:** more than $30M in AI-involved business email compromise (BEC), more than $19M in confidence/romance scams with a likely AI link, and more than $5M in "distress" scams. Total cyber-enabled losses were nearly $21B. — [SecureWorld](https://www.secureworld.io/industry-news/ai-enabled-fraud-topped-893m-fbi); [FBI press release](https://www.fbi.gov/news/press-releases/cryptocurrency-and-ai-scams-bilk-americans-of-billions)
 - **FBI IC3 2025, employment scams:** about $13M lost to AI-involved employment scams that used voice deepfakes in online interviews. Secondary source only. — [Stingrai summary](https://www.stingrai.io/blog/deepfake-statistics-2026)
@@ -20,22 +22,26 @@ Deepfake-enabled fraud is real, measurable and growing fast. The FBI logged $893
 - **Pindrop:** reports a more than 1,300% rise in deepfake fraud attempts in contact centres in 2024, based on 1.2B calls. Vendor figure, via an aggregator. — [Stingrai](https://www.stingrai.io/blog/deepfake-statistics-2026)
 
 ### Inferences
+
 - The defining harm vector for video is real-time impersonation (live calls, KYC liveness checks). Uploaded files matter less here. A hosting platform cannot directly fix live-call fraud.
-- A platform can still help in two ways: attesting that a *recorded* asset is authentic (provenance), and fast takedown of non-consensual intimate imagery (NCII).
+- A platform can still help in two ways: attesting that a _recorded_ asset is authentic (provenance), and fast takedown of non-consensual intimate imagery (NCII).
 - The vendor growth rates (700%, 1,100%, 1,300%) are marketing-grade numbers. The FBI and IC3 figures are the most defensible ones to cite.
 
 ### Gaps
+
 - I did not retrieve the primary Deloitte report, any Sensity report (from memory, Sensity's 2019 study found about 96% of deepfakes online were non-consensual pornography; not verified here), or Europol's IOCTA / "Facing reality" deepfake reports.
 - I found no reliable aggregate figures on election-disinformation deepfakes in 2024–2026. Known incidents from background include the Biden robocall in New Hampshire (Jan 2024) and Slovakia's 2023 audio deepfake; neither was verified in this session.
-- I found no quantified data on how much NCII and deepfake pornography is *video* specifically.
+- I found no quantified data on how much NCII and deepfake pornography is _video_ specifically.
 
 ## 2. Content provenance: C2PA / Content Credentials, watermarking, SynthID
 
 ### Takeaway
-C2PA is real but thin for video. YouTube shows "Captured with a camera" only for C2PA 2.1+ capture with no edits. TikTok reads credentials. Cloudflare preserves credentials for *images* only. Open-source signing (c2pa-rs, c2patool) handles MP4 and MOV files and file-based fragmented MP4, but signing a multi-rendition HLS/DASH presentation is still an open gap. That is exactly what a transcoding platform produces, so ordinary transcoding breaks the provenance chain. Invisible watermarks such as SynthID can be removed under research attacks.
+
+C2PA is real but thin for video. YouTube shows "Captured with a camera" only for C2PA 2.1+ capture with no edits. TikTok reads credentials. Cloudflare preserves credentials for _images_ only. Open-source signing (c2pa-rs, c2patool) handles MP4 and MOV files and file-based fragmented MP4, but signing a multi-rendition HLS/DASH presentation is still an open gap. That is exactly what a transcoding platform produces, so ordinary transcoding breaks the provenance chain. Invisible watermarks such as SynthID can be removed under research attacks.
 
 ### Cited Findings
-- **YouTube:** launched the "Captured with a camera" disclosure on 16 Oct 2024 through a CAI/C2PA partnership. The label appears under "How this content was made" in the description. It requires capture tools with C2PA 2.1+ support. Edits to sound or visuals, or edits that break traceability, remove the label. A missing label does *not* mean a video is synthetic. — [Tubefilter, 2024-10-16](https://www.tubefilter.com/2024/10/16/youtube-transparency-disclosure-c2pa-cai-generative-ai/); [MediaNama, Oct 2024](https://www.medianama.com/2024/10/223-youtube-launches-captures-with-camera-label-tackle-deepfakes/)
+
+- **YouTube:** launched the "Captured with a camera" disclosure on 16 Oct 2024 through a CAI/C2PA partnership. The label appears under "How this content was made" in the description. It requires capture tools with C2PA 2.1+ support. Edits to sound or visuals, or edits that break traceability, remove the label. A missing label does _not_ mean a video is synthetic. — [Tubefilter, 2024-10-16](https://www.tubefilter.com/2024/10/16/youtube-transparency-disclosure-c2pa-cai-generative-ai/); [MediaNama, Oct 2024](https://www.medianama.com/2024/10/223-youtube-launches-captures-with-camera-label-tackle-deepfakes/)
 - **YouTube, at launch:** "major camera manufacturers are still working to implement the necessary support." — [Tubefilter](https://www.tubefilter.com/2024/10/16/youtube-transparency-disclosure-c2pa-cai-generative-ai/)
 - **TikTok:** reported as the first video-sharing platform to implement Content Credentials (May 2024). The reported number of labelled videos conflicts between sources (1.3B vs 3B); these are secondary blogs. — [MakeInfluence](https://www.makeinfluence.com/en/academy/content-credentials-c2pa-how-platforms-label-ai-assisted-content); [TextSight](https://www.textsight.ai/blog/c2pa-content-credentials-guide/)
 - **Platforms overall:** major distribution platforms display credentials when present but do not require them, and most social platforms strip metadata on upload. LinkedIn is cited as an exception for images. Secondary source. — [TextSight](https://www.textsight.ai/blog/c2pa-content-credentials-guide/)
@@ -54,11 +60,13 @@ C2PA is real but thin for video. YouTube shows "Captured with a camera" only for
 - **Forensic readiness:** a 2026 empirical study is titled "AI Watermark Evidence Fails Forensic Readiness". Title only; contents not reviewed. — [arXiv 2607.16010](https://arxiv.org/html/2607.16010v1)
 
 ### Inferences
+
 - **The transcoding gap is the central opening for VidcastX.** A video platform necessarily re-encodes (ABR ladder, HLS/CMAF segments), and doing so destroys the capture device's signature. The right C2PA pattern is to verify the ingest manifest, then emit a new signed manifest whose "ingredient" is the original and whose actions are "transcoded". The open-source tooling for that, especially for HLS/CMAF multi-rendition presentations, is immature. Cloudflare solved the equivalent problem for images but not, as far as I found, for Stream video.
 - **No mainstream web video player shows Content Credentials inline.** I did not verify this. A player-side badge that verifies the manifest would be differentiating if confirmed.
 - **Watermarks are a weak signal** and should be one input among several, alongside signed provenance, rather than a sole determinant.
 
 ### Gaps
+
 - Meta "AI info" labels, LinkedIn's CR icon, and Cloudflare Stream (video) C2PA support: no primary source found this session.
 - I could not confirm whether any video.js, hls.js, Shaka or Mux Player plugin displays C2PA.
 - No video-specific SynthID robustness study was found. VideoMarkBench was mentioned only in passing.
@@ -67,9 +75,11 @@ C2PA is real but thin for video. YouTube shows "Captured with a camera" only for
 ## 3. Regulation forcing action
 
 ### Takeaway
-2025–2026 is when obligations became binding: China (Sept 2025), India (Feb 2026), the US TAKE IT DOWN Act (May 2026) and EU AI Act Art. 50 (Aug 2026). For a *video host*, the concrete duties are fast NCII takedown with re-upload blocking (US: 48h, India: 2–3h), detecting and displaying AI labels or metadata on upload (China, India), and deepfake labelling by deployers (EU). All of these favour tooling that reads and preserves provenance metadata and hashes content.
+
+2025–2026 is when obligations became binding: China (Sept 2025), India (Feb 2026), the US TAKE IT DOWN Act (May 2026) and EU AI Act Art. 50 (Aug 2026). For a _video host_, the concrete duties are fast NCII takedown with re-upload blocking (US: 48h, India: 2–3h), detecting and displaying AI labels or metadata on upload (China, India), and deepfake labelling by deployers (EU). All of these favour tooling that reads and preserves provenance metadata and hashes content.
 
 ### Cited Findings
+
 - **EU AI Act Art. 50:** transparency obligations apply from 2 Aug 2026. The Commission's final Art. 50 guidelines were published 20 Jul 2026 and are non-binding. The voluntary Code of Practice on Transparency of AI-Generated Content was confirmed adequate for showing compliance with Art. 50(2), (4) and (5). — [Faegre Drinker, Jul 2026](https://www.faegredrinker.com/en/insights/publications/2026/7/eu-ai-act-commission-confirms-transparency-code-of-practice-as-adequate-and-publishes-final-version-of-its-guidelines-on-transparency-obligations); [EC FAQ](https://digital-strategy.ec.europa.eu/en/faqs/transparency-obligations-under-article-50-ai-act); [Art. 50 text](https://artificialintelligenceact.eu/article/50/)
 - **EU Code of Practice:** providers of generative systems are expected to apply multilayered machine-readable marking of outputs. Deployers must label deepfakes, with only light disclosure for evidently artistic, satirical or fictional works. The Commission takes a broad territorial view: content on the globally accessible internet may trigger the obligation even without EU targeting. — [Paul Weiss](https://www.paulweiss.com/insights/client-memos/eu-finalises-transparency-rules-for-ai-generated-content); [TechPolicy.Press](https://www.techpolicy.press/the-eus-ai-transparency-code-of-practice-explained/); [Peterka Partners](https://blog.peterkapartners.com/article-50-of-the-ai-act-in-practice-transparency-of-ai-systems-content-labeling-and-deepfakes/)
 - **US TAKE IT DOWN Act:** platform duties effective 19 May 2026. Covered platforms must remove NCII, including AI-generated intimate depictions per secondary sources, within 48 hours of a valid request, along with known identical copies, and must provide a clear request mechanism. Civil penalties are up to $53,088 per violation. — [FTC business blog, May 2026](https://www.ftc.gov/business-guidance/blog/2026/05/take-it-down-act-enforcement-starts-now-what-know-about-ftc-tida); [FTC press release](https://www.ftc.gov/news-events/news/press-releases/2026/05/ftc-chairman-ferguson-advises-companies-comply-take-it-down-act)
@@ -82,6 +92,7 @@ C2PA is real but thin for video. YouTube shows "Captured with a camera" only for
 - **UK enforcement against an offshore site:** Ofcom fined a US-hosted suicide forum £950,000, and a partial geoblock was treated as sufficient. Single source. — [TechTimes, Jul 2026](https://www.techtimes.com/articles/321336/20260723/online-safety-act-cannot-block-suicide-forum-linked-to-164-uk-deaths-ofcom-admits.htm)
 
 ### Inferences
+
 - **A self-hosted operator is the "platform" under these laws, not the software author.** An OSS project that ships compliance primitives can materially lower the operator's burden. Useful primitives:
   - NCII request intake with a 48h SLA clock
   - perceptual-hash re-upload blocking
@@ -91,6 +102,7 @@ C2PA is real but thin for video. YouTube shows "Captured with a camera" only for
 - India's and China's metadata-label requirements, and the EU's machine-readable marking, all converge on C2PA-style embedded metadata. Preserving that metadata through transcoding becomes a compliance issue, not only a nice-to-have.
 
 ### Gaps
+
 - **EU DSA:** obligations for hosting services (Art. 16 notice-and-action, Art. 17 statements of reasons) and the small-enterprise exemptions were not researched this session.
 - **EU Digital Omnibus:** whether the late-2025 package delayed any Art. 50 provisions (for example a grace period for 50(2) marking) is unverified.
 - **US state deepfake laws:** election and NCII laws (e.g., California AB 2655/2839 and court challenges) were not covered.
@@ -99,25 +111,29 @@ C2PA is real but thin for video. YouTube shows "Captured with a camera" only for
 ## 4. Moderation burden for small and self-hosted platforms
 
 ### Takeaway
+
 The burden is documented mostly through the UK Online Safety Act forum closures and the Stanford finding of known child sexual abuse material (CSAM) on the fediverse. Free tooling exists but is gated: Cloudflare's CSAM Scanning Tool only works if you are on Cloudflare, and PhotoDNA, Safer and NCMEC access involve vetting. I found no documented case of a PeerTube instance closing specifically over CSAM. Closures on record cite cost and time.
 
 ### Cited Findings
+
 - **Stanford Internet Observatory (Jul 2023):** found 112 matches of known CSAM in about 325,000 Mastodon posts over two days across the top 25 instances, using PhotoDNA and SafeSearch. It noted Mastodon "has no built-in mechanism to report CSAM to the relevant child safety organizations" and recommended PhotoDNA plus CyberTipline integration. Coverage citing 600+ items includes suspected material. — [SiliconANGLE](https://siliconangle.com/2023/07/24/researchers-stanford-sound-alarm-mastodons-significant-child-abuse-material-problem/); [Silicon Republic](https://www.siliconrepublic.com/business/mastodon-child-sexual-abuse-csam-fediverse)
 - **UK closures:**
   - Microcosm, about 300 small forums including LFGSS, was shut down by its operator, who deleted the forums on 16 Mar 2025 and called compliance "effectively impossible".
   - Dads With Kids and The Hamster Forum also closed.
   - Lemmy.zip, hosted in Finland, cited legal risk.
-  — [Techdirt](https://www.techdirt.com/2024/12/20/death-of-a-forum-how-the-uks-online-safety-act-is-killing-communities/); [PrivacySavvy](https://privacysavvy.com/news/privacy/uk-online-safety-act-free-speech)
+    — [Techdirt](https://www.techdirt.com/2024/12/20/death-of-a-forum-how-the-uks-online-safety-act-is-killing-communities/); [PrivacySavvy](https://privacysavvy.com/news/privacy/uk-online-safety-act-free-speech)
 - **Cloudflare CSAM Scanning Tool:** announced 18 Dec 2019 as free for all customers. It uses fuzzy hashing against NCMEC lists, blocks matches with HTTP 451 and notifies the customer. It was later updated to remove the need for the customer's own NCMEC credentials, with Cloudflare reporting matches to NCMEC directly as a third party; the date of that change was not found. — [Cloudflare blog](https://blog.cloudflare.com/the-csam-scanning-tool); [Cloudflare child safety](https://www.cloudflare.com/trust-hub/child-safety/); [INHOPE](https://inhope.org/articles/cloudflare-simplifying-the-fight-against-csam)
 - **PeerTube moderation model:** moderation is each instance's own responsibility. Guides recommend account approval before uploads, upload limits, and automated known-CSAM checks where required. Managed hosts (e.g., Cloud68) explicitly exclude moderation from support. — [HN thread](https://news.ycombinator.com/item?id=42389394); [Cloud68](https://cloud68.co/managed-hosting/peertube); [Fediview guide](https://fediview.com/articles/peertube-launch-decentralized-video-platform/)
 - **PeerTube closure example (scitech.video):** shut down over time, maintenance cost and low usage, not CSAM. — [Schallbert's blog](https://blog.schallbert.de/en/fediverse-ups-and-downs/)
 - **Proposed US STOP CSAM Act:** would penalise providers that "intentionally host or store" CSAM or fail to file satisfactory CyberTipline reports. Status not verified. — [Wikipedia](https://en.wikipedia.org/wiki/STOP_CSAM_Act)
 
 ### Inferences
-- The Cloudflare tool scans *images* served through Cloudflare's cache. Video CSAM needs frame and keyframe extraction plus video hashing (e.g., PhotoDNA for Video, Meta's open-source TMK+PDQF / PDQ), which is a heavier pipeline. VidcastX already runs FFmpeg in the transcoder, so a pluggable "trust & safety hook" stage at transcode time would be cheap to add. It could do keyframe extraction, perceptual hashes, matching against operator-supplied hash lists, quarantine, and an NCMEC/report export.
+
+- The Cloudflare tool scans _images_ served through Cloudflare's cache. Video CSAM needs frame and keyframe extraction plus video hashing (e.g., PhotoDNA for Video, Meta's open-source TMK+PDQF / PDQ), which is a heavier pipeline. VidcastX already runs FFmpeg in the transcoder, so a pluggable "trust & safety hook" stage at transcode time would be cheap to add. It could do keyframe extraction, perceptual hashes, matching against operator-supplied hash lists, quarantine, and an NCMEC/report export.
 - The real barrier for small hosts is access to hash lists and the legal reporting workflow, not compute. An OSS platform cannot grant list access, but it can make integration a configuration switch. Integration targets: Thorn Safer, PhotoDNA, Cloudflare, and Tech Coalition / GIFCT hash-sharing for members.
 
 ### Gaps
+
 - No primary data was found on Thorn Safer pricing or eligibility, Microsoft PhotoDNA licensing for small hosts, or GIFCT membership requirements and hash-sharing access.
 - No primary source was found for PhotoDNA-for-video availability or Meta's PDQ/TMK open-source video hashing. From memory, Meta open-sourced PDQ and TMK+PDQF in 2019; not verified here.
 - No incident was found of a PeerTube instance shut down specifically over CSAM. This absence is a finding.
@@ -126,19 +142,23 @@ The burden is documented mostly through the UK Online Safety Act forum closures 
 ## 5. Copyright: Content ID-like matching and AI training scraping
 
 ### Takeaway
+
 Fingerprint matching outside YouTube is sold by a handful of enterprise vendors: Audible Magic, and Pex, now owned by Vobile. Nothing open-source and turnkey for video surfaced. Creators have strong evidence that their videos were scraped for AI training without consent.
 
 ### Cited Findings
+
 - **Proof News (Jul 2024):** subtitles from 173,536 YouTube videos across 48,000+ channels were in the "YouTube Subtitles" dataset inside EleutherAI's Pile. The dataset was used by Anthropic, Nvidia, Apple, Salesforce and others. The channels include Khan Academy, MIT, Harvard, NPR, BBC, MrBeast and PewDiePie. Anthropic and Salesforce confirmed using the Pile. Creators were not asked. YouTube says scraping violates its terms. — [Proof News](https://www.proofnews.org/apple-nvidia-anthropic-used-thousands-of-swiped-youtube-videos-to-train-ai/); [The Register, 2024-07-17](https://www.theregister.com/2024/07/17/youtube_video_subtitles_ai/)
 - **Proof News search tool:** Proof News built a lookup tool so creators can check whether their videos are in AI training data. — [Proof News search](https://www.proofnews.org/youtube-ai-search/)
 - **Audible Magic:** a recognition layer that platforms integrate. It does not charge rightsholders to register works and claims a "near-zero" false-positive rate; that is a vendor claim. — [Audible Magic](https://audiblemagic.com/?p=5417); [Third Chair comparison](https://usethirdchair.com/blog/top-content-id-companies-for-music-rights-teams)
 - **Pex and Vobile:** Pex was acquired by Vobile. Pex is positioned for user-generated content (UGC) identification and Vobile for enterprise rights teams. — [Hypebot](https://www.hypebot.com/hypebot/tag/content-id); [Third Chair](https://usethirdchair.com/blog/top-content-id-companies-for-music-rights-teams)
 
 ### Inferences
+
 - An OSS platform plausibly cannot ship a global reference database the way Content ID does. It can ship an adapter interface for commercial matchers, plus self-service perceptual-hash matching within an operator's own catalogue to detect re-uploads, which the TAKE IT DOWN Act already pushes toward.
 - On AI scraping, a self-hosted platform gives creators control the big platforms do not: robots/AI-crawler directives, signed URLs, rate limiting, and C2PA "do not train" assertions. C2PA includes a training-and-data-mining assertion, which I know from background but did not verify this session.
 
 ### Gaps
+
 - No 2025–2026 data was found on Content ID false-claim rates or disputes, or on pricing for Audible Magic or Pex.
 - Status of lawsuits by YouTube creators against AI companies (2024–2026) and of YouTube's third-party training opt-in (Dec 2024): not verified this session.
 - Whether any open-source video fingerprinting library is production-grade: not found.
@@ -146,9 +166,11 @@ Fingerprint matching outside YouTube is sold by a handful of enterprise vendors:
 ## 6. Evidence of demand: newsrooms, courts, human-rights documentation
 
 ### Takeaway
+
 Demand for verifiable video is proven in the human-rights and legal-evidence space: eyeWitness has 20,000+ verified items from Ukraine, ProofMode has added C2PA, and WITNESS runs a deepfake forensics response force. Courts still discount user-generated video without a clear chain of custody. This niche needs exactly what a self-hostable platform offers: custody, provenance retention and control over data location.
 
 ### Cited Findings
+
 - **eyeWitness to Atrocities:** an International Bar Association initiative founded in 2015. Its app stamps time and location and uploads to a secure server that keeps a "trusted chain of custody". Ukrainian users deposited 20,000+ verifiable videos, photos and audio files of alleged war crimes, and part of that material was submitted to the UN Commission of Inquiry. — [eyeWitness](https://www.eyewitness.global/); [IBA press release](https://www.ibanet.org/eyeWitness-to-atrocities-app-surpasses-collection-of-20000-verifiable-items-of-potential-human-rights-violations-in-Ukraine-and-group-submits-evidence-to-UN-COI)
 - **Mock-jury study (2026):** user-generated evidence was considered insufficient to convict in the tested scenario. Jurors cited editing and anonymous sources as reasons for scepticism even after expert verification. — [ScienceDirect, Journal of Criminal Justice](https://www.sciencedirect.com/science/article/pii/S0047235226001340)
 - **ProofMode:** developed by Guardian Project, WITNESS and Okthanks since 2013. It adds signed C2PA actions, claims and attestations, via C2PA 1.x (SimpleC2PA on the C2PA Rust library) and a C2PA 2.x beta built with Adobe's mobile SDKs. It is credited as an early inspiration for C2PA. — [Guardian Project: ProofMode and C2PA](https://guardianproject.info/code/c2pa); [TWiT](https://twit.tv/posts/tech/content-authentication-ai-era)
@@ -156,14 +178,16 @@ Demand for verifiable video is proven in the human-rights and legal-evidence spa
 - **WITNESS inside C2PA:** co-chaired C2PA's Threats and Harms Task Force, which ran a harms and misuse assessment of the spec. — [IETF 113 slides](https://datatracker.ietf.org/meeting/113/materials/slides-113-hrpc-harms-modelling-in-the-c2pa-witness-00.pdf); [WITNESS blog, 2022](https://blog.witness.org/2022/01/potentially-systematic-provenance-and-authenticity-infrastructure/)
 
 ### Inferences
+
 - **Concrete buyer profiles for a self-hostable, provenance-preserving video platform:**
   - NGOs and legal teams that cannot put evidence on YouTube (takedowns, data jurisdiction)
   - newsrooms that must prove footage is unaltered
   - organisations that need on-premises custody logs
-- **What these buyers need:** ingest that *verifies and keeps* C2PA/ProofMode manifests, hashes of the immutable original (keeping the master, which VidcastX already does), append-only access/custody logs, and playback that shows the provenance chain. This is distinctive versus Mux, Cloudflare Stream and YouTube.
+- **What these buyers need:** ingest that _verifies and keeps_ C2PA/ProofMode manifests, hashes of the immutable original (keeping the master, which VidcastX already does), append-only access/custody logs, and playback that shows the provenance chain. This is distinctive versus Mux, Cloudflare Stream and YouTube.
 - **Caution:** courts still weigh human testimony and custody. Provenance metadata helps but does not guarantee admissibility, per the mock-jury evidence.
 
 ### Gaps
+
 - **Body cameras:** no source was found for C2PA or signing in body cameras (e.g., Axon) or for insurance-claims video verification.
 - **Newsrooms:** no source was found for adoption of C2PA video workflows (e.g., BBC Verify, AFP, Reuters).
 - **Community sentiment:** no HN or Reddit sentiment on C2PA was collected. Known criticisms from background, not verified here, are privacy concerns, "absence of label means nothing", and stripping by platforms.
