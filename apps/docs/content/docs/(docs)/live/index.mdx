@@ -304,7 +304,7 @@ curl -X POST https://videos.example.com/api/v1/live-streams/ls_V1StGXR8Z5jdHi6Bm
   -d '{"ttlSeconds": 7200}'
 ```
 
-`ttlSeconds` is 60 seconds to 7 days, one hour by default. A recording is a video with its own playback ID, so a stream's token does not play it; see [Recordings](/docs/live/recordings#playing-the-recording-after-the-broadcast).
+`ttlSeconds` is 60 seconds to 7 days; without it, the organization's `playbackTokenTtlSeconds`, one hour unless changed. A recording is a video with its own playback ID, so a stream's token does not play it; see [Recordings](/docs/live/recordings#playing-the-recording-after-the-broadcast).
 
 ### Playback metadata
 
