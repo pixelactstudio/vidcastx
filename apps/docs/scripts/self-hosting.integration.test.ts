@@ -483,3 +483,11 @@ describe("the development data stores", () => {
     assert.match(JSON.stringify(service(project, "redis").command), /--requirepass[",\s]+dev-secret/);
   });
 });
+
+describe("the API's trusted origins", () => {
+  it("default to APP_URL and pass through from the settings file (CFGP-21)", async () => {
+    assert.equal(environmentOf(await prodConfig({ APP_URL: "https://video.example.com" }), "api").TRUSTED_ORIGINS, "https://video.example.com");
+    const origins = "https://video.example.com,https://portal.example.com";
+    assert.equal(environmentOf(await prodConfig({ TRUSTED_ORIGINS: origins }), "api").TRUSTED_ORIGINS, origins);
+  });
+});

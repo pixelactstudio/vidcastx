@@ -104,7 +104,7 @@ Webhook signing secrets are stored in clear, because Vidcastx needs them to sign
 
 ## Allowed origins
 
-Compose sets the API's `TRUSTED_ORIGINS` to `APP_URL`. Only that origin may call the API with cookies (CORS) and start sign-in flows. View counting, WebRTC playback and going live from a browser (WHIP) accept requests from any origin, because players and embeds run on other sites.
+Compose sets the API's `TRUSTED_ORIGINS` to `APP_URL` unless you set `TRUSTED_ORIGINS` in `prod.env` (comma-separated). Only those origins may call the API with cookies (CORS) and start sign-in flows. View counting, WebRTC playback and going live from a browser (WHIP) accept requests from any origin, because players and embeds run on other sites.
 
 ## Client addresses and TRUST_PROXY
 

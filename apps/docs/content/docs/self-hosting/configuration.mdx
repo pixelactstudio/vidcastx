@@ -9,7 +9,7 @@ In the tables, Required means the service does not start without it. Default is 
 
 ## How settings reach the services
 
-Compose reads `prod.env` (`--env-file prod.env`) to fill in the `${...}` placeholders of `docker-compose.prod.yml`. A service only sees the variables the compose file passes to it, sometimes under another name: `APP_URL` in `prod.env` becomes the API's `TRUSTED_ORIGINS` and the web app's `VITE_APP_URL`, for example. A few values are fixed in the compose file, such as the API's storage endpoint `http://minio:9000`.
+Compose reads `prod.env` (`--env-file prod.env`) to fill in the `${...}` placeholders of `docker-compose.prod.yml`. A service only sees the variables the compose file passes to it, sometimes under another name: `APP_URL` in `prod.env` becomes the web app's `VITE_APP_URL`, for example. A few values are fixed in the compose file, such as the API's storage endpoint `http://minio:9000`.
 
 After you change `prod.env`, apply it:
 
@@ -46,7 +46,8 @@ These variables live in `prod.env` and are used by the compose file itself. Vari
 
 | Variable             | Required | Default | Description                                                                                                                                           |
 | -------------------- | -------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `APP_URL`            | Yes      | none    | Where browsers reach the web app. Becomes the API's `APP_URL` and `TRUSTED_ORIGINS` and the web app's `VITE_APP_URL`.                                 |
+| `APP_URL`            | Yes      | none    | Where browsers reach the web app. Becomes the API's `APP_URL` (and `TRUSTED_ORIGINS` unless set) and the web app's `VITE_APP_URL`.                                 |
+| `TRUSTED_ORIGINS` | No | `APP_URL` | Browser origins allowed to call the API with cookies, comma-separated, for a second web front end. Keep `APP_URL` first: invitation emails link to the first origin. |
 | `API_PUBLIC_URL`     | Yes      | none    | Where browsers reach the API. Becomes the API's `API_PUBLIC_URL` and `BETTER_AUTH_URL` and the web app's `VITE_API_URL`. Same host name as `APP_URL`. |
 | `S3_PUBLIC_ENDPOINT` | Yes      | none    | Where browsers reach the bucket. Presigned upload and segment URLs are signed for this host. See [Storage](/docs/self-hosting/storage).               |
 | `DOCS_URL`           | No       | empty   | A docs site, such as `https://vidcastx.damnlabs.com`. The developer pages then link to its API reference. Becomes the web app's `VITE_DOCS_URL`.      |
@@ -145,7 +146,7 @@ The `api` service (`vidcastx-api` image). It also runs the scheduled jobs and th
 | `NODE_ENV`          | No       | `development`               | `development`, `test` or `production`. The image and Compose set `production`, which turns on the sign-in rate limits and keeps email bodies out of the log.                    |
 | `API_PUBLIC_URL`    | Yes      | none                        | Public base URL of the API. Playback, caption, storyboard and WHIP URLs are built from it, and so are the default ingest addresses. A trailing slash is removed.                |
 | `APP_URL`           | No       | the first `TRUSTED_ORIGINS` | Public base URL of the web app, used for the watch links the MCP server hands out.                                                                                              |
-| `TRUSTED_ORIGINS`   | Yes      | none                        | Browser origins allowed to call the API with cookies (CORS) and to start sign-in flows, comma-separated. Invitation emails link to the first one. Compose sets it to `APP_URL`. |
+| `TRUSTED_ORIGINS`   | Yes      | none                        | Browser origins allowed to call the API with cookies (CORS) and to start sign-in flows, comma-separated. Invitation emails link to the first one. Compose passes `TRUSTED_ORIGINS` from `prod.env`, or `APP_URL` when it is unset. |
 | `TRUST_PROXY`       | No       | `false`                     | `true` makes the API's rate limits read the client address from the last `X-Forwarded-For` entry. Set it only behind a reverse proxy you control.                               |
 | `DATABASE_URL`      | Yes      | none                        | Postgres connection URL. Compose builds it from `POSTGRES_APP_USER`, `POSTGRES_APP_PASSWORD` and `POSTGRES_DB`.                                                                 |
 | `MIGRATIONS_FOLDER` | No       | the image's `/app/drizzle`  | Folder of database migrations. Only the migrate job reads it.                                                                                                                   |
