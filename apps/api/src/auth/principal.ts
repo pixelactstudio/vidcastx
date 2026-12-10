@@ -3,8 +3,10 @@ import { db } from "@vidcastx/database/client";
 import { member, organization, user } from "@vidcastx/database/schema/auth-schema";
 import { organizationSettings } from "@vidcastx/database/schema/organization-settings-schema";
 
+import type { ApiKeyScope } from "./scopes";
 import { authenticateApiKey, readApiKey } from "./api-key";
 import { grantedFolderScope } from "./folder-scope";
+import { scopeCovers, scopeForRequest } from "./scopes";
 import { auth } from "./server";
 
 /** Organization roles, lowest privilege first. */
@@ -36,6 +38,8 @@ export interface Principal {
   folderIds: string[] | null;
   /** True when the access comes from being an owner or admin of the parent organization (MKT-21). */
   viaParent: boolean;
+  /** What the API key may do (API-03); null for a browser session, which its role alone limits. */
+  scopes: readonly ApiKeyScope[] | null;
 }
 
 export type PrincipalRefusal =
@@ -176,7 +180,7 @@ export async function sessionStanding(userId: string, orgId: string): Promise<Pr
 
   const limited = !canManage(role) && row.folderRestricted === true;
   const folderIds = limited ? await grantedFolderScope(userId, orgId) : null;
-  return { ok: true, principal: { userId, orgId, role, apiKeyId: null, folderIds, viaParent } };
+  return { ok: true, principal: { userId, orgId, role, apiKeyId: null, folderIds, viaParent, scopes: null } };
 }
 
 /** Strategy: a Better-Auth browser session (cookie) with an active org. */
@@ -193,7 +197,7 @@ async function fromSession(headers: Headers): Promise<PrincipalResult | null> {
   return sessionStanding(session.user.id, orgId);
 }
 
-/** The role an API key carries: full org access, like an admin. */
+/** The role an API key carries: an admin's, narrowed by the key's scopes. */
 export const API_KEY_ROLE: OrgRole = "admin";
 
 /**
@@ -224,13 +228,24 @@ async function apiKeyStanding(keyOrgId: string, requestedOrgId: string | null) {
   if (row.parentDeletedAt !== null) return { ok: false as const, reason: "org_deleted" as const };
   if (row.parentSuspendedAt !== null) return { ok: false as const, reason: "org_suspended" as const };
   return { ok: true as const, orgId, viaParent: true };
+ * Whether `principal` holds `scope`. A session always does (its role decides);
+ * an API key when its scopes cover it.
+ */
+export function hasScope(principal: Pick<Principal, "scopes">, scope: ApiKeyScope): boolean {
+  return principal.scopes === null || scopeCovers(principal.scopes, scope);
+}
+
+/** The scope an API key lacks for `method` on `pathname`, or null when it may go ahead. */
+export function missingScope(principal: Pick<Principal, "scopes">, method: string, pathname: string) {
+  const needed = scopeForRequest(method, pathname);
+  return hasScope(principal, needed) ? null : needed;
 }
 
 /**
  * Strategy: `Authorization: Bearer vcx_…`. An API key acts for its
- * organization with the admin role (or, with `Vidcastx-Organization`, for
- * one of its sub-organizations); it cannot manage API keys (see
- * `requireSession`).
+ * organization with the admin role, limited to its scopes (or, with
+ * `Vidcastx-Organization`, for one of its sub-organizations); it cannot
+ * manage API keys (see `requireSession`). Expired keys do not authenticate.
  */
 async function fromApiKey(headers: Headers): Promise<PrincipalResult | null> {
   const secret = readApiKey(headers);
@@ -251,6 +266,7 @@ async function fromApiKey(headers: Headers): Promise<PrincipalResult | null> {
       apiKeyId: key.id,
       folderIds: null,
       viaParent: standing.viaParent,
+      scopes: key.scopes,
     },
   };
 }

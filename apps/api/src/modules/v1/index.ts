@@ -13,6 +13,7 @@ import { organizationSettingsController } from "./organization-settings";
 import { playbackController } from "./playback";
 import { searchController } from "./search";
 import { subOrganizationController } from "./sub-organizations";
+import { signingKeyController } from "./signing-keys";
 import { systemController } from "./system";
 import { directUploadController, uploadController } from "./uploads";
 import { videoController } from "./videos";
@@ -38,6 +39,7 @@ const v1Router = new Elysia({
   .use(liveStreamController)
   .use(apiKeyController)
   .use(auditEventController)
+  .use(signingKeyController)
   .use(webhookController)
   .use(organizationSettingsController)
   .use(organizationDomainController)

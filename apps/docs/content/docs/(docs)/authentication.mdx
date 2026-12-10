@@ -37,11 +37,31 @@ The [MCP server](/docs/integrations/mcp#authentication) takes the same header.
 
 ### What a key can do
 
-A key acts as an admin of its organization. It can call every `/api/v1` route an owner or admin can, including deleting videos, live streams and webhooks. There are three limits:
+A key acts as an admin of its organization, within its scopes. With full access (the `admin` scope) it can call every `/api/v1` route an owner or admin can, including deleting videos, live streams and webhooks. Keys made before scopes existed have full access. There are three limits on every key:
 
-- It cannot create, list, rename or revoke API keys. Those routes answer `403` to a key, so a leaked key cannot make more keys.
+- It cannot create, list, update or revoke API keys. Those routes answer `403` to a key, so a leaked key cannot make more keys.
 - It cannot manage the organization itself. Members, invitations, roles and organization settings live under `/api/auth` and need a person signed in.
 - It works in its own organization only. There is no header to pick another one.
+
+#### Scopes
+
+Give a key only what it needs. A scope names a resource and `read` (GET requests) or `write` (everything, reads included):
+
+| Resource       | Routes                                                                                      |
+| -------------- | ------------------------------------------------------------------------------------------- |
+| `videos`       | `/videos` and everything under it, `/folders`, `/search`, `/ai`, and the MCP server's tools |
+| `uploads`      | `/uploads` (direct uploads)                                                                 |
+| `playback`     | `/videos/{id}/playback-token` and `/videos/{id}/share-links`                                |
+| `live`         | `/live-streams`                                                                             |
+| `webhooks`     | `/webhooks`                                                                                 |
+| `organization` | `/organization`, `/system`                                                                  |
+| `admin`        | Everything above, plus the routes no other scope names, such as `/signing-keys`             |
+
+For example, `["videos:read", "uploads:write"]` lets a key upload and read videos, but not delete them or mint playback tokens. A route outside the key's scopes answers `403` with `This API key lacks the videos:write scope` (naming the scope it needs). The MCP tools that only read (search, list, get) need `videos:read`; the others need `videos:write`, and `get_watch_link` also needs `playback:write` for a private video.
+
+#### Expiry
+
+A key can expire: set `expiresAt` when you create it. After that time it fails with `401`, like a revoked key, and stays in the list. A key without `expiresAt` works until it is revoked.
 
 A key belongs to the organization, not to the person who created it, so it keeps working after that person leaves. Vidcastx stores only a SHA-256 hash of the key and cannot show it again.
 
@@ -49,17 +69,26 @@ Keep keys on your servers. Never put one in a web page, a mobile app or a reposi
 
 ### Create a key
 
-Owners and admins create keys in the web app under **Developers → API keys → Create key**. Give the key a name that says where it is used. The next dialog shows the key once: copy it then.
+Owners and admins create keys in the web app under **Developers → API keys → Create key**. Give the key a name that says where it is used, turn off **Full access** to pick its access per resource, and choose when it expires. The next dialog shows the key once: copy it then.
 
 ![The API keys page in the web app: two keys, each with its name, the start of the key, when it was created and last used, and a Revoke button](/images/dashboard/api-keys.webp)
 
-The same page lists every key with its `prefix` (the first 15 characters, enough to tell keys apart) and when it was last used. The API behind it is [Create an API key](/docs/api-reference/api-keys/create-an-api-key), which needs a signed-in session:
+The same page lists every key with its `prefix` (the first 15 characters, enough to tell keys apart), its access, when it expires and when it was last used. The API behind it is [Create an API key](/docs/api-reference/api-keys/create-an-api-key), which needs a signed-in session. It takes `name`, and optionally `scopes` (full access when left out) and `expiresAt`:
+
+```bash
+curl -X POST "$VIDCASTX_URL/api/v1/api-keys" \
+  -H "Cookie: $SESSION_COOKIE" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Upload service","scopes":["uploads:write","videos:read"],"expiresAt":"2027-06-30T00:00:00Z"}'
+```
 
 ```json
 {
   "id": "key_V1StGXR8Z5jdHi6BmyT2a",
-  "name": "Production server",
+  "name": "Upload service",
   "prefix": "vcx_live_Xq3k9P",
+  "scopes": ["videos:read", "uploads:write"],
+  "expiresAt": "2027-06-30T00:00:00.000Z",
   "lastUsedAt": null,
   "revokedAt": null,
   "createdAt": "2026-12-10T12:00:00.000Z",
@@ -68,7 +97,7 @@ The same page lists every key with its `prefix` (the first 15 characters, enough
 }
 ```
 
-`secret` is in this response only. [List API keys](/docs/api-reference/api-keys/list-api-keys) returns the other fields. `createdBy` names the person who created the key, by name and email, so you can tell whose key is whose before revoking one; it is null once their account is deleted. A key's name can change later with [Rename an API key](/docs/api-reference/api-keys/rename-an-api-key) (`PATCH /api/v1/api-keys/{id}` with `{ "name": "…" }`), also from a signed-in owner or admin; the key keeps working.
+`secret` is in this response only. [List API keys](/docs/api-reference/api-keys/list-api-keys) returns the other fields. `createdBy` names the person who created the key, by name and email, so you can tell whose key is whose before revoking one; it is null once their account is deleted. A key's name and scopes can change later with [Update an API key](/docs/api-reference/api-keys/update-an-api-key) (`PATCH /api/v1/api-keys/{id}` with `name`, `scopes` or both), also from a signed-in owner or admin; the key keeps working with its new access. Its expiry cannot change: create a new key instead.
 
 ### Rotate a key
 
@@ -156,15 +185,16 @@ Playback itself needs no API key or session. A `public` video plays with its pla
 
 Authentication errors have the same `{ "error": "…" }` body as every other API error:
 
-| Status | `error`                                                        | When                                                                                                                               |
-| ------ | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `401`  | `Unauthorized`                                                 | No key and no session, a key that does not exist or was revoked, an expired session, or an account scheduled for deletion.         |
-| `400`  | `No active organization. Please select an organization first.` | A signed-in user with no active organization.                                                                                      |
-| `403`  | `You are not a member of this organization`                    | The session's active organization is one the user no longer belongs to.                                                            |
-| `403`  | `This organization has been deleted`                           | The organization was deleted. Its keys and sessions stop working at once.                                                          |
-| `403`  | `This action requires an owner or admin role`                  | A member called a route for owners and admins.                                                                                     |
-| `403`  | `API keys cannot perform this action; sign in instead`         | A key called the API key routes.                                                                                                   |
-| `429`  | `Too many requests for this organization. Try again later.`    | The organization made more than `API_RATE_LIMIT_PER_MINUTE` calls this minute. See [Rate limits](/docs/api-reference#rate-limits). |
+| Status | `error`                                                        | When                                                                                                                                    |
+| ------ | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `401`  | `Unauthorized`                                                 | No key and no session, a key that does not exist, was revoked or has expired, an expired session, or an account scheduled for deletion. |
+| `400`  | `No active organization. Please select an organization first.` | A signed-in user with no active organization.                                                                                           |
+| `403`  | `You are not a member of this organization`                    | The session's active organization is one the user no longer belongs to.                                                                 |
+| `403`  | `This organization has been deleted`                           | The organization was deleted. Its keys and sessions stop working at once.                                                               |
+| `403`  | `This action requires an owner or admin role`                  | A member called a route for owners and admins.                                                                                          |
+| `403`  | `API keys cannot perform this action; sign in instead`         | A key called the API key routes.                                                                                                        |
+| `403`  | `This API key lacks the videos:write scope`                    | The key's scopes do not cover the route. The message names the scope it needs.                                                          |
+| `429`  | `Too many requests for this organization. Try again later.`    | The organization made more than `API_RATE_LIMIT_PER_MINUTE` calls this minute. See [Rate limits](/docs/api-reference#rate-limits).      |
 
 For example:
 

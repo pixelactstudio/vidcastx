@@ -29,6 +29,8 @@ applyTestEnv({
     // Watch links fall back to the first trusted origin.
     APP_URL: "",
     PLAYBACK_SIGNING_SECRET: "test-playback-signing-secret-at-least-32-chars",
+    // The secret a rotation replaced: tokens it signed still verify (API-09).
+    PLAYBACK_SIGNING_SECRET_PREVIOUS: "test-previous-playback-secret-at-least-32-chars",
     GITHUB_CLIENT_ID: "test-github-client-id",
     GITHUB_CLIENT_SECRET: "test-github-client-secret",
     DISCORD_CLIENT_ID: "test-discord-client-id",

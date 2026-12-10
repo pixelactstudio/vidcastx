@@ -402,10 +402,11 @@ export const liveStreamController = new Elysia({
     {
       detail: operation("Live Streams", "Create a live stream", {
         description:
-          "Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`, when `liveCaptions` is on and no speech-to-text provider is configured, or with both `liveCaptions` and `latency: low`; 409 when the organization already has `LIVE_MAX_STREAMS_PER_ORG` streams.",
+          "Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`, when `liveCaptions` is on and no speech-to-text provider is configured, or with both `liveCaptions` and `latency: low`; 409 when the organization already has `LIVE_MAX_STREAMS_PER_ORG` streams (or the same `Idempotency-Key` is still running). Send an `Idempotency-Key` header to make retries safe: the same key and body within 24 hours returns the first response.",
       }),
+      idempotent: true,
       body: CreateLiveStreamBody,
-      response: { 200: LiveStreamWithKeyResponse, 400: ErrorResponse, 409: ErrorResponse },
+      response: { 200: LiveStreamWithKeyResponse, 400: ErrorResponse, 409: ErrorResponse, 422: ErrorResponse },
     },
   )
 

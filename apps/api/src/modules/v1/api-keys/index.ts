@@ -33,8 +33,16 @@ export const apiKeyController = new Elysia({
 
   .post(
     "/",
-    async function createApiKey({ body, principal, request }) {
-      const created = await ApiKeyService.create(principal.orgId, principal.userId, body.name);
+    async function createApiKey({ body, principal, request, status }) {
+      const expiresAt = body.expiresAt === undefined ? undefined : new Date(body.expiresAt);
+      if (expiresAt && !(expiresAt.getTime() > Date.now())) {
+        return status(400, { error: "expiresAt must be in the future" });
+      }
+      const created = await ApiKeyService.create(principal.orgId, principal.userId, {
+        name: body.name,
+        scopes: body.scopes,
+        expiresAt,
+      });
       await recordAudit(principal, request, keyChange(principal.orgId, created, "api_key.created"));
       return created;
     },
@@ -44,10 +52,18 @@ export const apiKeyController = new Elysia({
       detail: operation("API Keys", "Create an API key", {
         auth: "session",
         description:
-          "The secret is returned once, in this response. API keys cannot create keys: sign in as an owner or admin.",
+          "The secret is returned once, in this response. Without `scopes` the key gets `admin`: everything an API key can do. Pass `scopes` for a narrower key (a read-only key, an upload-only key) and `expiresAt` for one that stops working on its own. API keys cannot create keys: sign in as an owner or admin. Send an `Idempotency-Key` header to make retries safe: the same key and body within 24 hours returns the first response.",
       }),
+      idempotent: true,
       body: CreateApiKeyBody,
-      response: { 200: CreatedApiKeyResponse, 400: ErrorResponse, 401: ErrorResponse, 403: ErrorResponse },
+      response: {
+        200: CreatedApiKeyResponse,
+        400: ErrorResponse,
+        401: ErrorResponse,
+        403: ErrorResponse,
+        409: ErrorResponse,
+        422: ErrorResponse,
+      },
     },
   )
 
@@ -66,18 +82,22 @@ export const apiKeyController = new Elysia({
 
   .patch(
     "/:id",
-    async function renameApiKey({ params, body, principal, request, status }) {
-      const key = await ApiKeyService.rename(principal.orgId, params.id, body.name);
+    async function updateApiKey({ params, body, principal, request, status }) {
+      if (body.name === undefined && body.scopes === undefined) {
+        return status(400, { error: "Send a name, scopes or both" });
+      }
+      const key = await ApiKeyService.update(principal.orgId, params.id, body);
       if (!key) return status(404, { error: "API key not found" });
-      await recordAudit(principal, request, keyChange(principal.orgId, key, "api_key.renamed"));
+      await recordAudit(principal, request, keyChange(principal.orgId, key, "api_key.updated"));
       return key;
     },
     {
       requireManager: true,
       requireSession: true,
-      detail: operation("API Keys", "Rename an API key", {
+      detail: operation("API Keys", "Update an API key", {
         auth: "session",
-        description: "Changes the key's name only; the secret and everything using it keep working.",
+        description:
+          "Changes the key's name or scopes; the secret stays the same. New scopes apply from the key's next request.",
       }),
       params: ApiKeyIdParam,
       body: UpdateApiKeyBody,

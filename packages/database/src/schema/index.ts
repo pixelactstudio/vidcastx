@@ -11,3 +11,4 @@ export * from "./live-stream-schema";
 export * from "./organization-settings-schema";
 export * from "./audit-schema";
 export * from "./access-schema";
+export * from "./playback-schema";

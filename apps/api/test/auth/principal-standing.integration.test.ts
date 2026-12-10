@@ -38,6 +38,7 @@ describe("sessionStanding", () => {
         apiKeyId: null,
         folderIds: null,
         viaParent: false,
+        scopes: null,
       },
     });
   });

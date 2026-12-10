@@ -51,10 +51,11 @@ export const uploadController = new Elysia({ prefix: "/uploads", name: "upload-c
     {
       detail: operation("Uploads", "Create a direct upload", {
         description:
-          "Creates the draft video at once and returns a `url` the browser uploads to without any key, from `corsOrigin` only, until `expiresAt`. `timeoutSeconds` sets how long the browser has to start uploading: one hour by default, from 60 seconds to a week. Once it starts (`multipart/init`), `expiresAt` moves to give it the server's transfer window (`DIRECT_UPLOAD_TRANSFER_SECONDS`, 24 hours by default) to finish. The `url` carries a secret token and is returned only here. Sends `upload.created`.",
+          "Creates the draft video at once and returns a `url` the browser uploads to without any key, from `corsOrigin` only, until `expiresAt`. `timeoutSeconds` sets how long the browser has to start uploading: one hour by default, from 60 seconds to a week. Once it starts (`multipart/init`), `expiresAt` moves to give it the server's transfer window (`DIRECT_UPLOAD_TRANSFER_SECONDS`, 24 hours by default) to finish. The `url` carries a secret token and is returned only here. Sends `upload.created`. Send an `Idempotency-Key` header to make retries safe: the same key and body within 24 hours returns the first response.",
       }),
+      idempotent: true,
       body: CreateUploadBody,
-      response: { 200: CreatedUploadResponse, 400: ErrorResponse },
+      response: { 200: CreatedUploadResponse, 400: ErrorResponse, 409: ErrorResponse, 422: ErrorResponse },
     },
   )
 

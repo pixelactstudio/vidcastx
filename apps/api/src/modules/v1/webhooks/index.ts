@@ -240,10 +240,11 @@ export const webhookController = new Elysia({
       requireManager: true,
       detail: operation("Webhooks", "Create a webhook endpoint", {
         description:
-          "The signing secret is returned once, in this response. Verify every delivery with it (see [Verifying webhooks](/docs/api-reference/verifying-webhooks)).",
+          "The signing secret is returned once, in this response. Verify every delivery with it (see [Verifying webhooks](/docs/api-reference/verifying-webhooks)). Send an `Idempotency-Key` header to make retries safe: the same key and body within 24 hours returns the first response.",
       }),
+      idempotent: true,
       body: CreateWebhookBody,
-      response: { 200: CreatedWebhookResponse, 400: ErrorResponse, 409: ErrorResponse, ...errors },
+      response: { 200: CreatedWebhookResponse, 400: ErrorResponse, 409: ErrorResponse, 422: ErrorResponse, ...errors },
     },
   )
 
