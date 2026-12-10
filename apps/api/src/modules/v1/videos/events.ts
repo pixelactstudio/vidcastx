@@ -1,8 +1,8 @@
 import type { CaptionTrackEvent } from "@server/webhooks/events";
+import type { SQL } from "@vidcastx/database";
 import { tryCatch } from "@server/utils/try-catch";
 import { emitEvent } from "@server/webhooks/emit";
 
-import type { SQL } from "@vidcastx/database";
 import { and, eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { videos } from "@vidcastx/database/schema/video-schema";

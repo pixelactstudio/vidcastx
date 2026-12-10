@@ -1,9 +1,9 @@
 import type { CallToolResult, Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { Principal } from "@server/auth/principal";
-import { canManage } from "@server/auth/principal";
 import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
 import { videoInsights, videoTranscript } from "@server/ai/read";
 import { searchLibrary } from "@server/ai/search";
+import { canManage } from "@server/auth/principal";
 import { startIngest } from "@server/ingest/enqueue";
 import { signPlaybackToken } from "@server/modules/v1/playback/token";
 import { emitVideoEvent } from "@server/modules/v1/videos/events";

@@ -1,5 +1,4 @@
 import type { TranscodeJobData } from "@vidcastx/queue/types";
-import { transcodeJobId } from "@vidcastx/queue/types";
 import { env } from "@server/env";
 import { failVideo } from "@server/modules/v1/videos/events";
 import { tryCatch } from "@server/utils/try-catch";
@@ -8,6 +7,7 @@ import { and, count, eq, inArray, isNull, lte, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { videos } from "@vidcastx/database/schema/video-schema";
 import { transcodeQueue } from "@vidcastx/queue";
+import { transcodeJobId } from "@vidcastx/queue/types";
 import { redis } from "@vidcastx/redis";
 
 const DISPATCHER_LOCK = "dispatcher:lock";
@@ -118,9 +118,10 @@ export async function dispatchQueuedVideos(
       masterAccessUrl: videos.masterAccessUrl,
       uploaderId: videos.uploaderId,
       requeueCount: videos.requeueCount,
-      place: sql<number>`row_number() over (partition by ${videos.orgId} order by ${videos.createdAt}, ${videos.id})`.as(
-        "place",
-      ),
+      place:
+        sql<number>`row_number() over (partition by ${videos.orgId} order by ${videos.createdAt}, ${videos.id})`.as(
+          "place",
+        ),
     })
     .from(videos)
     .where(and(eq(videos.status, "queued"), isNull(videos.deletedAt)))

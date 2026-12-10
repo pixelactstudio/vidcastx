@@ -1,4 +1,6 @@
+import type { ProcessingAssetKeys } from "@server/modules/internal/asset-keys";
 import { objectStorage } from "@server/lib/object-storage";
+import { misplacedAssetKey } from "@server/modules/internal/asset-keys";
 import { invalidatePlayable } from "@server/modules/v1/playback/cache";
 import { tryCatch } from "@server/utils/try-catch";
 
@@ -9,9 +11,7 @@ import { assets, videos } from "@vidcastx/database/schema/video-schema";
 import { generateId } from "@vidcastx/database/utils/id";
 import { cancelPendingTranscodeJob, removeFinishedTranscodeJobs, transcodeProgress } from "@vidcastx/queue";
 
-import type { ProcessingAssetKeys } from "@server/modules/internal/asset-keys";
 import type { ListCursor } from "./list-cursor";
-import { misplacedAssetKey } from "@server/modules/internal/asset-keys";
 import { failVideo } from "./events";
 import { videoFileExtension } from "./file-extension";
 import { encodeListCursor } from "./list-cursor";
@@ -487,7 +487,9 @@ export const VideoService = {
 
     if (!outcome) return { ok: false as const, code: 404 as const, error: "Video not found" };
     if (!outcome.ok && "misplaced" in outcome) {
-      console.error(`[Internal API] Refused a ${status} report for video ${videoId}: ${outcome.misplaced} is outside its folders`);
+      console.error(
+        `[Internal API] Refused a ${status} report for video ${videoId}: ${outcome.misplaced} is outside its folders`,
+      );
       return { ok: false as const, code: 400 as const, error: `${outcome.misplaced} is outside the video's folders` };
     }
     if (!outcome.ok) {

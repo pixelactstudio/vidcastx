@@ -62,7 +62,8 @@ describe("dispatchQueuedVideos", () => {
     const org = await createOrganization();
     await insertVideo(org, { status: "queued", createdAt: at(60), deletedAt: new Date() });
     const oldest = await insertVideo(org, { status: "queued", createdAt: at(50) });
-    for (let minutes = 40; minutes > 0; minutes -= 1) await insertVideo(org, { status: "queued", createdAt: at(minutes) });
+    for (let minutes = 40; minutes > 0; minutes -= 1)
+      await insertVideo(org, { status: "queued", createdAt: at(minutes) });
     const queue = recordingQueue();
 
     await dispatchQueuedVideos(queue.enqueue, 1);

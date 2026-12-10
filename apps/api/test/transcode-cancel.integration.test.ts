@@ -93,7 +93,10 @@ describe("deleting a video stops its transcode (TX-14, API-15)", () => {
     for (const key of outputKeys(owner.orgId, video.id)) storage().objects.add(key);
     const report = await api.internal
       .videos({ id: video.id })
-      .status.patch({ status: "ready", playbackKey: `processed/${owner.orgId}/${video.id}/master.m3u8` }, await worker());
+      .status.patch(
+        { status: "ready", playbackKey: `processed/${owner.orgId}/${video.id}/master.m3u8` },
+        await worker(),
+      );
 
     expect(report.status).toBe(404);
     for (const key of outputKeys(owner.orgId, video.id)) expect(storage().objects.has(key)).toBe(false);
@@ -105,7 +108,9 @@ describe("deleting a video stops its transcode (TX-14, API-15)", () => {
     const keys = outputKeys(owner.orgId, "vid_neverexisted");
     for (const key of keys) storage().objects.add(key);
 
-    const report = await api.internal.videos({ id: "vid_neverexisted" }).status.patch({ status: "ready" }, await worker());
+    const report = await api.internal
+      .videos({ id: "vid_neverexisted" })
+      .status.patch({ status: "ready" }, await worker());
 
     expect(report.status).toBe(404);
     for (const key of keys) expect(storage().objects.has(key)).toBe(true);

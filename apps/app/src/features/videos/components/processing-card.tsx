@@ -1,8 +1,8 @@
 import { RotateCcw } from "lucide-react";
 
 import { Button } from "@vidcastx/ui/components/button";
-import { Progress, ProgressLabel, ProgressValue } from "@vidcastx/ui/components/progress";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
+import { Progress, ProgressLabel, ProgressValue } from "@vidcastx/ui/components/progress";
 import {
   Timeline,
   TimelineConnector,

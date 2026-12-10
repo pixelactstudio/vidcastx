@@ -131,7 +131,9 @@ describe("PATCH /api/internal/videos/:id/status", () => {
 
     const rows = await db.select().from(assets).where(eq(assets.videoId, video.id));
     expect(rows.map((row) => row.type).toSorted()).toEqual(["hls_playlist", "thumbnail"]);
-    expect(rows.find((row) => row.type === "thumbnail")?.storageKey).toBe(`thumbnails/${session.orgId}/${video.id}.jpg`);
+    expect(rows.find((row) => row.type === "thumbnail")?.storageKey).toBe(
+      `thumbnails/${session.orgId}/${video.id}.jpg`,
+    );
   });
 
   it("heartbeats: a processing report on a processing video is accepted", async () => {

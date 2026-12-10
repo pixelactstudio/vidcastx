@@ -79,7 +79,7 @@ A video's ID and its playback ID are different on purpose. The video ID is for y
 | `thumbnailUrl`   | string or null  | A presigned URL of the poster JPEG, valid for one hour. `null` until there is a poster.                                                                                          |
 | `previewUrl`     | string or null  | A presigned URL of the six-second hover preview (WebM, no sound), valid for one hour.                                                                                            |
 | `playbackUrl`    | string or null  | The HLS master playlist on your API, once the video has renditions. For a `signed` video, add `?token=`; see [Signed playback](/docs/video/signed-playback).                     |
-| `progress`       | integer or null | Only on `GET /api/v1/videos/{id}`: while `processing`, how far the transcode is, from 0 to 100, as the worker reports it. `null` otherwise. |
+| `progress`       | integer or null | Only on `GET /api/v1/videos/{id}`: while `processing`, how far the transcode is, from 0 to 100, as the worker reports it. `null` otherwise.                                      |
 
 `thumbnailUrl` and `previewUrl` point straight at storage and expire. Use them in your own dashboards right after you fetch the video. For public pages, use the stable playback routes instead (`/thumbnail.jpg`, `/preview.webm`), described in [Playback](/docs/video/playback).
 

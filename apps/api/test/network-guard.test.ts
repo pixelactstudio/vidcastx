@@ -6,12 +6,18 @@ function request(headers: Record<string, string> = {}): Request {
 }
 
 describe("isPrivateCaller", () => {
-  it.each(["127.0.0.1", "10.1.2.3", "172.18.0.5", "192.168.1.10", "100.101.102.103", "::1", "fd00::5", "::ffff:10.0.0.5"])(
-    "treats %s as private",
-    (address) => {
-      expect(isPrivateCaller(address)).toBe(true);
-    },
-  );
+  it.each([
+    "127.0.0.1",
+    "10.1.2.3",
+    "172.18.0.5",
+    "192.168.1.10",
+    "100.101.102.103",
+    "::1",
+    "fd00::5",
+    "::ffff:10.0.0.5",
+  ])("treats %s as private", (address) => {
+    expect(isPrivateCaller(address)).toBe(true);
+  });
 
   it.each(["198.51.100.7", "8.8.8.8", "2001:4860:4860::8888", "::ffff:8.8.8.8", "unknown", ""])(
     "treats %s as public",
