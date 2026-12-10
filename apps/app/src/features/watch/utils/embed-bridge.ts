@@ -20,6 +20,7 @@ export type EmbedEvent =
   | "qualitychange"
   | "progress"
   | "chapterchange"
+  | "calltoaction"
   | "error"
   | "state";
 

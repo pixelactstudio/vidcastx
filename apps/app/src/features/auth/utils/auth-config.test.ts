@@ -10,12 +10,16 @@ describe("parseAuthConfig", () => {
         signUp: "invite-only",
         captcha: { provider: "turnstile", siteKey: "0x4AAA" },
         emailDelivery: "log",
+        password: false,
+        signUpDomains: ["example.com"],
       }),
     ).toEqual({
       providers: ["github"],
       signUp: "invite-only",
       captcha: { provider: "turnstile", siteKey: "0x4AAA" },
       emailDelivery: "log",
+      password: false,
+      signUpDomains: ["example.com"],
     });
   });
 

@@ -22,11 +22,17 @@ export function SignUpForm({
   socialProviders,
   captcha,
   signUpMode,
+  passwordEnabled = true,
+  allowedDomains = [],
 }: {
   redirectTo?: string;
   socialProviders: SocialProvider[];
   captcha: CaptchaConfig | null;
   signUpMode: SignUpMode;
+  /** False when the server signs in with OAuth only: no password form. */
+  passwordEnabled?: boolean;
+  /** The domains new accounts may use; empty: any (an invited address is always let in). */
+  allowedDomains?: string[];
 }) {
   const router = useRouter();
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -78,40 +84,49 @@ export function SignUpForm({
           This server only takes new accounts by invitation. Sign up with the email address your invitation was sent to.
         </p>
       )}
+      {allowedDomains.length > 0 && (
+        <p className="bg-muted text-muted-foreground rounded-md p-3 text-sm">
+          New accounts need an address at {allowedDomains.join(", ")}, unless you were invited.
+        </p>
+      )}
       {socialProviders.length > 0 && (
         <>
           <SocialButtons providers={socialProviders} redirectTo={redirectTo} />
-          <OrDivider />
+          {passwordEnabled ? <OrDivider /> : null}
         </>
       )}
-      <form
-        className="flex flex-col gap-4"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          void form.handleSubmit();
-        }}
-      >
-        <form.AppField name="name">{(field) => <field.TextField label="Name" autoComplete="name" />}</form.AppField>
-        <form.AppField name="email">
-          {(field) => <field.TextField label="Email" type="email" autoComplete="email" placeholder="you@example.com" />}
-        </form.AppField>
-        <form.AppField name="password">
-          {(field) => (
-            <field.TextField
-              label="Password"
-              type="password"
-              autoComplete="new-password"
-              description="8 to 128 characters."
-            />
-          )}
-        </form.AppField>
-        {captcha && <CaptchaWidget key={answer.attempt} captcha={captcha} onToken={answer.setToken} />}
-        <FormError message={submitError} />
-        <form.AppForm>
-          <form.SubmitButton pendingLabel="Creating account...">Create account</form.SubmitButton>
-        </form.AppForm>
-      </form>
+      {passwordEnabled ? (
+        <form
+          className="flex flex-col gap-4"
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            void form.handleSubmit();
+          }}
+        >
+          <form.AppField name="name">{(field) => <field.TextField label="Name" autoComplete="name" />}</form.AppField>
+          <form.AppField name="email">
+            {(field) => (
+              <field.TextField label="Email" type="email" autoComplete="email" placeholder="you@example.com" />
+            )}
+          </form.AppField>
+          <form.AppField name="password">
+            {(field) => (
+              <field.TextField
+                label="Password"
+                type="password"
+                autoComplete="new-password"
+                description="8 to 128 characters."
+              />
+            )}
+          </form.AppField>
+          {captcha && <CaptchaWidget key={answer.attempt} captcha={captcha} onToken={answer.setToken} />}
+          <FormError message={submitError} />
+          <form.AppForm>
+            <form.SubmitButton pendingLabel="Creating account...">Create account</form.SubmitButton>
+          </form.AppForm>
+        </form>
+      ) : null}
     </AuthLayout>
   );
 }

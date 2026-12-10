@@ -20,6 +20,10 @@ interface RenderOptions {
   url?: string;
   /** Route patterns the app may navigate to; the component under test stays on screen. */
   paths?: string[];
+  /** Limited to some folders of the library (MKT-16). */
+  folderLimited?: boolean;
+  /** Named by the server's INSTANCE_ADMIN_EMAILS (DATA-20). */
+  instanceAdmin?: boolean;
 }
 
 export const TEST_ORG = { id: "org_test", name: "Acme" } as const;
@@ -30,12 +34,24 @@ export const TEST_ORG = { id: "org_test", name: "Acme" } as const;
  * Returns a `user-event` session and the router, whose location shows where
  * the component navigated to.
  */
-export async function renderInApp(ui: ReactElement, { role = "owner", url = "/", paths = [] }: RenderOptions = {}) {
+export async function renderInApp(
+  ui: ReactElement,
+  { role = "owner", url = "/", paths = [], folderLimited = false, instanceAdmin = false }: RenderOptions = {},
+) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const root = createRootRoute({
     component: () => (
       <QueryClientProvider client={queryClient}>
-        <ActiveOrgProvider value={{ ...TEST_ORG, role, organizations: [{ ...TEST_ORG, slug: "acme" }] }}>
+        <ActiveOrgProvider
+          value={{
+            ...TEST_ORG,
+            role,
+            viaParent: false,
+            folderLimited,
+            instanceAdmin,
+            organizations: [{ ...TEST_ORG, slug: "acme", role, viaParent: false, parentName: null, suspended: false }],
+          }}
+        >
           {ui}
         </ActiveOrgProvider>
       </QueryClientProvider>

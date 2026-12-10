@@ -7,7 +7,7 @@ import { RERUN_REFUSALS, scheduleCaptionTranslation, scheduleVideoAi } from "@se
 import { searchLibrary } from "@server/ai/search";
 import { AI_STAGES } from "@server/ai/stages";
 import { monthOf, parseMonth } from "@server/ai/usage";
-import { canEditVideo, canManage, EDIT_VIDEO_FORBIDDEN, hasScope } from "@server/auth/principal";
+import { canEditVideo, canManage, EDIT_VIDEO_FORBIDDEN, hasScope, VIEWER_FORBIDDEN } from "@server/auth/principal";
 import { deleteCaptionTrack, listCaptionTracks, saveCaptionTrack } from "@server/captions/store";
 import { checkWebVtt, LANGUAGE_PATTERN, MAX_CAPTIONS_BYTES } from "@server/captions/webvtt";
 import { startIngest } from "@server/ingest/enqueue";
@@ -105,6 +105,8 @@ function defineTool<Schema extends z.ZodObject>(spec: ToolSpec<Schema>): McpTool
     },
     call: async (args, context) => {
       if (!hasScope(context.principal, spec.scope)) return errorResult(`This API key lacks the ${spec.scope} scope`);
+      // A viewer may use the tools that only read (MKT-16).
+      if (!spec.hints.readOnlyHint && context.principal.role === "viewer") return errorResult(VIEWER_FORBIDDEN);
       const parsed = spec.input.safeParse(args ?? {});
       if (!parsed.success) return errorResult(`Invalid arguments:\n${z.prettifyError(parsed.error)}`);
       const outcome = await spec.run(parsed.data, context);

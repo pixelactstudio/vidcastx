@@ -26,3 +26,13 @@ export function toAuthResult(error: unknown, fallback: string): AuthResult {
 export function signedInAfterSignUp(data: { token?: string | null | undefined } | null | undefined): boolean {
   return typeof data?.token === "string" && data.token.length > 0;
 }
+
+const TwoFactorRedirectSchema = z.object({ twoFactorRedirect: z.literal(true) });
+
+/**
+ * Whether a sign-in answer asks for the second step: the account has two-factor on, so the server holds
+ * the session back until a code from the app (or a backup code) is given (DATA-09).
+ */
+export function needsSecondFactor(data: unknown): boolean {
+  return TwoFactorRedirectSchema.safeParse(data).success;
+}

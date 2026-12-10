@@ -14,6 +14,7 @@ const SessionPayloadSchema = z.object({
     image: z.string().nullish(),
     emailVerified: z.boolean(),
     hasOrganization: z.boolean(),
+    twoFactorEnabled: z.boolean().nullish(),
   }),
   session: z.object({
     id: z.string(),

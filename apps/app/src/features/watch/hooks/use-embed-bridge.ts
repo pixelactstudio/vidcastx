@@ -25,6 +25,7 @@ const DETAIL_EVENTS = [
   ["milestone", "progress"],
   ["qualitychange", "qualitychange"],
   ["chapterchange", "chapterchange"],
+  ["calltoaction", "calltoaction"],
   ["error", "error"],
 ] as const;
 
@@ -49,7 +50,7 @@ function playerState(player: PlayerElement): EmbedMessage["data"] {
 
 function eventData(event: Event): EmbedMessage["data"] {
   const data: EmbedMessage["data"] = {};
-  for (const key of ["percent", "width", "height", "code", "message"] as const) {
+  for (const key of ["percent", "width", "height", "code", "message", "id", "placement", "url"] as const) {
     const value: unknown = Reflect.get(event, key);
     if (typeof value === "number" || typeof value === "string") data[key] = value;
   }
@@ -171,14 +172,16 @@ export function useEmbedBridge(handle: RefObject<VidcastxPlayerHandle | null>, e
     globalThis.addEventListener(
       "message",
       (event: MessageEvent) => {
-        if (event.source !== parent || !attached) return;
+        if (event.source !== parent) return;
         const command = parseEmbedCommand(event.data);
         if (!command) return;
-        // A page that sends no referrer: its first command tells the embed where to answer.
+        // A page that sends no referrer: its first command tells the embed where to answer, even
+        // before the player is there (it says `ready` once it is).
         if (!target && event.origin !== "null") {
           target = event.origin;
-          post("ready");
+          if (attached) post("ready");
         }
+        if (!attached) return;
         runCommand(attached, command, post);
       },
       { signal },

@@ -64,6 +64,10 @@ docker compose -f docker-compose.prod.yml --env-file prod.env up -d
 
 Compose recreates the API with the new settings. Reload the sign-in page: the new button appears. To turn a provider off, empty either of its two variables and run the command again.
 
+## Turn passwords off
+
+Set `PASSWORD_SIGN_IN_ENABLED=false` to let people sign in with providers only. The sign-in and sign-up pages then show only the provider buttons. Set at least one provider first: without one, the API refuses to start. See [Security](/docs/self-hosting/security#sign-in-policy).
+
 ## What people see
 
 ![The sign-in page with Continue with GitHub and Continue with Discord above the email and password form](/images/dashboard/sign-in.webp)

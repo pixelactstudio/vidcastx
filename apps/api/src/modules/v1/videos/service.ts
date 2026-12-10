@@ -1,4 +1,6 @@
+import type { Principal } from "@server/auth/principal";
 import type { ProcessingAssetKeys } from "@server/modules/internal/asset-keys";
+import { inFolderScope, OUTSIDE_FOLDER_SCOPE } from "@server/auth/folder-scope";
 import { features } from "@server/lib/features";
 import { objectStorage } from "@server/lib/object-storage";
 import { misplacedAssetKey } from "@server/modules/internal/asset-keys";
@@ -47,6 +49,8 @@ export interface ListVideosOptions {
   cursor?: ListCursor;
   status?: Video["status"];
   folderId?: string;
+  /** Only videos in these folders (a caller limited to some folders); undefined or null: every folder. */
+  folderIds?: readonly string[] | null;
   externalId?: string;
   createdAfter?: Date;
   createdBefore?: Date;
@@ -181,6 +185,11 @@ function refuseRetry(error: string) {
   return { ok: false as const, code: 409 as const, error };
 }
 
+/** Videos in one of `folderIds`; none when the list is empty. */
+function folderIn(folderIds: readonly string[]) {
+  return folderIds.length > 0 ? inArray(videos.folderId, [...folderIds]) : sql`false`;
+}
+
 export const VideoService = {
   /**
    * Create a draft video and its raw storage key, for an upload (`filename`)
@@ -188,7 +197,12 @@ export const VideoService = {
    * video container, the URL is not http(s), or the folder is not in the
    * caller's organization.
    */
-  async createDraft(userId: string | null, orgId: string, data: DraftSettings & DraftSource) {
+  async createDraft(
+    userId: string | null,
+    orgId: string,
+    data: DraftSettings & DraftSource,
+    folderScope: readonly string[] | null = null,
+  ) {
     if (data.input && !features.urlIngest) {
       return { ok: false as const, error: "Upload from a URL is turned off on this server" };
     }
@@ -204,6 +218,8 @@ export const VideoService = {
       source.extension,
       (await resolveOrgDefaults(orgId)).video,
     );
+    // Someone limited to some folders adds videos only there, never at the root (MKT-16).
+    if (!inFolderScope(folderScope, values.folderId)) return { ok: false as const, error: OUTSIDE_FOLDER_SCOPE };
     const [video] = await db.insert(videos).values(values).returning();
     if (!video) throw new Error(`Insert of video ${values.id} returned no row`);
 
@@ -261,6 +277,7 @@ export const VideoService = {
       query.trashed ? isNotNull(videos.deletedAt) : isNull(videos.deletedAt),
       query.status ? eq(videos.status, query.status) : undefined,
       query.folderId ? eq(videos.folderId, query.folderId) : undefined,
+      query.folderIds ? folderIn(query.folderIds) : undefined,
       query.externalId ? eq(videos.externalId, query.externalId) : undefined,
       query.createdAfter ? gt(videos.createdAt, query.createdAfter) : undefined,
       query.createdBefore ? lt(videos.createdAt, query.createdBefore) : undefined,
@@ -402,6 +419,16 @@ export const VideoService = {
       with: { assets: { columns: { type: true, storageKey: true } } },
     });
     return video ?? null;
+  },
+
+  /**
+   * A video the caller may see: of their organization and, for someone
+   * limited to some folders, in one of them. Null otherwise: a video out of
+   * reach is "not found", never "forbidden".
+   */
+  async getVideoFor(videoId: string, principal: Pick<Principal, "orgId" | "folderIds">) {
+    const video = await VideoService.getVideoIfOwner(videoId, principal.orgId);
+    return video && inFolderScope(principal.folderIds, video.folderId) ? video : null;
   },
 
   /** The refusal for an upload operation on a video that is no longer a draft, or null while it is one. */

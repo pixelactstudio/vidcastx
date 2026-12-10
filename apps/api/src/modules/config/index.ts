@@ -18,6 +18,10 @@ const ProvidersResponse = t.Object({
   captcha: t.Nullable(t.Object({ provider: t.UnionEnum(["turnstile", "hcaptcha"]), siteKey: t.String() })),
   /** `log`: no SMTP server, so emails (invitations, resets) reach nobody and the app shows their links. */
   emailDelivery: t.UnionEnum(["smtp", "log"]),
+  /** Email and password sign-in and sign-up; false leaves only the providers. */
+  password: t.Boolean(),
+  /** Domains new accounts may use without an invitation; empty: any. */
+  signUpDomains: t.Array(t.String()),
 });
 
 /** What the sign-in pages and the members page need to know about this server. */
@@ -25,6 +29,8 @@ export interface AuthPageSettings {
   signUp: SignUpMode;
   captcha: { provider: "turnstile" | "hcaptcha"; siteKey: string } | null;
   emailDelivery: "smtp" | "log";
+  password: boolean;
+  signUpDomains: string[];
 }
 
 const envCredentials: ProviderCredentials = {
@@ -42,6 +48,10 @@ const envSettings: AuthPageSettings = {
   captcha: captchaSettings ? { provider: captchaSettings.provider, siteKey: captchaSettings.siteKey } : null,
   // "smtp": email is delivered (any provider); "log": it is only logged.
   emailDelivery: emailSettings.transport.provider === "log" ? "log" : "smtp",
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- undefined when env validation is skipped (OpenAPI export)
+  password: env.PASSWORD_SIGN_IN_ENABLED ?? true,
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- undefined when env validation is skipped (OpenAPI export)
+  signUpDomains: env.SIGN_UP_ALLOWED_DOMAINS ?? [],
 };
 
 /**
