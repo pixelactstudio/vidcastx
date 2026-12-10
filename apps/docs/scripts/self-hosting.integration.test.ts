@@ -29,7 +29,6 @@ function bashBlockAfter(page: string, heading: string): string {
   return block[1];
 }
 
-
 describe("the install guide's first step", () => {
   let checkout = "";
 
@@ -38,7 +37,17 @@ describe("the install guide's first step", () => {
     await run("git", ["init", "--quiet", "--initial-branch=dev"], { cwd: checkout });
     await run(
       "git",
-      ["-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--quiet", "--allow-empty", "-m", "first"],
+      [
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.com",
+        "commit",
+        "--quiet",
+        "--allow-empty",
+        "-m",
+        "first",
+      ],
       { cwd: checkout },
     );
   });
@@ -187,7 +196,17 @@ async function composeConfig(
     // The variables in the test's own environment win over the settings file: CI sets none of these.
     const { stdout } = await run(
       "docker",
-      ["compose", "-f", composeFile, "--env-file", envFile, ...PROFILES.flatMap((profile) => ["--profile", profile]), "config", "--format", "json"],
+      [
+        "compose",
+        "-f",
+        composeFile,
+        "--env-file",
+        envFile,
+        ...PROFILES.flatMap((profile) => ["--profile", profile]),
+        "config",
+        "--format",
+        "json",
+      ],
       { cwd: repository, maxBuffer: 16 * 1024 * 1024 },
     );
     const parsed: unknown = JSON.parse(stdout);

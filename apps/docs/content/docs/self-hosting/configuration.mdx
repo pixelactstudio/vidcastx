@@ -67,11 +67,11 @@ Postgres reads `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` only when 
 
 ### Images and profiles
 
-| Variable            | Required | Default                  | Description                                                                                                                                     |
-| ------------------- | -------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Variable            | Required | Default                  | Description                                                                                                                                                                                                                           |
+| ------------------- | -------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `VIDCASTX_TAG`      | No       | `latest`                 | The release to run: `1.2.3`, `1.2`, `1` or `latest`. `local` for images built from the checkout (`up -d --build`), which `prod.env.example` sets until the first release is published. See [Upgrading](/docs/self-hosting/upgrading). |
-| `VIDCASTX_REGISTRY` | No       | `ghcr.io/pixelactstudio` | Where the four Vidcastx images are pulled from: a mirror or a fork.                                                                             |
-| `COMPOSE_PROFILES`  | No       | empty                    | Profiles to start without `--profile`: `live`, or `live,turn`.                                                                                  |
+| `VIDCASTX_REGISTRY` | No       | `ghcr.io/pixelactstudio` | Where the four Vidcastx images are pulled from: a mirror or a fork.                                                                                                                                                                   |
+| `COMPOSE_PROFILES`  | No       | empty                    | Profiles to start without `--profile`: `live`, or `live,turn`.                                                                                                                                                                        |
 
 ### Live streaming ports and TURN
 
