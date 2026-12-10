@@ -55,6 +55,7 @@ const DiscoveryMatch = t.Object({
   deletedAt: t.Nullable(t.Date({ description: "Trashed videos are searched too." })),
   inMetadata: t.Boolean({ description: "The title or description matched." }),
   inTranscript: t.Boolean({ description: "A transcript matched." }),
+  held: t.Boolean({ description: "The video has a legal hold of its own." }),
 });
 
 /** Matches shown by a search; an export or a hold covers up to `DISCOVERY_MAX_VIDEOS`. */

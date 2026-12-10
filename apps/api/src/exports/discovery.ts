@@ -21,6 +21,8 @@ export interface DiscoveryMatch {
   inMetadata: boolean;
   /** The words matched a transcript. */
   inTranscript: boolean;
+  /** The video has a legal hold of its own. */
+  held: boolean;
 }
 
 /**
@@ -49,6 +51,7 @@ export async function discoverVideos(
       deletedAt: videos.deletedAt,
       inMetadata: inMetadata.mapWith(Boolean),
       inTranscript: inTranscript.mapWith(Boolean),
+      held: sql<boolean>`${videos.legalHoldAt} is not null`.mapWith(Boolean),
     })
     .from(videos)
     .where(and(eq(videos.orgId, orgId), or(inMetadata, inTranscript)))

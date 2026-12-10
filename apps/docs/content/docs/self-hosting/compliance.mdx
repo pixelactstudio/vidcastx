@@ -23,14 +23,14 @@ An install sends nothing to the Vidcastx project: no telemetry, no update checks
 | Access (15)               | The person sees their profile, sessions and sign-in methods under **Settings → Account**. **Export my data** gives them a copy of their own ([Account settings](/docs/dashboard/account#export-your-data)); an owner exports the organization's ([Data](/docs/dashboard/data)).                                 |
 | Rectification (16)        | The person changes their name and email address under **Settings → Account**. Owners and admins edit video titles, descriptions, transcripts and captions.              |
 | Erasure (17)              | **Delete account** erases the account after 30 days. Videos belong to their organization: an owner or admin deletes them, and the trash purges them.                     |
-| Restriction (18)          | Put the organization's videos on legal hold, or set `TRASH_RETENTION_DAYS=0`, so nothing is purged while a request is open.                                               |
+| Restriction (18)          | Put the videos concerned, or the whole organization, under a legal hold ([Data](/docs/dashboard/data#legal-hold)) so nothing is deleted while a request or a dispute is open. |
 | Portability (20)          | Exports are JSON, with a link to download each original video file.                                                                                                       |
 | Objection (21)            | Notification emails can be turned off per person. Vidcastx does no profiling or advertising.                                                                              |
 
 ## What Vidcastx does for you
 
 - **Data minimisation.** Viewers of the watch page and embeds have no account. Analytics keep no IP address, no country and no cookie; see the [Data map](/docs/self-hosting/data-map).
-- **Retention.** An hourly job deletes sessions, tokens, upload records, webhook deliveries and other rows past their window ([Retention settings](/docs/self-hosting/configuration#retention)).
+- **Retention.** An hourly job deletes sessions, tokens, upload records, webhook deliveries and other rows past their window ([Retention settings](/docs/self-hosting/configuration#retention)). Each organization can also expire its videos, hold them, and search them for discovery ([Data](/docs/dashboard/data)).
 - **Encryption.** TLS in transit ([Domains and TLS](/docs/self-hosting/domains-and-tls)), the bucket encrypted at rest ([Encrypt at rest](/docs/self-hosting/storage#encrypt-at-rest)), webhook secrets and stream keys encrypted in the database ([Securing an install](/docs/self-hosting/security)).
 - **Access control.** Owner, Admin and Member roles per organization, org-scoped API keys with scopes, and a private bucket reached only through short-lived signed URLs.
 
