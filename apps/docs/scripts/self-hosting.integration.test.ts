@@ -444,3 +444,13 @@ describe("the repository scripts", () => {
     }
   });
 });
+
+describe("the nightly", () => {
+  it("builds and smoke-tests the images on arm64 (OPS-29)", async () => {
+    const nightly = await readRepositoryFile(".github/workflows/nightly.yml");
+    const job = nightly.slice(nightly.indexOf("\n  arm64:"), nightly.indexOf("\n  system:"));
+    assert.match(job, /runs-on: ubuntu-24\.04-arm/);
+    assert.match(job, /scripts\/ci-smoke-images\.sh api app worker live-worker/);
+    assert.match(nightly, /needs: \[[^\]]*\barm64\b[^\]]*\]/);
+  });
+});
