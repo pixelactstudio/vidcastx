@@ -78,6 +78,10 @@ Each live stream in `standard` mode is an FFmpeg process that encodes the rendit
 | An AI provider                                  | No             | For transcripts, captions, chapters, summaries and semantic search. Hosted APIs or servers you run yourself.                    |
 | A GitHub or Discord OAuth app                   | No             | For "Continue with GitHub" and "Continue with Discord". Email and password always work.                                         |
 
+## Licenses
+
+Vidcastx is MIT. The transcoder and live worker images also contain Debian's FFmpeg, built with GPL components such as libx264, so those two images are `MIT AND GPL-2.0-or-later` as a whole. Running them is unrestricted; if you redistribute the images, the GPL's source-offer terms apply to FFmpeg. Postgres, Redis, MinIO, MediaMTX and coturn are pulled from their publishers under their own licenses: notably MinIO is AGPL-3.0 and Redis 7.4 is source-available (RSALv2 or SSPLv1). [THIRD_PARTY_NOTICES.md](https://github.com/pixelactstudio/vidcastx/blob/dev/THIRD_PARTY_NOTICES.md) lists each image's components and how to read its SBOM.
+
 ## Pages in this section
 
 <Cards>

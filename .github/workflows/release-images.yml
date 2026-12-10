@@ -197,6 +197,8 @@ jobs:
         run: echo "$TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
 
       # Image labels GitHub reads: `source` links the package to this repository, which lets the workflow push it.
+      # The workers ship Debian's FFmpeg (GPL, with libx264), so their license is not MIT alone
+      # (THIRD_PARTY_NOTICES.md).
       - name: Write the image labels
         env:
           TARGET: ${{ matrix.image.target }}
@@ -208,7 +210,8 @@ jobs:
               "org.opencontainers.image.source": $source,
               "org.opencontainers.image.version": $version,
               "org.opencontainers.image.revision": $revision,
-              "org.opencontainers.image.licenses": "MIT",
+              "org.opencontainers.image.licenses":
+                (if ($target == "worker" or $target == "live-worker") then "MIT AND GPL-2.0-or-later" else "MIT" end),
               "org.opencontainers.image.title": ("Vidcastx " + $target)
             }}}}' > "$RUNNER_TEMP/labels.json"
 

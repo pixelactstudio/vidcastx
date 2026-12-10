@@ -398,3 +398,16 @@ describe("the security policy and the security page", () => {
     assert.deepEqual(unknown, []);
   });
 });
+
+describe("the image licenses", () => {
+  it("say GPL for the images that ship FFmpeg, and the notices name it (OPS-24)", async () => {
+    const release = await readRepositoryFile(".github/workflows/release-images.yml");
+    assert.match(release, /\$target == "worker" or \$target == "live-worker"\) then "MIT AND GPL-2\.0-or-later"/);
+    for (const dockerfile of ["workers/transcoder/Dockerfile", "workers/live/Dockerfile"]) {
+      assert.match(await readRepositoryFile(dockerfile), /install[^\n]*ffmpeg/, dockerfile);
+    }
+    const notices = await readRepositoryFile("THIRD_PARTY_NOTICES.md");
+    assert.match(notices, /vidcastx-transcoder[^\n]*GPL-2\.0-or-later/);
+    assert.match(notices, /vidcastx-live-worker[^\n]*GPL-2\.0-or-later/);
+  });
+});
