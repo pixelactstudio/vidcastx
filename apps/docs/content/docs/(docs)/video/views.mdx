@@ -3,7 +3,7 @@ title: View counts
 description: How Vidcastx counts a view, how repeat plays are deduplicated, where the count shows, and what is not tracked.
 ---
 
-Each video has a `views` counter. A view is a play that a player reports: the Vidcastx player reports one the first time playback starts on a page, and the API counts it at most once per viewer, and once per browser, per video every 30 minutes, and only from an address that loaded the video. The count is a single number per video. Vidcastx keeps no history, no watch time and no per-viewer data.
+Each video has a `views` counter. A view is a play that a player reports: the Vidcastx player reports one the first time playback starts on a page, and the API counts it at most once per viewer, and once per browser, per video every 30 minutes, and only from an address that loaded the video. The count is a single number per video; per-day views, watch time and completions are in [Analytics](/docs/video/analytics). Vidcastx keeps no per-viewer data.
 
 ## How a view is counted
 
@@ -83,10 +83,11 @@ The limit is kept in memory by each API process. With several API instances, eac
 | The video object (`GET /api/v1/videos/{id}`, lists, webhooks) | `views`                                           |
 | Folder browse (`GET /api/v1/folders/browse`)                  | `views` on each video summary                     |
 | The dashboard                                                 | The video page and the video cards in the library |
+| Analytics (`GET /api/v1/videos/{id}/analytics`)               | Views per day, by device and referring site       |
 
 ## What is not tracked
 
-- Watch time, completion, drop-off or any timeline of views. The counter only goes up.
+- Drop-off: where in the video viewers stop. [Analytics](/docs/video/analytics) has watch time and completions, not a retention curve.
 - Who watched. The `viewerId` lives in Redis for 30 minutes and is never written to the database, and no IP address is stored.
 - Views of live streams.
 - Plays in players that do not report. Opening the HLS URL in a player without the report counts nothing.

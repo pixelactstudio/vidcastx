@@ -1,0 +1,47 @@
+---
+title: Analytics
+description: Views, unique viewers, watch time and completions per video and day, by device and referring site, and how players report them.
+---
+
+Players report what viewers watch, and Vidcastx adds it up per video, per day (UTC), per kind of device and per referring site. Nothing points at a viewer: no address, no viewer ID and no country is kept.
+
+## What is counted
+
+| Number           | What it is                                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------------------ |
+| Views            | Counted [views](/docs/video/views): once per viewer and per browser every 30 minutes.                        |
+| Unique viewers   | Each viewer once per video and day. Over several days the days are added up, so a returning viewer counts again. |
+| Watch time       | Seconds of the video played. Seeking does not count, and neither do plays in the dashboard.                 |
+| Completions      | Plays that reached the end, once per viewer every 30 minutes. The completion rate is completions per view. |
+| Device           | Computer, phone, tablet, TV or other, read from the browser's user agent. Bots count as other.             |
+| Referring site   | The host name of the page the viewer came from: the site that embeds the player, or the page that linked to the watch page. Empty when the browser sends none. |
+
+Numbers appear within about 10 seconds: reports wait in Redis and a job adds them to Postgres every 10 seconds.
+
+## Read them
+
+```bash
+curl "$API/v1/videos/$VIDEO_ID/analytics?days=30" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+`days` is 1 to 365 (30 by default), today included. The answer has `totals`, `daily` (one entry per day, zeros included), `devices` and the top 10 `referrers`. `GET /v1/organization/analytics` gives the same for every video of the organization, with its 10 most viewed videos; it needs access to the whole library.
+
+In the dashboard, the video page has an **Analytics** card, and **Analytics** in the sidebar shows the organization's.
+
+## How players report
+
+The Vidcastx player reports on its own. Turn it off with `disable-tracking`, as the dashboard's player does.
+
+| Report                                    | When                                                      | Body                                                       |
+| ----------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------- |
+| `POST /api/v1/playback/{playbackId}/views` | The first time playback starts on a page                  | `viewerId`, and `referrer` (a host name) when there is one |
+| `POST /api/v1/playback/{playbackId}/watch` | Every 15 played seconds, on pause, at the end, on leaving | `viewerId`, `seconds`, `position`, `duration`, `ended`, `referrer` |
+
+A watch report counts only for a `viewerId` whose view was counted, or who reported, in the last 30 minutes, and at most 60 seconds count per report. Reports are limited to `RATE_LIMIT_WATCH_PER_MINUTE` per client address (240 by default). A player of your own can send the same reports: see [Reporting from your own player](/docs/video/views#reporting-from-your-own-player).
+
+## What is not available
+
+- Country or city. It needs a GeoIP database, which Vidcastx does not ship.
+- Where in the video viewers stop (a drop-off curve), and quality of experience (start-up time, rebuffering).
+- Live streams.
