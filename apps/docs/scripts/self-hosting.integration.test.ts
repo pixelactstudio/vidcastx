@@ -375,3 +375,16 @@ describe("the README", () => {
     assert.doesNotMatch(await readRepositoryFile("IDEA.md"), /\*\*Live streaming\*\* \(RTMP ingest/);
   });
 });
+
+describe("the security policy and the security page", () => {
+  it("name only settings that exist (OPS-23)", async () => {
+    const reference = await readRepositoryFile("apps/docs/content/docs/self-hosting/configuration.mdx");
+    const unknown: string[] = [];
+    for (const file of [".github/SECURITY.md", "apps/docs/content/docs/self-hosting/security.mdx"]) {
+      for (const [, name] of (await readRepositoryFile(file)).matchAll(/`([A-Z][A-Z0-9]*_[A-Z0-9_]+)`/g)) {
+        if (name && !reference.includes(`\`${name}\``)) unknown.push(`${file}: ${name}`);
+      }
+    }
+    assert.deepEqual(unknown, []);
+  });
+});
