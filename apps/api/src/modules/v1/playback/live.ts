@@ -59,6 +59,8 @@ import { liveSegmentUrl, playbackBaseUrl, subtitlePlaylistUrl, tokenQuery, whepU
 export interface LivePlayable {
   kind: "live";
   playbackId: string;
+  /** The organization that owns the stream; its signing keys may sign tokens for it. */
+  orgId: string;
   policy: PlaybackPolicy;
   streamId: string;
   title: string;
@@ -138,6 +140,7 @@ export async function loadLivePlayable(playbackId: string): Promise<LivePlayable
   const stream = await db.query.liveStreams.findFirst({
     columns: {
       id: true,
+      orgId: true,
       playbackId: true,
       playbackPolicy: true,
       name: true,
@@ -172,6 +175,7 @@ export async function loadLivePlayable(playbackId: string): Promise<LivePlayable
   return {
     kind: "live",
     playbackId: stream.playbackId,
+    orgId: stream.orgId,
     policy: stream.playbackPolicy,
     streamId: stream.id,
     title: stream.name,
@@ -369,10 +373,10 @@ async function checkLiveCredentials(
   access: SegmentAccess,
   credentials: SegmentCredentials,
 ): Promise<CredentialCheck> {
-  if (deliversThroughCdn(live)) return checkFileCredentials(live.playbackId, access, credentials);
+  if (deliversThroughCdn(live)) return checkFileCredentials(live, access, credentials);
   if (access === "public") return { ok: true, expiresAt: null };
   if (!credentials.token) return { ok: false, code: 401, error: "Playback token required" };
-  const expiresAt = await playbackTokenExpiry(credentials.token, live.playbackId);
+  const expiresAt = await playbackTokenExpiry(credentials.token, live);
   return expiresAt ? { ok: true, expiresAt } : { ok: false, code: 403, error: "Invalid or expired playback token" };
 }
 

@@ -3,6 +3,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   Building2,
   Clapperboard,
+  FileKey,
   House,
   KeyRound,
   Library,
@@ -53,6 +54,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Developers",
     items: [
       { label: "API keys", icon: KeyRound, to: "/developers/api-keys" },
+      { label: "Signing keys", icon: FileKey, to: "/developers/signing-keys" },
       { label: "Webhooks", icon: Webhook, to: "/developers/webhooks" },
       { label: "Direct uploads", icon: CloudUpload, to: "/developers/uploads" },
     ],

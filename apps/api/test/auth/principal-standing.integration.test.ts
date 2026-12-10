@@ -22,7 +22,7 @@ describe("sessionStanding", () => {
 
     expect(await sessionStanding(session.userId, session.orgId)).toEqual({
       ok: true,
-      principal: { userId: session.userId, orgId: session.orgId, role: "admin", apiKeyId: null },
+      principal: { userId: session.userId, orgId: session.orgId, role: "admin", apiKeyId: null, scopes: null },
     });
   });
 

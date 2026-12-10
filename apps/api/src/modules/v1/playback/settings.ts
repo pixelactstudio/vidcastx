@@ -22,7 +22,7 @@ export const playbackSettings = {
  * lifetime, but never past a signed video's playback token, so a short token
  * cannot be stretched into long-lived storage URLs. At least one second.
  */
-export function presignSeconds(grant: PlaybackGrant | undefined, now = new Date()): number {
+export function presignSeconds(grant: Pick<PlaybackGrant, "expiresAt"> | undefined, now = new Date()): number {
   const lifetime = playbackSettings.segmentUrlTtlSeconds;
   if (!grant) return lifetime;
   const left = Math.floor((grant.expiresAt.getTime() - now.getTime()) / 1000);

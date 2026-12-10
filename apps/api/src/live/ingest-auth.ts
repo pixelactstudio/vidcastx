@@ -211,6 +211,7 @@ async function authorizeWebrtcRead(
   if (!liveSettings.enabled) return NOT_ALLOWED;
   const [stream] = await db
     .select({
+      orgId: liveStreams.orgId,
       playbackId: liveStreams.playbackId,
       policy: liveStreams.playbackPolicy,
       status: liveStreams.status,
@@ -225,7 +226,7 @@ async function authorizeWebrtcRead(
   if (stream.status !== "active" && stream.status !== "disconnected") {
     return { allowed: false, status: 403, error: "The live stream is not playing" };
   }
-  if (stream.policy === "signed" && !(password !== "" && (await verifyPlaybackToken(password, stream.playbackId)))) {
+  if (stream.policy === "signed" && !(password !== "" && (await verifyPlaybackToken(password, stream)))) {
     return NOT_ALLOWED;
   }
   return { allowed: true, liveStreamId };

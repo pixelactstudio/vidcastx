@@ -60,13 +60,13 @@ Roles are per organization: `owner`, `admin` and `member`. Managing API keys and
 
 Servers call the API with an organization API key in `Authorization: Bearer vcx_live_...`.
 
-| Property   | Detail                                                                                        |
-| ---------- | --------------------------------------------------------------------------------------------- |
-| Secret     | `vcx_live_` followed by 24 random bytes in base64url. Returned once, when the key is created. |
-| Storage    | Only a SHA-256 hash, plus the first 15 characters (`prefix`) so people can tell keys apart.   |
-| Scope      | One organization, with the `admin` role.                                                      |
-| Limits     | A key cannot create, list or revoke keys: those routes need a signed-in owner or admin.       |
-| Revocation | A revoked key is refused on the next request. `lastUsedAt` is updated at most once a minute.  |
+| Property   | Detail                                                                                                                                                                                                                          |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Secret     | `vcx_live_` followed by 24 random bytes in base64url. Returned once, when the key is created.                                                                                                                                   |
+| Storage    | Only a SHA-256 hash, plus the first 15 characters (`prefix`) so people can tell keys apart.                                                                                                                                     |
+| Scope      | One organization, with the `admin` role, narrowed by the key's scopes (`videos:read`, `uploads:write` and so on; `admin` for everything). The route's path decides the scope it needs, and a path no scope names needs `admin`. |
+| Limits     | A key cannot create, list or revoke keys: those routes need a signed-in owner or admin.                                                                                                                                         |
+| Revocation | A revoked or expired key is refused on the next request. `lastUsedAt` is updated at most once a minute.                                                                                                                         |
 
 The API tries the API key first and the session second. Every handler filters by the caller's organization, so one organization never sees another's rows.
 
@@ -74,9 +74,11 @@ The API tries the API key first and the session second. Every handler filters by
 
 Playback (`/api/v1/playback/{playbackId}/...`) needs no account. A playback ID (`pb_...`) is the only handle in a playback URL; the `vid_` or `ls_` ID never appears.
 
-A `public` video or stream plays with its playback ID alone. A `private` one has the playback policy `signed` and needs a playback token in `?token=`: an HS256 JWT signed with `PLAYBACK_SIGNING_SECRET` (at least 32 characters), with `sub` set to the playback ID, `aud` set to `playback` and an `exp`. Your server gets tokens from [`POST /api/v1/videos/{id}/playback-token`](/docs/api-reference/videos/create-a-playback-token); see [Signed playback](/docs/video/signed-playback).
+A `public` video or stream plays with its playback ID alone. A `private` one has the playback policy `signed` and needs a playback token in `?token=`: a JWT with `sub` set to the playback ID, `aud` set to `playback` and an `exp`. The API signs its own with HS256 and `PLAYBACK_SIGNING_SECRET` (and still accepts `PLAYBACK_SIGNING_SECRET_PREVIOUS` during a rotation). An organization's servers can sign them with RS256 and one of its signing keys, named by `kid`; Vidcastx stores only the public half, and a key plays only its own organization's playback IDs. Your server gets tokens from [`POST /api/v1/videos/{id}/playback-token`](/docs/api-reference/videos/create-a-playback-token) or signs them; see [Signed playback](/docs/video/signed-playback).
 
-The bucket stays private. The API rewrites every playlist it serves, and each segment link in it is a presigned storage URL valid for two hours. With `PLAYBACK_DELIVERY=cdn`, segments go through the CDN, and `PLAYBACK_CDN_EDGE_AUTH` decides how the edge checks tokens for signed videos: `none` keeps their segments presigned and uncached, `token` has the edge verify the playback token, and `bunny` uses Bunny's token authentication. See [CDN](/docs/self-hosting/cdn).
+A share link's token carries the link's ID as `jti`, and the API checks that the link is not revoked on every playlist and metadata request. A video can have extra playback IDs, each with its own policy; a revoked one answers `404`. Neither check reaches segment URLs a player already holds, nor a CDN edge.
+
+The bucket stays private. The API rewrites every playlist it serves, and each segment link in it is a presigned storage URL valid for two hours. With `PLAYBACK_DELIVERY=cdn`, segments go through the CDN, and `PLAYBACK_CDN_EDGE_AUTH` decides how the edge checks tokens for signed videos: `none` keeps their segments presigned and uncached, `token` has the edge verify a playback token signed with `PLAYBACK_SIGNING_SECRET` (the API swaps any other valid token for one on segment URLs), and `bunny` uses Bunny's token authentication. See [CDN](/docs/self-hosting/cdn).
 
 Playback responses carry `access-control-allow-origin: *`, so any site can embed a player. View counts are deduplicated per viewer for 30 minutes in Redis, and `POST .../views` accepts 30 reports a minute per client address.
 
@@ -142,6 +144,8 @@ Three features make the API or a worker connect to an address a user chose:
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Passwords               | Better Auth's password hash.                                                                                                                                                                                                                               |
 | API keys                | SHA-256 hash.                                                                                                                                                                                                                                              |
+| Playback signing keys   | Only the public key (SPKI PEM). The private key is returned once, when the key is created, and never stored.                                                                                                                                               |
+| Idempotent responses    | In Redis for 24 hours, per organization; AES-256-GCM with `DATA_ENCRYPTION_KEY` when it is set, since a replay can carry a new key's secret.                                                                                                               |
 | Stream keys             | SHA-256 hash of the secret part.                                                                                                                                                                                                                           |
 | Direct upload tokens    | Hash only (`upload.tokenHash`).                                                                                                                                                                                                                            |
 | Webhook signing secrets | In clear (`whsec_...`), because the API needs them to sign each delivery. Shown on create and on rotate.                                                                                                                                                   |

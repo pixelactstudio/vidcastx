@@ -38,6 +38,10 @@
       "description": "Create and revoke the organization's API keys."
     },
     {
+      "name": "Signing Keys",
+      "description": "Key pairs your servers sign playback tokens with, so private videos play without an API call per viewer."
+    },
+    {
       "name": "Webhooks",
       "description": "Endpoints that receive signed video, upload and live stream events, and their delivery log."
     },
@@ -565,7 +569,7 @@
           "Videos"
         ],
         "summary": "Create a video",
-        "description": "Creates a draft video and sends `video.created`. With `filename`, upload the file with the multipart routes to start processing. With `input.url` instead, the API fetches the file: the video stays `draft` while fetching, then is queued like an upload, or becomes `failed` with `failureReason` \"Could not fetch the source URL\" and sends `video.failed`.",
+        "description": "Creates a draft video and sends `video.created`. With `filename`, upload the file with the multipart routes to start processing. With `input.url` instead, the API fetches the file: the video stays `draft` while fetching, then is queued like an upload, or becomes `failed` with `failureReason` \"Could not fetch the source URL\" and sends `video.failed`. Send an `Idempotency-Key` header to make retries safe: the same key and body within 24 hours returns the first response.",
         "security": [
           {
             "apiKey": []
@@ -1116,6 +1120,42 @@
                   "required": [
                     "error"
                   ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Response for status 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
                 }
               }
             }
@@ -3251,7 +3291,7 @@
           "Videos"
         ],
         "summary": "Create a playback token",
-        "description": "Mint a short-lived JWT for playing a `signed` (private) video. Pass it as `?token=` on every playback URL. The lifetime defaults to the organization's `playbackTokenTtlSeconds` setting (else the server's `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, one hour) and is at most the server's `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (seven days unless changed).",
+        "description": "Mint a short-lived JWT for playing a `signed` (private) video. Pass it as `?token=` on every playback URL. The lifetime defaults to the organization's `playbackTokenTtlSeconds` setting (else the server's `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, one hour) and is at most the server's `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (seven days unless changed). Pass `playbackId` to mint it for one of the video's extra playback IDs instead of its own. To list and revoke what you hand out, create a share link instead.",
         "security": [
           {
             "apiKey": []
@@ -3281,7 +3321,7 @@
                   "ttlSeconds": {
                     "minimum": 60,
                     "maximum": 31536000,
-                    "description": "Lifetime in seconds. Defaults to `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS` (1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
+                    "description": "Lifetime in seconds. Defaults to the organization's `playbackTokenTtlSeconds` (else `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, 1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
                     "anyOf": [
                       {
                         "format": "integer",
@@ -3291,10 +3331,16 @@
                       {
                         "minimum": 60,
                         "maximum": 31536000,
-                        "description": "Lifetime in seconds. Defaults to `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS` (1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
+                        "description": "Lifetime in seconds. Defaults to the organization's `playbackTokenTtlSeconds` (else `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, 1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
                         "type": "integer"
                       }
                     ]
+                  },
+                  "playbackId": {
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "Which of the video's playback IDs the token plays: its own (the default) or one of its extra IDs (`/playback-ids`).",
+                    "type": "string"
                   }
                 }
               }
@@ -3306,7 +3352,7 @@
                   "ttlSeconds": {
                     "minimum": 60,
                     "maximum": 31536000,
-                    "description": "Lifetime in seconds. Defaults to `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS` (1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
+                    "description": "Lifetime in seconds. Defaults to the organization's `playbackTokenTtlSeconds` (else `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, 1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
                     "anyOf": [
                       {
                         "format": "integer",
@@ -3316,10 +3362,16 @@
                       {
                         "minimum": 60,
                         "maximum": 31536000,
-                        "description": "Lifetime in seconds. Defaults to `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS` (1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
+                        "description": "Lifetime in seconds. Defaults to the organization's `playbackTokenTtlSeconds` (else `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, 1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
                         "type": "integer"
                       }
                     ]
+                  },
+                  "playbackId": {
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "Which of the video's playback IDs the token plays: its own (the default) or one of its extra IDs (`/playback-ids`).",
+                    "type": "string"
                   }
                 }
               }
@@ -3331,7 +3383,7 @@
                   "ttlSeconds": {
                     "minimum": 60,
                     "maximum": 31536000,
-                    "description": "Lifetime in seconds. Defaults to `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS` (1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
+                    "description": "Lifetime in seconds. Defaults to the organization's `playbackTokenTtlSeconds` (else `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, 1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
                     "anyOf": [
                       {
                         "format": "integer",
@@ -3341,10 +3393,16 @@
                       {
                         "minimum": 60,
                         "maximum": 31536000,
-                        "description": "Lifetime in seconds. Defaults to `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS` (1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
+                        "description": "Lifetime in seconds. Defaults to the organization's `playbackTokenTtlSeconds` (else `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, 1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
                         "type": "integer"
                       }
                     ]
+                  },
+                  "playbackId": {
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "Which of the video's playback IDs the token plays: its own (the default) or one of its extra IDs (`/playback-ids`).",
+                    "type": "string"
                   }
                 }
               }
@@ -6299,13 +6357,1566 @@
         "operationId": "deleteApiV1VideosByIdCaptionsByLanguage"
       }
     },
+    "/api/v1/videos/{id}/playback-ids": {
+      "get": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "List a video's playback IDs",
+        "description": "The video's own playback ID (`default: true`, with the policy its visibility sets), then its extra playback IDs, oldest first. Revoked IDs are not listed.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "playbackIds"
+                  ],
+                  "properties": {
+                    "playbackIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "policy",
+                          "createdAt",
+                          "default"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "policy": {
+                            "type": "string",
+                            "enum": [
+                              "public",
+                              "signed"
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "Date"
+                          },
+                          "default": {
+                            "description": "True for the video's own playback ID, whose policy its visibility sets; it cannot be revoked.",
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A signed-in session with no active organization, or a request that fails validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API key or session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: the caller's role is too low, the credential is the wrong kind for this operation, or the organization was deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1VideosByIdPlayback-ids"
+      },
+      "post": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "Create a playback ID",
+        "description": "Adds a playback ID to the video with its own policy, so one video can play publicly in one place and only with a token in another. A `signed` ID needs a token minted for it: pass it as `playbackId` to the playback token and share link routes, or sign one with a signing key. The video's visibility does not change any extra ID. At most 20 per video. Owners, admins and API keys can add one to any video; a member only to the videos they uploaded. Send an `Idempotency-Key` header to make retries safe.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "policy"
+                ],
+                "properties": {
+                  "policy": {
+                    "default": "public",
+                    "description": "`public` plays with the ID alone; `signed` needs a playback token for this ID.",
+                    "type": "string",
+                    "enum": [
+                      "public",
+                      "signed"
+                    ]
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "policy"
+                ],
+                "properties": {
+                  "policy": {
+                    "default": "public",
+                    "description": "`public` plays with the ID alone; `signed` needs a playback token for this ID.",
+                    "type": "string",
+                    "enum": [
+                      "public",
+                      "signed"
+                    ]
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "policy"
+                ],
+                "properties": {
+                  "policy": {
+                    "default": "public",
+                    "description": "`public` plays with the ID alone; `signed` needs a playback token for this ID.",
+                    "type": "string",
+                    "enum": [
+                      "public",
+                      "signed"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "policy",
+                    "createdAt",
+                    "default"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "policy": {
+                      "type": "string",
+                      "enum": [
+                        "public",
+                        "signed"
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "Date"
+                    },
+                    "default": {
+                      "description": "True for the video's own playback ID, whose policy its visibility sets; it cannot be revoked.",
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A signed-in session with no active organization, or a request that fails validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API key or session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Response for status 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1VideosByIdPlayback-ids"
+      }
+    },
+    "/api/v1/videos/{id}/playback-ids/{playbackId}": {
+      "delete": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "Revoke a playback ID",
+        "description": "The playback ID stops playing at once and is never handed out again; the video and its other IDs are untouched. With CDN delivery, files the CDN already cached under the ID stay there until they are purged. The video's own playback ID cannot be revoked.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          },
+          {
+            "name": "playbackId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "maxLength": 64,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "playbackId"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "revoked",
+                      "type": "string"
+                    },
+                    "playbackId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API key or session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "deleteApiV1VideosByIdPlayback-idsByPlaybackId"
+      }
+    },
+    "/api/v1/videos/{id}/share-links": {
+      "get": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "List a video's share links",
+        "description": "The video's signed share links that have not expired yet, newest first, revoked ones included (`revokedAt`). The tokens themselves are never listed.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "shareLinks"
+                  ],
+                  "properties": {
+                    "shareLinks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "playbackId",
+                          "label",
+                          "expiresAt",
+                          "revokedAt",
+                          "createdAt",
+                          "createdBy"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "playbackId": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "expiresAt": {
+                            "type": "Date"
+                          },
+                          "revokedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "createdAt": {
+                            "type": "Date"
+                          },
+                          "createdBy": {
+                            "nullable": true,
+                            "description": "Who made the link; null when an API key did, or once that account is deleted",
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "required": [
+                              "name",
+                              "email"
+                            ],
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "email": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A signed-in session with no active organization, or a request that fails validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API key or session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: the caller's role is too low, the credential is the wrong kind for this operation, or the organization was deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1VideosByIdShare-links"
+      },
+      "post": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "Create a share link",
+        "description": "Mints a playback token like `POST /videos/{id}/playback-token`, and records it as a share link that can be listed and revoked until it expires. Add the token to a watch or embed URL as `?token=`; it is returned only here. Pass `playbackId` for one of the video's extra playback IDs. Any member of the organization can create one. Send an `Idempotency-Key` header to make retries safe.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "maxLength": 100,
+                    "description": "Who the link is for, to tell links apart",
+                    "type": "string"
+                  },
+                  "ttlSeconds": {
+                    "minimum": 60,
+                    "maximum": 31536000,
+                    "description": "Lifetime in seconds. Defaults to the organization's `playbackTokenTtlSeconds` (else `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, 1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 60,
+                        "maximum": 31536000,
+                        "description": "Lifetime in seconds. Defaults to the organization's `playbackTokenTtlSeconds` (else `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, 1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "playbackId": {
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "Which of the video's playback IDs the token plays: its own (the default) or one of its extra IDs (`/playback-ids`).",
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "maxLength": 100,
+                    "description": "Who the link is for, to tell links apart",
+                    "type": "string"
+                  },
+                  "ttlSeconds": {
+                    "minimum": 60,
+                    "maximum": 31536000,
+                    "description": "Lifetime in seconds. Defaults to the organization's `playbackTokenTtlSeconds` (else `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, 1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 60,
+                        "maximum": 31536000,
+                        "description": "Lifetime in seconds. Defaults to the organization's `playbackTokenTtlSeconds` (else `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, 1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "playbackId": {
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "Which of the video's playback IDs the token plays: its own (the default) or one of its extra IDs (`/playback-ids`).",
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "maxLength": 100,
+                    "description": "Who the link is for, to tell links apart",
+                    "type": "string"
+                  },
+                  "ttlSeconds": {
+                    "minimum": 60,
+                    "maximum": 31536000,
+                    "description": "Lifetime in seconds. Defaults to the organization's `playbackTokenTtlSeconds` (else `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, 1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 60,
+                        "maximum": 31536000,
+                        "description": "Lifetime in seconds. Defaults to the organization's `playbackTokenTtlSeconds` (else `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, 1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "playbackId": {
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "Which of the video's playback IDs the token plays: its own (the default) or one of its extra IDs (`/playback-ids`).",
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "playbackId",
+                    "label",
+                    "expiresAt",
+                    "revokedAt",
+                    "createdAt",
+                    "createdBy",
+                    "token"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "playbackId": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "expiresAt": {
+                      "type": "Date"
+                    },
+                    "revokedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "createdAt": {
+                      "type": "Date"
+                    },
+                    "createdBy": {
+                      "nullable": true,
+                      "description": "Who made the link; null when an API key did, or once that account is deleted",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "required": [
+                        "name",
+                        "email"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "email": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "token": {
+                      "description": "The playback token of the link. Shown only here: add it as `?token=`.",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API key or session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: the caller's role is too low, the credential is the wrong kind for this operation, or the organization was deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Response for status 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1VideosByIdShare-links"
+      },
+      "delete": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "Revoke all of a video's share links",
+        "description": "Every share link of the video stops playing at once. Playback tokens minted without a share link (`/playback-token`, or signed with a signing key) are not affected.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "revoked"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "revoked",
+                      "type": "string"
+                    },
+                    "revoked": {
+                      "description": "How many links this call revoked",
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "description": "How many links this call revoked",
+                          "type": "integer"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A signed-in session with no active organization, or a request that fails validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API key or session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: the caller's role is too low, the credential is the wrong kind for this operation, or the organization was deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "deleteApiV1VideosByIdShare-links"
+      }
+    },
+    "/api/v1/videos/{id}/share-links/{linkId}": {
+      "delete": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "Revoke a share link",
+        "description": "The link stops playing at once, on the watch page, the embed and every playback URL. With CDN delivery, segments the CDN already cached for it may still be served until their token time runs out. Idempotent.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          },
+          {
+            "name": "linkId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^shl_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "revoked"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "revoked",
+                      "type": "string"
+                    },
+                    "revoked": {
+                      "description": "How many links this call revoked",
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "description": "How many links this call revoked",
+                          "type": "integer"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A signed-in session with no active organization, or a request that fails validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API key or session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: the caller's role is too low, the credential is the wrong kind for this operation, or the organization was deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "deleteApiV1VideosByIdShare-linksByLinkId"
+      }
+    },
     "/api/v1/uploads": {
       "post": {
         "tags": [
           "Uploads"
         ],
         "summary": "Create a direct upload",
-        "description": "Creates the draft video at once and returns a `url` the browser uploads to without any key, from `corsOrigin` only, until `expiresAt`. `timeoutSeconds` sets how long the browser has to start uploading: one hour by default, from 60 seconds to a week. Once it starts (`multipart/init`), `expiresAt` moves to give it the server's transfer window (`DIRECT_UPLOAD_TRANSFER_SECONDS`, 24 hours by default) to finish. The `url` carries a secret token and is returned only here. Sends `upload.created`.",
+        "description": "Creates the draft video at once and returns a `url` the browser uploads to without any key, from `corsOrigin` only, until `expiresAt`. `timeoutSeconds` sets how long the browser has to start uploading: one hour by default, from 60 seconds to a week. Once it starts (`multipart/init`), `expiresAt` moves to give it the server's transfer window (`DIRECT_UPLOAD_TRANSFER_SECONDS`, 24 hours by default) to finish. The `url` carries a secret token and is returned only here. Sends `upload.created`. Send an `Idempotency-Key` header to make retries safe: the same key and body within 24 hours returns the first response.",
         "security": [
           {
             "apiKey": []
@@ -6703,6 +8314,42 @@
                   "required": [
                     "error"
                   ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Response for status 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
                 }
               }
             }
@@ -9238,6 +10885,7 @@
           "Folders"
         ],
         "summary": "Create a folder",
+        "description": "Send an `Idempotency-Key` header to make retries safe: the same key and body within 24 hours returns the first response.",
         "security": [
           {
             "apiKey": []
@@ -9554,6 +11202,42 @@
                   "required": [
                     "error"
                   ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Response for status 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
                 }
               }
             }
@@ -14905,7 +16589,7 @@
           "Live Streams"
         ],
         "summary": "Create a live stream",
-        "description": "Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`, when `liveCaptions` is on and no speech-to-text provider is configured, or with both `liveCaptions` and `latency: low`; 409 when the organization already has `LIVE_MAX_STREAMS_PER_ORG` streams.",
+        "description": "Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`, when `liveCaptions` is on and no speech-to-text provider is configured, or with both `liveCaptions` and `latency: low`; 409 when the organization already has `LIVE_MAX_STREAMS_PER_ORG` streams (or the same `Idempotency-Key` is still running). Send an `Idempotency-Key` header to make retries safe: the same key and body within 24 hours returns the first response.",
         "security": [
           {
             "apiKey": []
@@ -15559,6 +17243,24 @@
           },
           "409": {
             "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Response for status 422",
             "content": {
               "application/json": {
                 "schema": {
@@ -18692,7 +20394,7 @@
                   "ttlSeconds": {
                     "minimum": 60,
                     "maximum": 31536000,
-                    "description": "Lifetime in seconds. Defaults to `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS` (1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
+                    "description": "Lifetime in seconds. Defaults to the organization's `playbackTokenTtlSeconds` (else `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, 1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
                     "anyOf": [
                       {
                         "format": "integer",
@@ -18702,10 +20404,16 @@
                       {
                         "minimum": 60,
                         "maximum": 31536000,
-                        "description": "Lifetime in seconds. Defaults to `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS` (1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
+                        "description": "Lifetime in seconds. Defaults to the organization's `playbackTokenTtlSeconds` (else `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, 1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
                         "type": "integer"
                       }
                     ]
+                  },
+                  "playbackId": {
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "Which of the video's playback IDs the token plays: its own (the default) or one of its extra IDs (`/playback-ids`).",
+                    "type": "string"
                   }
                 }
               }
@@ -18717,7 +20425,7 @@
                   "ttlSeconds": {
                     "minimum": 60,
                     "maximum": 31536000,
-                    "description": "Lifetime in seconds. Defaults to `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS` (1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
+                    "description": "Lifetime in seconds. Defaults to the organization's `playbackTokenTtlSeconds` (else `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, 1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
                     "anyOf": [
                       {
                         "format": "integer",
@@ -18727,10 +20435,16 @@
                       {
                         "minimum": 60,
                         "maximum": 31536000,
-                        "description": "Lifetime in seconds. Defaults to `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS` (1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
+                        "description": "Lifetime in seconds. Defaults to the organization's `playbackTokenTtlSeconds` (else `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, 1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
                         "type": "integer"
                       }
                     ]
+                  },
+                  "playbackId": {
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "Which of the video's playback IDs the token plays: its own (the default) or one of its extra IDs (`/playback-ids`).",
+                    "type": "string"
                   }
                 }
               }
@@ -18742,7 +20456,7 @@
                   "ttlSeconds": {
                     "minimum": 60,
                     "maximum": 31536000,
-                    "description": "Lifetime in seconds. Defaults to `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS` (1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
+                    "description": "Lifetime in seconds. Defaults to the organization's `playbackTokenTtlSeconds` (else `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, 1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
                     "anyOf": [
                       {
                         "format": "integer",
@@ -18752,10 +20466,16 @@
                       {
                         "minimum": 60,
                         "maximum": 31536000,
-                        "description": "Lifetime in seconds. Defaults to `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS` (1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
+                        "description": "Lifetime in seconds. Defaults to the organization's `playbackTokenTtlSeconds` (else `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, 1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
                         "type": "integer"
                       }
                     ]
+                  },
+                  "playbackId": {
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "Which of the video's playback IDs the token plays: its own (the default) or one of its extra IDs (`/playback-ids`).",
+                    "type": "string"
                   }
                 }
               }
@@ -20785,7 +22505,7 @@
           "API Keys"
         ],
         "summary": "Create an API key",
-        "description": "The secret is returned once, in this response. API keys cannot create keys: sign in as an owner or admin.",
+        "description": "The secret is returned once, in this response. Without `scopes` the key gets `admin`: everything an API key can do. Pass `scopes` for a narrower key (a read-only key, an upload-only key) and `expiresAt` for one that stops working on its own. API keys cannot create keys: sign in as an owner or admin. Send an `Idempotency-Key` header to make retries safe: the same key and body within 24 hours returns the first response.",
         "security": [
           {
             "sessionCookie": []
@@ -20805,6 +22525,36 @@
                     "minLength": 1,
                     "maxLength": 100,
                     "type": "string"
+                  },
+                  "scopes": {
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "description": "What the key may do. `admin` is everything an API key can do; otherwise one `<resource>:read` or `<resource>:write` per resource (`write` includes `read`). Resources: `videos` (videos, folders, captions, search, AI), `uploads` (direct uploads), `playback` (playback tokens and share links), `live` (live streams), `webhooks` and `organization` (settings).",
+                    "type": "array",
+                    "items": {
+                      "default": "admin",
+                      "type": "string",
+                      "enum": [
+                        "admin",
+                        "videos:read",
+                        "videos:write",
+                        "uploads:read",
+                        "uploads:write",
+                        "playback:read",
+                        "playback:write",
+                        "live:read",
+                        "live:write",
+                        "webhooks:read",
+                        "webhooks:write",
+                        "organization:read",
+                        "organization:write"
+                      ]
+                    }
+                  },
+                  "expiresAt": {
+                    "format": "date-time",
+                    "description": "When the key stops working on its own; it must be in the future. Omit for a key that never expires.",
+                    "type": "string"
                   }
                 }
               }
@@ -20820,6 +22570,36 @@
                     "minLength": 1,
                     "maxLength": 100,
                     "type": "string"
+                  },
+                  "scopes": {
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "description": "What the key may do. `admin` is everything an API key can do; otherwise one `<resource>:read` or `<resource>:write` per resource (`write` includes `read`). Resources: `videos` (videos, folders, captions, search, AI), `uploads` (direct uploads), `playback` (playback tokens and share links), `live` (live streams), `webhooks` and `organization` (settings).",
+                    "type": "array",
+                    "items": {
+                      "default": "admin",
+                      "type": "string",
+                      "enum": [
+                        "admin",
+                        "videos:read",
+                        "videos:write",
+                        "uploads:read",
+                        "uploads:write",
+                        "playback:read",
+                        "playback:write",
+                        "live:read",
+                        "live:write",
+                        "webhooks:read",
+                        "webhooks:write",
+                        "organization:read",
+                        "organization:write"
+                      ]
+                    }
+                  },
+                  "expiresAt": {
+                    "format": "date-time",
+                    "description": "When the key stops working on its own; it must be in the future. Omit for a key that never expires.",
+                    "type": "string"
                   }
                 }
               }
@@ -20834,6 +22614,36 @@
                   "name": {
                     "minLength": 1,
                     "maxLength": 100,
+                    "type": "string"
+                  },
+                  "scopes": {
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "description": "What the key may do. `admin` is everything an API key can do; otherwise one `<resource>:read` or `<resource>:write` per resource (`write` includes `read`). Resources: `videos` (videos, folders, captions, search, AI), `uploads` (direct uploads), `playback` (playback tokens and share links), `live` (live streams), `webhooks` and `organization` (settings).",
+                    "type": "array",
+                    "items": {
+                      "default": "admin",
+                      "type": "string",
+                      "enum": [
+                        "admin",
+                        "videos:read",
+                        "videos:write",
+                        "uploads:read",
+                        "uploads:write",
+                        "playback:read",
+                        "playback:write",
+                        "live:read",
+                        "live:write",
+                        "webhooks:read",
+                        "webhooks:write",
+                        "organization:read",
+                        "organization:write"
+                      ]
+                    }
+                  },
+                  "expiresAt": {
+                    "format": "date-time",
+                    "description": "When the key stops working on its own; it must be in the future. Omit for a key that never expires.",
                     "type": "string"
                   }
                 }
@@ -20852,9 +22662,11 @@
                     "id",
                     "name",
                     "prefix",
+                    "expiresAt",
                     "lastUsedAt",
                     "revokedAt",
                     "createdAt",
+                    "scopes",
                     "createdBy",
                     "secret"
                   ],
@@ -20867,6 +22679,13 @@
                     },
                     "prefix": {
                       "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
                     },
                     "lastUsedAt": {
                       "type": [
@@ -20884,6 +22703,31 @@
                     },
                     "createdAt": {
                       "type": "Date"
+                    },
+                    "scopes": {
+                      "minItems": 1,
+                      "uniqueItems": true,
+                      "description": "What the key may do. `admin` is everything an API key can do; otherwise one `<resource>:read` or `<resource>:write` per resource (`write` includes `read`). Resources: `videos` (videos, folders, captions, search, AI), `uploads` (direct uploads), `playback` (playback tokens and share links), `live` (live streams), `webhooks` and `organization` (settings).",
+                      "type": "array",
+                      "items": {
+                        "default": "admin",
+                        "type": "string",
+                        "enum": [
+                          "admin",
+                          "videos:read",
+                          "videos:write",
+                          "uploads:read",
+                          "uploads:write",
+                          "playback:read",
+                          "playback:write",
+                          "live:read",
+                          "live:write",
+                          "webhooks:read",
+                          "webhooks:write",
+                          "organization:read",
+                          "organization:write"
+                        ]
+                      }
                     },
                     "createdBy": {
                       "nullable": true,
@@ -20951,6 +22795,42 @@
           },
           "403": {
             "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Response for status 422",
             "content": {
               "application/json": {
                 "schema": {
@@ -21035,9 +22915,11 @@
                           "id",
                           "name",
                           "prefix",
+                          "expiresAt",
                           "lastUsedAt",
                           "revokedAt",
                           "createdAt",
+                          "scopes",
                           "createdBy"
                         ],
                         "properties": {
@@ -21049,6 +22931,13 @@
                           },
                           "prefix": {
                             "type": "string"
+                          },
+                          "expiresAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
                           },
                           "lastUsedAt": {
                             "type": [
@@ -21066,6 +22955,31 @@
                           },
                           "createdAt": {
                             "type": "Date"
+                          },
+                          "scopes": {
+                            "minItems": 1,
+                            "uniqueItems": true,
+                            "description": "What the key may do. `admin` is everything an API key can do; otherwise one `<resource>:read` or `<resource>:write` per resource (`write` includes `read`). Resources: `videos` (videos, folders, captions, search, AI), `uploads` (direct uploads), `playback` (playback tokens and share links), `live` (live streams), `webhooks` and `organization` (settings).",
+                            "type": "array",
+                            "items": {
+                              "default": "admin",
+                              "type": "string",
+                              "enum": [
+                                "admin",
+                                "videos:read",
+                                "videos:write",
+                                "uploads:read",
+                                "uploads:write",
+                                "playback:read",
+                                "playback:write",
+                                "live:read",
+                                "live:write",
+                                "webhooks:read",
+                                "webhooks:write",
+                                "organization:read",
+                                "organization:write"
+                              ]
+                            }
                           },
                           "createdBy": {
                             "nullable": true,
@@ -21194,8 +23108,8 @@
         "tags": [
           "API Keys"
         ],
-        "summary": "Rename an API key",
-        "description": "Changes the key's name only; the secret and everything using it keep working.",
+        "summary": "Update an API key",
+        "description": "Changes the key's name or scopes; the secret stays the same. New scopes apply from the key's next request.",
         "security": [
           {
             "sessionCookie": []
@@ -21218,14 +23132,36 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": [
-                  "name"
-                ],
                 "properties": {
                   "name": {
                     "minLength": 1,
                     "maxLength": 100,
                     "type": "string"
+                  },
+                  "scopes": {
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "description": "What the key may do. `admin` is everything an API key can do; otherwise one `<resource>:read` or `<resource>:write` per resource (`write` includes `read`). Resources: `videos` (videos, folders, captions, search, AI), `uploads` (direct uploads), `playback` (playback tokens and share links), `live` (live streams), `webhooks` and `organization` (settings).",
+                    "type": "array",
+                    "items": {
+                      "default": "admin",
+                      "type": "string",
+                      "enum": [
+                        "admin",
+                        "videos:read",
+                        "videos:write",
+                        "uploads:read",
+                        "uploads:write",
+                        "playback:read",
+                        "playback:write",
+                        "live:read",
+                        "live:write",
+                        "webhooks:read",
+                        "webhooks:write",
+                        "organization:read",
+                        "organization:write"
+                      ]
+                    }
                   }
                 }
               }
@@ -21233,14 +23169,36 @@
             "application/x-www-form-urlencoded": {
               "schema": {
                 "type": "object",
-                "required": [
-                  "name"
-                ],
                 "properties": {
                   "name": {
                     "minLength": 1,
                     "maxLength": 100,
                     "type": "string"
+                  },
+                  "scopes": {
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "description": "What the key may do. `admin` is everything an API key can do; otherwise one `<resource>:read` or `<resource>:write` per resource (`write` includes `read`). Resources: `videos` (videos, folders, captions, search, AI), `uploads` (direct uploads), `playback` (playback tokens and share links), `live` (live streams), `webhooks` and `organization` (settings).",
+                    "type": "array",
+                    "items": {
+                      "default": "admin",
+                      "type": "string",
+                      "enum": [
+                        "admin",
+                        "videos:read",
+                        "videos:write",
+                        "uploads:read",
+                        "uploads:write",
+                        "playback:read",
+                        "playback:write",
+                        "live:read",
+                        "live:write",
+                        "webhooks:read",
+                        "webhooks:write",
+                        "organization:read",
+                        "organization:write"
+                      ]
+                    }
                   }
                 }
               }
@@ -21248,14 +23206,36 @@
             "multipart/form-data": {
               "schema": {
                 "type": "object",
-                "required": [
-                  "name"
-                ],
                 "properties": {
                   "name": {
                     "minLength": 1,
                     "maxLength": 100,
                     "type": "string"
+                  },
+                  "scopes": {
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "description": "What the key may do. `admin` is everything an API key can do; otherwise one `<resource>:read` or `<resource>:write` per resource (`write` includes `read`). Resources: `videos` (videos, folders, captions, search, AI), `uploads` (direct uploads), `playback` (playback tokens and share links), `live` (live streams), `webhooks` and `organization` (settings).",
+                    "type": "array",
+                    "items": {
+                      "default": "admin",
+                      "type": "string",
+                      "enum": [
+                        "admin",
+                        "videos:read",
+                        "videos:write",
+                        "uploads:read",
+                        "uploads:write",
+                        "playback:read",
+                        "playback:write",
+                        "live:read",
+                        "live:write",
+                        "webhooks:read",
+                        "webhooks:write",
+                        "organization:read",
+                        "organization:write"
+                      ]
+                    }
                   }
                 }
               }
@@ -21273,9 +23253,11 @@
                     "id",
                     "name",
                     "prefix",
+                    "expiresAt",
                     "lastUsedAt",
                     "revokedAt",
                     "createdAt",
+                    "scopes",
                     "createdBy"
                   ],
                   "properties": {
@@ -21287,6 +23269,13 @@
                     },
                     "prefix": {
                       "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
                     },
                     "lastUsedAt": {
                       "type": [
@@ -21304,6 +23293,31 @@
                     },
                     "createdAt": {
                       "type": "Date"
+                    },
+                    "scopes": {
+                      "minItems": 1,
+                      "uniqueItems": true,
+                      "description": "What the key may do. `admin` is everything an API key can do; otherwise one `<resource>:read` or `<resource>:write` per resource (`write` includes `read`). Resources: `videos` (videos, folders, captions, search, AI), `uploads` (direct uploads), `playback` (playback tokens and share links), `live` (live streams), `webhooks` and `organization` (settings).",
+                      "type": "array",
+                      "items": {
+                        "default": "admin",
+                        "type": "string",
+                        "enum": [
+                          "admin",
+                          "videos:read",
+                          "videos:write",
+                          "uploads:read",
+                          "uploads:write",
+                          "playback:read",
+                          "playback:write",
+                          "live:read",
+                          "live:write",
+                          "webhooks:read",
+                          "webhooks:write",
+                          "organization:read",
+                          "organization:write"
+                        ]
+                      }
                     },
                     "createdBy": {
                       "nullable": true,
@@ -21598,13 +23612,597 @@
         "operationId": "deleteApiV1Api-keysById"
       }
     },
+    "/api/v1/signing-keys": {
+      "post": {
+        "tags": [
+          "Signing Keys"
+        ],
+        "summary": "Create a signing key",
+        "description": "Creates an RS256 key pair and returns the private key once, in this response; Vidcastx keeps only the public key. Your servers sign playback tokens with it: a JWT with the header `kid` set to the key's `id`, `sub` set to the playback ID, `aud` set to `playback` and an `exp`. Tokens signed this way play exactly like tokens from `POST /videos/{id}/playback-token`, for any playback ID of this organization. Keep several keys to rotate: create the new one, move your servers to it, then revoke the old one. Needs an owner or admin role; an API key needs the `admin` scope. Send an `Idempotency-Key` header to make retries safe.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "name",
+                    "algorithm",
+                    "publicKey",
+                    "lastUsedAt",
+                    "revokedAt",
+                    "createdAt",
+                    "privateKey"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "algorithm": {
+                      "const": "RS256",
+                      "type": "string"
+                    },
+                    "publicKey": {
+                      "type": "string"
+                    },
+                    "lastUsedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "revokedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "createdAt": {
+                      "type": "Date"
+                    },
+                    "privateKey": {
+                      "description": "The private key, PKCS #8 PEM. Sign playback tokens with it (RS256, `kid` set to the key's `id`). It is shown only here.",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API key or session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Response for status 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1Signing-keys"
+      },
+      "get": {
+        "tags": [
+          "Signing Keys"
+        ],
+        "summary": "List signing keys",
+        "description": "Every signing key of the organization, newest first, with its public key. Never the private key.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "signingKeys"
+                  ],
+                  "properties": {
+                    "signingKeys": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "name",
+                          "algorithm",
+                          "publicKey",
+                          "lastUsedAt",
+                          "revokedAt",
+                          "createdAt"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "algorithm": {
+                            "const": "RS256",
+                            "type": "string"
+                          },
+                          "publicKey": {
+                            "type": "string"
+                          },
+                          "lastUsedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "revokedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "createdAt": {
+                            "type": "Date"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A signed-in session with no active organization, or a request that fails validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API key or session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1Signing-keys"
+      }
+    },
+    "/api/v1/signing-keys/{id}": {
+      "delete": {
+        "tags": [
+          "Signing Keys"
+        ],
+        "summary": "Revoke a signing key",
+        "description": "Tokens signed with the key stop playing, on every API replica within 30 seconds. Cannot be undone.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^skey_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "id"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "revoked",
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A signed-in session with no active organization, or a request that fails validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API key or session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "deleteApiV1Signing-keysById"
+      }
+    },
     "/api/v1/webhooks": {
       "post": {
         "tags": [
           "Webhooks"
         ],
         "summary": "Create a webhook endpoint",
-        "description": "The signing secret is returned once, in this response. Verify every delivery with it (see [Verifying webhooks](/docs/api-reference/verifying-webhooks)).",
+        "description": "The signing secret is returned once, in this response. Verify every delivery with it (see [Verifying webhooks](/docs/api-reference/verifying-webhooks)). Send an `Idempotency-Key` header to make retries safe: the same key and body within 24 hours returns the first response.",
         "security": [
           {
             "apiKey": []
@@ -21986,6 +24584,24 @@
           },
           "409": {
             "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Response for status 422",
             "content": {
               "application/json": {
                 "schema": {
