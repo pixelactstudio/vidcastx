@@ -325,6 +325,11 @@ export const FolderService = {
       defaultVideoPrivate: boolean;
     }>,
   ): Promise<FolderResult | null> {
+    // Nothing to change (the route refuses an empty body; this keeps other callers off Drizzle's "No values to set").
+    if (Object.values(patch).every((value) => value === undefined)) {
+      const current = await FolderService.getByIdIfOwner(folderId, orgId);
+      return current ? { ok: true, folder: current } : null;
+    }
     if (patch.parentId) {
       if (patch.parentId === folderId) return { ok: false, error: "Folder cannot be its own parent" };
       const descendants = await getDescendantIds(folderId, orgId);

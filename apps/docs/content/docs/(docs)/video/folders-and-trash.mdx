@@ -29,7 +29,7 @@ Folders arrange an organization's library as a tree, as deep as you like. A vide
 | `name`                              | 1 to 60 characters.                                |
 | `parentId`                          | The folder it is in, or `null` at the top level.   |
 | `color`                             | A hex color, `#RRGGBB`.                            |
-| `coverImageUrl`                     | An image URL for the folder's card, or `null`.     |
+| `coverImageUrl`                     | An https image URL (at most 2048 characters) for the folder's card, or `null`. The dashboard does not show it yet. |
 | `description`                       | Up to 280 characters, or `null`.                   |
 | `pinned`                            | Shown first in its parent folder.                  |
 | `visibility`, `defaultVideoPrivate` | Stored and returned, with no effect on videos yet. |
@@ -40,7 +40,7 @@ Folders change only how the library is arranged. They do not affect who can play
 | ----------------------------- | ------------------------------------------------------------------------------------------------- | -------------- |
 | `POST /api/v1/folders`        | Creates a folder. `name`, `visibility`, `color`, `pinned` and `defaultVideoPrivate` are required. | Any member     |
 | `GET /api/v1/folders/{id}`    | Returns a folder.                                                                                 | Any member     |
-| `PATCH /api/v1/folders/{id}`  | Renames, moves (`parentId`), recolors or pins it. Send only what changes.                         | Any member     |
+| `PATCH /api/v1/folders/{id}`  | Renames, moves (`parentId`), recolors or pins it. Send only what changes; an empty body is `400`. | Any member     |
 | `DELETE /api/v1/folders/{id}` | Deletes the folder and every folder inside it.                                                    | Owner or admin |
 
 ```bash

@@ -250,7 +250,7 @@ An invalid cursor answers `400`. Request details: [List videos](/docs/api-refere
 
 ## Updating a video
 
-`PATCH /api/v1/videos/{id}` changes any of `title`, `description`, `visibility`, `folderId`, `pinned`, `scheduledAt`, `externalId` and `passthrough`. Send only the fields you change. It answers `{ "status": "updated", "videoId": "vid_…" }` and sends `video.updated`.
+`PATCH /api/v1/videos/{id}` changes any of `title`, `description`, `visibility`, `folderId`, `pinned`, `scheduledAt`, `externalId` and `passthrough`. Send only the fields you change, at least one (an empty body answers `400`); `title` takes 1 to 200 characters and `description` up to 5000, as on create. It answers `{ "status": "updated", "videoId": "vid_…" }` and sends `video.updated`.
 
 ```bash
 curl -X PATCH https://videos.example.com/api/v1/videos/vid_4f9KqZ2xLm7Rt0WbN8cYe \

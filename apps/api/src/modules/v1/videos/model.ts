@@ -87,14 +87,19 @@ export const CreateVideoBody = t.Object({
   passthrough: t.Optional(t.Nullable(Passthrough)),
 });
 
-// Update video metadata
-export const UpdateVideoBody = t.Composite([
-  t.Partial(t.Pick(_videoSelect, ["title", "description", "visibility", "scheduledAt", "folderId", "pinned"])),
-  t.Object({
-    externalId: t.Optional(t.Nullable(ExternalId)),
-    passthrough: t.Optional(t.Nullable(Passthrough)),
-  }),
-]);
+// Update video metadata: at least one field, with the same limits as on create.
+export const UpdateVideoBody = t.Composite(
+  [
+    t.Partial(t.Pick(_videoSelect, ["visibility", "scheduledAt", "folderId", "pinned"])),
+    t.Object({
+      title: t.Optional(t.String({ minLength: 1, maxLength: 200 })),
+      description: t.Optional(t.Nullable(t.String({ maxLength: 5000 }))),
+      externalId: t.Optional(t.Nullable(ExternalId)),
+      passthrough: t.Optional(t.Nullable(Passthrough)),
+    }),
+  ],
+  { minProperties: 1, description: "Send at least one field; only those change." },
+);
 
 // List query: filters, page or cursor paging, plus `trashed=true` to list the trash instead
 export const ListVideosQuery = t.Object({

@@ -197,3 +197,31 @@ describe("browsing a large folder, page by page", () => {
     expect(other.status).toBe(400);
   });
 });
+
+describe("updating a folder", () => {
+  it("answers 400, not 500, for an empty body", async () => {
+    const session = await createSession();
+    const folder = await insertFolder(session.orgId);
+
+    const { status } = await api.v1.folders({ id: folder.id }).patch({}, { headers: session.headers });
+    expect(status).toBe(400);
+  });
+
+  it("takes only an https URL of at most 2048 characters as the cover image", async () => {
+    const session = await createSession();
+    const folder = await insertFolder(session.orgId);
+    const item = api.v1.folders({ id: folder.id });
+
+    expect((await item.patch({ coverImageUrl: "javascript:alert(1)" }, { headers: session.headers })).status).toBe(400);
+    expect(
+      (await item.patch({ coverImageUrl: `https://img.example/${"a".repeat(2048)}` }, { headers: session.headers }))
+        .status,
+    ).toBe(400);
+    const { status, data } = await item.patch(
+      { coverImageUrl: "https://img.example/cover.jpg" },
+      { headers: session.headers },
+    );
+    expect(status).toBe(200);
+    expect(data?.coverImageUrl).toBe("https://img.example/cover.jpg");
+  });
+});

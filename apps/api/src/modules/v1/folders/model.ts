@@ -117,28 +117,34 @@ export const FolderIdParam = t.Object({
   id: t.String({ pattern: "^fld_" }),
 });
 
+/** An image for the folder's card: an https URL, at most 2048 characters. */
+const CoverImageUrl = t.String({ pattern: String.raw`^https://\S+$`, maxLength: 2048 });
+
 export const CreateFolderBody = t.Object({
   name: t.String({ minLength: 1, maxLength: 60 }),
   parentId: t.Optional(t.Nullable(t.String({ pattern: "^fld_" }))),
   visibility: t.Union([t.Literal("private"), t.Literal("public")]),
   color: t.String({ pattern: "^#[0-9a-fA-F]{6}$" }),
-  coverImageUrl: t.Optional(t.Nullable(t.String())),
+  coverImageUrl: t.Optional(t.Nullable(CoverImageUrl)),
   description: t.Optional(t.Nullable(t.String({ maxLength: 280 }))),
   pinned: t.Boolean(),
   defaultVideoPrivate: t.Boolean(),
 });
 
 export const UpdateFolderBody = t.Partial(
-  t.Object({
+  t.Object(
+    {
     name: t.String({ minLength: 1, maxLength: 60 }),
     parentId: t.Nullable(t.String({ pattern: "^fld_" })),
     visibility: t.Union([t.Literal("private"), t.Literal("public")]),
     color: t.String({ pattern: "^#[0-9a-fA-F]{6}$" }),
-    coverImageUrl: t.Nullable(t.String()),
+    coverImageUrl: t.Nullable(CoverImageUrl),
     description: t.Nullable(t.String({ maxLength: 280 })),
     pinned: t.Boolean(),
     defaultVideoPrivate: t.Boolean(),
-  }),
+    },
+    { minProperties: 1, description: "Send at least one field; only those change." },
+  ),
 );
 
 export const ErrorResponse = t.Object({ error: t.String() });

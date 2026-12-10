@@ -157,6 +157,26 @@ describe("POST /api/v1/videos", () => {
 });
 
 describe("PATCH /api/v1/videos/:id", () => {
+  it("answers 400, not 500, for an empty body", async () => {
+    const session = await createSession();
+    const video = await insertVideo(session.orgId);
+
+    const { status } = await api.v1.videos({ id: video.id }).patch({}, { headers: session.headers });
+    expect(status).toBe(400);
+  });
+
+  it("applies the create limits to the title and description", async () => {
+    const session = await createSession();
+    const video = await insertVideo(session.orgId, { title: "Kept" });
+    const item = api.v1.videos({ id: video.id });
+
+    expect((await item.patch({ title: "" }, { headers: session.headers })).status).toBe(400);
+    expect((await item.patch({ title: "x".repeat(201) }, { headers: session.headers })).status).toBe(400);
+    expect((await item.patch({ description: "x".repeat(5001) }, { headers: session.headers })).status).toBe(400);
+    expect((await item.get({ headers: session.headers })).data?.title).toBe("Kept");
+    expect((await item.patch({ title: "x".repeat(200) }, { headers: session.headers })).status).toBe(200);
+  });
+
   it("sets publishedAt when a video is made public and clears it when it turns private", async () => {
     const session = await createSession();
     const video = await insertVideo(session.orgId);
