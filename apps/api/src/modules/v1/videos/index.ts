@@ -39,10 +39,12 @@ import {
   VideoListResponse,
   VideoDetailResponse,
 } from "./model";
+import { PlaybackIdService, playbackIdsController } from "./playback-ids";
 import { presentVideo } from "./presenter";
 import { VideoService } from "./service";
 import { scheduleStoryboard } from "./storyboard";
 import { deleteVideoPermanently } from "./trash";
+import { shareLinksController } from "./share-links";
 import { refuseDeclaredSize } from "./upload-limits";
 
 /** Why an AI re-run was refused, as the client sees it. */
@@ -237,13 +239,17 @@ const videoItemController = new Elysia({
         (await resolveOrgDefaults(video.orgId)).playbackTokenTtlSeconds,
       );
       if (!lifetime.ok) return status(400, { error: lifetime.error });
-      const { token, expiresAt } = await signPlaybackToken(video.playbackId, lifetime.ttlSeconds);
+      const playbackId = body?.playbackId ?? video.playbackId;
+      if ((await PlaybackIdService.policyOf(video, playbackId)) === null) {
+        return status(400, { error: "playbackId is not one of the video's playback IDs" });
+      }
+      const { token, expiresAt } = await signPlaybackToken(playbackId, lifetime.ttlSeconds);
       return { token, expiresAt: expiresAt.toISOString() };
     },
     {
       detail: operation("Videos", "Create a playback token", {
         description:
-          "Mint a short-lived JWT for playing a `signed` (private) video. Pass it as `?token=` on every playback URL. The lifetime defaults to the organization's `playbackTokenTtlSeconds` setting (else the server's `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, one hour) and is at most the server's `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (seven days unless changed).",
+          "Mint a short-lived JWT for playing a `signed` (private) video. Pass it as `?token=` on every playback URL. The lifetime defaults to the organization's `playbackTokenTtlSeconds` setting (else the server's `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, one hour) and is at most the server's `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (seven days unless changed). Pass `playbackId` to mint it for one of the video's extra playback IDs instead of its own. To list and revoke what you hand out, create a share link instead.",
       }),
       body: PlaybackTokenBody,
       response: { 200: PlaybackTokenResponse, 400: ErrorResponse, 404: ErrorResponse },
@@ -468,4 +474,10 @@ export const videoController = new Elysia({
   .use(videoItemController)
 
   // Caption tracks: /:id/captions and /:id/captions/:language
-  .use(captionsController);
+  .use(captionsController)
+
+  // Extra playback IDs: /:id/playback-ids and /:id/playback-ids/:playbackId
+  .use(playbackIdsController)
+
+  // Share links: /:id/share-links and /:id/share-links/:linkId
+  .use(shareLinksController);
