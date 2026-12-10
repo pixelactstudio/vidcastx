@@ -6,8 +6,8 @@ import { startIngest } from "@server/ingest/enqueue";
 import { operation } from "@server/openapi/operation";
 import { Elysia } from "elysia";
 
-import { signPlaybackToken } from "../playback/token";
 import { resolveOrgDefaults } from "../organization-settings/service";
+import { signPlaybackToken } from "../playback/token";
 import { captionsController } from "./captions";
 import { emitVideoEvent } from "./events";
 import { decodeListCursor } from "./list-cursor";
@@ -61,7 +61,6 @@ const STORYBOARD_REFUSALS = {
 function isOwnDraft(video: { status: string; uploaderId: string | null }, userId: string | null): boolean {
   return video.status === "draft" && userId !== null && video.uploaderId === userId;
 }
-
 
 /**
  * Handles all operations on a single video (/:id and sub-routes).

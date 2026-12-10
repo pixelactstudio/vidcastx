@@ -12,8 +12,8 @@ import { discardRecordingVideos, queueRecordingBestEffort } from "@server/live/r
 import { liveSettings } from "@server/live/settings";
 import { signalLiveEndedBestEffort } from "@server/live/signals";
 import { isLive } from "@server/live/transitions";
-import { invalidatePlayable } from "@server/modules/v1/playback/cache";
 import { resolveOrgDefaults } from "@server/modules/v1/organization-settings/service";
+import { invalidatePlayable } from "@server/modules/v1/playback/cache";
 import { signPlaybackToken } from "@server/modules/v1/playback/token";
 import { decodeListCursor } from "@server/modules/v1/videos/list-cursor";
 import { PlaybackTokenBody, PlaybackTokenResponse } from "@server/modules/v1/videos/model";
@@ -40,7 +40,6 @@ import {
 } from "./model";
 import { LiveStreamService } from "./service";
 import { simulcastTargetController } from "./simulcast-targets";
-
 
 /**
  * TURN credentials outlive the publish token: coturn checks them again on every allocation refresh,

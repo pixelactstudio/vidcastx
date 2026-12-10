@@ -28,14 +28,25 @@ const stored = {
   brandAccentColor: null,
   brandLogoUrl: null,
   updatedAt: "2026-12-10T00:00:00.000Z",
-  instanceDefaults: { captionLanguages: ["es"], trashRetentionDays: 30, playbackTokenTtlSeconds: 3600, liveDvrMaxSeconds: 14_400 },
+  instanceDefaults: {
+    captionLanguages: ["es"],
+    trashRetentionDays: 30,
+    playbackTokenTtlSeconds: 3600,
+    liveDvrMaxSeconds: 14_400,
+  },
 };
 
 function fakeSettingsServer() {
   return installFakeApi()
     .on("GET", SETTINGS, reply(stored))
-    .on("PATCH", SETTINGS, ({ body }) => reply(typeof body === "object" && body !== null ? { ...stored, ...body } : stored))
-    .on("GET", "/api/v1/folders/browse", reply({ folder: null, folders: [], pinnedFolders: [], videos: [], pinnedVideos: [], ancestors: [] }));
+    .on("PATCH", SETTINGS, ({ body }) =>
+      reply(typeof body === "object" && body !== null ? { ...stored, ...body } : stored),
+    )
+    .on(
+      "GET",
+      "/api/v1/folders/browse",
+      reply({ folder: null, folders: [], pinnedFolders: [], videos: [], pinnedVideos: [], ancestors: [] }),
+    );
 }
 
 describe("Defaults page", () => {

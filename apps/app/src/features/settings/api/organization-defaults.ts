@@ -20,8 +20,7 @@ export function useUpdateOrganizationSettings() {
   const queryClient = useQueryClient();
   const { id: orgId } = useActiveOrg();
   return useMutation({
-    mutationFn: async (patch: OrganizationSettingsPatch) =>
-      unwrap(await api.api.v1.organization.settings.patch(patch)),
+    mutationFn: async (patch: OrganizationSettingsPatch) => unwrap(await api.api.v1.organization.settings.patch(patch)),
     onSuccess: (settings) => {
       queryClient.setQueryData(organizationSettingsQueryOptions(orgId).queryKey, settings);
       toast.success("Settings saved");

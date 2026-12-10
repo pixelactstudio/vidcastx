@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { OrganizationSettings } from "./organization-defaults";
-import {
-  AiDefaultsSchema,
-  BrandingSchema,
-  RetentionDefaultsSchema,
-} from "../validator/organization-defaults-schema";
+import { AiDefaultsSchema, BrandingSchema, RetentionDefaultsSchema } from "../validator/organization-defaults-schema";
 import {
   aiPatch,
   aiValues,
@@ -59,10 +55,9 @@ describe("AI section", () => {
   });
 
   it("sends the organization's languages, an empty list included", () => {
-    expect(aiPatch({ ...aiValues(settings), ownLanguages: true, captionLanguages: "de, it" }).captionLanguages).toEqual([
-      "de",
-      "it",
-    ]);
+    expect(aiPatch({ ...aiValues(settings), ownLanguages: true, captionLanguages: "de, it" }).captionLanguages).toEqual(
+      ["de", "it"],
+    );
     expect(aiPatch({ ...aiValues(settings), ownLanguages: true, captionLanguages: "" }).captionLanguages).toEqual([]);
   });
 

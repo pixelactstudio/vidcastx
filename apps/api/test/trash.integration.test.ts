@@ -130,10 +130,7 @@ describe("trash purge", () => {
   it("keeps each organization's trash for its own retention period", async () => {
     const short = await createSession();
     const standard = await createSession();
-    const { status } = await api.v1.organization.settings.patch(
-      { trashRetentionDays: 7 },
-      { headers: short.headers },
-    );
+    const { status } = await api.v1.organization.settings.patch({ trashRetentionDays: 7 }, { headers: short.headers });
     expect(status).toBe(200);
     const shortExpired = await insertVideo(short.orgId, { deletedAt: daysAgo(8) });
     const shortRecent = await insertVideo(short.orgId, { deletedAt: daysAgo(6) });

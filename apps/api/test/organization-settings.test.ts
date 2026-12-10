@@ -84,7 +84,13 @@ describe("defaultsFromRow", () => {
 });
 
 describe("orgStages", () => {
-  const everything = { transcription: true, insights: true, embeddings: true, translation: true, autoTranslation: true };
+  const everything = {
+    transcription: true,
+    insights: true,
+    embeddings: true,
+    translation: true,
+    autoTranslation: true,
+  };
   const ai = defaultsFromRow(row(), instance).ai;
 
   it("runs every stage the providers allow when the organization keeps the defaults", () => {

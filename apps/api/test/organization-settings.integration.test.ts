@@ -154,10 +154,7 @@ describe("defaults applied to new videos and live streams", () => {
 
   it("resolves the same defaults inside and outside a transaction, creating the row once", async () => {
     const session = await createSession();
-    const [first, second] = await Promise.all([
-      resolveOrgDefaults(session.orgId),
-      resolveOrgDefaults(session.orgId),
-    ]);
+    const [first, second] = await Promise.all([resolveOrgDefaults(session.orgId), resolveOrgDefaults(session.orgId)]);
     expect(first).toEqual(second);
   });
 });
@@ -201,7 +198,10 @@ describe("AI settings", () => {
 
   it("plans only the stages the organization keeps", async () => {
     const session = await createSession();
-    await settingsApi.patch({ aiChapters: false, aiSummary: false, aiTranslation: false }, { headers: session.headers });
+    await settingsApi.patch(
+      { aiChapters: false, aiSummary: false, aiTranslation: false },
+      { headers: session.headers },
+    );
     const video = await readyVideo(session.orgId);
 
     expect(await scheduleVideoAi(video.id)).toEqual({ ok: true, stages: ["transcribe"] });

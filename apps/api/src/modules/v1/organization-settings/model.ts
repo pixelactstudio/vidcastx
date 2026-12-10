@@ -1,7 +1,6 @@
+import { LANGUAGE_PATTERN } from "@server/captions/webvtt";
 import { createSelectSchema } from "drizzle-typebox";
 import { t } from "elysia";
-
-import { LANGUAGE_PATTERN } from "@server/captions/webvtt";
 
 import { organizationSettings } from "@vidcastx/database/schema/organization-settings-schema";
 

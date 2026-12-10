@@ -7,7 +7,10 @@ import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Switch } from "@vidcastx/ui/components/switch";
 
-import type { OrganizationSettings, OrganizationSettingsPatch } from "#app/features/settings/utils/organization-defaults";
+import type {
+  OrganizationSettings,
+  OrganizationSettingsPatch,
+} from "#app/features/settings/utils/organization-defaults";
 import { ErrorState } from "#app/components/error-state";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { PageHeader } from "#app/components/page-header";

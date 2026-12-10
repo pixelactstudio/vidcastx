@@ -1,5 +1,6 @@
 import type { VideoAiJobData } from "@vidcastx/queue/types";
 import { listCaptionTracks } from "@server/captions/store";
+import { resolveOrgDefaults } from "@server/modules/v1/organization-settings/service";
 
 import { and, eq, gt, inArray } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -8,8 +9,6 @@ import { videos } from "@vidcastx/database/schema/video-schema";
 import { videoAiQueue } from "@vidcastx/queue";
 
 import type { AiStage } from "./stages";
-import { resolveOrgDefaults } from "@server/modules/v1/organization-settings/service";
-
 import { needsNoTranslation, translationSource } from "./caption-translation";
 import { aiCapabilities, aiConfig } from "./config";
 import { orgStages } from "./org-stages";
@@ -75,7 +74,9 @@ export async function scheduleVideoAi(videoId: string): Promise<ScheduleResult> 
 
   // One translation row per automatic language (the organization's, else the instance's); the others one row each.
   const rows = runStages.flatMap((type): { type: AiStage; params: Record<string, string> }[] =>
-    type === "translate" ? ai.captionLanguages.map((language) => ({ type, params: { language } })) : [{ type, params: {} }],
+    type === "translate"
+      ? ai.captionLanguages.map((language) => ({ type, params: { language } }))
+      : [{ type, params: {} }],
   );
   const ids = await db.transaction(async (tx) => {
     await tx.delete(aiJobs).where(eq(aiJobs.videoId, videoId));
