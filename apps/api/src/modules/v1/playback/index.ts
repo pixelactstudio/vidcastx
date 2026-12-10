@@ -54,6 +54,12 @@ const SegmentQuery = t.Object({
 });
 const ErrorResponse = t.Object({ error: t.String() });
 
+const PlaybackTranscriptResponse = t.Object({
+  language: t.String(),
+  text: t.String(),
+  segments: t.Array(t.Object({ start: t.Number(), end: t.Number(), text: t.String() })),
+});
+
 // The player makes this up once and keeps it (e.g. in localStorage).
 const ViewBody = t.Object({
   viewerId: t.String({
@@ -613,6 +619,28 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
       params: PlaybackParams,
       query: PlaybackQuery,
       response: { 200: t.String(), 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse },
+    },
+  )
+  .get(
+    "/:playbackId/transcript",
+    async function getPlaybackTranscript({ params, query, set, status }) {
+      const access = await PlaybackService.authorize(params.playbackId, query.token);
+      if (!access.ok) return status(access.code, { error: access.error });
+
+      const transcript = await PlaybackService.transcript(access.playable);
+      if (!transcript) return status(404, { error: "Transcript not found" });
+      set.headers["cache-control"] = cacheControl(access.playable, "presigned");
+      return transcript;
+    },
+    {
+      detail: operation("Playback", "Get the transcript", {
+        auth: "public",
+        description:
+          "The speech-to-text transcript of a video, with segment start and end times in seconds, for a transcript panel next to the player. Signed videos need `?token=`. 404 for a live stream or a video the AI pipeline has not transcribed.",
+      }),
+      params: PlaybackParams,
+      query: PlaybackQuery,
+      response: { 200: PlaybackTranscriptResponse, 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse },
     },
   )
   .get(

@@ -1,5 +1,6 @@
 import type { AssetType, PlaybackPolicy } from "@vidcastx/database/schema/video-schema";
 import type { ObjectInfo, ObjectStreamResult } from "@vidcastx/storage";
+import { videoTranscript } from "@server/ai/read";
 import { objectStorage } from "@server/lib/object-storage";
 import { liveSettings } from "@server/live/settings";
 
@@ -427,6 +428,19 @@ export const PlaybackService = {
     const track = playable.captions.find(({ language }) => file === `${language}.${extension}`);
     if (!track) return null;
     return objectStorage().signedGetUrl(track.storageKey, extension === "m3u8" ? SEGMENT_URL_TTL_SECONDS : undefined);
+  },
+
+  /**
+   * The video's transcript with timed segments, or null for a live stream or a video without one (WEB-16).
+   * Same audience as the captions: whoever may play the video may read what is said in it.
+   */
+  async transcript(playable: Playable) {
+    if (playable.kind === "live") return null;
+    const video = await db.query.videos.findFirst({
+      columns: { id: true },
+      where: and(eq(videos.playbackId, playable.playbackId), eq(videos.status, "ready"), isNull(videos.deletedAt)),
+    });
+    return video ? videoTranscript(video.id) : null;
   },
 
   /** The HLS subtitle media playlist for the caption track named by `file` (`en.m3u8`). */

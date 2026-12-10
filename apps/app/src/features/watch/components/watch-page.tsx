@@ -12,6 +12,7 @@ import { EmbedSnippets } from "#app/components/embed-snippets";
 import { env } from "#app/env";
 import { PlaybackUnavailable } from "#app/features/watch/components/playback-unavailable";
 import { PublicPlayer } from "#app/features/watch/components/public-player";
+import { PublicTranscript } from "#app/features/watch/components/public-transcript";
 import { formatDuration } from "#app/lib/format";
 import { buildShareLinks } from "#app/lib/share-links";
 
@@ -88,6 +89,15 @@ function WatchContent({
           />
         </section>
       ) : null}
+      <PublicTranscript
+        playbackId={playback.playbackId}
+        token={token}
+        title={playback.title}
+        currentTime={currentTime}
+        onSeek={(seconds) => {
+          playerHandle.current?.seekTo(seconds);
+        }}
+      />
       {/* A signed video's link only works with its token, so there is nothing safe to hand out. */}
       {token ? null : (
         <ShareSection playbackId={playback.playbackId} title={playback.title} aspectRatio={playback.aspectRatio} />
