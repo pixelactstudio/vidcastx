@@ -1,5 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
 import type { AdvancedIndex } from "fumadocs-core/search/server";
+import { createFileRoute } from "@tanstack/react-router";
 import { createFromSource } from "fumadocs-core/search/server";
 
 import type { DocsPage } from "#docs/lib/source";

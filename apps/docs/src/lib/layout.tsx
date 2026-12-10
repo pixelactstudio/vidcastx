@@ -1,16 +1,9 @@
-import type { ComponentType, SVGProps } from "react";
 import type { DocsLayoutProps } from "fumadocs-ui/layouts/docs";
 import type { BaseLayoutProps, LayoutTab } from "fumadocs-ui/layouts/shared";
+import type { ComponentType, SVGProps } from "react";
 
 import { BrandMark } from "#docs/components/brand-mark";
-import {
-  BookIcon,
-  BracesIcon,
-  CompassIcon,
-  GitPullRequestIcon,
-  LayersIcon,
-  ServerIcon,
-} from "#docs/components/icons";
+import { BookIcon, BracesIcon, CompassIcon, GitPullRequestIcon, LayersIcon, ServerIcon } from "#docs/components/icons";
 import { GITHUB_URL } from "#docs/lib/shared";
 
 export function baseOptions(): BaseLayoutProps {

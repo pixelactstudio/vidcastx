@@ -158,7 +158,7 @@ function Hero() {
     <section className="relative overflow-hidden border-b">
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 [background-image:linear-gradient(to_right,var(--color-fd-border)_1px,transparent_1px),linear-gradient(to_bottom,var(--color-fd-border)_1px,transparent_1px)] [background-size:48px_48px] [mask-image:radial-gradient(ellipse_at_top,black_30%,transparent_75%)]"
+        className="pointer-events-none absolute inset-0 [background-image:linear-gradient(to_right,var(--color-fd-border)_1px,transparent_1px),linear-gradient(to_bottom,var(--color-fd-border)_1px,transparent_1px)] [mask-image:radial-gradient(ellipse_at_top,black_30%,transparent_75%)] [background-size:48px_48px]"
       />
       <div className="relative mx-auto grid w-full max-w-6xl gap-12 px-6 py-20 md:py-28 lg:grid-cols-[1.1fr_1fr] lg:items-center">
         <div className="flex flex-col items-start gap-6">
@@ -224,9 +224,9 @@ function NoHostedApp() {
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-6 py-8 md:flex-row md:items-center md:gap-6">
         <p className="text-sm font-medium whitespace-nowrap">There is no hosted VidcastX.</p>
         <p className="text-fd-muted-foreground text-sm">
-          This site documents the software. We do not run a hosted service, on purpose: you install VidcastX on your
-          own machines and keep your videos in your own bucket, so there is no account to create here and nothing to
-          pay for.
+          This site documents the software. We do not run a hosted service, on purpose: you install VidcastX on your own
+          machines and keep your videos in your own bucket, so there is no account to create here and nothing to pay
+          for.
         </p>
       </div>
     </section>

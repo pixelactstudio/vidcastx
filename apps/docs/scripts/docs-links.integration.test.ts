@@ -28,7 +28,9 @@ async function generatedPages(): Promise<string[]> {
 
 /** A sidebar entry that names no file: a separator, the rest marker, a link, or an exclusion. */
 function isSpecialEntry(entry: string): boolean {
-  return /^---.*---$/.test(entry) || entry === "..." || entry === "z...a" || entry.startsWith("!") || entry.startsWith("[");
+  return (
+    /^---.*---$/.test(entry) || entry === "..." || entry === "z...a" || entry.startsWith("!") || entry.startsWith("[")
+  );
 }
 
 describe("the committed documentation", () => {

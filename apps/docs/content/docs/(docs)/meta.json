@@ -2,5 +2,14 @@
   "title": "Documentation",
   "description": "Concepts, video, live streaming and integrations",
   "root": true,
-  "pages": ["index", "quickstart", "---Video---", "...video", "---Live streaming---", "...live", "---Integrations---", "...integrations"]
+  "pages": [
+    "index",
+    "quickstart",
+    "---Video---",
+    "...video",
+    "---Live streaming---",
+    "...live",
+    "---Integrations---",
+    "...integrations"
+  ]
 }

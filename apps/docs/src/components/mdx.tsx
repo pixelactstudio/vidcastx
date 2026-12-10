@@ -1,5 +1,5 @@
-import type { ComponentProps } from "react";
 import type { MDXComponents } from "mdx/types";
+import type { ComponentProps } from "react";
 import { Accordion, Accordions } from "fumadocs-ui/components/accordion";
 import { File, Files, Folder } from "fumadocs-ui/components/files";
 import { ImageZoom } from "fumadocs-ui/components/image-zoom";
