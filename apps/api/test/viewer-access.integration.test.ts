@@ -186,6 +186,22 @@ describe("GET /api/v1/playback/:playbackId/page", () => {
   it("answers 404 for an unknown playback ID", async () => {
     expect((await api.v1.playback({ playbackId: "pb_doesnotexist" }).page.get()).status).toBe(404);
   });
+
+  it("gives an extra playback ID its video's settings, under its own policy (MKT-30)", async () => {
+    const owner = await createSession();
+    const video = await seedVideo(owner.orgId);
+    await viewerSettingsApi(video.id).patch({ access: "password", password: "open sesame" }, { headers: owner.headers });
+    const ids = api.v1.videos({ id: video.id })["playback-ids"];
+    const signed = await ids.post({ policy: "signed" }, { headers: owner.headers });
+    const open = await ids.post({ policy: "public" }, { headers: owner.headers });
+    if (!signed.data || !open.data) throw new Error("no playback ID");
+
+    const signedPage = await api.v1.playback({ playbackId: signed.data.id }).page.get();
+    const openPage = await api.v1.playback({ playbackId: open.data.id }).page.get();
+
+    expect(signedPage.data?.access).toBe("password");
+    expect(openPage.data?.access).toBe("public");
+  });
 });
 
 describe("POST /api/v1/playback/:playbackId/member-token", () => {
@@ -237,6 +253,20 @@ describe("viewer restrictions on playback (MKT-03, MKT-06)", () => {
     // The install's own watch page and embed.
     expect((await thumbnail(video.playbackId, { origin: "http://localhost:4000" })).status).toBe(302);
     expect((await thumbnail(video.playbackId)).status).toBe(302);
+  });
+
+  it("holds an extra playback ID to its video's restrictions, changes included", async () => {
+    const owner = await createSession();
+    const video = await seedVideo(owner.orgId);
+    const extra = await api.v1.videos({ id: video.id })["playback-ids"].post({ policy: "public" }, { headers: owner.headers });
+    if (!extra.data) throw new Error("no playback ID");
+    const pirate = { origin: "https://pirate.example" };
+    expect((await thumbnail(extra.data.id, pirate)).status).toBe(302);
+
+    await viewerSettingsApi(video.id).patch({ embedDomains: ["course.example.com"] }, { headers: owner.headers });
+
+    expect((await thumbnail(extra.data.id, pirate)).status).toBe(403);
+    expect((await thumbnail(extra.data.id, { origin: "https://course.example.com" })).status).toBe(302);
   });
 
   it("refuses networks outside the organization's allow list, unless the video opens it up", async () => {
@@ -343,6 +373,23 @@ describe("POST /api/v1/playback/:playbackId/unlock", () => {
     expect((await api.v1.playback({ playbackId: video.playbackId }).unlock.post({ password: "open sesame" })).status).toBe(
       404,
     );
+  });
+
+  it("unlocks an extra signed playback ID for that ID, and has no password for a public one", async () => {
+    const owner = await createSession();
+    const video = await seedVideo(owner.orgId);
+    await viewerSettingsApi(video.id).patch({ access: "password", password: "open sesame" }, { headers: owner.headers });
+    const ids = api.v1.videos({ id: video.id })["playback-ids"];
+    const signed = await ids.post({ policy: "signed" }, { headers: owner.headers });
+    const open = await ids.post({ policy: "public" }, { headers: owner.headers });
+    if (!signed.data || !open.data) throw new Error("no playback ID");
+
+    const right = await api.v1.playback({ playbackId: signed.data.id }).unlock.post({ password: "open sesame" });
+    const none = await api.v1.playback({ playbackId: open.data.id }).unlock.post({ password: "open sesame" });
+
+    expect(right.status).toBe(200);
+    expect((await thumbnail(signed.data.id, {}, right.data?.token)).status).toBe(302);
+    expect(none.status).toBe(404);
   });
 
   it("allows 10 tries a minute from one address", async () => {

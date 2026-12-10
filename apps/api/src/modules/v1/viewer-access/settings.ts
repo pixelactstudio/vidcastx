@@ -1,6 +1,7 @@
 import type { StoredCallToAction, ViewerAccessMode } from "@vidcastx/database/schema/viewer-settings-schema";
 import { env } from "@server/env";
 import { loadOrganizationSettings } from "@server/modules/v1/organization-settings/service";
+import { findPlaybackAlias } from "@server/modules/v1/playback/service";
 import { z } from "zod";
 
 import { and, eq, isNull } from "@vidcastx/database";
@@ -173,10 +174,12 @@ export function resolveViewerSettings(own: OwnPart, org: OrgPart): ViewerSetting
 
 /**
  * The viewer settings of the video or live stream behind `playbackId` (cached), or null when it
- * names neither. Trashed videos have none.
+ * names neither. Trashed videos have none. An extra playback ID has its video's settings, cached
+ * under the video's own ID so a change reaches every ID of the video at once.
  */
 export async function viewerSettings(playbackId: string): Promise<ViewerSettings | null> {
-  const own = await cached(ownKey(playbackId), OwnPartSchema.nullable(), async () => loadOwnPart(playbackId));
+  const ownId = (await findPlaybackAlias(playbackId))?.videoPlaybackId ?? playbackId;
+  const own = await cached(ownKey(ownId), OwnPartSchema.nullable(), async () => loadOwnPart(ownId));
   if (!own) return null;
   const org = await cached(orgKey(own.orgId), OrgPartSchema, async () => loadOrgPart(own.orgId));
   return resolveViewerSettings(own, org);

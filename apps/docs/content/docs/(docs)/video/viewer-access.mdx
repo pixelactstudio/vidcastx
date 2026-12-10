@@ -46,6 +46,8 @@ The watch page and the embed show a password form, or a **Sign in** button that 
 
 A public video plays for anyone with its playback ID, whatever `access` says. `GET /api/v1/playback/{playbackId}/page` tells a page which case it has.
 
+An [extra playback ID](/docs/video/signed-playback#several-playback-ids) has its video's settings. A signed one asks for the password or the sign-in even when the video itself is public, and its token plays only that ID. A public one plays for anyone. Domain and address restrictions apply to every ID of the video.
+
 ## Allowed embed domains
 
 `embedDomains` lists the sites that may embed and play the video: host names such as `course.example.com`, or `*.example.com` for every subdomain (not `example.com` itself). Empty: any site. Up to 50.

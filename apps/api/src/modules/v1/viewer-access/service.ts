@@ -2,6 +2,7 @@ import type { StoredCallToAction, ViewerAccessMode } from "@vidcastx/database/sc
 import { sessionStanding } from "@server/auth/principal";
 import { hashPassword, verifyPassword } from "@server/lib/password-hash";
 import { resolveOrgDefaults } from "@server/modules/v1/organization-settings/service";
+import { findPlaybackAlias } from "@server/modules/v1/playback/service";
 import { signPlaybackToken } from "@server/modules/v1/playback/token";
 
 import { and, eq, isNull } from "@vidcastx/database";
@@ -155,8 +156,13 @@ async function viewerToken(playbackId: string, orgId: string) {
   return { token, expiresAt: expiresAt.toISOString() };
 }
 
-/** A ready, private, non-trashed video's viewer access, by playback ID. */
+/**
+ * A ready, private, non-trashed video's viewer access, by playback ID. An extra playback ID is
+ * private when its own policy is signed, whatever its video's visibility.
+ */
 async function gatedVideo(playbackId: string) {
+  const alias = await findPlaybackAlias(playbackId);
+  if (alias?.policy === "public") return null;
   const [video] = await db
     .select({
       orgId: videos.orgId,
@@ -167,9 +173,9 @@ async function gatedVideo(playbackId: string) {
     .innerJoin(videoViewerSettings, eq(videoViewerSettings.videoId, videos.id))
     .where(
       and(
-        eq(videos.playbackId, playbackId),
+        eq(videos.playbackId, alias?.videoPlaybackId ?? playbackId),
         eq(videos.status, "ready"),
-        eq(videos.playbackPolicy, "signed"),
+        alias ? undefined : eq(videos.playbackPolicy, "signed"),
         isNull(videos.deletedAt),
       ),
     )
