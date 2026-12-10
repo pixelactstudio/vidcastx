@@ -92,3 +92,107 @@ describe("folder counts", () => {
     expect(data?.folders[0]?.subfolderCount).toBe(0);
   });
 });
+
+describe("browsing a large folder, page by page", () => {
+  type Browse = NonNullable<Awaited<ReturnType<typeof api.v1.folders.browse.get>>["data"]>;
+  type BrowseQuery = NonNullable<Parameters<typeof api.v1.folders.browse.get>[0]>["query"];
+
+  /** Every page of the browse listing, following `nextCursor`. */
+  async function allPages(headers: { cookie: string }, query: BrowseQuery): Promise<Browse[]> {
+    const pages: Browse[] = [];
+    let cursor: string | undefined;
+    do {
+      const { data, status } = await api.v1.folders.browse.get({ query: { ...query, cursor }, headers });
+      expect(status).toBe(200);
+      if (!data) throw new Error("browse returned no data");
+      pages.push(data);
+      cursor = data.nextCursor ?? undefined;
+    } while (cursor);
+    return pages;
+  }
+
+  const titles = (pages: Browse[]) => pages.flatMap((page) => [...page.pinnedVideos, ...page.videos]).map((v) => v.title);
+
+  it("returns at most 50 videos by default, with a cursor for the rest and the total", async () => {
+    const session = await createSession();
+    for (let index = 0; index < 51; index += 1) await insertVideo(session.orgId);
+
+    const { data } = await api.v1.folders.browse.get({ query: {}, headers: session.headers });
+
+    expect(data?.videos).toHaveLength(50);
+    expect(data?.nextCursor).toEqual(expect.any(String));
+    expect(data?.videoCount).toBe(51);
+  });
+
+  it("pages pinned videos first, then newest first, without repeats", async () => {
+    const session = await createSession();
+    const base = Date.parse("2026-06-01T00:00:00Z");
+    for (const [index, title] of ["e", "d", "c", "b", "a"].entries()) {
+      await insertVideo(session.orgId, { title, createdAt: new Date(base + index * 1000), pinned: title === "e" });
+    }
+
+    const pages = await allPages(session.headers, { limit: 2 });
+
+    expect(pages).toHaveLength(3);
+    expect(titles(pages)).toEqual(["e", "a", "b", "c", "d"]);
+    expect(pages[0]?.pinnedVideos.map((video) => video.title)).toEqual(["e"]);
+    expect(pages.at(-1)?.nextCursor).toBeNull();
+  });
+
+  it("sorts, searches and filters on the server", async () => {
+    const session = await createSession();
+    await insertVideo(session.orgId, { title: "Bravo talk", status: "ready", views: 5 });
+    await insertVideo(session.orgId, { title: "alpha talk", status: "ready", views: 9 });
+    await insertVideo(session.orgId, { title: "Charlie demo", status: "processing", views: 1 });
+    await insertVideo(session.orgId, { title: "Delta talk", status: "failed", views: 3 });
+
+    expect(titles(await allPages(session.headers, { limit: 1, sort: "name" }))).toEqual([
+      "alpha talk",
+      "Bravo talk",
+      "Charlie demo",
+      "Delta talk",
+    ]);
+    expect(titles(await allPages(session.headers, { limit: 2, sort: "views" }))).toEqual([
+      "alpha talk",
+      "Bravo talk",
+      "Delta talk",
+      "Charlie demo",
+    ]);
+    expect(titles(await allPages(session.headers, { limit: 2, sort: "name", q: "TALK" }))).toEqual([
+      "alpha talk",
+      "Bravo talk",
+      "Delta talk",
+    ]);
+    const processing = await allPages(session.headers, { status: "processing" });
+    expect(titles(processing)).toEqual(["Charlie demo"]);
+    expect(processing[0]?.videoCount).toBe(1);
+  });
+
+  it("lists only folders with limit=0", async () => {
+    const session = await createSession();
+    await insertFolder(session.orgId, { name: "Clips" });
+    await insertVideo(session.orgId);
+
+    const { data } = await api.v1.folders.browse.get({ query: { limit: 0 }, headers: session.headers });
+
+    expect(data?.folders).toHaveLength(1);
+    expect(data?.videos).toEqual([]);
+    expect(data?.videoCount).toBe(1);
+  });
+
+  it("refuses a cursor it did not issue, or one issued for another sort", async () => {
+    const session = await createSession();
+    await insertVideo(session.orgId);
+    await insertVideo(session.orgId);
+
+    const bad = await api.v1.folders.browse.get({ query: { cursor: "nope" }, headers: session.headers });
+    expect(bad.status).toBe(400);
+
+    const { data } = await api.v1.folders.browse.get({ query: { limit: 1 }, headers: session.headers });
+    const other = await api.v1.folders.browse.get({
+      query: { limit: 1, sort: "name", cursor: data?.nextCursor ?? "" },
+      headers: session.headers,
+    });
+    expect(other.status).toBe(400);
+  });
+});

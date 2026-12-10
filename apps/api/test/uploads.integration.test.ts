@@ -468,6 +468,37 @@ function preflight(url: string, origin: string): Promise<Response> {
   );
 }
 
+describe("a direct upload over the size limit (UPLOAD_MAX_BYTES)", () => {
+  it("deletes the file, refuses completion and leaves the upload waiting", async () => {
+    const session = await createSession();
+    const created = await createUpload(session);
+    const uploadId = await startUpload(created.url);
+    storage().completedObjectSize = 1024 * 1024 + 1;
+
+    const complete = await browser(created.url, "/multipart/complete", {
+      method: "POST",
+      body: { uploadId, parts: [{ ETag: "etag-1", PartNumber: 1 }] },
+    });
+
+    expect(complete.status).toBe(413);
+    expect(storage().objects.has(`raw/${session.orgId}/${created.videoId ?? ""}`)).toBe(false);
+    const { data: upload } = await api.v1.uploads({ id: created.id }).get({ headers: session.headers });
+    expect(upload?.status).toBe("waiting");
+  });
+
+  it("refuses a declared size over the limit at init", async () => {
+    const session = await createSession();
+    const created = await createUpload(session);
+
+    const init = await browser(created.url, "/multipart/init", {
+      method: "POST",
+      body: { contentType: "video/mp4", size: 1024 * 1024 + 1 },
+    });
+
+    expect(init.status).toBe(413);
+  });
+});
+
 describe("the upload URL's CORS preflight", () => {
   it("allows the upload's corsOrigin", async () => {
     const session = await createSession();
