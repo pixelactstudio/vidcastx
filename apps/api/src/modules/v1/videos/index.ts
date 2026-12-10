@@ -8,6 +8,7 @@ import { inFolderScope, OUTSIDE_FOLDER_SCOPE } from "@server/auth/folder-scope";
 import { canEditVideo, canManage, EDIT_VIDEO_FORBIDDEN } from "@server/auth/principal";
 import { startIngest } from "@server/ingest/enqueue";
 import { operation } from "@server/openapi/operation";
+import { refuseOverStorageQuota } from "@server/usage/quota";
 import { Elysia } from "elysia";
 
 import { presentStaticRenditions } from "../media/presenter";
@@ -64,7 +65,6 @@ import { SOURCE_DELETED_MESSAGE } from "./source-retention";
 import { scheduleStoryboard } from "./storyboard";
 import { deleteVideoPermanently } from "./trash";
 import { refuseDeclaredSize } from "./upload-limits";
-import { refuseOverStorageQuota } from "@server/usage/quota";
 import { viewersController } from "./viewers";
 import { videoWatermarkController } from "./watermark";
 

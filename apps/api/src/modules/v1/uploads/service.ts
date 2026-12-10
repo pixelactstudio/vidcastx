@@ -1,5 +1,6 @@
 import { env } from "@server/env";
 import { objectStorage } from "@server/lib/object-storage";
+import { refuseOverStorageQuota } from "@server/usage/quota";
 import { tryCatch } from "@server/utils/try-catch";
 import { emitEvent } from "@server/webhooks/emit";
 
@@ -15,7 +16,6 @@ import { resolveOrgDefaults } from "../organization-settings/service";
 import { emitVideoEvent } from "../videos/events";
 import { VideoService } from "../videos/service";
 import { deleteVideoPermanently } from "../videos/trash";
-import { refuseOverStorageQuota } from "@server/usage/quota";
 import { refuseDeclaredSize } from "../videos/upload-limits";
 import { DEFAULT_TIMEOUT_SECONDS } from "./model";
 import { presentUpload } from "./presenter";

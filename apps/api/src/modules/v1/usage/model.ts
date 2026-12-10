@@ -46,7 +46,8 @@ export const UsageResponse = t.Object({
         t.Integer({ description: "Minutes of video the organization may transcode per calendar month; null: none." }),
       ),
       encodedSecondsThisMonth: t.Integer({
-        description: "Seconds transcoded this calendar month (UTC), whatever the period: what the encoding quota counts.",
+        description:
+          "Seconds transcoded this calendar month (UTC), whatever the period: what the encoding quota counts.",
       }),
     },
     {

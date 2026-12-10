@@ -21,10 +21,10 @@ Usage stays when videos are deleted, so a period's numbers do not drop afterward
 
 The administrator of the server can give each organization a storage quota and a monthly encoding quota. When one is set, a **Quotas** card shows how much of it is used.
 
-| Quota                  | Counts                                                    | When it is reached                                                                    |
-| ---------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Storage                | Storage now, measured every hour                          | New uploads are refused (`413`). Delete videos or ask for more.                       |
-| Transcoded this month  | The length of the videos transcoded this month (UTC)      | New videos wait in the queue until the month ends or the quota is raised. None fails. |
+| Quota                 | Counts                                               | When it is reached                                                                    |
+| --------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Storage               | Storage now, measured every hour                     | New uploads are refused (`413`). Delete videos or ask for more.                       |
+| Transcoded this month | The length of the videos transcoded this month (UTC) | New videos wait in the queue until the month ends or the quota is raised. None fails. |
 
 Because storage is measured hourly, an organization can pass its quota by about an hour of uploads. A transcode that started under the encoding quota still finishes. See [Quotas](/docs/self-hosting/configuration#quotas) for how to set them.
 

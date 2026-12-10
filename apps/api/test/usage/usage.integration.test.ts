@@ -1,5 +1,5 @@
-import { utcDay } from "@server/analytics/collect";
 import type { TranscodeJobData } from "@vidcastx/queue/types";
+import { utcDay } from "@server/analytics/collect";
 import { dispatchQueuedVideos } from "@server/modules/internal/dispatcher";
 import { instanceLimitSettings } from "@server/modules/v1/organization-limits/service";
 import { measureStorage, organizationOfKey, recordEncoding } from "@server/usage/meter";
@@ -208,6 +208,10 @@ describe("quotas (MKT-20)", () => {
     await db.insert(organizationLimits).values({ orgId: owner.orgId, maxEncodedMinutesPerMonth: 0 });
     expect(await organizationsOverEncodingQuota()).toEqual(new Set());
     const report = await api.v1.organization.usage.get({ query: {}, headers: owner.headers });
-    expect(report.data?.quotas).toEqual({ storageBytes: null, encodedMinutesPerMonth: null, encodedSecondsThisMonth: 60 });
+    expect(report.data?.quotas).toEqual({
+      storageBytes: null,
+      encodedMinutesPerMonth: null,
+      encodedSecondsThisMonth: 60,
+    });
   });
 });
