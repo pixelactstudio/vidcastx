@@ -102,7 +102,9 @@ describe("GET /api/v1/playback/:playbackId/storyboard.vtt", () => {
     expect(res.headers.get("cache-control")).toBe("private, no-store");
     // API-08: a signed video's sheets never outlive the token (600 s, a second or so already spent).
     const [target] = cueTargets(await res.text());
-    expect(target).toMatch(new RegExp(String.raw`^https://storage\.test/${dir}/sheet-0\.jpg\?signed=1&expires=(59\d|600)#xywh=0,0,160,90$`));
+    expect(target).toMatch(
+      new RegExp(String.raw`^https://storage\.test/${dir}/sheet-0\.jpg\?signed=1&expires=(59\d|600)#xywh=0,0,160,90$`),
+    );
   });
 
   it("refuses a token minted for another video", async () => {
