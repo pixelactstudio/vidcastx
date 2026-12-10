@@ -105,7 +105,11 @@ const webhookItemController = new Elysia({
   .get(
     "/deliveries",
     async function listWebhookDeliveries({ endpoint, query }) {
-      return WebhookService.listDeliveries(endpoint.id, { ...query, limit: query.limit ?? 50 });
+      return WebhookService.listDeliveries(endpoint.id, {
+        ...query,
+        limit: query.limit ?? 50,
+        since: query.since ? new Date(query.since) : undefined,
+      });
     },
     {
       requireManager: true,
@@ -121,7 +125,7 @@ const webhookItemController = new Elysia({
   .post(
     "/deliveries/retry-failed",
     async function retryFailedWebhookDeliveries({ endpoint, body }) {
-      return { queued: await WebhookService.retryFailed(endpoint.id, body.since) };
+      return { queued: await WebhookService.retryFailed(endpoint.id, new Date(body.since)) };
     },
     {
       requireManager: true,

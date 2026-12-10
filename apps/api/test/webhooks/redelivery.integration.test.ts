@@ -82,7 +82,7 @@ describe("redelivering webhook events (AI-03)", () => {
 
     const { status, data } = await api.v1
       .webhooks({ id: endpointId })
-      .deliveries["retry-failed"].post({ since: new Date("2026-02-01T00:00:00Z") }, { headers: owner.headers });
+      .deliveries["retry-failed"].post({ since: "2026-02-01T00:00:00Z" }, { headers: owner.headers });
     expect(status).toBe(200);
     expect(data?.queued).toBe(2);
     expect(enqueued).toHaveLength(2);

@@ -52,7 +52,8 @@ export const CreateWebhookBody = t.Object({
 
 export const UpdateWebhookBody = t.Partial(CreateWebhookBody);
 
-export const WebhookIdParam = t.Object({ id: t.String({ pattern: "^wh_" }) });
+// Open to more keys: the guard also sees the `:deliveryId` of the delivery routes.
+export const WebhookIdParam = t.Object({ id: t.String({ pattern: "^wh_" }) }, { additionalProperties: true });
 
 export const SecretResponse = t.Object({ secret: t.String() });
 
@@ -78,8 +79,8 @@ export const DeliveryListQuery = t.Object({
   limit: t.Optional(t.Numeric({ minimum: 1, maximum: 100, default: 50 })),
   status: t.Optional(t.UnionEnum(WEBHOOK_DELIVERY_STATUSES)),
   eventType: t.Optional(t.String({ maxLength: 100 })),
-  /** Only deliveries created at or after this time. */
-  since: t.Optional(t.Date()),
+  // A string, not t.Date(): Elysia's date type fills in a default, which would filter every request.
+  since: t.Optional(t.String({ format: "date-time", description: "Only deliveries created at or after this time" })),
   cursor: t.Optional(t.String({ maxLength: 200, description: "`nextCursor` of the previous page" })),
 });
 
@@ -89,8 +90,7 @@ export const DeliveryIdParam = t.Object({
 });
 
 export const RetryFailedBody = t.Object({
-  /** Resend failed deliveries created at or after this time. */
-  since: t.Date(),
+  since: t.String({ format: "date-time", description: "Resend failed deliveries created at or after this time" }),
 });
 
 export const RetryFailedResponse = t.Object({ queued: t.Integer() });
