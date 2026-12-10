@@ -11,9 +11,7 @@ describe("presignSeconds", () => {
 
   it("never outlives a signed video's token", () => {
     expect(presignSeconds({ expiresAt: inSeconds(60) }, NOW)).toBe(60);
-    expect(presignSeconds({ expiresAt: inSeconds(99_999) }, NOW)).toBe(
-      playbackSettings.segmentUrlTtlSeconds,
-    );
+    expect(presignSeconds({ expiresAt: inSeconds(99_999) }, NOW)).toBe(playbackSettings.segmentUrlTtlSeconds);
     expect(presignSeconds({ expiresAt: inSeconds(0) }, NOW)).toBe(1);
   });
 });
