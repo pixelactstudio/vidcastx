@@ -124,6 +124,72 @@ vidcastx-player > .vidcastx-end-screen .vidcastx-end-next span {
   font-size: 0.75rem;
   opacity: 0.8;
 }
+
+vidcastx-player > .vidcastx-cta {
+  position: absolute;
+  left: 0.75rem;
+  bottom: 4rem;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  max-width: min(24rem, calc(100% - 1.5rem));
+  padding: 0.625rem 0.75rem;
+  font-family: var(--media-font-family, system-ui, sans-serif);
+  font-size: 0.875rem;
+  line-height: 1.3;
+  color: #fff;
+  background: rgb(0 0 0 / 0.7);
+  border-radius: var(--media-border-radius, 0.375rem);
+}
+
+vidcastx-player > .vidcastx-cta[hidden] {
+  display: none;
+}
+
+vidcastx-player .vidcastx-cta-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+vidcastx-player > .vidcastx-end-screen .vidcastx-cta-body {
+  flex-basis: 100%;
+  align-items: center;
+  text-align: center;
+}
+
+vidcastx-player .vidcastx-cta-body p {
+  margin: 0;
+}
+
+vidcastx-player .vidcastx-cta-link {
+  display: inline-block;
+  padding: 0.375rem 0.875rem;
+  font-weight: 600;
+  color: #fff;
+  text-decoration: none;
+  background: var(--media-accent-color, #3b82f6);
+  border-radius: var(--media-border-radius, 0.375rem);
+}
+
+vidcastx-player .vidcastx-cta-link:focus-visible,
+vidcastx-player .vidcastx-cta-close:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+vidcastx-player .vidcastx-cta-close {
+  padding: 0 0.25rem;
+  font: inherit;
+  font-size: 1.125rem;
+  line-height: 1;
+  color: inherit;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
 `;
 
 /** Styles inside the chapters menu's shadow root. */

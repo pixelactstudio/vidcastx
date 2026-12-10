@@ -25,17 +25,23 @@ import {
   brandingValues,
   livePatch,
   liveValues,
+  restrictionsPatch,
+  restrictionsValues,
   retentionPatch,
   retentionValues,
   videoPatch,
   videoValues,
+  viewerPagesPatch,
+  viewerPagesValues,
 } from "#app/features/settings/utils/organization-defaults";
 import {
   AiDefaultsSchema,
   BrandingSchema,
   LiveDefaultsSchema,
+  PlaybackRestrictionsSchema,
   RetentionDefaultsSchema,
   VideoDefaultsSchema,
+  ViewerPagesSchema,
 } from "#app/features/settings/validator/organization-defaults-schema";
 
 interface SectionProps {
@@ -536,7 +542,7 @@ function BrandingSection({ settings, canEdit }: SectionProps) {
   return (
     <SettingsSection
       title="Branding"
-      description="Stored now; the watch page and player will use them in a later release."
+      description="The watch page and embed show the logo and colours, and the name replaces the product's in page titles and oEmbed."
       onSubmit={() => {
         void form.handleSubmit();
       }}
@@ -559,7 +565,22 @@ function BrandingSection({ settings, canEdit }: SectionProps) {
           {(field) => <field.TextField label="Display name" placeholder="Acme Studios" />}
         </form.AppField>
         <form.AppField name="brandAccentColor">
-          {(field) => <field.TextField label="Accent colour" placeholder="#3b82f6" />}
+          {(field) => (
+            <field.TextField
+              label="Accent colour"
+              placeholder="#3b82f6"
+              description="Buttons and links on the watch page."
+            />
+          )}
+        </form.AppField>
+        <form.AppField name="brandPlayerColor">
+          {(field) => (
+            <field.TextField
+              label="Player colour"
+              placeholder="#3b82f6"
+              description="The player's controls. Empty: the accent colour. A link's color parameter still wins."
+            />
+          )}
         </form.AppField>
         <form.AppField name="brandLogoUrl">
           {(field) => <field.TextField label="Logo URL" placeholder="https://example.com/logo.svg" />}
@@ -569,7 +590,139 @@ function BrandingSection({ settings, canEdit }: SectionProps) {
   );
 }
 
-/** The organization's defaults for what it creates, its AI, trash, tokens and branding. */
+function ViewerPagesSection({ settings, canEdit }: SectionProps) {
+  const save = useSave();
+  const form = useAppForm({
+    defaultValues: viewerPagesValues(settings),
+    validators: { onSubmit: ViewerPagesSchema },
+    onSubmit: async ({ value, formApi }) => {
+      await save(viewerPagesPatch(value), () => {
+        formApi.reset(value);
+      });
+    },
+  });
+
+  return (
+    <SettingsSection
+      title="Watch page and embeds"
+      description="Where this organization's videos can be watched. Each video can override these."
+      onSubmit={() => {
+        void form.handleSubmit();
+      }}
+      footer={
+        <Footer canEdit={canEdit} hint="Viewers see the change within a minute.">
+          <form.AppForm>
+            <form.Subscribe selector={(state) => state.isDirty}>
+              {(isDirty) => (
+                <form.SubmitButton disabled={!isDirty} pendingLabel="Saving...">
+                  Save
+                </form.SubmitButton>
+              )}
+            </form.Subscribe>
+          </form.AppForm>
+        </Footer>
+      }
+    >
+      <fieldset disabled={!canEdit} className="flex flex-col gap-4">
+        <form.Field name="watchPageEnabled">
+          {(field) => (
+            <SwitchRow
+              id="watch-page-enabled"
+              disabled={!canEdit}
+              label="Public watch page"
+              description="Off: the /v/ link and oEmbed answer “not found”. The API and the player still play."
+              checked={field.state.value}
+              onChange={field.handleChange}
+            />
+          )}
+        </form.Field>
+        <form.Field name="embedEnabled">
+          {(field) => (
+            <SwitchRow
+              id="embed-enabled"
+              disabled={!canEdit}
+              label="Embed"
+              description="Off: the /embed/ link answers “not found”, so no site can frame it."
+              checked={field.state.value}
+              onChange={field.handleChange}
+            />
+          )}
+        </form.Field>
+        <form.AppField name="embedDomains">
+          {(field) => (
+            <field.TextField
+              label="Allowed embed domains"
+              multiline
+              placeholder={"example.com\n*.example.com"}
+              description="One host name per line; *.example.com covers its subdomains. Only these sites can frame the embed or play the videos. Empty: any site."
+            />
+          )}
+        </form.AppField>
+      </fieldset>
+    </SettingsSection>
+  );
+}
+
+function RestrictionsSection({ settings, canEdit }: SectionProps) {
+  const save = useSave();
+  const form = useAppForm({
+    defaultValues: restrictionsValues(settings),
+    validators: { onSubmit: PlaybackRestrictionsSchema },
+    onSubmit: async ({ value, formApi }) => {
+      await save(restrictionsPatch(value), () => {
+        formApi.reset(value);
+      });
+    },
+  });
+
+  return (
+    <SettingsSection
+      title="Playback restrictions"
+      description="Networks that may play this organization's videos. Each video can override these."
+      onSubmit={() => {
+        void form.handleSubmit();
+      }}
+      footer={
+        <Footer canEdit={canEdit} hint="Applies to playlists, captions and thumbnails within a minute.">
+          <form.AppForm>
+            <form.Subscribe selector={(state) => state.isDirty}>
+              {(isDirty) => (
+                <form.SubmitButton disabled={!isDirty} pendingLabel="Saving...">
+                  Save
+                </form.SubmitButton>
+              )}
+            </form.Subscribe>
+          </form.AppForm>
+        </Footer>
+      }
+    >
+      <fieldset disabled={!canEdit} className="flex flex-col gap-4">
+        <form.AppField name="ipAllowList">
+          {(field) => (
+            <field.TextField
+              label="Allowed addresses"
+              multiline
+              placeholder={"203.0.113.0/24\n2001:db8::/32"}
+              description="One address or CIDR range per line. Only these networks can play. Empty: every network."
+            />
+          )}
+        </form.AppField>
+        <form.AppField name="ipDenyList">
+          {(field) => (
+            <field.TextField
+              label="Blocked addresses"
+              multiline
+              placeholder="198.51.100.7"
+              description="These networks cannot play, even when the allowed list includes them."
+            />
+          )}
+        </form.AppField>
+      </fieldset>
+    </SettingsSection>
+  );
+}
+
+/** The organization's defaults for what it creates, its AI, trash, tokens, viewer pages and branding. */
 export function OrganizationDefaultsPage() {
   const { id: orgId } = useActiveOrg();
   const canEdit = useCanManage();
@@ -598,6 +751,8 @@ export function OrganizationDefaultsPage() {
           <RetentionSection settings={settings.data} canEdit={canEdit} />
           <LiveSection settings={settings.data} canEdit={canEdit} />
           <BrandingSection settings={settings.data} canEdit={canEdit} />
+          <ViewerPagesSection settings={settings.data} canEdit={canEdit} />
+          <RestrictionsSection settings={settings.data} canEdit={canEdit} />
         </div>
       ) : null}
     </div>

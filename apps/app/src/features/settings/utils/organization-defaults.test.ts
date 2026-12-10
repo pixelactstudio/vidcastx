@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import type { OrganizationSettings } from "./organization-defaults";
-import { AiDefaultsSchema, BrandingSchema, RetentionDefaultsSchema } from "../validator/organization-defaults-schema";
+import {
+  AiDefaultsSchema,
+  BrandingSchema,
+  PlaybackRestrictionsSchema,
+  RetentionDefaultsSchema,
+  ViewerPagesSchema,
+} from "../validator/organization-defaults-schema";
 import {
   aiPatch,
   aiValues,
@@ -10,8 +16,12 @@ import {
   livePatch,
   liveValues,
   parseLanguages,
+  restrictionsPatch,
+  restrictionsValues,
   retentionPatch,
   retentionValues,
+  viewerPagesPatch,
+  viewerPagesValues,
 } from "./organization-defaults";
 
 const settings: OrganizationSettings = {
@@ -33,6 +43,12 @@ const settings: OrganizationSettings = {
   brandName: null,
   brandAccentColor: "#112233",
   brandLogoUrl: null,
+  brandPlayerColor: null,
+  watchPageEnabled: true,
+  embedEnabled: true,
+  embedDomains: ["example.com", "*.acme.io"],
+  ipAllowList: null,
+  ipDenyList: ["203.0.113.0/24"],
   updatedAt: new Date("2026-12-10T00:00:00Z"),
   instanceDefaults: {
     captionLanguages: ["es", "fr"],
@@ -104,18 +120,54 @@ describe("live section", () => {
 describe("branding section", () => {
   it("turns empty fields into null", () => {
     const values = brandingValues(settings);
-    expect(values).toEqual({ brandName: "", brandAccentColor: "#112233", brandLogoUrl: "" });
-    expect(brandingPatch({ ...values, brandName: " Acme " })).toEqual({
+    expect(values).toEqual({ brandName: "", brandAccentColor: "#112233", brandPlayerColor: "", brandLogoUrl: "" });
+    expect(brandingPatch({ ...values, brandName: " Acme ", brandPlayerColor: "#abcdef" })).toEqual({
       brandName: "Acme",
       brandAccentColor: "#112233",
+      brandPlayerColor: "#abcdef",
       brandLogoUrl: null,
     });
   });
 
   it("takes only #rrggbb colours and https logos", () => {
     expect(BrandingSchema.safeParse({ ...brandingValues(settings), brandAccentColor: "red" }).success).toBe(false);
+    expect(BrandingSchema.safeParse({ ...brandingValues(settings), brandPlayerColor: "#12345" }).success).toBe(false);
     expect(BrandingSchema.safeParse({ ...brandingValues(settings), brandLogoUrl: "http://x.dev/l.png" }).success).toBe(
       false,
     );
+  });
+});
+
+describe("watch page and embeds section", () => {
+  it("shows the domains one per line and stores an empty list as null", () => {
+    const values = viewerPagesValues(settings);
+    expect(values).toEqual({ watchPageEnabled: true, embedEnabled: true, embedDomains: "example.com\n*.acme.io" });
+    expect(viewerPagesPatch({ ...values, embedEnabled: false })).toEqual({
+      watchPageEnabled: true,
+      embedEnabled: false,
+      embedDomains: ["example.com", "*.acme.io"],
+    });
+    expect(viewerPagesPatch({ ...values, embedDomains: " \n " }).embedDomains).toBeNull();
+  });
+
+  it("refuses a URL where a host name belongs", () => {
+    expect(ViewerPagesSchema.safeParse({ ...viewerPagesValues(settings), embedDomains: "https://x.dev" }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe("playback restrictions section", () => {
+  it("round-trips the address lists", () => {
+    const values = restrictionsValues(settings);
+    expect(values).toEqual({ ipAllowList: "", ipDenyList: "203.0.113.0/24" });
+    expect(restrictionsPatch({ ipAllowList: "10.0.0.0/8, 192.168.1.1", ipDenyList: "" })).toEqual({
+      ipAllowList: ["10.0.0.0/8", "192.168.1.1"],
+      ipDenyList: null,
+    });
+  });
+
+  it("refuses an entry that is not an address", () => {
+    expect(PlaybackRestrictionsSchema.safeParse({ ipAllowList: "office wifi", ipDenyList: "" }).success).toBe(false);
   });
 });

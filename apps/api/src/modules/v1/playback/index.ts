@@ -1,13 +1,22 @@
 import type { ObjectInfo } from "@vidcastx/storage";
 import { WHEP_SESSION_ID } from "@server/live/whep";
 import { requestClientIp } from "@server/modules/internal/client-ip";
+import {
+  PlaybackCallToAction,
+  PlaybackPageResponse,
+  UnlockPlaybackBody,
+  ViewerTokenResponse,
+} from "@server/modules/v1/viewer-access/model";
+import { playbackRefusal, requestSite } from "@server/modules/v1/viewer-access/rules";
+import { ViewerAccessService } from "@server/modules/v1/viewer-access/service";
+import { OWN_HOSTS, viewerSettings } from "@server/modules/v1/viewer-access/settings";
 import { operation } from "@server/openapi/operation";
 import { Elysia, t } from "elysia";
 
 import type { LivePlayable, LiveSegment } from "./live";
-import type { Playable, PlaybackClient, ServableSegment } from "./service";
+import type { Playable, PlaybackAccess, PlaybackClient, ServableSegment } from "./service";
 import { LivePlayback } from "./live";
-import { viewRateLimiter, whepRateLimiter } from "./rate-limit";
+import { unlockRateLimiter, viewRateLimiter, whepRateLimiter } from "./rate-limit";
 import { PlaybackService } from "./service";
 import { whepSessionUrl } from "./urls";
 
@@ -150,9 +159,36 @@ const PlaybackMetadataResponse = t.Object({
         "WHEP endpoint for sub-second WebRTC playback (carries the token for signed streams). Set only while the live stream plays, when it has `webrtcPlayback` on and the install offers WebRTC; null otherwise. Players that cannot connect over WebRTC use `playbackUrl` (HLS).",
     }),
   ),
+  callsToAction: t.Optional(
+    t.Array(PlaybackCallToAction, {
+      description:
+        "The video's calls to action, for the player to show: `overlay` ones over the video between `startSeconds` and `endSeconds`, the `end` one on the end screen. Absent for a live stream.",
+    }),
+  ),
 });
 
 type HeaderMap = Record<string, string | number>;
+
+type IncomingRequest = Parameters<typeof requestClientIp>[0];
+
+/**
+ * `PlaybackService.authorize`, then the viewer restrictions of the video or stream (MKT-03, MKT-06):
+ * its address rules and, for a request a browser makes from a site, its embed domains. 403 when
+ * they refuse. The metadata route skips them: the watch page loads it from the app's server.
+ */
+async function authorizeViewer(
+  playbackId: string,
+  token: string | undefined,
+  incoming: IncomingRequest,
+): Promise<PlaybackAccess> {
+  const access = await PlaybackService.authorize(playbackId, token);
+  if (!access.ok) return access;
+  const settings = await viewerSettings(playbackId);
+  if (!settings) return access;
+  const viewer = { ip: requestClientIp(incoming), site: requestSite(incoming.request.headers) };
+  const refusal = playbackRefusal(settings, viewer, OWN_HOSTS);
+  return refusal ? { ok: false, code: 403, error: refusal } : access;
+}
 
 /**
  * Cache rules: anything for a `signed` video is never stored (it is only
@@ -320,6 +356,7 @@ function allowAnyOrigin(headers: HeaderMap): void {
 
 const VIEWS_PATH = /^\/api\/v1\/playback\/pb_[A-Za-z0-9]+\/views$/;
 const WHEP_PATH = /^\/api\/v1\/playback\/pb_[A-Za-z0-9]+\/whep$/;
+const UNLOCK_PATH = /^\/api\/v1\/playback\/pb_[A-Za-z0-9]+\/unlock$/;
 const WHEP_SESSION_PATH = /^\/api\/v1\/playback\/pb_[A-Za-z0-9]+\/whep\/[0-9a-f-]+$/;
 
 const SEGMENT_PATH = /^\/api\/v1\/playback\/(pb_[A-Za-z0-9]+)\/segments\/([^/]+)\/([^/]+)\/([^/]+)$/;
@@ -367,13 +404,13 @@ export async function answerSegmentHead({ request }: { request: Request }): Prom
 
 /** The methods a browser may send cross-origin to a public playback path that needs a preflight. */
 function preflightMethods(pathname: string): string | null {
-  if (VIEWS_PATH.test(pathname) || WHEP_PATH.test(pathname)) return "POST, OPTIONS";
+  if (VIEWS_PATH.test(pathname) || WHEP_PATH.test(pathname) || UNLOCK_PATH.test(pathname)) return "POST, OPTIONS";
   if (WHEP_SESSION_PATH.test(pathname)) return "DELETE, OPTIONS";
   return null;
 }
 
 /**
- * Answers the browser preflight of `POST …/views`, `POST …/whep` and `DELETE …/whep/:sessionId`
+ * Answers the browser preflight of `POST …/views`, `POST …/whep`, `POST …/unlock` and `DELETE …/whep/:sessionId`
  * for any origin. Players on any site report views with a JSON body and post WebRTC offers as
  * `application/sdp`, which makes the browser ask first, and the app-wide CORS policy would refuse
  * every origin it does not trust. Runs as an `onRequest` hook ahead of that policy (see `app.ts`).
@@ -427,7 +464,12 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
         access.playable.kind === "live"
           ? liveCacheControl(access.playable)
           : cacheControl(access.playable, "presigned");
-      return PlaybackService.metadata(access.playable, access.grant);
+      if (access.playable.kind !== "video") return PlaybackService.metadata(access.playable, access.grant);
+      const [metadata, settings] = await Promise.all([
+        PlaybackService.metadata(access.playable, access.grant),
+        viewerSettings(params.playbackId),
+      ]);
+      return { ...metadata, callsToAction: settings?.callsToAction ?? [] };
     },
     {
       params: PlaybackParams,
@@ -435,9 +477,61 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
       detail: operation("Playback", "Get playback metadata", {
         auth: "public",
         description:
-          "What a watch or embed page needs, for a video or a live stream (`live: true`). Signed videos and streams need `?token=`; every URL in the response carries it. A live stream's `playbackUrl` is set while it is `active` or reconnecting (`disconnected`); poll this to follow its status.",
+          "What a watch or embed page needs, for a video or a live stream (`live: true`), with the video's calls to action. Signed videos and streams need `?token=`; every URL in the response carries it. A live stream's `playbackUrl` is set while it is `active` or reconnecting (`disconnected`); poll this to follow its status.",
       }),
       response: { 200: PlaybackMetadataResponse, 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse },
+    },
+  )
+  .get(
+    "/:playbackId/page",
+    async function getPlaybackPage({ params, set, status }) {
+      const [playable, settings] = await Promise.all([
+        PlaybackService.lookup(params.playbackId),
+        viewerSettings(params.playbackId),
+      ]);
+      if (!playable || !settings) return status(404, { error: "Playback not found" });
+      set.headers["cache-control"] = "public, max-age=30";
+      return {
+        access: playable.policy === "public" ? ("public" as const) : settings.access,
+        watchPage: settings.watchPage,
+        embed: settings.embed,
+        embedDomains: [...settings.embedDomains],
+        branding: settings.branding,
+      };
+    },
+    {
+      params: PlaybackParams,
+      detail: operation("Playback", "Get the watch page settings", {
+        auth: "public",
+        description:
+          "How the watch page and embed of a video or live stream behave, without a token: who may watch (`access`), whether each page exists, the sites that may frame the embed, and the organization's branding. Holds no title or media.",
+      }),
+      response: { 200: PlaybackPageResponse, 404: ErrorResponse },
+    },
+  )
+  .post(
+    "/:playbackId/unlock",
+    async function unlockPlayback({ params, body, request, server, status }) {
+      const ip = requestClientIp({ request, server });
+      if (!(await unlockRateLimiter.isAllowed(ip))) return status(429, { error: "Too many tries. Try again later." });
+      const result = await ViewerAccessService.unlockWithPassword(params.playbackId, body.password);
+      if (!result.ok) return status(result.code, { error: result.error });
+      return result.value;
+    },
+    {
+      params: PlaybackParams,
+      body: UnlockPlaybackBody,
+      detail: operation("Playback", "Unlock a video with its password", {
+        auth: "public",
+        description:
+          "For a private video whose viewer access is `password`: a playback token, for the organization's default lifetime, when the password is right. At most 10 tries a minute from one address.",
+      }),
+      response: {
+        200: ViewerTokenResponse,
+        403: ErrorResponse,
+        404: ErrorResponse,
+        429: ErrorResponse,
+      },
     },
   )
   .post(
@@ -447,7 +541,7 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
       if (!(await viewRateLimiter.isAllowed(client.ip)))
         return status(429, { error: "Too many requests. Try again later." });
 
-      const access = await PlaybackService.authorize(params.playbackId, query.token);
+      const access = await authorizeViewer(params.playbackId, query.token, { request, server });
       if (!access.ok) return status(access.code, { error: access.error });
 
       return { counted: await PlaybackService.recordView(access.playable, body.viewerId, client) };
@@ -479,7 +573,7 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
           "retry-after": "60",
         });
       }
-      const access = await PlaybackService.authorize(params.playbackId, query.token);
+      const access = await authorizeViewer(params.playbackId, query.token, { request, server });
       if (!access.ok) return errorResponse(access.code, access.error);
       if (access.playable.kind !== "live") return errorResponse(404, "WebRTC playback is only for live streams");
 
@@ -540,7 +634,7 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
   .get(
     "/:playbackId/master.m3u8",
     async function getMasterPlaylist({ params, query, request, server, set, status }) {
-      const access = await PlaybackService.authorize(params.playbackId, query.token);
+      const access = await authorizeViewer(params.playbackId, query.token, { request, server });
       if (!access.ok) return status(access.code, { error: access.error });
       await PlaybackService.noteWatched(access.playable, playbackClient({ request, server }));
 
@@ -575,8 +669,8 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
   )
   .get(
     "/:playbackId/thumbnail.jpg",
-    async function getThumbnail({ params, query, set, status, redirect }) {
-      const access = await PlaybackService.authorize(params.playbackId, query.token);
+    async function getThumbnail({ params, query, request, server, set, status, redirect }) {
+      const access = await authorizeViewer(params.playbackId, query.token, { request, server });
       if (!access.ok) return status(access.code, { error: access.error });
 
       const url = await PlaybackService.assetUrl(access.playable, "thumbnail");
@@ -601,8 +695,8 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
   )
   .get(
     "/:playbackId/preview.webm",
-    async function getPreview({ params, query, set, status, redirect }) {
-      const access = await PlaybackService.authorize(params.playbackId, query.token);
+    async function getPreview({ params, query, request, server, set, status, redirect }) {
+      const access = await authorizeViewer(params.playbackId, query.token, { request, server });
       if (!access.ok) return status(access.code, { error: access.error });
 
       const url = await PlaybackService.assetUrl(access.playable, "preview_gif");
@@ -627,8 +721,8 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
   )
   .get(
     "/:playbackId/storyboard.vtt",
-    async function getStoryboard({ params, query, set, status }) {
-      const access = await PlaybackService.authorize(params.playbackId, query.token);
+    async function getStoryboard({ params, query, request, server, set, status }) {
+      const access = await authorizeViewer(params.playbackId, query.token, { request, server });
       if (!access.ok) return status(access.code, { error: access.error });
 
       const body = await PlaybackService.storyboard(access.playable, access.grant);
@@ -651,8 +745,8 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
   )
   .get(
     "/:playbackId/transcript",
-    async function getPlaybackTranscript({ params, query, set, status }) {
-      const access = await PlaybackService.authorize(params.playbackId, query.token);
+    async function getPlaybackTranscript({ params, query, request, server, set, status }) {
+      const access = await authorizeViewer(params.playbackId, query.token, { request, server });
       if (!access.ok) return status(access.code, { error: access.error });
 
       const transcript = await PlaybackService.transcript(access.playable);
@@ -673,8 +767,8 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
   )
   .get(
     "/:playbackId/subtitles/:file",
-    async function getSubtitlePlaylist({ params, query, set, status }) {
-      const access = await PlaybackService.authorize(params.playbackId, query.token);
+    async function getSubtitlePlaylist({ params, query, request, server, set, status }) {
+      const access = await authorizeViewer(params.playbackId, query.token, { request, server });
       if (!access.ok) return status(access.code, { error: access.error });
 
       if (access.playable.kind === "live") {
@@ -708,8 +802,8 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
   )
   .get(
     "/:playbackId/captions/:file",
-    async function getCaptions({ params, query, set, status, redirect }) {
-      const access = await PlaybackService.authorize(params.playbackId, query.token);
+    async function getCaptions({ params, query, request, server, set, status, redirect }) {
+      const access = await authorizeViewer(params.playbackId, query.token, { request, server });
       if (!access.ok) return status(access.code, { error: access.error });
 
       const url = await PlaybackService.captionsFileUrl(access.playable, params.file, "vtt", access.grant);
@@ -755,8 +849,8 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
   )
   .get(
     "/:playbackId/ll/:rendition/:file",
-    async function getLowLatencyPlaylist({ params, query, set, status }) {
-      const access = await PlaybackService.authorize(params.playbackId, query.token);
+    async function getLowLatencyPlaylist({ params, query, request, server, set, status }) {
+      const access = await authorizeViewer(params.playbackId, query.token, { request, server });
       if (!access.ok) return status(access.code, { error: access.error });
       if (access.playable.kind !== "live") return status(404, { error: "Rendition not found" });
 
@@ -799,8 +893,8 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
   )
   .get(
     "/:playbackId/:rendition",
-    async function getRenditionPlaylist({ params, query, set, status }) {
-      const access = await PlaybackService.authorize(params.playbackId, query.token);
+    async function getRenditionPlaylist({ params, query, request, server, set, status }) {
+      const access = await authorizeViewer(params.playbackId, query.token, { request, server });
       if (!access.ok) return status(access.code, { error: access.error });
 
       if (access.playable.kind === "live") {

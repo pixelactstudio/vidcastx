@@ -12099,7 +12099,7 @@
           "Playback"
         ],
         "summary": "Get playback metadata",
-        "description": "What a watch or embed page needs, for a video or a live stream (`live: true`). Signed videos and streams need `?token=`; every URL in the response carries it. A live stream's `playbackUrl` is set while it is `active` or reconnecting (`disconnected`); poll this to follow its status.",
+        "description": "What a watch or embed page needs, for a video or a live stream (`live: true`), with the video's calls to action. Signed videos and streams need `?token=`; every URL in the response carries it. A live stream's `playbackUrl` is set while it is `active` or reconnecting (`disconnected`); poll this to follow its status.",
         "security": [],
         "parameters": [
           {
@@ -12379,6 +12379,68 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "callsToAction": {
+                      "description": "The video's calls to action, for the player to show: `overlay` ones over the video between `startSeconds` and `endSeconds`, the `end` one on the end screen. Absent for a live stream.",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "placement",
+                          "text",
+                          "buttonLabel",
+                          "url",
+                          "startSeconds",
+                          "endSeconds"
+                        ],
+                        "properties": {
+                          "id": {
+                            "description": "Set by the API; send it back to keep the same call to action.",
+                            "type": "string"
+                          },
+                          "placement": {
+                            "type": "string",
+                            "enum": [
+                              "overlay",
+                              "end"
+                            ]
+                          },
+                          "text": {
+                            "maxLength": 140,
+                            "description": "The message, such as `Get the full course`.",
+                            "type": "string"
+                          },
+                          "buttonLabel": {
+                            "minLength": 1,
+                            "maxLength": 40,
+                            "description": "The button's label, such as `Enroll`.",
+                            "type": "string"
+                          },
+                          "url": {
+                            "description": "The http(s) link the button opens in a new tab.",
+                            "type": "string"
+                          },
+                          "startSeconds": {
+                            "nullable": true,
+                            "minimum": 0,
+                            "description": "Overlay: when it appears. Null for `end`.",
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "endSeconds": {
+                            "nullable": true,
+                            "minimum": 0,
+                            "description": "Overlay: when it goes away; null: until the video ends.",
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
                     }
                   }
                 }
@@ -12459,6 +12521,319 @@
           }
         },
         "operationId": "getApiV1PlaybackByPlaybackId"
+      }
+    },
+    "/api/v1/playback/{playbackId}/page": {
+      "get": {
+        "tags": [
+          "Playback"
+        ],
+        "summary": "Get the watch page settings",
+        "description": "How the watch page and embed of a video or live stream behave, without a token: who may watch (`access`), whether each page exists, the sites that may frame the embed, and the organization's branding. Holds no title or media.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "playbackId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^pb_[A-Za-z0-9]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "access",
+                    "watchPage",
+                    "embed",
+                    "embedDomains",
+                    "branding"
+                  ],
+                  "properties": {
+                    "access": {
+                      "type": "string",
+                      "enum": [
+                        "public",
+                        "token",
+                        "password",
+                        "members"
+                      ]
+                    },
+                    "watchPage": {
+                      "description": "Whether the watch page and oEmbed answer for it.",
+                      "type": "boolean"
+                    },
+                    "embed": {
+                      "description": "Whether the embed answers for it.",
+                      "type": "boolean"
+                    },
+                    "embedDomains": {
+                      "description": "Host names that may frame the embed and play it. Empty: any site.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "branding": {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "logoUrl",
+                        "accentColor",
+                        "playerColor"
+                      ],
+                      "properties": {
+                        "name": {
+                          "nullable": true,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "logoUrl": {
+                          "nullable": true,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "accentColor": {
+                          "nullable": true,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "playerColor": {
+                          "nullable": true,
+                          "description": "The player's colour: its own setting, else the accent.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1PlaybackByPlaybackIdPage"
+      }
+    },
+    "/api/v1/playback/{playbackId}/unlock": {
+      "post": {
+        "tags": [
+          "Playback"
+        ],
+        "summary": "Unlock a video with its password",
+        "description": "For a private video whose viewer access is `password`: a playback token, for the organization's default lifetime, when the password is right. At most 10 tries a minute from one address.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "playbackId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^pb_[A-Za-z0-9]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "password"
+                ],
+                "properties": {
+                  "password": {
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "password"
+                ],
+                "properties": {
+                  "password": {
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "password"
+                ],
+                "properties": {
+                  "password": {
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "token",
+                    "expiresAt"
+                  ],
+                  "properties": {
+                    "token": {
+                      "description": "Pass it as `?token=` on every playback URL.",
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Response for status 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1PlaybackByPlaybackIdUnlock"
       }
     },
     "/api/v1/playback/{playbackId}/views": {
@@ -13966,6 +14341,1267 @@
           }
         },
         "operationId": "getApiV1PlaybackByPlaybackIdByRendition"
+      }
+    },
+    "/api/v1/playback/{playbackId}/member-token": {
+      "post": {
+        "tags": [
+          "Playback"
+        ],
+        "summary": "Get a playback token as a member",
+        "description": "For a private video whose viewer access is `members`: a playback token, for the organization's default lifetime, when the signed-in user is a member of the video's organization. The watch page asks for it on the viewer's behalf.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "playbackId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^pb_[A-Za-z0-9]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "token",
+                    "expiresAt"
+                  ],
+                  "properties": {
+                    "token": {
+                      "description": "Pass it as `?token=` on every playback URL.",
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A signed-in session with no active organization, or a request that fails validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1PlaybackByPlaybackIdMember-token"
+      }
+    },
+    "/api/v1/videos/{id}/viewer-settings": {
+      "get": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "Get a video's viewer settings",
+        "description": "Who may watch the video (`access`), its watch page and embed switches, the sites that may embed it, the addresses that may play it, and its calls to action. A `null` setting follows the organization's; `effective` shows what applies now.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "access",
+                    "hasPassword",
+                    "watchPageEnabled",
+                    "embedEnabled",
+                    "embedDomains",
+                    "ipAllowList",
+                    "ipDenyList",
+                    "callsToAction",
+                    "effective"
+                  ],
+                  "properties": {
+                    "access": {
+                      "type": "string",
+                      "enum": [
+                        "token",
+                        "password",
+                        "members"
+                      ]
+                    },
+                    "hasPassword": {
+                      "description": "Whether a viewing password is set.",
+                      "type": "boolean"
+                    },
+                    "watchPageEnabled": {
+                      "nullable": true,
+                      "description": "The watch page and oEmbed. `null`: the organization's setting.",
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "embedEnabled": {
+                      "nullable": true,
+                      "description": "The embed. `null`: the organization's setting.",
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "embedDomains": {
+                      "nullable": true,
+                      "maxItems": 50,
+                      "description": "Host names that may embed and play it (`example.com`, or `*.example.com` for its subdomains). Empty: any site.",
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "pattern": "^(\\*\\.)?[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\\.?$",
+                        "maxLength": 253,
+                        "type": "string"
+                      }
+                    },
+                    "ipAllowList": {
+                      "nullable": true,
+                      "maxItems": 100,
+                      "description": "Addresses and CIDR ranges that may play it. `null`: the organization's.",
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "minLength": 2,
+                        "maxLength": 64,
+                        "type": "string"
+                      }
+                    },
+                    "ipDenyList": {
+                      "nullable": true,
+                      "maxItems": 100,
+                      "description": "Addresses and CIDR ranges that may not play it. `null`: the organization's.",
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "minLength": 2,
+                        "maxLength": 64,
+                        "type": "string"
+                      }
+                    },
+                    "callsToAction": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "placement",
+                          "text",
+                          "buttonLabel",
+                          "url",
+                          "startSeconds",
+                          "endSeconds"
+                        ],
+                        "properties": {
+                          "id": {
+                            "description": "Set by the API; send it back to keep the same call to action.",
+                            "type": "string"
+                          },
+                          "placement": {
+                            "type": "string",
+                            "enum": [
+                              "overlay",
+                              "end"
+                            ]
+                          },
+                          "text": {
+                            "maxLength": 140,
+                            "description": "The message, such as `Get the full course`.",
+                            "type": "string"
+                          },
+                          "buttonLabel": {
+                            "minLength": 1,
+                            "maxLength": 40,
+                            "description": "The button's label, such as `Enroll`.",
+                            "type": "string"
+                          },
+                          "url": {
+                            "description": "The http(s) link the button opens in a new tab.",
+                            "type": "string"
+                          },
+                          "startSeconds": {
+                            "nullable": true,
+                            "minimum": 0,
+                            "description": "Overlay: when it appears. Null for `end`.",
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "endSeconds": {
+                            "nullable": true,
+                            "minimum": 0,
+                            "description": "Overlay: when it goes away; null: until the video ends.",
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "effective": {
+                      "description": "What applies now, with the organization's settings filled in.",
+                      "type": "object",
+                      "required": [
+                        "watchPage",
+                        "embed",
+                        "embedDomains",
+                        "ipAllowList",
+                        "ipDenyList"
+                      ],
+                      "properties": {
+                        "watchPage": {
+                          "type": "boolean"
+                        },
+                        "embed": {
+                          "type": "boolean"
+                        },
+                        "embedDomains": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "ipAllowList": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "ipDenyList": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A signed-in session with no active organization, or a request that fails validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API key or session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: the caller's role is too low, the credential is the wrong kind for this operation, or the organization was deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1VideosByIdViewer-settings"
+      },
+      "patch": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "Update a video's viewer settings",
+        "description": "Send only what changes; `null` returns a setting to the organization's. `password` is stored hashed and never returned. `callsToAction` replaces the whole list. Changes reach viewers within a minute. Owners, admins and API keys can change any video; a member only the videos they uploaded.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "access": {
+                    "type": "string",
+                    "enum": [
+                      "token",
+                      "password",
+                      "members"
+                    ]
+                  },
+                  "password": {
+                    "nullable": true,
+                    "minLength": 4,
+                    "maxLength": 128,
+                    "description": "Sets the viewing password (stored hashed); `null` removes it. `password` access needs one.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "watchPageEnabled": {
+                    "nullable": true,
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "embedEnabled": {
+                    "nullable": true,
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "embedDomains": {
+                    "nullable": true,
+                    "maxItems": 50,
+                    "description": "Host names that may embed and play it (`example.com`, or `*.example.com` for its subdomains). Empty: any site.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "pattern": "^(\\*\\.)?[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\\.?$",
+                      "maxLength": 253,
+                      "type": "string"
+                    }
+                  },
+                  "ipAllowList": {
+                    "nullable": true,
+                    "maxItems": 100,
+                    "description": "Addresses and CIDR ranges that may play it. `null`: the organization's.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "minLength": 2,
+                      "maxLength": 64,
+                      "type": "string"
+                    }
+                  },
+                  "ipDenyList": {
+                    "nullable": true,
+                    "maxItems": 100,
+                    "description": "Addresses and CIDR ranges that may not play it. `null`: the organization's.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "minLength": 2,
+                      "maxLength": 64,
+                      "type": "string"
+                    }
+                  },
+                  "callsToAction": {
+                    "maxItems": 10,
+                    "description": "Replaces the whole list. At most one `end` call to action.",
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "placement",
+                        "text",
+                        "buttonLabel",
+                        "startSeconds",
+                        "endSeconds",
+                        "url"
+                      ],
+                      "properties": {
+                        "placement": {
+                          "type": "string",
+                          "enum": [
+                            "overlay",
+                            "end"
+                          ]
+                        },
+                        "text": {
+                          "maxLength": 140,
+                          "description": "The message, such as `Get the full course`.",
+                          "type": "string"
+                        },
+                        "buttonLabel": {
+                          "minLength": 1,
+                          "maxLength": 40,
+                          "description": "The button's label, such as `Enroll`.",
+                          "type": "string"
+                        },
+                        "startSeconds": {
+                          "nullable": true,
+                          "minimum": 0,
+                          "description": "Overlay: when it appears. Null for `end`.",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "endSeconds": {
+                          "nullable": true,
+                          "minimum": 0,
+                          "description": "Overlay: when it goes away; null: until the video ends.",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "id": {
+                          "pattern": "^cta_[A-Za-z0-9_-]{1,40}$",
+                          "description": "Keep an existing one's ID.",
+                          "type": "string"
+                        },
+                        "url": {
+                          "pattern": "^https?://\\S+$",
+                          "maxLength": 2048,
+                          "description": "An http(s) URL.",
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "access": {
+                    "type": "string",
+                    "enum": [
+                      "token",
+                      "password",
+                      "members"
+                    ]
+                  },
+                  "password": {
+                    "nullable": true,
+                    "minLength": 4,
+                    "maxLength": 128,
+                    "description": "Sets the viewing password (stored hashed); `null` removes it. `password` access needs one.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "watchPageEnabled": {
+                    "nullable": true,
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "embedEnabled": {
+                    "nullable": true,
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "embedDomains": {
+                    "nullable": true,
+                    "maxItems": 50,
+                    "description": "Host names that may embed and play it (`example.com`, or `*.example.com` for its subdomains). Empty: any site.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "pattern": "^(\\*\\.)?[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\\.?$",
+                      "maxLength": 253,
+                      "type": "string"
+                    }
+                  },
+                  "ipAllowList": {
+                    "nullable": true,
+                    "maxItems": 100,
+                    "description": "Addresses and CIDR ranges that may play it. `null`: the organization's.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "minLength": 2,
+                      "maxLength": 64,
+                      "type": "string"
+                    }
+                  },
+                  "ipDenyList": {
+                    "nullable": true,
+                    "maxItems": 100,
+                    "description": "Addresses and CIDR ranges that may not play it. `null`: the organization's.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "minLength": 2,
+                      "maxLength": 64,
+                      "type": "string"
+                    }
+                  },
+                  "callsToAction": {
+                    "maxItems": 10,
+                    "description": "Replaces the whole list. At most one `end` call to action.",
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "placement",
+                        "text",
+                        "buttonLabel",
+                        "startSeconds",
+                        "endSeconds",
+                        "url"
+                      ],
+                      "properties": {
+                        "placement": {
+                          "type": "string",
+                          "enum": [
+                            "overlay",
+                            "end"
+                          ]
+                        },
+                        "text": {
+                          "maxLength": 140,
+                          "description": "The message, such as `Get the full course`.",
+                          "type": "string"
+                        },
+                        "buttonLabel": {
+                          "minLength": 1,
+                          "maxLength": 40,
+                          "description": "The button's label, such as `Enroll`.",
+                          "type": "string"
+                        },
+                        "startSeconds": {
+                          "nullable": true,
+                          "minimum": 0,
+                          "description": "Overlay: when it appears. Null for `end`.",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "endSeconds": {
+                          "nullable": true,
+                          "minimum": 0,
+                          "description": "Overlay: when it goes away; null: until the video ends.",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "id": {
+                          "pattern": "^cta_[A-Za-z0-9_-]{1,40}$",
+                          "description": "Keep an existing one's ID.",
+                          "type": "string"
+                        },
+                        "url": {
+                          "pattern": "^https?://\\S+$",
+                          "maxLength": 2048,
+                          "description": "An http(s) URL.",
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "access": {
+                    "type": "string",
+                    "enum": [
+                      "token",
+                      "password",
+                      "members"
+                    ]
+                  },
+                  "password": {
+                    "nullable": true,
+                    "minLength": 4,
+                    "maxLength": 128,
+                    "description": "Sets the viewing password (stored hashed); `null` removes it. `password` access needs one.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "watchPageEnabled": {
+                    "nullable": true,
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "embedEnabled": {
+                    "nullable": true,
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "embedDomains": {
+                    "nullable": true,
+                    "maxItems": 50,
+                    "description": "Host names that may embed and play it (`example.com`, or `*.example.com` for its subdomains). Empty: any site.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "pattern": "^(\\*\\.)?[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\\.?$",
+                      "maxLength": 253,
+                      "type": "string"
+                    }
+                  },
+                  "ipAllowList": {
+                    "nullable": true,
+                    "maxItems": 100,
+                    "description": "Addresses and CIDR ranges that may play it. `null`: the organization's.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "minLength": 2,
+                      "maxLength": 64,
+                      "type": "string"
+                    }
+                  },
+                  "ipDenyList": {
+                    "nullable": true,
+                    "maxItems": 100,
+                    "description": "Addresses and CIDR ranges that may not play it. `null`: the organization's.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "minLength": 2,
+                      "maxLength": 64,
+                      "type": "string"
+                    }
+                  },
+                  "callsToAction": {
+                    "maxItems": 10,
+                    "description": "Replaces the whole list. At most one `end` call to action.",
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "placement",
+                        "text",
+                        "buttonLabel",
+                        "startSeconds",
+                        "endSeconds",
+                        "url"
+                      ],
+                      "properties": {
+                        "placement": {
+                          "type": "string",
+                          "enum": [
+                            "overlay",
+                            "end"
+                          ]
+                        },
+                        "text": {
+                          "maxLength": 140,
+                          "description": "The message, such as `Get the full course`.",
+                          "type": "string"
+                        },
+                        "buttonLabel": {
+                          "minLength": 1,
+                          "maxLength": 40,
+                          "description": "The button's label, such as `Enroll`.",
+                          "type": "string"
+                        },
+                        "startSeconds": {
+                          "nullable": true,
+                          "minimum": 0,
+                          "description": "Overlay: when it appears. Null for `end`.",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "endSeconds": {
+                          "nullable": true,
+                          "minimum": 0,
+                          "description": "Overlay: when it goes away; null: until the video ends.",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "id": {
+                          "pattern": "^cta_[A-Za-z0-9_-]{1,40}$",
+                          "description": "Keep an existing one's ID.",
+                          "type": "string"
+                        },
+                        "url": {
+                          "pattern": "^https?://\\S+$",
+                          "maxLength": 2048,
+                          "description": "An http(s) URL.",
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "access",
+                    "hasPassword",
+                    "watchPageEnabled",
+                    "embedEnabled",
+                    "embedDomains",
+                    "ipAllowList",
+                    "ipDenyList",
+                    "callsToAction",
+                    "effective"
+                  ],
+                  "properties": {
+                    "access": {
+                      "type": "string",
+                      "enum": [
+                        "token",
+                        "password",
+                        "members"
+                      ]
+                    },
+                    "hasPassword": {
+                      "description": "Whether a viewing password is set.",
+                      "type": "boolean"
+                    },
+                    "watchPageEnabled": {
+                      "nullable": true,
+                      "description": "The watch page and oEmbed. `null`: the organization's setting.",
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "embedEnabled": {
+                      "nullable": true,
+                      "description": "The embed. `null`: the organization's setting.",
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "embedDomains": {
+                      "nullable": true,
+                      "maxItems": 50,
+                      "description": "Host names that may embed and play it (`example.com`, or `*.example.com` for its subdomains). Empty: any site.",
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "pattern": "^(\\*\\.)?[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\\.?$",
+                        "maxLength": 253,
+                        "type": "string"
+                      }
+                    },
+                    "ipAllowList": {
+                      "nullable": true,
+                      "maxItems": 100,
+                      "description": "Addresses and CIDR ranges that may play it. `null`: the organization's.",
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "minLength": 2,
+                        "maxLength": 64,
+                        "type": "string"
+                      }
+                    },
+                    "ipDenyList": {
+                      "nullable": true,
+                      "maxItems": 100,
+                      "description": "Addresses and CIDR ranges that may not play it. `null`: the organization's.",
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "minLength": 2,
+                        "maxLength": 64,
+                        "type": "string"
+                      }
+                    },
+                    "callsToAction": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "placement",
+                          "text",
+                          "buttonLabel",
+                          "url",
+                          "startSeconds",
+                          "endSeconds"
+                        ],
+                        "properties": {
+                          "id": {
+                            "description": "Set by the API; send it back to keep the same call to action.",
+                            "type": "string"
+                          },
+                          "placement": {
+                            "type": "string",
+                            "enum": [
+                              "overlay",
+                              "end"
+                            ]
+                          },
+                          "text": {
+                            "maxLength": 140,
+                            "description": "The message, such as `Get the full course`.",
+                            "type": "string"
+                          },
+                          "buttonLabel": {
+                            "minLength": 1,
+                            "maxLength": 40,
+                            "description": "The button's label, such as `Enroll`.",
+                            "type": "string"
+                          },
+                          "url": {
+                            "description": "The http(s) link the button opens in a new tab.",
+                            "type": "string"
+                          },
+                          "startSeconds": {
+                            "nullable": true,
+                            "minimum": 0,
+                            "description": "Overlay: when it appears. Null for `end`.",
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "endSeconds": {
+                            "nullable": true,
+                            "minimum": 0,
+                            "description": "Overlay: when it goes away; null: until the video ends.",
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "effective": {
+                      "description": "What applies now, with the organization's settings filled in.",
+                      "type": "object",
+                      "required": [
+                        "watchPage",
+                        "embed",
+                        "embedDomains",
+                        "ipAllowList",
+                        "ipDenyList"
+                      ],
+                      "properties": {
+                        "watchPage": {
+                          "type": "boolean"
+                        },
+                        "embed": {
+                          "type": "boolean"
+                        },
+                        "embedDomains": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "ipAllowList": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "ipDenyList": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API key or session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "patchApiV1VideosByIdViewer-settings"
       }
     },
     "/api/v1/search": {
@@ -25308,7 +26944,7 @@
           "Organization"
         ],
         "summary": "Get the organization's settings",
-        "description": "Defaults for new videos and live streams, AI, trash retention, playback tokens and branding. A `null` setting uses the server's default, listed in `instanceDefaults`. Any member can read them.",
+        "description": "Defaults for new videos and live streams, AI, trash retention, playback tokens, the watch page and embed, playback restrictions and branding. A `null` setting uses the server's default, listed in `instanceDefaults`. Any member can read them.",
         "security": [
           {
             "apiKey": []
@@ -25339,11 +26975,17 @@
                     "liveRecordingEnabled",
                     "liveReconnectWindowSeconds",
                     "liveRecordingVisibility",
+                    "watchPageEnabled",
+                    "embedEnabled",
                     "brandName",
                     "brandAccentColor",
                     "brandLogoUrl",
+                    "brandPlayerColor",
                     "updatedAt",
                     "captionLanguages",
+                    "embedDomains",
+                    "ipAllowList",
+                    "ipDenyList",
                     "instanceDefaults"
                   ],
                   "properties": {
@@ -25413,6 +27055,12 @@
                         "private"
                       ]
                     },
+                    "watchPageEnabled": {
+                      "type": "boolean"
+                    },
+                    "embedEnabled": {
+                      "type": "boolean"
+                    },
                     "brandName": {
                       "type": [
                         "string",
@@ -25431,10 +27079,46 @@
                         "null"
                       ]
                     },
+                    "brandPlayerColor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "updatedAt": {
                       "type": "Date"
                     },
                     "captionLanguages": {
+                      "nullable": true,
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "embedDomains": {
+                      "nullable": true,
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "ipAllowList": {
+                      "nullable": true,
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "ipDenyList": {
                       "nullable": true,
                       "type": [
                         "array",
@@ -25601,7 +27285,7 @@
           "Organization"
         ],
         "summary": "Update the organization's settings",
-        "description": "Send only what changes; `null` returns a setting to the server's default. Applies to videos and live streams created from now on, and to the next trash purge. Needs an owner or admin role (API keys qualify).",
+        "description": "Send only what changes; `null` returns a setting to the server's default. Defaults apply to videos and live streams created from now on, retention to the next trash purge; pages, playback restrictions and branding reach viewers within a minute. Needs an owner or admin role (API keys qualify).",
         "security": [
           {
             "apiKey": []
@@ -25779,11 +27463,61 @@
                       }
                     ]
                   },
+                  "watchPageEnabled": {
+                    "description": "Whether videos get a public watch page (`/v/:playbackId`) and an oEmbed answer. Off: both answer 404 unless a video turns them on.",
+                    "type": "boolean"
+                  },
+                  "embedEnabled": {
+                    "description": "Whether videos get an embed (`/embed/:playbackId`). Off: it answers 404 unless a video turns it on.",
+                    "type": "boolean"
+                  },
+                  "embedDomains": {
+                    "nullable": true,
+                    "maxItems": 50,
+                    "description": "Host names that may embed and play the organization's videos and live streams (`example.com`, or `*.example.com` for its subdomains). `null` or empty: any site. A video can set its own list.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "pattern": "^(\\*\\.)?[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\\.?$",
+                      "maxLength": 253,
+                      "type": "string"
+                    }
+                  },
+                  "ipAllowList": {
+                    "nullable": true,
+                    "maxItems": 100,
+                    "description": "Addresses and CIDR ranges that may play. `null` or empty: any address. A video can set its own.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "minLength": 2,
+                      "maxLength": 64,
+                      "type": "string"
+                    }
+                  },
+                  "ipDenyList": {
+                    "nullable": true,
+                    "maxItems": 100,
+                    "description": "Addresses and CIDR ranges that may not play. Wins over the allow list.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "minLength": 2,
+                      "maxLength": 64,
+                      "type": "string"
+                    }
+                  },
                   "brandName": {
                     "nullable": true,
                     "minLength": 1,
                     "maxLength": 100,
-                    "description": "Display name for branded pages. Stored for later use.",
+                    "description": "Name shown on the watch page, in page titles and as the oEmbed provider instead of the product's.",
                     "type": [
                       "string",
                       "null"
@@ -25792,7 +27526,7 @@
                   "brandAccentColor": {
                     "nullable": true,
                     "pattern": "^#[0-9A-Fa-f]{6}$",
-                    "description": "Accent colour as `#rrggbb`. Stored for later use.",
+                    "description": "Accent colour of the watch page, as `#rrggbb`.",
                     "type": [
                       "string",
                       "null"
@@ -25802,7 +27536,16 @@
                     "nullable": true,
                     "pattern": "^https://[^\\s]+$",
                     "maxLength": 2048,
-                    "description": "HTTPS URL of a logo. Stored for later use.",
+                    "description": "HTTPS URL of a logo for the watch page.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "brandPlayerColor": {
+                    "nullable": true,
+                    "pattern": "^#[0-9A-Fa-f]{6}$",
+                    "description": "Colour of the player's controls on the watch page and embed. `null`: the accent colour.",
                     "type": [
                       "string",
                       "null"
@@ -25977,11 +27720,61 @@
                       }
                     ]
                   },
+                  "watchPageEnabled": {
+                    "description": "Whether videos get a public watch page (`/v/:playbackId`) and an oEmbed answer. Off: both answer 404 unless a video turns them on.",
+                    "type": "boolean"
+                  },
+                  "embedEnabled": {
+                    "description": "Whether videos get an embed (`/embed/:playbackId`). Off: it answers 404 unless a video turns it on.",
+                    "type": "boolean"
+                  },
+                  "embedDomains": {
+                    "nullable": true,
+                    "maxItems": 50,
+                    "description": "Host names that may embed and play the organization's videos and live streams (`example.com`, or `*.example.com` for its subdomains). `null` or empty: any site. A video can set its own list.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "pattern": "^(\\*\\.)?[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\\.?$",
+                      "maxLength": 253,
+                      "type": "string"
+                    }
+                  },
+                  "ipAllowList": {
+                    "nullable": true,
+                    "maxItems": 100,
+                    "description": "Addresses and CIDR ranges that may play. `null` or empty: any address. A video can set its own.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "minLength": 2,
+                      "maxLength": 64,
+                      "type": "string"
+                    }
+                  },
+                  "ipDenyList": {
+                    "nullable": true,
+                    "maxItems": 100,
+                    "description": "Addresses and CIDR ranges that may not play. Wins over the allow list.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "minLength": 2,
+                      "maxLength": 64,
+                      "type": "string"
+                    }
+                  },
                   "brandName": {
                     "nullable": true,
                     "minLength": 1,
                     "maxLength": 100,
-                    "description": "Display name for branded pages. Stored for later use.",
+                    "description": "Name shown on the watch page, in page titles and as the oEmbed provider instead of the product's.",
                     "type": [
                       "string",
                       "null"
@@ -25990,7 +27783,7 @@
                   "brandAccentColor": {
                     "nullable": true,
                     "pattern": "^#[0-9A-Fa-f]{6}$",
-                    "description": "Accent colour as `#rrggbb`. Stored for later use.",
+                    "description": "Accent colour of the watch page, as `#rrggbb`.",
                     "type": [
                       "string",
                       "null"
@@ -26000,7 +27793,16 @@
                     "nullable": true,
                     "pattern": "^https://[^\\s]+$",
                     "maxLength": 2048,
-                    "description": "HTTPS URL of a logo. Stored for later use.",
+                    "description": "HTTPS URL of a logo for the watch page.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "brandPlayerColor": {
+                    "nullable": true,
+                    "pattern": "^#[0-9A-Fa-f]{6}$",
+                    "description": "Colour of the player's controls on the watch page and embed. `null`: the accent colour.",
                     "type": [
                       "string",
                       "null"
@@ -26175,11 +27977,61 @@
                       }
                     ]
                   },
+                  "watchPageEnabled": {
+                    "description": "Whether videos get a public watch page (`/v/:playbackId`) and an oEmbed answer. Off: both answer 404 unless a video turns them on.",
+                    "type": "boolean"
+                  },
+                  "embedEnabled": {
+                    "description": "Whether videos get an embed (`/embed/:playbackId`). Off: it answers 404 unless a video turns it on.",
+                    "type": "boolean"
+                  },
+                  "embedDomains": {
+                    "nullable": true,
+                    "maxItems": 50,
+                    "description": "Host names that may embed and play the organization's videos and live streams (`example.com`, or `*.example.com` for its subdomains). `null` or empty: any site. A video can set its own list.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "pattern": "^(\\*\\.)?[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\\.?$",
+                      "maxLength": 253,
+                      "type": "string"
+                    }
+                  },
+                  "ipAllowList": {
+                    "nullable": true,
+                    "maxItems": 100,
+                    "description": "Addresses and CIDR ranges that may play. `null` or empty: any address. A video can set its own.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "minLength": 2,
+                      "maxLength": 64,
+                      "type": "string"
+                    }
+                  },
+                  "ipDenyList": {
+                    "nullable": true,
+                    "maxItems": 100,
+                    "description": "Addresses and CIDR ranges that may not play. Wins over the allow list.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "minLength": 2,
+                      "maxLength": 64,
+                      "type": "string"
+                    }
+                  },
                   "brandName": {
                     "nullable": true,
                     "minLength": 1,
                     "maxLength": 100,
-                    "description": "Display name for branded pages. Stored for later use.",
+                    "description": "Name shown on the watch page, in page titles and as the oEmbed provider instead of the product's.",
                     "type": [
                       "string",
                       "null"
@@ -26188,7 +28040,7 @@
                   "brandAccentColor": {
                     "nullable": true,
                     "pattern": "^#[0-9A-Fa-f]{6}$",
-                    "description": "Accent colour as `#rrggbb`. Stored for later use.",
+                    "description": "Accent colour of the watch page, as `#rrggbb`.",
                     "type": [
                       "string",
                       "null"
@@ -26198,7 +28050,16 @@
                     "nullable": true,
                     "pattern": "^https://[^\\s]+$",
                     "maxLength": 2048,
-                    "description": "HTTPS URL of a logo. Stored for later use.",
+                    "description": "HTTPS URL of a logo for the watch page.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "brandPlayerColor": {
+                    "nullable": true,
+                    "pattern": "^#[0-9A-Fa-f]{6}$",
+                    "description": "Colour of the player's controls on the watch page and embed. `null`: the accent colour.",
                     "type": [
                       "string",
                       "null"
@@ -26231,11 +28092,17 @@
                     "liveRecordingEnabled",
                     "liveReconnectWindowSeconds",
                     "liveRecordingVisibility",
+                    "watchPageEnabled",
+                    "embedEnabled",
                     "brandName",
                     "brandAccentColor",
                     "brandLogoUrl",
+                    "brandPlayerColor",
                     "updatedAt",
                     "captionLanguages",
+                    "embedDomains",
+                    "ipAllowList",
+                    "ipDenyList",
                     "instanceDefaults"
                   ],
                   "properties": {
@@ -26305,6 +28172,12 @@
                         "private"
                       ]
                     },
+                    "watchPageEnabled": {
+                      "type": "boolean"
+                    },
+                    "embedEnabled": {
+                      "type": "boolean"
+                    },
                     "brandName": {
                       "type": [
                         "string",
@@ -26323,10 +28196,46 @@
                         "null"
                       ]
                     },
+                    "brandPlayerColor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "updatedAt": {
                       "type": "Date"
                     },
                     "captionLanguages": {
+                      "nullable": true,
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "embedDomains": {
+                      "nullable": true,
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "ipAllowList": {
+                      "nullable": true,
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "ipDenyList": {
                       "nullable": true,
                       "type": [
                         "array",

@@ -91,26 +91,26 @@ function videoObject(playback: PlaybackInfo, watchUrl: string, embedUrl: string,
  * `source`, a public video also gets link cards: the oEmbed discovery link,
  * Open Graph video tags and a Twitter player card, all pointing at the embed, plus the canonical
  * link, `og:url` and VideoObject JSON-LD for search engines. A link with a token (a private video)
- * is never indexed.
+ * is never indexed. `site` ends every title: the organization's brand name, else the product's.
  */
-export function watchHead(load: PlaybackLoad | undefined, source?: LinkCardSource): WatchHead {
-  if (!load) return { meta: [{ title: "Vidcastx" }], links: [], scripts: [] };
+export function watchHead(load: PlaybackLoad | undefined, source?: LinkCardSource, site = "Vidcastx"): WatchHead {
+  if (!load) return { meta: [{ title: site }], links: [], scripts: [] };
   if (!load.ok) {
     return {
-      meta: [{ title: `${FAILURE_COPY[load.failure].title} · Vidcastx` }, { name: "robots", content: "noindex" }],
+      meta: [{ title: `${FAILURE_COPY[load.failure].title} · ${site}` }, { name: "robots", content: "noindex" }],
       links: [],
       scripts: [],
     };
   }
 
   const { title, description, posterUrl } = load.playback;
-  const summary = shorten(description ?? `Watch ${title} on Vidcastx`);
+  const summary = shorten(description ?? `Watch ${title} on ${site}`);
   // A signed video is only reachable with its token, so a link without one is for a public video.
   const card = source && !source.token ? linkCard(load.playback, source.appUrl) : undefined;
   const urls = source && !source.token ? buildShareLinks(source.appUrl, load.playback.playbackId) : undefined;
   return {
     meta: [
-      { title: `${title} · Vidcastx` },
+      { title: `${title} · ${site}` },
       { name: "description", content: summary },
       { property: "og:type", content: "video.other" },
       { property: "og:title", content: title },

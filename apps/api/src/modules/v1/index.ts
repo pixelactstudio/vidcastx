@@ -11,6 +11,7 @@ import { signingKeyController } from "./signing-keys";
 import { systemController } from "./system";
 import { directUploadController, uploadController } from "./uploads";
 import { videoController } from "./videos";
+import { memberPlaybackController, videoViewerSettingsController } from "./viewer-access";
 import { webhookController } from "./webhooks";
 import { whipController } from "./whip";
 
@@ -28,6 +29,8 @@ const v1Router = new Elysia({
   .use(directUploadController)
   .use(folderController)
   .use(playbackController)
+  .use(memberPlaybackController)
+  .use(videoViewerSettingsController)
   .use(searchController)
   .use(aiController)
   .use(liveStreamController)
