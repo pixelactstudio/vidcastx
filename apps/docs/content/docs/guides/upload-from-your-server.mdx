@@ -1,0 +1,401 @@
+---
+title: Upload from your server
+description: Upload a video file from a Node backend with the S3 multipart flow, sending parts in parallel with retries, progress and resume.
+---
+
+This guide uploads a file that is already on your server (a Node process, a job worker, a script) into VidcastX. The file goes in parts straight from your server to the storage bucket: the API only creates the video and signs each part, so it never handles the bytes. For uploads that start in a user's browser, see [Upload from the browser](/docs/guides/upload-from-the-browser). For a file that already sits at a public URL, [Import from a URL](/docs/guides/import-from-a-url) is shorter.
+
+## Before you start
+
+You need:
+
+- A VidcastX install and an organization API key (`vcx_live_…`). Any API key can do every step here.
+- Node 22 or later. The script uses only Node's built-in modules and `fetch`.
+- Network access from your server to the storage address in the part URLs. That is the install's `S3_PUBLIC_ENDPOINT` when it is set, otherwise `S3_ENDPOINT` (see [S3-compatible storage](/docs/self-hosting/storage)).
+
+Set two environment variables:
+
+```bash
+export VIDCASTX_API_URL="https://videos.example.com"
+export VIDCASTX_API_KEY="vcx_live_..."
+```
+
+## How the upload works
+
+<Mermaid chart={`
+sequenceDiagram
+  participant S as Your server
+  participant A as VidcastX API
+  participant B as Storage bucket
+  S->>A: POST /api/v1/videos (filename)
+  A-->>S: draft video (vid_...)
+  S->>A: POST /videos/{id}/multipart/init
+  A-->>S: uploadId
+  loop every part
+    S->>A: GET /videos/{id}/multipart/sign-part
+    A-->>S: url and headers
+    S->>B: PUT part bytes
+    B-->>S: ETag
+  end
+  S->>A: POST /videos/{id}/multipart/complete
+  A-->>S: queued for transcoding
+`} />
+
+<Steps>
+<Step>
+
+### Create the draft video
+
+`POST /api/v1/videos` with the file's name creates a `draft` video. The extension must be a video container VidcastX accepts: `3gp`, `avi`, `flv`, `m2ts`, `m4v`, `mkv`, `mov`, `mp4`, `mpeg`, `mpg`, `mts`, `ogv`, `webm` or `wmv`.
+
+```bash
+curl -X POST "$VIDCASTX_API_URL/api/v1/videos" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "filename": "keynote.mp4",
+    "contentType": "video/mp4",
+    "title": "Keynote 2026",
+    "visibility": "private",
+    "externalId": "talk_8812"
+  }'
+```
+
+```json
+{
+  "status": "created",
+  "data": {
+    "id": "vid_V1StGXR8Z5jdHi6BmyT2a",
+    "title": "Keynote 2026",
+    "externalId": "talk_8812",
+    "status": "draft",
+    "playbackId": "pb_3kTMd92jFhLq0ZxYw8NcR",
+    "playbackPolicy": "signed",
+    "playbackUrl": null
+  }
+}
+```
+
+The response has more fields; [Create a video](/docs/api-reference/videos/create-a-video) lists them. Keep `data.id`. `externalId` is optional: put your own record ID there to find the video again later. New videos are `private` unless you send `"visibility": "public"`, so they need a [playback token](/docs/guides/protect-videos-with-signed-playback) to play.
+
+</Step>
+<Step>
+
+### Start the multipart upload
+
+```bash
+curl -X POST "$VIDCASTX_API_URL/api/v1/videos/vid_V1StGXR8Z5jdHi6BmyT2a/multipart/init" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "contentType": "video/mp4" }'
+```
+
+```json
+{ "uploadId": "ZTFiNmNmMzMtYjM0Ny00...", "key": "raw/org_8f3KdLq2VnX7pRtY1zWcA/vid_V1StGXR8Z5jdHi6BmyT2a.mp4" }
+```
+
+`contentType` must start with `video/`. Every part is signed for this content type, and storage refuses a part sent with another one. Keep `uploadId`: every later step names it.
+
+</Step>
+<Step>
+
+### Upload the parts
+
+Cut the file into parts of at least 5 MiB (only the last part may be smaller); a multipart upload holds at most 10,000 parts. For each part, ask the API for a signed URL:
+
+```bash
+curl "$VIDCASTX_API_URL/api/v1/videos/vid_V1StGXR8Z5jdHi6BmyT2a/multipart/sign-part?uploadId=ZTFiNmNmMzMtYjM0Ny00...&partNumber=1" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+```json
+{
+  "url": "https://media.example.com/vidcastx/raw/...?partNumber=1&uploadId=...&X-Amz-Signature=...",
+  "headers": { "Content-Type": "video/mp4" }
+}
+```
+
+Then `PUT` the part's bytes to `url` with exactly those `headers`, and keep the `ETag` header of the response. Part numbers start at 1. A signed URL is valid for one hour, so sign each part right before you send it, and sign it again when you retry.
+
+</Step>
+<Step>
+
+### Complete the upload
+
+Send every part's number and ETag, in order:
+
+```bash
+curl -X POST "$VIDCASTX_API_URL/api/v1/videos/vid_V1StGXR8Z5jdHi6BmyT2a/multipart/complete" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "uploadId": "ZTFiNmNmMzMtYjM0Ny00...",
+    "parts": [
+      { "PartNumber": 1, "ETag": "\"5d41402abc4b2a76b9719d911017c592\"" },
+      { "PartNumber": 2, "ETag": "\"7d793037a0760186574b0282f2f435e7\"" }
+    ]
+  }'
+```
+
+```json
+{ "status": "success", "videoId": "vid_V1StGXR8Z5jdHi6BmyT2a" }
+```
+
+Storage joins the parts, the API checks that the file is there, and the video moves from `draft` to `queued`. Pass each ETag exactly as storage returned it, quotes included.
+
+</Step>
+</Steps>
+
+## The complete script
+
+This script runs the four steps with 16 MiB parts, four parts in flight at a time, up to five tries per request with exponential backoff, and a progress line per finished part. If a part still fails after its tries, it aborts the upload so storage discards the parts.
+
+```ts title="upload.ts"
+import { open, stat } from "node:fs/promises";
+import type { FileHandle } from "node:fs/promises";
+import { basename, extname } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+
+const API_URL = process.env.VIDCASTX_API_URL ?? "https://videos.example.com";
+const API_KEY = process.env.VIDCASTX_API_KEY ?? "";
+
+// At least 5 MiB per part (except the last), at most 10,000 parts: 16 MiB parts fit files up to about 160 GB.
+const PART_SIZE = 16 * 1024 * 1024;
+// Parts in flight at once. Memory use is about PART_SIZE times this.
+const CONCURRENCY = 4;
+// Tries per request before the upload gives up.
+const MAX_ATTEMPTS = 5;
+
+const CONTENT_TYPES: Record<string, string> = {
+  ".mp4": "video/mp4",
+  ".m4v": "video/x-m4v",
+  ".mov": "video/quicktime",
+  ".webm": "video/webm",
+  ".mkv": "video/x-matroska",
+  ".avi": "video/x-msvideo",
+};
+
+interface Part {
+  PartNumber: number;
+  ETag: string;
+}
+
+interface Video {
+  id: string;
+  status: string;
+  playbackId: string;
+  failureReason: string | null;
+}
+
+/** A refused request, from the API or from storage. */
+class HttpError extends Error {
+  status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "HttpError";
+    this.status = status;
+  }
+}
+
+async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const response = await fetch(`${API_URL}/api/v1${path}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${API_KEY}`,
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const payload = await response.json();
+  if (!response.ok) throw new HttpError(response.status, `${method} ${path}: ${payload.error}`);
+  return payload as T;
+}
+
+/** Network failures, rate limits and server errors are worth another try. Other 4xx answers are not. */
+function isRetryable(error: unknown): boolean {
+  if (error instanceof HttpError) return error.status === 429 || error.status >= 500;
+  // fetch reports a network failure (reset connection, DNS, timeout) as a TypeError.
+  return error instanceof TypeError;
+}
+
+async function withRetries<T>(label: string, task: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await task();
+    } catch (error) {
+      if (attempt >= MAX_ATTEMPTS || !isRetryable(error)) throw error;
+      const delayMs = 1000 * 2 ** (attempt - 1);
+      console.warn(`${label}: try ${attempt} failed, retrying in ${delayMs} ms`, error);
+      await sleep(delayMs);
+    }
+  }
+}
+
+async function uploadPart(
+  file: FileHandle,
+  videoId: string,
+  uploadId: string,
+  partNumber: number,
+  size: number,
+): Promise<Part> {
+  const start = (partNumber - 1) * PART_SIZE;
+  const bytes = new Uint8Array(Math.min(PART_SIZE, size - start));
+  await file.read(bytes, 0, bytes.length, start);
+
+  return withRetries(`part ${partNumber}`, async () => {
+    // Signed again on every try: a part URL is valid for one hour.
+    const query = new URLSearchParams({ uploadId, partNumber: String(partNumber) });
+    const signed = await api<{ url: string; headers: Record<string, string> }>(
+      "GET",
+      `/videos/${videoId}/multipart/sign-part?${query}`,
+    );
+    const response = await fetch(signed.url, { method: "PUT", headers: signed.headers, body: bytes });
+    if (!response.ok) {
+      throw new HttpError(response.status, `storage refused part ${partNumber}: ${await response.text()}`);
+    }
+    const etag = response.headers.get("etag");
+    if (!etag) throw new Error(`storage returned no ETag for part ${partNumber}`);
+    return { PartNumber: partNumber, ETag: etag };
+  });
+}
+
+async function uploadParts(path: string, size: number, videoId: string, uploadId: string): Promise<Part[]> {
+  const partCount = Math.max(1, Math.ceil(size / PART_SIZE));
+  const parts: Part[] = [];
+  let nextPart = 1;
+  let failed = false;
+
+  const file = await open(path, "r");
+  async function worker(): Promise<void> {
+    while (!failed && nextPart <= partCount) {
+      const partNumber = nextPart++;
+      try {
+        parts.push(await uploadPart(file, videoId, uploadId, partNumber, size));
+      } catch (error) {
+        failed = true;
+        throw error;
+      }
+      console.log(`uploaded ${parts.length}/${partCount} parts (${Math.round((parts.length / partCount) * 100)}%)`);
+    }
+  }
+
+  // Wait for every worker, so no part is still in flight when the caller aborts the upload.
+  const results = await Promise.allSettled(Array.from({ length: Math.min(CONCURRENCY, partCount) }, () => worker()));
+  await file.close();
+  const rejected = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
+  if (rejected) throw rejected.reason;
+  return parts.toSorted((a, b) => a.PartNumber - b.PartNumber);
+}
+
+/** Upload a local file. Returns the video's ID once it is queued for transcoding. */
+export async function uploadVideo(path: string, options: { title?: string; externalId?: string } = {}) {
+  const { size } = await stat(path);
+  const filename = basename(path);
+  const contentType = CONTENT_TYPES[extname(path).toLowerCase()] ?? "video/mp4";
+
+  const created = await api<{ data: Video }>("POST", "/videos", {
+    filename,
+    contentType,
+    title: options.title ?? filename,
+    externalId: options.externalId,
+  });
+  const videoId = created.data.id;
+  const { uploadId } = await api<{ uploadId: string }>("POST", `/videos/${videoId}/multipart/init`, { contentType });
+
+  let parts: Part[];
+  try {
+    parts = await uploadParts(path, size, videoId, uploadId);
+  } catch (error) {
+    // Storage discards the parts already sent, and the video becomes `failed`.
+    await api("DELETE", `/videos/${videoId}/multipart/abort`, { uploadId }).catch((abortError: unknown) => {
+      console.error(`could not abort the upload of ${videoId}`, abortError);
+    });
+    throw error;
+  }
+
+  try {
+    await withRetries("complete", () => api("POST", `/videos/${videoId}/multipart/complete`, { uploadId, parts }));
+  } catch (error) {
+    // A retry after a try that went through answers 409: check whether the video left `draft`.
+    if (!(error instanceof HttpError && error.status === 409)) throw error;
+    const video = await api<Video>("GET", `/videos/${videoId}`);
+    if (video.status === "draft" || video.status === "failed") throw error;
+  }
+  return videoId;
+}
+
+/** Poll until the video is ready to play, or failed. */
+export async function waitUntilReady(videoId: string): Promise<Video> {
+  for (;;) {
+    const video = await api<Video>("GET", `/videos/${videoId}`);
+    if (video.status === "ready") return video;
+    if (video.status === "failed") throw new Error(`video ${videoId} failed: ${video.failureReason}`);
+    await sleep(5000);
+  }
+}
+
+const path = process.argv[2];
+if (!path) {
+  console.error("usage: node upload.ts <video file>");
+  process.exit(1);
+}
+const videoId = await uploadVideo(path);
+console.log(`uploaded ${videoId}, waiting for the transcode`);
+const video = await waitUntilReady(videoId);
+console.log(`ready to play: playback ID ${video.playbackId}`);
+```
+
+Save it in a project whose `package.json` has `"type": "module"`, then run it:
+
+```bash
+node upload.ts ./keynote.mp4
+```
+
+Node 22.18 and later run TypeScript files directly. On Node 22.6 to 22.17, add `--experimental-strip-types`.
+
+## Check that it worked
+
+The script polls `GET /api/v1/videos/{id}` every 5 seconds. After `complete`, the video moves through these statuses:
+
+| Status       | Meaning                                                                            |
+| ------------ | ---------------------------------------------------------------------------------- |
+| `queued`     | The file is in storage and waits for a transcoder.                                 |
+| `dispatched` | A transcoder has the job.                                                          |
+| `processing` | The transcoder is making the HLS renditions, the poster and the preview.           |
+| `ready`      | The video plays. `playbackUrl` is set.                                             |
+| `failed`     | Processing failed. `failureReason` says `Processing failed` or why the upload ended. |
+
+Polling is fine for a script. In an application, subscribe to the `video.ready` and `video.failed` webhooks instead: see [React to webhooks](/docs/guides/react-to-webhooks). The video also shows up in the web app's library as soon as it is created.
+
+## Resume after a crash
+
+An upload that stops halfway (your process restarts, the machine reboots) stays a `draft` with its multipart upload open. To continue it, keep `videoId` and `uploadId` somewhere durable while you upload, then ask which parts storage already has:
+
+```ts
+const query = new URLSearchParams({ uploadId });
+const done = await api<{ PartNumber?: number; ETag?: string; Size?: number }[]>(
+  "GET",
+  `/videos/${videoId}/multipart/list-parts?${query}`,
+);
+```
+
+Each entry has `PartNumber`, `ETag` and `Size`. Upload only the parts that are missing (or whose `Size` is not what you expect), then complete with the ETags of all of them. The list comes from one page of storage's part listing, which holds at most 1,000 parts; for files that need more, use larger parts (64 MiB parts cover about 64 GB in 1,000 parts).
+
+A draft you give up on is not cleaned up by itself. Abort its multipart upload (`DELETE /api/v1/videos/{id}/multipart/abort` with the `uploadId`), then delete the video with `DELETE /api/v1/videos/{id}/permanent`.
+
+## Common problems
+
+| Symptom                                                                    | Cause and fix                                                                                                                                                                         |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `400 Unsupported file type` on create                                      | The `filename` has no extension or an extension outside the list in step 1. Send the real file name, or one with the right extension.                                              |
+| `400` on `init` or on create, about `contentType`                          | The content type does not start with `video/`.                                                                                                                                        |
+| `409 Start the upload before signing parts`                                | `sign-part` was called before `init` succeeded.                                                                                                                                       |
+| `409 Upload already completed or video not in draft`                       | The video already left `draft`: a previous `complete` went through, or the upload was aborted.                                                                                        |
+| Storage answers `403` with `SignatureDoesNotMatch`                         | The `PUT` did not carry exactly the `headers` from `sign-part`, usually a different or missing `Content-Type`.                                                                        |
+| Storage answers `403` with `AccessDenied` or `Request has expired`         | The part URL is older than one hour. Sign the part again right before sending it.                                                                                                      |
+| The `PUT` cannot connect                                                   | Your server cannot reach the storage address in the URL. Check `S3_PUBLIC_ENDPOINT` on the install: `http://localhost:9000` only works from the machine that runs the stack.          |
+| `complete` fails with `400 Uploaded file not found in storage`, or a `500` | A part is missing, a part other than the last is under 5 MiB, or an ETag does not match. List the parts with `list-parts` and compare.                                                 |
+| The video stays `queued`                                                   | No transcoder is running, or it is busy with the organization's other videos. See [Troubleshooting](/docs/self-hosting/troubleshooting).                                             |
+
+For what each status and field means, see [Videos and statuses](/docs/video/videos) and [Uploads](/docs/video/uploads).

@@ -1,0 +1,351 @@
+---
+title: Upload from the browser
+description: Let your users upload videos from a web page with Uppy and S3 multipart, while the API key stays on your server.
+---
+
+Your users pick a file in your web page and it goes in parts straight from their browser to the storage bucket. Your server holds the VidcastX API key and creates a direct upload: a one-off URL that works only from your page's origin and only for one video. The browser never sees the key, and the video bytes never pass through your server or the API.
+
+## Before you start
+
+You need:
+
+- A VidcastX install and an organization API key (`vcx_live_…`), kept on your server.
+- A web page served from a fixed origin, such as `https://app.example.com`.
+- A Node 22 server. The examples use [Express](https://expressjs.com) 5: `npm install express`.
+- A browser bundle with [Uppy](https://uppy.io) 5: `npm install @uppy/core @uppy/aws-s3`.
+- Storage that accepts uploads from your page's origin. The bucket's CORS rules must allow `PUT` from that origin, allow the `Content-Type` request header, and expose the `ETag` response header, or Uppy cannot read the part's ETag. The bundled MinIO allows every origin. For other providers, see [S3-compatible storage](/docs/self-hosting/storage).
+
+## How it works
+
+<Mermaid chart={`
+sequenceDiagram
+  participant P as Browser
+  participant S as Your server
+  participant A as VidcastX API
+  participant B as Storage bucket
+  P->>S: I want to upload (your own route)
+  S->>A: POST /api/v1/uploads (API key, corsOrigin)
+  A-->>S: url (with a secret upload token), videoId
+  S-->>P: url
+  P->>A: POST {url}/multipart/init
+  loop every part
+    P->>A: GET {url}/multipart/sign-part
+    P->>B: PUT part bytes
+  end
+  P->>A: POST {url}/multipart/complete
+  A-->>P: queued for transcoding
+`} />
+
+The routes under the upload `url` need no API key: the secret token in the URL authorizes them, for one draft video, until the upload expires. They answer only requests from the `corsOrigin` you set (or requests with no `Origin` header at all, which do not come from browsers).
+
+<Steps>
+<Step>
+
+### Create the upload on your server
+
+Add a route that your page calls when the user picks a file. It checks that the user may upload, then creates a direct upload with `POST /api/v1/uploads`:
+
+```ts title="server.ts"
+import express from "express";
+
+const API_URL = process.env.VIDCASTX_API_URL ?? "https://videos.example.com";
+const API_KEY = process.env.VIDCASTX_API_KEY ?? "";
+// The origin your upload page is served from: scheme, host and port, no path.
+const APP_ORIGIN = "https://app.example.com";
+
+const app = express();
+app.use(express.json());
+
+app.post("/api/video-uploads", async (req, res) => {
+  // Check your own session here, and refuse users who may not upload.
+  const title = typeof req.body?.title === "string" && req.body.title.trim() !== "" ? req.body.title.slice(0, 200) : undefined;
+
+  const response = await fetch(`${API_URL}/api/v1/uploads`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      corsOrigin: APP_ORIGIN,
+      // The whole upload must finish before this: give large files time.
+      timeoutSeconds: 6 * 60 * 60,
+      video: { title, visibility: "private", externalId: "user_42" },
+    }),
+  });
+  const upload = await response.json();
+  if (!response.ok) {
+    console.error("VidcastX refused the upload", upload);
+    res.status(502).json({ error: "Could not start the upload" });
+    return;
+  }
+
+  // Save upload.videoId with your own record here, so you can find the video later.
+  res.json({ url: upload.url, videoId: upload.videoId });
+});
+
+app.listen(3000);
+```
+
+The API creates the draft video at once and answers:
+
+```json
+{
+  "id": "upl_Q8vN2kLpX4mRt7YwZ1cJd",
+  "videoId": "vid_V1StGXR8Z5jdHi6BmyT2a",
+  "url": "https://videos.example.com/api/v1/direct-uploads/vcxup_k3J9...",
+  "status": "waiting",
+  "expiresAt": "2026-12-10T18:00:00.000Z"
+}
+```
+
+The `url` carries the secret token and is returned only here. Hand it to the one browser that uploads, and do not log it.
+
+| Field                | Required | Description                                                                                                  |
+| -------------------- | -------- | ------------------------------------------------------------------------------------------------------------ |
+| `corsOrigin`         | Yes      | The only browser origin that may use the URL, such as `https://app.example.com`: scheme, host and port only. |
+| `timeoutSeconds`     | No       | How long the URL stays valid, from 60 seconds to a week. Defaults to one hour.                               |
+| `video.title`        | No       | 1 to 200 characters. Defaults to `Untitled video`.                                                           |
+| `video.description`  | No       | Up to 5,000 characters.                                                                                      |
+| `video.folderId`     | No       | A folder of your organization (`fld_…`).                                                                     |
+| `video.visibility`   | No       | `private` (the default, needs a playback token) or `public`.                                                 |
+| `video.externalId`   | No       | Your own ID for the video, up to 128 characters.                                                             |
+| `video.passthrough`  | No       | Any string up to 1,000 characters, returned with the video and its webhooks.                                 |
+
+</Step>
+<Step>
+
+### Upload the file with Uppy
+
+In the browser, ask your route for an upload URL, then point Uppy's S3 multipart plugin at the routes under it:
+
+```ts title="upload-video.ts"
+import AwsS3 from "@uppy/aws-s3";
+import Uppy from "@uppy/core";
+
+async function call<T>(url: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(url, init);
+  const body = await response.json();
+  if (!response.ok) throw new Error(body.error ?? `Request failed with status ${response.status}`);
+  return body as T;
+}
+
+function sendJson(method: string, body: unknown): RequestInit {
+  return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+}
+
+/** Upload a file the user picked. Resolves with the video's ID once it is queued for transcoding. */
+export async function uploadVideo(file: File, onProgress: (percent: number) => void): Promise<string> {
+  const { url, videoId } = await call<{ url: string; videoId: string }>(
+    "/api/video-uploads",
+    sendJson("POST", { title: file.name }),
+  );
+  // Every part is signed for this content type; it must start with video/.
+  const contentType = file.type.startsWith("video/") ? file.type : "video/mp4";
+
+  const uppy = new Uppy({ autoProceed: false, restrictions: { maxNumberOfFiles: 1 } });
+  uppy.use(AwsS3, {
+    shouldUseMultipart: true,
+    limit: 4,
+    createMultipartUpload: () =>
+      call<{ uploadId: string; key: string }>(`${url}/multipart/init`, sendJson("POST", { contentType })),
+    signPart: (_file, { uploadId, partNumber }) =>
+      call<{ url: string; headers: Record<string, string> }>(
+        `${url}/multipart/sign-part?${new URLSearchParams({ uploadId, partNumber: String(partNumber) })}`,
+      ),
+    listParts: (_file, { uploadId = "" }) =>
+      call(`${url}/multipart/list-parts?${new URLSearchParams({ uploadId })}`),
+    completeMultipartUpload: async (_file, { uploadId, parts }) => {
+      const completed = parts
+        .flatMap((part) => (part.PartNumber && part.ETag ? [{ PartNumber: part.PartNumber, ETag: part.ETag }] : []))
+        .toSorted((a, b) => a.PartNumber - b.PartNumber);
+      await call(`${url}/multipart/complete`, sendJson("POST", { uploadId, parts: completed }));
+      return { location: "" };
+    },
+    abortMultipartUpload: async (_file, { uploadId }) => {
+      await call(`${url}/multipart/abort`, sendJson("DELETE", { uploadId }));
+    },
+  });
+  uppy.on("progress", onProgress);
+
+  try {
+    uppy.addFile({ name: file.name, type: contentType, data: file });
+    const result = await uppy.upload();
+    const failure = result?.failed?.[0];
+    if (failure) throw new Error(failure.error ?? "The upload failed");
+    return videoId;
+  } finally {
+    uppy.destroy();
+  }
+}
+```
+
+Call it from your page's script when the user picks a file:
+
+```ts title="main.ts"
+import { uploadVideo } from "./upload-video";
+
+const input = document.querySelector<HTMLInputElement>("#file");
+const progress = document.querySelector<HTMLProgressElement>("#progress");
+
+input?.addEventListener("change", async () => {
+  const file = input.files?.[0];
+  if (!file || !progress) return;
+  const videoId = await uploadVideo(file, (percent) => {
+    progress.value = percent;
+  });
+  console.log(`uploaded ${videoId}`);
+});
+```
+
+```html title="index.html"
+<input type="file" id="file" accept="video/*" />
+<progress id="progress" max="100" value="0"></progress>
+```
+
+Uppy splits the file into parts, signs each one through the upload URL, sends four at a time to storage and retries failed parts. When the last part is in, `complete` joins them and queues the video.
+
+</Step>
+<Step>
+
+### Follow the video from your server
+
+`POST /api/v1/uploads` sent the `upload.created` webhook, and `complete` sends `upload.completed`. After that the video moves through `queued`, `processing` and `ready` like any other upload, and `video.ready` tells you when it plays. [React to webhooks](/docs/guides/react-to-webhooks) shows a receiver that matches the video to your record by `externalId`.
+
+</Step>
+</Steps>
+
+## Check that it worked
+
+- `GET /api/v1/uploads/{id}` on your server shows `"status": "completed"` once the browser finished.
+- `GET /api/v1/videos/{videoId}` shows the video `queued`, then `ready`.
+- The video appears in the web app's library, with the title you set.
+
+## Cancel an upload
+
+To stop an upload that has not finished (the user closed the dialog, or you no longer want it), call `POST /api/v1/uploads/{id}/cancel` from your server. The URL stops working at once, storage discards the parts already sent, the draft video is deleted, and `upload.cancelled` is sent. Only a `waiting` upload can be cancelled.
+
+If the browser gives up by itself, Uppy calls `abortMultipartUpload`: the upload becomes `errored` and its video `failed` with the reason `Upload was cancelled`.
+
+An upload nobody finished before `expiresAt` becomes `timed_out`: its parts are discarded, its draft is deleted, and `upload.timed_out` is sent.
+
+| Upload status | Meaning                                                                      |
+| ------------- | ---------------------------------------------------------------------------- |
+| `waiting`     | Created; the URL works until `expiresAt`.                                    |
+| `completed`   | The browser completed the upload; the video is queued.                       |
+| `cancelled`   | Your server cancelled it; the draft is deleted.                              |
+| `timed_out`   | `expiresAt` passed before the upload completed; the draft is deleted.        |
+| `errored`     | The browser aborted it; the video is `failed`.                               |
+
+## Sign the parts on your own server instead
+
+Direct uploads are the simplest way to keep the key on your server. If you would rather check your own session on every step, put your server between the browser and the video's multipart routes: your server creates the video with `POST /api/v1/videos` and calls `init`, `sign-part`, `list-parts`, `complete` and `abort` with the API key, and Uppy talks to your routes. The parts still go straight from the browser to storage.
+
+```ts title="server.ts"
+import express from "express";
+import type { Request, Response } from "express";
+
+const API_URL = process.env.VIDCASTX_API_URL ?? "https://videos.example.com";
+const API_KEY = process.env.VIDCASTX_API_KEY ?? "";
+
+// Which user owns which video. Use your database instead of memory.
+const owners = new Map<string, string>();
+
+function currentUserId(_req: Request): string {
+  // Read your own session here, and throw when nobody is signed in.
+  return "user_42";
+}
+
+async function vidcastx(method: string, path: string, body?: unknown) {
+  return fetch(`${API_URL}/api/v1${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${API_KEY}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+/** Answer the browser with VidcastX's status and body. */
+async function relay(res: Response, upstream: globalThis.Response) {
+  res.status(upstream.status).json(await upstream.json());
+}
+
+/** The video ID from the path, if the signed-in user owns it. */
+function ownedVideo(req: Request, res: Response): string | null {
+  const videoId = String(req.params.videoId);
+  if (owners.get(videoId) !== currentUserId(req)) {
+    res.status(404).json({ error: "Video not found" });
+    return null;
+  }
+  return videoId;
+}
+
+const app = express();
+app.use(express.json());
+
+app.post("/api/videos", async (req, res) => {
+  const upstream = await vidcastx("POST", "/videos", {
+    filename: req.body.filename,
+    contentType: req.body.contentType,
+    externalId: currentUserId(req),
+  });
+  const body = await upstream.json();
+  if (upstream.ok) owners.set(body.data.id, currentUserId(req));
+  res.status(upstream.status).json(upstream.ok ? { videoId: body.data.id } : body);
+});
+
+app.post("/api/videos/:videoId/multipart/init", async (req, res) => {
+  const videoId = ownedVideo(req, res);
+  if (videoId) await relay(res, await vidcastx("POST", `/videos/${videoId}/multipart/init`, req.body));
+});
+
+app.get("/api/videos/:videoId/multipart/sign-part", async (req, res) => {
+  const videoId = ownedVideo(req, res);
+  const query = new URLSearchParams({ uploadId: String(req.query.uploadId), partNumber: String(req.query.partNumber) });
+  if (videoId) await relay(res, await vidcastx("GET", `/videos/${videoId}/multipart/sign-part?${query}`));
+});
+
+app.get("/api/videos/:videoId/multipart/list-parts", async (req, res) => {
+  const videoId = ownedVideo(req, res);
+  const query = new URLSearchParams({ uploadId: String(req.query.uploadId) });
+  if (videoId) await relay(res, await vidcastx("GET", `/videos/${videoId}/multipart/list-parts?${query}`));
+});
+
+app.post("/api/videos/:videoId/multipart/complete", async (req, res) => {
+  const videoId = ownedVideo(req, res);
+  if (videoId) await relay(res, await vidcastx("POST", `/videos/${videoId}/multipart/complete`, req.body));
+});
+
+app.delete("/api/videos/:videoId/multipart/abort", async (req, res) => {
+  const videoId = ownedVideo(req, res);
+  if (videoId) await relay(res, await vidcastx("DELETE", `/videos/${videoId}/multipart/abort`, req.body));
+});
+
+app.listen(3000);
+```
+
+In the browser, create the video first, then use the same Uppy code as above with `url` set to your own routes:
+
+```ts
+const { videoId } = await call<{ videoId: string }>(
+  "/api/videos",
+  sendJson("POST", { filename: file.name, contentType }),
+);
+const url = `/api/videos/${videoId}`;
+```
+
+`POST /api/v1/videos` needs a file name with a video extension (`mp4`, `mov`, `webm`, `mkv` and the others listed in [Upload from your server](/docs/guides/upload-from-your-server)). With this approach the draft does not expire: if the user leaves halfway, it stays a `draft` until you delete it.
+
+## Common problems
+
+| Symptom                                                                 | Cause and fix                                                                                                                                                             |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `400 corsOrigin must be an http(s) origin, without a path`              | `corsOrigin` has a path, a query or a trailing segment. Send only `https://host[:port]`.                                                                                   |
+| `403 This origin may not use this upload`, or the preflight fails       | The page's origin differs from `corsOrigin` (for example `http` against `https`, or a different port).                                                                    |
+| The `PUT` to storage fails with a CORS error                            | The bucket's CORS rules do not allow your origin, the `PUT` method or the `Content-Type` header.                                                                          |
+| Uppy reports that the part has no ETag                                  | The bucket's CORS rules do not expose the `ETag` header.                                                                                                                  |
+| `410 This upload has expired`                                           | The upload outlived `timeoutSeconds`, even if parts were still arriving. Create a new upload with a longer timeout for large files.                                       |
+| `409 This upload is already complete`, `409 This upload was aborted`    | The upload is closed. Create a new one.                                                                                                                                   |
+| `410 This upload was cancelled`                                         | Your server cancelled it.                                                                                                                                                 |
+| `400 Unknown uploadId for this upload`                                  | The browser called `init` again, which aborts the earlier multipart session. Use the `uploadId` of the last `init`.                                                       |
+| `429 Too many part signatures; slow down`                               | More than 100 part signatures within 5 seconds for one upload. Lower Uppy's `limit` so fewer parts are in flight at once.                                                   |
+| Storage answers `403` with `SignatureDoesNotMatch`                      | The `PUT` did not carry the `Content-Type` that `sign-part` returned. Pass Uppy the same type you sent to `init`.                                                          |
+| The browser cannot reach storage at all                                 | Part URLs use the install's `S3_PUBLIC_ENDPOINT` (or `S3_ENDPOINT` when unset). It must be an address browsers can reach; `http://localhost:9000` works only on that machine. |
+
+For the API side of uploads, see [Uploads](/docs/video/uploads) and the [Create a direct upload](/docs/api-reference/uploads/create-a-direct-upload) reference.

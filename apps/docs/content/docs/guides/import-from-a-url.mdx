@@ -1,0 +1,136 @@
+---
+title: Import from a URL
+description: Create a video from a file that already sits at a public URL, so the API fetches it and you skip the upload steps.
+---
+
+When the source file is already online (a bucket with a public or presigned link, a CDN, another video platform's download URL), you do not need to upload it yourself. Send its URL when you create the video and the API downloads it into storage, then transcodes it like any upload.
+
+## Before you start
+
+You need:
+
+- A VidcastX install and an organization API key (`vcx_live_…`).
+- A URL the API server can download with a plain `GET`, without cookies or extra headers. A presigned URL works, since the signature is in the query string.
+
+```bash
+export VIDCASTX_API_URL="https://videos.example.com"
+export VIDCASTX_API_KEY="vcx_live_..."
+```
+
+<Steps>
+<Step>
+
+### Create the video with input.url
+
+Send `input.url` in place of `filename`:
+
+```bash
+curl -X POST "$VIDCASTX_API_URL/api/v1/videos" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "input": { "url": "https://files.example.com/talks/keynote-2026.mp4" },
+    "title": "Keynote 2026",
+    "externalId": "talk_8812"
+  }'
+```
+
+```json
+{
+  "status": "created",
+  "data": {
+    "id": "vid_V1StGXR8Z5jdHi6BmyT2a",
+    "title": "Keynote 2026",
+    "status": "draft",
+    "playbackId": "pb_3kTMd92jFhLq0ZxYw8NcR",
+    "externalId": "talk_8812"
+  }
+}
+```
+
+The response is the same video object as for an upload (shortened here). Without a `title`, the video is named after the last segment of the URL's path (`keynote-2026.mp4`), or after its host name when the path is empty. Every other field of [Create a video](/docs/api-reference/videos/create-a-video) works the same: `description`, `folderId`, `visibility`, `externalId` and `passthrough`.
+
+The API checks the URL's shape at once and answers `400` when it is wrong:
+
+| Error                                                        | Cause                                              |
+| ------------------------------------------------------------ | -------------------------------------------------- |
+| `input.url is not a valid URL`                               | The value does not parse as a URL.                 |
+| `input.url must use http or https`                           | Another scheme, such as `ftp:` or `s3:`.           |
+| `input.url must not contain credentials`                     | The URL has a `user:password@` part.               |
+| `Send either filename or input, not both`                    | The body has both.                                 |
+
+</Step>
+<Step>
+
+### Wait for the fetch
+
+The video stays `draft` while the API downloads the file. When the download succeeds, it moves to `queued` and on through `processing` to `ready`, like an upload. The `video.ready` webhook tells you when it plays.
+
+```bash
+curl "$VIDCASTX_API_URL/api/v1/videos/vid_V1StGXR8Z5jdHi6BmyT2a" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+When the download fails, the video becomes `failed` with `"failureReason": "Could not fetch the source URL"` and the API sends `video.failed`. The fetch is not retried: fix the source and create a new video. The failed one stays in the library until you delete it with `DELETE /api/v1/videos/{id}/permanent`.
+
+</Step>
+</Steps>
+
+## What the API accepts
+
+The fetch runs in the API process, two at a time. For each request it checks:
+
+- The address. The host of the URL, and of every redirect, must resolve only to public IP addresses. Loopback, private and link-local addresses are refused, so an import cannot reach services on the server's own network.
+- Redirects. Up to 3 are followed, each one checked again.
+- The response. It must be a `2xx` with a `Content-Type` of `video/*` or `application/octet-stream`.
+- The size. The file may be at most `INGEST_MAX_BYTES` (10 GiB by default), checked against `Content-Length` and counted again while the body streams in.
+- The time. Connecting and receiving the headers must take at most `INGEST_CONNECT_TIMEOUT_SECONDS` (30 by default), and the whole download at most `INGEST_TIMEOUT_SECONDS` (3,600 by default).
+
+The request carries the `User-Agent` header `VidcastX-Ingest/1`, in case the source server filters by it. Operators change the limits in `prod.env`; see [Configuration](/docs/self-hosting/configuration).
+
+## Import many files
+
+To bring over a library, loop over your list and create one video per URL. The API queues the downloads and runs two at a time, so you can send them all at once. Put each file's ID in `externalId` so you can match the results later:
+
+```ts title="import.ts"
+const API_URL = process.env.VIDCASTX_API_URL ?? "https://videos.example.com";
+const API_KEY = process.env.VIDCASTX_API_KEY ?? "";
+
+const sources = [
+  { id: "talk_8812", title: "Keynote 2026", url: "https://files.example.com/talks/keynote-2026.mp4" },
+  { id: "talk_8813", title: "Closing panel", url: "https://files.example.com/talks/closing-panel.mov" },
+];
+
+for (const source of sources) {
+  const response = await fetch(`${API_URL}/api/v1/videos`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ input: { url: source.url }, title: source.title, externalId: source.id }),
+  });
+  const body = await response.json();
+  if (!response.ok) {
+    console.error(`${source.id}: ${response.status} ${body.error}`);
+    continue;
+  }
+  console.log(`${source.id}: created ${body.data.id}`);
+}
+```
+
+Run it with `node import.ts` on Node 22.18 or later, in a project whose `package.json` has `"type": "module"`. To see which imports failed afterwards, list them with `GET /api/v1/videos?status=failed`, or look one up by your ID with `GET /api/v1/videos?externalId=talk_8812`.
+
+## Common problems
+
+The API keeps the reason for a failed fetch out of the response; the API log has it, on a line that starts with `[ingest] Could not fetch the source of video vid_…`.
+
+| Cause in the log                                                   | Fix                                                                                                                                                |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Source answered HTTP 403` (or another status)                     | The URL needs a cookie, a header or a fresh signature. Use a public URL or a presigned one with enough time left.                                  |
+| `Source Content-Type "text/html" is not video/* or application/octet-stream` | The URL leads to a web page (a login or a share page), not to the file. Use the direct download link.                                  |
+| `Source URL refused`                                               | The host resolves to a private or loopback address. Self-hosters testing with a local file server can set `INGEST_ALLOW_PRIVATE_URLS=true`; leave it off in production. |
+| `More than 3 redirects`                                            | Resolve the redirects yourself and send the final URL.                                                                                             |
+| `larger than INGEST_MAX_BYTES`                                     | The file is over the limit. Raise `INGEST_MAX_BYTES`, or upload the file with the [multipart flow](/docs/guides/upload-from-your-server).          |
+| A timeout                                                          | The source is slow or the file is large. Raise `INGEST_TIMEOUT_SECONDS`, or upload the file yourself.                                             |
+
+A video that downloads but then fails in processing has `"failureReason": "Processing failed"`: the file was fetched, and the transcoder could not use it, for example because it is not a video FFmpeg can read.
+
+For how imports fit with the other ways in, see [Uploads](/docs/video/uploads).
