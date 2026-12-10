@@ -29,6 +29,10 @@ name: vidcastx
 x-api-build: &api-build
   context: .
   dockerfile: apps/api/Dockerfile
+  # Baked into the image: /health and /version report them.
+  args:
+    VIDCASTX_VERSION: ${VIDCASTX_TAG:-local}
+    VIDCASTX_REVISION: ${VIDCASTX_REVISION:-}
 
 x-restart: &restart
   restart: unless-stopped
@@ -229,6 +233,10 @@ services:
       ERROR_REPORTING_DSN: ${ERROR_REPORTING_DSN:-}
       # off, or read-only during upgrades and backups (changes answer 503, playback stays up)
       MAINTENANCE_MODE: ${MAINTENANCE_MODE:-off}
+      # GET /status (queue counts, workers) answers only with this bearer token; unset, 404
+      STATUS_TOKEN: ${STATUS_TOKEN:-}
+      # Traces are exported only when a collector is set
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       # What this process runs: all, or a subset of http, webhooks, ingest, ai and cron
       API_ROLES: ${API_ROLES:-all}
       # Optional subsystems, on by default; off, their routes answer 404
@@ -247,7 +255,7 @@ services:
     ports:
       - "${API_PORT:-4001}:4001"
     healthcheck:
-      # The image has bash but no curl: speak HTTP over /dev/tcp. /ready checks Postgres and Redis.
+      # The image has bash but no curl: speak HTTP over /dev/tcp. /ready checks Postgres, Redis and the bucket.
       test:
         - CMD
         - bash

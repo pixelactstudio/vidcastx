@@ -185,6 +185,15 @@ export const env = createEnv({
     // `read-only` for upgrades, backups and incidents: changes through /api/v1 answer 503 and the dispatcher
     // pauses, while playback, browsing and sign-in keep working. `off` (default) for normal operation.
     MAINTENANCE_MODE: z.enum(["off", "read-only"]).default("off"),
+    // Bearer token for GET /status (job queue counts and connected workers). Unset: /status answers 404.
+    STATUS_TOKEN: z.string().min(16).optional(),
+    // Set in the image at build time (the release tag and the commit); /health and /version report them.
+    VIDCASTX_VERSION: z.string().min(1).default("dev"),
+    VIDCASTX_REVISION: z.string().min(1).optional(),
+    // Traces: the API exports OpenTelemetry spans only when an OTLP endpoint is set.
+    OTEL_EXPORTER_OTLP_ENDPOINT: z.url().optional(),
+    OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: z.url().optional(),
+    OTEL_SERVICE_NAME: z.string().min(1).default("vidcastx-api"),
     // What this process runs: `all`, or a comma-separated subset of http, webhooks, ingest, ai and cron.
     // Split HTTP replicas (API_ROLES=http) from one worker process (API_ROLES=webhooks,ingest,ai,cron).
     API_ROLES: z

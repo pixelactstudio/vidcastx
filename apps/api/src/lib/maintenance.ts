@@ -5,7 +5,9 @@ import { env } from "../env";
  * every change through `/api/v1` answers 503, the dispatcher and the jobs that write (reaper, trash
  * purge, upload timeout) pause, and playback, browsing and sign-in keep working. Mutable for tests.
  */
-export const maintenance = {
+export type MaintenanceMode = "off" | "read-only";
+
+export const maintenance: { mode: MaintenanceMode } = {
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- undefined when env validation is skipped
   mode: env.MAINTENANCE_MODE ?? "off",
 };

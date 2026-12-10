@@ -3,20 +3,21 @@ title: Monitoring an install
 description: Health endpoints, logs, queues and database queries that show whether a Vidcastx install is working, and what is worth an alert.
 ---
 
-Vidcastx has no metrics endpoint or admin dashboard of its own. You watch it through health endpoints, container logs, the job queues in Redis and the video statuses in Postgres. The commands below run on the machine, from the root of the checkout.
+Vidcastx has no metrics endpoint or admin dashboard of its own. You watch it through health endpoints, the API's status endpoint, container logs, the job queues in Redis and the video statuses in Postgres. The commands below run on the machine, from the root of the checkout.
 
 ## Health endpoints
 
 | Service     | Endpoint                       | Healthy answer                                            | Reachable from                         |
 | ----------- | ------------------------------ | --------------------------------------------------------- | -------------------------------------- |
-| API         | `GET /health` on port `4001`   | `{"status":"ok"}`                                         | The host, or the proxy if you route it |
-| API         | `GET /ready` on port `4001`    | `{"status":"ok","checks":{"postgres":"up","redis":"up"}}` | The host, or the proxy if you route it |
+| API         | `GET /health` on port `4001`   | `{"status":"ok","version":"1.2.3","revision":"…","maintenance":"off"}` | The host, or the proxy if you route it |
+| API         | `GET /ready` on port `4001`    | `{"status":"ok","checks":{"postgres":"up","redis":"up","storage":"up"}}` | The host, or the proxy if you route it |
+| API         | `GET /version` on port `4001`  | `{"version":"1.2.3","revision":"…"}`                       | The host, or the proxy if you route it |
 | Web app     | `GET /healthz` on port `4000`  | `ok`                                                      | The host                               |
 | Transcoder  | `GET /health` on port `4100`   | `200` while the worker runs, `503` otherwise              | The Compose network                    |
 | Live worker | `GET /health` on port `4200`   | `200`                                                     | The Compose network                    |
 | MediaMTX    | `GET /v3/paths/list` on `9997` | `200`                                                     | The Compose network                    |
 
-`/ready` answers `503` with `"status":"unavailable"` and the failing dependency marked `"down"`, and the API logs `[ready] <name> check failed` with the cause. `/health` only shows that the process answers.
+`/ready` answers `503` with `"status":"unavailable"` and the failing dependency marked `"down"`, and the API logs `[ready] <name> check failed` with the cause. The storage check sends a HEAD for a key that never exists, so it proves the bucket answers and the credentials work. `/health` only shows that the process answers, and which release it runs: compare `version` across machines after an upgrade.
 
 Compose runs these checks itself. `ps` shows each container as `healthy` or `unhealthy`:
 
@@ -25,6 +26,18 @@ docker compose -f docker-compose.prod.yml --env-file prod.env ps
 ```
 
 Docker restarts a container when it exits. It does nothing when a container turns unhealthy, so point an outside uptime monitor at `/ready` and `/healthz` as well. [Domains and TLS](/docs/self-hosting/domains-and-tls) explains how to route `/ready` through the proxy when the monitor runs elsewhere.
+
+## Status
+
+`GET /status` on the API reports, for each job queue (`video-transcode`, `video-ingest`, `video-ai`, `webhook-delivery`, `live`), the jobs waiting, active, delayed and failed, and the workers connected to it right now. `workers` on `video-transcode` is the number of running transcoders, so `0` with jobs waiting means none is up. It also shows the version, the maintenance mode and the process's roles.
+
+It answers only with `Authorization: Bearer <STATUS_TOKEN>`; without `STATUS_TOKEN` set it answers `404`:
+
+```bash
+curl -s -H "Authorization: Bearer $STATUS_TOKEN" http://localhost:4001/status
+```
+
+A queue Redis could not count shows as `null`. Point a monitoring probe at it to alert on queue depth, failed jobs and missing workers.
 
 ## Logs
 
@@ -77,7 +90,7 @@ Restart Docker, then recreate the containers with `up -d --force-recreate`: the 
 
 ## Traces
 
-The API starts the OpenTelemetry Node SDK and records a span per request, with the service name `Elysia`. It exports over OTLP (HTTP and protobuf) to `http://localhost:4318` unless told otherwise, which inside the container goes nowhere. To send traces to a collector, set the standard OpenTelemetry variables on the API with an override file:
+The API records a span per request with the OpenTelemetry Node SDK, but only when an OTLP endpoint is set; without one tracing is off. It exports over OTLP (HTTP and protobuf), with the service name `vidcastx-api` (`OTEL_SERVICE_NAME`). To send traces to a collector, set the endpoint on the API with an override file:
 
 ```yaml title="docker-compose.override.yml"
 services:
@@ -86,7 +99,7 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
 ```
 
-Start the stack with `-f docker-compose.prod.yml -f docker-compose.override.yml`. `OTEL_SDK_DISABLED=true` turns the SDK off. The web app and the workers do not export traces.
+Start the stack with `-f docker-compose.prod.yml -f docker-compose.override.yml`, or set `OTEL_EXPORTER_OTLP_ENDPOINT` in `prod.env`: Compose passes it to the API. The web app and the workers do not export traces.
 
 ## Queues
 

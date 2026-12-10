@@ -15,6 +15,7 @@ import { checkConfig, reportConfigCheck } from "./lib/config-check";
 import { createErrorReporter } from "./lib/error-reporting";
 import { requestLogger, routeConsoleToLogger } from "./lib/request-logger";
 import { API_ROLES, parseApiRoles } from "./lib/roles";
+import { runningVersion } from "./lib/version";
 import { healthController } from "./modules/health";
 import { openApiOptions } from "./openapi/document";
 import { createWebhookWorker } from "./webhooks/worker";
@@ -26,7 +27,11 @@ const logSettings = { level: env.LOG_LEVEL, format: env.LOG_FORMAT };
 // errors with a stack reach ERROR_REPORTING_DSN when it is set.
 routeConsoleToLogger({
   settings: logSettings,
-  onError: createErrorReporter({ dsn: env.ERROR_REPORTING_DSN, environment: env.NODE_ENV }),
+  onError: createErrorReporter({
+    dsn: env.ERROR_REPORTING_DSN,
+    environment: env.NODE_ENV,
+    release: runningVersion.version,
+  }),
 });
 
 // Settings that contradict each other stop the API here, with one clear line each, instead of
@@ -35,8 +40,13 @@ if (!reportConfigCheck(checkConfig(env))) {
   throw new Error("Invalid configuration: see the [config] lines above");
 }
 
-const server = new Elysia({ name: "api-server" })
-  .use(opentelemetry())
+const server = new Elysia({ name: "api-server" });
+// Traces only when a collector is set: without one the SDK would batch every span to localhost:4318, which
+// inside the container goes nowhere.
+if (env.OTEL_EXPORTER_OTLP_ENDPOINT ?? env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT) {
+  server.use(opentelemetry({ serviceName: env.OTEL_SERVICE_NAME }));
+}
+server
   .use(openapi({ ...openApiOptions(), references: fromTypes() }))
   .use(requestLogger({ settings: logSettings }))
   .use(serverTiming()); // Auto-disabled in production
@@ -54,7 +64,7 @@ if (roles.has("cron")) {
 server.listen(env.PORT);
 
 console.warn(
-  `🦊 API server is running at ${server.server?.hostname}:${server.server?.port} (roles: ${[...roles].join(", ")})`,
+  `🦊 Vidcastx API ${runningVersion.version}${runningVersion.revision ? ` (${runningVersion.revision})` : ""} is running at ${server.server?.hostname}:${server.server?.port} (roles: ${[...roles].join(", ")})`,
 );
 
 // Webhook deliveries, uploads from a URL (and AI runs, when configured) are processed in-process.
