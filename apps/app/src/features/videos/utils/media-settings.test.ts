@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { AudioTrackUploadSchema, ClipSchema, MediaSettingsSchema } from "#app/features/videos/validator/media-schema";
 import { videoDetail } from "#app/test/fixtures";
 
-import { AudioTrackUploadSchema, ClipSchema, MediaSettingsSchema } from "#app/features/videos/validator/media-schema";
 import { downloadLabel, mediaSettingsPatch, mediaSettingsValues } from "./media-settings";
 
 describe("media settings", () => {
@@ -17,7 +17,11 @@ describe("media settings", () => {
 
   it("round-trips a video's own choices", () => {
     const video = videoDetail({ mp4Support: "capped-1080p", maxResolution: 1440, posterTime: 7.5 });
-    expect(mediaSettingsValues(video)).toEqual({ mp4Support: "capped-1080p", maxResolution: "1440", posterTime: "7.5" });
+    expect(mediaSettingsValues(video)).toEqual({
+      mp4Support: "capped-1080p",
+      maxResolution: "1440",
+      posterTime: "7.5",
+    });
     expect(mediaSettingsPatch(mediaSettingsValues(video))).toEqual({
       mp4Support: "capped-1080p",
       maxResolution: 1440,

@@ -220,9 +220,7 @@ function MediaSection({ settings, canEdit }: SectionProps) {
                 className="w-full"
                 value={field.state.value}
                 onChange={(event) => {
-                  field.handleChange(
-                    MP4_SUPPORT_OPTIONS.find((option) => option === event.target.value) ?? "none",
-                  );
+                  field.handleChange(MP4_SUPPORT_OPTIONS.find((option) => option === event.target.value) ?? "none");
                 }}
               >
                 <NativeSelectOption value="none">None</NativeSelectOption>

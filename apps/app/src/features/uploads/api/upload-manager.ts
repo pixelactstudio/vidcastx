@@ -276,7 +276,9 @@ export function startReplacementUpload(input: StartReplacementInput): string {
     id,
     input.file.name,
     async () => {
-      const started = unwrap(await api.api.v1.videos({ id: input.videoId }).replace.post({ filename: input.file.name }));
+      const started = unwrap(
+        await api.api.v1.videos({ id: input.videoId }).replace.post({ filename: input.file.name }),
+      );
       if (cancelled.has(id)) {
         uploadStore.patch(id, { videoId: started.replacementId });
         await discardDraft(started.replacementId);

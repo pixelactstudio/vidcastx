@@ -28,8 +28,8 @@ function PendingReplacement({
     <div className="flex flex-col gap-2">
       <p className="text-sm" role="status">
         New file: {STATUS_LABELS[replacement.status]}
-        {replacement.failureReason ? ` (${replacement.failureReason})` : null}. The video keeps playing its current
-        file until the new one is ready.
+        {replacement.failureReason ? ` (${replacement.failureReason})` : null}. The video keeps playing its current file
+        until the new one is ready.
       </p>
       {CANCELLABLE.has(replacement.status) ? (
         <Button

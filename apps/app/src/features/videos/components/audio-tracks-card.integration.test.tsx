@@ -145,9 +145,7 @@ describe("Audio tracks card", () => {
 
     await user.click(await screen.findByRole("button", { name: "Make Español the default" }));
     await waitFor(() => {
-      expect(api.requestsTo("PATCH", `${TRACKS}/atr_es`).map((request) => request.body)).toEqual([
-        { isDefault: true },
-      ]);
+      expect(api.requestsTo("PATCH", `${TRACKS}/atr_es`).map((request) => request.body)).toEqual([{ isDefault: true }]);
     });
 
     await user.click(screen.getByRole("button", { name: "Delete Español" }));

@@ -64,12 +64,8 @@ export function ClipCard({ videoId, duration }: ClipCardProps) {
           }}
         >
           <div className="grid grid-cols-2 gap-3">
-            <form.AppField name="clipStart">
-              {(field) => <field.TextField label="Start (seconds)" />}
-            </form.AppField>
-            <form.AppField name="clipEnd">
-              {(field) => <field.TextField label="End (seconds)" />}
-            </form.AppField>
+            <form.AppField name="clipStart">{(field) => <field.TextField label="Start (seconds)" />}</form.AppField>
+            <form.AppField name="clipEnd">{(field) => <field.TextField label="End (seconds)" />}</form.AppField>
           </div>
           <form.AppField name="clipTitle">
             {(field) => <field.TextField label="Title (optional)" placeholder="This video's title, with (clip)" />}

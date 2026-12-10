@@ -196,11 +196,7 @@ export function VideoPage({ videoId, startAt, moveAction }: VideoPageProps) {
           </Card>
           {data.deletedAt ? null : <MediaCard video={data} canManage={canManage} />}
           {ready ? (
-            <AudioTracksCard
-              videoId={data.id}
-              canManage={canManage}
-              canAddTracks={data.hasVideo && !data.encrypted}
-            />
+            <AudioTracksCard videoId={data.id} canManage={canManage} canAddTracks={data.hasVideo && !data.encrypted} />
           ) : null}
           {ready && canManage && !data.sourceDeletedAt ? <ClipCard videoId={data.id} duration={data.duration} /> : null}
           {canManage && !data.deletedAt && (data.status === "ready" || data.status === "failed") ? (
