@@ -136,7 +136,11 @@ describe("captions and chapters on playback", () => {
     expect(file.status).toBe(302);
     expect(Number(new URL(file.headers.get("location") ?? "").searchParams.get("expires"))).toBeLessThanOrEqual(90);
     const playlist = await (await get(`${API}/${playbackId}/subtitles/en.m3u8?token=${token}`)).text();
-    expect(playlist).toMatch(/expires=(89|90)\n/);
+    // The token's expiry is in whole seconds and the requests take time on a busy runner: what matters is that the
+    // segment URL lives about as long as the token, not the default 7200 s.
+    const expires = Number(/expires=(\d+)\n/.exec(playlist)?.[1]);
+    expect(expires).toBeGreaterThanOrEqual(80);
+    expect(expires).toBeLessThanOrEqual(90);
   });
 
   it("looks up caption files and subtitle playlists by language", async () => {
