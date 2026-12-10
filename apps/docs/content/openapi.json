@@ -490,7 +490,8 @@
                     "type": "string"
                   },
                   "contentType": {
-                    "pattern": "^video/",
+                    "pattern": "^(video/[A-Za-z0-9.+-]+|application/(mxf|octet-stream))$",
+                    "maxLength": 255,
                     "type": "string"
                   },
                   "input": {
@@ -565,7 +566,8 @@
                     "type": "string"
                   },
                   "contentType": {
-                    "pattern": "^video/",
+                    "pattern": "^(video/[A-Za-z0-9.+-]+|application/(mxf|octet-stream))$",
+                    "maxLength": 255,
                     "type": "string"
                   },
                   "input": {
@@ -640,7 +642,8 @@
                     "type": "string"
                   },
                   "contentType": {
-                    "pattern": "^video/",
+                    "pattern": "^(video/[A-Za-z0-9.+-]+|application/(mxf|octet-stream))$",
+                    "maxLength": 255,
                     "type": "string"
                   },
                   "input": {
@@ -2547,7 +2550,8 @@
                 ],
                 "properties": {
                   "contentType": {
-                    "pattern": "^video/",
+                    "pattern": "^(video/[A-Za-z0-9.+-]+|application/(mxf|octet-stream))$",
+                    "maxLength": 255,
                     "type": "string"
                   }
                 }
@@ -2561,7 +2565,8 @@
                 ],
                 "properties": {
                   "contentType": {
-                    "pattern": "^video/",
+                    "pattern": "^(video/[A-Za-z0-9.+-]+|application/(mxf|octet-stream))$",
+                    "maxLength": 255,
                     "type": "string"
                   }
                 }
@@ -2575,7 +2580,8 @@
                 ],
                 "properties": {
                   "contentType": {
-                    "pattern": "^video/",
+                    "pattern": "^(video/[A-Za-z0-9.+-]+|application/(mxf|octet-stream))$",
+                    "maxLength": 255,
                     "type": "string"
                   }
                 }
@@ -2777,7 +2783,7 @@
           "Videos"
         ],
         "summary": "Complete a multipart upload",
-        "description": "Stitches the uploaded parts together and queues the video for transcoding.",
+        "description": "Stitches the uploaded parts together and queues the video for transcoding. A file over the server's upload limit (50 GiB by default) is deleted and the video failed, with 413.",
         "security": [
           {
             "apiKey": []
@@ -2968,6 +2974,24 @@
           },
           "409": {
             "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Response for status 413",
             "content": {
               "application/json": {
                 "schema": {
@@ -4679,7 +4703,8 @@
                 ],
                 "properties": {
                   "contentType": {
-                    "pattern": "^video/",
+                    "pattern": "^(video/[A-Za-z0-9.+-]+|application/(mxf|octet-stream))$",
+                    "maxLength": 255,
                     "type": "string"
                   }
                 }
@@ -4693,7 +4718,8 @@
                 ],
                 "properties": {
                   "contentType": {
-                    "pattern": "^video/",
+                    "pattern": "^(video/[A-Za-z0-9.+-]+|application/(mxf|octet-stream))$",
+                    "maxLength": 255,
                     "type": "string"
                   }
                 }
@@ -4707,7 +4733,8 @@
                 ],
                 "properties": {
                   "contentType": {
-                    "pattern": "^video/",
+                    "pattern": "^(video/[A-Za-z0-9.+-]+|application/(mxf|octet-stream))$",
+                    "maxLength": 255,
                     "type": "string"
                   }
                 }
@@ -4812,6 +4839,24 @@
           },
           "410": {
             "description": "Response for status 410",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Response for status 413",
             "content": {
               "application/json": {
                 "schema": {
