@@ -322,6 +322,14 @@ export const env = createEnv({
     AI_LLM_CONTEXT_TOKENS: z.coerce.number().int().min(2000).max(2_000_000).optional(),
     AI_TRANSLATION_BATCH_SIZE: z.coerce.number().int().min(1).max(500).optional(),
     AI_EMBEDDINGS_TIMEOUT_SECONDS: z.coerce.number().int().min(5).max(3600).optional(),
+    // Unit prices (US dollars) for the AI cost estimate; unset counts that part as free (AI-18).
+    AI_PRICE_STT_PER_MINUTE: z.coerce.number().min(0).max(1000).optional(),
+    AI_PRICE_LLM_INPUT_PER_MILLION_TOKENS: z.coerce.number().min(0).max(10_000).optional(),
+    AI_PRICE_LLM_OUTPUT_PER_MILLION_TOKENS: z.coerce.number().min(0).max(10_000).optional(),
+    AI_PRICE_EMBEDDINGS_PER_MILLION_TOKENS: z.coerce.number().min(0).max(10_000).optional(),
+    // Monthly AI limits per organization: past either, new AI runs are refused until the next month (UTC).
+    AI_MONTHLY_MINUTES_LIMIT: z.coerce.number().int().min(0).max(10_000_000).optional(),
+    AI_MONTHLY_COST_LIMIT_USD: z.coerce.number().min(0).max(10_000_000).optional(),
     // Webhook deliveries one API process sends at once.
     WEBHOOK_WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(200).default(10),
     // Deliveries in flight to one endpoint at once, across every API process: a slow endpoint cannot hold

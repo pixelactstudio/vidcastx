@@ -197,8 +197,8 @@ describe("POST /v1/videos/:id/captions/translate", () => {
     const done = await api.v1.videos({ id: video.id }).insights.get({ headers: session.headers });
     expect(done.data?.status).toBe("completed");
     expect(done.data?.stages.filter((s) => s.stage === "translate")).toEqual([
-      { stage: "translate", language: "es", status: "completed", tokensUsed: 1500 },
-      { stage: "translate", language: "fr", status: "completed", tokensUsed: 1500 },
+      expect.objectContaining({ stage: "translate", language: "es", status: "completed", tokensUsed: 1500 }),
+      expect.objectContaining({ stage: "translate", language: "fr", status: "completed", tokensUsed: 1500 }),
     ]);
     expect(done.data?.captions.map((c) => c.language)).toEqual(["en", "es", "fr"]);
 
@@ -286,7 +286,9 @@ describe("POST /v1/videos/:id/captions/translate", () => {
 
     const { data } = await api.v1.videos({ id: video.id }).insights.get({ headers: session.headers });
     expect(data?.status).toBe("failed");
-    expect(data?.stages).toEqual([{ stage: "translate", language: "es", status: "failed", tokensUsed: 3000 }]);
+    expect(data?.stages).toEqual([
+      expect.objectContaining({ stage: "translate", language: "es", status: "failed", tokensUsed: 3000 }),
+    ]);
     expect(JSON.stringify(data)).not.toContain("Expected 2 cues");
 
     // Asking again replaces the failed job and can succeed.

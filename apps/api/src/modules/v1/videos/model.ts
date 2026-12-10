@@ -358,6 +358,8 @@ const AiStageStatus = t.Union([
 const AiStageName = t.Union([
   t.Literal("transcribe"),
   t.Literal("generate_metadata"),
+  t.Literal("generate_tags"),
+  t.Literal("extract"),
   t.Literal("embed"),
   t.Literal("translate"),
 ]);
@@ -386,6 +388,10 @@ export const InsightsResponse = t.Object({
       stage: AiStageName,
       status: AiStageStatus,
       tokensUsed: t.Nullable(t.Number()),
+      audioSeconds: t.Nullable(t.Number({ description: "Seconds of audio sent to speech-to-text (`transcribe`)" })),
+      estimatedCostUsd: t.Nullable(
+        t.Number({ description: "Estimated cost in US dollars from the server's unit prices; 0 when none are set" }),
+      ),
       // The target language of a `translate` stage; null for the others.
       language: t.Nullable(t.String()),
     }),
@@ -400,6 +406,16 @@ export const InsightsResponse = t.Object({
     }),
   ),
   chapters: t.Array(t.Object({ start: t.Number(), end: t.Nullable(t.Number()), title: t.String() })),
+  aiTags: t.Array(t.String(), {
+    description:
+      "Keywords the AI chose for the video, most relevant first, when the organization turned AI tags on. Separate from tags people set.",
+  }),
+  extraction: t.Nullable(
+    t.Record(t.String(), t.Unknown(), {
+      description:
+        "The result of the organization's structured extraction, shaped by its schema (Settings → AI); null until it ran.",
+    }),
+  ),
   captions: t.Array(
     t.Object({ language: t.String(), label: t.String(), url: t.String({ description: "Presigned WebVTT URL" }) }),
   ),
@@ -422,7 +438,7 @@ export const AiRerunBody = t.Optional(
         minItems: 1,
         uniqueItems: true,
         description:
-          "Only these stages; the others keep their outputs. `generate_metadata`, `embed` and `translate` reuse the current transcript. Default: every stage.",
+          "Only these stages; the others keep their outputs. `generate_metadata`, `generate_tags`, `extract`, `embed` and `translate` reuse the current transcript. Default: every stage. `generate_tags` and `extract` run only when the organization turned them on.",
       }),
     ),
     language: t.Optional(

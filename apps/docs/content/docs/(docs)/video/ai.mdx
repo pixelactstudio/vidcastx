@@ -9,12 +9,14 @@ Vidcastx does not ship a model. It calls the providers you configure: any OpenAI
 
 ## What a run produces
 
-A run has up to four stages, in this order. Each needs certain providers, and a stage whose providers are missing is left out of the run.
+A run has up to six stages, in this order. Each needs certain providers, and a stage whose providers are missing is left out of the run.
 
 | Stage               | Needs                                                  | Produces                                                                                                                                 |
 | ------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | `transcribe`        | Speech-to-text                                         | The transcript, with timed segments and the detected language, and a `generated` [caption track](/docs/video/captions) in that language. |
 | `generate_metadata` | Speech-to-text and a language model                    | Chapters, a one-line summary, a longer summary, key points and topics.                                                                   |
+| `generate_tags`     | Speech-to-text, a language model, and tags turned on   | Up to 10 keywords (`aiTags`). Off until the organization turns tags on in Settings → AI.                                                 |
+| `extract`           | Speech-to-text, a language model, and a prompt         | The organization's [structured extraction](#structured-extraction) (`extraction`). Off until it sets a prompt.                           |
 | `embed`             | Speech-to-text and embeddings                          | The [search](/docs/video/search) index: the transcript in chunks of 30 to 60 seconds, with their vectors.                                |
 | `translate`         | Speech-to-text, a language model and caption languages | A `translated` caption track per configured language. One stage per language.                                                            |
 
@@ -46,10 +48,38 @@ A failure that a retry cannot fix, such as a rejected API key, a refused request
 {
   "status": "completed",
   "stages": [
-    { "stage": "transcribe", "status": "completed", "tokensUsed": null, "language": null },
-    { "stage": "generate_metadata", "status": "completed", "tokensUsed": 5120, "language": null },
-    { "stage": "embed", "status": "completed", "tokensUsed": 4380, "language": null },
-    { "stage": "translate", "status": "completed", "tokensUsed": 2950, "language": "es" }
+    {
+      "stage": "transcribe",
+      "status": "completed",
+      "tokensUsed": null,
+      "audioSeconds": 1840,
+      "estimatedCostUsd": 0.184,
+      "language": null
+    },
+    {
+      "stage": "generate_metadata",
+      "status": "completed",
+      "tokensUsed": 5120,
+      "audioSeconds": null,
+      "estimatedCostUsd": 0.021,
+      "language": null
+    },
+    {
+      "stage": "embed",
+      "status": "completed",
+      "tokensUsed": 4380,
+      "audioSeconds": null,
+      "estimatedCostUsd": 0.0001,
+      "language": null
+    },
+    {
+      "stage": "translate",
+      "status": "completed",
+      "tokensUsed": 2950,
+      "audioSeconds": null,
+      "estimatedCostUsd": 0.016,
+      "language": "es"
+    }
   ],
   "transcript": { "language": "en" },
   "summary": {
@@ -64,7 +94,9 @@ A failure that a retry cannot fix, such as a rejected API key, a refused request
   ],
   "captions": [
     { "language": "en", "label": "English", "url": "https://storage.example.com/…/en.vtt?X-Amz-Signature=…" }
-  ]
+  ],
+  "aiTags": ["revenue", "q4 review", "product launch"],
+  "extraction": { "speakers": ["Ada", "Grace"], "sentiment": "positive" }
 }
 ```
 
@@ -77,7 +109,7 @@ A failure that a retry cannot fix, such as a rejected API key, a refused request
 | `completed`  | Every stage completed.                                                  |
 | `failed`     | At least one stage failed after the last retry.                         |
 
-Each stage has its own `status` (`pending`, `processing`, `completed` or `failed`) and `tokensUsed`, the tokens the provider reported for it, or `null`. `language` is the target language of a `translate` stage. Caption `url`s are presigned for one hour.
+Each stage has its own `status` (`pending`, `processing`, `completed` or `failed`) and `tokensUsed`, the tokens the provider reported for it, or `null`. `audioSeconds` is the audio sent to speech-to-text, and `estimatedCostUsd` the stage's cost from the server's unit prices (`0` when none are set, `null` before it ran). `language` is the target language of a `translate` stage. `aiTags` is empty and `extraction` is `null` until those stages ran. Caption `url`s are presigned for one hour.
 
 `GET /api/v1/videos/{id}/transcript` returns the full text with timed segments, or `404 Transcript not found`:
 
@@ -111,25 +143,85 @@ Each stage replaces what the previous run made. Until it does, the old transcrip
 
 To run AI on videos that have none yet, for example ones uploaded before a provider was configured, call `POST /api/v1/ai/backfill` (owner or admin, and API keys). It queues up to `limit` videos (100 by default, 500 at most), oldest first, skips videos whose AI is turned off, and answers `{ "queued": 100, "more": true }`. Call it again while `more` is true.
 
-| Status | Error                                 | Cause                                                                  |
-| ------ | ------------------------------------- | ---------------------------------------------------------------------- |
-| 409    | `AI is not configured on this server` | No provider is configured, so no stage can run.                        |
-| 409    | `The video is not ready`              | The video is not `ready`, or it is in the trash.                       |
-| 409    | `The video has no audio track`        | The transcoder made no speech track.                                   |
-| 409    | `An AI run is already in progress`    | A stage is pending or processing and was updated within the last hour. |
-| 409    | `AI is turned off for this video`     | The video's `aiEnabled` is `false`.                                    |
+| Status | Error                                               | Cause                                                                  |
+| ------ | --------------------------------------------------- | ---------------------------------------------------------------------- |
+| 409    | `AI is not configured on this server`               | No provider is configured, so no stage can run.                        |
+| 409    | `The video is not ready`                            | The video is not `ready`, or it is in the trash.                       |
+| 409    | `The video has no audio track`                      | The transcoder made no speech track.                                   |
+| 409    | `An AI run is already in progress`                  | A stage is pending or processing and was updated within the last hour. |
+| 409    | `AI is turned off for this video`                   | The video's `aiEnabled` is `false`.                                    |
+| 409    | `The organization has reached its monthly AI limit` | The month's usage reached a [limit](#costs-and-limits).                |
 
 There is no endpoint to edit the transcript or the chapters. To replace the captions, upload your own track: machine-made tracks never overwrite an uploaded one. Request details: [Re-run AI processing](/docs/api-reference/videos/re-run-ai-processing).
 
-## Costs and privacy
+## Structured extraction
 
-Each run calls the providers you configured, and they bill you as their pricing says. Vidcastx adds nothing on top and tracks no spend beyond the `tokensUsed` per stage. These calls leave your server:
+An organization can ask the same question of every video and get the answer as JSON in a shape it defines. An owner or admin sets it in Settings → AI, or with `PATCH /api/v1/ai/settings`:
 
-| Provider       | Receives                                                                                                            | Time limit per call |
-| -------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| Speech-to-text | The speech track: 16 kHz mono MP3 in pieces of up to 10 minutes, about 10 MB per hour of video.                     | 10 minutes          |
-| Language model | The title, the duration and the timestamped transcript. For translation, the caption cue text, 50 cues per request. | 10 minutes          |
-| Embeddings     | The transcript in chunks, and the text of every search query.                                                       | 60 seconds          |
+```json
+{
+  "extractionPrompt": "Who speaks, and how does the meeting feel overall?",
+  "extractionSchema": {
+    "type": "object",
+    "properties": {
+      "speakers": { "type": "array", "items": { "type": "string" } },
+      "sentiment": { "type": "string", "enum": ["positive", "neutral", "negative"] }
+    }
+  }
+}
+```
+
+| Schema part | Allowed                                                                                         |
+| ----------- | ----------------------------------------------------------------------------------------------- |
+| Types       | `object`, `array`, `string`, `number`, `integer`, `boolean`                                     |
+| Extras      | `description` on any part, `enum` on strings, `maxItems` on arrays (50 by default, 200 at most) |
+| Size        | The root is an object; 4 levels deep and 50 properties at most                                  |
+
+Every property is always present in the result. Without a schema, the result is `{ "answer": "…" }`. A schema outside these rules answers `400` with the part at fault. The same settings hold the `instructions` added to the chapters, summary and tags prompts, and turn tags on (`tagsEnabled`). New settings apply to the next run of each video; re-run a video to apply them to it now.
+
+## Costs and limits
+
+Each run calls the providers you configured, and they bill you as their pricing says. Vidcastx adds nothing on top. It records what every stage spent, the minutes of audio and the tokens, and estimates the cost from the unit prices the server sets ([usage, cost and limits](/docs/self-hosting/ai#usage-cost-and-limits)).
+
+`GET /api/v1/ai/usage` returns a calendar month (UTC), the current one by default or `?month=2026-11`:
+
+```json
+{
+  "month": "2026-12",
+  "periodStart": "2026-12-01T00:00:00.000Z",
+  "periodEnd": "2027-01-01T00:00:00.000Z",
+  "runs": 42,
+  "audioSeconds": 18400,
+  "inputTokens": 512000,
+  "outputTokens": 38000,
+  "estimatedCostUsd": 4.21,
+  "byStage": [
+    {
+      "stage": "transcribe",
+      "runs": 12,
+      "audioSeconds": 18400,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "estimatedCostUsd": 1.84
+    }
+  ],
+  "limits": { "monthlyMinutes": 600, "monthlyCostUsd": 25 },
+  "limitReached": null,
+  "priced": { "stt": true, "llm": true, "embeddings": false }
+}
+```
+
+Owners and admins can set monthly limits for their organization in Settings → AI (`monthlyMinutesLimit`, `monthlyCostLimitUsd`). The server can set its own; the lower one applies. When the month reaches a limit, `limitReached` says which, new runs are refused with `409 The organization has reached its monthly AI limit`, and automatic runs are skipped until the next month. A run already going finishes. Any member can read the usage; API keys need the `organization:read` scope.
+
+## Privacy
+
+These calls leave your server:
+
+| Provider       | Receives                                                                                                                                                                                     | Time limit per call |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| Speech-to-text | The speech track: 16 kHz mono MP3 in pieces of up to 10 minutes, about 10 MB per hour of video.                                                                                              | 10 minutes          |
+| Language model | The title, the duration and the timestamped transcript. For tags and extraction, also the summary and the organization's prompt. For translation, the caption cue text, 50 cues per request. | 10 minutes          |
+| Embeddings     | The transcript in chunks, and the text of every search query.                                                                                                                                | 60 seconds          |
 
 A self-hosted server can change each of these limits; see [AI settings](/docs/self-hosting/ai#settings).
 

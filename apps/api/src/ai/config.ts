@@ -35,8 +35,11 @@ export type LlmConfig = AnthropicLlmConfig | OpenAiCompatibleLlmConfig;
 /** The APIs chapters and summaries can be generated with (`AI_LLM_PROVIDER`). */
 export type LlmProvider = LlmConfig["provider"];
 
-/** Pipeline outputs an operator can switch off one by one (`AI_FEATURES`). `insights` is chapters and summary. */
-export const AI_FEATURES = ["transcript", "insights", "embeddings", "translation"] as const;
+/**
+ * Pipeline outputs an operator can switch off one by one (`AI_FEATURES`). `insights` is chapters and summary;
+ * `tags` and `extraction` also need an organization to turn them on (MKT-43).
+ */
+export const AI_FEATURES = ["transcript", "insights", "embeddings", "translation", "tags", "extraction"] as const;
 export type AiFeature = (typeof AI_FEATURES)[number];
 
 /** Provider limits an operator can tune; every field has today's value as its default. */
@@ -71,6 +74,41 @@ export const DEFAULT_AI_TUNING: AiTuning = {
   embeddingsTimeoutMs: 60 * 1000,
 };
 
+/**
+ * Unit prices in US dollars the cost estimate uses (AI-18). An unset price
+ * counts that part as free: a local model, or a price nobody entered.
+ */
+export interface AiPrices {
+  /** Per minute of audio sent to speech-to-text (`AI_PRICE_STT_PER_MINUTE`). */
+  sttPerMinute: number | null;
+  /** Per million tokens the LLM reads (`AI_PRICE_LLM_INPUT_PER_MILLION_TOKENS`). */
+  llmInputPerMillionTokens: number | null;
+  /** Per million tokens the LLM writes (`AI_PRICE_LLM_OUTPUT_PER_MILLION_TOKENS`). */
+  llmOutputPerMillionTokens: number | null;
+  /** Per million tokens embedded (`AI_PRICE_EMBEDDINGS_PER_MILLION_TOKENS`). */
+  embeddingsPerMillionTokens: number | null;
+}
+
+export const NO_PRICES: AiPrices = {
+  sttPerMinute: null,
+  llmInputPerMillionTokens: null,
+  llmOutputPerMillionTokens: null,
+  embeddingsPerMillionTokens: null,
+};
+
+/**
+ * The server's monthly AI limits per organization (AI-18): a calendar month
+ * (UTC) past either stops new AI runs. An organization may set lower ones.
+ */
+export interface AiLimits {
+  /** Minutes of audio transcribed (`AI_MONTHLY_MINUTES_LIMIT`). */
+  monthlyMinutes: number | null;
+  /** Estimated spend in US cents (`AI_MONTHLY_COST_LIMIT_USD`). */
+  monthlyCostCents: number | null;
+}
+
+export const NO_LIMITS: AiLimits = { monthlyMinutes: null, monthlyCostCents: null };
+
 /** Which providers are configured. `null` means that provider is off. */
 export interface AiConfig {
   stt: OpenAiCompatibleConfig | null;
@@ -90,6 +128,20 @@ export interface AiConfig {
   autoRun?: boolean;
   /** Provider limits; absent fields take `DEFAULT_AI_TUNING`. */
   tuning?: Partial<AiTuning>;
+  /** Unit prices of the cost estimate; absent means none. */
+  prices?: Partial<AiPrices>;
+  /** Monthly limits per organization; absent means none. */
+  limits?: Partial<AiLimits>;
+}
+
+/** The unit prices in force; unset ones are null. */
+export function aiPrices(config: AiConfig): AiPrices {
+  return { ...NO_PRICES, ...config.prices };
+}
+
+/** The server's limits in force; unset ones are null. */
+export function aiServerLimits(config: AiConfig): AiLimits {
+  return { ...NO_LIMITS, ...config.limits };
 }
 
 /** The tuning in force: the configured values over the defaults. */
@@ -117,6 +169,10 @@ export interface AiCapabilities {
   translation: boolean;
   /** Every run translates the new captions into `captionLanguages`. */
   autoTranslation: boolean;
+  /** Tags can be generated for an organization that turns them on. */
+  tags: boolean;
+  /** A structured extraction can run for an organization that defines one. */
+  extraction: boolean;
 }
 
 /** The AI variables of `env.ts`, all optional. */
@@ -143,6 +199,12 @@ export interface AiEnv {
   AI_LLM_CONTEXT_TOKENS?: number;
   AI_TRANSLATION_BATCH_SIZE?: number;
   AI_EMBEDDINGS_TIMEOUT_SECONDS?: number;
+  AI_PRICE_STT_PER_MINUTE?: number;
+  AI_PRICE_LLM_INPUT_PER_MILLION_TOKENS?: number;
+  AI_PRICE_LLM_OUTPUT_PER_MILLION_TOKENS?: number;
+  AI_PRICE_EMBEDDINGS_PER_MILLION_TOKENS?: number;
+  AI_MONTHLY_MINUTES_LIMIT?: number;
+  AI_MONTHLY_COST_LIMIT_USD?: number;
 }
 
 function trimSlash(url: string): string {
@@ -262,6 +324,27 @@ function tuning(source: AiEnv): Partial<AiTuning> {
   return Object.fromEntries(entries.filter(([, value]) => value !== undefined));
 }
 
+function prices(source: AiEnv): Partial<AiPrices> {
+  const entries: [keyof AiPrices, number | undefined][] = [
+    ["sttPerMinute", source.AI_PRICE_STT_PER_MINUTE],
+    ["llmInputPerMillionTokens", source.AI_PRICE_LLM_INPUT_PER_MILLION_TOKENS],
+    ["llmOutputPerMillionTokens", source.AI_PRICE_LLM_OUTPUT_PER_MILLION_TOKENS],
+    ["embeddingsPerMillionTokens", source.AI_PRICE_EMBEDDINGS_PER_MILLION_TOKENS],
+  ];
+  return Object.fromEntries(entries.filter(([, value]) => value !== undefined));
+}
+
+function limits(source: AiEnv): Partial<AiLimits> {
+  const entries: [keyof AiLimits, number | undefined][] = [
+    ["monthlyMinutes", source.AI_MONTHLY_MINUTES_LIMIT],
+    [
+      "monthlyCostCents",
+      source.AI_MONTHLY_COST_LIMIT_USD === undefined ? undefined : Math.round(source.AI_MONTHLY_COST_LIMIT_USD * 100),
+    ],
+  ];
+  return Object.fromEntries(entries.filter(([, value]) => value !== undefined));
+}
+
 /** Turn the AI environment variables into provider configuration. */
 export function resolveAiConfig(source: AiEnv): AiConfig {
   return {
@@ -277,6 +360,8 @@ export function resolveAiConfig(source: AiEnv): AiConfig {
     features: features(source.AI_FEATURES),
     autoRun: source.AI_AUTO_RUN !== "none",
     tuning: tuning(source),
+    prices: prices(source),
+    limits: limits(source),
   };
 }
 
@@ -295,6 +380,8 @@ export function aiCapabilities(config: AiConfig): AiCapabilities {
     embeddings: transcription && config.embeddings !== null && featureOn(config, "embeddings"),
     translation,
     autoTranslation: transcription && translation && (config.captionLanguages?.length ?? 0) > 0,
+    tags: transcription && llm && featureOn(config, "tags"),
+    extraction: transcription && llm && featureOn(config, "extraction"),
   };
 }
 

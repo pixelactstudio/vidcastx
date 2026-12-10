@@ -15,6 +15,8 @@ const LEAKY_STAGE = {
   stage: "transcribe",
   status: "completed",
   tokensUsed: 12,
+  audioSeconds: 90,
+  estimatedCostUsd: 0.009,
   language: null,
   internalNote: "stage-leak",
 } as const;
@@ -31,6 +33,8 @@ const LEAKY_INSIGHTS = {
   transcript: { language: "en", storageKey: "captions/org_1/secret.json" },
   summary: LEAKY_SUMMARY,
   chapters: [{ start: 0, end: null, title: "Intro", embedding: [0.1] }],
+  aiTags: ["cameras"],
+  extraction: { speaker: "Ada" },
   captions: [{ language: "en", label: "English", url: "https://example.com/en.vtt", s3Key: "caption-leak" }],
   errorLog: "top-level-leak",
 };
@@ -76,10 +80,21 @@ describe("response schemas strip undeclared fields", () => {
   it("leaves no undeclared field anywhere in a response that mixes unions and objects", async () => {
     expect(await getJson("/insights")).toEqual({
       status: "completed",
-      stages: [{ stage: "transcribe", status: "completed", tokensUsed: 12, language: null }],
+      stages: [
+        {
+          stage: "transcribe",
+          status: "completed",
+          tokensUsed: 12,
+          audioSeconds: 90,
+          estimatedCostUsd: 0.009,
+          language: null,
+        },
+      ],
       transcript: { language: "en" },
       summary: { short: "s", text: "t", keyPoints: ["k"], topics: ["p"] },
       chapters: [{ start: 0, end: null, title: "Intro" }],
+      aiTags: ["cameras"],
+      extraction: { speaker: "Ada" },
       captions: [{ language: "en", label: "English", url: "https://example.com/en.vtt" }],
     });
   });

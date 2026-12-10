@@ -1,5 +1,5 @@
 {
-  "id": "6ace9d96-8626-446f-bc5c-6638da2c75c5",
+  "id": "a5a58715-0b0f-4fb7-bed6-3ac62996fc2f",
   "prevId": "a7f40fdb-3308-4d81-96d3-647233d5d51f",
   "version": "7",
   "dialect": "postgresql",
@@ -1262,94 +1262,6 @@
           "notNull": false,
           "default": "'{}'::jsonb"
         },
-        "ready_at": {
-          "name": "ready_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "keep_source": {
-          "name": "keep_source",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "source_deleted_at": {
-          "name": "source_deleted_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "has_video": {
-          "name": "has_video",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "mp4_support": {
-          "name": "mp4_support",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "max_resolution": {
-          "name": "max_resolution",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "extra_codecs": {
-          "name": "extra_codecs",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
-        },
-        "encrypted": {
-          "name": "encrypted",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "poster_time": {
-          "name": "poster_time",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "clip_of_id": {
-          "name": "clip_of_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "clip_start": {
-          "name": "clip_start",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "clip_end": {
-          "name": "clip_end",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "replaces_video_id": {
-          "name": "replaces_video_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "storage_id": {
-          "name": "storage_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp",
@@ -1428,22 +1340,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "video_replacesVideoId_idx": {
-          "name": "video_replacesVideoId_idx",
-          "columns": [
-            {
-              "expression": "replaces_video_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"video\".\"replaces_video_id\" IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -1533,22 +1429,6 @@
           "method": "btree",
           "with": {}
         },
-        "video_source_retention_idx": {
-          "name": "video_source_retention_idx",
-          "columns": [
-            {
-              "expression": "ready_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"video\".\"status\" = 'ready' AND \"video\".\"source_deleted_at\" IS NULL AND \"video\".\"keep_source\" = false",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "video_deletedAt_idx": {
           "name": "video_deletedAt_idx",
           "columns": [
@@ -1592,24 +1472,6 @@
           "columnsFrom": ["folder_id"],
           "columnsTo": ["id"],
           "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "video_clip_of_id_video_id_fk": {
-          "name": "video_clip_of_id_video_id_fk",
-          "tableFrom": "video",
-          "tableTo": "video",
-          "columnsFrom": ["clip_of_id"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "video_replaces_video_id_video_id_fk": {
-          "name": "video_replaces_video_id_video_id_fk",
-          "tableFrom": "video",
-          "tableTo": "video",
-          "columnsFrom": ["replaces_video_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -1799,12 +1661,30 @@
           "notNull": false,
           "default": 0
         },
+        "output_tokens": {
+          "name": "output_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "audio_seconds": {
+          "name": "audio_seconds",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "cost_in_cents": {
           "name": "cost_in_cents",
           "type": "integer",
           "primaryKey": false,
           "notNull": false,
           "default": 0
+        },
+        "cost_micros": {
+          "name": "cost_micros",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
         },
         "execution_time_ms": {
           "name": "execution_time_ms",
@@ -1941,6 +1821,305 @@
           "columnsFrom": ["output_asset_id"],
           "columnsTo": ["id"],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.ai_org_settings": {
+      "name": "ai_org_settings",
+      "schema": "",
+      "columns": {
+        "org_id": {
+          "name": "org_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tags_enabled": {
+          "name": "tags_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "instructions": {
+          "name": "instructions",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "extraction_prompt": {
+          "name": "extraction_prompt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "extraction_schema": {
+          "name": "extraction_schema",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "monthly_minutes_limit": {
+          "name": "monthly_minutes_limit",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "monthly_cost_limit_cents": {
+          "name": "monthly_cost_limit_cents",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "ai_org_settings_org_id_organization_id_fk": {
+          "name": "ai_org_settings_org_id_organization_id_fk",
+          "tableFrom": "ai_org_settings",
+          "tableTo": "organization",
+          "columnsFrom": ["org_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.ai_usage": {
+      "name": "ai_usage",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "video_id": {
+          "name": "video_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stage": {
+          "name": "stage",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "audio_seconds": {
+          "name": "audio_seconds",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "input_tokens": {
+          "name": "input_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "output_tokens": {
+          "name": "output_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "cost_micros": {
+          "name": "cost_micros",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ai_usage_orgId_createdAt_idx": {
+          "name": "ai_usage_orgId_createdAt_idx",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ai_usage_videoId_idx": {
+          "name": "ai_usage_videoId_idx",
+          "columns": [
+            {
+              "expression": "video_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ai_usage_org_id_organization_id_fk": {
+          "name": "ai_usage_org_id_organization_id_fk",
+          "tableFrom": "ai_usage",
+          "tableTo": "organization",
+          "columnsFrom": ["org_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "ai_usage_video_id_video_id_fk": {
+          "name": "ai_usage_video_id_video_id_fk",
+          "tableFrom": "ai_usage",
+          "tableTo": "video",
+          "columnsFrom": ["video_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.video_ai_output": {
+      "name": "video_ai_output",
+      "schema": "",
+      "columns": {
+        "video_id": {
+          "name": "video_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tags": {
+          "name": "tags",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tags_model": {
+          "name": "tags_model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tags_updated_at": {
+          "name": "tags_updated_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "extraction": {
+          "name": "extraction",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "extraction_model": {
+          "name": "extraction_model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "extraction_updated_at": {
+          "name": "extraction_updated_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "video_ai_output_video_id_video_id_fk": {
+          "name": "video_ai_output_video_id_video_id_fk",
+          "tableFrom": "video_ai_output",
+          "tableTo": "video",
+          "columnsFrom": ["video_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -4168,50 +4347,11 @@
           "primaryKey": false,
           "notNull": false
         },
-        "source_retention_days": {
-          "name": "source_retention_days",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "playback_token_ttl_seconds": {
           "name": "playback_token_ttl_seconds",
           "type": "integer",
           "primaryKey": false,
           "notNull": false
-        },
-        "default_mp4_support": {
-          "name": "default_mp4_support",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "max_resolution": {
-          "name": "max_resolution",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "hevc_enabled": {
-          "name": "hevc_enabled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "av1_enabled": {
-          "name": "av1_enabled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "hls_encryption": {
-          "name": "hls_encryption",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "live_latency": {
           "name": "live_latency",
@@ -4345,371 +4485,6 @@
           "columnsFrom": ["default_folder_id"],
           "columnsTo": ["id"],
           "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.organization_limits": {
-      "name": "organization_limits",
-      "schema": "",
-      "columns": {
-        "org_id": {
-          "name": "org_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "max_concurrent_transcodes": {
-          "name": "max_concurrent_transcodes",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "max_live_streams": {
-          "name": "max_live_streams",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "live_dvr_max_seconds": {
-          "name": "live_dvr_max_seconds",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "max_simulcast_targets": {
-          "name": "max_simulcast_targets",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "max_upload_bytes": {
-          "name": "max_upload_bytes",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "organization_limits_org_id_organization_id_fk": {
-          "name": "organization_limits_org_id_organization_id_fk",
-          "tableFrom": "organization_limits",
-          "tableTo": "organization",
-          "columnsFrom": ["org_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.audio_track": {
-      "name": "audio_track",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "video_id": {
-          "name": "video_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "language": {
-          "name": "language",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "role": {
-          "name": "role",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'alternate'"
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'ready'"
-        },
-        "playlist_key": {
-          "name": "playlist_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "upload_key": {
-          "name": "upload_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "channels": {
-          "name": "channels",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 2
-        },
-        "is_default": {
-          "name": "is_default",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "position": {
-          "name": "position",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "error_reason": {
-          "name": "error_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "audio_track_videoId_idx": {
-          "name": "audio_track_videoId_idx",
-          "columns": [
-            {
-              "expression": "video_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "position",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "audio_track_video_id_video_id_fk": {
-          "name": "audio_track_video_id_video_id_fk",
-          "tableFrom": "audio_track",
-          "tableTo": "video",
-          "columnsFrom": ["video_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.static_rendition": {
-      "name": "static_rendition",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "video_id": {
-          "name": "video_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'preparing'"
-        },
-        "storage_key": {
-          "name": "storage_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "byte_size": {
-          "name": "byte_size",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "width": {
-          "name": "width",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "height": {
-          "name": "height",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "static_rendition_videoId_name_uidx": {
-          "name": "static_rendition_videoId_name_uidx",
-          "columns": [
-            {
-              "expression": "video_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "name",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "static_rendition_video_id_video_id_fk": {
-          "name": "static_rendition_video_id_video_id_fk",
-          "tableFrom": "static_rendition",
-          "tableTo": "video",
-          "columnsFrom": ["video_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.video_hls_key": {
-      "name": "video_hls_key",
-      "schema": "",
-      "columns": {
-        "video_id": {
-          "name": "video_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "sealed_key": {
-          "name": "sealed_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "video_hls_key_video_id_video_id_fk": {
-          "name": "video_hls_key_video_id_video_id_fk",
-          "tableFrom": "video_hls_key",
-          "tableTo": "video",
-          "columnsFrom": ["video_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -5640,7 +5415,16 @@
     "public.ai_job_type": {
       "name": "ai_job_type",
       "schema": "public",
-      "values": ["transcribe", "translate", "dub", "clean_mode", "generate_metadata", "embed"]
+      "values": [
+        "transcribe",
+        "translate",
+        "dub",
+        "clean_mode",
+        "generate_metadata",
+        "embed",
+        "generate_tags",
+        "extract"
+      ]
     },
     "public.transcript_status": {
       "name": "transcript_status",
