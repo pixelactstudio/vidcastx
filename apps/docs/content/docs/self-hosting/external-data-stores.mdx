@@ -11,10 +11,10 @@ Vidcastx needs Postgres 16 or newer with the `vector` extension (pgvector). Amaz
 
 Two roles connect:
 
-| Role  | Used by                      | Setting                  | Needs                                                  |
-| ----- | ---------------------------- | ------------------------ | ------------------------------------------------------ |
-| Owner | migrate, `postgres-roles`    | `MIGRATION_DATABASE_URL` | Owns the database's `public` schema; may create roles. |
-| API   | the API                      | `DATABASE_URL`           | Created by `postgres-roles`; reads and writes tables.  |
+| Role  | Used by                   | Setting                  | Needs                                                  |
+| ----- | ------------------------- | ------------------------ | ------------------------------------------------------ |
+| Owner | migrate, `postgres-roles` | `MIGRATION_DATABASE_URL` | Owns the database's `public` schema; may create roles. |
+| API   | the API                   | `DATABASE_URL`           | Created by `postgres-roles`; reads and writes tables.  |
 
 `postgres-roles` creates `POSTGRES_APP_USER` with `POSTGRES_APP_PASSWORD` on the managed database after each migration run, so `DATABASE_URL` uses those two:
 

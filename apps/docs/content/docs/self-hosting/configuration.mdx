@@ -67,12 +67,12 @@ These variables live in `prod.env` and are used by the compose file itself. Vari
 | `MINIO_APP_PASSWORD`    | Yes      | none           | That user's password, at least 8 characters: `S3_SECRET_ACCESS_KEY` of every service. Use hex.                                                  |
 | `S3_BUCKET_NAME`        | No       | `vidcastx`     | The bucket. `minio-init` creates it in the bundled MinIO.                                                                                       |
 
-| Variable                 | Required | Default            | Description                                                                                                                       |
-| ------------------------ | -------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| `MIGRATION_DATABASE_URL` | No       | the bundled owner  | The migrate and `postgres-roles` jobs' connection URL. Set it for a managed Postgres. See [External data stores](/docs/self-hosting/external-data-stores). |
-| `DATABASE_URL`           | No       | the bundled API role | The API's connection URL. Set it for a managed Postgres.                                                                        |
-| `REDIS_HOST`             | No       | `redis`            | Redis host of the API and every worker. Set it for a managed Redis.                                                               |
-| `REDIS_PORT`             | No       | `6379`             | Redis port of the API and every worker.                                                                                           |
+| Variable                 | Required | Default              | Description                                                                                                                                                |
+| ------------------------ | -------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MIGRATION_DATABASE_URL` | No       | the bundled owner    | The migrate and `postgres-roles` jobs' connection URL. Set it for a managed Postgres. See [External data stores](/docs/self-hosting/external-data-stores). |
+| `DATABASE_URL`           | No       | the bundled API role | The API's connection URL. Set it for a managed Postgres.                                                                                                   |
+| `REDIS_HOST`             | No       | `redis`              | Redis host of the API and every worker. Set it for a managed Redis.                                                                                        |
+| `REDIS_PORT`             | No       | `6379`               | Redis port of the API and every worker.                                                                                                                    |
 
 Postgres reads `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` only when its volume is empty. Changing them later does not change the database; it only breaks the API's connection URL.
 
