@@ -15,7 +15,7 @@ function facts(overrides: Partial<SystemFacts> = {}): SystemFacts {
   return {
     checks: { postgres: "up", redis: "up", storage: "up" },
     queues: { "video-transcode": queue(), live: queue() },
-    ai: { transcription: true, insights: true, embeddings: true, translation: true, autoTranslation: false },
+    ai: { transcription: true, insights: true, embeddings: true, translation: true, autoTranslation: false, tags: true, extraction: true },
     emailProvider: "smtp",
     liveEnabled: false,
     delivery: "presigned",
@@ -57,7 +57,15 @@ describe("systemIssues (WEB-32)", () => {
     const issues = systemIssues(
       facts({
         emailProvider: "log",
-        ai: { transcription: false, insights: false, embeddings: false, translation: false, autoTranslation: false },
+        ai: {
+          transcription: false,
+          insights: false,
+          embeddings: false,
+          translation: false,
+          autoTranslation: false,
+          tags: false,
+          extraction: false,
+        },
         maintenance: "read-only",
         liveEnabled: true,
         queues: { "video-transcode": queue(), live: queue({ workers: 0 }) },
