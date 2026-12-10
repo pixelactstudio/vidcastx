@@ -8,7 +8,6 @@
  * For real auth usage, see `apps/api/src/auth/server.ts`.
  */
 
-import { createMailer } from "../src/email";
 import { initAuth } from "../src/index";
 
 export const auth = initAuth({
@@ -20,7 +19,8 @@ export const auth = initAuth({
   discordClientId: "dummy",
   discordClientSecret: "dummy",
   email: {
-    mailer: createMailer({ smtp: null, from: "dummy@localhost", logMessageBodies: false }),
+    // Schema generation sends nothing.
+    mailer: { send: () => Promise.resolve() },
     appUrl: "http://localhost:4000",
     verificationRequired: false,
   },

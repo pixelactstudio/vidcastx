@@ -1,5 +1,5 @@
 /** What one API process does. Several processes with different roles share one database and Redis. */
-export const API_ROLES = ["http", "webhooks", "ingest", "ai", "cron"] as const;
+export const API_ROLES = ["http", "webhooks", "ingest", "email", "ai", "cron"] as const;
 export type ApiRole = (typeof API_ROLES)[number];
 
 function isApiRole(value: string): value is ApiRole {
@@ -11,6 +11,7 @@ function isApiRole(value: string): value is ApiRole {
  * - `http`: the API routes (without it only `/health` and `/ready` answer),
  * - `webhooks`: the webhook delivery worker,
  * - `ingest`: the upload-from-a-URL worker,
+ * - `email`: the email delivery worker,
  * - `ai`: the AI worker (also needs AI_WORKER_ENABLED and a provider),
  * - `cron`: the scheduled jobs (dispatcher, reaper, trash purge, upload timeout, live).
  * Returns null when an entry is none of these.

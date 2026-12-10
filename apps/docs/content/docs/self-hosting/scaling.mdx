@@ -112,7 +112,7 @@ The Compose file publishes one API on port `4001`, so `--scale api=N` on the sam
 
 ## Split HTTP from the workers
 
-`API_ROLES` chooses what one API process runs: `all` (the default), or a comma-separated subset of `http` (the API routes), `webhooks`, `ingest` (upload from a URL), `ai` and `cron` (the scheduled jobs). Run the HTTP replicas behind the load balancer with `API_ROLES=http`, and one more process with `API_ROLES=webhooks,ingest,ai,cron`, so a large fetch or a webhook backlog never competes with requests. A process without `http` still answers `/health` and `/ready`. The scheduled jobs take a lock, so running `cron` in several processes is safe but not needed.
+`API_ROLES` chooses what one API process runs: `all` (the default), or a comma-separated subset of `http` (the API routes), `webhooks`, `ingest` (upload from a URL), `email`, `ai` and `cron` (the scheduled jobs). Run the HTTP replicas behind the load balancer with `API_ROLES=http`, and one more process with `API_ROLES=webhooks,ingest,email,ai,cron`, so a large fetch or a webhook backlog never competes with requests. A process without `http` still answers `/health` and `/ready`. The scheduled jobs take a lock, so running `cron` in several processes is safe but not needed.
 
 ## Live streams
 
