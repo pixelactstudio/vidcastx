@@ -72,6 +72,8 @@ const CachedLivePlayable = z.object({
   sessionId: z.string().nullable(),
   latency: z.enum(LIVE_STREAM_LATENCIES),
   lastSessionEndedAt: z.iso.datetime().nullable(),
+  // Cached before LIVE-14: read as none until the second-long entry expires.
+  lastSessionId: z.string().nullable().default(null),
   recordingPlaybackId: z.string().nullable(),
   recordingPolicy: z.enum(PLAYBACK_POLICIES).nullable(),
   // Cached before live captions existed: read as off until the second-long entry expires.

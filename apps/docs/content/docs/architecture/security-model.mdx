@@ -120,6 +120,7 @@ Encoders talk to MediaMTX, never to the API. MediaMTX asks the API about every c
 | A browser going live (WHIP) | A publish token from the API, valid for 5 minutes by default.                                                   |
 | The live worker             | The user `live-worker` with `LIVE_READ_SECRET`, allowed to read, and to publish low-latency renditions.         |
 | MediaMTX's WebRTC relay     | The user `live-relay` with `LIVE_READ_SECRET`.                                                                  |
+| The API (control API)       | The user `vidcastx-api` with `LIVE_READ_SECRET`: the only caller MediaMTX's control API (`9997`) lets in.       |
 
 Refused attempts that presented a credential count toward a limit of 10 a minute per client address and encoder. `POST /api/internal/live/events` carries no credential: the API treats it as a hint and reads the real state from MediaMTX's control API. The live worker strips `LIVE_READ_SECRET` from everything it logs and reports.
 
@@ -137,14 +138,14 @@ Three features make the API or a worker connect to an address a user chose:
 
 ## Secrets at rest
 
-| Secret                  | Stored as                                                                                                                                                         |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Passwords               | Better Auth's password hash.                                                                                                                                      |
-| API keys                | SHA-256 hash.                                                                                                                                                     |
-| Stream keys             | SHA-256 hash of the secret part.                                                                                                                                  |
-| Direct upload tokens    | Hash only (`upload.tokenHash`).                                                                                                                                   |
-| Webhook signing secrets | In clear (`whsec_...`), because the API needs them to sign each delivery. Shown on create and on rotate.                                                          |
-| Simulcast stream keys   | AES-256-GCM with `SIMULCAST_ENCRYPTION_KEY` (64 hex characters). Only the live worker receives them decrypted. Changing the key makes the stored ones unreadable. |
+| Secret                  | Stored as                                                                                                                                                                                                                                                  |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Passwords               | Better Auth's password hash.                                                                                                                                                                                                                               |
+| API keys                | SHA-256 hash.                                                                                                                                                                                                                                              |
+| Stream keys             | SHA-256 hash of the secret part.                                                                                                                                                                                                                           |
+| Direct upload tokens    | Hash only (`upload.tokenHash`).                                                                                                                                                                                                                            |
+| Webhook signing secrets | In clear (`whsec_...`), because the API needs them to sign each delivery. Shown on create and on rotate.                                                                                                                                                   |
+| Simulcast stream keys   | AES-256-GCM with `SIMULCAST_ENCRYPTION_KEY` (64 hex characters). Only the live worker receives them decrypted. Earlier keys in `SIMULCAST_PREVIOUS_ENCRYPTION_KEYS` still decrypt, and a value one of them opened is encrypted again with the current key. |
 
 Webhook deliveries carry `Vidcastx-Signature: t=<unix time>,v1=<hex>`, an HMAC-SHA256 of `<t>.<raw body>` with the endpoint's secret. Receivers should reject a timestamp more than 300 seconds old; see [Verifying webhooks](/docs/api-reference/verifying-webhooks).
 

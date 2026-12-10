@@ -5,11 +5,14 @@ import type { IngestServer } from "@server/live/ingest-servers";
  * `/internal/live/auth` for (viewers with their playback token, the Opus relay with the read secret).
  */
 import { app } from "@server/app";
+import { webrtcPath } from "@server/live/ingest";
 import { LIVE_READER_USER, LIVE_RELAY_USER } from "@server/live/ingest-auth";
 import { moveLiveStream } from "@server/live/lifecycle";
+import { setMediaMtxClient } from "@server/live/mediamtx";
 import { liveSettings } from "@server/live/settings";
 import { generateStreamKey } from "@server/live/stream-key";
 import { liveAuthRateLimiter } from "@server/modules/internal/rate-limiter";
+import { whepRateLimiter } from "@server/modules/v1/playback/rate-limit";
 import { signPlaybackToken } from "@server/modules/v1/playback/token";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -18,6 +21,7 @@ import { insertVideo } from "@vidcastx/testing/fixtures";
 
 import { api, useTestApp } from "../helpers/app";
 import { createOrganization, createSession } from "../helpers/auth";
+import { FakeMediaMtx } from "./fake-mediamtx";
 import { FAKE_ANSWER, FAKE_SESSION_ID, FakeWhepServer } from "./fake-whep";
 import { insertLiveStream, useLiveEnabled } from "./helpers";
 
@@ -29,6 +33,8 @@ const OFFER = "v=0\r\no=- 4611731400430051336 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0
 const READ_SECRET = "r".repeat(40);
 
 const mediaMtx = new FakeWhepServer();
+/** MediaMTX's control API, which the API asks how many WebRTC viewers a stream has. */
+let controlApi = new FakeMediaMtx();
 /** The WHEP listener of a second ingest server, `eu-2`. */
 const secondMediaMtx = new FakeWhepServer();
 beforeAll(async () => {
@@ -51,6 +57,9 @@ beforeEach(async () => {
   setWebrtcUrl(mediaMtx.baseUrl);
   liveSettings.readSecret = READ_SECRET;
   await liveAuthRateLimiter.clear();
+  await whepRateLimiter.clear();
+  controlApi = new FakeMediaMtx();
+  setMediaMtxClient(controlApi);
 });
 
 type StreamOverrides = Parameters<typeof insertLiveStream>[1];
@@ -491,5 +500,35 @@ describe("POST /internal/live/auth: the WebRTC relay", () => {
     });
 
     expect(status).toBe(200);
+  });
+});
+
+describe("WebRTC viewer limits (LIVE-16)", () => {
+  it("refuses an offer once the stream has LIVE_WEBRTC_MAX_VIEWERS viewers, without asking MediaMTX", async () => {
+    const { stream } = await playingStream();
+    const name = webrtcPath(stream.id);
+    const max = liveSettings.webrtcMaxViewers;
+    controlApi.paths.set(name, { name, online: true, onlineSince: null, source: null, readers: max });
+
+    const response = await offer(stream.playbackId);
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({
+      error: "This stream has as many WebRTC viewers as it may; play over HLS",
+    });
+    expect(mediaMtx.requests).toHaveLength(0);
+
+    controlApi.paths.set(name, { name, online: true, onlineSince: null, source: null, readers: max - 1 });
+    expect((await offer(stream.playbackId)).status).toBe(201);
+  });
+
+  it("allows 10 offers a minute from one address, then answers 429", async () => {
+    const { stream } = await playingStream();
+
+    for (let attempt = 0; attempt < 10; attempt++) expect((await offer(stream.playbackId)).status).toBe(201);
+    const refused = await offer(stream.playbackId);
+
+    expect(refused.status).toBe(429);
+    expect(refused.headers.get("retry-after")).toBe("60");
   });
 });

@@ -39,6 +39,16 @@ export async function emitLiveStreamEvent(type: LiveStreamEventType, liveStreamI
   });
 }
 
+/**
+ * Emit a live stream event with the stream as a status move left it (LIVE-22): read again after the
+ * move, a quick next move (connected, then active) would make `live_stream.connected` say `active`.
+ */
+export async function emitLiveStreamEventWith(type: LiveStreamEventType, stream: LiveStream): Promise<void> {
+  await bestEffort(`${type} for ${stream.id}`, async () => {
+    await emitEvent(stream.orgId, type, presentLiveStream(stream));
+  });
+}
+
 /** Emit `live_stream.deleted` for a row that is already gone. */
 export async function emitLiveStreamDeleted(stream: LiveStream): Promise<void> {
   await bestEffort(`live_stream.deleted for ${stream.id}`, async () => {

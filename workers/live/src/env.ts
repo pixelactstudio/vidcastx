@@ -25,6 +25,10 @@ export const env = createEnv({
     LIVE_MAX_STREAMS_PER_WORKER: z.coerce.number().int().min(1).default(4),
     // FFmpeg video encoder for standard mode: libx264 (CPU), or h264_nvenc, h264_vaapi, h264_qsv…
     HW_ENCODER: z.enum(H264_ENCODERS).default("libx264"),
+    // x264 preset of standard mode: faster presets use less CPU per stream, slower ones look better.
+    LIVE_PRESET: z.enum(["ultrafast", "superfast", "veryfast", "faster", "fast", "medium"]).default("veryfast"),
+    // The tallest rendition standard mode encodes (e.g. 720): a 1080p input gets 720p and below. Unset: the input's.
+    LIVE_MAX_HEIGHT: z.coerce.number().int().min(144).max(4320).optional(),
     // One port for GET /health and the internal playlists and segments (GET /live/<stream id>/index.m3u8).
     LIVE_HTTP_PORT: port.default(4200),
     // The address other services (the API) reach this worker at, registered in Redis per stream.

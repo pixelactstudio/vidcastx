@@ -607,6 +607,23 @@ describe("disable, enable and complete", () => {
     expect(ended?.endedAt).toBeInstanceOf(Date);
   });
 
+  it("sets and clears recordingVisibility (CFGO-03)", async () => {
+    const session = await createSession();
+    const created = await create(session.headers, {
+      name: "Town hall",
+      visibility: "public",
+      recordingVisibility: "private",
+    });
+    expect(created.recordingVisibility).toBe("private");
+
+    const { data } = await liveApi({ id: created.id }).patch(
+      { recordingVisibility: null },
+      { headers: session.headers },
+    );
+
+    expect(data?.recordingVisibility).toBeNull();
+  });
+
   it("complete ends the session now and returns the stream to idle", async () => {
     const session = await createSession();
     const stream = await insertLiveStream(session.orgId);

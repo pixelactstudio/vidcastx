@@ -8,7 +8,7 @@ import { findIngestServer } from "../../live/placement";
 import { liveSettings } from "../../live/settings";
 import { requestClientIp } from "./client-ip";
 import { ErrorResponse } from "./model";
-import { liveAuthRateLimiter } from "./rate-limiter";
+import { liveAuthCallerRateLimiter, liveAuthRateLimiter, liveEventsRateLimiter } from "./rate-limiter";
 
 /**
  * MediaMTX's authentication request (`authMethod: http`). Only the fields the
@@ -71,7 +71,7 @@ export const internalLiveController = new Elysia({ prefix: "/live", name: "inter
       const clientIp = requestClientIp({ request, server });
       // The caller (MediaMTX, or anyone calling directly) and the encoder it reports.
       const limitKey = `${clientIp}|${body.ip ?? ""}`;
-      if (await liveAuthRateLimiter.isLimited(limitKey)) {
+      if ((await liveAuthRateLimiter.isLimited(limitKey)) || (await liveAuthCallerRateLimiter.isLimited(clientIp))) {
         console.warn(`[live] Ingest auth rate limit exceeded for ${limitKey}`);
         return status(429, { error: "Too many requests. Try again later." });
       }
@@ -99,7 +99,10 @@ export const internalLiveController = new Elysia({ prefix: "/live", name: "inter
       // Count refusals that presented credentials. MediaMTX first asks without any (RTSP readers),
       // which is the protocol's normal challenge, not a guess.
       const presented = user !== "" || password !== "" || token !== "";
-      if (presented && countsTowardRateLimit(ingestRequest)) await liveAuthRateLimiter.record(limitKey);
+      if (presented && countsTowardRateLimit(ingestRequest)) {
+        await liveAuthRateLimiter.record(limitKey);
+        await liveAuthCallerRateLimiter.record(clientIp);
+      }
       console.warn(`[live] Refused ${body.action} on ${body.path} from ${body.ip ?? "unknown"}: ${decision.error}`);
       const refusal = { error: decision.error };
       return decision.status === 401 ? status(401, refusal) : status(403, refusal);
@@ -119,8 +122,13 @@ export const internalLiveController = new Elysia({ prefix: "/live", name: "inter
   // POST /internal/live/events — MediaMTX reports a path online or offline.
   .post(
     "/events",
-    async function receiveLiveIngestEvent({ body, status }) {
+    async function receiveLiveIngestEvent({ body, status, request, server }) {
       if (!liveSettings.enabled) return status(404, { error: "Not found" });
+      const clientIp = requestClientIp({ request, server });
+      if (!(await liveEventsRateLimiter.isAllowed(clientIp))) {
+        console.warn(`[live] Ingest event rate limit exceeded for ${clientIp}`);
+        return status(429, { error: "Too many requests. Try again later." });
+      }
       const liveStreamId = liveStreamIdFromPath(body.path);
       if (liveStreamId === null) return status(400, { error: "Not a live stream path" });
       const named = namedServer(body.server);
@@ -139,6 +147,12 @@ export const internalLiveController = new Elysia({ prefix: "/live", name: "inter
       // The hook's wget may label the JSON body as a form; it is always JSON.
       parse: "json",
       body: LiveEventBody,
-      response: { 200: LiveEventResponse, 400: ErrorResponse, 404: ErrorResponse, 503: ErrorResponse },
+      response: {
+        200: LiveEventResponse,
+        400: ErrorResponse,
+        404: ErrorResponse,
+        429: ErrorResponse,
+        503: ErrorResponse,
+      },
     },
   );
