@@ -125,10 +125,13 @@ describe("invitation and member uniqueness", () => {
     const { owner, orgId } = await ownerWithOrganization();
     const first = await invite(owner.headers, orgId, "bob@example.com");
 
+    // Better Auth stores the address in lower case, so another case is the same invitation.
+    await expect(invite(owner.headers, orgId, "Bob@Example.com")).rejects.toMatchObject({ statusCode: 400 });
+
     const insert = db.insert(invitation).values({
       id: "inv_duplicate",
       organizationId: orgId,
-      email: "Bob@Example.com",
+      email: "bob@example.com",
       role: "member",
       status: "pending",
       expiresAt: new Date(Date.now() + 60_000),

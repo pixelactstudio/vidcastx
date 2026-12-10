@@ -134,10 +134,11 @@ export const invitation = pgTable(
   (table) => [
     index("invitation_organizationId_idx").on(table.organizationId),
     index("invitation_email_idx").on(table.email),
-    // One pending invitation per address and organization; expired ones are
-    // cancelled before an address is invited again.
+    // One pending invitation per address and organization (Better Auth
+    // stores invited addresses in lower case); expired ones are cancelled
+    // before an address is invited again.
     uniqueIndex("invitation_pending_organizationId_email_uidx")
-      .on(table.organizationId, sql`lower(${table.email})`)
+      .on(table.organizationId, table.email)
       .where(sql`${table.status} = 'pending'`),
   ],
 );
