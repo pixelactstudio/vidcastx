@@ -158,6 +158,7 @@ Leave all three unset when nothing sits in front of the API: anyone could then s
 | What                                        | Limit                                                | Setting                                    |
 | ------------------------------------------- | ---------------------------------------------------- | ------------------------------------------ |
 | View counting                               | 30 per minute per client address                     | `RATE_LIMIT_VIEWS_PER_MINUTE`              |
+| New images rendered on request              | 30 per minute per client address                     | `RATE_LIMIT_IMAGES_PER_MINUTE`             |
 | MCP requests                                | 120 per minute per client address                    | `RATE_LIMIT_MCP_PER_MINUTE`                |
 | Worker tokens (`/api/internal/token`)       | 10 per minute per client address                     | `RATE_LIMIT_WORKER_TOKENS_PER_MINUTE`      |
 | Refused stream keys                         | 10 per minute per encoder address                    | `RATE_LIMIT_LIVE_AUTH_FAILURES_PER_MINUTE` |

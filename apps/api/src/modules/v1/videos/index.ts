@@ -10,9 +10,13 @@ import { resolveOrgLimits } from "../organization-limits/service";
 import { resolveOrgDefaults } from "../organization-settings/service";
 import { playbackTokenTtl } from "../playback/settings";
 import { signPlaybackToken } from "../playback/token";
+import { presentStaticRenditions } from "../media/presenter";
+import { presentReplacement } from "../media/replace";
+import { MediaService } from "../media/service";
 import { captionsController } from "./captions";
 import { emitVideoEvent } from "./events";
 import { decodeListCursor } from "./list-cursor";
+import { videoMediaController } from "./media-routes";
 import {
   AiRerunBody,
   AiRerunResponse,
@@ -96,12 +100,17 @@ const videoItemController = new Elysia({
     "/",
     async function getVideo({ video: { assets, ...video } }) {
       const progress = video.status === "processing" ? await VideoService.transcodeProgress(video) : null;
-      return { ...(await presentVideo(video, assets)), progress };
+      const [presented, staticRenditions, replacement] = await Promise.all([
+        presentVideo(video, assets),
+        presentStaticRenditions(video.id, video.playbackId),
+        presentReplacement(video.id),
+      ]);
+      return { ...presented, progress, staticRenditions, replacement };
     },
     {
       detail: operation("Videos", "Get a video", {
         description:
-          "The video. While it is `processing`, `progress` is how far its transcode is, from 0 to 100; it is null otherwise.",
+          "The video. While it is `processing`, `progress` is how far its transcode is, from 0 to 100; it is null otherwise. `staticRenditions` lists its downloads (MP4, M4A), and `replacement` a new file on its way.",
       }),
       response: { 200: VideoDetailResponse, 404: ErrorResponse },
     },
@@ -215,13 +224,15 @@ const videoItemController = new Elysia({
     async ({ video, body, principal, status }) => {
       const result = await VideoService.updateMetadata(video.id, principal.orgId, body);
       if (!result.ok) return status(400, { error: result.error });
+      // Downloads follow the new setting on a ready video: missing ones are queued, unwanted ones deleted.
+      if (body.mp4Support !== undefined) await MediaService.applyMp4Support(video, body.mp4Support);
       await emitVideoEvent("video.updated", video.id);
       return { status: "updated", videoId: video.id };
     },
     {
       detail: operation("Videos", "Update a video", {
         description:
-          "Change the title, description, visibility, folder, pin state, schedule, `externalId`, `passthrough`, or the AI settings (`aiEnabled`, `aiLanguage`). Making a video public switches its playback policy to `public`. Sends `video.updated`. Owners, admins and API keys can change any video; a member only the videos they uploaded.",
+          "Change the title, description, visibility, folder, pin state, schedule, `externalId`, `passthrough`, the AI settings (`aiEnabled`, `aiLanguage`), or the media settings (`mp4Support`, `maxResolution`, `posterTime`). Making a video public switches its playback policy to `public`. Changing `mp4Support` on a ready video makes the missing downloads from the kept source (`video.static_renditions.ready` follows) and deletes the ones no longer wanted; `maxResolution` and `posterTime` apply the next time the video is transcoded or replaced. Sends `video.updated`. Owners, admins and API keys can change any video; a member only the videos they uploaded.",
       }),
       beforeHandle: function requireEditor({ video, principal, status }) {
         return canEditVideo(principal, video) ? undefined : status(403, { error: EDIT_VIDEO_FORBIDDEN });
@@ -450,19 +461,27 @@ export const videoController = new Elysia({
   .post(
     "/",
     async ({ body, principal, status }) => {
-      const result = await VideoService.createDraft(principal.userId, principal.orgId, body);
+      const { input, ...settings } = body;
+      if (input && "videoId" in input) {
+        if (body.filename !== undefined) return status(400, { error: "Send either filename or input, not both" });
+        const clip = await MediaService.createClip(principal.userId, principal.orgId, { ...settings, input });
+        if (!clip.ok) return status(clip.code, { error: clip.error });
+        await emitVideoEvent("video.created", clip.video.id);
+        return { status: "created", data: clip.video };
+      }
+      const result = await VideoService.createDraft(principal.userId, principal.orgId, { ...settings, input });
       if (!result.ok) return status(400, { error: result.error });
       await emitVideoEvent("video.created", result.video.id);
-      if (body.input) await startIngest({ videoId: result.video.id, orgId: principal.orgId, url: body.input.url });
+      if (input) await startIngest({ videoId: result.video.id, orgId: principal.orgId, url: input.url });
       return { status: "created", data: result.video };
     },
     {
       detail: operation("Videos", "Create a video", {
         description:
-          'Creates a draft video and sends `video.created`. With `filename`, upload the file with the multipart routes to start processing. With `input.url` instead, the API fetches the file: the video stays `draft` while fetching, then is queued like an upload, or becomes `failed` with `failureReason` "Could not fetch the source URL" and sends `video.failed`.',
+          'Creates a draft video and sends `video.created`. With `filename`, upload the file with the multipart routes to start processing; an audio file makes an audio-only video. With `input.url` instead, the API fetches the file: the video stays `draft` while fetching, then is queued like an upload, or becomes `failed` with `failureReason` "Could not fetch the source URL" and sends `video.failed`. With `input: { videoId, start, end }`, the video is a clip of another ready video of the organization: it is cut on the server from that video\'s kept source and queued at once (404 when that video is not found, 409 when it is not ready or its source was deleted).',
       }),
       body: CreateVideoBody,
-      response: { 200: CreateVideoResponse, 400: ErrorResponse },
+      response: { 200: CreateVideoResponse, 400: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse },
     },
   )
 
@@ -471,4 +490,7 @@ export const videoController = new Elysia({
   .use(videoItemController)
 
   // Caption tracks: /:id/captions and /:id/captions/:language
-  .use(captionsController);
+  .use(captionsController)
+
+  // Audio tracks and file replacement: /:id/audio-tracks, /:id/replace, /:id/replacement
+  .use(videoMediaController);

@@ -164,6 +164,7 @@ describe("MCP server: connecting", () => {
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).toSorted()).toEqual(
       [
+        "create_clip",
         "create_folder",
         "create_video_from_url",
         "delete_captions",
@@ -483,6 +484,22 @@ describe("MCP tools", () => {
       await callOk(client, "create_video_from_url", { url: "https://media.example.com/clips/intro.mov" }),
     );
     expect(untitled.title).toBe("intro.mov");
+  });
+
+  it("create_clip queues a clip of a ready video and refuses one whose source is gone", async () => {
+    const { client, orgId } = await tenant();
+    const parent = await insertReadyVideo(orgId, { title: "Keynote" });
+    storage().objects.add(`raw/${orgId}/${parent.id}.mp4`);
+
+    const created = await callOk(client, "create_clip", { videoId: parent.id, start: 10, end: 25 });
+    const clip = VideoShape.parse(created);
+    expect(clip).toEqual(expect.objectContaining({ title: "Keynote (clip)", status: "queued" }));
+    expect(created).toEqual(expect.objectContaining({ clipOf: parent.id, clipStart: 10, clipEnd: 25 }));
+    expectNoInternalFields(created, orgId);
+
+    const gone = await insertReadyVideo(orgId, { sourceDeletedAt: new Date() });
+    expect(await callError(client, "create_clip", { videoId: gone.id, start: 0, end: 5 })).toContain("no longer stored");
+    expect(await callError(client, "create_clip", { videoId: parent.id, start: 5, end: 5.5 })).toContain("at least");
   });
 
   it("create_video_from_url refuses a URL that is not http(s)", async () => {

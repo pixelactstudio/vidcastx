@@ -7,7 +7,9 @@ import { Elysia, t } from "elysia";
 import type { LivePlayable, LiveSegment } from "./live";
 import type { Playable, PlaybackClient, ServableSegment } from "./service";
 import { LivePlayback } from "./live";
-import { viewRateLimiter, whepRateLimiter } from "./rate-limit";
+import type { ImageRequest } from "../media/images";
+import { ANIMATED_MAX_SIDE, planImage, renderedImageUrl, STILL_MAX_SIDE } from "../media/images";
+import { imageRateLimiter, viewRateLimiter, whepRateLimiter } from "./rate-limit";
 import { PlaybackService } from "./service";
 import { whepSessionUrl } from "./urls";
 
@@ -18,6 +20,36 @@ const PlaybackParams = t.Object({ playbackId: t.String({ pattern: "^pb_[A-Za-z0-
 const RenditionParams = t.Object({ playbackId: t.String({ pattern: "^pb_[A-Za-z0-9]+$" }), rendition: t.String() });
 const CaptionFileParams = t.Object({ playbackId: t.String({ pattern: "^pb_[A-Za-z0-9]+$" }), file: t.String() });
 const PlaybackQuery = t.Object({ token: t.Optional(t.String()) });
+const DownloadParams = t.Object({
+  playbackId: t.String({ pattern: "^pb_[A-Za-z0-9]+$" }),
+  name: t.Union([t.Literal("highest.mp4"), t.Literal("audio.m4a")]),
+});
+/** Smallest side of an image, in pixels. */
+const IMAGE_MIN_SIDE = 16;
+const StillQuery = t.Object({
+  token: t.Optional(t.String()),
+  time: t.Optional(t.Numeric({ minimum: 0, description: "Seconds into the video; omit for the poster" })),
+  width: t.Optional(t.Numeric({ minimum: IMAGE_MIN_SIDE, maximum: STILL_MAX_SIDE, description: "Width in pixels, at most 1920" })),
+  height: t.Optional(t.Numeric({ minimum: IMAGE_MIN_SIDE, maximum: STILL_MAX_SIDE, description: "Height in pixels, at most 1920" })),
+  fit: t.Optional(
+    t.Union([t.Literal("contain"), t.Literal("crop"), t.Literal("pad")], {
+      description:
+        "With both width and height: `contain` (default) keeps the aspect inside the box, `crop` fills it, `pad` letterboxes",
+    }),
+  ),
+});
+const AnimatedQuery = t.Object({
+  token: t.Optional(t.String()),
+  start: t.Optional(t.Numeric({ minimum: 0, description: "Seconds into the video; default 0" })),
+  end: t.Optional(t.Numeric({ minimum: 0, description: "Default 5 seconds after `start`; at most 10 after" })),
+  width: t.Optional(t.Numeric({
+      minimum: IMAGE_MIN_SIDE,
+      maximum: ANIMATED_MAX_SIDE,
+      description: "Width in pixels, at most 640; default 320",
+    })),
+  height: t.Optional(t.Numeric({ minimum: IMAGE_MIN_SIDE, maximum: ANIMATED_MAX_SIDE, description: "Height in pixels, at most 640" })),
+  fps: t.Optional(t.Numeric({ minimum: 1, maximum: 30, description: "Frames per second, default 15" })),
+});
 const LowLatencyParams = t.Object({
   playbackId: t.String({ pattern: "^pb_[A-Za-z0-9]+$" }),
   rendition: t.String({ description: "A rendition of the session, e.g. `720p`, or `source` in passthrough mode" }),
@@ -98,6 +130,14 @@ const PlaybackMetadataResponse = t.Object({
         }),
       }),
     ),
+  ),
+  hasVideo: t.Boolean({ description: "False for an audio-only video: players show the poster (its waveform)" }),
+  downloads: t.Array(
+    t.Object({
+      name: t.String({ description: "`highest.mp4` or `audio.m4a`" }),
+      url: t.String({ description: "Download URL (carries the token for signed videos)" }),
+    }),
+    { description: "Files a viewer may download, when the owner turned downloads on" },
   ),
   live: t.Boolean({ description: "True for a live stream" }),
   liveStatus: t.Nullable(
@@ -407,6 +447,111 @@ function whepAnswerResponse(playbackId: string, answer: string, sessionId: strin
   });
 }
 
+/** Whether integer pixel sizes were asked for; the schema checks their range. */
+function integerSides(query: { width?: number; height?: number }): boolean {
+  return [query.width, query.height].every((side) => side === undefined || Number.isInteger(side));
+}
+
+/** Render (or find) an image of a video and redirect to it (API-24). */
+async function serveImage(
+  context: {
+    params: { playbackId: string };
+    token: string | undefined;
+    client: Parameters<typeof requestClientIp>[0];
+    set: { headers: HeaderMap };
+  },
+  request: ImageRequest,
+) {
+  const access = await PlaybackService.authorize(context.params.playbackId, context.token);
+  if (!access.ok) return { code: access.code, error: access.error } as const;
+  const playable = access.playable;
+  if (playable.kind === "live") return { code: 404, error: "A live stream has no images" } as const;
+  const plan = planImage(
+    {
+      orgId: playable.orgId,
+      storageId: playable.storageId,
+      duration: playable.duration,
+      hasVideo: playable.hasVideo,
+      encrypted: playable.encrypted,
+      sourceKey: playable.sourceKey,
+      playlistKey: playable.storageKeys.get("hls_playlist"),
+      playlistVersion: playable.playlistVersion,
+    },
+    request,
+  );
+  if (!plan.ok) return { code: plan.code, error: plan.error } as const;
+  const ip = requestClientIp(context.client);
+  const rendered = await renderedImageUrl(plan, () => imageRateLimiter.isAllowed(ip));
+  if (!rendered.ok) {
+    if (rendered.code === 503) context.set.headers["retry-after"] = "5";
+    return { code: rendered.code, error: rendered.error } as const;
+  }
+  context.set.headers["cache-control"] = cacheControl(playable, "presigned");
+  return { url: rendered.url } as const;
+}
+
+/** The context the image routes read. */
+interface ImageRouteContext {
+  params: { playbackId: string };
+  request: Request;
+  server: Parameters<typeof requestClientIp>[0]["server"];
+  set: { headers: HeaderMap };
+  status: (code: 400 | 401 | 403 | 404 | 409 | 429 | 502 | 503, body: { error: string }) => unknown;
+  redirect: (url: string, code: 302) => unknown;
+}
+
+async function stillImage(
+  context: ImageRouteContext & {
+    query: { token?: string; time?: number; width?: number; height?: number; fit?: "contain" | "crop" | "pad" };
+  },
+  format: "jpg" | "png" | "webp",
+) {
+  const { query } = context;
+  if (!integerSides(query)) return context.status(400, { error: "width and height are whole pixels" });
+  const result = await serveImage(
+    { params: context.params, token: query.token, client: context, set: context.set },
+    { kind: "still", format, time: query.time ?? 0, width: query.width, height: query.height, fit: query.fit },
+  );
+  return "url" in result ? context.redirect(result.url, 302) : context.status(result.code, { error: result.error });
+}
+
+async function animatedImage(
+  context: ImageRouteContext & {
+    query: { token?: string; start?: number; end?: number; width?: number; height?: number; fps?: number };
+  },
+  format: "gif" | "webp",
+) {
+  const { query } = context;
+  if (!integerSides(query)) return context.status(400, { error: "width and height are whole pixels" });
+  if (query.start !== undefined && query.end !== undefined && query.end <= query.start) {
+    return context.status(400, { error: "end must be after start" });
+  }
+  const result = await serveImage(
+    { params: context.params, token: query.token, client: context, set: context.set },
+    {
+      kind: "animated",
+      format,
+      start: query.start,
+      end: query.end,
+      width: query.width,
+      height: query.height,
+      fps: query.fps === undefined ? undefined : Math.round(query.fps),
+    },
+  );
+  return "url" in result ? context.redirect(result.url, 302) : context.status(result.code, { error: result.error });
+}
+
+const IMAGE_RESPONSES = {
+  302: { description: "Redirect to a presigned URL of the image" },
+  400: { description: "A range or size the image cannot have" },
+  401: { description: "Signed video and no token" },
+  403: { description: "Invalid or expired token" },
+  404: { description: "Unknown, trashed or not-ready video, a live stream, or an audio-only video" },
+  409: { description: "An encrypted video whose source file was deleted" },
+  429: { description: "Too many new images from this address; cached ones are still served" },
+  503: { description: "Still rendering after 30 seconds; try again (`Retry-After`)" },
+};
+
 /**
  * Public playback (no session): HLS playlists rewritten to API and presigned
  * storage URLs, plus redirects to the poster and hover preview.
@@ -575,7 +720,10 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
   )
   .get(
     "/:playbackId/thumbnail.jpg",
-    async function getThumbnail({ params, query, set, status, redirect }) {
+    async function getThumbnail({ params, query, request, server, set, status, redirect }) {
+      if (query.time !== undefined || query.width !== undefined || query.height !== undefined) {
+        return stillImage({ params, query, request, server, set, status, redirect }, "jpg");
+      }
       const access = await PlaybackService.authorize(params.playbackId, query.token);
       if (!access.ok) return status(access.code, { error: access.error });
 
@@ -585,18 +733,157 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
       return redirect(url, 302);
     },
     {
-      detail: operation("Playback", "Get the poster image", {
+      detail: operation("Playback", "Get the poster or a still", {
         auth: "public",
-        description: "Redirects to the thumbnail.",
+        description:
+          "Without a query, redirects to the poster. With `time`, `width` or `height`, redirects to a JPEG still of the video at `time` seconds (default 0), resized to fit: rendered by the transcoder on first request (the request waits for it), then served from storage. An audio-only video's poster is its waveform; it has no stills.",
+        responses: IMAGE_RESPONSES,
+      }),
+      params: PlaybackParams,
+      query: StillQuery,
+    },
+  )
+  .get(
+    "/:playbackId/thumbnail.png",
+    async function getPngStill(context) {
+      return stillImage(context, "png");
+    },
+    {
+      detail: operation("Playback", "Get a PNG still", {
+        auth: "public",
+        description: "A PNG still at `time` seconds; the same options as `thumbnail.jpg`.",
+        responses: IMAGE_RESPONSES,
+      }),
+      params: PlaybackParams,
+      query: StillQuery,
+    },
+  )
+  .get(
+    "/:playbackId/thumbnail.webp",
+    async function getWebpStill(context) {
+      return stillImage(context, "webp");
+    },
+    {
+      detail: operation("Playback", "Get a WebP still", {
+        auth: "public",
+        description: "A WebP still at `time` seconds; the same options as `thumbnail.jpg`.",
+        responses: IMAGE_RESPONSES,
+      }),
+      params: PlaybackParams,
+      query: StillQuery,
+    },
+  )
+  .get(
+    "/:playbackId/animated.gif",
+    async function getAnimatedGif(context) {
+      return animatedImage(context, "gif");
+    },
+    {
+      detail: operation("Playback", "Get an animated GIF", {
+        auth: "public",
+        description:
+          "An animated GIF of `start` to `end` seconds (at most 10 seconds), 320 pixels wide by default, at `fps` frames per second (default 15). Rendered on first request, then served from storage.",
+        responses: IMAGE_RESPONSES,
+      }),
+      params: PlaybackParams,
+      query: AnimatedQuery,
+    },
+  )
+  .get(
+    "/:playbackId/animated.webp",
+    async function getAnimatedWebp(context) {
+      return animatedImage(context, "webp");
+    },
+    {
+      detail: operation("Playback", "Get an animated WebP", {
+        auth: "public",
+        description: "An animated WebP; the same options as `animated.gif`, and smaller.",
+        responses: IMAGE_RESPONSES,
+      }),
+      params: PlaybackParams,
+      query: AnimatedQuery,
+    },
+  )
+  .get(
+    "/:playbackId/key",
+    async function getHlsKey({ params, query, set, status }) {
+      const access = await PlaybackService.authorize(params.playbackId, query.token);
+      if (!access.ok) return status(access.code, { error: access.error });
+      if (access.playable.kind === "live") return status(404, { error: "Key not found" });
+      const key = await PlaybackService.hlsKey(access.playable);
+      if (!key) return status(404, { error: "Key not found" });
+      return new Response(key, {
+        headers: {
+          "content-type": "application/octet-stream",
+          "cache-control": access.playable.policy === "signed" ? "private, no-store" : "private, max-age=3600",
+          "access-control-allow-origin": "*",
+        },
+      });
+    },
+    {
+      detail: operation("Playback", "Get the decryption key", {
+        auth: "public",
+        description:
+          "The 16-byte AES-128 key of an encrypted video (MKT-04), which its media playlists name in `#EXT-X-KEY`. Served under the video's playback rules: a signed video's needs `?token=`, a public video's is public too. This keeps segments useless away from the player's API; it is not DRM.",
         responses: {
-          302: { description: "Redirect to a presigned URL of the file" },
+          200: { description: "The key, 16 bytes" },
           401: { description: "Signed video and no token" },
           403: { description: "Invalid or expired token" },
-          404: { description: "Unknown, trashed or not-ready video, or the file does not exist" },
+          404: { description: "Unknown video, or one that is not encrypted" },
         },
       }),
       params: PlaybackParams,
       query: PlaybackQuery,
+    },
+  )
+  .get(
+    "/:playbackId/download/:name",
+    async function getDownload({ params, query, set, status, redirect }) {
+      const access = await PlaybackService.authorize(params.playbackId, query.token);
+      if (!access.ok) return status(access.code, { error: access.error });
+      if (access.playable.kind === "live") return status(404, { error: "Download not found" });
+      const url = await PlaybackService.downloadUrl(access.playable, params.name, access.grant);
+      if (!url) return status(404, { error: "Download not found" });
+      set.headers["cache-control"] = cacheControl(access.playable, "presigned");
+      return redirect(url, 302);
+    },
+    {
+      detail: operation("Playback", "Download a video file", {
+        auth: "public",
+        description:
+          "Redirects to a download of the video (MKT-07), saved under its title: `highest.mp4` (H.264 and AAC, at most 1080p) or `audio.m4a`. Only the downloads its `mp4Support` asks for exist, once ready. Signed videos need `?token=`.",
+        responses: {
+          302: { description: "Redirect to a presigned URL of the file" },
+          401: { description: "Signed video and no token" },
+          403: { description: "Invalid or expired token" },
+          404: { description: "Unknown video, or no such download ready" },
+        },
+      }),
+      params: DownloadParams,
+      query: PlaybackQuery,
+    },
+  )
+  .get(
+    "/:playbackId/audio/:file",
+    async function getAudioTrackPlaylist({ params, query, set, status }) {
+      const access = await PlaybackService.authorize(params.playbackId, query.token);
+      if (!access.ok) return status(access.code, { error: access.error });
+      if (access.playable.kind === "live") return status(404, { error: "Audio track not found" });
+      const body = await PlaybackService.uploadedAudioPlaylist(access.playable, params.file, access.grant);
+      if (body === null) return status(404, { error: "Audio track not found" });
+      set.headers["content-type"] = HLS_CONTENT_TYPE;
+      set.headers["cache-control"] = cacheControl(access.playable, "presigned");
+      return body;
+    },
+    {
+      detail: operation("Playback", "Get an audio track playlist", {
+        auth: "public",
+        description:
+          "The HLS media playlist of an uploaded audio track (`<trackId>.m3u8`), which the master playlist offers as an alternate audio rendition. Segments are presigned.",
+      }),
+      params: CaptionFileParams,
+      query: PlaybackQuery,
+      response: { 200: t.String(), 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse },
     },
   )
   .get(

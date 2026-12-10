@@ -101,6 +101,8 @@ export const env = createEnv({
       .optional(),
     // Rate limits, shared by every API process through Redis.
     RATE_LIMIT_VIEWS_PER_MINUTE: z.coerce.number().int().min(1).default(30),
+    // New images rendered on request (thumbnails at a time, animated GIF/WebP) per minute per client address.
+    RATE_LIMIT_IMAGES_PER_MINUTE: z.coerce.number().int().min(1).default(30),
     RATE_LIMIT_MCP_PER_MINUTE: z.coerce.number().int().min(1).default(120),
     RATE_LIMIT_WORKER_TOKENS_PER_MINUTE: z.coerce.number().int().min(1).default(10),
     RATE_LIMIT_LIVE_AUTH_FAILURES_PER_MINUTE: z.coerce.number().int().min(1).default(10),

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { CaptionKind } from "@vidcastx/database/schema/caption-schema";
+import type { AudioTrackRole, AudioTrackSource, StaticRenditionName } from "@vidcastx/database/schema/media-schema";
 import type { AssetType, PlaybackPolicy } from "@vidcastx/database/schema/video-schema";
 import type { ObjectInfo, ObjectStreamResult } from "@vidcastx/storage";
 import { videoTranscript } from "@server/ai/read";
@@ -18,8 +19,12 @@ import { cachedLivePlayable, cachedPlayable, cachedPlaylist, peekLivePlayable } 
 import { cdnFileUrl, checkFileCredentials, deliversThroughCdn, IMMUTABLE, signedCacheControl } from "./delivery";
 import { isPlaying, liveWebrtcUrl, loadLivePlayable } from "./live";
 import { inLiveOrganization } from "./live-organization";
+import type { AudioRendition } from "./playlist";
+import { hlsKeyBytes } from "../media/hls-key";
 import {
+  addAudioRenditions,
   addSubtitleRenditions,
+  HLS_KEY_URI,
   isRenditionPlaylistName,
   playlistUris,
   resolvePlaylistKey,
@@ -30,7 +35,10 @@ import { playbackSettings, presignSeconds } from "./settings";
 import { rewriteStoryboardSheets, storyboardSheetUris } from "./storyboard";
 import { playbackTokenExpiry, signPlaybackToken } from "./token";
 import {
+  audioTrackPlaylistUrl,
   captionsUrl,
+  downloadUrl,
+  hlsKeyUrl,
   masterPlaylistUrl,
   playbackBaseUrl,
   posterUrl,
@@ -82,6 +90,38 @@ export interface VideoPlayable {
   /** Every caption track, oldest first. */
   captions: PlayableCaption[];
   chapters: PlaybackChapter[];
+  videoId: string;
+  orgId: string;
+  /** False for an audio-only video. */
+  hasVideo: boolean;
+  /** Whether the segments are AES-128 encrypted (MKT-04): the key route serves the key. */
+  encrypted: boolean;
+  /** Audio tracks a player can choose between, in menu order (TX-30, MKT-09). */
+  audioTracks: PlayableAudioTrack[];
+  /** Ready downloads (MKT-07). */
+  downloads: PlayableDownload[];
+  /** The source file, while it is kept: stills and animations are rendered from it (API-24). */
+  sourceKey: string | null;
+  /** The id whose folders hold the media (a replaced video's is its replacement's). */
+  storageId: string;
+}
+
+/** An audio track as playback serves it; storage keys never leave the API. */
+export interface PlayableAudioTrack {
+  id: string;
+  name: string;
+  language: string | null;
+  role: AudioTrackRole;
+  source: AudioTrackSource;
+  /** Null for the track muxed into the renditions. */
+  playlistKey: string | null;
+  isDefault: boolean;
+}
+
+/** A ready download as playback serves it. */
+export interface PlayableDownload {
+  name: StaticRenditionName;
+  storageKey: string;
 }
 
 /** A caption track as playback serves it; the storage key never leaves the API. */
@@ -132,6 +172,10 @@ export interface PlaybackMetadata {
   createdAt: Date;
   chapters: PlaybackChapter[];
   captions: PlaybackCaption[];
+  /** False for an audio-only video. */
+  hasVideo: boolean;
+  /** Ready downloads (MKT-07). */
+  downloads: { name: string; url: string }[];
   /** True for a live stream. */
   live: boolean;
   /** The live stream's status; null for a video. */
@@ -189,6 +233,8 @@ export function segmentVersion(playlistUpdatedAt: Date, publishedAt: Date | null
 async function loadPlayable(playbackId: string): Promise<VideoPlayable | null> {
   const video = await db.query.videos.findFirst({
     columns: {
+      id: true,
+      orgId: true,
       playbackId: true,
       playbackPolicy: true,
       title: true,
@@ -198,6 +244,11 @@ async function loadPlayable(playbackId: string): Promise<VideoPlayable | null> {
       aspectRatio: true,
       createdAt: true,
       publishedAt: true,
+      hasVideo: true,
+      encrypted: true,
+      masterAccessUrl: true,
+      sourceDeletedAt: true,
+      storageId: true,
     },
     where: and(
       eq(videos.playbackId, playbackId),
@@ -215,6 +266,23 @@ async function loadPlayable(playbackId: string): Promise<VideoPlayable | null> {
         columns: { timestamp: true, title: true },
         where: (chapter) => isNull(chapter.deletedAt),
         orderBy: (chapter) => [asc(chapter.timestamp)],
+      },
+      audioTracks: {
+        columns: {
+          id: true,
+          name: true,
+          language: true,
+          role: true,
+          source: true,
+          playlistKey: true,
+          isDefault: true,
+        },
+        where: (track) => eq(track.status, "ready"),
+        orderBy: (track) => [asc(track.source), asc(track.position), asc(track.createdAt)],
+      },
+      staticRenditions: {
+        columns: { name: true, storageKey: true },
+        where: (rendition) => eq(rendition.status, "ready"),
       },
     },
   });
@@ -238,6 +306,16 @@ async function loadPlayable(playbackId: string): Promise<VideoPlayable | null> {
     createdAt: video.createdAt,
     captions: video.captionTracks,
     chapters: video.chapters.map((c) => ({ start: c.timestamp, title: c.title })),
+    videoId: video.id,
+    orgId: video.orgId,
+    hasVideo: video.hasVideo,
+    encrypted: video.encrypted,
+    audioTracks: video.audioTracks,
+    downloads: video.staticRenditions.flatMap((rendition) =>
+      rendition.storageKey === null ? [] : [{ name: rendition.name, storageKey: rendition.storageKey }],
+    ),
+    sourceKey: video.sourceDeletedAt ? null : video.masterAccessUrl,
+    storageId: video.storageId ?? video.id,
   };
 }
 
@@ -254,6 +332,36 @@ async function findPlayable(playbackId: string): Promise<Playable | null> {
   const video = await cachedPlayable(playbackId, loadPlayable);
   if (video || !liveSettings.enabled) return video;
   return cachedLivePlayable(playbackId, loadLivePlayable);
+}
+
+/** The audio renditions the master playlist offers: every ready track, uploaded ones on this API's route. */
+function audioRenditions(playable: VideoPlayable, token: string | undefined): AudioRendition[] {
+  const base = playbackBaseUrl(playable.playbackId);
+  const query = tokenQuery(token);
+  const anyDefault = playable.audioTracks.some((track) => track.isDefault);
+  return playable.audioTracks.map((track, index) => {
+    let uri: string | null = null;
+    if (track.playlistKey !== null) {
+      uri =
+        track.source === "upload"
+          ? audioTrackPlaylistUrl(playable.playbackId, track.id, token)
+          : `${base}/${track.playlistKey.slice(track.playlistKey.lastIndexOf("/") + 1)}${query}`;
+    }
+    return {
+      name: track.name,
+      language: track.language,
+      uri,
+      default: anyDefault ? track.isDefault : index === 0,
+      describesVideo: track.role === "description",
+    };
+  });
+}
+
+/** A file name from a video title: no path separators, quotes or control characters, at most 100 characters. */
+export function downloadTitle(title: string): string {
+  // oxlint-disable-next-line no-control-regex -- control characters are what this strips
+  const safe = title.replaceAll(/[\\/:*?"<>|\u0000-\u001f]/g, " ").trim().slice(0, 100);
+  return safe === "" ? "video" : safe;
 }
 
 /** A playlist file of `playable`, cached by key and playlist version. */
@@ -373,6 +481,8 @@ async function liveMetadata(live: LivePlayable, grant: PlaybackGrant | undefined
     createdAt: live.createdAt,
     chapters: [],
     captions: [],
+    hasVideo: true,
+    downloads: [],
     live: true,
     liveStatus: live.status,
     liveLatency: isPlaying(live) ? live.latency : null,
@@ -430,6 +540,11 @@ export const PlaybackService = {
         forced: track.forced,
         kind: track.kind,
       })),
+      hasVideo: playable.hasVideo,
+      downloads: playable.downloads.map((download) => ({
+        name: download.name,
+        url: downloadUrl(playbackId, download.name, token),
+      })),
       live: false,
       liveStatus: null,
       liveLatency: null,
@@ -453,7 +568,7 @@ export const PlaybackService = {
     const rewritten = rewritePlaylistUris(master, (uri) =>
       isRenditionPlaylistName(uri) ? `${base}/${uri}${query}` : null,
     );
-    return addSubtitleRenditions(
+    const withSubtitles = addSubtitleRenditions(
       rewritten,
       playable.captions.map((track) => ({
         language: track.language,
@@ -464,6 +579,7 @@ export const PlaybackService = {
         kind: track.kind,
       })),
     );
+    return addAudioRenditions(withSubtitles, audioRenditions(playable, token));
   },
 
   /**
@@ -524,6 +640,10 @@ export const PlaybackService = {
     const urls = new Map<string, string>();
     await Promise.all(
       playlistUris(playlist).map(async (uri) => {
+        if (uri === HLS_KEY_URI) {
+          urls.set(uri, hlsKeyUrl(playable.playbackId, grant?.token));
+          return;
+        }
         const key = resolvePlaylistKey(dir, uri);
         if (!key) return;
         const file = { uri, key, version: playable.playlistVersion, types: SEGMENT_TYPES };
@@ -531,6 +651,44 @@ export const PlaybackService = {
       }),
     );
     return rewritePlaylistUris(playlist, (uri) => urls.get(uri) ?? null);
+  },
+
+  /**
+   * The media playlist of an uploaded audio track (MKT-09), named
+   * `<trackId>.m3u8`, with its segments presigned like a rendition's.
+   */
+  async uploadedAudioPlaylist(playable: VideoPlayable, file: string, grant?: PlaybackGrant): Promise<string | null> {
+    const track = playable.audioTracks.find(
+      (entry) => entry.source === "upload" && entry.playlistKey !== null && file === `${entry.id}.m3u8`,
+    );
+    if (!track?.playlistKey) return null;
+    const dir = directoryOf(track.playlistKey);
+    const playlist = await objectStorage().readText(track.playlistKey);
+    if (playlist === null) return null;
+    const urls = new Map<string, string>();
+    await Promise.all(
+      playlistUris(playlist).map(async (uri) => {
+        const key = resolvePlaylistKey(dir, uri);
+        if (key) urls.set(uri, await objectStorage().signedGetUrl(key, presignSeconds(grant)));
+      }),
+    );
+    return rewritePlaylistUris(playlist, (uri) => urls.get(uri) ?? null);
+  },
+
+  /** The 16-byte AES-128 key of an encrypted video, or null when it has none (MKT-04). */
+  async hlsKey(playable: VideoPlayable): Promise<Uint8Array | null> {
+    return playable.encrypted ? hlsKeyBytes(playable.videoId) : null;
+  },
+
+  /**
+   * A presigned URL that downloads one of the video's files (MKT-07),
+   * saved as the video's title; null when it has no such download ready.
+   */
+  async downloadUrl(playable: VideoPlayable, name: string, grant?: PlaybackGrant): Promise<string | null> {
+    const download = playable.downloads.find((entry) => entry.name === name);
+    if (!download) return null;
+    const extension = name.slice(name.lastIndexOf("."));
+    return objectStorage().signedGetUrl(download.storageKey, presignSeconds(grant), `${downloadTitle(playable.title)}${extension}`);
   },
 
   /**

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { CAPTION_KINDS } from "@vidcastx/database/schema/caption-schema";
+import { AUDIO_TRACK_ROLES, AUDIO_TRACK_SOURCES, STATIC_RENDITION_NAMES } from "@vidcastx/database/schema/media-schema";
 import { LIVE_STREAM_LATENCIES, LIVE_STREAM_STATUSES } from "@vidcastx/database/schema/live-stream-schema";
 import { assetTypeEnum, PLAYBACK_POLICIES } from "@vidcastx/database/schema/video-schema";
 import { redis } from "@vidcastx/redis";
@@ -69,6 +70,24 @@ const CachedPlayable = z.object({
     }),
   ),
   chapters: z.array(z.object({ start: z.number(), title: z.string() })),
+  videoId: z.string(),
+  orgId: z.string(),
+  hasVideo: z.boolean(),
+  encrypted: z.boolean(),
+  audioTracks: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      language: z.string().nullable(),
+      role: z.enum(AUDIO_TRACK_ROLES),
+      source: z.enum(AUDIO_TRACK_SOURCES),
+      playlistKey: z.string().nullable(),
+      isDefault: z.boolean(),
+    }),
+  ),
+  downloads: z.array(z.object({ name: z.enum(STATIC_RENDITION_NAMES), storageKey: z.string() })),
+  sourceKey: z.string().nullable(),
+  storageId: z.string(),
 });
 
 const CachedLivePlayable = z.object({

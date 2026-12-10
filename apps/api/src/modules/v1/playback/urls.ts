@@ -83,3 +83,18 @@ export function liveSegmentUrl(
 ): string {
   return `${env.API_PUBLIC_URL}${segmentPath(playbackId, access, sessionId, file)}${tokenQuery(token)}`;
 }
+
+/** A download of a video (MKT-07): redirects to the stored MP4 or M4A. */
+export function downloadUrl(playbackId: string, name: string, token?: string): string {
+  return `${playbackBaseUrl(playbackId)}/download/${encodeURIComponent(name)}${tokenQuery(token)}`;
+}
+
+/** The HLS playlist of an uploaded audio track (MKT-09), referenced from the master playlist. */
+export function audioTrackPlaylistUrl(playbackId: string, trackId: string, token?: string): string {
+  return `${playbackBaseUrl(playbackId)}/audio/${encodeURIComponent(trackId)}.m3u8${tokenQuery(token)}`;
+}
+
+/** The AES-128 key of an encrypted video (MKT-04), referenced from its media playlists. */
+export function hlsKeyUrl(playbackId: string, token?: string): string {
+  return `${playbackBaseUrl(playbackId)}/key${tokenQuery(token)}`;
+}

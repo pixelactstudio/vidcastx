@@ -1,4 +1,5 @@
 import type { PublicLiveSession, PublicLiveStream, PublicSimulcastTarget } from "@server/live/presenter";
+import type { PublicStaticRendition } from "@server/modules/v1/media/presenter";
 import type { PublicUpload } from "@server/modules/v1/uploads/presenter";
 import type { PublicVideo } from "@server/modules/v1/videos/presenter";
 import type { CaptionSource } from "@vidcastx/database/schema/caption-schema";
@@ -32,6 +33,8 @@ export interface WebhookEventData {
   "video.ai.ready": PublicVideo;
   /** An AI run gave up: its retries ran out, or a failure would repeat (a refusal, a bad key). */
   "video.ai.failed": PublicVideo;
+  /** A video's downloads (MKT-07) are ready: after its transcode, or after `mp4Support` was turned on. */
+  "video.static_renditions.ready": { video: PublicVideo; staticRenditions: PublicStaticRendition[] };
   /** A caption track was added or replaced (generated, translated or uploaded). */
   "video.captions.ready": { video: PublicVideo; track: CaptionTrackEvent };
   /** A caption track was deleted. */
@@ -98,6 +101,7 @@ export const SUBSCRIBABLE_EVENT_TYPES = [
   "video.ai.failed",
   "video.captions.ready",
   "video.captions.deleted",
+  "video.static_renditions.ready",
   "upload.created",
   "upload.completed",
   "upload.cancelled",

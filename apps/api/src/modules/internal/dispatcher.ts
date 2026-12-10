@@ -2,6 +2,7 @@ import type { TranscodeJobData } from "@vidcastx/queue/types";
 import { env } from "@server/env";
 import { isReadOnly } from "@server/lib/maintenance";
 import { runExclusive } from "@server/lib/redis-lock";
+import { transcodeJobMedia } from "@server/modules/v1/media/options";
 import { instanceLimitSettings } from "@server/modules/v1/organization-limits/service";
 import { failVideo } from "@server/modules/v1/videos/events";
 import { tryCatch } from "@server/utils/try-catch";
@@ -84,11 +85,16 @@ async function dispatchOne(video: QueuedVideo, enqueue: EnqueueTranscode): Promi
     .returning({ id: videos.id });
   if (!claimed) return;
 
+  const source = video.masterAccessUrl;
   const [, enqueueError] = await tryCatch(
-    enqueue(
-      { videoId: video.id, orgId: video.orgId, userId: video.uploaderId, s3InputKey: video.masterAccessUrl },
-      transcodeJobId(video.id, video.requeueCount),
-    ),
+    (async () => {
+      // The video's and organization's media settings, read now so a change before dispatch applies.
+      const media = await transcodeJobMedia(video.id);
+      return enqueue(
+        { videoId: video.id, orgId: video.orgId, userId: video.uploaderId, s3InputKey: source, ...media },
+        transcodeJobId(video.id, video.requeueCount),
+      );
+    })(),
   );
   if (enqueueError) {
     console.error(`[Dispatcher] Could not queue video ${video.id}, returning it to the queue:`, enqueueError);

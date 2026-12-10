@@ -207,6 +207,8 @@ export const FolderService = {
     const filters = and(
       eq(videos.orgId, orgId),
       isNull(videos.deletedAt),
+      // A file replacement (MKT-44) is part of the video it replaces, not a video of its own.
+      isNull(videos.replacesVideoId),
       parentId === null ? isNull(videos.folderId) : eq(videos.folderId, parentId),
       query.status === "all" ? undefined : inArray(videos.status, STATUS_GROUPS[query.status]),
       query.q ? ilike(videos.title, `%${escapeLike(query.q)}%`) : undefined,

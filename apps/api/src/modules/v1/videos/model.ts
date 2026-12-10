@@ -3,7 +3,15 @@ import { createSelectSchema } from "drizzle-typebox";
 import { t } from "elysia";
 
 import { CAPTION_KINDS, CAPTION_SOURCES } from "@vidcastx/database/schema/caption-schema";
-import { videos, videoStatusEnum } from "@vidcastx/database/schema/video-schema";
+import {
+  AUDIO_TRACK_ROLES,
+  AUDIO_TRACK_SOURCES,
+  AUDIO_TRACK_STATUSES,
+  STATIC_RENDITION_NAMES,
+  STATIC_RENDITION_STATUSES,
+} from "@vidcastx/database/schema/media-schema";
+import { MAX_RESOLUTIONS, MP4_SUPPORT_VALUES, videos, videoStatusEnum } from "@vidcastx/database/schema/video-schema";
+import { EXTRA_CODECS } from "@vidcastx/queue/types";
 
 /**
  * Schemas derived from Drizzle table using drizzle-typebox
@@ -54,8 +62,37 @@ export const VideoResponse = t.Composite([
     previewUrl: t.Nullable(t.String()),
     // API playback proxy URL (master.m3u8); signed videos need `?token=`.
     playbackUrl: t.Nullable(t.String()),
+    hasVideo: t.Boolean({ description: "False for an audio-only video (an audio file was uploaded)" }),
+    mp4Support: t.Nullable(
+      t.UnionEnum(MP4_SUPPORT_VALUES, {
+        description: "Downloads of this video; null follows the organization's default",
+      }),
+    ),
+    maxResolution: t.Nullable(
+      t.Integer({ description: "Tallest rendition in pixels; null follows the organization's default" }),
+    ),
+    codecs: t.Array(t.UnionEnum(EXTRA_CODECS), {
+      description: "Codec ladders the master playlist carries beside H.264 (`hevc`, `av1`)",
+    }),
+    encrypted: t.Boolean({ description: "Whether the HLS segments are AES-128 encrypted" }),
+    posterTime: t.Nullable(t.Number({ description: "Seconds into the video the poster is taken at; null: automatic" })),
+    clipOf: t.Nullable(t.String({ description: "The video this one is a clip of; null when it is not a clip" })),
+    clipStart: t.Nullable(t.Number()),
+    clipEnd: t.Nullable(t.Number()),
   }),
 ]);
+
+/** A choice of `mp4Support`, as requests send it. */
+export const Mp4SupportInput = t.UnionEnum(MP4_SUPPORT_VALUES, {
+  description:
+    "`capped-1080p`: an MP4 of at most 1080p and the audio as M4A; `audio-only`: the M4A only; `none`: no downloads",
+});
+
+/** A choice of `maxResolution`, as requests send it. */
+export const MaxResolutionInput = t.Union(
+  MAX_RESOLUTIONS.map((height) => t.Literal(height)),
+  { description: "Tallest rendition: 720, 1080, 1440 or 2160. A video is never upscaled." },
+);
 
 export const ExternalId = t.String({
   minLength: 1,
@@ -78,13 +115,14 @@ export const AiLanguage = t.String({
 
 // Create draft video — filename, contentType and input are API-only, not stored in DB.
 /**
- * The type a source upload may declare: any `video/*`, or the generic types
- * browsers give MXF and other broadcast containers. The file's extension is
+ * The type a source upload may declare: any `video/*` or `audio/*` (an
+ * audio file becomes an audio-only video), or the generic types browsers
+ * give MXF and other broadcast containers. The file's extension is
  * what decides whether it is accepted (`@vidcastx/media-formats`); no other
  * type (HTML, scripts) can ever be stored as a source.
  */
 const SourceContentType = t.String({
-  pattern: "^(video/[A-Za-z0-9.+-]+|application/(mxf|octet-stream))$",
+  pattern: "^((video|audio)/[A-Za-z0-9.+-]+|application/(mxf|octet-stream|ogg))$",
   maxLength: 255,
 });
 
@@ -99,16 +137,29 @@ export const CreateVideoBody = t.Object({
   ),
   contentType: t.Optional(SourceContentType),
   input: t.Optional(
-    t.Object(
-      {
-        url: t.String({
-          minLength: 1,
-          maxLength: 2048,
-          description: "Public http(s) URL of the video file",
-        }),
-      },
-      { description: "Fetch the file from a URL instead of uploading it; omit `filename` and `contentType`" },
-    ),
+    t.Union([
+      t.Object(
+        {
+          url: t.String({
+            minLength: 1,
+            maxLength: 2048,
+            description: "Public http(s) URL of the video file",
+          }),
+        },
+        { description: "Fetch the file from a URL instead of uploading it; omit `filename` and `contentType`" },
+      ),
+      t.Object(
+        {
+          videoId: t.String({ pattern: "^vid_", description: "The ready video to clip" }),
+          start: t.Number({ minimum: 0, description: "Seconds into that video the clip starts at" }),
+          end: t.Number({ exclusiveMinimum: 0, description: "Seconds into that video the clip ends at" }),
+        },
+        {
+          description:
+            "Make a clip of another video of the organization, cut server-side from its kept source; omit `filename` and `contentType`",
+        },
+      ),
+    ]),
   ),
   title: t.Optional(t.String({ minLength: 1, maxLength: 200 })),
   description: t.Optional(t.String({ maxLength: 5000 })),
@@ -136,6 +187,16 @@ export const UpdateVideoBody = t.Composite(
           description:
             "Keep the source file whatever the organization's source retention. Once the policy deleted it, `sourceDeletedAt` is set and re-transcoding needs a new file.",
         }),
+      ),
+      mp4Support: t.Optional(t.Nullable(Mp4SupportInput)),
+      maxResolution: t.Optional(t.Nullable(MaxResolutionInput)),
+      posterTime: t.Optional(
+        t.Nullable(
+          t.Number({
+            minimum: 0,
+            description: "Seconds into the video to take the poster at; it applies the next time the video is transcoded or replaced. Null: automatic.",
+          }),
+        ),
       ),
     }),
   ],
@@ -364,14 +425,111 @@ export const AiRerunBody = t.Optional(
   }),
 );
 
-/** One video as `GET /v1/videos/:id` returns it: the video, and how far its transcode is. */
+/** One download of a video (MKT-07). */
+export const StaticRenditionResponse = t.Object({
+  name: t.UnionEnum(STATIC_RENDITION_NAMES, { description: "`highest.mp4` (at most 1080p) or `audio.m4a`" }),
+  status: t.UnionEnum(STATIC_RENDITION_STATUSES, {
+    description: "`preparing`, `ready`, `skipped` (the source has no picture, or no sound) or `failed`",
+  }),
+  byteSize: t.Nullable(t.Number()),
+  width: t.Nullable(t.Number()),
+  height: t.Nullable(t.Number()),
+  url: t.Nullable(
+    t.String({ description: "Redirects to the file once ready; a signed video's needs `?token=`" }),
+  ),
+});
+
+/** One audio track a viewer can pick (TX-30, MKT-09). */
+export const AudioTrackResponse = t.Object({
+  id: t.String(),
+  name: t.String({ description: "What the player's audio menu shows" }),
+  language: t.Nullable(t.String({ description: "BCP 47 language tag" })),
+  role: t.UnionEnum(AUDIO_TRACK_ROLES, {
+    description: "`main`, `alternate`, `description` (audio description), `dub` or `commentary`",
+  }),
+  source: t.UnionEnum(AUDIO_TRACK_SOURCES, { description: "`source`: in the uploaded file; `upload`: added later" }),
+  status: t.UnionEnum(AUDIO_TRACK_STATUSES, {
+    description: "An uploaded track is `waiting` for its file, `preparing`, then `ready` or `failed`",
+  }),
+  channels: t.Integer(),
+  isDefault: t.Boolean(),
+  createdAt: t.Date(),
+});
+
+/** One video as `GET /v1/videos/:id` returns it: the video, how far its transcode is, its downloads and replacement. */
 export const VideoDetailResponse = t.Composite([
   VideoResponse,
   t.Object({
     // Percent of the running transcode (0 to 100) while `processing`; null otherwise.
     progress: t.Nullable(t.Integer({ minimum: 0, maximum: 100 })),
+    staticRenditions: t.Array(StaticRenditionResponse),
+    replacement: t.Nullable(
+      t.Object(
+        {
+          id: t.String(),
+          status: t.UnionEnum(videoStatusEnum.enumValues),
+          failureReason: t.Nullable(t.String()),
+        },
+        { description: "A new file on its way (MKT-44); the video keeps playing its current file until it is ready" },
+      ),
+    ),
   }),
 ]);
+
+export const AudioTrackParams = t.Object({
+  id: t.String({ pattern: "^vid_" }),
+  trackId: t.String({ pattern: "^atr_" }),
+});
+
+export const AudioTrackListResponse = t.Object({ audioTracks: t.Array(AudioTrackResponse) });
+
+const AudioTrackLanguage = t.String({ pattern: LANGUAGE_PATTERN, description: "BCP 47 language tag, e.g. `es`" });
+const UploadedTrackRole = t.Union(
+  [t.Literal("alternate"), t.Literal("description"), t.Literal("dub"), t.Literal("commentary")],
+  { description: "`alternate` (default), `description` (audio description), `dub` or `commentary`" },
+);
+
+export const CreateAudioTrackBody = t.Object({
+  filename: t.String({ minLength: 1, maxLength: 255 }),
+  contentType: SourceContentType,
+  size: t.Optional(t.Integer({ minimum: 1, description: "The file's size in bytes; over the limit is refused at once" })),
+  name: t.Optional(t.String({ minLength: 1, maxLength: 200, description: "What the audio menu shows" })),
+  language: t.Optional(t.Nullable(AudioTrackLanguage)),
+  role: t.Optional(UploadedTrackRole),
+});
+
+export const CreateAudioTrackResponse = t.Object({
+  audioTrack: AudioTrackResponse,
+  upload: t.Object({
+    url: t.String({ description: "PUT the file here, with `headers`; then call `complete`" }),
+    headers: t.Object({ "Content-Type": t.String() }),
+  }),
+});
+
+export const UpdateAudioTrackBody = t.Object(
+  {
+    name: t.Optional(t.String({ minLength: 1, maxLength: 200 })),
+    language: t.Optional(t.Nullable(AudioTrackLanguage)),
+    role: t.Optional(t.UnionEnum(AUDIO_TRACK_ROLES)),
+    isDefault: t.Optional(t.Boolean({ description: "`true` makes it the track players start with" })),
+  },
+  { minProperties: 1 },
+);
+
+export const AudioTrackStatusResponse = t.Object({ status: t.String(), audioTrackId: t.String() });
+
+export const ReplaceVideoBody = t.Object({
+  filename: t.String({ minLength: 1, maxLength: 255, description: "Name of the new file" }),
+});
+
+export const ReplaceVideoResponse = t.Object({
+  replacementId: t.String({
+    description: "Upload the new file with the multipart routes on this id (`/v1/videos/{replacementId}/multipart/*`)",
+  }),
+  status: t.Literal("draft"),
+});
+
+export const StaticRenditionsResponse = t.Object({ staticRenditions: t.Array(StaticRenditionResponse) });
 
 export const RetryVideoResponse = t.Object({
   status: t.Literal("queued"),

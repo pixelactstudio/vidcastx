@@ -4,6 +4,7 @@ import { Elysia } from "elysia";
 import { scheduleVideoAi } from "../../ai/schedule";
 import { env } from "../../env";
 import { tryCatch } from "../../utils/try-catch";
+import { MediaService } from "../v1/media/service";
 import { VideoService } from "../v1/videos/service";
 import { cleanUpAfterDeletedTranscode } from "../v1/videos/trash";
 import { requestClientIp } from "./client-ip";
@@ -28,6 +29,8 @@ const ONLY_TRANSCODER = "Only the transcoder reports on videos";
  * - POST /internal/live/auth, /internal/live/events — MediaMTX ingest (./live.ts)
  * - PATCH /internal/videos/:id/status — Status updates (transcoder token only)
  * - PUT /internal/videos/:id/storyboard — Storyboard of a ready video (transcoder token only)
+ * - PUT /internal/videos/:id/static-renditions — Downloads a backfill job made (transcoder token only)
+ * - PUT /internal/videos/:id/audio-tracks/:trackId — An uploaded audio track was packaged (transcoder token only)
  */
 export default new Elysia({
   prefix: "/internal",
@@ -106,6 +109,13 @@ export default new Elysia({
           audioKey: body.audioKey,
           storyboardKey: body.storyboardKey,
         },
+        media: {
+          hasVideo: body.hasVideo,
+          audioTracks: body.audioTracks,
+          staticRenditions: body.staticRenditions,
+          encryptionKey: body.encryptionKey,
+          codecs: body.codecs,
+        },
       });
       // The status change recorded its webhook event in the same transaction.
       if (!result.ok) {
@@ -117,8 +127,9 @@ export default new Elysia({
       }
       if (body.status === "ready") {
         // AI is optional: a failure to plan it never fails the transcoder's report.
-        const [, error] = await tryCatch(scheduleVideoAi(params.id, { trigger: "auto" }));
-        if (error) console.error(`[ai] Could not schedule AI for ${params.id}`, error);
+        // A replacement's media now belongs to the video it replaced (MKT-44): that is the one to process.
+        const [, error] = await tryCatch(scheduleVideoAi(result.videoId, { trigger: "auto" }));
+        if (error) console.error(`[ai] Could not schedule AI for ${result.videoId}`, error);
       }
       return { success: true };
     },
@@ -147,6 +158,50 @@ export default new Elysia({
     },
     {
       body: InternalModel.recordStoryboard,
+      response: {
+        200: UpdateStatusResponse,
+        400: ErrorResponse,
+        401: ErrorResponse,
+        403: ErrorResponse,
+        404: ErrorResponse,
+        409: ErrorResponse,
+      },
+    },
+  )
+
+  // PUT /internal/videos/:id/static-renditions — a `static_renditions` job finished (MKT-07)
+  .put(
+    "/videos/:id/static-renditions",
+    async function recordVideoStaticRenditions({ params, body, machine, status }) {
+      if (machine !== TRANSCODER_WORKER_ID) return status(403, { error: ONLY_TRANSCODER });
+      const result = await MediaService.recordStaticRenditions(params.id, body.renditions);
+      if (!result.ok) return status(result.code, { error: result.error });
+      return { success: true };
+    },
+    {
+      body: InternalModel.recordStaticRenditions,
+      response: {
+        200: UpdateStatusResponse,
+        400: ErrorResponse,
+        401: ErrorResponse,
+        403: ErrorResponse,
+        404: ErrorResponse,
+        409: ErrorResponse,
+      },
+    },
+  )
+
+  // PUT /internal/videos/:id/audio-tracks/:trackId — an uploaded audio track was packaged, or not (MKT-09)
+  .put(
+    "/videos/:id/audio-tracks/:trackId",
+    async function recordVideoAudioTrack({ params, body, machine, status }) {
+      if (machine !== TRANSCODER_WORKER_ID) return status(403, { error: ONLY_TRANSCODER });
+      const result = await MediaService.recordUploadedAudioTrack(params.id, params.trackId, body);
+      if (!result.ok) return status(result.code, { error: result.error });
+      return { success: true };
+    },
+    {
+      body: InternalModel.recordAudioTrack,
       response: {
         200: UpdateStatusResponse,
         400: ErrorResponse,

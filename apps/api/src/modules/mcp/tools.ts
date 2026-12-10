@@ -9,6 +9,7 @@ import { deleteCaptionTrack, listCaptionTracks, saveCaptionTrack } from "@server
 import { checkWebVtt, LANGUAGE_PATTERN, MAX_CAPTIONS_BYTES } from "@server/captions/webvtt";
 import { startIngest } from "@server/ingest/enqueue";
 import { FolderService, presentFolder } from "@server/modules/v1/folders/service";
+import { MediaService } from "@server/modules/v1/media/service";
 import { playbackSettings } from "@server/modules/v1/playback/settings";
 import { signPlaybackToken } from "@server/modules/v1/playback/token";
 import { presentTrack, TRANSLATE_REFUSALS } from "@server/modules/v1/videos/captions";
@@ -305,6 +306,31 @@ const createVideoFromUrl = defineTool({
   },
 });
 
+const createClip = defineTool({
+  name: "create_clip",
+  title: "Create a clip",
+  description:
+    "Make a new video from part of a ready video: from `start` to `end` seconds, cut on the server from its kept source file and then processed like an upload. Returns the new video, queued; check progress with get_video. It starts private unless its folder makes new videos public. Fails when the video is not ready or its source file was deleted by the retention policy.",
+  input: z.object({
+    videoId: VideoId.describe("The ready video to clip (vid_…)"),
+    start: z.number().min(0).describe("Seconds into the video the clip starts at"),
+    end: z.number().positive().describe("Seconds into the video the clip ends at, at least a second after start"),
+    title: z.string().trim().min(1).max(200).optional().describe("Title; defaults to the video's title with (clip)"),
+    description: z.string().max(5000).optional().describe("Description"),
+    folderId: FolderId.optional().describe("Folder to put the clip in (from list_folders); the root by default"),
+  }),
+  hints: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  run: async ({ videoId, start, end, ...settings }, { principal }) => {
+    const created = await MediaService.createClip(principal.userId, principal.orgId, {
+      ...settings,
+      input: { videoId, start, end },
+    });
+    if (!created.ok) return refuse(created.error);
+    await emitVideoEvent("video.created", created.video.id);
+    return ok(created.video);
+  },
+});
+
 type VideoPatch = Parameters<typeof VideoService.updateMetadata>[2];
 
 /** Apply `patch` to a video the caller may edit, send `video.updated` and return the video as it now is. */
@@ -534,6 +560,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
   listFolders,
   listCaptions,
   createVideoFromUrl,
+  createClip,
   updateVideo,
   setVideoVisibility,
   createFolder,

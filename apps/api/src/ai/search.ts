@@ -88,6 +88,8 @@ function videoFilters(orgId: string, options: SearchOptions): SQL[] {
   return [
     eq(videos.orgId, orgId),
     isNull(videos.deletedAt),
+    // A file replacement (MKT-44) is part of the video it replaces.
+    isNull(videos.replacesVideoId),
     ...(options.folderId ? [eq(videos.folderId, options.folderId)] : []),
     ...(options.createdAfter ? [gt(videos.createdAt, options.createdAfter)] : []),
     ...(options.createdBefore ? [lt(videos.createdAt, options.createdBefore)] : []),
