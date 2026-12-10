@@ -2,7 +2,8 @@
 # Scans images for known vulnerabilities with the pinned Trivy image. Prints every HIGH and CRITICAL finding,
 # writes one SARIF report per image to $SCAN_SARIF_DIRECTORY when it is set (for GitHub code scanning), and fails
 # when an image has a CRITICAL vulnerability that has a fix: update the base image or the package, or, when the
-# finding does not apply, list it in .trivyignore with the reason.
+# finding does not apply, list it in .trivyignore with the reason. With SCAN_REPORT_ONLY=true such an image is a
+# warning instead of a failure (pull requests, until the images are clean).
 #
 #   scripts/ci-scan-images.sh <image>...     (local or registry references)
 set -eu
@@ -45,8 +46,12 @@ for image in "$@"; do
     trivy --severity HIGH,CRITICAL --format sarif --output "/sarif/$name.sarif" "$image"
   fi
   if ! trivy --severity CRITICAL --ignore-unfixed --exit-code 1 --quiet --format table "$image" >/dev/null; then
-    echo "::error::$image has a CRITICAL vulnerability with a fix available (see the table above)"
-    status=1
+    if [ "${SCAN_REPORT_ONLY:-false}" = true ]; then
+      echo "::warning::$image has a CRITICAL vulnerability with a fix available (see the table above)"
+    else
+      echo "::error::$image has a CRITICAL vulnerability with a fix available (see the table above)"
+      status=1
+    fi
   fi
 done
 
