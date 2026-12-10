@@ -71,12 +71,7 @@ function hdrFilter(hdr: NonNullable<MediaFixtureOptions["hdr"]>): string {
   return `setparams=color_primaries=bt2020:color_trc=${HDR_TRANSFER[hdr]}:colorspace=bt2020nc`;
 }
 
-function pictureFilters(
-  width: number,
-  height: number,
-  interlaced: boolean,
-  hdr: MediaFixtureOptions["hdr"],
-): string[] {
+function pictureFilters(width: number, height: number, interlaced: boolean, hdr: MediaFixtureOptions["hdr"]): string[] {
   const filters: string[] = hdr === undefined ? [] : [hdrFilter(hdr)];
   // H.264 4:2:0 cannot be odd-sized, so an odd frame is cropped from an even one and kept in 4:4:4.
   if (isOdd(width) || isOdd(height)) filters.push(`format=yuv444p,crop=${String(width)}:${String(height)}:exact=1`);

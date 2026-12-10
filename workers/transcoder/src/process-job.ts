@@ -326,9 +326,12 @@ async function transcodeVideo(
       renditions: variants.map((variant) => variant.name),
     });
 
-    const limits: RunLimits = { ...limitsFor(probe.duration, settings.limits), onProgress: () => {
+    const limits: RunLimits = {
+      ...limitsFor(probe.duration, settings.limits),
+      onProgress: () => {
         liveness.tick();
-      } };
+      },
+    };
     const logProgress = progressLogger(log);
     await runFFmpegTranscode({
       inputPath,
@@ -355,9 +358,12 @@ async function transcodeVideo(
       hasAudio: probe.hasAudio,
       picture,
       toneMapping,
-      limits: { ...limitsFor(duration, settings.limits), onProgress: () => {
-        liveness.tick();
-      } },
+      limits: {
+        ...limitsFor(duration, settings.limits),
+        onProgress: () => {
+          liveness.tick();
+        },
+      },
       settings,
       log,
     });
