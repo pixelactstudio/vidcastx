@@ -548,6 +548,49 @@ services:
       retries: 6
       start_period: 5s
 
+  # ----------------------------------------------------------------------------------------
+  # Backups: the `backup` profile, off by default (`--profile backup` or COMPOSE_PROFILES=backup)
+  # ----------------------------------------------------------------------------------------
+
+  # Dumps the database to BACKUP_DIRECTORY/db every BACKUP_INTERVAL_HOURS and keeps BACKUP_KEEP_DAYS of
+  # dumps (deploy/backup-db.sh). Same image as postgres, so pg_dump matches the server.
+  backup-db:
+    <<: *restart
+    profiles: ["backup"]
+    image: pgvector/pgvector:0.8.7-pg16-trixie@sha256:c28c0b700f3f1b5eec14082b31ad6e7c8a566d14386323609c615315e7c0ffc8
+    entrypoint: ["/bin/sh", "/backup-db.sh"]
+    environment:
+      OWNER_URL: *owner-database-url
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./deploy/backup-db.sh:/backup-db.sh:ro
+      - ${BACKUP_DIRECTORY:-./backups}:/backups
+    depends_on:
+      postgres-roles:
+        condition: service_completed_successfully
+
+  # Copies the bucket to BACKUP_DIRECTORY/bucket on the same schedule, then, with BACKUP_S3_PATH set, the whole
+  # BACKUP_DIRECTORY to an S3 bucket off the machine (deploy/backup-bucket.sh). Root: it writes the host folder.
+  backup-bucket:
+    <<: *restart
+    profiles: ["backup"]
+    image: cgr.dev/chainguard/minio-client:latest-dev@sha256:14513c0616d5924e898e2b626e2ab98669b106de235b43334c944c7e9f053ad4
+    user: "0:0"
+    entrypoint: ["/bin/sh", "/backup-bucket.sh"]
+    environment:
+      MC_HOST_vidcastx: http://${MINIO_APP_USER:-vidcastx-app}:${MINIO_APP_PASSWORD:-}@minio:9000
+      BUCKET: ${S3_BUCKET_NAME:-vidcastx}
+      BACKUP_S3_URL: ${BACKUP_S3_URL:-}
+      BACKUP_S3_PATH: ${BACKUP_S3_PATH:-}
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
+    volumes:
+      - ./deploy/backup-bucket.sh:/backup-bucket.sh:ro
+      - ${BACKUP_DIRECTORY:-./backups}:/backups
+    depends_on:
+      minio-init:
+        condition: service_completed_successfully
+
 volumes:
   postgres_data:
   redis_data:
