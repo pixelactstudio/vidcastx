@@ -11,6 +11,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
  */
 
 const STALL_TIMEOUT_SECONDS = 2;
+/** What the job passes from TRANSCODE_STALL_TIMEOUT_SECONDS. */
+const limits = { stallTimeoutMs: STALL_TIMEOUT_SECONDS * 1000 };
 /** Longer than a run may take once stderr is drained and stalls are killed, far shorter than "forever". */
 const SETTLE_WITHIN_MS = 20_000;
 
@@ -78,12 +80,6 @@ let outputs: Awaited<ReturnType<typeof loadOutputs>>;
 beforeAll(async () => {
   binDirectory = await mkdtemp(path.join(tmpdir(), "vidcastx-fake-ffmpeg-"));
   workDirectory = await mkdtemp(path.join(tmpdir(), "vidcastx-fake-ffmpeg-work-"));
-  // The worker reads its environment when it is first imported, so these come first.
-  vi.stubEnv("API_URL", "http://127.0.0.1:9");
-  vi.stubEnv("TRANSCODER_ID", "worker-transcoder");
-  vi.stubEnv("TRANSCODER_SECRET", "test-secret");
-  vi.stubEnv("HW_ENCODER", "libx264");
-  vi.stubEnv("TRANSCODE_STALL_TIMEOUT_SECONDS", String(STALL_TIMEOUT_SECONDS));
   outputs = await loadOutputs();
 });
 
@@ -102,25 +98,28 @@ describe("an FFmpeg child that writes more to stderr than a pipe holds", () => {
   });
 
   it("does not block the poster", async () => {
-    expect(await settleWithin(outputs.generatePoster(input(), output("poster.jpg"), 0), SETTLE_WITHIN_MS)).toEqual({
+    expect(await settleWithin(outputs.generatePoster(input(), output("poster.jpg"), { limits }), SETTLE_WITHIN_MS)).toEqual({
       outcome: "resolved",
     });
   });
 
   it("does not block the hover preview", async () => {
     expect(
-      await settleWithin(outputs.generateHoverPreview(input(), output("preview.webm"), 0), SETTLE_WITHIN_MS),
+      await settleWithin(outputs.generateHoverPreview(input(), output("preview.webm"), { limits }), SETTLE_WITHIN_MS),
     ).toEqual({ outcome: "resolved" });
   });
 
   it("does not block the speech track", async () => {
-    expect(await settleWithin(outputs.extractAudio(input(), output("audio.mp3")), SETTLE_WITHIN_MS)).toEqual({
+    expect(await settleWithin(outputs.extractAudio(input(), output("audio.mp3"), limits), SETTLE_WITHIN_MS)).toEqual({
       outcome: "resolved",
     });
   });
 
   it("does not block the storyboard, which then finds no frames", async () => {
-    const settled = await settleWithin(outputs.generateStoryboard(input(), output("storyboard"), 10), SETTLE_WITHIN_MS);
+    const settled = await settleWithin(
+      outputs.generateStoryboard(input(), output("storyboard"), 10, { limits }),
+      SETTLE_WITHIN_MS,
+    );
     expect(settled.outcome).toBe("rejected");
     expect(settled.outcome === "rejected" && String(settled.error)).toMatch(/no storyboard frames/);
   });
@@ -132,12 +131,25 @@ describe("an FFmpeg child that stops making progress", () => {
   });
 
   it("is killed and fails the poster", async () => {
-    const settled = await settleWithin(outputs.generatePoster(input(), output("poster.jpg"), 0), SETTLE_WITHIN_MS);
+    const settled = await settleWithin(outputs.generatePoster(input(), output("poster.jpg"), { limits }), SETTLE_WITHIN_MS);
     expect(settled.outcome).toBe("rejected");
   });
 
   it("is killed and fails the speech track", async () => {
-    const settled = await settleWithin(outputs.extractAudio(input(), output("audio.mp3")), SETTLE_WITHIN_MS);
+    const settled = await settleWithin(outputs.extractAudio(input(), output("audio.mp3"), limits), SETTLE_WITHIN_MS);
     expect(settled.outcome).toBe("rejected");
+  });
+});
+
+describe("an FFmpeg child that runs past its whole budget", () => {
+  beforeAll(async () => {
+    await fakeFfmpeg(STUCK_FFMPEG);
+  });
+
+  it("is killed with a timeout even while the stall timer is off", async () => {
+    const run = outputs.extractAudio(input(), output("audio.mp3"), { timeoutMs: 1000 });
+    const settled = await settleWithin(run, SETTLE_WITHIN_MS);
+    expect(settled.outcome).toBe("rejected");
+    expect(settled.outcome === "rejected" && settled.error).toMatchObject({ failure: "timeout" });
   });
 });
