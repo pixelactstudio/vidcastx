@@ -13,11 +13,7 @@ import { ErrorState } from "#app/components/error-state";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { useUpdateViewerSettings } from "#app/features/videos/api/video-mutations";
 import { viewerSettingsQueryOptions } from "#app/features/videos/api/video-queries";
-import {
-  callToActionInput,
-  EMPTY_CALL_TO_ACTION,
-  newCallToAction,
-} from "#app/features/videos/utils/viewer-settings";
+import { callToActionInput, EMPTY_CALL_TO_ACTION, newCallToAction } from "#app/features/videos/utils/viewer-settings";
 import { CallToActionSchema } from "#app/features/videos/validator/viewer-settings-schema";
 import { formatDuration } from "#app/lib/format";
 

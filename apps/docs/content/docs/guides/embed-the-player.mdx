@@ -94,22 +94,22 @@ The embed posts only to the origin of the page that frames it, which it reads fr
 
 `data` always carries the player's state (`currentTime`, `duration`, `paused`, `muted`, `volume`, `playbackRate`); some events add more.
 
-| Event                        | When                                                                | Extra `data`                   |
-| ---------------------------- | ------------------------------------------------------------------- | ------------------------------ |
-| `ready`                      | The player is ready for commands.                                   |                                |
-| `play`, `pause`              | Playback started or paused.                                         |                                |
-| `playing`                    | Playback is running (after a start, a seek or buffering).           |                                |
-| `waiting`                    | Playback stopped to buffer.                                         |                                |
-| `timeupdate`                 | The playhead moved, at most four times a second.                    |                                |
-| `seeking`, `seeked`          | The viewer (or a command) jumped to another time.                   |                                |
-| `ended`                      | The video reached its end.                                          |                                |
-| `progress`                   | Playback passed 25, 50, 75 or 100 percent, once each per page load. | `percent`                      |
-| `volumechange`, `ratechange` | Volume, mute or speed changed.                                      |                                |
-| `qualitychange`              | The picture switched to another rendition.                          | `width`, `height`              |
-| `chapterchange`              | Playback entered another chapter.                                   | `chapter` (its title, or null) |
-| `calltoaction`               | The viewer clicked a [call to action](/docs/video/player#calls-to-action). | `id`, `placement`, `url` |
-| `error`                      | Nothing can be played.                                              | `code`, `message`              |
-| `state`                      | The answer to `getState`.                                           |                                |
+| Event                        | When                                                                       | Extra `data`                   |
+| ---------------------------- | -------------------------------------------------------------------------- | ------------------------------ |
+| `ready`                      | The player is ready for commands.                                          |                                |
+| `play`, `pause`              | Playback started or paused.                                                |                                |
+| `playing`                    | Playback is running (after a start, a seek or buffering).                  |                                |
+| `waiting`                    | Playback stopped to buffer.                                                |                                |
+| `timeupdate`                 | The playhead moved, at most four times a second.                           |                                |
+| `seeking`, `seeked`          | The viewer (or a command) jumped to another time.                          |                                |
+| `ended`                      | The video reached its end.                                                 |                                |
+| `progress`                   | Playback passed 25, 50, 75 or 100 percent, once each per page load.        | `percent`                      |
+| `volumechange`, `ratechange` | Volume, mute or speed changed.                                             |                                |
+| `qualitychange`              | The picture switched to another rendition.                                 | `width`, `height`              |
+| `chapterchange`              | Playback entered another chapter.                                          | `chapter` (its title, or null) |
+| `calltoaction`               | The viewer clicked a [call to action](/docs/video/player#calls-to-action). | `id`, `placement`, `url`       |
+| `error`                      | Nothing can be played.                                                     | `code`, `message`              |
+| `state`                      | The answer to `getState`.                                                  |                                |
 
 Send commands to the iframe's window with the same `source`:
 
@@ -155,15 +155,15 @@ if (frame) {
 }
 ```
 
-| Member                                       | Does                                                                     |
-| -------------------------------------------- | ------------------------------------------------------------------------ |
-| `new VidcastxEmbed(frame, { origin })`       | Talks to `frame`. `origin` defaults to the origin of the frame's `src`.  |
-| `on(event, listener)`                        | Calls `listener(data)` for each event; returns a function that stops it. |
-| `play()`, `pause()`, `seek(seconds)`         | The commands above.                                                      |
-| `setVolume(0–1)`, `mute()`, `unmute()`       | The commands above. Values out of range are clamped.                     |
-| `setPlaybackRate(0.25–4)`                    | The command above.                                                       |
-| `getState()`                                 | A promise of the player's state.                                         |
-| `destroy()`                                  | Stops listening.                                                         |
+| Member                                 | Does                                                                     |
+| -------------------------------------- | ------------------------------------------------------------------------ |
+| `new VidcastxEmbed(frame, { origin })` | Talks to `frame`. `origin` defaults to the origin of the frame's `src`.  |
+| `on(event, listener)`                  | Calls `listener(data)` for each event; returns a function that stops it. |
+| `play()`, `pause()`, `seek(seconds)`   | The commands above.                                                      |
+| `setVolume(0–1)`, `mute()`, `unmute()` | The commands above. Values out of range are clamped.                     |
+| `setPlaybackRate(0.25–4)`              | The command above.                                                       |
+| `getState()`                           | A promise of the player's state.                                         |
+| `destroy()`                            | Stops listening.                                                         |
 
 ## Check that it worked
 

@@ -89,7 +89,12 @@ describe("GET and PATCH /api/v1/videos/:id/viewer-settings", () => {
       { access: "password" as const },
       { embedDomains: ["https://example.com/page"] },
       { ipAllowList: ["office wifi"] },
-      { callsToAction: [{ ...end, startSeconds: null, endSeconds: null }, { ...end, startSeconds: null, endSeconds: null }] },
+      {
+        callsToAction: [
+          { ...end, startSeconds: null, endSeconds: null },
+          { ...end, startSeconds: null, endSeconds: null },
+        ],
+      },
       { callsToAction: [{ ...end, placement: "overlay" as const, startSeconds: null, endSeconds: null }] },
       { callsToAction: [{ ...end, placement: "overlay" as const, startSeconds: 10, endSeconds: 5 }] },
       { callsToAction: [{ ...end, url: "javascript:alert(1)", startSeconds: null, endSeconds: null }] },
@@ -130,8 +135,22 @@ describe("GET and PATCH /api/v1/videos/:id/viewer-settings", () => {
     const first = await viewerSettingsApi(video.id).patch(
       {
         callsToAction: [
-          { placement: "overlay", text: "Try it", buttonLabel: "Start", url: "https://example.com", startSeconds: 5, endSeconds: null },
-          { placement: "end", text: "More", buttonLabel: "Enroll", url: "https://example.com/course", startSeconds: 9, endSeconds: 20 },
+          {
+            placement: "overlay",
+            text: "Try it",
+            buttonLabel: "Start",
+            url: "https://example.com",
+            startSeconds: 5,
+            endSeconds: null,
+          },
+          {
+            placement: "end",
+            text: "More",
+            buttonLabel: "Enroll",
+            url: "https://example.com/course",
+            startSeconds: 9,
+            endSeconds: 20,
+          },
         ],
       },
       { headers: owner.headers },
@@ -190,7 +209,10 @@ describe("GET /api/v1/playback/:playbackId/page", () => {
   it("gives an extra playback ID its video's settings, under its own policy (MKT-30)", async () => {
     const owner = await createSession();
     const video = await seedVideo(owner.orgId);
-    await viewerSettingsApi(video.id).patch({ access: "password", password: "open sesame" }, { headers: owner.headers });
+    await viewerSettingsApi(video.id).patch(
+      { access: "password", password: "open sesame" },
+      { headers: owner.headers },
+    );
     const ids = api.v1.videos({ id: video.id })["playback-ids"];
     const signed = await ids.post({ policy: "signed" }, { headers: owner.headers });
     const open = await ids.post({ policy: "public" }, { headers: owner.headers });
@@ -258,7 +280,9 @@ describe("viewer restrictions on playback (MKT-03, MKT-06)", () => {
   it("holds an extra playback ID to its video's restrictions, changes included", async () => {
     const owner = await createSession();
     const video = await seedVideo(owner.orgId);
-    const extra = await api.v1.videos({ id: video.id })["playback-ids"].post({ policy: "public" }, { headers: owner.headers });
+    const extra = await api.v1
+      .videos({ id: video.id })
+      ["playback-ids"].post({ policy: "public" }, { headers: owner.headers });
     if (!extra.data) throw new Error("no playback ID");
     const pirate = { origin: "https://pirate.example" };
     expect((await thumbnail(extra.data.id, pirate)).status).toBe(302);
@@ -353,7 +377,10 @@ describe("POST /api/v1/playback/:playbackId/unlock", () => {
   it("trades the right password for a playback token, and refuses a wrong one (MKT-17)", async () => {
     const owner = await createSession();
     const video = await seedVideo(owner.orgId);
-    await viewerSettingsApi(video.id).patch({ access: "password", password: "open sesame" }, { headers: owner.headers });
+    await viewerSettingsApi(video.id).patch(
+      { access: "password", password: "open sesame" },
+      { headers: owner.headers },
+    );
     const unlock = api.v1.playback({ playbackId: video.playbackId }).unlock;
 
     const wrong = await unlock.post({ password: "guess" });
@@ -367,18 +394,24 @@ describe("POST /api/v1/playback/:playbackId/unlock", () => {
   it("answers 404 for a video without password access", async () => {
     const owner = await createSession();
     const video = await seedVideo(owner.orgId, { visibility: "public" });
-    await viewerSettingsApi(video.id).patch({ access: "password", password: "open sesame" }, { headers: owner.headers });
+    await viewerSettingsApi(video.id).patch(
+      { access: "password", password: "open sesame" },
+      { headers: owner.headers },
+    );
 
     // A public video needs no password, so it has none to check.
-    expect((await api.v1.playback({ playbackId: video.playbackId }).unlock.post({ password: "open sesame" })).status).toBe(
-      404,
-    );
+    expect(
+      (await api.v1.playback({ playbackId: video.playbackId }).unlock.post({ password: "open sesame" })).status,
+    ).toBe(404);
   });
 
   it("unlocks an extra signed playback ID for that ID, and has no password for a public one", async () => {
     const owner = await createSession();
     const video = await seedVideo(owner.orgId);
-    await viewerSettingsApi(video.id).patch({ access: "password", password: "open sesame" }, { headers: owner.headers });
+    await viewerSettingsApi(video.id).patch(
+      { access: "password", password: "open sesame" },
+      { headers: owner.headers },
+    );
     const ids = api.v1.videos({ id: video.id })["playback-ids"];
     const signed = await ids.post({ policy: "signed" }, { headers: owner.headers });
     const open = await ids.post({ policy: "public" }, { headers: owner.headers });
@@ -395,11 +428,16 @@ describe("POST /api/v1/playback/:playbackId/unlock", () => {
   it("allows 10 tries a minute from one address", async () => {
     const owner = await createSession();
     const video = await seedVideo(owner.orgId);
-    await viewerSettingsApi(video.id).patch({ access: "password", password: "open sesame" }, { headers: owner.headers });
+    await viewerSettingsApi(video.id).patch(
+      { access: "password", password: "open sesame" },
+      { headers: owner.headers },
+    );
 
     const statuses: number[] = [];
     for (let attempt = 0; attempt < 11; attempt += 1) {
-      statuses.push((await api.v1.playback({ playbackId: video.playbackId }).unlock.post({ password: "guess" })).status);
+      statuses.push(
+        (await api.v1.playback({ playbackId: video.playbackId }).unlock.post({ password: "guess" })).status,
+      );
     }
     expect(statuses.at(-1)).toBe(429);
   });

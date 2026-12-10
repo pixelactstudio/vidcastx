@@ -48,7 +48,13 @@ describe("viewer access form", () => {
       ipDenyList: null,
     });
     expect(
-      viewerAccessPatch({ ...values, access: "password", password: "s3cret", ownNetworks: true, ipDenyList: "10.0.0.1" }),
+      viewerAccessPatch({
+        ...values,
+        access: "password",
+        password: "s3cret",
+        ownNetworks: true,
+        ipDenyList: "10.0.0.1",
+      }),
     ).toMatchObject({ access: "password", password: "s3cret", ipAllowList: [], ipDenyList: ["10.0.0.1"] });
   });
 
@@ -77,7 +83,13 @@ describe("calls to action", () => {
   });
 
   it("reads the overlay's times and drops them for the end screen", () => {
-    const overlay = { ...EMPTY_CALL_TO_ACTION, buttonLabel: "Buy", url: "https://shop.example", start: "1:30", end: "" };
+    const overlay = {
+      ...EMPTY_CALL_TO_ACTION,
+      buttonLabel: "Buy",
+      url: "https://shop.example",
+      start: "1:30",
+      end: "",
+    };
     expect(newCallToAction(overlay)).toEqual({
       placement: "overlay",
       text: "",

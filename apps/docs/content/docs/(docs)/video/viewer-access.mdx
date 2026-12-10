@@ -5,15 +5,15 @@ description: Protect a private video with a password or keep it for your members
 
 Each video has viewer settings on top of its visibility. Most fall back to the organization's when a video does not set them: the organization's are on the **Defaults** page ([Defaults](/docs/dashboard/defaults)) and in `PATCH /api/v1/organization/settings`; a video's are on its page in the dashboard ([Video page](/docs/dashboard/video-page)) and in `PATCH /api/v1/videos/{id}/viewer-settings`. Changes reach viewers within a minute.
 
-| Setting               | Video field        | Organization field | Applies to                                   |
-| --------------------- | ------------------ | ------------------ | -------------------------------------------- |
-| Who can watch         | `access`           | none               | Private videos                               |
-| Viewing password      | `password`         | none               | Private videos with `password` access        |
-| Watch page and oEmbed | `watchPageEnabled` | `watchPageEnabled` | `/v/{playbackId}` and `/oembed`              |
-| Embed                 | `embedEnabled`     | `embedEnabled`     | `/embed/{playbackId}`                        |
-| Allowed embed domains | `embedDomains`     | `embedDomains`     | The embed and every media request            |
-| Allowed addresses     | `ipAllowList`      | `ipAllowList`      | Every media request                          |
-| Blocked addresses     | `ipDenyList`       | `ipDenyList`       | Every media request                          |
+| Setting               | Video field        | Organization field | Applies to                                                |
+| --------------------- | ------------------ | ------------------ | --------------------------------------------------------- |
+| Who can watch         | `access`           | none               | Private videos                                            |
+| Viewing password      | `password`         | none               | Private videos with `password` access                     |
+| Watch page and oEmbed | `watchPageEnabled` | `watchPageEnabled` | `/v/{playbackId}` and `/oembed`                           |
+| Embed                 | `embedEnabled`     | `embedEnabled`     | `/embed/{playbackId}`                                     |
+| Allowed embed domains | `embedDomains`     | `embedDomains`     | The embed and every media request                         |
+| Allowed addresses     | `ipAllowList`      | `ipAllowList`      | Every media request                                       |
+| Blocked addresses     | `ipDenyList`       | `ipDenyList`       | Every media request                                       |
 | Calls to action       | `callsToAction`    | none               | The player ([Player](/docs/video/player#calls-to-action)) |
 
 A video field set to `null` takes the organization's value. `GET /api/v1/videos/{id}/viewer-settings` returns the video's own values and, under `effective`, what applies now.
@@ -22,11 +22,11 @@ A video field set to `null` takes the organization's value. `GET /api/v1/videos/
 
 A private video always plays with a playback token your server mints ([Signed playback](/docs/video/signed-playback)). `access` adds a second way in for people without one:
 
-| `access`   | Who else can watch                                                                                 |
-| ---------- | -------------------------------------------------------------------------------------------------- |
-| `token`    | Nobody. The default.                                                                               |
-| `password` | Anyone who types the video's password on its watch page or embed.                                  |
-| `members`  | Anyone signed in to Vidcastx as a member of the video's organization, on its watch page.          |
+| `access`   | Who else can watch                                                                       |
+| ---------- | ---------------------------------------------------------------------------------------- |
+| `token`    | Nobody. The default.                                                                     |
+| `password` | Anyone who types the video's password on its watch page or embed.                        |
+| `members`  | Anyone signed in to Vidcastx as a member of the video's organization, on its watch page. |
 
 ```bash
 curl -X PATCH https://videos.example.com/api/v1/videos/vid_4f9KqZ2xLm7Rt0WbN8cYe/viewer-settings \
