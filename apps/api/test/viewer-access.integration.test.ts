@@ -226,6 +226,11 @@ describe("GET /api/v1/playback/:playbackId/page", () => {
   });
 });
 
+/** Asks for a member token for a playback ID, signed in with `headers` or signed out. */
+function memberToken(playbackId: string, headers?: { cookie: string }) {
+  return api.v1.playback({ playbackId })["member-token"].post(undefined, headers ? { headers } : {});
+}
+
 describe("POST /api/v1/playback/:playbackId/member-token", () => {
   it("mints a token for a signed-in member of a members-only video's organization (MKT-17)", async () => {
     const owner = await createSession();
@@ -248,9 +253,6 @@ describe("POST /api/v1/playback/:playbackId/member-token", () => {
     const members = await seedVideo(owner.orgId);
     const tokenOnly = await seedVideo(owner.orgId);
     await viewerSettingsApi(members.id).patch({ access: "members" }, { headers: owner.headers });
-
-    const memberToken = (playbackId: string, headers?: { cookie: string }) =>
-      api.v1.playback({ playbackId })["member-token"].post(undefined, headers ? { headers } : {});
 
     expect((await memberToken(members.playbackId, stranger.headers)).status).toBe(403);
     expect((await memberToken(members.playbackId)).status).toBe(401);

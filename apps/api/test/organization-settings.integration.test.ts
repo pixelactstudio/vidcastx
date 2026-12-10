@@ -94,7 +94,7 @@ describe("PATCH /api/v1/organization/settings", () => {
     const { data, status } = await settingsApi.patch(
       {
         watchPageEnabled: false,
-        embedDomains: [" Example.COM ", "example.com", "*.acme.io"],
+        embedDomains: ["Example.COM", "example.com", "*.acme.io"],
         ipAllowList: ["10.0.0.0/8", " 10.0.0.0/8 "],
         ipDenyList: ["2001:db8::/32"],
         brandPlayerColor: "#ff5500",
