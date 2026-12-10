@@ -48,6 +48,12 @@ export const organizationSettings = pgTable("organization_settings", {
   /** Visibility of the video a session's recording becomes. Null: the stream's own. */
   liveRecordingVisibility: visibilityEnum("live_recording_visibility"),
 
+  /**
+   * Members must turn on two-factor authentication before they can use the
+   * organization from a browser. API keys are not affected.
+   */
+  requireTwoFactor: boolean("require_two_factor").notNull().default(false),
+
   /** Branding, stored now for the player and watch page to use later. */
   brandName: text("brand_name"),
   brandAccentColor: text("brand_accent_color"),
