@@ -46,6 +46,18 @@ export function isInstanceAdmin(person: { email: string; emailVerified: boolean 
   return person.emailVerified && env.INSTANCE_ADMIN_EMAILS.includes(person.email.toLowerCase());
 }
 
+/** The session lookup, once per request however many guards ask for it. */
+const signedInByRequest = new WeakMap<Request, Promise<SignedIn | null>>();
+
+function signedInFor(request: Request): Promise<SignedIn | null> {
+  let pending = signedInByRequest.get(request);
+  if (!pending) {
+    pending = signedInFrom(request.headers);
+    signedInByRequest.set(request, pending);
+  }
+  return pending;
+}
+
 /**
  * Routes for a signed-in person that need no active organization:
  * - `signedIn: true` resolves `signedIn` from the session cookie (401 without one).
@@ -54,15 +66,17 @@ export function isInstanceAdmin(person: { email: string; emailVerified: boolean 
 export const sessionAccess = new Elysia({ name: "session-access" })
   .macro("signedIn", {
     async resolve({ request, status }) {
-      const signedIn = await signedInFrom(request.headers);
+      const signedIn = await signedInFor(request);
       if (!signedIn) return status(401, { error: "Unauthorized" });
       return { signedIn };
     },
   })
   .macro("instanceAdmin", {
     signedIn: true,
-    beforeHandle({ signedIn, status }) {
-      return isInstanceAdmin(signedIn.user)
+    // Elysia runs this before `signedIn`'s resolve on one guard: read the memoised lookup, not the context.
+    async beforeHandle({ request, status }) {
+      const signedIn = await signedInFor(request);
+      return !signedIn || isInstanceAdmin(signedIn.user)
         ? undefined
         : status(403, { error: "This needs an instance administrator (INSTANCE_ADMIN_EMAILS)" });
     },
