@@ -9,6 +9,8 @@ import {
   brandingValues,
   livePatch,
   liveValues,
+  mediaPatch,
+  mediaValues,
   parseLanguages,
   retentionPatch,
   retentionValues,
@@ -52,6 +54,28 @@ const settings: OrganizationSettings = {
 describe("parseLanguages", () => {
   it("keeps distinct, trimmed tags in order", () => {
     expect(parseLanguages(" es, fr ,es,, pt-BR ")).toEqual(["es", "fr", "pt-BR"]);
+  });
+});
+
+describe("Media section", () => {
+  it("reads unset defaults as no downloads and the server's resolution", () => {
+    expect(mediaValues(settings)).toEqual({
+      defaultMp4Support: "none",
+      maxResolution: "",
+      hevcEnabled: false,
+      av1Enabled: false,
+      hlsEncryption: false,
+    });
+    expect(mediaPatch(mediaValues(settings))).toMatchObject({ defaultMp4Support: null, maxResolution: null });
+  });
+
+  it("round-trips every resolution and download choice", () => {
+    for (const height of [720, 1080, 1440, 2160] as const) {
+      const values = mediaValues({ ...settings, maxResolution: height, defaultMp4Support: "audio-only" });
+      expect(values.maxResolution).toBe(String(height));
+      expect(mediaPatch(values)).toMatchObject({ maxResolution: height, defaultMp4Support: "audio-only" });
+    }
+    expect(mediaValues({ ...settings, maxResolution: 480 }).maxResolution).toBe("");
   });
 });
 

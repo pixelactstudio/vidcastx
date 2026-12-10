@@ -21,6 +21,16 @@ export const VideoDefaultsSchema = z.object({
 });
 export type VideoDefaultsValues = z.infer<typeof VideoDefaultsSchema>;
 
+export const MediaDefaultsSchema = z.object({
+  defaultMp4Support: z.enum(["none", "capped-1080p", "audio-only"]),
+  /** "" is the transcoder's own `TRANSCODE_MAX_HEIGHT`. */
+  maxResolution: z.enum(["", "720", "1080", "1440", "2160"]),
+  hevcEnabled: z.boolean(),
+  av1Enabled: z.boolean(),
+  hlsEncryption: z.boolean(),
+});
+export type MediaDefaultsValues = z.infer<typeof MediaDefaultsSchema>;
+
 export const AiDefaultsSchema = z.object({
   aiEnabled: z.boolean(),
   aiCaptions: z.boolean(),

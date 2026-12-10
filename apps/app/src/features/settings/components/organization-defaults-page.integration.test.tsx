@@ -20,6 +20,11 @@ const stored = {
   trashRetentionDays: null,
   sourceRetentionDays: null,
   playbackTokenTtlSeconds: null,
+  defaultMp4Support: null,
+  maxResolution: null,
+  hevcEnabled: false,
+  av1Enabled: false,
+  hlsEncryption: false,
   liveLatency: "standard",
   liveDvrWindowSeconds: 0,
   liveRecordingEnabled: true,
@@ -60,7 +65,7 @@ describe("Defaults page", () => {
     await user.type(days, "7");
     await user.type(screen.getByLabelText("Keep source files for (days)"), "90");
     await user.type(screen.getByLabelText("Playback token lifetime (minutes)"), "15");
-    await user.click(screen.getAllByRole("button", { name: "Save" })[2] ?? days);
+    await user.click(screen.getAllByRole("button", { name: "Save" })[3] ?? days);
 
     await waitFor(() => {
       expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([
@@ -74,11 +79,59 @@ describe("Defaults page", () => {
     const { user } = await renderInApp(<OrganizationDefaultsPage />, { role: "owner" });
 
     await user.click(await screen.findByRole("switch", { name: "Run AI on new videos" }));
-    await user.click(screen.getAllByRole("button", { name: "Save" })[1] ?? document.body);
+    await user.click(screen.getAllByRole("button", { name: "Save" })[2] ?? document.body);
 
     await waitFor(() => {
       expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([
         expect.objectContaining({ aiEnabled: false, captionLanguages: null }),
+      ]);
+    });
+  });
+
+  test("saves downloads, 4K, HEVC and encryption as the media defaults", async () => {
+    const api = fakeSettingsServer();
+    const { user } = await renderInApp(<OrganizationDefaultsPage />, { role: "admin" });
+
+    await user.selectOptions(await screen.findByLabelText("Downloads"), "capped-1080p");
+    await user.selectOptions(screen.getByLabelText("Highest resolution"), "2160");
+    await user.click(screen.getByRole("switch", { name: "HEVC renditions" }));
+    await user.click(screen.getByRole("switch", { name: "Encrypt segments (AES-128)" }));
+    await user.click(screen.getAllByRole("button", { name: "Save" })[1] ?? document.body);
+
+    await waitFor(() => {
+      expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([
+        {
+          defaultMp4Support: "capped-1080p",
+          maxResolution: 2160,
+          hevcEnabled: true,
+          av1Enabled: false,
+          hlsEncryption: true,
+        },
+      ]);
+    });
+  });
+
+  test("sends null for the server's default resolution and no downloads", async () => {
+    const api = installFakeApi()
+      .on("GET", SETTINGS, reply({ ...stored, defaultMp4Support: "audio-only", maxResolution: 1440 }))
+      .on("PATCH", SETTINGS, reply(stored))
+      .on(
+        "GET",
+        "/api/v1/folders/browse",
+        reply({ folder: null, folders: [], pinnedFolders: [], videos: [], pinnedVideos: [], ancestors: [] }),
+      );
+    const { user } = await renderInApp(<OrganizationDefaultsPage />, { role: "owner" });
+
+    const downloads = await screen.findByLabelText("Downloads");
+    expect(downloads).toHaveValue("audio-only");
+    expect(screen.getByLabelText("Highest resolution")).toHaveValue("1440");
+    await user.selectOptions(downloads, "none");
+    await user.selectOptions(screen.getByLabelText("Highest resolution"), "");
+    await user.click(screen.getAllByRole("button", { name: "Save" })[1] ?? document.body);
+
+    await waitFor(() => {
+      expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([
+        expect.objectContaining({ defaultMp4Support: null, maxResolution: null }),
       ]);
     });
   });
