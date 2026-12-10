@@ -1,3 +1,4 @@
+import { features } from "@server/lib/features";
 import { objectStorage } from "@server/lib/object-storage";
 import { invalidatePlayable } from "@server/modules/v1/playback/cache";
 import { enqueueDeliveries } from "@server/webhooks/emit";
@@ -138,6 +139,9 @@ export const VideoService = {
    * caller's organization.
    */
   async createDraft(userId: string | null, orgId: string, data: DraftSettings & DraftSource) {
+    if (data.input && !features.urlIngest) {
+      return { ok: false as const, error: "Upload from a URL is turned off on this server" };
+    }
     const source = resolveSource(data);
     if (!source.ok) return { ok: false as const, error: source.error };
     if (data.folderId && !(await folderBelongsToOrg(data.folderId, orgId))) {

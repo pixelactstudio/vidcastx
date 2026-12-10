@@ -5,7 +5,7 @@ import { scheduleVideoAi } from "../../ai/schedule";
 import { env } from "../../env";
 import { tryCatch } from "../../utils/try-catch";
 import { VideoService } from "../v1/videos/service";
-import { resolveClientIp } from "./client-ip";
+import { requestClientIp } from "./client-ip";
 import { checkWorkerCredentials } from "./credentials";
 import { internalLiveController } from "./live";
 import { LIVE_WORKER_ID } from "./live-sessions";
@@ -39,14 +39,9 @@ export default new Elysia({
   .post(
     "/token",
     async ({ body, status, request, server }) => {
-      const clientIp = resolveClientIp({
-        socketIp: server?.requestIP(request)?.address,
-        forwardedFor: request.headers.get("x-forwarded-for"),
-        realIp: request.headers.get("x-real-ip"),
-        trustProxy: env.TRUST_PROXY,
-      });
+      const clientIp = requestClientIp({ request, server });
 
-      if (!tokenRateLimiter.isAllowed(clientIp)) {
+      if (!(await tokenRateLimiter.isAllowed(clientIp))) {
         console.warn(`[M2M] Rate limit exceeded for IP: ${clientIp}`);
         return status(429, { error: "Too many requests. Try again later." });
       }

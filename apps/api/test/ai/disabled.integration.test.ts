@@ -22,7 +22,7 @@ let enqueued: VideoAiJobData[] = [];
 let token = "";
 beforeAll(async () => {
   // Other suites spend this process's M2M token budget; start this one with a fresh window.
-  tokenRateLimiter.clear();
+  await tokenRateLimiter.clear();
   const { data } = await api.internal.token.post({
     clientId: "worker-transcoder",
     clientSecret: env.TRANSCODER_SECRET,
