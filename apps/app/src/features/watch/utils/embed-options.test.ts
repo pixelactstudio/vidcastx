@@ -47,7 +47,15 @@ describe("embed and watch URL parameters (WEB-10, MKT-23)", () => {
 
   it("drops what it cannot use instead of failing the page", () => {
     expect(
-      options({ autoplay: "maybe", color: "red;x:y", end: "soon", preload: "all", quality: "hd", speed: "99", captions: "<x>" }),
+      options({
+        autoplay: "maybe",
+        color: "red;x:y",
+        end: "soon",
+        preload: "all",
+        quality: "hd",
+        speed: "99",
+        captions: "<x>",
+      }),
     ).toEqual({});
   });
 

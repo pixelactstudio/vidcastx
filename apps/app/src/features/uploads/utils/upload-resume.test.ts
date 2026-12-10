@@ -34,7 +34,12 @@ describe("parseResumable (WEB-05)", () => {
   });
 
   it("drops expired, malformed and foreign entries", () => {
-    const stored = [upload({ savedAt: NOW - RESUME_MAX_AGE_MS }), { videoId: "vid_2" }, "x", upload({ videoId: "vid_3" })];
+    const stored = [
+      upload({ savedAt: NOW - RESUME_MAX_AGE_MS }),
+      { videoId: "vid_2" },
+      "x",
+      upload({ videoId: "vid_3" }),
+    ];
     expect(parseResumable(JSON.stringify(stored), NOW).map((entry) => entry.videoId)).toEqual(["vid_3"]);
   });
 

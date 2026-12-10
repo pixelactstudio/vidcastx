@@ -16,7 +16,10 @@ describe("embed postMessage protocol (MKT-02)", () => {
   it("accepts the commands it knows", () => {
     expect(parseEmbedCommand({ source: "vidcastx", command: "play" })).toEqual({ command: "play" });
     expect(parseEmbedCommand({ source: "vidcastx", command: "pause" })).toEqual({ command: "pause" });
-    expect(parseEmbedCommand({ source: "vidcastx", command: "seek", value: 42 })).toEqual({ command: "seek", value: 42 });
+    expect(parseEmbedCommand({ source: "vidcastx", command: "seek", value: 42 })).toEqual({
+      command: "seek",
+      value: 42,
+    });
     expect(parseEmbedCommand({ source: "vidcastx", command: "setVolume", value: 0.5 })).toEqual({
       command: "setVolume",
       value: 0.5,
