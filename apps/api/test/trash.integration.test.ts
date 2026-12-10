@@ -1,4 +1,4 @@
-import { purgeExpiredTrash, trashCutoff } from "@server/modules/v1/videos/trash";
+import { purgeExpiredTrash } from "@server/modules/v1/videos/trash";
 import { describe, expect, it } from "vitest";
 
 import { daysAgo, insertAsset, insertVideo } from "@vidcastx/testing/fixtures";
@@ -108,10 +108,6 @@ describe("DELETE /api/v1/videos/:id/permanent", () => {
 });
 
 describe("trash purge", () => {
-  it("computes the cutoff 30 days before now", () => {
-    expect(trashCutoff(new Date("2026-03-31T12:00:00Z"))).toEqual(new Date("2026-03-01T12:00:00Z"));
-  });
-
   it("permanently deletes only videos trashed longer than 30 days", async () => {
     const session = await createSession();
     const expired = await insertVideo(session.orgId, { deletedAt: daysAgo(31) });
@@ -129,6 +125,25 @@ describe("trash purge", () => {
       const { status } = await api.v1.videos({ id }).get({ headers: session.headers });
       expect(status).toBe(200);
     }
+  });
+
+  it("keeps each organization's trash for its own retention period", async () => {
+    const short = await createSession();
+    const standard = await createSession();
+    const { status } = await api.v1.organization.settings.patch({ trashRetentionDays: 7 }, { headers: short.headers });
+    expect(status).toBe(200);
+    const shortExpired = await insertVideo(short.orgId, { deletedAt: daysAgo(8) });
+    const shortRecent = await insertVideo(short.orgId, { deletedAt: daysAgo(6) });
+    const standardKept = await insertVideo(standard.orgId, { deletedAt: daysAgo(8) });
+
+    expect(await purgeExpiredTrash(new Date())).toBe(1);
+
+    const { status: gone } = await api.v1.videos({ id: shortExpired.id }).get({ headers: short.headers });
+    expect(gone).toBe(404);
+    const { status: recent } = await api.v1.videos({ id: shortRecent.id }).get({ headers: short.headers });
+    expect(recent).toBe(200);
+    const { status: kept } = await api.v1.videos({ id: standardKept.id }).get({ headers: standard.headers });
+    expect(kept).toBe(200);
   });
 });
 

@@ -1,5 +1,6 @@
 import type { VideoAiJobData } from "@vidcastx/queue/types";
 import { listCaptionTracks } from "@server/captions/store";
+import { resolveOrgDefaults } from "@server/modules/v1/organization-settings/service";
 
 import { and, eq, gt, inArray, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -11,6 +12,7 @@ import { videoAiQueue } from "@vidcastx/queue";
 import type { AiStage } from "./stages";
 import { needsNoTranslation, translationSource } from "./caption-translation";
 import { aiCapabilities, aiConfig } from "./config";
+import { orgStages } from "./org-stages";
 import { aiAllowedFor } from "./policy";
 import { plannedStages, stageProvider } from "./stages";
 import { findTranscript } from "./transcript-store";
@@ -36,6 +38,7 @@ export type ScheduleRefusal =
   | "disabled"
   | "on_request"
   | "opted_out"
+  | "org_disabled"
   | "not_found"
   | "not_ready"
   | "no_audio"
@@ -46,6 +49,9 @@ export type ScheduleResult = { ok: true; stages: AiStage[] } | { ok: false; reas
 
 /** What the planning transaction decided: the rows to queue, or why not. */
 type Planned<Reason> = { ok: true; ids: string[]; orgId: string } | { ok: false; reason: Reason };
+
+/** A planned AI run: also the stages it runs once the organization's switches applied. */
+type PlannedRun = { ok: true; ids: string[]; orgId: string; stages: AiStage[] } | { ok: false; reason: ScheduleRefusal };
 
 export interface ScheduleOptions {
   /**
@@ -99,6 +105,11 @@ async function lockVideo(tx: Tx, videoId: string) {
   return video;
 }
 
+/** Why AI may not process the video: its own switch, or its organization's when the video does not say. */
+function offReason(video: { aiEnabled: boolean | null }): "opted_out" | "org_disabled" {
+  return video.aiEnabled === false ? "opted_out" : "org_disabled";
+}
+
 /** The planned stages narrowed to `requested`, keeping run order. */
 function narrowStages(planned: AiStage[], requested: AiStage[] | undefined): AiStage[] {
   return requested ? planned.filter((stage) => requested.includes(stage)) : planned;
@@ -118,41 +129,50 @@ export async function scheduleVideoAi(videoId: string, options: ScheduleOptions 
   if (stages.length === 0) return { ok: false, reason: "disabled" };
   if (trigger === "auto" && config.autoRun === false) return { ok: false, reason: "on_request" };
 
-  const planned = await db.transaction(async (tx): Promise<Planned<ScheduleRefusal>> => {
+  const planned = await db.transaction(async (tx): Promise<PlannedRun> => {
     const video = await lockVideo(tx, videoId);
     if (!video) return { ok: false, reason: "not_found" };
     if (video.status !== "ready" || video.deletedAt) return { ok: false, reason: "not_ready" };
-    if (!(await aiAllowedFor(video))) return { ok: false, reason: "opted_out" };
+    if (!(await aiAllowedFor(video))) return { ok: false, reason: offReason(video) };
     if (!video.hasAudio) return { ok: false, reason: "no_audio" };
     if (await isRunning(tx, videoId)) return { ok: false, reason: "running" };
     if (!stages.includes("transcribe") && !(await findTranscript(videoId)))
       return { ok: false, reason: "no_transcript" };
+    // The organization's stage switches narrow the run. Whether AI runs at
+    // all was settled by `aiAllowedFor` (the video's own switch wins over
+    // the organization's default), so only the per-stage switches apply here.
+    const { ai } = await resolveOrgDefaults(video.orgId);
+    const allowed = orgStages(aiCapabilities(config), { ...ai, enabled: true });
+    const runStages = stages.filter((stage) => allowed.includes(stage));
+    if (runStages.length === 0) return { ok: false, reason: "org_disabled" };
     if (options.language !== undefined) {
       await tx.update(videos).set({ aiLanguage: options.language }).where(eq(videos.id, videoId));
     }
 
-    // One translation row per automatic language; the others one row each.
-    const rows = stages.flatMap((type): { type: AiStage; params: Record<string, string> }[] =>
+    // One translation row per automatic language (the organization's, else the instance's); the others one row each.
+    const rows = runStages.flatMap((type): { type: AiStage; params: Record<string, string> }[] =>
       type === "translate"
-        ? (config.captionLanguages ?? []).map((language) => ({ type, params: { language } }))
+        ? ai.captionLanguages.map((language) => ({ type, params: { language } }))
         : [{ type, params: {} }],
     );
     // A full run starts over; a partial one replaces only the stages it runs.
     await tx
       .delete(aiJobs)
       .where(
-        options.stages ? and(eq(aiJobs.videoId, videoId), inArray(aiJobs.type, stages)) : eq(aiJobs.videoId, videoId),
+        options.stages
+          ? and(eq(aiJobs.videoId, videoId), inArray(aiJobs.type, runStages))
+          : eq(aiJobs.videoId, videoId),
       );
     const inserted = await tx
       .insert(aiJobs)
       .values(rows.map((row) => ({ orgId: video.orgId, videoId, ...row, provider: stageProvider(row.type, config) })))
       .returning({ id: aiJobs.id });
-    return { ok: true, ids: inserted.map((r) => r.id), orgId: video.orgId };
+    return { ok: true, ids: inserted.map((r) => r.id), orgId: video.orgId, stages: runStages };
   });
   if (!planned.ok) return planned;
 
   await enqueueOrFail({ videoId, orgId: planned.orgId }, planned.ids);
-  return { ok: true, stages };
+  return { ok: true, stages: planned.stages };
 }
 
 /** Queue a run; when that fails, its rows are marked failed so the video is not stuck "pending". */
@@ -171,6 +191,7 @@ async function enqueueOrFail(data: VideoAiJobData, ids: string[]): Promise<void>
 type TranslationRefusal =
   | "disabled"
   | "opted_out"
+  | "org_disabled"
   | "not_found"
   | "not_ready"
   | "no_captions"
@@ -201,7 +222,7 @@ export async function scheduleCaptionTranslation(
     const video = await lockVideo(tx, videoId);
     if (!video) return { ok: false, reason: "not_found" };
     if (video.status !== "ready" || video.deletedAt) return { ok: false, reason: "not_ready" };
-    if (!(await aiAllowedFor(video))) return { ok: false, reason: "opted_out" };
+    if (!(await aiAllowedFor(video))) return { ok: false, reason: offReason(video) };
     if (!translationSource(tracks, trackSet.transcriptLanguage)) return { ok: false, reason: "no_captions" };
     if (await isRunning(tx, videoId)) return { ok: false, reason: "running" };
     if (targets.length === 0) return { ok: false, reason: "nothing_to_translate" };

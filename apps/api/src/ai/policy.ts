@@ -1,16 +1,20 @@
+import { resolveOrgDefaults } from "@server/modules/v1/organization-settings/service";
+
 /**
  * Whether an organization's videos go through AI when the video itself
- * does not say. The default is yes; the organization settings (package
- * W1-K) replace this resolver with one that reads the org's own default.
+ * does not say: the organization's own setting (Settings → Defaults).
  */
 export type OrgAiDefault = (orgId: string) => Promise<boolean>;
 
-const allowByDefault: OrgAiDefault = () => Promise.resolve(true);
+async function fromOrgSettings(orgId: string): Promise<boolean> {
+  const { ai } = await resolveOrgDefaults(orgId);
+  return ai.enabled;
+}
 
-let orgAiDefault: OrgAiDefault = allowByDefault;
+let orgAiDefault: OrgAiDefault = fromOrgSettings;
 
-/** Install the per-organization default (organization settings), or restore "on" with no argument. */
-export function setOrgAiDefault(resolver: OrgAiDefault = allowByDefault): void {
+/** Replace the per-organization default, or restore the organization settings with no argument. */
+export function setOrgAiDefault(resolver: OrgAiDefault = fromOrgSettings): void {
   orgAiDefault = resolver;
 }
 

@@ -49,7 +49,7 @@ All of these are API settings in `prod.env`. The live worker also reads the thre
 | `AI_EMBEDDINGS_BASE_URL` | `https://api.openai.com/v1` | Where `/embeddings` lives. Embeddings are on when this or the key is set.                                                  |
 | `AI_EMBEDDINGS_API_KEY`  | none                        | Bearer key for embeddings.                                                                                                 |
 | `AI_EMBEDDINGS_MODEL`    | `text-embedding-3-small`    | Up to 1536 dimensions; shorter vectors are padded. After a model change, older videos are indexed again in the background. |
-| `AI_CAPTION_LANGUAGES`   | none                        | Languages every transcript's captions are translated into, as comma-separated BCP 47 tags: `es,fr,pt-BR`.                  |
+| `AI_CAPTION_LANGUAGES`   | none                        | Languages every transcript's captions are translated into, as comma-separated BCP 47 tags: `es,fr,pt-BR`. An organization can choose its own.                  |
 | `AI_WORKER_ENABLED`      | `true`                      | Run the AI worker in this API process. Set `false` on API replicas that should only serve HTTP.                            |
 | `AI_WORKER_CONCURRENCY`  | `2`                         | AI runs one API process works on at once.                                                                                  |
 | `AI_FEATURES`            | all                         | The outputs to make: `transcript`, `insights`, `embeddings`, `translation`, comma-separated.                               |

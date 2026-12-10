@@ -142,7 +142,7 @@ describe("runs that must not reach a provider", () => {
     setOrgAiDefault((id) => Promise.resolve(id !== orgId));
 
     expect(await processVideoAi(video.id)).toEqual({ status: "skipped" });
-    expect(await scheduleVideoAi(video.id)).toEqual({ ok: false, reason: "opted_out" });
+    expect(await scheduleVideoAi(video.id)).toEqual({ ok: false, reason: "org_disabled" });
   });
 });
 

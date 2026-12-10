@@ -20,6 +20,10 @@ export const API_TAGS = [
     name: "Webhooks",
     description: "Endpoints that receive signed video, upload and live stream events, and their delivery log.",
   },
+  {
+    name: "Organization",
+    description: "The organization's settings: defaults for new videos and live streams, AI, trash and branding.",
+  },
 ] as const;
 
 export type ApiTag = (typeof API_TAGS)[number]["name"];

@@ -105,6 +105,20 @@ describe("a session that ends", () => {
     expect(events[2]?.payload).toMatchObject({ data: { id: session.id, recordingVideoId: videoId } });
   });
 
+  it("takes the organization's recording visibility when it sets one", async () => {
+    const owner = await createSession();
+    const { status } = await api.v1.organization.settings.patch(
+      { liveRecordingVisibility: "private" },
+      { headers: owner.headers },
+    );
+    expect(status).toBe(200);
+    const stream = await insertLiveStream(owner.orgId, { name: "Webinar", visibility: "public" });
+
+    const session = await runSession(stream.id);
+
+    expect((await videoRow(session.recordingVideoId ?? ""))?.visibility).toBe("private");
+  });
+
   it("queues its recording for the live worker, keyed by the session", async () => {
     const orgId = await createOrganization();
     const stream = await insertLiveStream(orgId);

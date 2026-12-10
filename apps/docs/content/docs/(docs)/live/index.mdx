@@ -182,10 +182,10 @@ curl -X POST https://videos.example.com/api/v1/live-streams/ls_V1StGXR8Z5jdHi6Bm
 
 ## Modes
 
-| Mode          | What viewers get                                                                                                                                                                                                                                  | Cost on the server             |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| `standard`    | An H.264 and AAC quality ladder: 1080p at 5 Mbit/s, 720p at 2.8 Mbit/s and 480p at 1.4 Mbit/s, never above the input's height. A 720p or 1080p input at 58 fps or more also gets 60 fps renditions. Keyframes every 2 seconds in every rendition. | One FFmpeg encode per session. |
-| `passthrough` | The encoder's own video and audio, copied into HLS: one quality, cut at the encoder's keyframes.                                                                                                                                                  | No encoding: the cheapest.     |
+| Mode          | What viewers get                                                                                                                                                                                                                                                                                            | Cost on the server             |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `standard`    | An H.264 and AAC quality ladder: 1080p at 5 Mbit/s, 720p at 2.8 Mbit/s and 480p at 1.4 Mbit/s, never above the input's height. A 720p or 1080p input at 48 fps or more also gets renditions at its own rate (50 or 60 fps), and the others run at half of it. Keyframes every 2 seconds in every rendition. | One FFmpeg encode per session. |
+| `passthrough` | The encoder's own video and audio, copied into HLS: one quality, cut at the encoder's keyframes.                                                                                                                                                                                                            | No encoding: the cheapest.     |
 
 Use `standard` when viewers are on mixed networks and devices, so their players can switch quality. Use `passthrough` when the encoder already sends what viewers should get and you want to save CPU. A browser can [go live](/docs/live/going-live-from-the-browser) only to a `standard` stream, because browsers send Opus audio, which only the re-encode turns into playable HLS.
 
@@ -304,7 +304,7 @@ curl -X POST https://videos.example.com/api/v1/live-streams/ls_V1StGXR8Z5jdHi6Bm
   -d '{"ttlSeconds": 7200}'
 ```
 
-`ttlSeconds` is 60 seconds to 7 days, one hour by default. A recording is a video with its own playback ID, so a stream's token does not play it; see [Recordings](/docs/live/recordings#playing-the-recording-after-the-broadcast).
+`ttlSeconds` is 60 seconds to 7 days; without it, the organization's `playbackTokenTtlSeconds`, one hour unless changed. A recording is a video with its own playback ID, so a stream's token does not play it; see [Recordings](/docs/live/recordings#playing-the-recording-after-the-broadcast).
 
 ### Playback metadata
 

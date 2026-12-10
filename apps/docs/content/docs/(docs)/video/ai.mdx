@@ -11,24 +11,24 @@ Vidcastx does not ship a model. It calls the providers you configure: any OpenAI
 
 A run has up to four stages, in this order. Each needs certain providers, and a stage whose providers are missing is left out of the run.
 
-| Stage               | Needs                                                       | Produces                                                                                                                                 |
-| ------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `transcribe`        | Speech-to-text                                              | The transcript, with timed segments and the detected language, and a `generated` [caption track](/docs/video/captions) in that language. |
-| `generate_metadata` | Speech-to-text and a language model                         | Chapters, a one-line summary, a longer summary, key points and topics.                                                                   |
-| `embed`             | Speech-to-text and embeddings                               | The [search](/docs/video/search) index: the transcript in chunks of 30 to 60 seconds, with their vectors.                                |
-| `translate`         | Speech-to-text, a language model and `AI_CAPTION_LANGUAGES` | A `translated` caption track per configured language. One stage per language.                                                            |
+| Stage               | Needs                                                  | Produces                                                                                                                                 |
+| ------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `transcribe`        | Speech-to-text                                         | The transcript, with timed segments and the detected language, and a `generated` [caption track](/docs/video/captions) in that language. |
+| `generate_metadata` | Speech-to-text and a language model                    | Chapters, a one-line summary, a longer summary, key points and topics.                                                                   |
+| `embed`             | Speech-to-text and embeddings                          | The [search](/docs/video/search) index: the transcript in chunks of 30 to 60 seconds, with their vectors.                                |
+| `translate`         | Speech-to-text, a language model and caption languages | A `translated` caption track per configured language. One stage per language.                                                            |
 
 The language is an ISO 639-1 code (`en`, `de`), or `und` when it cannot be told. Chapters start at whole seconds, the first one at 0. The model is asked for short chapter titles and for summaries in the language of the transcript.
 
 ## When it runs
 
-A run starts when a video becomes `ready`, if the transcoder made a speech track, which it does for every source with audio. A silent video gets no run. The run happens in a worker inside the API process (`AI_WORKER_ENABLED`, on by default), two videos at a time per API instance (`AI_WORKER_CONCURRENCY`). A server with `AI_AUTO_RUN=none` runs AI only when asked: a re-run, or the backfill below.
+A run starts when a video becomes `ready`, if the transcoder made a speech track, which it does for every source with audio. A silent video gets no run. Each organization can turn AI off, leave out stages and choose its own caption languages in its [settings](/docs/organizations#settings-and-defaults); without its own languages, it uses the server's `AI_CAPTION_LANGUAGES`. The run happens in a worker inside the API process (`AI_WORKER_ENABLED`, on by default), two videos at a time per API instance (`AI_WORKER_CONCURRENCY`). A server with `AI_AUTO_RUN=none` runs AI only when asked: a re-run, or the backfill below.
 
 Long speech is sent to speech-to-text in pieces of 10 minutes, so an hour-long video stays under the providers' upload limits. A long transcript is summarised in parts that fit the model's context, and the parts' summaries are then merged into one.
 
 ### Turn AI off for a video
 
-Set `aiEnabled` to `false` when you create the upload or the video, or later with `PATCH /api/v1/videos/{id}`, to keep that video away from every AI provider: no transcript, captions, chapters, summary or search index. A run already queued for it stops with `Skipped: AI is turned off for this video`, and a re-run or translation request answers 409 `AI is turned off for this video`. `null`, the default, follows the organization's default, which is on.
+Set `aiEnabled` to `false` when you create the upload or the video, or later with `PATCH /api/v1/videos/{id}`, to keep that video away from every AI provider: no transcript, captions, chapters, summary or search index. A run already queued for it stops with `Skipped: AI is turned off for this video`, and a re-run or translation request answers 409 `AI is turned off for this video`. `null`, the default, follows the organization's AI setting, which is on unless an owner or admin turned it off. A video set to `true` runs even when its organization turned AI off, with the organization's stage choices.
 
 Set `aiLanguage` to the spoken language (a BCP 47 tag such as `nl` or `pt-BR`) when you know it, so speech-to-text does not have to guess. `null` lets the model detect it.
 
