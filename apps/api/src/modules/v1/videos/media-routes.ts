@@ -76,75 +76,6 @@ export const videoMediaController = new Elysia({ prefix: "/:id", name: "video-me
   )
 
   .post(
-    "/audio-tracks/:trackId/complete",
-    async function completeVideoAudioTrack({ video, params, status }) {
-      const result = await MediaService.completeAudioTrack(video, params.trackId);
-      if (!result.ok) return status(result.code, { error: result.error });
-      return { status: "preparing", audioTrackId: params.trackId };
-    },
-    {
-      detail: operation("Videos", "Finish an audio track upload", {
-        description:
-          "The file is uploaded: the track becomes `preparing` and is queued for packaging. A file over the upload limit is deleted and refused with 413.",
-      }),
-      beforeHandle: function requireEditor({ video, principal, status }) {
-        return canEditVideo(principal, video) ? undefined : status(403, { error: EDIT_VIDEO_FORBIDDEN });
-      },
-      params: AudioTrackParams,
-      response: {
-        200: AudioTrackStatusResponse,
-        400: ErrorResponse,
-        403: ErrorResponse,
-        404: ErrorResponse,
-        409: ErrorResponse,
-        413: ErrorResponse,
-        503: ErrorResponse,
-      },
-    },
-  )
-
-  .patch(
-    "/audio-tracks/:trackId",
-    async function updateVideoAudioTrack({ video, params, body, status }) {
-      const result = await MediaService.updateAudioTrack(video, params.trackId, body);
-      if (!result.ok) return status(result.code, { error: result.error });
-      return { status: "updated", audioTrackId: params.trackId };
-    },
-    {
-      detail: operation("Videos", "Update an audio track", {
-        description:
-          "Change a track's name, language or role, or make it the default (`isDefault: true` clears the flag on the others).",
-      }),
-      beforeHandle: function requireEditor({ video, principal, status }) {
-        return canEditVideo(principal, video) ? undefined : status(403, { error: EDIT_VIDEO_FORBIDDEN });
-      },
-      params: AudioTrackParams,
-      body: UpdateAudioTrackBody,
-      response: { 200: AudioTrackStatusResponse, 403: ErrorResponse, 404: ErrorResponse },
-    },
-  )
-
-  .delete(
-    "/audio-tracks/:trackId",
-    async function deleteVideoAudioTrack({ video, params, status }) {
-      const result = await MediaService.deleteAudioTrack(video, params.trackId);
-      if (!result.ok) return status(result.code, { error: result.error });
-      return { status: "deleted", audioTrackId: params.trackId };
-    },
-    {
-      detail: operation("Videos", "Delete an audio track", {
-        description:
-          "Deletes an uploaded track and its files. A track of the uploaded file cannot be deleted (404): replace the file instead.",
-      }),
-      beforeHandle: function requireEditor({ video, principal, status }) {
-        return canEditVideo(principal, video) ? undefined : status(403, { error: EDIT_VIDEO_FORBIDDEN });
-      },
-      params: AudioTrackParams,
-      response: { 200: AudioTrackStatusResponse, 403: ErrorResponse, 404: ErrorResponse },
-    },
-  )
-
-  .post(
     "/replace",
     async function replaceVideoFile({ video, body, status }) {
       const result = await MediaService.startReplacement(video, body.filename);
@@ -185,5 +116,87 @@ export const videoMediaController = new Elysia({ prefix: "/:id", name: "video-me
         return canEditVideo(principal, video) ? undefined : status(403, { error: EDIT_VIDEO_FORBIDDEN });
       },
       response: { 200: SuccessResponse, 403: ErrorResponse, 404: ErrorResponse },
+    },
+  );
+
+/**
+ * `/videos/:id/audio-tracks/:trackId`: finish, update or delete one uploaded
+ * audio track. Its own plugin, so the guard validates both path parameters.
+ */
+export const audioTrackItemController = new Elysia({
+  prefix: "/:id/audio-tracks/:trackId",
+  name: "audio-track-item-controller",
+})
+  .use(accessControl)
+  .guard({ principal: true, params: AudioTrackParams })
+  .resolve(async ({ params, principal, status }) => {
+    const video = await VideoService.getVideoIfOwner(params.id, principal.orgId);
+    if (!video) return status(404, { error: "Video not found" });
+    return { video };
+  })
+
+  .post(
+    "/complete",
+    async function completeVideoAudioTrack({ video, params, status }) {
+      const result = await MediaService.completeAudioTrack(video, params.trackId);
+      if (!result.ok) return status(result.code, { error: result.error });
+      return { status: "preparing", audioTrackId: params.trackId };
+    },
+    {
+      detail: operation("Videos", "Finish an audio track upload", {
+        description:
+          "The file is uploaded: the track becomes `preparing` and is queued for packaging. A file over the upload limit is deleted and refused with 413.",
+      }),
+      beforeHandle: function requireEditor({ video, principal, status }) {
+        return canEditVideo(principal, video) ? undefined : status(403, { error: EDIT_VIDEO_FORBIDDEN });
+      },
+      response: {
+        200: AudioTrackStatusResponse,
+        400: ErrorResponse,
+        403: ErrorResponse,
+        404: ErrorResponse,
+        409: ErrorResponse,
+        413: ErrorResponse,
+        503: ErrorResponse,
+      },
+    },
+  )
+
+  .patch(
+    "/",
+    async function updateVideoAudioTrack({ video, params, body, status }) {
+      const result = await MediaService.updateAudioTrack(video, params.trackId, body);
+      if (!result.ok) return status(result.code, { error: result.error });
+      return { status: "updated", audioTrackId: params.trackId };
+    },
+    {
+      detail: operation("Videos", "Update an audio track", {
+        description:
+          "Change a track's name, language or role, or make it the default (`isDefault: true` clears the flag on the others).",
+      }),
+      beforeHandle: function requireEditor({ video, principal, status }) {
+        return canEditVideo(principal, video) ? undefined : status(403, { error: EDIT_VIDEO_FORBIDDEN });
+      },
+      body: UpdateAudioTrackBody,
+      response: { 200: AudioTrackStatusResponse, 403: ErrorResponse, 404: ErrorResponse },
+    },
+  )
+
+  .delete(
+    "/",
+    async function deleteVideoAudioTrack({ video, params, status }) {
+      const result = await MediaService.deleteAudioTrack(video, params.trackId);
+      if (!result.ok) return status(result.code, { error: result.error });
+      return { status: "deleted", audioTrackId: params.trackId };
+    },
+    {
+      detail: operation("Videos", "Delete an audio track", {
+        description:
+          "Deletes an uploaded track and its files. A track of the uploaded file cannot be deleted (404): replace the file instead.",
+      }),
+      beforeHandle: function requireEditor({ video, principal, status }) {
+        return canEditVideo(principal, video) ? undefined : status(403, { error: EDIT_VIDEO_FORBIDDEN });
+      },
+      response: { 200: AudioTrackStatusResponse, 403: ErrorResponse, 404: ErrorResponse },
     },
   );

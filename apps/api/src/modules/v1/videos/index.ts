@@ -16,7 +16,7 @@ import { signPlaybackToken } from "../playback/token";
 import { captionsController } from "./captions";
 import { emitVideoEvent } from "./events";
 import { decodeListCursor } from "./list-cursor";
-import { videoMediaController } from "./media-routes";
+import { audioTrackItemController, videoMediaController } from "./media-routes";
 import {
   AiRerunBody,
   AiRerunResponse,
@@ -507,6 +507,7 @@ export const videoController = new Elysia({
 
   // Audio tracks and file replacement: /:id/audio-tracks, /:id/replace, /:id/replacement
   .use(videoMediaController)
+  .use(audioTrackItemController)
 
   // Extra playback IDs: /:id/playback-ids and /:id/playback-ids/:playbackId
   .use(playbackIdsController)

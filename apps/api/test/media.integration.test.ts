@@ -232,6 +232,18 @@ describe("downloads (MKT-07)", () => {
     expect(queued).toEqual([]);
   });
 
+  it("keeps the downloads setting when an update leaves it out", async () => {
+    const session = await createSession();
+    const { video } = await readyVideo(storage(), session, { mp4Support: "capped-1080p" });
+
+    const { status } = await api.v1.videos({ id: video.id }).patch({ title: "Renamed" }, { headers: session.headers });
+
+    expect(status).toBe(200);
+    const [row] = await db.select({ mp4Support: videos.mp4Support }).from(videos).where(eq(videos.id, video.id));
+    expect(row?.mp4Support).toBe("capped-1080p");
+    expect(queued).toEqual([]);
+  });
+
   it("refuses a download outside the video's folder, and one for a video that is not ready", async () => {
     const session = await createSession();
     const { video } = await readyVideo(storage(), session);
@@ -266,7 +278,7 @@ describe("a ready report with media (TX-30, MKT-04, MKT-09)", () => {
     const session = await createSession();
     const video = await insertVideo(session.orgId, { status: "processing", visibility: "public" });
     const dir = `processed/${session.orgId}/${video.id}`;
-    const key = "0123456789abcdef".repeat(2);
+    const key = Buffer.alloc(16, 0xab).toString("hex");
 
     const { status } = await api.internal.videos({ id: video.id }).status.patch(
       {
@@ -413,8 +425,9 @@ describe("uploaded audio tracks (MKT-09)", () => {
     );
     expect(renamed.status).toBe(200);
     const list = await tracksOf.get({ headers: session.headers });
+    // The role stays what it was when an update leaves it out.
     expect(list.data?.audioTracks).toEqual([
-      expect.objectContaining({ name: "Français", isDefault: true, status: "ready" }) as unknown,
+      expect.objectContaining({ name: "Français", isDefault: true, status: "ready", role: "dub" }) as unknown,
     ]);
 
     const deleted = await tracksOf({ trackId: track.id }).delete(undefined, { headers: session.headers });

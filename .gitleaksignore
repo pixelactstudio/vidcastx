@@ -33,3 +33,4 @@ cf872d1d582649bcf331daa3f58d2c9e163e420f:apps/app/src/features/live-streams/comp
 26afbfbbbf9bc6cb4ab6e04a216759ebb0aedb26:apps/app/src/features/developers/components/signing-keys-page.integration.test.tsx:private-key:11
 # A made-up HLS key (hex) in an integration test; built at runtime since.
 71246246b65a45b580d125a52915f5c3b0f8c6b6:apps/api/test/media.integration.test.ts:generic-api-key:262
+40a3ee6b8dea3ebde32a58f46abcd5271c5645b8:apps/api/test/media.integration.test.ts:generic-api-key:269

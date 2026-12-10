@@ -12,7 +12,6 @@ import {
 } from "@vidcastx/database/schema/media-schema";
 import { shareLinks, videoPlaybackIds } from "@vidcastx/database/schema/playback-schema";
 import {
-  MAX_RESOLUTIONS,
   MP4_SUPPORT_VALUES,
   PLAYBACK_POLICIES,
   videos,
@@ -89,17 +88,19 @@ export const VideoResponse = t.Composite([
   }),
 ]);
 
-/** A choice of `mp4Support`, as requests send it. */
-export const Mp4SupportInput = t.UnionEnum(MP4_SUPPORT_VALUES, {
+/**
+ * A choice of `mp4Support`, as requests send it. Literals, not t.UnionEnum: Elysia fills an enum's
+ * first value in as a default, so every update leaving it out would turn downloads off.
+ */
+export const Mp4SupportInput = t.Union([t.Literal("none"), t.Literal("capped-1080p"), t.Literal("audio-only")], {
   description:
     "`capped-1080p`: an MP4 of at most 1080p and the audio as M4A; `audio-only`: the M4A only; `none`: no downloads",
 });
 
 /** A choice of `maxResolution`, as requests send it. */
-export const MaxResolutionInput = t.Union(
-  MAX_RESOLUTIONS.map((height) => t.Literal(height)),
-  { description: "Tallest rendition: 720, 1080, 1440 or 2160. A video is never upscaled." },
-);
+export const MaxResolutionInput = t.Union([t.Literal(720), t.Literal(1080), t.Literal(1440), t.Literal(2160)], {
+  description: "Tallest rendition: 720, 1080, 1440 or 2160. A video is never upscaled.",
+});
 
 export const ExternalId = t.String({
   minLength: 1,
@@ -526,7 +527,16 @@ export const UpdateAudioTrackBody = t.Object(
   {
     name: t.Optional(t.String({ minLength: 1, maxLength: 200 })),
     language: t.Optional(t.Nullable(AudioTrackLanguage)),
-    role: t.Optional(t.UnionEnum(AUDIO_TRACK_ROLES)),
+    // Literals, not t.UnionEnum: its default would make every update leaving the role out set it to `main`.
+    role: t.Optional(
+      t.Union([
+        t.Literal("main"),
+        t.Literal("alternate"),
+        t.Literal("description"),
+        t.Literal("dub"),
+        t.Literal("commentary"),
+      ]),
+    ),
     isDefault: t.Optional(t.Boolean({ description: "`true` makes it the track players start with" })),
   },
   { minProperties: 1 },
