@@ -21,6 +21,8 @@ type AiStage = VideoInsights["stages"][number];
 const STAGE_LABELS: Record<AiStage["stage"], string> = {
   transcribe: "Transcript and captions",
   generate_metadata: "Chapters and summary",
+  generate_tags: "Tags",
+  extract: "Extraction",
   embed: "Search index",
   translate: "Translation",
 };
@@ -45,4 +47,14 @@ export function aiStageLabel({ stage, language }: Pick<AiStage, "stage" | "langu
 export function canRerunAi(input: { videoStatus: VideoStatus; aiStatus: AiStatus; canManage: boolean }): boolean {
   if (!input.canManage || input.videoStatus !== "ready") return false;
   return input.aiStatus !== "disabled" && input.aiStatus !== "pending" && input.aiStatus !== "processing";
+}
+
+/** The estimated cost of the stages that ran ("Estimated cost: $0.04"); null when nothing was priced. */
+export function aiRunCostLabel(stages: Pick<AiStage, "estimatedCostUsd">[]): string | null {
+  const costs = stages.flatMap((stage) => (stage.estimatedCostUsd === null ? [] : [stage.estimatedCostUsd]));
+  const total = costs.reduce((sum, cost) => sum + cost, 0);
+  if (total <= 0) return null;
+  if (total < 0.01) return "Estimated cost: under $0.01";
+  const amount = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(total);
+  return `Estimated cost: ${amount}`;
 }

@@ -108,15 +108,15 @@ The trash button next to one removes it. A video has up to 10. See [Calls to act
 
 The card at the top of the right column has three tabs, filled by [AI processing](/docs/video/ai) once the video is ready:
 
-| Tab            | What it shows                                                                                           |
-| -------------- | ------------------------------------------------------------------------------------------------------- |
-| **Chapters**   | Titled sections with their start time. Click one to jump there. The chapter playing now is highlighted. |
-| **Summary**    | A one-line summary, a longer one, **Key points** and topic tags.                                        |
-| **Transcript** | The spoken words in timed lines. Click a line to jump there; the line playing now is highlighted.       |
+| Tab            | What it shows                                                                                                                                             |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Chapters**   | Titled sections with their start time. Click one to jump there. The chapter playing now is highlighted.                                                   |
+| **Summary**    | A one-line summary, a longer one, **Key points**, topic tags, and the organization's **AI tags** and **Extraction** when [turned on](/docs/dashboard/ai). |
+| **Transcript** | The spoken words in timed lines. Click a line to jump there; the line playing now is highlighted.                                                         |
 
 Before the video is ready, the card says **Chapters, summary and transcript appear once the video is ready.** After that, each tab says **No chapters yet.**, **No summary yet.** or **No transcript yet.** until there is something to show.
 
-The **AI processing** card below shows the state of the run: **AI is not configured on this server.**, **Nothing has been generated yet.**, **Queued: waiting to start.**, **Working on the transcript, chapters and summary.**, **Transcript, captions, chapters and summary are ready.** or **Something went wrong. You can run it again.** It lists each stage with its state: **Transcript and captions**, **Chapters and summary**, **Search index**, and one line per caption translation (such as **Spanish captions**).
+The **AI processing** card below shows the state of the run: **AI is not configured on this server.**, **Nothing has been generated yet.**, **Queued: waiting to start.**, **Working on the transcript, chapters and summary.**, **Transcript, captions, chapters and summary are ready.** or **Something went wrong. You can run it again.** It lists each stage with its state: **Transcript and captions**, **Chapters and summary**, **Tags**, **Extraction**, **Search index**, and one line per caption translation (such as **Spanish captions**). When the server sets unit prices, the card also shows the run's estimated cost.
 
 **Re-run AI** queues the whole run again and replaces the previous results. It is for owners and admins, and works once the video is ready and no run is queued or running. Whether AI runs at all is up to whoever runs the server; see [AI providers](/docs/self-hosting/ai).
 

@@ -1,7 +1,7 @@
 import type { AuditChange } from "@server/audit/record";
 import type { Principal } from "@server/auth/principal";
 import { videoInsights, videoTranscript } from "@server/ai/read";
-import { scheduleVideoAi } from "@server/ai/schedule";
+import { RERUN_REFUSALS, scheduleVideoAi } from "@server/ai/schedule";
 import { recordAudit } from "@server/audit/record";
 import { accessControl } from "@server/auth";
 import { inFolderScope, OUTSIDE_FOLDER_SCOPE } from "@server/auth/folder-scope";
@@ -57,18 +57,6 @@ import { scheduleStoryboard } from "./storyboard";
 import { deleteVideoPermanently } from "./trash";
 import { refuseDeclaredSize } from "./upload-limits";
 import { viewersController } from "./viewers";
-
-/** Why an AI re-run was refused, as the client sees it. */
-const RERUN_REFUSALS = {
-  disabled: "AI is not configured on this server",
-  on_request: "AI runs only on request on this server",
-  opted_out: "AI is turned off for this video",
-  no_transcript: "The video has no transcript yet; run transcribe first",
-  org_disabled: "AI is turned off in this organization's settings",
-  not_ready: "The video is not ready",
-  no_audio: "The video has no audio track",
-  running: "An AI run is already in progress",
-} as const;
 
 /** Why a storyboard backfill was refused, as the client sees it. */
 const STORYBOARD_REFUSALS = {

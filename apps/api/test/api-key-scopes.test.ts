@@ -40,6 +40,12 @@ describe("scopeForRequest (API-03)", () => {
     expect(scopeForRequest("POST", "/api/v1/system/test-email")).toBe("organization:write");
   });
 
+  it("puts the organization's AI settings and usage under organization (AI-18)", () => {
+    expect(scopeForRequest("GET", "/api/v1/ai/usage")).toBe("organization:read");
+    expect(scopeForRequest("PATCH", "/api/v1/ai/settings")).toBe("organization:write");
+    expect(scopeForRequest("POST", "/api/v1/ai/backfill")).toBe("videos:write");
+  });
+
   it("needs admin for anything no resource claims", () => {
     expect(scopeForRequest("GET", "/api/v1/signing-keys")).toBe("admin");
     expect(scopeForRequest("GET", "/api/v1/something-new")).toBe("admin");

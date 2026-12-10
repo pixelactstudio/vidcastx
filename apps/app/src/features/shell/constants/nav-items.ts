@@ -13,6 +13,7 @@ import {
   ScrollText,
   Search,
   SlidersHorizontal,
+  Sparkles,
   Trash2,
   UserRound,
   Users,
@@ -79,6 +80,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: "Organization", icon: Building2, to: "/settings/organization" },
       { label: "Defaults", icon: SlidersHorizontal, to: "/settings/defaults" },
+      { label: "AI", icon: Sparkles, to: "/settings/ai" },
       { label: "Members", icon: Users, to: "/members" },
       { label: "Child organizations", icon: Network, to: "/settings/sub-organizations", managersOnly: true },
       { label: "Audit log", icon: ScrollText, to: "/settings/audit-log", managersOnly: true },

@@ -43,6 +43,7 @@ import { Route as AuthenticatedAppDevelopersWebhooksRouteImport } from './routes
 import { Route as AuthenticatedAppLiveLiveStreamIdRouteImport } from './routes/_authenticated/_app/live/$liveStreamId'
 import { Route as AuthenticatedAppLiveStreamsRouteImport } from './routes/_authenticated/_app/live/streams'
 import { Route as AuthenticatedAppSettingsAccountRouteImport } from './routes/_authenticated/_app/settings/account'
+import { Route as AuthenticatedAppSettingsAiRouteImport } from './routes/_authenticated/_app/settings/ai'
 import { Route as AuthenticatedAppSettingsAuditLogRouteImport } from './routes/_authenticated/_app/settings/audit-log'
 import { Route as AuthenticatedAppSettingsDefaultsRouteImport } from './routes/_authenticated/_app/settings/defaults'
 import { Route as AuthenticatedAppSettingsOrganizationRouteImport } from './routes/_authenticated/_app/settings/organization'
@@ -228,6 +229,12 @@ const AuthenticatedAppSettingsAccountRoute =
     path: '/settings/account',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
+const AuthenticatedAppSettingsAiRoute =
+  AuthenticatedAppSettingsAiRouteImport.update({
+    id: '/settings/ai',
+    path: '/settings/ai',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
 const AuthenticatedAppSettingsAuditLogRoute =
   AuthenticatedAppSettingsAuditLogRouteImport.update({
     id: '/settings/audit-log',
@@ -303,6 +310,7 @@ export interface FileRoutesByFullPath {
   '/live/$liveStreamId': typeof AuthenticatedAppLiveLiveStreamIdRoute
   '/live/streams': typeof AuthenticatedAppLiveStreamsRoute
   '/settings/account': typeof AuthenticatedAppSettingsAccountRoute
+  '/settings/ai': typeof AuthenticatedAppSettingsAiRoute
   '/settings/audit-log': typeof AuthenticatedAppSettingsAuditLogRoute
   '/settings/defaults': typeof AuthenticatedAppSettingsDefaultsRoute
   '/settings/sub-organizations': typeof AuthenticatedAppSettingsSubOrganizationsRoute
@@ -343,6 +351,7 @@ export interface FileRoutesByTo {
   '/live/$liveStreamId': typeof AuthenticatedAppLiveLiveStreamIdRoute
   '/live/streams': typeof AuthenticatedAppLiveStreamsRoute
   '/settings/account': typeof AuthenticatedAppSettingsAccountRoute
+  '/settings/ai': typeof AuthenticatedAppSettingsAiRoute
   '/settings/audit-log': typeof AuthenticatedAppSettingsAuditLogRoute
   '/settings/defaults': typeof AuthenticatedAppSettingsDefaultsRoute
   '/settings/sub-organizations': typeof AuthenticatedAppSettingsSubOrganizationsRoute
@@ -387,6 +396,7 @@ export interface FileRoutesById {
   '/_authenticated/_app/live/$liveStreamId': typeof AuthenticatedAppLiveLiveStreamIdRoute
   '/_authenticated/_app/live/streams': typeof AuthenticatedAppLiveStreamsRoute
   '/_authenticated/_app/settings/account': typeof AuthenticatedAppSettingsAccountRoute
+  '/_authenticated/_app/settings/ai': typeof AuthenticatedAppSettingsAiRoute
   '/_authenticated/_app/settings/audit-log': typeof AuthenticatedAppSettingsAuditLogRoute
   '/_authenticated/_app/settings/defaults': typeof AuthenticatedAppSettingsDefaultsRoute
   '/_authenticated/_app/settings/sub-organizations': typeof AuthenticatedAppSettingsSubOrganizationsRoute
@@ -429,6 +439,7 @@ export interface FileRouteTypes {
     | '/live/$liveStreamId'
     | '/live/streams'
     | '/settings/account'
+    | '/settings/ai'
     | '/settings/audit-log'
     | '/settings/defaults'
     | '/settings/sub-organizations'
@@ -469,6 +480,7 @@ export interface FileRouteTypes {
     | '/live/$liveStreamId'
     | '/live/streams'
     | '/settings/account'
+    | '/settings/ai'
     | '/settings/audit-log'
     | '/settings/defaults'
     | '/settings/sub-organizations'
@@ -512,6 +524,7 @@ export interface FileRouteTypes {
     | '/_authenticated/_app/live/$liveStreamId'
     | '/_authenticated/_app/live/streams'
     | '/_authenticated/_app/settings/account'
+    | '/_authenticated/_app/settings/ai'
     | '/_authenticated/_app/settings/audit-log'
     | '/_authenticated/_app/settings/defaults'
     | '/_authenticated/_app/settings/sub-organizations'
@@ -774,6 +787,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppSettingsAccountRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
+    '/_authenticated/_app/settings/ai': {
+      id: '/_authenticated/_app/settings/ai'
+      path: '/settings/ai'
+      fullPath: '/settings/ai'
+      preLoaderRoute: typeof AuthenticatedAppSettingsAiRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
     '/_authenticated/_app/settings/audit-log': {
       id: '/_authenticated/_app/settings/audit-log'
       path: '/settings/audit-log'
@@ -843,6 +863,7 @@ interface AuthenticatedAppRouteChildren {
   AuthenticatedAppLiveLiveStreamIdRoute: typeof AuthenticatedAppLiveLiveStreamIdRoute
   AuthenticatedAppLiveStreamsRoute: typeof AuthenticatedAppLiveStreamsRoute
   AuthenticatedAppSettingsAccountRoute: typeof AuthenticatedAppSettingsAccountRoute
+  AuthenticatedAppSettingsAiRoute: typeof AuthenticatedAppSettingsAiRoute
   AuthenticatedAppSettingsAuditLogRoute: typeof AuthenticatedAppSettingsAuditLogRoute
   AuthenticatedAppSettingsDefaultsRoute: typeof AuthenticatedAppSettingsDefaultsRoute
   AuthenticatedAppSettingsSubOrganizationsRoute: typeof AuthenticatedAppSettingsSubOrganizationsRoute
@@ -873,6 +894,7 @@ const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
   AuthenticatedAppLiveLiveStreamIdRoute: AuthenticatedAppLiveLiveStreamIdRoute,
   AuthenticatedAppLiveStreamsRoute: AuthenticatedAppLiveStreamsRoute,
   AuthenticatedAppSettingsAccountRoute: AuthenticatedAppSettingsAccountRoute,
+  AuthenticatedAppSettingsAiRoute: AuthenticatedAppSettingsAiRoute,
   AuthenticatedAppSettingsAuditLogRoute: AuthenticatedAppSettingsAuditLogRoute,
   AuthenticatedAppSettingsDefaultsRoute: AuthenticatedAppSettingsDefaultsRoute,
   AuthenticatedAppSettingsSubOrganizationsRoute:

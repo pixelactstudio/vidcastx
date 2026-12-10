@@ -5,6 +5,7 @@ import type {
   EmbeddingsProvider,
   InsightsInput,
   InsightsProvider,
+  StructuredProvider,
   TranscriptionProvider,
   TranscriptSegment,
   TranslationProvider,
@@ -17,6 +18,7 @@ import {
   InsightsFormatError,
   insightsUserPrompt,
   parseInsights,
+  withOrganizationInstructions,
 } from "../insights";
 import { normalizeLanguage, sttLanguageHint } from "../languages";
 import { TRANSLATION_JSON_SCHEMA, TRANSLATION_SYSTEM_PROMPT, translationUserPrompt } from "../translation";
@@ -100,7 +102,7 @@ const ChatCompletionResponse = z.object({
       }),
     )
     .min(1),
-  usage: z.object({ total_tokens: z.number() }).nullable().optional(),
+  usage: z.object({ total_tokens: z.number(), completion_tokens: z.number().optional() }).nullable().optional(),
 });
 
 function authHeaders(config: OpenAiCompatibleConfig): Record<string, string> {
@@ -215,12 +217,14 @@ export function createOpenAiEmbeddings(
 }
 
 /** Without native structured outputs, the schema travels in the prompt and the server is asked for a JSON object. */
-const INSIGHTS_JSON_INSTRUCTIONS = [
-  INSIGHTS_SYSTEM_PROMPT,
-  "",
-  "Reply with only a JSON object, no other text. It must follow this JSON Schema:",
-  JSON.stringify(INSIGHTS_JSON_SCHEMA),
-].join("\n");
+function jsonInstructions(system: string, schema: Readonly<Record<string, unknown>>): string {
+  return [
+    system,
+    "",
+    "Reply with only a JSON object, no other text. It must follow this JSON Schema:",
+    JSON.stringify(schema),
+  ].join("\n");
+}
 
 type ChatTuning = Pick<AiTuning, "llmTimeoutMs" | "llmMaxTokens">;
 
@@ -238,7 +242,7 @@ async function jsonChat(
   config: OpenAiCompatibleConfig,
   tuning: ChatTuning,
   messages: ChatMessage[],
-): Promise<{ reply: string; tokens: number | null }> {
+): Promise<{ reply: string; tokens: number | null; outputTokens: number | null }> {
   const response = await fetch(`${config.baseUrl}/chat/completions`, {
     method: "POST",
     headers: { ...authHeaders(config), "content-type": "application/json" },
@@ -252,7 +256,11 @@ async function jsonChat(
     signal: AbortSignal.timeout(tuning.llmTimeoutMs),
   });
   const body = await readJson(response, ChatCompletionResponse, "chat completion");
-  return { reply: body.choices[0]?.message.content ?? "", tokens: body.usage?.total_tokens ?? null };
+  return {
+    reply: body.choices[0]?.message.content ?? "",
+    tokens: body.usage?.total_tokens ?? null,
+    outputTokens: body.usage?.completion_tokens ?? null,
+  };
 }
 
 function repairPrompt(error: InsightsFormatError): string {
@@ -267,8 +275,8 @@ function addTokens(total: number | null, more: number | null): number | null {
 }
 
 type Attempt =
-  | { insights: VideoInsights; tokens: number | null }
-  | { error: InsightsFormatError; reply: string; tokens: number | null };
+  | { insights: VideoInsights; tokens: number | null; outputTokens: number | null }
+  | { error: InsightsFormatError; reply: string; tokens: number | null; outputTokens: number | null };
 
 /**
  * Chapters and summary through `POST {base}/chat/completions` (Ollama, vLLM,
@@ -280,11 +288,11 @@ export function createOpenAiInsights(
   tuning: ChatTuning = DEFAULT_AI_TUNING,
 ): InsightsProvider {
   async function attempt(messages: ChatMessage[], input: InsightsInput): Promise<Attempt> {
-    const { reply, tokens } = await jsonChat(config, tuning, messages);
+    const { reply, tokens, outputTokens } = await jsonChat(config, tuning, messages);
     try {
-      return { insights: parseInsights(reply, input.durationSeconds), tokens };
+      return { insights: parseInsights(reply, input.durationSeconds), tokens, outputTokens };
     } catch (error) {
-      if (error instanceof InsightsFormatError) return { error, reply, tokens };
+      if (error instanceof InsightsFormatError) return { error, reply, tokens, outputTokens };
       throw error;
     }
   }
@@ -294,11 +302,19 @@ export function createOpenAiInsights(
     model: config.model,
     async generate(input) {
       const messages: ChatMessage[] = [
-        { role: "system", content: INSIGHTS_JSON_INSTRUCTIONS },
+        {
+          role: "system",
+          content: jsonInstructions(
+            withOrganizationInstructions(INSIGHTS_SYSTEM_PROMPT, input.instructions),
+            INSIGHTS_JSON_SCHEMA,
+          ),
+        },
         { role: "user", content: insightsUserPrompt(input) },
       ];
       const first = await attempt(messages, input);
-      if ("insights" in first) return { insights: first.insights, tokensUsed: first.tokens };
+      if ("insights" in first) {
+        return { insights: first.insights, tokensUsed: first.tokens, outputTokens: first.outputTokens };
+      }
 
       console.warn(`[ai] ${config.model} returned invalid insights, asking it to repair them: ${first.error.message}`);
       const second = await attempt(
@@ -310,7 +326,8 @@ export function createOpenAiInsights(
         input,
       );
       const tokensUsed = addTokens(first.tokens, second.tokens);
-      if ("insights" in second) return { insights: second.insights, tokensUsed };
+      const outputTokens = addTokens(first.outputTokens, second.outputTokens);
+      if ("insights" in second) return { insights: second.insights, tokensUsed, outputTokens };
       throw new InsightsFormatError(
         `${PROVIDER}: model ${config.model} returned invalid insights twice: ${second.error.message}`,
         { cause: second.error },
@@ -319,12 +336,7 @@ export function createOpenAiInsights(
   };
 }
 
-const TRANSLATION_JSON_INSTRUCTIONS = [
-  TRANSLATION_SYSTEM_PROMPT,
-  "",
-  "Reply with only a JSON object, no other text. It must follow this JSON Schema:",
-  JSON.stringify(TRANSLATION_JSON_SCHEMA),
-].join("\n");
+const TRANSLATION_JSON_INSTRUCTIONS = jsonInstructions(TRANSLATION_SYSTEM_PROMPT, TRANSLATION_JSON_SCHEMA);
 
 /** Caption translation through `POST {base}/chat/completions`, one call per batch. */
 export function createOpenAiTranslation(
@@ -335,11 +347,29 @@ export function createOpenAiTranslation(
     name: PROVIDER,
     model: config.model,
     async translate(batch) {
-      const { reply, tokens } = await jsonChat(config, tuning, [
+      const { reply, tokens, outputTokens } = await jsonChat(config, tuning, [
         { role: "system", content: TRANSLATION_JSON_INSTRUCTIONS },
         { role: "user", content: translationUserPrompt(batch) },
       ]);
-      return { reply, tokensUsed: tokens };
+      return { reply, tokensUsed: tokens, outputTokens };
+    },
+  };
+}
+
+/** Any structured reply (tags, extraction) through `POST {base}/chat/completions`, the schema in the prompt. */
+export function createOpenAiStructured(
+  config: OpenAiCompatibleConfig,
+  tuning: ChatTuning = DEFAULT_AI_TUNING,
+): StructuredProvider {
+  return {
+    name: PROVIDER,
+    model: config.model,
+    async complete(request) {
+      const { reply, tokens, outputTokens } = await jsonChat(config, tuning, [
+        { role: "system", content: jsonInstructions(request.system, request.schema) },
+        { role: "user", content: request.user },
+      ]);
+      return { reply, tokensUsed: tokens, outputTokens };
     },
   };
 }
