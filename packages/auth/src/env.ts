@@ -24,6 +24,25 @@ export function authEnv() {
       // account, then only people with a live invitation; only owners create
       // organizations).
       SIGN_UP_MODE: z.enum(["open", "invite-only"]).default("open"),
+      // Email and password sign-in. false leaves only the OAuth providers, so
+      // at least one must be configured (the API refuses to start otherwise).
+      PASSWORD_SIGN_IN_ENABLED: z.stringbool().default(true),
+      // Comma-separated email domains new accounts may use, e.g.
+      // `example.com,*.example.org` (`*.` also matches subdomains). Unset: any.
+      // An invited address is always let in.
+      SIGN_UP_ALLOWED_DOMAINS: z
+        .string()
+        .optional()
+        .transform((value) => (value ?? "").split(",").map((domain) => domain.trim()).filter(Boolean))
+        .pipe(z.array(z.string().regex(/^@?(\*\.)?[a-z0-9.-]+\.[a-z]{2,}$/i, "a domain such as example.com"))),
+      // Comma-separated addresses of the instance administrators: they list,
+      // suspend and remove users and organizations from /admin once they sign
+      // in with that address verified.
+      INSTANCE_ADMIN_EMAILS: z
+        .string()
+        .optional()
+        .transform((value) => (value ?? "").split(",").map((email) => email.trim().toLowerCase()).filter(Boolean))
+        .pipe(z.array(z.email())),
       // OAuth providers are optional: a provider is enabled only when both its
       // id and secret are set. Without any, email + password is the only sign-in.
       GITHUB_CLIENT_ID: z.string().min(1).optional(),
