@@ -3,6 +3,7 @@ import { Elysia } from "elysia";
 
 import { unstorableTextState } from "@vidcastx/database/utils/errors";
 
+import { stampAuthClientIp } from "./auth/client-ip";
 import { auth } from "./auth/server";
 import { env } from "./env";
 import { MAINTENANCE_RESPONSE, refusedByMaintenance } from "./lib/maintenance";
@@ -31,6 +32,10 @@ export const app = new Elysia({ name: "api-app" })
   .onRequest(function tagRequest({ request, set }) {
     set.headers["x-request-id"] = requestIdOf(request);
   })
+  // Better Auth rate-limits sign-in on this address; a client cannot choose it.
+  .onRequest((context) => {
+    stampAuthClientIp(context);
+  })
   // Before CORS: public view reporting and WebRTC playback answer their preflight for every origin.
   .onRequest(answerPlaybackPreflight)
   // Likewise, a direct upload answers its preflight for its own `corsOrigin` only.
@@ -43,7 +48,8 @@ export const app = new Elysia({ name: "api-app" })
     cors({
       origin: env.TRUSTED_ORIGINS,
       methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"],
-      allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
+      // X-Captcha-Response carries the captcha answer on sign-up, sign-in and password reset.
+      allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "X-Captcha-Response"],
       credentials: true,
       maxAge: 300,
     }),

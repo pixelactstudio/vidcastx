@@ -15,6 +15,7 @@ import type { SegmentAccess } from "./urls";
 import { cachedLivePlayable, cachedPlayable, cachedPlaylist, peekLivePlayable } from "./cache";
 import { cdnFileUrl, checkFileCredentials, deliversThroughCdn, IMMUTABLE, signedCacheControl } from "./delivery";
 import { isPlaying, liveWebrtcUrl, loadLivePlayable } from "./live";
+import { inLiveOrganization } from "./live-organization";
 import {
   addSubtitleRenditions,
   isRenditionPlaylistName,
@@ -175,7 +176,7 @@ export function segmentVersion(playlistUpdatedAt: Date, publishedAt: Date | null
   return publishedAt ? `${base}p${String(publishedAt.getTime())}` : base;
 }
 
-/** A ready, non-trashed video for this playback ID, with its asset keys, from the database. */
+/** A ready, non-trashed video of a live organization for this playback ID, with its asset keys, from the database. */
 async function loadPlayable(playbackId: string): Promise<VideoPlayable | null> {
   const video = await db.query.videos.findFirst({
     columns: {
@@ -189,7 +190,12 @@ async function loadPlayable(playbackId: string): Promise<VideoPlayable | null> {
       createdAt: true,
       publishedAt: true,
     },
-    where: and(eq(videos.playbackId, playbackId), eq(videos.status, "ready"), isNull(videos.deletedAt)),
+    where: and(
+      eq(videos.playbackId, playbackId),
+      eq(videos.status, "ready"),
+      isNull(videos.deletedAt),
+      inLiveOrganization(videos.orgId),
+    ),
     with: {
       assets: { columns: { type: true, storageKey: true, updatedAt: true } },
       captionTracks: {
