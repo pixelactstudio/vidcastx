@@ -6,10 +6,10 @@ import { organization, user } from "./auth-schema";
 import { folders } from "./folder-schema";
 
 /**
- * Folders one member or viewer of an organization is limited to. A person
- * with no row here sees the whole library; with rows, only those folders
- * (and the folders inside them) and the videos in them. Owners and admins
- * are never limited.
+ * Folders one member or viewer of an organization is limited to, when their
+ * `member.folderRestricted` is set: they see only these folders (and the
+ * folders inside them) and the videos in them; with no row left, nothing.
+ * Owners and admins are never limited.
  */
 export const memberFolderAccess = pgTable(
   "member_folder_access",

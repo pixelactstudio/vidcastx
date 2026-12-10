@@ -140,6 +140,12 @@ export const member = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     role: text("role").default("member").notNull(),
     createdAt: timestamp("created_at").notNull(),
+    /**
+     * A member or viewer limited to the folders in `member_folder_access`
+     * (and the folders inside them). Kept apart from the grants, so deleting
+     * the last granted folder leaves an empty library, never the whole one.
+     */
+    folderRestricted: boolean("folder_restricted").default(false).notNull(),
   },
   (table) => [
     index("member_organizationId_idx").on(table.organizationId),
