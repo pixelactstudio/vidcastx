@@ -2,7 +2,7 @@ import type { SQL } from "@vidcastx/database";
 import { objectStorage } from "@server/lib/object-storage";
 import { masterPlaylistUrl } from "@server/modules/v1/playback/urls";
 
-import { and, asc, desc, eq, ilike, inArray, isNull, sql } from "@vidcastx/database";
+import { and, asc, count, desc, eq, ilike, inArray, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { folders } from "@vidcastx/database/schema/folder-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
@@ -94,8 +94,25 @@ const folderSummaryCols = {
   updatedAt: folders.updatedAt,
 };
 
-async function getDescendantIds(folderId: string, orgId: string): Promise<string[]> {
-  const res = await db.execute<{ id: string }>(
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * Serializes changes to an organization's folder tree (moves and deletes)
+ * for the rest of the transaction, so two concurrent moves cannot each pass
+ * the cycle check and together make a loop.
+ */
+async function lockFolderTree(tx: Transaction, orgId: string): Promise<void> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('folder_tree'), hashtext(${orgId}))`);
+}
+
+/** What deleting a folder did, or why it did not. */
+export type FolderDeleteResult =
+  | { ok: true; movedTo: string | null; movedFolders: number; movedVideos: number }
+  | { ok: false; reason: "not_found" }
+  | { ok: false; reason: "not_empty"; folders: number; videos: number };
+
+async function getDescendantIds(tx: Transaction, folderId: string, orgId: string): Promise<string[]> {
+  const res = await tx.execute<{ id: string }>(
     sql`
       WITH RECURSIVE descendants AS (
         SELECT id FROM "folder" WHERE parent_id = ${folderId} AND org_id = ${orgId}
@@ -331,28 +348,76 @@ export const FolderService = {
       const current = await FolderService.getByIdIfOwner(folderId, orgId);
       return current ? { ok: true, folder: current } : null;
     }
-    if (patch.parentId) {
-      if (patch.parentId === folderId) return { ok: false, error: "Folder cannot be its own parent" };
-      const descendants = await getDescendantIds(folderId, orgId);
-      if (descendants.includes(patch.parentId)) {
-        return { ok: false, error: "Cannot move folder into its own descendant" };
+    const { parentId } = patch;
+    if (parentId === folderId) return { ok: false, error: "Folder cannot be its own parent" };
+    return db.transaction(async (tx): Promise<FolderResult | null> => {
+      if (parentId) {
+        await lockFolderTree(tx, orgId);
+        const descendants = await getDescendantIds(tx, folderId, orgId);
+        if (descendants.includes(parentId)) {
+          return { ok: false, error: "Cannot move folder into its own descendant" };
+        }
+        const parent = await tx.query.folders.findFirst({
+          columns: { id: true },
+          where: and(eq(folders.id, parentId), eq(folders.orgId, orgId)),
+        });
+        if (!parent) return { ok: false, error: "Parent folder not found" };
       }
-      const parent = await FolderService.getByIdIfOwner(patch.parentId, orgId);
-      if (!parent) return { ok: false, error: "Parent folder not found" };
-    }
-    const [updated] = await db
-      .update(folders)
-      .set(patch)
-      .where(and(eq(folders.id, folderId), eq(folders.orgId, orgId)))
-      .returning();
-    return updated ? { ok: true, folder: updated } : null;
+      const [updated] = await tx
+        .update(folders)
+        .set(patch)
+        .where(and(eq(folders.id, folderId), eq(folders.orgId, orgId)))
+        .returning();
+      return updated ? { ok: true, folder: updated } : null;
+    });
   },
 
-  async delete(folderId: string, orgId: string): Promise<boolean> {
-    const [deleted] = await db
-      .delete(folders)
-      .where(and(eq(folders.id, folderId), eq(folders.orgId, orgId)))
-      .returning({ id: folders.id });
-    return !!deleted;
+  /**
+   * Delete a folder. One that holds folders or videos (outside the trash) is
+   * refused unless `moveContents` is set; then its folders and videos,
+   * trashed ones included, move up to its parent (the root for a top-level
+   * folder) before it goes. Nothing below it is deleted.
+   */
+  async delete(folderId: string, orgId: string, options: { moveContents: boolean }): Promise<FolderDeleteResult> {
+    return db.transaction(async (tx): Promise<FolderDeleteResult> => {
+      await lockFolderTree(tx, orgId);
+      const folder = await tx.query.folders.findFirst({
+        columns: { id: true, parentId: true },
+        where: and(eq(folders.id, folderId), eq(folders.orgId, orgId)),
+      });
+      if (!folder) return { ok: false, reason: "not_found" };
+
+      const [subfolders] = await tx
+        .select({ n: count() })
+        .from(folders)
+        .where(and(eq(folders.orgId, orgId), eq(folders.parentId, folderId)));
+      const [liveVideos] = await tx
+        .select({ n: count() })
+        .from(videos)
+        .where(and(eq(videos.orgId, orgId), eq(videos.folderId, folderId), isNull(videos.deletedAt)));
+      const folderCount = subfolders?.n ?? 0;
+      const videoCount = liveVideos?.n ?? 0;
+      if ((folderCount > 0 || videoCount > 0) && !options.moveContents) {
+        return { ok: false, reason: "not_empty", folders: folderCount, videos: videoCount };
+      }
+
+      const movedFolders = await tx
+        .update(folders)
+        .set({ parentId: folder.parentId })
+        .where(and(eq(folders.orgId, orgId), eq(folders.parentId, folderId)))
+        .returning({ id: folders.id });
+      const movedVideos = await tx
+        .update(videos)
+        .set({ folderId: folder.parentId })
+        .where(and(eq(videos.orgId, orgId), eq(videos.folderId, folderId)))
+        .returning({ id: videos.id, deletedAt: videos.deletedAt });
+      await tx.delete(folders).where(and(eq(folders.id, folderId), eq(folders.orgId, orgId)));
+      return {
+        ok: true,
+        movedTo: folder.parentId,
+        movedFolders: movedFolders.length,
+        movedVideos: movedVideos.filter((video) => video.deletedAt === null).length,
+      };
+    });
   },
 };

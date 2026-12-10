@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { eq } from "@vidcastx/database";
+import { db } from "@vidcastx/database/client";
+import { folders } from "@vidcastx/database/schema/folder-schema";
+import { videos } from "@vidcastx/database/schema/video-schema";
 import { insertFolder, insertVideo } from "@vidcastx/testing/fixtures";
 
 import { api, useTestApp } from "./helpers/app";
@@ -265,5 +269,99 @@ describe("a folder's default for new videos (defaultVideoPrivate)", () => {
       );
       expect(data?.data.visibility).toBe("private");
     }
+  });
+});
+
+// API-28: deleting a folder never takes its contents with it.
+describe("deleting a folder", () => {
+  async function folderOf(videoId: string) {
+    const [row] = await db.select({ folderId: videos.folderId }).from(videos).where(eq(videos.id, videoId));
+    return row?.folderId;
+  }
+
+  async function parentOf(folderId: string) {
+    const [row] = await db.select({ parentId: folders.parentId }).from(folders).where(eq(folders.id, folderId));
+    return row?.parentId;
+  }
+
+  it("deletes an empty folder", async () => {
+    const session = await createSession();
+    const folder = await insertFolder(session.orgId);
+    // A trashed video does not make a folder look full.
+    const trashed = await insertVideo(session.orgId, { folderId: folder.id, deletedAt: new Date() });
+
+    const { data, status } = await api.v1.folders({ id: folder.id }).delete(undefined, { headers: session.headers });
+
+    expect(status).toBe(200);
+    expect(data).toEqual({ status: "deleted", folderId: folder.id, movedTo: null, movedFolders: 0, movedVideos: 0 });
+    expect(await folderOf(trashed.id)).toBeNull();
+  });
+
+  it("refuses a folder with folders or videos inside, and changes nothing", async () => {
+    const session = await createSession();
+    const folder = await insertFolder(session.orgId);
+    const child = await insertFolder(session.orgId, { parentId: folder.id });
+    const video = await insertVideo(session.orgId, { folderId: folder.id });
+
+    const { error, status } = await api.v1.folders({ id: folder.id }).delete(undefined, { headers: session.headers });
+
+    expect(status).toBe(409);
+    expect(error?.value).toEqual({ error: expect.stringContaining("not empty (1 folders, 1 videos)") });
+    expect(await parentOf(child.id)).toBe(folder.id);
+    expect(await folderOf(video.id)).toBe(folder.id);
+  });
+
+  it("with moveContents, moves the folders and videos up to the parent and keeps everything below", async () => {
+    const session = await createSession();
+    const top = await insertFolder(session.orgId, { name: "Top" });
+    const middle = await insertFolder(session.orgId, { name: "Middle", parentId: top.id });
+    const child = await insertFolder(session.orgId, { name: "Child", parentId: middle.id });
+    const grandchild = await insertFolder(session.orgId, { name: "Grandchild", parentId: child.id });
+    const video = await insertVideo(session.orgId, { folderId: middle.id });
+    const trashed = await insertVideo(session.orgId, { folderId: middle.id, deletedAt: new Date() });
+    const deep = await insertVideo(session.orgId, { folderId: grandchild.id });
+
+    const { data, status } = await api.v1
+      .folders({ id: middle.id })
+      .delete(undefined, { query: { moveContents: true }, headers: session.headers });
+
+    expect(status).toBe(200);
+    expect(data).toEqual({ status: "deleted", folderId: middle.id, movedTo: top.id, movedFolders: 1, movedVideos: 1 });
+    expect(await parentOf(child.id)).toBe(top.id);
+    expect(await parentOf(grandchild.id)).toBe(child.id);
+    expect(await folderOf(video.id)).toBe(top.id);
+    expect(await folderOf(trashed.id)).toBe(top.id);
+    expect(await folderOf(deep.id)).toBe(grandchild.id);
+    expect(await parentOf(middle.id)).toBeUndefined();
+  });
+
+  it("with moveContents, moves a top-level folder's contents to the root", async () => {
+    const session = await createSession();
+    const folder = await insertFolder(session.orgId);
+    const child = await insertFolder(session.orgId, { parentId: folder.id });
+    const video = await insertVideo(session.orgId, { folderId: folder.id });
+
+    const { data } = await api.v1
+      .folders({ id: folder.id })
+      .delete(undefined, { query: { moveContents: true }, headers: session.headers });
+
+    expect(data).toEqual(expect.objectContaining({ movedTo: null, movedFolders: 1, movedVideos: 1 }));
+    expect(await parentOf(child.id)).toBeNull();
+    expect(await folderOf(video.id)).toBeNull();
+  });
+
+  it("lets only one of two crossing moves through, so no loop forms", async () => {
+    const session = await createSession();
+    const first = await insertFolder(session.orgId, { name: "First" });
+    const second = await insertFolder(session.orgId, { name: "Second" });
+
+    const results = await Promise.all([
+      api.v1.folders({ id: first.id }).patch({ parentId: second.id }, { headers: session.headers }),
+      api.v1.folders({ id: second.id }).patch({ parentId: first.id }, { headers: session.headers }),
+    ]);
+
+    expect(results.map((result) => result.status).toSorted()).toEqual([200, 400]);
+    const parents = [await parentOf(first.id), await parentOf(second.id)];
+    expect(parents.filter((parent) => parent === null)).toHaveLength(1);
   });
 });

@@ -7,6 +7,7 @@ import {
   BrowseQuery,
   BrowseResponse,
   CreateFolderBody,
+  DeleteFolderQuery,
   DeleteResponse,
   ErrorResponse,
   FolderDetail,
@@ -49,17 +50,27 @@ const folderItemController = new Elysia({
 
   .delete(
     "/",
-    async ({ folder, principal, status }) => {
-      const ok = await FolderService.delete(folder.id, principal.orgId);
-      if (!ok) return status(404, { error: "Folder not found" });
-      return { status: "deleted" as const, folderId: folder.id };
+    async ({ folder, principal, query, status }) => {
+      const result = await FolderService.delete(folder.id, principal.orgId, {
+        moveContents: query.moveContents ?? false,
+      });
+      if (result.ok) {
+        const { movedTo, movedFolders, movedVideos } = result;
+        return { status: "deleted" as const, folderId: folder.id, movedTo, movedFolders, movedVideos };
+      }
+      if (result.reason === "not_found") return status(404, { error: "Folder not found" });
+      return status(409, {
+        error: `The folder is not empty (${String(result.folders)} folders, ${String(result.videos)} videos). Pass moveContents=true to move them to its parent and delete it.`,
+      });
     },
     {
       requireManager: true,
       detail: operation("Folders", "Delete a folder", {
-        description: "Needs an owner or admin role (API keys qualify).",
+        description:
+          "Deletes an empty folder. A folder with folders or videos inside answers `409` unless `moveContents=true`; then they move up to its parent (the root for a top-level folder), trashed videos included, and nothing else is deleted. Needs an owner or admin role (API keys qualify).",
       }),
-      response: { 200: DeleteResponse, 403: ErrorResponse, 404: ErrorResponse },
+      query: DeleteFolderQuery,
+      response: { 200: DeleteResponse, 403: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse },
     },
   );
 

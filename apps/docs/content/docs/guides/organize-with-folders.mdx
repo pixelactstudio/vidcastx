@@ -171,16 +171,24 @@ Open the web app's library: the folders show with their colors, and the videos s
 
 ## Delete a folder
 
+An empty folder is deleted as is. A folder with folders or videos inside answers `409 The folder is not empty`, unless you ask for its contents to move up to its parent:
+
 ```bash
-curl -X DELETE "$VIDCASTX_API_URL/api/v1/folders/fld_Hk4Zp8Rm2QxT7nLc9VwYa" \
+curl -X DELETE "$VIDCASTX_API_URL/api/v1/folders/fld_Hk4Zp8Rm2QxT7nLc9VwYa?moveContents=true" \
   -H "Authorization: Bearer $VIDCASTX_API_KEY"
 ```
 
 ```json
-{ "status": "deleted", "folderId": "fld_Hk4Zp8Rm2QxT7nLc9VwYa" }
+{
+  "status": "deleted",
+  "folderId": "fld_Hk4Zp8Rm2QxT7nLc9VwYa",
+  "movedTo": null,
+  "movedFolders": 2,
+  "movedVideos": 14
+}
 ```
 
-Deleting a folder also deletes every folder inside it. The videos are kept: every video that was in one of those folders moves to the top level of the library. To remove videos, move them to the trash with `DELETE /api/v1/videos/{id}`.
+`movedTo` is the parent the contents went to, null for the top level of the library. Nothing is deleted but the folder itself: its subfolders keep their own contents. To remove videos, move them to the trash with `DELETE /api/v1/videos/{id}`. The web app's **Delete folder** moves the contents up the same way.
 
 ## Common problems
 
@@ -191,5 +199,6 @@ Deleting a folder also deletes every folder inside it. The videos are kept: ever
 | `400 Cannot move folder into its own descendant` | The new parent is inside the folder being moved.                    |
 | `400` on create, about a missing property        | `name` is required.                                                 |
 | `403` on delete                                  | The caller is a member without the owner or admin role.             |
+| `409 The folder is not empty` on delete          | The folder holds folders or videos. Move them, or pass `moveContents=true`. |
 
 For the library, the trash and how they relate, see [Folders and trash](/docs/video/folders-and-trash).

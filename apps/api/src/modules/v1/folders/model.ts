@@ -158,4 +158,19 @@ export const UpdateFolderBody = t.Partial(
 );
 
 export const ErrorResponse = t.Object({ error: t.String() });
-export const DeleteResponse = t.Object({ status: t.Literal("deleted"), folderId: t.String() });
+export const DeleteFolderQuery = t.Object({
+  moveContents: t.Optional(
+    t.BooleanString({
+      description:
+        "Delete a folder that is not empty: its folders and videos move up to its parent (the root for a top-level folder). Without it, a folder with contents answers `409`.",
+    }),
+  ),
+});
+
+export const DeleteResponse = t.Object({
+  status: t.Literal("deleted"),
+  folderId: t.String(),
+  movedTo: t.Nullable(t.String({ description: "Where the contents went: the parent folder, or null for the root" })),
+  movedFolders: t.Number({ description: "Folders moved up" }),
+  movedVideos: t.Number({ description: "Videos moved up, outside the trash" }),
+});

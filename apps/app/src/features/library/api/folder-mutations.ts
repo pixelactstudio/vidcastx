@@ -64,7 +64,9 @@ export function useUpdateFolder(folderId: string, success = "Folder saved") {
 export function useDeleteFolder(folderId: string) {
   const refresh = useRefreshLibrary();
   return useMutation({
-    mutationFn: async () => unwrap(await api.api.v1.folders({ id: folderId }).delete()),
+    // The dialog says where the contents go, so a folder with contents is deleted with them moving up.
+    mutationFn: async () =>
+      unwrap(await api.api.v1.folders({ id: folderId }).delete(undefined, { query: { moveContents: true } })),
     onSuccess: async () => {
       toast.success("Folder deleted");
       await refresh();
