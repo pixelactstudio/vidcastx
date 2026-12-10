@@ -92,15 +92,18 @@ Each connection of a session writes to its own folder, `<LIVE_OUTPUT_DIR>/<strea
 | `<session id>_captions_NNNNN.vtt`   | With live captions on: one WebVTT segment per 6 second chunk, named after the chunk's first video segment.          |
 | `ll-...`, `<rendition>-...`         | Low latency with a DVR window: the copy of MediaMTX's segments and their index.                                     |
 
-FFmpeg deletes a segment 3 segments after it leaves the playlist. A pruner sweeps the folder every 10 seconds and deletes segments more than 5 behind the oldest one listed, which catches what FFmpeg leaves behind after a crash or a restart. A folder holds a few megabytes per stream without DVR. When the session ends, the output stays up for 30 seconds so players see the end of the playlist, then the worker withdraws it and deletes the folder.
+FFmpeg deletes a segment 3 segments after it leaves the playlist. A pruner sweeps the folder every 10 seconds and deletes segments more than 5 behind the oldest one listed, which catches what FFmpeg leaves behind after a crash or a restart. A folder holds a few megabytes per stream without DVR. When the session ends, the output stays up for 30 seconds so players see the end of the playlist, then the worker withdraws it and deletes the folder. A worker that shuts down deletes the folders of sessions still in those 30 seconds at once. Every 10 minutes, and when it starts, the worker also deletes connection folders nothing has written to for 10 minutes: those a crash or a killed container left behind. A running session writes every few seconds, so workers sharing the volume never lose each other's folders.
 
 ## Serving the output
 
 Playback goes through the API, which proxies to the worker that runs the stream. It reads the owner from Redis on each request, so a stream that moves to another worker plays on from there. Each worker registers itself for every stream it runs:
 
 ```text
-live:owner:<stream id> = <worker's internal base URL>    (TTL 30 s, refreshed every 10 s)
+live:owner:<stream id>     = <worker's internal base URL>    (TTL 30 s, refreshed every 10 s)
+live:owner:<stream id>:run = <a token unique to this run of the job>
 ```
+
+The newest run of a session's job takes the stream. A run refreshes the keys only while the token is still its own; when another run has claimed the stream (a stalled job run again), it stops its FFmpeg and simulcast, so one stream never has two writers.
 
 The base URL is `LIVE_INTERNAL_URL` (`http://live-worker:4200` in compose). On that address, on the internal network only (compose never publishes port 4200), the worker serves:
 
@@ -144,7 +147,7 @@ These endpoints answer only to the live worker's token, and only while live stre
 
 Once a session runs, the worker asks `GET /api/internal/live/sessions/{sessionId}/simulcast-targets` for the stream's enabled [simulcast targets](/docs/live/simulcast), and again every 10 seconds to pick up changes. The API decrypts each stream key and checks the URL against the SSRF guard again before it hands out the publish URL.
 
-For each target the worker runs one more FFmpeg that reads the stream from MediaMTX over RTSP and copies it (`-c copy`, first video and first audio track) to the target as FLV over RTMP or RTMPS. Nothing is re-encoded, so a target costs little CPU.
+For each target the worker runs one more FFmpeg that reads the stream from MediaMTX over RTSP and copies it (`-c copy`, first video and first audio track) to the target as FLV over RTMP or RTMPS. Nothing is re-encoded, so a target costs little CPU. The exception is a browser session (`protocol: "webrtc"`): a browser sends Opus audio and often VP8 video, which FLV cannot carry, so its targets get H.264 (libx264, `veryfast`, 4.5 Mb/s, a keyframe every 2 s) and AAC, with packets stamped as they arrive. That costs one x264 encode per target.
 
 It reports every change with `POST /api/internal/live/sessions/{sessionId}/simulcast-targets/{targetId}/status`:
 
@@ -194,6 +197,8 @@ The worker reads these variables (`workers/live/src/env.ts`). It also needs `RED
 | `MEDIAMTX_HLS_PORT`           | `8888`                               | MediaMTX's HLS server, where low-latency sessions check their output.                                                 |
 | `LIVE_MAX_STREAMS_PER_WORKER` | `4`                                  | Sessions one worker runs at once. Each one is an FFmpeg process.                                                      |
 | `HW_ENCODER`                  | `libx264`                            | The video encoder of standard mode.                                                                                   |
+| `LIVE_PRESET`                 | `veryfast`                           | The x264 preset of standard mode, `ultrafast` to `medium`.                                                            |
+| `LIVE_MAX_HEIGHT`             | none                                 | The tallest rendition of standard mode; the ladder stops there even when the input is taller.                         |
 | `LIVE_HTTP_PORT`              | `4200`                               | The port of `/health`, `/stats` and `/live/...`.                                                                      |
 | `LIVE_INTERNAL_URL`           | `http://<hostname>:<LIVE_HTTP_PORT>` | The address registered in `live:owner:<stream id>`.                                                                   |
 | `LIVE_OUTPUT_DIR`             | `<temp dir>/vidcastx-live`           | Where sessions write their HLS. The image sets `/var/lib/vidcastx-live`, where compose mounts `live_hls`.             |

@@ -57,12 +57,12 @@ The API marks the video `queued`, and the [transcoder](/docs/video/transcoding) 
 
 The recording video gets these from its stream:
 
-| Video field  | Value                                                                                                                                |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `title`      | The stream's name and the session's start, in UTC: `Weekly town hall · 2026-12-09 14:03 UTC`.                                        |
-| `folderId`   | The stream's `folderId`, the folder its recordings go to. `null` puts them at the library root.                                      |
-| `visibility` | The stream's `visibility`. A `private` stream's recordings are `private` videos with [signed playback](/docs/video/signed-playback). |
-| Uploader     | The member who created the stream.                                                                                                   |
+| Video field  | Value                                                                                                                                                                                                                                                              |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `title`      | The stream's name and the session's start, in UTC: `Weekly town hall · 2026-12-09 14:03 UTC`.                                                                                                                                                                      |
+| `folderId`   | The stream's `folderId`, the folder its recordings go to. `null` puts them at the library root.                                                                                                                                                                    |
+| `visibility` | The stream's `recordingVisibility` when set, otherwise its `visibility`. A `private` recording is a video with [signed playback](/docs/video/signed-playback). Set `recordingVisibility: "private"` on a public stream to review the replay before you publish it. |
+| Uploader     | The member who created the stream.                                                                                                                                                                                                                                 |
 
 Change any of them afterwards like any video ([Videos](/docs/video/videos)). The video is not tied to the stream: renaming, moving or deleting it does not affect the stream, and the other way around.
 
@@ -94,6 +94,7 @@ curl "https://videos.example.com/api/v1/live-streams/ls_V1StGXR8Z5jdHi6BmyT2a/se
       "startedAt": "2026-12-09T14:03:11.000Z",
       "endedAt": "2026-12-09T15:01:47.000Z",
       "endReason": "disconnected",
+      "endMessage": null,
       "latency": "standard",
       "recordingVideoId": "vid_K3m9Qx2Lp7Rt4Wv8Yb1Zc"
     }

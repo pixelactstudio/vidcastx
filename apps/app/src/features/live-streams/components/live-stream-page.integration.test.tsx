@@ -38,6 +38,7 @@ function session(overrides: Partial<LiveSession> = {}): LiveSession {
     startedAt: new Date("2026-12-08T10:00:00Z"),
     endedAt: new Date("2026-12-08T10:45:30Z"),
     endReason: "disconnected",
+    endMessage: null,
     recordingVideoId: "vid_recording",
     ...overrides,
   };
@@ -253,7 +254,12 @@ describe("Live stream page", () => {
         recordingVideoId: null,
       }),
       session(),
-      session({ id: "lss_failed", endReason: "error", recordingVideoId: null }),
+      session({
+        id: "lss_failed",
+        endReason: "error",
+        endMessage: "No live worker started the stream in time",
+        recordingVideoId: null,
+      }),
     ]);
     await renderInApp(<LiveStreamPage liveStreamId={ID} />, { paths: ROUTES });
 
@@ -262,7 +268,9 @@ describe("Live stream page", () => {
     const recorded = within(screen.getByRole("row", { name: /Encoder left/ }));
     expect(recorded.getByText("45:30")).toBeVisible();
     expect(recorded.getByRole("link", { name: "Watch recording" })).toHaveAttribute("href", "/videos/vid_recording");
-    expect(within(screen.getByRole("row", { name: /Failed/ })).getByText("Not available yet")).toBeVisible();
+    const failed = within(screen.getByRole("row", { name: /Failed/ }));
+    expect(failed.getByText("Failed: No live worker started the stream in time")).toBeVisible();
+    expect(failed.getByText("Not available yet")).toBeVisible();
     // Three sessions fill no page, so there is nothing older to ask for.
     expect(screen.queryByRole("button", { name: "Show older sessions" })).toBeNull();
   });

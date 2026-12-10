@@ -45,6 +45,18 @@ export function useUpdateSimulcastTarget(liveStreamId: string) {
   });
 }
 
+export function useReconnectSimulcastTarget(liveStreamId: string) {
+  const invalidate = useInvalidateTargets(liveStreamId);
+  return useMutation({
+    mutationFn: async (targetId: string) => unwrap(await targetsOf(liveStreamId)({ targetId }).reconnect.post()),
+    onSuccess: async () => {
+      toast.success("Reconnecting the simulcast target");
+      await invalidate();
+    },
+    onError: reportFailure("Could not reconnect the simulcast target"),
+  });
+}
+
 export function useDeleteSimulcastTarget(liveStreamId: string) {
   const invalidate = useInvalidateTargets(liveStreamId);
   return useMutation({

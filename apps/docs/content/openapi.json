@@ -7311,8 +7311,11 @@
           "404": {
             "description": "Unknown stream, not live, or WebRTC playback not enabled for it (or the install)"
           },
+          "429": {
+            "description": "More than 10 offers in a minute from this address; play over HLS"
+          },
           "503": {
-            "description": "The live server could not be reached; retry, or play over HLS"
+            "description": "The live server could not be reached, or the stream has `LIVE_WEBRTC_MAX_VIEWERS` WebRTC viewers already; play over HLS"
           }
         },
         "parameters": [
@@ -8623,6 +8626,7 @@
                           "reconnectWindowSeconds",
                           "dvrWindowSeconds",
                           "recordingEnabled",
+                          "recordingVisibility",
                           "liveCaptions",
                           "liveCaptionsLanguage",
                           "webrtcPlayback",
@@ -8695,6 +8699,16 @@
                           },
                           "recordingEnabled": {
                             "type": "boolean"
+                          },
+                          "recordingVisibility": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "public",
+                              "private"
+                            ]
                           },
                           "liveCaptions": {
                             "type": "boolean"
@@ -8883,6 +8897,17 @@
                   "recordingEnabled": {
                     "type": "boolean"
                   },
+                  "recordingVisibility": {
+                    "description": "Visibility of the videos the sessions' recordings become; null (the default) takes the stream's `visibility`. Set `private` to review a public stream's replay before publishing it.",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "private",
+                      "public"
+                    ]
+                  },
                   "liveCaptions": {
                     "description": "Live captions: speech-to-text a few seconds behind live, as a WebVTT subtitles track. Billed by the speech-to-text provider per minute of stream, so off by default; refused (400) when no provider is configured, and with `latency: low` (captions trail live by more than low latency does). Applies from the next session.",
                     "type": "boolean"
@@ -8996,6 +9021,17 @@
                   },
                   "recordingEnabled": {
                     "type": "boolean"
+                  },
+                  "recordingVisibility": {
+                    "description": "Visibility of the videos the sessions' recordings become; null (the default) takes the stream's `visibility`. Set `private` to review a public stream's replay before publishing it.",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "private",
+                      "public"
+                    ]
                   },
                   "liveCaptions": {
                     "description": "Live captions: speech-to-text a few seconds behind live, as a WebVTT subtitles track. Billed by the speech-to-text provider per minute of stream, so off by default; refused (400) when no provider is configured, and with `latency: low` (captions trail live by more than low latency does). Applies from the next session.",
@@ -9111,6 +9147,17 @@
                   "recordingEnabled": {
                     "type": "boolean"
                   },
+                  "recordingVisibility": {
+                    "description": "Visibility of the videos the sessions' recordings become; null (the default) takes the stream's `visibility`. Set `private` to review a public stream's replay before publishing it.",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "private",
+                      "public"
+                    ]
+                  },
                   "liveCaptions": {
                     "description": "Live captions: speech-to-text a few seconds behind live, as a WebVTT subtitles track. Billed by the speech-to-text provider per minute of stream, so off by default; refused (400) when no provider is configured, and with `latency: low` (captions trail live by more than low latency does). Applies from the next session.",
                     "type": "boolean"
@@ -9168,6 +9215,7 @@
                     "reconnectWindowSeconds",
                     "dvrWindowSeconds",
                     "recordingEnabled",
+                    "recordingVisibility",
                     "liveCaptions",
                     "liveCaptionsLanguage",
                     "webrtcPlayback",
@@ -9242,6 +9290,16 @@
                     },
                     "recordingEnabled": {
                       "type": "boolean"
+                    },
+                    "recordingVisibility": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "public",
+                        "private"
+                      ]
                     },
                     "liveCaptions": {
                       "type": "boolean"
@@ -9992,7 +10050,7 @@
           "Live Streams"
         ],
         "summary": "Update a simulcast target",
-        "description": "Change the name, server, key or `enabled`. A live stream applies the change within seconds: disabling stops forwarding, a new server or key reconnects. A new server or key also clears a `failed` status. Sends `simulcast_target.updated`. Needs an owner or admin role (API keys qualify).",
+        "description": "Change the name, server, key or `enabled`. A live stream applies the change within seconds: disabling stops forwarding, a new server or key reconnects. Saving a `failed` target, even unchanged, clears the failure and reconnects it. Sends `simulcast_target.updated`. Needs an owner or admin role (API keys qualify).",
         "security": [
           {
             "apiKey": []
@@ -10356,6 +10414,151 @@
         "operationId": "deleteApiV1Live-streamsByIdSimulcast-targetsByTargetId"
       }
     },
+    "/api/v1/live-streams/{id}/simulcast-targets/{targetId}/reconnect": {
+      "post": {
+        "tags": [
+          "Live Streams"
+        ],
+        "summary": "Reconnect a simulcast target",
+        "description": "Forward to the target again now, with the same server and key: a `failed` target gets a fresh set of retries, and a live one is restarted. A live stream reconnects within seconds. Sends `simulcast_target.idle` when the status changes. Needs an owner or admin role (API keys qualify).",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^ls_",
+              "type": "string"
+            }
+          },
+          {
+            "name": "targetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^sct_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "liveStreamId",
+                    "name",
+                    "url",
+                    "enabled",
+                    "status",
+                    "lastError",
+                    "statusChangedAt",
+                    "createdAt",
+                    "updatedAt",
+                    "streamKeyHint"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "liveStreamId": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "idle",
+                        "starting",
+                        "live",
+                        "retrying",
+                        "failed"
+                      ]
+                    },
+                    "lastError": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "statusChangedAt": {
+                      "type": "Date"
+                    },
+                    "createdAt": {
+                      "type": "Date"
+                    },
+                    "updatedAt": {
+                      "type": "Date"
+                    },
+                    "streamKeyHint": {
+                      "description": "The stream key, masked: at most its last 4 characters (`••••a1b2`). The key is never returned.",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1Live-streamsByIdSimulcast-targetsByTargetIdReconnect"
+      }
+    },
     "/api/v1/live-streams/{id}": {
       "get": {
         "tags": [
@@ -10402,6 +10605,7 @@
                     "reconnectWindowSeconds",
                     "dvrWindowSeconds",
                     "recordingEnabled",
+                    "recordingVisibility",
                     "liveCaptions",
                     "liveCaptionsLanguage",
                     "webrtcPlayback",
@@ -10474,6 +10678,16 @@
                     },
                     "recordingEnabled": {
                       "type": "boolean"
+                    },
+                    "recordingVisibility": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "public",
+                        "private"
+                      ]
                     },
                     "liveCaptions": {
                       "type": "boolean"
@@ -10667,6 +10881,17 @@
                   "recordingEnabled": {
                     "type": "boolean"
                   },
+                  "recordingVisibility": {
+                    "description": "Visibility of the videos the sessions' recordings become; null (the default) takes the stream's `visibility`. Set `private` to review a public stream's replay before publishing it.",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "private",
+                      "public"
+                    ]
+                  },
                   "liveCaptions": {
                     "description": "Live captions: speech-to-text a few seconds behind live, as a WebVTT subtitles track. Billed by the speech-to-text provider per minute of stream, so off by default; refused (400) when no provider is configured, and with `latency: low` (captions trail live by more than low latency does). Applies from the next session.",
                     "type": "boolean"
@@ -10777,6 +11002,17 @@
                   },
                   "recordingEnabled": {
                     "type": "boolean"
+                  },
+                  "recordingVisibility": {
+                    "description": "Visibility of the videos the sessions' recordings become; null (the default) takes the stream's `visibility`. Set `private` to review a public stream's replay before publishing it.",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "private",
+                      "public"
+                    ]
                   },
                   "liveCaptions": {
                     "description": "Live captions: speech-to-text a few seconds behind live, as a WebVTT subtitles track. Billed by the speech-to-text provider per minute of stream, so off by default; refused (400) when no provider is configured, and with `latency: low` (captions trail live by more than low latency does). Applies from the next session.",
@@ -10889,6 +11125,17 @@
                   "recordingEnabled": {
                     "type": "boolean"
                   },
+                  "recordingVisibility": {
+                    "description": "Visibility of the videos the sessions' recordings become; null (the default) takes the stream's `visibility`. Set `private` to review a public stream's replay before publishing it.",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "private",
+                      "public"
+                    ]
+                  },
                   "liveCaptions": {
                     "description": "Live captions: speech-to-text a few seconds behind live, as a WebVTT subtitles track. Billed by the speech-to-text provider per minute of stream, so off by default; refused (400) when no provider is configured, and with `latency: low` (captions trail live by more than low latency does). Applies from the next session.",
                     "type": "boolean"
@@ -10946,6 +11193,7 @@
                     "reconnectWindowSeconds",
                     "dvrWindowSeconds",
                     "recordingEnabled",
+                    "recordingVisibility",
                     "liveCaptions",
                     "liveCaptionsLanguage",
                     "webrtcPlayback",
@@ -11018,6 +11266,16 @@
                     },
                     "recordingEnabled": {
                       "type": "boolean"
+                    },
+                    "recordingVisibility": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "public",
+                        "private"
+                      ]
                     },
                     "liveCaptions": {
                       "type": "boolean"
@@ -11828,6 +12086,7 @@
                     "reconnectWindowSeconds",
                     "dvrWindowSeconds",
                     "recordingEnabled",
+                    "recordingVisibility",
                     "liveCaptions",
                     "liveCaptionsLanguage",
                     "webrtcPlayback",
@@ -11902,6 +12161,16 @@
                     },
                     "recordingEnabled": {
                       "type": "boolean"
+                    },
+                    "recordingVisibility": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "public",
+                        "private"
+                      ]
                     },
                     "liveCaptions": {
                       "type": "boolean"
@@ -12092,6 +12361,7 @@
                     "reconnectWindowSeconds",
                     "dvrWindowSeconds",
                     "recordingEnabled",
+                    "recordingVisibility",
                     "liveCaptions",
                     "liveCaptionsLanguage",
                     "webrtcPlayback",
@@ -12164,6 +12434,16 @@
                     },
                     "recordingEnabled": {
                       "type": "boolean"
+                    },
+                    "recordingVisibility": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "public",
+                        "private"
+                      ]
                     },
                     "liveCaptions": {
                       "type": "boolean"
@@ -12336,6 +12616,7 @@
                     "reconnectWindowSeconds",
                     "dvrWindowSeconds",
                     "recordingEnabled",
+                    "recordingVisibility",
                     "liveCaptions",
                     "liveCaptionsLanguage",
                     "webrtcPlayback",
@@ -12408,6 +12689,16 @@
                     },
                     "recordingEnabled": {
                       "type": "boolean"
+                    },
+                    "recordingVisibility": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "public",
+                        "private"
+                      ]
                     },
                     "liveCaptions": {
                       "type": "boolean"
@@ -12540,7 +12831,7 @@
           "Live Streams"
         ],
         "summary": "End the current session",
-        "description": "Ends the live session now, without waiting for the encoder or the reconnect window: the stream becomes `idle` and its recording is finished. Sends `live_session.ended` (reason `completed`) and `live_stream.idle`. 409 when the stream is not live. Needs an owner or admin role (API keys qualify).",
+        "description": "Ends the live session now, without waiting for the encoder or the reconnect window: the stream becomes `idle`, its recording is finished and the encoder is disconnected. For 30 seconds the stream refuses a new session, so an encoder that reconnects on its own does not start one; to keep it off longer, disable the stream. Sends `live_session.ended` (reason `completed`) and `live_stream.idle`. 409 when the stream is not live. Needs an owner or admin role (API keys qualify).",
         "security": [
           {
             "apiKey": []
@@ -12580,6 +12871,7 @@
                     "reconnectWindowSeconds",
                     "dvrWindowSeconds",
                     "recordingEnabled",
+                    "recordingVisibility",
                     "liveCaptions",
                     "liveCaptionsLanguage",
                     "webrtcPlayback",
@@ -12652,6 +12944,16 @@
                     },
                     "recordingEnabled": {
                       "type": "boolean"
+                    },
+                    "recordingVisibility": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "public",
+                        "private"
+                      ]
                     },
                     "liveCaptions": {
                       "type": "boolean"
@@ -12867,6 +13169,7 @@
                           "startedAt",
                           "endedAt",
                           "endReason",
+                          "endMessage",
                           "latency",
                           "recordingVideoId"
                         ],
@@ -12898,6 +13201,12 @@
                               "disabled",
                               "deleted",
                               "error"
+                            ]
+                          },
+                          "endMessage": {
+                            "type": [
+                              "string",
+                              "null"
                             ]
                           },
                           "latency": {

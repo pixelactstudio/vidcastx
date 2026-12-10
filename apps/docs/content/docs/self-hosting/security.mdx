@@ -28,15 +28,15 @@ Every secret lives in `prod.env`, which only the account that runs Docker should
 
 Change the value in `prod.env` and recreate the stack with `up -d`. What else happens depends on the secret:
 
-| Secret                     | After the change                                                                                                                                                              |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BETTER_AUTH_SECRET`       | Everyone signs in again.                                                                                                                                                      |
-| `JWT_SECRET`               | Workers keep their old token until it fails. Restart every worker, including those on other machines, after the API.                                                          |
-| `TRANSCODER_SECRET`        | Set the same value on every transcoder and live node, then restart them.                                                                                                      |
-| `PLAYBACK_SIGNING_SECRET`  | Signed playback tokens and live publish tokens already handed out stop working. Update your CDN edge if it checks tokens. See [Signed playback](/docs/video/signed-playback). |
-| `LIVE_READ_SECRET`         | Set the same value on every live node and run `up -d` there too.                                                                                                              |
-| `SIMULCAST_ENCRYPTION_KEY` | The stored stream keys cannot be read any more. Enter every simulcast target's key again.                                                                                     |
-| `POSTGRES_PASSWORD`        | Postgres keeps the password it was created with. Change it in the database first, then in `prod.env`.                                                                         |
+| Secret                     | After the change                                                                                                                                                                                                                                                                                                |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BETTER_AUTH_SECRET`       | Everyone signs in again.                                                                                                                                                                                                                                                                                        |
+| `JWT_SECRET`               | Workers keep their old token until it fails. Restart every worker, including those on other machines, after the API.                                                                                                                                                                                            |
+| `TRANSCODER_SECRET`        | Set the same value on every transcoder and live node, then restart them.                                                                                                                                                                                                                                        |
+| `PLAYBACK_SIGNING_SECRET`  | Signed playback tokens and live publish tokens already handed out stop working. Update your CDN edge if it checks tokens. See [Signed playback](/docs/video/signed-playback).                                                                                                                                   |
+| `LIVE_READ_SECRET`         | Set the same value on every live node and run `up -d` there too.                                                                                                                                                                                                                                                |
+| `SIMULCAST_ENCRYPTION_KEY` | Put the old key in `SIMULCAST_PREVIOUS_ENCRYPTION_KEYS` and the new one here. Each stored stream key is encrypted again with the new key the next time its stream goes live; once every stream with targets has, remove the old key. Without the old key, stored keys cannot be read and must be entered again. |
+| `POSTGRES_PASSWORD`        | Postgres keeps the password it was created with. Change it in the database first, then in `prod.env`.                                                                                                                                                                                                           |
 
 To change the database password, open `psql` in the Postgres container:
 
@@ -112,14 +112,17 @@ Leave all three unset when nothing sits in front of the API: anyone could then s
 
 ## Rate limits
 
-| What                                   | Limit                                 | Setting                                    |
-| -------------------------------------- | ------------------------------------- | ------------------------------------------ |
-| View counting                          | 30 per minute per client address      | `RATE_LIMIT_VIEWS_PER_MINUTE`              |
-| MCP requests                           | 120 per minute per client address     | `RATE_LIMIT_MCP_PER_MINUTE`                |
-| Worker tokens (`/api/internal/token`)  | 10 per minute per client address      | `RATE_LIMIT_WORKER_TOKENS_PER_MINUTE`      |
-| Refused stream keys                    | 10 per minute per encoder address     | `RATE_LIMIT_LIVE_AUTH_FAILURES_PER_MINUTE` |
-| Upload part signing                    | 100 per 5 seconds per upload          | `RATE_LIMIT_UPLOAD_PARTS_PER_5_SECONDS`    |
-| Sign-up, sign-in and other auth routes | Better Auth's defaults, in production |                                            |
+| What                                        | Limit                                 | Setting                                    |
+| ------------------------------------------- | ------------------------------------- | ------------------------------------------ |
+| View counting                               | 30 per minute per client address      | `RATE_LIMIT_VIEWS_PER_MINUTE`              |
+| MCP requests                                | 120 per minute per client address     | `RATE_LIMIT_MCP_PER_MINUTE`                |
+| Worker tokens (`/api/internal/token`)       | 10 per minute per client address      | `RATE_LIMIT_WORKER_TOKENS_PER_MINUTE`      |
+| Refused stream keys                         | 10 per minute per encoder address     | `RATE_LIMIT_LIVE_AUTH_FAILURES_PER_MINUTE` |
+| Refused stream keys, any encoder            | 120 per minute per caller (MediaMTX)  |                                            |
+| Ingest events (`/api/internal/live/events`) | 600 per minute per caller             |                                            |
+| WebRTC playback offers                      | 10 per minute per client address      |                                            |
+| Upload part signing                         | 100 per 5 seconds per upload          | `RATE_LIMIT_UPLOAD_PARTS_PER_5_SECONDS`    |
+| Sign-up, sign-in and other auth routes      | Better Auth's defaults, in production |                                            |
 
 All of them are counted in Redis, so every API process shares one count per client and a restart resets nothing. If Redis does not answer, the request is let through and the error is logged. Other API routes have no rate limit: put one in your proxy if you need it.
 
