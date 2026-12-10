@@ -129,7 +129,7 @@ export const directUploadController = new Elysia({ prefix: "/direct-uploads/:tok
   .post(
     "/multipart/init",
     async function initDirectUpload({ upload, video, body, status }) {
-      const result = await UploadService.startMultipart(upload, video, body.contentType);
+      const result = await UploadService.startMultipart(upload, video, body.contentType, body.size);
       if (!result.ok) return status(result.code, { error: result.error });
       return { uploadId: result.uploadId, key: result.key };
     },
@@ -137,7 +137,7 @@ export const directUploadController = new Elysia({ prefix: "/direct-uploads/:tok
       detail: operation("Uploads", "Start a direct upload's multipart upload", {
         auth: "public",
         description:
-          "Under the upload `url`, authorized by its token. Starting again aborts the previous session. Then sign each part, upload it, and `complete`.",
+          "Under the upload `url`, authorized by its token. Starting again aborts the previous session. Then sign each part, upload it, and `complete`. Send `size` to have a file over the server's upload limit refused at once (413).",
       }),
       body: MultipartInitBody,
       response: {
@@ -147,6 +147,7 @@ export const directUploadController = new Elysia({ prefix: "/direct-uploads/:tok
         404: ErrorResponse,
         409: ErrorResponse,
         410: ErrorResponse,
+        413: ErrorResponse,
       },
     },
   )
@@ -224,6 +225,7 @@ export const directUploadController = new Elysia({ prefix: "/direct-uploads/:tok
         404: ErrorResponse,
         409: ErrorResponse,
         410: ErrorResponse,
+        413: ErrorResponse,
       },
     },
   )

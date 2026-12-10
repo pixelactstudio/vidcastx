@@ -117,7 +117,7 @@ describe("Upload dialog", () => {
       },
     ]);
     expect(api.requestsTo("POST", `${VIDEO}/multipart/init`).map((request) => request.body)).toEqual([
-      { contentType: "video/mp4" },
+      { contentType: "video/mp4", size: 10 },
     ]);
     expect(s3.parts).toEqual([
       {

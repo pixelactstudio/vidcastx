@@ -39,6 +39,7 @@ import { presentVideo } from "./presenter";
 import { VideoService } from "./service";
 import { scheduleStoryboard } from "./storyboard";
 import { deleteVideoPermanently } from "./trash";
+import { refuseDeclaredSize } from "./upload-limits";
 
 /** Why an AI re-run was refused, as the client sees it. */
 const RERUN_REFUSALS = {
@@ -263,17 +264,17 @@ const videoItemController = new Elysia({
         "/init",
         async function initUpload({ video, body, status }) {
           // Uploading only makes sense for a draft; once queued the source file is the transcoder's.
-          const refusal = VideoService.requireDraft(video);
+          const refusal = VideoService.requireDraft(video) ?? refuseDeclaredSize(body.size);
           if (refusal) return status(refusal.code, { error: refusal.error });
           return await VideoService.initMultipart(video, body.contentType);
         },
         {
           detail: operation("Videos", "Start a multipart upload", {
             description:
-              "Begins an S3 multipart upload of the video file. Then upload each part to a URL from `sign-part` and finish with `complete`.",
+              "Begins an S3 multipart upload of the video file. Then upload each part to a URL from `sign-part` and finish with `complete`. Files over the server's upload limit (`UPLOAD_MAX_BYTES`) are refused with 413: at once when you send `size`, otherwise at `complete`.",
           }),
           body: MultipartInitBody,
-          response: { 200: MultipartInitResponse, 400: ErrorResponse, 409: ErrorResponse },
+          response: { 200: MultipartInitResponse, 400: ErrorResponse, 409: ErrorResponse, 413: ErrorResponse },
         },
       )
 
@@ -305,10 +306,11 @@ const videoItemController = new Elysia({
         },
         {
           detail: operation("Videos", "Complete a multipart upload", {
-            description: "Stitches the uploaded parts together and queues the video for transcoding.",
+            description:
+              "Stitches the uploaded parts together and queues the video for transcoding. A file over the server's upload limit is deleted and refused with 413; the video stays a draft.",
           }),
           body: MultipartCompleteBody,
-          response: { 200: SuccessResponse, 400: ErrorResponse, 409: ErrorResponse },
+          response: { 200: SuccessResponse, 400: ErrorResponse, 409: ErrorResponse, 413: ErrorResponse },
         },
       )
 

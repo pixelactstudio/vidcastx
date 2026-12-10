@@ -11,6 +11,7 @@ import { generateId } from "@vidcastx/database/utils/id";
 import type { DraftSettings } from "../videos/service";
 import { VideoService } from "../videos/service";
 import { deleteVideoPermanently } from "../videos/trash";
+import { refuseDeclaredSize } from "../videos/upload-limits";
 import { DEFAULT_TIMEOUT_SECONDS } from "./model";
 import { presentUpload } from "./presenter";
 import { directUploadUrl, generateUploadToken, hashUploadToken, parseCorsOrigin } from "./token";
@@ -196,8 +197,8 @@ export const UploadService = {
    * Start (or restart) the S3 multipart session of a waiting upload. A
    * session the browser started before is aborted first.
    */
-  async startMultipart(upload: Upload, video: Video, contentType: string) {
-    const refusal = VideoService.requireDraft(video);
+  async startMultipart(upload: Upload, video: Video, contentType: string, size?: number) {
+    const refusal = VideoService.requireDraft(video) ?? refuseDeclaredSize(size);
     if (refusal) return refusal;
     if (upload.multipartUploadId && video.masterAccessUrl) {
       const [, error] = await tryCatch(

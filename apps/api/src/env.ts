@@ -113,6 +113,13 @@ export const env = createEnv({
       .int()
       .min(1)
       .default(10 * 1024 ** 3),
+    // Largest file a multipart or direct upload may store (default 20 GiB). Checked at init against the size
+    // the client declares and at completion against the stored file, which is deleted when it is over.
+    UPLOAD_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .default(20 * 1024 ** 3),
     // Seconds to connect and receive the response headers, per request (redirects included).
     INGEST_CONNECT_TIMEOUT_SECONDS: z.coerce.number().int().min(1).default(30),
     // Seconds for the whole fetch, body included.

@@ -11,6 +11,7 @@ import type { ListCursor } from "./list-cursor";
 import { videoFileExtension } from "./file-extension";
 import { encodeListCursor } from "./list-cursor";
 import { presentVideo, UPLOAD_ABORTED_REASON } from "./presenter";
+import { fileTooLarge, uploadSettings } from "./upload-limits";
 
 type Video = typeof videos.$inferSelect;
 
@@ -361,7 +362,7 @@ export const VideoService = {
 
   /**
    * Finish a draft's multipart upload and hand it to the dispatcher:
-   * draft → (S3 complete + HEAD) → uploaded → queued. The status moves are
+   * draft → (S3 complete + HEAD, size checked against `UPLOAD_MAX_BYTES`) → uploaded → queued. The status moves are
    * conditional updates, so a concurrent second `complete` cannot re-queue.
    */
   async completeMultipart(video: Video, uploadId: string, parts: { ETag: string; PartNumber: number }[]) {
@@ -371,8 +372,15 @@ export const VideoService = {
     if (!video.masterAccessUrl) throw new Error(`Video ${video.id} has no raw storage key`);
 
     await objectStorage().completeMultipartUpload(video.masterAccessUrl, uploadId, parts);
-    if (!(await objectStorage().objectExists(video.masterAccessUrl))) {
+    const stored = await objectStorage().stat(video.masterAccessUrl);
+    if (!stored) {
       return { ok: false as const, code: 400 as const, error: "Uploaded file not found in storage" };
+    }
+    if (stored.size > uploadSettings.maxBytes) {
+      // Parts are not size-checked as they arrive: the assembled file is, and one over the limit is not kept.
+      await objectStorage().deleteObject(video.masterAccessUrl);
+      console.warn(`[VideoService] Deleted the ${String(stored.size)}-byte upload of ${video.id}: over the limit`);
+      return fileTooLarge();
     }
 
     const [uploaded] = await db

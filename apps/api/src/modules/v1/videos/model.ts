@@ -136,12 +136,19 @@ export const VideoIdParam = t.Object({
 // Multipart upload init
 export const MultipartInitBody = t.Object({
   contentType: t.String({ pattern: "^video/" }),
+  size: t.Optional(
+    t.Integer({
+      minimum: 1,
+      description:
+        "The file's size in bytes. Optional; when sent, a file over the server's upload limit is refused at once (413) instead of after the upload.",
+    }),
+  ),
 });
 
 // Multipart sign part
 export const MultipartSignQuery = t.Object({
   uploadId: t.String(),
-  partNumber: t.Numeric({ minimum: 1 }),
+  partNumber: t.Numeric({ minimum: 1, maximum: 10_000, description: "1 to 10,000, the most S3 allows" }),
 });
 
 // Multipart complete
