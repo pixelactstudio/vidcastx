@@ -55,13 +55,12 @@ const DEPENDENCY_NAMES: Record<keyof HealthChecks, string> = {
 };
 
 function dependencyIssues(checks: SystemFacts["checks"]): SystemIssue[] {
-  return DEPENDENCIES.filter((name) => checks[name] === "down")
-    .map((name) => ({
-      id: `${name}-down`,
-      severity: "error" as const,
-      message: `${DEPENDENCY_NAMES[name]} does not answer. Uploads and playback fail until it is back.`,
-      docsPath: name === "storage" ? DOCS.storage : DOCS.troubleshooting,
-    }));
+  return DEPENDENCIES.filter((name) => checks[name] === "down").map((name) => ({
+    id: `${name}-down`,
+    severity: "error" as const,
+    message: `${DEPENDENCY_NAMES[name]} does not answer. Uploads and playback fail until it is back.`,
+    docsPath: name === "storage" ? DOCS.storage : DOCS.troubleshooting,
+  }));
 }
 
 function transcoderIssues(queue: QueueStatus | null | undefined): SystemIssue[] {

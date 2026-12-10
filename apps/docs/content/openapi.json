@@ -28529,6 +28529,407 @@
         "operationId": "deleteApiV1WhipByLiveStreamIdBySessionId"
       }
     },
+    "/api/v1/system/status": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Get the system status",
+        "description": "What this server runs and how it is doing, for organization owners: the release, whether PostgreSQL, Redis and object storage answer, every job queue with its connected workers, which optional services are configured (AI, email, live, CDN delivery, webhooks, MCP, URL import), and a list of issues worst first, each with the docs page that explains the fix.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "version",
+                    "revision",
+                    "maintenance",
+                    "checks",
+                    "queues",
+                    "services",
+                    "issues",
+                    "checkedAt"
+                  ],
+                  "properties": {
+                    "version": {
+                      "description": "The release this API runs (`dev` outside an image).",
+                      "type": "string"
+                    },
+                    "revision": {
+                      "nullable": true,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "maintenance": {
+                      "default": "off",
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "read-only"
+                      ]
+                    },
+                    "checks": {
+                      "type": "object",
+                      "required": [
+                        "postgres",
+                        "redis",
+                        "storage"
+                      ],
+                      "properties": {
+                        "postgres": {
+                          "default": "up",
+                          "type": "string",
+                          "enum": [
+                            "up",
+                            "down"
+                          ]
+                        },
+                        "redis": {
+                          "default": "up",
+                          "type": "string",
+                          "enum": [
+                            "up",
+                            "down"
+                          ]
+                        },
+                        "storage": {
+                          "default": "up",
+                          "type": "string",
+                          "enum": [
+                            "up",
+                            "down"
+                          ]
+                        }
+                      }
+                    },
+                    "queues": {
+                      "description": "Each job queue's counts by name (`video-transcode`, `video-ai`, …); null when Redis did not answer.",
+                      "type": "object",
+                      "patternProperties": {
+                        "^(.*)$": {
+                          "nullable": true,
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "required": [
+                            "waiting",
+                            "active",
+                            "delayed",
+                            "failed",
+                            "workers"
+                          ],
+                          "properties": {
+                            "waiting": {
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            "active": {
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            "delayed": {
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            "failed": {
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            "workers": {
+                              "description": "Workers connected to the queue right now.",
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "description": "Workers connected to the queue right now.",
+                                  "type": "integer"
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "services": {
+                      "type": "object",
+                      "required": [
+                        "ai",
+                        "email",
+                        "live",
+                        "delivery",
+                        "webhooks",
+                        "mcp",
+                        "urlIngest"
+                      ],
+                      "properties": {
+                        "ai": {
+                          "type": "object",
+                          "required": [
+                            "transcription",
+                            "insights",
+                            "embeddings",
+                            "translation",
+                            "autoTranslation"
+                          ],
+                          "properties": {
+                            "transcription": {
+                              "type": "boolean"
+                            },
+                            "insights": {
+                              "type": "boolean"
+                            },
+                            "embeddings": {
+                              "type": "boolean"
+                            },
+                            "translation": {
+                              "type": "boolean"
+                            },
+                            "autoTranslation": {
+                              "type": "boolean"
+                            }
+                          }
+                        },
+                        "email": {
+                          "type": "object",
+                          "required": [
+                            "provider",
+                            "delivering"
+                          ],
+                          "properties": {
+                            "provider": {
+                              "type": "string"
+                            },
+                            "delivering": {
+                              "type": "boolean"
+                            }
+                          }
+                        },
+                        "live": {
+                          "type": "object",
+                          "required": [
+                            "enabled"
+                          ],
+                          "properties": {
+                            "enabled": {
+                              "type": "boolean"
+                            }
+                          }
+                        },
+                        "delivery": {
+                          "default": "presigned",
+                          "type": "string",
+                          "enum": [
+                            "presigned",
+                            "cdn"
+                          ]
+                        },
+                        "webhooks": {
+                          "type": "boolean"
+                        },
+                        "mcp": {
+                          "type": "boolean"
+                        },
+                        "urlIngest": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "severity",
+                          "message",
+                          "docsPath"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "severity": {
+                            "default": "error",
+                            "type": "string",
+                            "enum": [
+                              "error",
+                              "warning",
+                              "info"
+                            ]
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "docsPath": {
+                            "description": "The docs page that explains the fix, relative to the docs site.",
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "checkedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "format": "date",
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A signed-in session with no active organization, or a request that fails validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1SystemStatus"
+      }
+    },
     "/api/v1/system/test-email": {
       "post": {
         "tags": [
@@ -28695,6 +29096,360 @@
           }
         },
         "operationId": "postApiV1SystemTest-email"
+      }
+    },
+    "/api/v1/me/notifications": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Get your notification settings",
+        "description": "Which product emails you get: a failed or finished upload, a live recording, a new member. They go to your account's address, in every organization you belong to.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "videoFailed",
+                    "videoReady",
+                    "recordingReady",
+                    "memberJoined"
+                  ],
+                  "properties": {
+                    "videoFailed": {
+                      "description": "A video you uploaded failed to process. On by default.",
+                      "type": "boolean"
+                    },
+                    "videoReady": {
+                      "description": "A video you uploaded is ready to play. Off by default.",
+                      "type": "boolean"
+                    },
+                    "recordingReady": {
+                      "description": "The recording of a live stream you created is ready, or failed. On by default.",
+                      "type": "boolean"
+                    },
+                    "memberJoined": {
+                      "description": "Someone joined an organization you own or administer. On by default.",
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A signed-in session with no active organization, or a request that fails validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1MeNotifications"
+      },
+      "patch": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Change your notification settings",
+        "description": "Send only what changes. The others keep their value.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "videoFailed": {
+                    "description": "A video you uploaded failed to process. On by default.",
+                    "type": "boolean"
+                  },
+                  "videoReady": {
+                    "description": "A video you uploaded is ready to play. Off by default.",
+                    "type": "boolean"
+                  },
+                  "recordingReady": {
+                    "description": "The recording of a live stream you created is ready, or failed. On by default.",
+                    "type": "boolean"
+                  },
+                  "memberJoined": {
+                    "description": "Someone joined an organization you own or administer. On by default.",
+                    "type": "boolean"
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "videoFailed": {
+                    "description": "A video you uploaded failed to process. On by default.",
+                    "type": "boolean"
+                  },
+                  "videoReady": {
+                    "description": "A video you uploaded is ready to play. Off by default.",
+                    "type": "boolean"
+                  },
+                  "recordingReady": {
+                    "description": "The recording of a live stream you created is ready, or failed. On by default.",
+                    "type": "boolean"
+                  },
+                  "memberJoined": {
+                    "description": "Someone joined an organization you own or administer. On by default.",
+                    "type": "boolean"
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "videoFailed": {
+                    "description": "A video you uploaded failed to process. On by default.",
+                    "type": "boolean"
+                  },
+                  "videoReady": {
+                    "description": "A video you uploaded is ready to play. Off by default.",
+                    "type": "boolean"
+                  },
+                  "recordingReady": {
+                    "description": "The recording of a live stream you created is ready, or failed. On by default.",
+                    "type": "boolean"
+                  },
+                  "memberJoined": {
+                    "description": "Someone joined an organization you own or administer. On by default.",
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "videoFailed",
+                    "videoReady",
+                    "recordingReady",
+                    "memberJoined"
+                  ],
+                  "properties": {
+                    "videoFailed": {
+                      "description": "A video you uploaded failed to process. On by default.",
+                      "type": "boolean"
+                    },
+                    "videoReady": {
+                      "description": "A video you uploaded is ready to play. Off by default.",
+                      "type": "boolean"
+                    },
+                    "recordingReady": {
+                      "description": "The recording of a live stream you created is ready, or failed. On by default.",
+                      "type": "boolean"
+                    },
+                    "memberJoined": {
+                      "description": "Someone joined an organization you own or administer. On by default.",
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A signed-in session with no active organization, or a request that fails validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "patchApiV1MeNotifications"
       }
     }
   }

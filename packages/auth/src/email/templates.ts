@@ -387,7 +387,8 @@ export function exportReadyEmail({ brand, ...input }: ExportReadyEmailInput): Em
       `The export of ${input.subject} you asked for is ready to download until ${describeDate(input.expiresAt)}.`,
     ],
     action: { label: "Download the export", url: input.downloadUrl },
-    footnote: "You get this email because you asked for the export. If it was not you, tell the owner of your organization.",
+    footnote:
+      "You get this email because you asked for the export. If it was not you, tell the owner of your organization.",
   });
 }
 

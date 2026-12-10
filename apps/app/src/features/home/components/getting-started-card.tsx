@@ -83,9 +83,7 @@ export function GettingStartedCard({ videos, canManage, liveOff, streams }: Gett
     members: members.data?.length ?? null,
     liveStreams: liveOff ? null : streams,
     systemIssues:
-      role === "owner" && system.data
-        ? system.data.issues.filter((issue) => issue.severity !== "info").length
-        : null,
+      role === "owner" && system.data ? system.data.issues.filter((issue) => issue.severity !== "info").length : null,
   });
   const done = steps.filter((step) => step.done).length;
   if (steps.length === 0 || done === steps.length) return null;

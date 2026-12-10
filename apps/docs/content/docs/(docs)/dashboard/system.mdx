@@ -9,16 +9,16 @@ description: See whether the server's database, Redis, storage, workers and opti
 
 The first card lists what needs attention, worst first. Each line links to the docs page that explains the fix (the link needs `VITE_DOCS_URL`; without it, the page shows the path).
 
-| Issue                                      | Severity        | What it means                                                                                    |
-| ------------------------------------------ | --------------- | ------------------------------------------------------------------------------------------------ |
-| PostgreSQL, Redis or object storage is down | Error           | The server cannot reach it. Uploads and playback fail until it is back.                         |
-| No transcoder is connected                 | Error, warning  | No transcoder worker runs. Videos stay `queued`. An error when videos already wait.              |
-| A long transcode queue                     | Warning         | More than ten videos wait per transcoder. Start more transcoders.                                |
-| A queue holds failed jobs                  | Warning         | Jobs failed after their retries. The API log says why.                                           |
-| Read-only maintenance                      | Warning         | `MAINTENANCE_MODE=read-only`: every change is refused.                                           |
-| Email is not configured                    | Warning         | Invitations, password resets and notifications are only written to the log.                     |
-| Live is on but no live worker is connected | Error           | Streams cannot start.                                                                            |
-| AI is not configured                       | Note            | No transcripts, captions, chapters, summaries or semantic search. A choice, not a fault.         |
+| Issue                                       | Severity       | What it means                                                                            |
+| ------------------------------------------- | -------------- | ---------------------------------------------------------------------------------------- |
+| PostgreSQL, Redis or object storage is down | Error          | The server cannot reach it. Uploads and playback fail until it is back.                  |
+| No transcoder is connected                  | Error, warning | No transcoder worker runs. Videos stay `queued`. An error when videos already wait.      |
+| A long transcode queue                      | Warning        | More than ten videos wait per transcoder. Start more transcoders.                        |
+| A queue holds failed jobs                   | Warning        | Jobs failed after their retries. The API log says why.                                   |
+| Read-only maintenance                       | Warning        | `MAINTENANCE_MODE=read-only`: every change is refused.                                   |
+| Email is not configured                     | Warning        | Invitations, password resets and notifications are only written to the log.              |
+| Live is on but no live worker is connected  | Error          | Streams cannot start.                                                                    |
+| AI is not configured                        | Note           | No transcripts, captions, chapters, summaries or semantic search. A choice, not a fault. |
 
 When errors or warnings remain, the **Get started** card on **Home** shows a **Fix the server's setup** step that opens this page.
 

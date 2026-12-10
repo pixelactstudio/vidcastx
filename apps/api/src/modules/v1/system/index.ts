@@ -18,7 +18,8 @@ export const systemController = new Elysia({
   .get(
     "/status",
     async function getSystemStatus({ principal, status }) {
-      if (principal.role !== "owner") return status(403, { error: "Only an organization owner can see the system status" });
+      if (principal.role !== "owner")
+        return status(403, { error: "Only an organization owner can see the system status" });
       return systemStatus();
     },
     {
