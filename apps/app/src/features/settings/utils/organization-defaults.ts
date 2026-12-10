@@ -46,19 +46,10 @@ function maxResolutionValue(height: number | null): MediaDefaultsValues["maxReso
   return MAX_RESOLUTIONS.find((value) => Number(value) === height) ?? "";
 }
 
+const MAX_RESOLUTION_HEIGHTS = [720, 1080, 1440, 2160] as const;
+
 function maxResolutionPatch(value: MediaDefaultsValues["maxResolution"]): OrganizationSettingsPatch["maxResolution"] {
-  switch (value) {
-    case "720":
-      return 720;
-    case "1080":
-      return 1080;
-    case "1440":
-      return 1440;
-    case "2160":
-      return 2160;
-    default:
-      return null;
-  }
+  return MAX_RESOLUTION_HEIGHTS.find((height) => String(height) === value) ?? null;
 }
 
 export function mediaValues(settings: OrganizationSettings): MediaDefaultsValues {
