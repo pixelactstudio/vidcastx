@@ -17,7 +17,6 @@ import { cancelPendingTranscodeJob, removeFinishedTranscodeJobs, transcodeProgre
 import type { OrgDefaults } from "../organization-settings/service";
 import type { ListCursor } from "./list-cursor";
 import { resolveOrgDefaults } from "../organization-settings/service";
-import { videoFileExtension } from "./file-extension";
 import { failVideo } from "./events";
 import { encodeListCursor } from "./list-cursor";
 import { presentVideo, UPLOAD_ABORTED_REASON, UPLOAD_TOO_LARGE_REASON } from "./presenter";
