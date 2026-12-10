@@ -78,7 +78,7 @@ test("the embed plays inside a page on another origin", async ({ page }) => {
 
 test("the share card offers the iframe and the web-component snippets", async ({ page }) => {
   await page.goto(`/v/${playbackId}`);
-  await expect(page.getByLabel("Embed code")).toHaveValue(new RegExp(`<iframe src="${urls.app}/embed/${playbackId}"`));
+  await expect(page.getByLabel("Embed code (fixed size)")).toHaveValue(new RegExp(`<iframe src="${urls.app}/embed/${playbackId}"`));
   const snippet = await page.getByLabel("Web component").inputValue();
   expect(snippet).toContain("/@vidcastx/player@");
   expect(snippet).toContain(`<vidcastx-player playback-id="${playbackId}" api-url="${urls.api}"></vidcastx-player>`);
