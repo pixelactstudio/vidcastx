@@ -1,0 +1,6 @@
+{
+  "title": "Self-hosting",
+  "description": "Install, configure and run VidcastX",
+  "root": true,
+  "pages": ["index", "---Configuration---", "email", "ai", "cdn", "live", "live-servers"]
+}
