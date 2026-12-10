@@ -1,0 +1,126 @@
+import { createSelectSchema } from "drizzle-typebox";
+import { t } from "elysia";
+
+import { LANGUAGE_PATTERN } from "@server/captions/webvtt";
+
+import { organizationSettings } from "@vidcastx/database/schema/organization-settings-schema";
+
+import { MAX_PLAYBACK_TOKEN_TTL_SECONDS, MAX_TRASH_RETENTION_DAYS } from "./service";
+
+const _settingsSelect = createSelectSchema(organizationSettings);
+
+const fields = {
+  defaultVisibility: t.Union([t.Literal("private"), t.Literal("public")], {
+    description:
+      "Visibility of new videos and live streams created without one. `private` needs a signed playback token; `public` plays with the playback ID alone. Default `private`.",
+  }),
+  defaultFolderId: t.Nullable(
+    t.String({
+      pattern: "^fld_",
+      description: "Folder new videos and live streams go to when created without one. `null`: none (the root).",
+    }),
+  ),
+  aiEnabled: t.Boolean({
+    description: "Off: no AI run starts for this organization's videos, automatically or on request.",
+  }),
+  aiCaptions: t.Boolean({
+    description: "Transcript and captions. Every other AI stage reads the transcript, so off means no AI run.",
+  }),
+  aiChapters: t.Boolean({ description: "Chapters. Written by the same LLM call as the summary." }),
+  aiSummary: t.Boolean({
+    description: "Summary. With chapters and summary both off, the LLM stage is skipped.",
+  }),
+  aiTranslation: t.Boolean({ description: "Translate new captions into `captionLanguages` automatically." }),
+  captionLanguages: t.Nullable(
+    t.Array(t.String({ pattern: LANGUAGE_PATTERN }), {
+      maxItems: 20,
+      description:
+        "BCP 47 tags (`es`, `pt-BR`) captions are translated into. `null`: the server's `AI_CAPTION_LANGUAGES`.",
+    }),
+  ),
+  trashRetentionDays: t.Nullable(
+    t.Integer({
+      minimum: 1,
+      maximum: MAX_TRASH_RETENTION_DAYS,
+      description: "Days a trashed video is kept before it is deleted for good. `null`: the server's default (30).",
+    }),
+  ),
+  playbackTokenTtlSeconds: t.Nullable(
+    t.Integer({
+      minimum: 60,
+      maximum: MAX_PLAYBACK_TOKEN_TTL_SECONDS,
+      description:
+        "Lifetime of a playback token minted without `ttlSeconds`, at most seven days. `null`: the server's default (one hour).",
+    }),
+  ),
+  liveLatency: t.Union([t.Literal("standard"), t.Literal("low")], {
+    description: "Latency of new live streams created without one.",
+  }),
+  liveDvrWindowSeconds: t.Integer({
+    minimum: 0,
+    description: "DVR window of new live streams, at most the server's `LIVE_DVR_MAX_SECONDS`. 0 turns DVR off.",
+  }),
+  liveRecordingEnabled: t.Boolean({ description: "Whether new live streams record each session as a video." }),
+  liveReconnectWindowSeconds: t.Integer({
+    minimum: 0,
+    maximum: 1800,
+    description: "Reconnect window of new live streams, in seconds.",
+  }),
+  liveRecordingVisibility: t.Union([t.Literal("private"), t.Literal("public"), t.Null()], {
+    description: "Visibility of the video a session's recording becomes. `null`: the stream's own.",
+  }),
+  brandName: t.Nullable(
+    t.String({ minLength: 1, maxLength: 100, description: "Display name for branded pages. Stored for later use." }),
+  ),
+  brandAccentColor: t.Nullable(
+    t.String({ pattern: "^#[0-9A-Fa-f]{6}$", description: "Accent colour as `#rrggbb`. Stored for later use." }),
+  ),
+  brandLogoUrl: t.Nullable(
+    t.String({
+      pattern: "^https://[^\\s]+$",
+      maxLength: 2048,
+      description: "HTTPS URL of a logo. Stored for later use.",
+    }),
+  ),
+};
+
+/** What `PATCH /v1/organization/settings` takes: any subset of the settings. */
+export const UpdateOrganizationSettingsBody = t.Partial(t.Object(fields));
+
+/** Public shape: allowlist of the stored settings, plus the server's defaults the `null` ones fall back to. */
+export const OrganizationSettingsResponse = t.Composite([
+  t.Pick(_settingsSelect, [
+    "defaultVisibility",
+    "defaultFolderId",
+    "aiEnabled",
+    "aiCaptions",
+    "aiChapters",
+    "aiSummary",
+    "aiTranslation",
+    "trashRetentionDays",
+    "playbackTokenTtlSeconds",
+    "liveLatency",
+    "liveDvrWindowSeconds",
+    "liveRecordingEnabled",
+    "liveReconnectWindowSeconds",
+    "liveRecordingVisibility",
+    "brandName",
+    "brandAccentColor",
+    "brandLogoUrl",
+    "updatedAt",
+  ]),
+  t.Object({
+    captionLanguages: t.Nullable(t.Array(t.String())),
+    instanceDefaults: t.Object(
+      {
+        captionLanguages: t.Array(t.String()),
+        trashRetentionDays: t.Integer(),
+        playbackTokenTtlSeconds: t.Integer(),
+        liveDvrMaxSeconds: t.Integer(),
+      },
+      { description: "The server's defaults and limits, which the `null` settings fall back to." },
+    ),
+  }),
+]);
+
+export const ErrorResponse = t.Object({ error: t.String() });
