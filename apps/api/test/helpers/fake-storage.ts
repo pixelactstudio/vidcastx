@@ -98,7 +98,12 @@ export class FakeObjectStorage implements ObjectStorage {
     const body = this.body(key);
     const completedSize = this.completedSizes.get(key);
     if (body === undefined && completedSize !== undefined && this.objects.has(key)) {
-      return Promise.resolve({ size: completedSize, contentType: undefined, etag: FAKE_ETAG, lastModified: FAKE_LAST_MODIFIED });
+      return Promise.resolve({
+        size: completedSize,
+        contentType: undefined,
+        etag: FAKE_ETAG,
+        lastModified: FAKE_LAST_MODIFIED,
+      });
     }
     if (body === undefined) return Promise.resolve(null);
     return Promise.resolve(this.info(key, body));

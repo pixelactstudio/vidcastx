@@ -111,7 +111,8 @@ describe("browsing a large folder, page by page", () => {
     return pages;
   }
 
-  const titles = (pages: Browse[]) => pages.flatMap((page) => [...page.pinnedVideos, ...page.videos]).map((v) => v.title);
+  const titles = (pages: Browse[]) =>
+    pages.flatMap((page) => [...page.pinnedVideos, ...page.videos]).map((v) => v.title);
 
   it("returns at most 50 videos by default, with a cursor for the rest and the total", async () => {
     const session = await createSession();
