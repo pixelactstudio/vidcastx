@@ -36,7 +36,8 @@ describe("parseExtractionSchema", () => {
 
   it("refuses unsupported types, bad names and empty objects, saying where", () => {
     const nullType = parseExtractionSchema({ type: "object", properties: { x: { type: "null" } } });
-    expect(nullType).toMatchObject({ ok: false, error: expect.stringContaining("schema.x") });
+    expect(nullType.ok).toBe(false);
+    expect(nullType.ok ? "" : nullType.error).toContain("schema.x");
     expect(parseExtractionSchema({ type: "object", properties: { "a-b": { type: "string" } } }).ok).toBe(false);
     expect(parseExtractionSchema({ type: "object", properties: {} }).ok).toBe(false);
     expect(parseExtractionSchema({ type: "object", properties: { s: { type: "string", enum: [] } } }).ok).toBe(false);

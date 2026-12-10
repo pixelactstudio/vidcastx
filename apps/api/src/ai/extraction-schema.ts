@@ -176,7 +176,7 @@ export function strictJsonSchema(node: ExtractionNode): Record<string, unknown> 
 }
 
 /** A validator of a reply against the schema: extra keys are dropped, long lists and strings cut. */
-export function extractionValidator(node: ExtractionNode): z.ZodType<unknown> {
+export function extractionValidator(node: ExtractionNode): z.ZodType {
   switch (node.type) {
     case "object": {
       return z.object(
