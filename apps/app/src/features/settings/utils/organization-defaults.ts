@@ -4,10 +4,13 @@ import type {
   AiDefaultsValues,
   BrandingValues,
   LiveDefaultsValues,
+  PlaybackRestrictionsValues,
   RetentionDefaultsValues,
   VideoDefaultsValues,
+  ViewerPagesValues,
 } from "#app/features/settings/validator/organization-defaults-schema";
 import type { api } from "#app/lib/api";
+import { formatList, parseList } from "#app/lib/list-input";
 
 type SettingsApi = (typeof api.api.v1)["organization"]["settings"];
 
@@ -103,6 +106,7 @@ export function brandingValues(settings: OrganizationSettings): BrandingValues {
   return {
     brandName: settings.brandName ?? "",
     brandAccentColor: settings.brandAccentColor ?? "",
+    brandPlayerColor: settings.brandPlayerColor ?? "",
     brandLogoUrl: settings.brandLogoUrl ?? "",
   };
 }
@@ -111,6 +115,37 @@ export function brandingPatch(values: BrandingValues): OrganizationSettingsPatch
   return {
     brandName: blankToNull(values.brandName),
     brandAccentColor: blankToNull(values.brandAccentColor),
+    brandPlayerColor: blankToNull(values.brandPlayerColor),
     brandLogoUrl: blankToNull(values.brandLogoUrl),
   };
+}
+
+/** An empty list is stored as `null`: no restriction. */
+function listOrNull(value: string): string[] | null {
+  const entries = parseList(value);
+  return entries.length === 0 ? null : entries;
+}
+
+export function viewerPagesValues(settings: OrganizationSettings): ViewerPagesValues {
+  return {
+    watchPageEnabled: settings.watchPageEnabled,
+    embedEnabled: settings.embedEnabled,
+    embedDomains: formatList(settings.embedDomains),
+  };
+}
+
+export function viewerPagesPatch(values: ViewerPagesValues): OrganizationSettingsPatch {
+  return {
+    watchPageEnabled: values.watchPageEnabled,
+    embedEnabled: values.embedEnabled,
+    embedDomains: listOrNull(values.embedDomains),
+  };
+}
+
+export function restrictionsValues(settings: OrganizationSettings): PlaybackRestrictionsValues {
+  return { ipAllowList: formatList(settings.ipAllowList), ipDenyList: formatList(settings.ipDenyList) };
+}
+
+export function restrictionsPatch(values: PlaybackRestrictionsValues): OrganizationSettingsPatch {
+  return { ipAllowList: listOrNull(values.ipAllowList), ipDenyList: listOrNull(values.ipDenyList) };
 }

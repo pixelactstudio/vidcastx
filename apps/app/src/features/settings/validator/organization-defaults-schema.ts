@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { AddressListSchema, DomainListSchema } from "#app/lib/list-input";
+
 /** Optional whole number typed into a text box: "" means "use the server's default". */
 function optionalWholeNumber(min: number, max: number, unit: string) {
   return z
@@ -61,12 +63,15 @@ export const LiveDefaultsSchema = z.object({
 });
 export type LiveDefaultsValues = z.infer<typeof LiveDefaultsSchema>;
 
+const OptionalColor = z
+  .string()
+  .trim()
+  .refine((value) => value === "" || /^#[0-9A-Fa-f]{6}$/.test(value), "Use a colour such as #3b82f6");
+
 export const BrandingSchema = z.object({
   brandName: z.string().trim().max(100, "Use at most 100 characters"),
-  brandAccentColor: z
-    .string()
-    .trim()
-    .refine((value) => value === "" || /^#[0-9A-Fa-f]{6}$/.test(value), "Use a colour such as #3b82f6"),
+  brandAccentColor: OptionalColor,
+  brandPlayerColor: OptionalColor,
   brandLogoUrl: z
     .string()
     .trim()
@@ -74,3 +79,18 @@ export const BrandingSchema = z.object({
     .refine((value) => value === "" || /^https:\/\/\S+$/.test(value), "Use an https:// URL"),
 });
 export type BrandingValues = z.infer<typeof BrandingSchema>;
+
+export const ViewerPagesSchema = z.object({
+  watchPageEnabled: z.boolean(),
+  embedEnabled: z.boolean(),
+  /** One host name per line; empty: any site. */
+  embedDomains: DomainListSchema,
+});
+export type ViewerPagesValues = z.infer<typeof ViewerPagesSchema>;
+
+export const PlaybackRestrictionsSchema = z.object({
+  /** One address or range per line; empty: every network. */
+  ipAllowList: AddressListSchema,
+  ipDenyList: AddressListSchema,
+});
+export type PlaybackRestrictionsValues = z.infer<typeof PlaybackRestrictionsSchema>;
