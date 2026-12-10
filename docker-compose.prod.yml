@@ -225,6 +225,9 @@ services:
         condition: service_completed_successfully
     ports:
       - "${API_PORT:-4001}:4001"
+    # On stop the API drains its webhook, URL-import and AI workers for up to 60 s (apps/api/src/index.ts);
+    # Docker's default 10 s would kill it first.
+    stop_grace_period: 75s
     healthcheck:
       # The image has bash but no curl: speak HTTP over /dev/tcp. /ready checks Postgres and Redis.
       test:
@@ -471,6 +474,9 @@ services:
     volumes:
       - live_hls:/var/lib/vidcastx-live
       - live_recordings:/var/lib/vidcastx-recordings
+    # Longer than LIVE_SHUTDOWN_GRACE_SECONDS (default 10), so its sessions move to another worker before Docker
+    # kills it. Raise both together.
+    stop_grace_period: 30s
     healthcheck:
       test:
         [

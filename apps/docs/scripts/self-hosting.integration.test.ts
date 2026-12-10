@@ -239,3 +239,29 @@ describe("an extra live node", () => {
     for (const [name, value] of Object.entries(settings)) assert.equal(worker[name], value, name);
   });
 });
+
+/** Seconds in a Compose duration (`75s`, `1m15s`, `1h`). */
+function durationSeconds(duration: unknown): number {
+  assert.equal(typeof duration, "string", "no duration");
+  const text = String(duration);
+  const units: Record<string, number> = { h: 3600, m: 60, s: 1 };
+  let seconds = 0;
+  for (const [, amount, unit] of text.matchAll(/(\d+(?:\.\d+)?)(h|ms|m|s)/g)) {
+    if (unit === "ms") continue;
+    seconds += Number(amount) * (units[unit ?? "s"] ?? 0);
+  }
+  return seconds;
+}
+
+describe("stopping the services", () => {
+  it("gives each one longer than its own drain before Docker kills it (OPS-07)", async () => {
+    const project = await prodConfig();
+    // The API drains its workers for 60 s; the transcoder for SHUTDOWN_GRACE_SECONDS (30); the live worker for
+    // LIVE_SHUTDOWN_GRACE_SECONDS (10).
+    assert.ok(durationSeconds(service(project, "api").stop_grace_period) > 60, "api");
+    assert.ok(durationSeconds(service(project, "worker").stop_grace_period) > 30, "worker");
+    assert.ok(durationSeconds(service(project, "live-worker").stop_grace_period) > 10, "live-worker");
+    const node = await liveNodeConfig();
+    assert.ok(durationSeconds(service(node, "live-worker").stop_grace_period) > 10, "live node's live-worker");
+  });
+});

@@ -86,8 +86,8 @@ Running work is handed over:
 | Service           | On stop                                                                                                                                                                     |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Transcoder worker | Stops taking jobs and waits up to `SHUTDOWN_GRACE_SECONDS` (default `30`) for running transcodes. A transcode still running then is retried once its lock in Redis expires. |
-| API               | Lets running webhook deliveries, AI stages and fetches of uploads from a URL finish. A fetch that does not finish in time is abandoned, and its video stays a draft.        |
-| Live worker       | Waits up to `LIVE_SHUTDOWN_GRACE_SECONDS` (default `10`). Its running sessions then move to another worker.                                                                 |
+| API               | Lets running webhook deliveries, AI stages and fetches of uploads from a URL finish, for up to 60 seconds (Compose waits 75). A fetch still running then is abandoned, and its video stays a draft. |
+| Live worker       | Waits up to `LIVE_SHUTDOWN_GRACE_SECONDS` (default `10`; Compose waits 30 seconds, so raise its `stop_grace_period` with it). Its running sessions then move to another worker. |
 
 ## Choosing a tag
 

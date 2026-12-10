@@ -117,6 +117,9 @@ services:
     volumes:
       - live_hls:/var/lib/vidcastx-live
       - live_recordings:/var/lib/vidcastx-recordings
+    # Longer than LIVE_SHUTDOWN_GRACE_SECONDS (default 10), so its sessions move to another worker before Docker
+    # kills it. Raise both together.
+    stop_grace_period: 30s
     healthcheck:
       test:
         [
