@@ -75,6 +75,8 @@ These variables live in `prod.env` and are used by the compose file itself. Vari
 | ------------------------ | -------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `MIGRATION_DATABASE_URL` | No       | the bundled owner    | The migrate and `postgres-roles` jobs' connection URL. Set it for a managed Postgres. See [External data stores](/docs/self-hosting/external-data-stores). |
 | `DATABASE_URL`           | No       | the bundled API role | The API's connection URL. Set it for a managed Postgres.                                                                                                   |
+| `POSTGRES_SHARED_BUFFERS` | No     | `128MB`              | The bundled Postgres's `shared_buffers`. About a quarter of the memory Postgres may use, such as `1GB` on an 8 GB machine. |
+| `POSTGRES_SHM_SIZE`      | No       | `256mb`              | The bundled Postgres's `/dev/shm`. Docker's 64 MB default makes parallel queries and pgvector index builds fail; raise it with `POSTGRES_SHARED_BUFFERS`. |
 | `REDIS_HOST`             | No       | `redis`              | Redis host of the API and every worker. Set it for a managed Redis.                                                                                        |
 | `REDIS_PORT`             | No       | `6379`               | Redis port of the API and every worker.                                                                                                                    |
 

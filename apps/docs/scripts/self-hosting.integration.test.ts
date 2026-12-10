@@ -454,3 +454,11 @@ describe("the nightly", () => {
     assert.match(nightly, /needs: \[[^\]]*\barm64\b[^\]]*\]/);
   });
 });
+
+describe("the bundled Postgres", () => {
+  it("gets more than Docker's 64 MB of shared memory, and a tunable shared_buffers (OPS-30)", async () => {
+    const postgres = service(await prodConfig({ POSTGRES_SHARED_BUFFERS: "1GB" }), "postgres");
+    assert.ok(Number(postgres.shm_size) >= 256 * 1024 ** 2, `shm_size ${String(postgres.shm_size)}`);
+    assert.deepEqual(postgres.command, ["postgres", "-c", "shared_buffers=1GB"]);
+  });
+});

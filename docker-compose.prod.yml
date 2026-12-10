@@ -74,6 +74,10 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-vidcastx}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB:-vidcastx}
+    # Docker's default /dev/shm is 64 MB, too small for parallel queries and pgvector index builds ("could not
+    # resize shared memory segment"). POSTGRES_SHARED_BUFFERS: about a quarter of the memory Postgres may use.
+    shm_size: ${POSTGRES_SHM_SIZE:-256mb}
+    command: ["postgres", "-c", "shared_buffers=${POSTGRES_SHARED_BUFFERS:-128MB}"]
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
