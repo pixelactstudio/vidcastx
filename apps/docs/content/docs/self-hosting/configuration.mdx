@@ -193,6 +193,25 @@ See [Signed playback](/docs/video/signed-playback) and [CDN](/docs/self-hosting/
 | Variable                      | Required | Default | Description                                                                             |
 | ----------------------------- | -------- | ------- | --------------------------------------------------------------------------------------- |
 | `WEBHOOKS_ALLOW_PRIVATE_URLS` | No       | `false` | Allow webhook URLs on loopback and private networks. Keep `false` on a public instance. |
+| `WEBHOOK_WORKER_CONCURRENCY` | No | `10` | Deliveries one API process sends at once. |
+| `WEBHOOK_ENDPOINT_CONCURRENCY` | No | `3` | Deliveries to one endpoint in flight at once, across every API process, so a slow receiver cannot hold every slot. |
+| `WEBHOOK_MAX_ENDPOINTS_PER_ORG` | No | `20` | Webhook endpoints one organization may have; one more answers `409`. |
+| `WEBHOOK_AUTO_DISABLE_DAYS` | No | `5` | Turn an endpoint off after its deliveries have failed for good this many days in a row, and email its organization's owners and admins. `0` never turns one off. |
+| `DATA_ENCRYPTION_KEY` | No | none | 64 hex characters (`openssl rand -hex 32`) that encrypt webhook signing secrets at rest. Secrets stored before it was set are encrypted in the background. Keep it: losing or changing it makes the stored secrets unreadable. |
+
+### Retention
+
+An hourly job deletes rows past their window. `0` keeps them forever.
+
+| Variable | Required | Default | Description |
+| --- | --- | --- | --- |
+| `RETENTION_WEBHOOK_DELIVERY_DAYS` | No | `30` | Succeeded and failed webhook deliveries, from when they were created. |
+| `RETENTION_SESSION_DAYS` | No | `30` | Sign-in sessions after they expired (they hold the IP address and user agent). |
+| `RETENTION_VERIFICATION_DAYS` | No | `7` | Email verification and password reset tokens, and invitations, after they expired. |
+| `RETENTION_UPLOAD_DAYS` | No | `30` | Finished direct-upload records (completed, cancelled, timed out, errored). |
+| `RETENTION_LIVE_SESSION_DAYS` | No | `365` | Live sessions after they ended. |
+| `RETENTION_AI_JOB_DAYS` | No | `30` | AI job rows of videos that were deleted. |
+| `TRASH_RETENTION_DAYS` | No | `30` | Trashed videos are deleted for good after this many days. `0` never purges the trash (a legal hold). |
 
 ### Live streaming
 
@@ -233,11 +252,21 @@ See [AI providers](/docs/self-hosting/ai). With none of these set, AI is off and
 | `AI_LLM_BASE_URL`        | No       | `https://api.openai.com/v1`    | An OpenAI-compatible `/chat/completions` server. Setting it selects `openai-compatible` when no provider is named. |
 | `AI_LLM_API_KEY`         | No       | none                           | Key for the OpenAI-compatible server.                                                                              |
 | `AI_LLM_MODEL`           | No       | `claude-sonnet-5-5` for Claude | The LLM model. Required for `openai-compatible`, or the API does not start.                                        |
-| `AI_EMBEDDINGS_BASE_URL` | No       | `https://api.openai.com/v1`    | Embeddings, any OpenAI-compatible `/embeddings` returning 1536 dimensions. On when this or the key is set.         |
+| `AI_EMBEDDINGS_BASE_URL` | No       | `https://api.openai.com/v1`    | Embeddings, any OpenAI-compatible `/embeddings` returning up to 1536 dimensions (shorter vectors are padded). On when this or the key is set. |
 | `AI_EMBEDDINGS_API_KEY`  | No       | none                           | Key for embeddings.                                                                                                |
 | `AI_EMBEDDINGS_MODEL`    | No       | `text-embedding-3-small`       | Embeddings model.                                                                                                  |
 | `AI_CAPTION_LANGUAGES`   | No       | none                           | BCP 47 tags every transcript's captions are translated into, comma-separated: `es,fr,de`.                          |
 | `AI_WORKER_ENABLED`      | No       | `true`                         | Run the AI worker in this API process. `false` on API replicas that should only serve HTTP.                        |
+| `AI_WORKER_CONCURRENCY` | No | `2` | AI runs one API process works on at once. Match it to the provider's rate limit or a local GPU. |
+| `AI_FEATURES` | No | all | The outputs AI makes, comma-separated: `transcript`, `insights` (chapters and summary), `embeddings` (semantic search), `translation`. |
+| `AI_AUTO_RUN` | No | `all` | `all` processes every video once it is ready; `none` only on request (re-run, backfill). |
+| `AI_STT_TIMEOUT_SECONDS` | No | `600` | Abort one speech-to-text request after this long. Raise it for a slow local Whisper server. |
+| `AI_STT_CHUNK_SECONDS` | No | `600` | Speech is sent in pieces of at most this many seconds, under the providers' 25 MB upload limit. |
+| `AI_LLM_TIMEOUT_SECONDS` | No | `600` | Abort one LLM request after this long. |
+| `AI_LLM_MAX_TOKENS` | No | `16000` | Most tokens one LLM reply may use. |
+| `AI_LLM_CONTEXT_TOKENS` | No | by provider | Transcript tokens one chapters-and-summary request may carry; a longer transcript is summarised in parts first. Default 150000 for Claude, 24000 for an OpenAI-compatible server. |
+| `AI_TRANSLATION_BATCH_SIZE` | No | `50` | Caption cues per translation request. |
+| `AI_EMBEDDINGS_TIMEOUT_SECONDS` | No | `60` | Abort one embeddings request after this long. |
 
 ## Web app
 
