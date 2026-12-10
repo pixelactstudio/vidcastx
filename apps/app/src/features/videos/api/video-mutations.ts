@@ -3,10 +3,10 @@ import type { QueryKey } from "@tanstack/react-query";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import type { ListedVideoPatch } from "#app/lib/library-cache";
 import { useActiveOrg } from "#app/features/organizations";
 import { api } from "#app/lib/api";
 import { errorMessage, unwrap } from "#app/lib/api-error";
-import type { ListedVideoPatch } from "#app/lib/library-cache";
 import { patchListedVideo } from "#app/lib/library-cache";
 import { queryKeys } from "#app/lib/query-keys";
 

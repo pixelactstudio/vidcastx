@@ -18,8 +18,8 @@ import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
-import { brotliCompress, constants as zlib, gzip } from "node:zlib";
 import { promisify } from "node:util";
+import { brotliCompress, constants as zlib, gzip } from "node:zlib";
 
 import type { ContentEncoding } from "./static-assets.ts";
 import { etagFor, isCompressible, isFresh, negotiateEncoding } from "./static-assets.ts";
@@ -77,7 +77,11 @@ const gzipAsync = promisify(gzip);
 /** Compressed bodies by file, modification time and encoding; the client build is small and fixed. */
 const compressed = new Map<string, Promise<Buffer>>();
 
-function compressFile(file: string, modifiedMs: number, encoding: Exclude<ContentEncoding, "identity">): Promise<Buffer> {
+function compressFile(
+  file: string,
+  modifiedMs: number,
+  encoding: Exclude<ContentEncoding, "identity">,
+): Promise<Buffer> {
   const key = `${file}:${String(modifiedMs)}:${encoding}`;
   const cached = compressed.get(key);
   if (cached) return cached;

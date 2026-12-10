@@ -6,11 +6,11 @@ import { Film, Globe, Lock, Pin } from "lucide-react";
 import { Checkbox } from "@vidcastx/ui/components/checkbox";
 import { cn } from "@vidcastx/ui/lib/utils";
 
-import { LocalDate } from "#app/components/local-date";
-import { useReducedMotion } from "#app/lib/use-reduced-motion";
 import type { VideoStatus } from "#app/features/videos/utils/video-status";
+import { LocalDate } from "#app/components/local-date";
 import { VideoStatusBadge } from "#app/features/videos/components/video-status-badge";
 import { formatDuration, formatViews } from "#app/lib/format";
+import { useReducedMotion } from "#app/lib/use-reduced-motion";
 
 /** What a video card needs; both the library listing and the trash listing provide it. */
 export interface VideoCardData {
@@ -109,7 +109,9 @@ export function VideoCard({ video, actions, linked = true, selection }: VideoCar
           )}
           <span>{formatViews(video.views)}</span>
           <span aria-hidden>·</span>
-          <span><LocalDate value={video.createdAt} /></span>
+          <span>
+            <LocalDate value={video.createdAt} />
+          </span>
         </p>
       </div>
       {selection ? (

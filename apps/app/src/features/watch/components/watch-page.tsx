@@ -3,12 +3,12 @@ import { useRef, useState } from "react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 
-import { LocalDate } from "#app/components/local-date";
 import type { AppPlayerOptions } from "#app/components/app-player";
 import type { PlaybackLoad } from "#app/features/watch/api/playback.functions";
 import { ChaptersList } from "#app/components/chapters-list";
 import { CopyField } from "#app/components/copy-field";
 import { EmbedSnippets } from "#app/components/embed-snippets";
+import { LocalDate } from "#app/components/local-date";
 import { env } from "#app/env";
 import { PlaybackUnavailable } from "#app/features/watch/components/playback-unavailable";
 import { PublicPlayer } from "#app/features/watch/components/public-player";

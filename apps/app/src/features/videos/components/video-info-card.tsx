@@ -4,9 +4,9 @@ import { Film } from "lucide-react";
 import { Button } from "@vidcastx/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 
-import { LocalDate } from "#app/components/local-date";
 import type { VideoDetail } from "#app/features/videos/types";
 import { CopyButton } from "#app/components/copy-button";
+import { LocalDate } from "#app/components/local-date";
 import { Spinner } from "#app/components/spinner";
 import { useGenerateStoryboard } from "#app/features/videos/api/video-mutations";
 import { formatDuration } from "#app/lib/format";
@@ -52,8 +52,12 @@ export function VideoInfoCard({ video, canManage }: { video: VideoDetail; canMan
           <Row label="Duration">{formatDuration(video.duration)}</Row>
           {video.resolution ? <Row label="Resolution">{video.resolution}</Row> : null}
           {video.aspectRatio ? <Row label="Aspect ratio">{video.aspectRatio}</Row> : null}
-          <Row label="Created"><LocalDate value={video.createdAt} /></Row>
-          <Row label="Updated"><LocalDate value={video.updatedAt} /></Row>
+          <Row label="Created">
+            <LocalDate value={video.createdAt} />
+          </Row>
+          <Row label="Updated">
+            <LocalDate value={video.updatedAt} />
+          </Row>
         </dl>
         {canManage && video.status === "ready" && !video.deletedAt ? (
           <div className="flex flex-col gap-2 border-t pt-4">

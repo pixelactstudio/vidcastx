@@ -9,9 +9,9 @@ import { Button } from "@vidcastx/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
-import { LocalDate } from "#app/components/local-date";
 import type { VideoDetail, VideoInsights } from "#app/features/videos/types";
 import { ErrorState } from "#app/components/error-state";
+import { LocalDate } from "#app/components/local-date";
 import { PageHeader } from "#app/components/page-header";
 import { useActiveOrg, useCanManage } from "#app/features/organizations";
 import { usePinVideo } from "#app/features/videos/api/video-mutations";
@@ -73,7 +73,9 @@ function VideoMeta({ video }: { video: VideoDetail }) {
       <span>{formatViews(video.views)}</span>
       {video.duration === null ? null : <span>{formatDuration(video.duration)}</span>}
       {video.resolution ? <span>{video.resolution}</span> : null}
-      <span>Uploaded <LocalDate value={video.createdAt} /></span>
+      <span>
+        Uploaded <LocalDate value={video.createdAt} />
+      </span>
     </div>
   );
 }

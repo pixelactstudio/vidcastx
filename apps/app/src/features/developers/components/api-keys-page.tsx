@@ -7,11 +7,11 @@ import { Button } from "@vidcastx/ui/components/button";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
 
-import { LocalDate } from "#app/components/local-date";
 import type { ApiKeyItem } from "#app/features/developers/api/api-key-queries";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
+import { LocalDate } from "#app/components/local-date";
 import { PageHeader } from "#app/components/page-header";
 import { RestrictedState } from "#app/components/restricted-state";
 import { useCreateApiKey, useRevokeApiKey } from "#app/features/developers/api/api-key-mutations";
@@ -51,7 +51,9 @@ function KeysTable({ keys, onRevoke }: { keys: ApiKeyItem[]; onRevoke: (key: Api
               <TableCell>
                 <code className="bg-muted px-1.5 py-0.5 font-mono text-xs">{key.prefix}…</code>
               </TableCell>
-              <TableCell className="text-muted-foreground hidden sm:table-cell"><LocalDate value={key.createdAt} /></TableCell>
+              <TableCell className="text-muted-foreground hidden sm:table-cell">
+                <LocalDate value={key.createdAt} />
+              </TableCell>
               <TableCell className="text-muted-foreground hidden sm:table-cell">
                 {key.lastUsedAt ? <LocalDate value={key.lastUsedAt} /> : "Never"}
               </TableCell>

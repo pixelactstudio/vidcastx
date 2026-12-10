@@ -7,9 +7,9 @@ import type { LiveVideoPlayerElement } from "@videojs/html/live-video";
 import type { HlsJsVideoElement } from "@videojs/html/media/hlsjs-video";
 import type { VideoPlayerElement } from "@videojs/html/video";
 
+import type { EndScreen } from "../core/end-screen";
 import type { LiveRecording, LiveView } from "../core/live";
 import type { PlaybackFailure, PlaybackMetadata } from "../core/metadata";
-import type { EndScreen } from "../core/end-screen";
 import type { CaptionsPreference } from "../core/options";
 import type { PlaybackEndpoints } from "../core/playback-api";
 import type { ResumeState } from "../core/resume";
@@ -19,8 +19,8 @@ import type { VidcastxChaptersElement } from "./chapters-menu";
 import type { VidcastxDvrBarElement } from "./dvr-bar";
 import type { PlayerChapter, PlayerErrorCode, PlayerLiveState } from "./events";
 import type { PlayerStore, TextTrackHandle } from "./player-store";
-import { endScreen } from "../core/end-screen";
 import { dvrBar, dvrSeekPosition, HlsResume, seekWindow, webrtcDvrBar, webrtcSeekBehind } from "../core/dvr";
+import { endScreen } from "../core/end-screen";
 import { fatalErrorAction, hlsErrorStatus, hlsErrorType, RecoveryBudget } from "../core/hls-errors";
 import {
   LIVE_MESSAGES,

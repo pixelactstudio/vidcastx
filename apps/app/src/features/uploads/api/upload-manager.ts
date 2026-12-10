@@ -1,5 +1,5 @@
-import AwsS3 from "@uppy/aws-s3";
 import type { Meta, UppyFile } from "@uppy/core";
+import AwsS3 from "@uppy/aws-s3";
 import Uppy from "@uppy/core";
 
 import type { UploadDraftInput } from "#app/features/uploads/utils/upload-request";
