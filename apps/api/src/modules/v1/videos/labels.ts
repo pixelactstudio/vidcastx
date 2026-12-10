@@ -59,7 +59,7 @@ export function checkMetadata(metadata: Record<string, string>): LabelResult<Rec
 /** The `tag` list filter: comma-separated tags, normalized like stored ones, each once. */
 export function parseTagFilter(value: string | undefined): string[] {
   if (value === undefined) return [];
-  return [...new Set(value.split(",").map(normalizeTag).filter(Boolean))];
+  return [...new Set(value.split(",").map((tag) => normalizeTag(tag)).filter(Boolean))];
 }
 
 const METADATA_FILTER = /^metadata\[([^\]]+)\]$/;

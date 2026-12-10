@@ -276,22 +276,17 @@ export const PlaybackTokenBody = t.Optional(
 
 /** The identifier of a viewer in the customer's own system (MKT-27). */
 export const VIEWER_ID_PATTERN = "^[A-Za-z0-9_.:@-]{1,128}$";
-export const ViewerId = t.String({
+const ViewerId = t.String({
   pattern: VIEWER_ID_PATTERN,
-  description: "Your own identifier of the viewer (a user ID, at most 128 letters, digits and `_.:@-`)",
+  description:
+    "Your own identifier of the viewer (a user ID, at most 128 letters, digits and `_.:@-`). Signs this viewer into the token: the player records their progress, and resumes where they stopped. Works for public videos too.",
 });
 
 export const VideoPlaybackTokenBody = t.Optional(
   t.Object({
     ttlSeconds: t.Optional(TokenTtl),
     playbackId: t.Optional(TokenPlaybackId),
-    viewerId: t.Optional(
-      t.String({
-        pattern: VIEWER_ID_PATTERN,
-        description:
-          "Signs this viewer into the token: the player records their progress, and resumes where they stopped. Works for public videos too.",
-      }),
-    ),
+    viewerId: t.Optional(ViewerId),
   }),
 );
 

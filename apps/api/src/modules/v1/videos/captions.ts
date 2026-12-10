@@ -253,18 +253,16 @@ const captionTrackController = new Elysia({ prefix: "/:id/captions/:language", n
 
   .get(
     "/file",
-    async function downloadVideoCaptions({ video, params, query, status }) {
+    async function downloadVideoCaptions({ video, params, query, set, status }) {
       const found = await readCaptionTrack(video.id, params.language);
       if (!found) return status(404, { error: "Caption track not found" });
       const format = query.format ?? "vtt";
-      const body = format === "srt" ? srtFromCues(cuesFromWebVtt(found.vtt)) : found.vtt;
-      return new Response(body, {
-        headers: {
-          "content-type": format === "srt" ? "application/x-subrip; charset=utf-8" : "text/vtt; charset=utf-8",
-          "content-disposition": `attachment; filename="${captionFileName(video.id, params.language, format)}"`,
-          "cache-control": "private, no-store",
-        },
-      });
+      set.headers["content-type"] =
+        format === "srt" ? "application/x-subrip; charset=utf-8" : "text/vtt; charset=utf-8";
+      set.headers["content-disposition"] =
+        `attachment; filename="${captionFileName(video.id, params.language, format)}"`;
+      set.headers["cache-control"] = "private, no-store";
+      return format === "srt" ? srtFromCues(cuesFromWebVtt(found.vtt)) : found.vtt;
     },
     {
       detail: operation("Videos", "Download a caption track", {

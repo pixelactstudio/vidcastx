@@ -23,6 +23,10 @@ export function parseCueTime(value: string): number | null {
   return Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds) + millis / 1000;
 }
 
+function pad(value: number, length = 2): string {
+  return String(value).padStart(length, "0");
+}
+
 /** Seconds as a cue timestamp, `HH:MM:SS.mmm` (WebVTT) or `HH:MM:SS,mmm` (SRT). */
 export function formatCueTime(seconds: number, separator: "." | "," = "."): string {
   const totalMillis = Math.max(0, Math.round(seconds * 1000));
@@ -30,7 +34,6 @@ export function formatCueTime(seconds: number, separator: "." | "," = "."): stri
   const minutes = Math.floor((totalMillis % 3_600_000) / 60_000);
   const secs = Math.floor((totalMillis % 60_000) / 1000);
   const millis = totalMillis % 1000;
-  const pad = (value: number, length = 2) => String(value).padStart(length, "0");
   return `${pad(hours)}:${pad(minutes)}:${pad(secs)}${separator}${pad(millis, 3)}`;
 }
 
