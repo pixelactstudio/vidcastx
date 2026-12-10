@@ -2,10 +2,10 @@
 
 ## Supported Versions
 
-| Version                                 | Security fixes                                                                                              |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Newest release (`vX.Y.Z` tag)           | Yes, in a new patch release.                                                                                |
-| Older releases                          | No. Upgrade to the newest release.                                                                          |
+| Version                                 | Security fixes                                                                                            |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Newest release (`vX.Y.Z` tag)           | Yes, in a new patch release.                                                                              |
+| Older releases                          | No. Upgrade to the newest release.                                                                        |
 | `dev` branch (before the first release) | Yes. No release is published yet: fixes land on `dev`, the branch the install guide builds from until v1. |
 
 Once v1.0.0 is out, the newest minor release of the newest major gets fixes. A change to this window is announced in the release notes.
