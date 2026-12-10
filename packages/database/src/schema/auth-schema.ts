@@ -1,5 +1,5 @@
-import { relations } from "drizzle-orm";
-import { boolean, index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { relations, sql } from "drizzle-orm";
+import { boolean, index, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 import { aiJobs } from "./ai-schema";
 import { videos } from "./video-schema";
@@ -107,7 +107,12 @@ export const member = pgTable(
     role: text("role").default("member").notNull(),
     createdAt: timestamp("created_at").notNull(),
   },
-  (table) => [index("member_organizationId_idx").on(table.organizationId), index("member_userId_idx").on(table.userId)],
+  (table) => [
+    index("member_organizationId_idx").on(table.organizationId),
+    index("member_userId_idx").on(table.userId),
+    // One membership per person and organization, even when accept is clicked twice.
+    uniqueIndex("member_organizationId_userId_uidx").on(table.organizationId, table.userId),
+  ],
 );
 
 export const invitation = pgTable(
@@ -129,6 +134,11 @@ export const invitation = pgTable(
   (table) => [
     index("invitation_organizationId_idx").on(table.organizationId),
     index("invitation_email_idx").on(table.email),
+    // One pending invitation per address and organization; expired ones are
+    // cancelled before an address is invited again.
+    uniqueIndex("invitation_pending_organizationId_email_uidx")
+      .on(table.organizationId, sql`lower(${table.email})`)
+      .where(sql`${table.status} = 'pending'`),
   ],
 );
 

@@ -32,6 +32,7 @@ import type { SignUpMode } from "./sign-up-policy";
 import { createAuthEmails, EMAIL_LINK_TTL_SECONDS } from "./email";
 import { mayCreateOrganization, maySignUp } from "./sign-up-policy";
 import { isPastGracePeriod, SOFT_DELETE_GRACE_DAYS } from "./soft-delete";
+import { assertOrganizationLive, cancelExpiredInvitations } from "./organization-guards";
 import { organizationsOnlyOwnedBy } from "./sole-owner";
 
 // -----------------------------------------------------------------------------
@@ -599,6 +600,24 @@ export function initAuth(options: InitAuthOptions) {
           },
         },
         organizationHooks: {
+          // An organization being deleted takes no new people and no edits
+          // during its grace period.
+          beforeCreateInvitation: async ({ invitation: created }) => {
+            await assertOrganizationLive(created.organizationId);
+            await cancelExpiredInvitations(created.organizationId, created.email);
+          },
+          beforeAcceptInvitation: async ({ organization: org }) => {
+            await assertOrganizationLive(org.id);
+          },
+          beforeAddMember: async ({ organization: org }) => {
+            await assertOrganizationLive(org.id);
+          },
+          beforeUpdateMemberRole: async ({ organization: org }) => {
+            await assertOrganizationLive(org.id);
+          },
+          beforeUpdateOrganization: async ({ member: actor }) => {
+            await assertOrganizationLive(actor.organizationId);
+          },
           /**
            * Mirror of `user.deleteUser.beforeDelete`: schedule a purge and
            * throw "OK" to abort the hard delete. All sessions in/around this
