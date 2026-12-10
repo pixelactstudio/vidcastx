@@ -317,3 +317,15 @@ The owner asked for every finding of the R2 gap audit to be fixed, in one pull r
 **Wave 2: new capabilities (owner-approved on 2026-12-10 by "fix all of them")**
 
 Specced after wave 1 merges, since most build on organization settings: API-03, API-09, API-21, API-24, AI-18, CFGM-09, CFGM-13, CFGO-11, CFGO-12, CFGO-15, CFGP-12, DATA-08, DATA-09, DATA-20, TX-30, WEB-19, WEB-27, WEB-31, WEB-32 and every MKT finding. Items that need a new dependency or an outside agreement (passkeys, i18n, GeoIP, VAST ads, Widevine/FairPlay licences) wait for the owner's approval.
+
+Wave 1 merged on 2026-12-11. Wave 2 runs as seven packages, three at a time, each its own pull request into `fix/r2-gap-audit`:
+
+- [ ] W2-A API access: API-03 (key scopes and expiry), API-21 (idempotency keys), API-09 and MKT-31 (playback signing keys, rotation, restriction claims), MKT-30 (several playback IDs per video), WEB-31 (list and revoke share links)
+- [ ] W2-B Viewer access and embeds: MKT-03 (embed domain lock), MKT-17 (password and members-only viewing), MKT-06 (IP restriction; geo waits for GeoIP), CFGO-12 (turn off the watch page and oEmbed), MKT-02 (embed postMessage API), WEB-27 and MKT-22 (per-org branding), MKT-24 (calls to action and end screens)
+- [ ] W2-C Media pipeline: TX-30 and MKT-09 (audio-only uploads, several audio tracks), MKT-07 (MP4 and audio downloads), MKT-08 (opt-in 4K and HEVC), MKT-44 (replace the file), MKT-28 (clips), API-24 (image API), CFGM-13 (source retention), CFGM-09 (per-org media limits), MKT-04 (HLS AES-128; DRM licences wait)
+- [ ] W2-D Accounts and permissions: DATA-09 (TOTP two-factor; passkeys wait), CFGP-12 (sign-in policy), DATA-20 (instance administrator), MKT-15 (audit log), MKT-16 (per-folder permissions, viewer role), MKT-21 (sub-organizations)
+- [ ] W2-E Library and content: CFGO-15 (tags and metadata), MKT-19 (scheduled publishing and approval), MKT-25 (playlists and showcase pages), MKT-10 (caption editing, SRT), MKT-11 (accessibility status), MKT-27 (viewer progress and resume), MKT-36 (abuse reports and takedown)
+- [ ] W2-F AI and MCP: AI-18 (AI cost tracking and limits), MKT-43 (tags, custom prompts, extraction), MKT-42 (more MCP tools)
+- [ ] W2-G Data, operations and compliance: MKT-01 (viewer analytics), MKT-20 (usage metering and quotas), DATA-08 (exports), MKT-18 (retention, legal hold, eDiscovery), WEB-32 (status page), CFGO-11 (notification emails and preferences), MKT-38 (encryption at rest options), MKT-39 (compliance docs), MKT-26 (xAPI, cmi5, LTI 1.3), MKT-37 (watermarking; C2PA waits)
+
+Waiting for the owner (new dependency or outside agreement): WEB-19 (i18n), MKT-05 (VAST ads), MKT-04 DRM licences, passkeys, GeoIP, C2PA, Chromecast.
