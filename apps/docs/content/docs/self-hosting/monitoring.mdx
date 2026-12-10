@@ -55,19 +55,7 @@ The API writes one JSON line per request, plus prefixed lines for its background
 
 ### Log rotation
 
-Docker keeps container logs in files that grow without limit by default. Cap them in `/etc/docker/daemon.json`:
-
-```json title="/etc/docker/daemon.json"
-{
-  "log-driver": "json-file",
-  "log-opts": {
-    "max-size": "50m",
-    "max-file": "5"
-  }
-}
-```
-
-Restart Docker, then recreate the containers with `up -d --force-recreate`: the setting applies to new containers only. To keep logs longer or search them across machines, ship them to a log service with a Docker logging driver or an agent.
+The compose files rotate every container's log: Docker's `json-file` driver keeps at most `LOG_MAX_FILES` files (default `5`) of `LOG_MAX_SIZE` each (default `50m`), so a busy API cannot fill the disk. Change them in `prod.env` and run `up -d`; Compose recreates the containers with the new limits. To keep logs longer or search them across machines, ship them to a log service with a Docker logging driver or an agent, set in an override file.
 
 ## Traces
 

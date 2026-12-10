@@ -33,8 +33,16 @@ x-api-build: &api-build
   context: .
   dockerfile: apps/api/Dockerfile
 
+# Every container's log is rotated: the API writes a line per request, and Docker keeps logs forever by default.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: ${LOG_MAX_SIZE:-50m}
+    max-file: "${LOG_MAX_FILES:-5}"
+
 x-restart: &restart
   restart: unless-stopped
+  logging: *logging
 
 x-api-env: &api-env
   NODE_ENV: production
@@ -99,6 +107,7 @@ services:
       MC_HOST_vidcastx: http://${MINIO_ROOT_USER:-vidcastx}:${MINIO_ROOT_PASSWORD}@minio:9000
     command: ["mb", "--ignore-existing", "vidcastx/${S3_BUCKET_NAME:-vidcastx}"]
     restart: on-failure
+    logging: *logging
 
   # ----------------------------------------------------------------------------------------
   # Vidcastx
@@ -116,6 +125,7 @@ services:
       postgres:
         condition: service_healthy
     restart: "no"
+    logging: *logging
 
   api:
     <<: *restart
@@ -311,6 +321,11 @@ services:
     # Transcodes work in the temp dir; a volume keeps large videos off the container layer.
     volumes:
       - transcoder_tmp:/tmp
+    # FFmpeg takes every core it can. With fewer CPU shares than the default (1024) the API, the web app and
+    # Postgres win when the machine is busy; WORKER_CPUS and WORKER_MEMORY cap it outright (0: no cap).
+    cpu_shares: ${WORKER_CPU_SHARES:-256}
+    cpus: ${WORKER_CPUS:-0}
+    mem_limit: ${WORKER_MEMORY:-0}
     stop_grace_period: 60s
     healthcheck:
       test:
@@ -477,6 +492,9 @@ services:
     # Longer than LIVE_SHUTDOWN_GRACE_SECONDS (default 10), so its sessions move to another worker before Docker
     # kills it. Raise both together.
     stop_grace_period: 30s
+    # Caps for the live FFmpeg encoders (0: no cap). Live is real-time, so it keeps the default CPU shares.
+    cpus: ${LIVE_WORKER_CPUS:-0}
+    mem_limit: ${LIVE_WORKER_MEMORY:-0}
     healthcheck:
       test:
         [

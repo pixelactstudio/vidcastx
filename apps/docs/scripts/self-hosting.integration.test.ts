@@ -265,3 +265,27 @@ describe("stopping the services", () => {
     assert.ok(durationSeconds(service(node, "live-worker").stop_grace_period) > 10, "live node's live-worker");
   });
 });
+
+describe("one machine running everything", () => {
+  it("rotates every container's log (OPS-10)", async () => {
+    for (const project of [await prodConfig(), await liveNodeConfig()]) {
+      for (const [name, definition] of Object.entries(project.services)) {
+        const logging = definition.logging;
+        assert.ok(typeof logging === "object" && logging !== null, `${name} has no logging`);
+        assert.equal("driver" in logging ? logging.driver : undefined, "json-file", name);
+        const options = "options" in logging ? logging.options : undefined;
+        assert.ok(typeof options === "object" && options !== null && "max-size" in options, `${name}: no max-size`);
+      }
+    }
+  });
+
+  it("lets the API and Postgres win the CPU over the transcoder, and caps it on request (OPS-10)", async () => {
+    const shares = (definition: ComposeService) => Number(definition.cpu_shares ?? 1024);
+    const project = await prodConfig({ WORKER_CPUS: "3", WORKER_MEMORY: "4g" });
+    const worker = service(project, "worker");
+    assert.ok(shares(worker) < shares(service(project, "api")));
+    assert.ok(shares(worker) < shares(service(project, "postgres")));
+    assert.equal(Number(worker.cpus), 3);
+    assert.equal(Number(worker.mem_limit), 4 * 1024 ** 3);
+  });
+});

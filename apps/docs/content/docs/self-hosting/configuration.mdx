@@ -73,6 +73,18 @@ Postgres reads `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` only when 
 | `VIDCASTX_REGISTRY` | No       | `ghcr.io/pixelactstudio` | Where the four Vidcastx images are pulled from: a mirror or a fork.                                                                                                                                                                   |
 | `COMPOSE_PROFILES`  | No       | empty                    | Profiles to start without `--profile`: `live`, or `live,turn`.                                                                                                                                                                        |
 
+### Logs and resources
+
+| Variable              | Required | Default | Description                                                                                                                             |
+| --------------------- | -------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `LOG_MAX_SIZE`        | No       | `50m`   | Size at which each container's log file is rotated (Docker's `json-file` driver).                                                       |
+| `LOG_MAX_FILES`       | No       | `5`     | Rotated log files kept per container.                                                                                                   |
+| `WORKER_CPU_SHARES`   | No       | `256`   | The transcoder's CPU weight. Docker's default is `1024`, so the API, the web app and Postgres win the CPU while a transcode runs.        |
+| `WORKER_CPUS`         | No       | `0`     | Most cores the transcoder may use, such as `3` or `1.5`. `0`: no cap.                                                                   |
+| `WORKER_MEMORY`       | No       | `0`     | Most memory the transcoder may use, such as `4g`. `0`: no cap. Too low a cap kills FFmpeg on large videos.                              |
+| `LIVE_WORKER_CPUS`    | No       | `0`     | Most cores the live worker may use. `0`: no cap.                                                                                        |
+| `LIVE_WORKER_MEMORY`  | No       | `0`     | Most memory the live worker may use. `0`: no cap.                                                                                       |
+
 ### Live streaming ports and TURN
 
 These only matter with the `live` profile. See [Live streaming](/docs/self-hosting/live).
