@@ -27,6 +27,7 @@ import {
   MultipartSignResponse,
   PlaybackTokenBody,
   PlaybackTokenResponse,
+  RetryVideoResponse,
   StoryboardBackfillResponse,
   SuccessResponse,
   TranscriptResponse,
@@ -160,6 +161,28 @@ const videoItemController = new Elysia({
         409: ErrorResponse,
         503: ErrorResponse,
       },
+    },
+  )
+
+  // Transcode a failed video again from its kept source
+  .post(
+    "/retry",
+    async function retryVideo({ video, status }) {
+      const result = await VideoService.retry(video);
+      if (!result.ok) return status(result.code, { error: result.error });
+      return { status: "queued" as const, videoId: video.id };
+    },
+    {
+      detail: operation("Videos", "Retry a failed video", {
+        description:
+          "Queues a `failed` video for transcoding again from the source file its upload kept, for a failure with a passing cause (a restart, a full disk, a storage outage). `failureReason` is cleared, and the video goes on to send `video.processing` and `video.ready` or `video.failed`. Refused with 409 when the video is not failed, is in the trash, or its source is gone (an aborted upload). Needs an owner or admin role (API keys qualify), or the member who uploaded the video.",
+      }),
+      beforeHandle: function requireManagerOrUploader({ video, principal, status }) {
+        return canManage(principal.role) || (principal.userId !== null && video.uploaderId === principal.userId)
+          ? undefined
+          : status(403, { error: "This action requires an owner or admin role" });
+      },
+      response: { 200: RetryVideoResponse, 403: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse },
     },
   )
 

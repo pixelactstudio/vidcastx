@@ -6,6 +6,7 @@ import { db } from "@vidcastx/database/client";
 import { folders } from "@vidcastx/database/schema/folder-schema";
 import { assets, videos } from "@vidcastx/database/schema/video-schema";
 import { generateId } from "@vidcastx/database/utils/id";
+import { removeFinishedTranscodeJobs } from "@vidcastx/queue";
 
 import type { ProcessingAssetKeys } from "@server/modules/internal/asset-keys";
 import type { ListCursor } from "./list-cursor";
@@ -484,6 +485,33 @@ export const VideoService = {
    * tells the worker its result is no longer wanted. The cached playback
    * lookup is dropped, so `storyboardUrl` shows on the next request.
    */
+  /**
+   * Queue a failed video again from the source file its upload kept. Its
+   * re-queue budget starts over and its old jobs are cleared, so the
+   * dispatcher runs it as a new video. Refused (409) for a video that is not
+   * failed, is in the trash, or whose source is gone (an aborted upload).
+   */
+  async retry(video: Video) {
+    const refuse = (error: string) => ({ ok: false as const, code: 409 as const, error });
+    if (video.deletedAt) return refuse("The video is in the trash");
+    if (video.status !== "failed") return refuse(`The video is ${video.status}, not failed`);
+    const source = video.masterAccessUrl;
+    if (!source || !(await objectStorage().objectExists(source))) {
+      return refuse("The video's source file is no longer stored");
+    }
+
+    await removeFinishedTranscodeJobs(video.id, video.requeueCount);
+    const [queued] = await db
+      .update(videos)
+      .set({ status: "queued", errorReason: null, requeueCount: 0 })
+      .where(and(eq(videos.id, video.id), eq(videos.status, "failed"), isNull(videos.deletedAt)))
+      .returning({ id: videos.id });
+    if (!queued) return refuse("The video changed meanwhile; try again");
+
+    console.warn(`[VideoService] Retrying failed video ${video.id}`);
+    return { ok: true as const };
+  },
+
   async recordStoryboard(videoId: string, storyboardKey: string) {
     const video = await db.query.videos.findFirst({
       columns: { id: true, orgId: true, status: true, playbackId: true },

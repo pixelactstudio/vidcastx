@@ -282,6 +282,11 @@ export const StoryboardBackfillResponse = t.Object({
   status: t.Literal("queued"),
 });
 
+export const RetryVideoResponse = t.Object({
+  status: t.Literal("queued"),
+  videoId: t.String(),
+});
+
 export const AiRerunResponse = t.Object({
   status: t.Literal("queued"),
   stages: t.Array(AiStageName),

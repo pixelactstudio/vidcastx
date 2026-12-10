@@ -89,7 +89,9 @@ The dispatcher in the API moves `queued` videos to the transcode queue every 5 s
 
 ## Videos stay processing
 
-A video with no update for `STALE_JOB_TIMEOUT_MINUTES` (default `180`) is re-queued by the reaper up to `STALE_JOB_MAX_REQUEUES` times (default `2`), then failed with `Processing timed out`. The API logs both as `[Reaper]` lines.
+A video with no update for `STALE_JOB_TIMEOUT_MINUTES` (default `180`) is re-queued by the reaper up to `STALE_JOB_MAX_REQUEUES` times (default `2`), then failed with `Processing timed out`. The API logs both as `[Reaper]` lines. A `dispatched` video whose job is still waiting in the queue for a free worker is left alone: it is in line, not lost.
+
+Once the cause is fixed, retry a failed video with **Retry** on its page or `POST /api/v1/videos/{id}/retry`.
 
 When the worker log shows `[Worker API] Network error notifying API`, the worker cannot report to the API: check that its `API_URL` reaches the API. When long sources take more than three hours to transcode on your machine, raise `STALE_JOB_TIMEOUT_MINUTES`.
 

@@ -24,7 +24,7 @@ import { insertAsset, insertVideo } from "@vidcastx/testing/fixtures";
 import { api, useTestApp } from "../helpers/app";
 import { createSession } from "../helpers/auth";
 
-useTestApp();
+const { storage } = useTestApp();
 
 const MCP_URL = "http://localhost:4001/mcp";
 
@@ -167,6 +167,7 @@ describe("MCP server: connecting", () => {
         "list_videos",
         "search_videos",
         "update_video",
+        "retry_video",
       ].toSorted(),
     );
     for (const tool of tools) {
@@ -506,6 +507,17 @@ describe("MCP tools", () => {
     expect(await callError(client, "update_video", { videoId: foreign.id, title: "Hijacked" })).toBe("Video not found");
     const [theirs] = await db.select({ title: videos.title }).from(videos).where(eq(videos.id, foreign.id));
     expect(theirs?.title).toBe("Theirs");
+  });
+
+  it("retry_video queues a failed video again from its kept source (TX-06)", async () => {
+    const { client, orgId } = await tenant();
+    const failed = await insertVideo(orgId, { status: "failed", errorReason: "ffmpeg exited 1" });
+    if (failed.masterAccessUrl) storage().objects.add(failed.masterAccessUrl);
+    const ready = await insertReadyVideo(orgId);
+
+    const retried = await callOk(client, "retry_video", { videoId: failed.id });
+    expect(VideoShape.parse(retried)).toEqual(expect.objectContaining({ id: failed.id, status: "queued" }));
+    expect(await callError(client, "retry_video", { videoId: ready.id })).toBe("The video is ready, not failed");
   });
 
   it("reports an unknown tool as a protocol error", async () => {

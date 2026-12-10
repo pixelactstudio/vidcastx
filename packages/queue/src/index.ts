@@ -11,7 +11,7 @@ import type {
   VideoIngestJobData,
   WebhookDeliveryJobData,
 } from "./types";
-import { DEFAULT_INGEST_SERVER_ID, liveRecordingQueueName, QUEUES } from "./types";
+import { DEFAULT_INGEST_SERVER_ID, liveRecordingQueueName, QUEUES, transcodeJobId } from "./types";
 import { WEBHOOK_JOB_OPTIONS } from "./webhooks";
 
 const defaultOptions: QueueOptions = {
@@ -28,6 +28,21 @@ const defaultOptions: QueueOptions = {
 };
 
 export const transcodeQueue = new Queue<TranscodeJobData>(QUEUES.VIDEO_TRANSCODE, defaultOptions);
+
+/**
+ * Remove a video's finished (failed or completed) transcode jobs of rounds
+ * 0 to `lastRound` (`transcodeJobId`), so the video can be dispatched again
+ * from round 0. BullMQ keeps failed jobs, and a new job with the id of a kept
+ * one would never be added. Pending jobs are left alone.
+ */
+export async function removeFinishedTranscodeJobs(videoId: string, lastRound: number): Promise<void> {
+  for (let round = 0; round <= lastRound; round += 1) {
+    const job = await transcodeQueue.getJob(transcodeJobId(videoId, round));
+    if (!job) continue;
+    const state = await job.getState();
+    if (state === "failed" || state === "completed") await job.remove();
+  }
+}
 
 export const webhookDeliveryQueue = new Queue<WebhookDeliveryJobData>(QUEUES.WEBHOOK_DELIVERY, {
   connection: redis,
