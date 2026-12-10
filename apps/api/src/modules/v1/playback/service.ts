@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { AssetType, PlaybackPolicy } from "@vidcastx/database/schema/video-schema";
 import type { ObjectInfo, ObjectStreamResult } from "@vidcastx/storage";
 import { objectStorage } from "@server/lib/object-storage";
@@ -250,6 +251,30 @@ function readPlaylist(playable: VideoPlayable, key: string): Promise<string | nu
 function viewKey(playbackId: string, viewerId: string): string {
   return `playback:view:${playbackId}:${viewerId}`;
 }
+
+/** Who is asking, as far as the API can tell: the client address and its user agent. */
+export interface PlaybackClient {
+  ip: string;
+  userAgent: string;
+}
+
+/** A short, non-reversible tag for a client value, so Redis keys never hold addresses. */
+function clientTag(...parts: string[]): string {
+  return createHash("sha256").update(parts.join("\n")).digest("base64url").slice(0, 22);
+}
+
+/** Set when this address loads the video (metadata or master playlist); a view needs it. */
+function watchedKey(playbackId: string, client: PlaybackClient): string {
+  return `playback:watched:${playbackId}:${clientTag(client.ip)}`;
+}
+
+/** One view per address and browser per window, however many viewer IDs it makes up. */
+function clientViewKey(playbackId: string, client: PlaybackClient): string {
+  return `playback:view-client:${playbackId}:${clientTag(client.ip, client.userAgent)}`;
+}
+
+/** How long loading a video lets its viewer report a view: a long page visit before pressing play. */
+const WATCHED_SECONDS = 6 * 60 * 60;
 
 function directoryOf(key: string): string {
   return key.slice(0, key.lastIndexOf("/"));
@@ -549,17 +574,32 @@ export const PlaybackService = {
     return key ? objectStorage().signedGetUrl(key) : null;
   },
 
+  /** Note that `client` loaded this video, which lets it report a view for a while. */
+  async noteWatched(playable: Playable, client: PlaybackClient): Promise<void> {
+    if (playable.kind === "live") return;
+    await redis.set(watchedKey(playable.playbackId, client), "1", "EX", WATCHED_SECONDS);
+  },
+
   /**
-   * Count one view unless `viewerId` already counted for this video within
-   * the view window (`PLAYBACK_VIEW_DEDUPE_SECONDS`). `SET NX EX` makes the claim atomic, so concurrent
-   * requests of one viewer count once. Returns whether it was counted.
-   * Live streams have no view counts (per-viewer live analytics are out of scope).
+   * Count one view, unless:
+   * - `client`'s address has not loaded the video (metadata or master
+   *   playlist) in the last hours, so a script posting views alone counts
+   *   nothing;
+   * - `viewerId` already counted for this video within the view window
+   *   (`PLAYBACK_VIEW_DEDUPE_SECONDS`);
+   * - the same address and user agent already counted within it, so
+   *   rotating viewer IDs does not count again.
+   * `SET NX EX` makes each claim atomic, so concurrent requests count once.
+   * Returns whether it was counted. Live streams have no view counts.
    */
-  async recordView(playable: Playable, viewerId: string): Promise<boolean> {
+  async recordView(playable: Playable, viewerId: string, client: PlaybackClient): Promise<boolean> {
     if (playable.kind === "live") return false;
+    if ((await redis.exists(watchedKey(playable.playbackId, client))) === 0) return false;
+    const window = playbackSettings.viewDedupeSeconds;
     const key = viewKey(playable.playbackId, viewerId);
-    const claimed = await redis.set(key, "1", "EX", playbackSettings.viewDedupeSeconds, "NX");
-    if (claimed === null) return false;
+    if ((await redis.set(key, "1", "EX", window, "NX")) === null) return false;
+    const clientKey = clientViewKey(playable.playbackId, client);
+    if ((await redis.set(clientKey, "1", "EX", window, "NX")) === null) return false;
 
     try {
       await db
@@ -568,8 +608,8 @@ export const PlaybackService = {
         .set({ views: sql`${videos.views} + 1`, updatedAt: sql`${videos.updatedAt}` })
         .where(eq(videos.playbackId, playable.playbackId));
     } catch (error) {
-      // Release the claim so the viewer's next report can still count.
-      await redis.del(key);
+      // Release the claims so the viewer's next report can still count.
+      await redis.del(key, clientKey);
       throw error;
     }
     return true;
