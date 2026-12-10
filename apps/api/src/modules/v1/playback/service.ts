@@ -8,13 +8,15 @@ import { liveSettings } from "@server/live/settings";
 
 import { and, asc, eq, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
+import { videoPlaybackIds } from "@vidcastx/database/schema/playback-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
 import { redis } from "@vidcastx/redis";
 
 import type { PlaybackGrant, SegmentCredentials } from "./delivery";
 import type { LivePlayable } from "./live";
 import type { SegmentAccess } from "./urls";
-import { cachedLivePlayable, cachedPlayable, cachedPlaylist, peekLivePlayable } from "./cache";
+import type { PlaybackAlias } from "./cache";
+import { cachedLivePlayable, cachedPlayable, cachedPlaybackAlias, cachedPlaylist, peekLivePlayable } from "./cache";
 import { cdnFileUrl, checkFileCredentials, deliversThroughCdn, IMMUTABLE, signedCacheControl } from "./delivery";
 import { isPlaying, liveWebrtcUrl, loadLivePlayable } from "./live";
 import { inLiveOrganization } from "./live-organization";
@@ -66,7 +68,13 @@ const STORYBOARD_VERSION_PREFIX = "sb-";
 /** A ready video, as playback sees it. */
 export interface VideoPlayable {
   kind: "video";
+  /** The playback ID asked for: the video's own, or one of its extra IDs (MKT-30). */
   playbackId: string;
+  /** The video's own (default) playback ID, whichever ID was asked for. */
+  videoPlaybackId: string;
+  /** The organization that owns the video; its signing keys may sign tokens for it. */
+  orgId: string;
+  /** The policy of the playback ID asked for. */
   policy: PlaybackPolicy;
   storageKeys: Map<AssetType, string>;
   /** Changes whenever the transcoder writes the playlists again; null without playlists. */
@@ -189,6 +197,7 @@ export function segmentVersion(playlistUpdatedAt: Date, publishedAt: Date | null
 async function loadPlayable(playbackId: string): Promise<VideoPlayable | null> {
   const video = await db.query.videos.findFirst({
     columns: {
+      orgId: true,
       playbackId: true,
       playbackPolicy: true,
       title: true,
@@ -224,6 +233,8 @@ async function loadPlayable(playbackId: string): Promise<VideoPlayable | null> {
   return {
     kind: "video",
     playbackId: video.playbackId,
+    videoPlaybackId: video.playbackId,
+    orgId: video.orgId,
     policy: video.playbackPolicy,
     storageKeys: new Map(video.assets.map((a) => [a.type, a.storageKey])),
     // The transcoder's report upserts the playlist asset, which moves `updatedAt`. Making the video public
@@ -241,15 +252,33 @@ async function loadPlayable(playbackId: string): Promise<VideoPlayable | null> {
   };
 }
 
+/** The video an extra playback ID plays (by the video's own playback ID) and its policy, unless revoked. */
+async function loadPlaybackAlias(playbackId: string): Promise<PlaybackAlias | null> {
+  const [alias] = await db
+    .select({ videoPlaybackId: videos.playbackId, policy: videoPlaybackIds.policy })
+    .from(videoPlaybackIds)
+    .innerJoin(videos, eq(videos.id, videoPlaybackIds.videoId))
+    .where(and(eq(videoPlaybackIds.id, playbackId), isNull(videoPlaybackIds.revokedAt)))
+    .limit(1);
+  return alias ?? null;
+}
+
 /**
  * The video or live stream behind `playbackId`, cached in Redis (see
  * `cache.ts`). Live streams only resolve while live streaming is on; a cached
  * live lookup is checked first so a live viewer never queries the videos.
+ * An extra playback ID (MKT-30) plays its video's lookup under its own ID and policy, so every
+ * change to the video reaches it through the video's own cache entry.
  */
 async function findPlayable(playbackId: string): Promise<Playable | null> {
   if (liveSettings.enabled) {
     const live = await peekLivePlayable(playbackId);
     if (live) return live;
+  }
+  const alias = await cachedPlaybackAlias(playbackId, loadPlaybackAlias);
+  if (alias) {
+    const base = await cachedPlayable(alias.videoPlaybackId, loadPlayable);
+    return base ? { ...base, playbackId, policy: alias.policy } : null;
   }
   const video = await cachedPlayable(playbackId, loadPlayable);
   if (video || !liveSettings.enabled) return video;
@@ -398,7 +427,7 @@ export const PlaybackService = {
     if (playable.policy === "public") return { ok: true, playable, token: undefined, grant: undefined };
 
     if (!token) return { ok: false, code: 401, error: "Playback token required" };
-    const expiresAt = await playbackTokenExpiry(token, playbackId);
+    const expiresAt = await playbackTokenExpiry(token, playable);
     if (!expiresAt) return { ok: false, code: 403, error: "Invalid or expired playback token" };
     return { ok: true, playable, token, grant: { token, expiresAt } };
   },
@@ -490,7 +519,7 @@ export const PlaybackService = {
     if (playable.kind === "live") return null;
     const video = await db.query.videos.findFirst({
       columns: { id: true },
-      where: and(eq(videos.playbackId, playable.playbackId), eq(videos.status, "ready"), isNull(videos.deletedAt)),
+      where: and(eq(videos.playbackId, playable.videoPlaybackId), eq(videos.status, "ready"), isNull(videos.deletedAt)),
     });
     return video ? videoTranscript(video.id) : null;
   },
@@ -542,15 +571,16 @@ export const PlaybackService = {
   async authorizeSegment(request: SegmentRequest): Promise<SegmentAccessResult> {
     const notFound = { ok: false, code: 404, error: "Segment not found" } as const;
     if (!isSegmentAccess(request.access)) return notFound;
-    const check = await checkFileCredentials(request.playbackId, request.access, request.credentials);
-    if (!check.ok) return check;
-
     const found = await findPlayable(request.playbackId);
     // Live segments have their own route handling (`LivePlayback.segment`).
     const playable = found?.kind === "video" ? found : null;
-    const folder = playable ? originFolder(playable, request.version) : null;
+    if (!playable) return notFound;
+    const check = await checkFileCredentials(playable, request.access, request.credentials);
+    if (!check.ok) return check;
+
+    const folder = originFolder(playable, request.version);
     const contentType = folder ? fileType(request.file, folder.types) : undefined;
-    if (!playable || !folder || !contentType) return notFound;
+    if (!folder || !contentType) return notFound;
     // A video made private stops being served under its public URLs at once (the CDN must be purged).
     if (request.access === "public" && playable.policy !== "public") return notFound;
 
@@ -640,7 +670,7 @@ export const PlaybackService = {
         .update(videos)
         // A view is not an edit: keep `updatedAt` as it is.
         .set({ views: sql`${videos.views} + 1`, updatedAt: sql`${videos.updatedAt}` })
-        .where(eq(videos.playbackId, playable.playbackId));
+        .where(eq(videos.playbackId, playable.videoPlaybackId));
     } catch (error) {
       // Release the claims so the viewer's next report can still count.
       await redis.del(key, clientKey);

@@ -3,6 +3,7 @@ import { env } from "@server/env";
 
 import type { SegmentAccess } from "./urls";
 import { bunnyTokenQuery, verifyBunnyToken } from "./bunny-token";
+import type { PlaybackTarget } from "./token";
 import { playbackTokenExpiry } from "./token";
 import { segmentPath, segmentsPathPrefix, tokenQuery } from "./urls";
 
@@ -180,10 +181,11 @@ export type CredentialCheck =
  * check, since their URLs are never handed out then.
  */
 export async function checkFileCredentials(
-  playbackId: string,
+  target: PlaybackTarget,
   access: SegmentAccess,
   credentials: SegmentCredentials,
 ): Promise<CredentialCheck> {
+  const { playbackId } = target;
   const config = deliveryConfig();
   if (config.mode !== "cdn") return { ok: false, code: 404, error: "Segment not found" };
   if (access === "public") return { ok: true, expiresAt: null };
@@ -198,6 +200,6 @@ export async function checkFileCredentials(
       ? { ok: true, expiresAt: new Date(expires * 1000) }
       : refused;
   }
-  const expiresAt = await playbackTokenExpiry(credentials.token, playbackId);
+  const expiresAt = await playbackTokenExpiry(credentials.token, target);
   return expiresAt ? { ok: true, expiresAt } : refused;
 }
