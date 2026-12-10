@@ -5,6 +5,7 @@
     "videos",
     "uploads",
     "transcoding",
+    "watermarks",
     "playback",
     "signed-playback",
     "viewer-access",

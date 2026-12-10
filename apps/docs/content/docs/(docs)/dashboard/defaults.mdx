@@ -1,6 +1,6 @@
 ---
 title: Defaults
-description: Set what an organization's new videos and live streams start with, its AI, how long its trash is kept, its playback token lifetime, its branding, its watch pages and embeds, and the networks that may play.
+description: Set what an organization's new videos and live streams start with, its AI, how long its trash is kept, its playback token lifetime, its branding, its watch pages and embeds, the networks that may play, and the watermark.
 ---
 
 **Defaults** (sidebar, **Settings**) holds the organization's settings. Owners and admins change them; members see them without the **Save** buttons. Each card saves on its own and applies to what is created from then on. The API has the same settings: see [Settings and defaults](/docs/organizations#settings-and-defaults).
@@ -58,3 +58,13 @@ These apply to every video of the organization that does not set its own ([Viewe
 | **Blocked addresses** | These networks cannot play, even when **Allowed addresses** includes them.                           |
 
 Viewers see a change within a minute. [Viewer access](/docs/video/viewer-access) explains what each check covers.
+
+## Watermark
+
+| Field              | What it does                                                                        |
+| ------------------ | ----------------------------------------------------------------------------------- |
+| **Watermark text** | One line, up to 100 characters, burned into every rendition. Empty: no watermark.   |
+| **Position**       | A corner, or the center.                                                            |
+| **Opacity (%)**    | 10 to 100.                                                                          |
+
+It applies to videos processed after you save; videos already ready keep theirs. A video can take its own text or none through the API before it is processed: see [Watermarks](/docs/video/watermarks).

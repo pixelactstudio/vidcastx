@@ -18,6 +18,7 @@ import { FolderPicker } from "#app/features/library";
 import { organizationSettingsQueryOptions, useActiveOrg, useCanManage } from "#app/features/organizations";
 import { useUpdateOrganizationSettings } from "#app/features/settings/api/organization-defaults";
 import { SectionHint, SettingsSection } from "#app/features/settings/components/settings-section";
+import { WatermarkSection } from "#app/features/settings/components/watermark-section";
 import {
   aiPatch,
   aiValues,
@@ -753,6 +754,7 @@ export function OrganizationDefaultsPage() {
           <BrandingSection settings={settings.data} canEdit={canEdit} />
           <ViewerPagesSection settings={settings.data} canEdit={canEdit} />
           <RestrictionsSection settings={settings.data} canEdit={canEdit} />
+          <WatermarkSection orgId={orgId} canEdit={canEdit} />
         </div>
       ) : null}
     </div>
