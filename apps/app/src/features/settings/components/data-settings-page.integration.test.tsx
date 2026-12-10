@@ -45,7 +45,10 @@ const MATCH = {
 };
 
 /** A fake API for the Data page: exports, retention, holds and discovery. */
-function fakeDataServer({ retention = NO_HOLD, exports = [READY] }: { retention?: RetentionState; exports?: unknown[] } = {}) {
+function fakeDataServer({
+  retention = NO_HOLD,
+  exports = [READY],
+}: { retention?: RetentionState; exports?: unknown[] } = {}) {
   const state: { retention: RetentionState; held: { id: string; title: string }[] } = {
     retention: { ...retention },
     held: [],
@@ -53,7 +56,15 @@ function fakeDataServer({ retention = NO_HOLD, exports = [READY] }: { retention?
   return installFakeApi()
     .on("GET", "/api/v1/organization/exports", () => reply({ data: exports }))
     .on("POST", "/api/v1/organization/exports", () => {
-      const queued = { ...READY, id: "exp_new", status: "queued", byteSize: null, videoCount: null, completedAt: null, expiresAt: null };
+      const queued = {
+        ...READY,
+        id: "exp_new",
+        status: "queued",
+        byteSize: null,
+        videoCount: null,
+        completedAt: null,
+        expiresAt: null,
+      };
       exports.unshift(queued);
       return reply(queued, 202);
     })
@@ -62,7 +73,8 @@ function fakeDataServer({ retention = NO_HOLD, exports = [READY] }: { retention?
       const patch = RetentionPatch.parse(body);
       state.retention = {
         ...state.retention,
-        videoRetentionDays: patch.videoRetentionDays === undefined ? state.retention.videoRetentionDays : patch.videoRetentionDays,
+        videoRetentionDays:
+          patch.videoRetentionDays === undefined ? state.retention.videoRetentionDays : patch.videoRetentionDays,
         legalHold: patch.legalHold ?? state.retention.legalHold,
       };
       if (patch.legalHold === true) state.retention.legalHoldSince = "2026-12-10T08:00:00.000Z";
@@ -70,7 +82,12 @@ function fakeDataServer({ retention = NO_HOLD, exports = [READY] }: { retention?
     })
     .on("GET", "/api/v1/organization/legal-holds", () =>
       reply({
-        data: state.held.map((video) => ({ ...video, status: "ready", deletedAt: null, legalHoldSince: "2026-12-10T08:00:00.000Z" })),
+        data: state.held.map((video) => ({
+          ...video,
+          status: "ready",
+          deletedAt: null,
+          legalHoldSince: "2026-12-10T08:00:00.000Z",
+        })),
       }),
     )
     .on("GET", "/api/v1/organization/discovery", () =>

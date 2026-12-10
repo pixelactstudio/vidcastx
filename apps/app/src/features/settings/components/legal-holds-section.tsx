@@ -19,7 +19,13 @@ export function LegalHoldsSection({ orgId, isOwner }: { orgId: string; isOwner: 
     <SettingsSection
       title="Videos on hold"
       description="These videos cannot be deleted for good, even from the trash, until an owner lifts the hold."
-      footer={<SectionHint>{isOwner ? "Lifting a hold is final for the trash: expired videos go at the next purge." : "Only an owner can lift a hold."}</SectionHint>}
+      footer={
+        <SectionHint>
+          {isOwner
+            ? "Lifting a hold is final for the trash: expired videos go at the next purge."
+            : "Only an owner can lift a hold."}
+        </SectionHint>
+      }
     >
       {holds.isPending ? <Skeleton className="h-12 w-full" /> : null}
       {holds.isError ? (
