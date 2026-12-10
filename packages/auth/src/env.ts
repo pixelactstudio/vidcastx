@@ -1,6 +1,13 @@
 import { createEnv } from "@t3-oss/env-core";
 import { z } from "zod";
 
+import { signingSecret } from "./secret";
+
+/** Production refuses short and example signing secrets; development and tests take any value. */
+const production = process.env.NODE_ENV === "production";
+
+export { signingSecret } from "./secret";
+
 /**
  * Factory for the auth env schema. Consumer apps call this inside their own
  * `createEnv({ extends: [authEnv()] })` to compose validation.
@@ -8,7 +15,7 @@ import { z } from "zod";
 export function authEnv() {
   return createEnv({
     server: {
-      BETTER_AUTH_SECRET: z.string().min(1),
+      BETTER_AUTH_SECRET: signingSecret(production),
       BETTER_AUTH_URL: z.url(),
       // Who may create an account: `open` (anyone) or `invite-only` (the first
       // account, then only people with a live invitation; only owners create

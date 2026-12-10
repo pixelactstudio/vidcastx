@@ -1,7 +1,7 @@
 import { createEnv } from "@t3-oss/env-core";
 import { z } from "zod";
 
-import { authEnv } from "@vidcastx/auth/env";
+import { authEnv, signingSecret } from "@vidcastx/auth/env";
 import { env as databaseEnv } from "@vidcastx/database/env";
 import { env as redisEnv } from "@vidcastx/redis/env";
 import { env as storageEnv } from "@vidcastx/storage/env";
@@ -9,14 +9,17 @@ import { env as storageEnv } from "@vidcastx/storage/env";
 import { isIceServerUrl, parseIceServerUrls } from "./live/ice-servers";
 import { IngestServersSchema } from "./live/ingest-servers";
 
+/** Production refuses short and example signing secrets; development and tests take any value. */
+const production = process.env.NODE_ENV === "production";
+
 export const env = createEnv({
   extends: [databaseEnv, redisEnv, storageEnv, authEnv()],
 
   server: {
     PORT: z.coerce.number().default(3001),
-    JWT_SECRET: z.string(),
+    JWT_SECRET: signingSecret(production),
     // Shared secret the internal workers (transcoder, live worker) use to authenticate against /internal.
-    TRANSCODER_SECRET: z.string(),
+    TRANSCODER_SECRET: signingSecret(production),
     // Public base URL of this API (no trailing slash), used to build playback URLs.
     API_PUBLIC_URL: z.url().transform((url) => url.replace(/\/+$/, "")),
     // Public base URL of the web app (no trailing slash), used for watch links handed out by the MCP server.

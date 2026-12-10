@@ -7,13 +7,13 @@ A Vidcastx install holds its users' videos and the keys their servers use. This 
 
 ## Secrets
 
-Every secret lives in `prod.env`, which only the account that runs Docker should read (`chmod 600 prod.env`). Generate each one with `openssl rand -hex 32`, and never reuse one value for two secrets.
+Every secret lives in `prod.env`, which only the account that runs Docker should read (`chmod 600 prod.env`). Generate each one with `openssl rand -hex 32`, and never reuse one value for two secrets. In production (`NODE_ENV=production`, as in the images) the API refuses to start when `BETTER_AUTH_SECRET`, `JWT_SECRET` or `TRANSCODER_SECRET` is shorter than 32 characters or is a value from the example files, such as `supersecret`.
 
 | Secret                     | Protects                                                                                                  | Required       |
 | -------------------------- | --------------------------------------------------------------------------------------------------------- | -------------- |
-| `BETTER_AUTH_SECRET`       | Sessions and sign-in: Better Auth signs its cookies and tokens with it.                                   | Yes            |
-| `JWT_SECRET`               | The tokens the transcoder and live workers use on the API's internal endpoints. Each token lasts an hour. | Yes            |
-| `TRANSCODER_SECRET`        | How the workers get those tokens. Shared with every transcoder and live worker.                           | Yes            |
+| `BETTER_AUTH_SECRET`       | Sessions and sign-in: Better Auth signs its cookies and tokens with it. At least 32 characters.           | Yes            |
+| `JWT_SECRET`               | The tokens the transcoder and live workers use on the API's internal endpoints. Each token lasts an hour. At least 32 characters. | Yes            |
+| `TRANSCODER_SECRET`        | How the workers get those tokens. Shared with every transcoder and live worker. At least 32 characters.   | Yes            |
 | `PLAYBACK_SIGNING_SECRET`  | Signed playback tokens and live publish tokens. At least 32 characters.                                   | Yes            |
 | `POSTGRES_PASSWORD`        | The database.                                                                                             | Yes            |
 | `REDIS_PASSWORD`           | Redis: the queues and sessions.                                                                           | Yes            |
