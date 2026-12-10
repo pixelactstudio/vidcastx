@@ -82,6 +82,21 @@ export interface UploadDraftInput {
   title: string;
   folderId: string | null;
   visibility: "private" | "public";
+  description?: string;
+  externalId?: string;
+  passthrough?: string;
+}
+
+/** The optional text fields of a new video, trimmed; blank ones are left out. */
+export function optionalVideoFields(input: Pick<UploadDraftInput, "description" | "externalId" | "passthrough">) {
+  const description = input.description?.trim() ?? "";
+  const externalId = input.externalId?.trim() ?? "";
+  const passthrough = input.passthrough ?? "";
+  return {
+    ...(description ? { description } : {}),
+    ...(externalId ? { externalId } : {}),
+    ...(passthrough.trim() ? { passthrough } : {}),
+  };
 }
 
 /** The body of `POST /v1/videos` for a new upload. */
@@ -93,6 +108,7 @@ export function buildCreateVideoBody(input: UploadDraftInput) {
     title,
     visibility: input.visibility,
     ...(input.folderId ? { folderId: input.folderId } : {}),
+    ...optionalVideoFields(input),
   };
 }
 

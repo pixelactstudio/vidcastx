@@ -233,11 +233,20 @@ jobs:
         if: ${{ !cancelled() && needs.plan.outputs.base != '' }}
         run: scripts/check-migrations.sh "$TURBO_SCM_BASE" "$TURBO_SCM_HEAD"
 
+      # Each migration is linted once, on its way into dev. A release (dev into main) carries every migration
+      # since the last one, each already linted on its own pull request, so files already on dev are skipped.
       - name: New migrations pass Squawk
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && needs.plan.outputs.base != '' }}
         working-directory: packages/database
         run: |
           git diff --relative --name-only -z --no-renames --diff-filter=AM "$TURBO_SCM_BASE" "$TURBO_SCM_HEAD" -- 'drizzle/*.sql' |
+            while IFS= read -r -d '' file; do
+              if git cat-file -e "origin/dev:packages/database/$file" 2>/dev/null; then
+                echo "Already on dev, linted there: $file"
+              else
+                printf '%s\0' "$file"
+              fi
+            done |
             xargs -0 -r pnpm exec squawk
 
       # The entry point the API image compiles into its `migrate` binary, on an empty pgvector Postgres.

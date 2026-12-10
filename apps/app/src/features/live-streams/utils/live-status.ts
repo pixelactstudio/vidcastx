@@ -40,3 +40,20 @@ export const LIST_POLL_MS = 10_000;
 export const HEALTH_POLL_MS = 5000;
 /** How often the sessions table refreshes while live (a recording's video appears after the session). */
 export const SESSIONS_POLL_MS = 10_000;
+
+/** The list's status filter: everything, streams with an open session, idle ones, or disabled ones. */
+export const LIVE_FILTERS = ["all", "live", "idle", "disabled"] as const;
+export type LiveFilter = (typeof LIVE_FILTERS)[number];
+
+export const LIVE_FILTER_LABELS = {
+  all: "All",
+  live: "Live now",
+  idle: "Idle",
+  disabled: "Disabled",
+} as const satisfies Record<LiveFilter, string>;
+
+export function matchesLiveFilter(status: LiveStreamStatus, filter: LiveFilter): boolean {
+  if (filter === "all") return true;
+  if (filter === "live") return isLiveStatus(status);
+  return status === filter;
+}

@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 
+import { BrandMark } from "#app/components/brand-mark";
+
 interface AuthLayoutProps {
   title: string;
   description?: string;
@@ -13,9 +15,12 @@ interface AuthLayoutProps {
 export function AuthLayout({ title, description, children, footer }: AuthLayoutProps) {
   return (
     <main className="bg-muted/40 flex min-h-svh flex-col items-center justify-center gap-6 p-6">
-      <p className="text-lg font-semibold tracking-tight">VidcastX</p>
+      <div className="flex flex-col items-center gap-2 text-center">
+        <BrandMark />
+        <p className="text-muted-foreground text-xs">Open-source video infrastructure you host yourself.</p>
+      </div>
       <Card className="w-full max-w-sm">
-        <CardHeader>
+        <CardHeader className="border-b">
           <CardTitle className="text-base">{title}</CardTitle>
           {description ? <CardDescription>{description}</CardDescription> : null}
         </CardHeader>

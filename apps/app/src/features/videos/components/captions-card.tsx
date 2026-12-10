@@ -1,13 +1,12 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Captions, Trash2 } from "lucide-react";
+import { Captions, FileText, Trash2, X } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
-import { Field, FieldDescription, FieldLabel } from "@vidcastx/ui/components/field";
-import { Input } from "@vidcastx/ui/components/input";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
+import { FileDropzone } from "@vidcastx/ui/sdk/file-dropzone";
 
 import type { CaptionTrack } from "#app/features/videos/types";
 import { ConfirmDialog } from "#app/components/confirm-dialog";
@@ -24,6 +23,7 @@ import {
   parseLanguageList,
 } from "#app/features/videos/validator/caption-schema";
 import { errorMessage } from "#app/lib/api-error";
+import { formatBytes } from "#app/lib/format";
 
 const SOURCE_LABELS = {
   generated: "AI",
@@ -84,10 +84,24 @@ function TrackRow({ track, videoId, canManage }: { track: CaptionTrack; videoId:
   );
 }
 
+function ChosenCaptionFile({ file, onRemove }: { file: File; onRemove: () => void }) {
+  return (
+    <div className="flex items-center gap-3 border px-3 py-2">
+      <FileText className="text-muted-foreground size-4 shrink-0" aria-hidden />
+      <span className="min-w-0 flex-1 truncate text-xs font-medium" title={file.name}>
+        {file.name}
+      </span>
+      <span className="text-muted-foreground text-[11px] tabular-nums">{formatBytes(file.size)}</span>
+      <Button type="button" variant="ghost" size="icon-xs" aria-label={`Remove ${file.name}`} onClick={onRemove}>
+        <X />
+      </Button>
+    </div>
+  );
+}
+
 /** Upload a WebVTT file for a language; it replaces the track in that language. */
 function UploadCaptionsForm({ videoId }: { videoId: string }) {
   const upload = useUploadCaptions(videoId);
-  const fileInput = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -108,7 +122,6 @@ function UploadCaptionsForm({ videoId }: { videoId: string }) {
         await upload.mutateAsync(captionUploadBody(value, await file.text()));
         formApi.reset();
         setFile(null);
-        if (fileInput.current) fileInput.current.value = "";
       } catch (error) {
         // useUploadCaptions already logged and toasted; keep the message next to the form too.
         setSubmitError(errorMessage(error, "Could not upload the captions"));
@@ -131,19 +144,29 @@ function UploadCaptionsForm({ videoId }: { videoId: string }) {
       <form.AppField name="label">
         {(field) => <field.TextField label="Label (optional)" placeholder="English" />}
       </form.AppField>
-      <Field>
-        <FieldLabel htmlFor="captions-file">WebVTT file</FieldLabel>
-        <Input
-          ref={fileInput}
-          id="captions-file"
-          type="file"
-          accept=".vtt,text/vtt"
-          onChange={(event) => {
-            setFile(event.target.files?.[0] ?? null);
+      {file ? (
+        <ChosenCaptionFile
+          file={file}
+          onRemove={() => {
+            setFile(null);
           }}
         />
-        <FieldDescription>At most 1 MB. Replaces the track in that language.</FieldDescription>
-      </Field>
+      ) : (
+        <FileDropzone
+          accept=".vtt,text/vtt"
+          title="WebVTT file"
+          description="At most 1 MB. Replaces the track in that language."
+          buttonLabel="Choose file"
+          className="py-5"
+          onFiles={([chosen]) => {
+            setFile(chosen ?? null);
+            setSubmitError(null);
+          }}
+          onReject={() => {
+            setSubmitError("Choose a WebVTT (.vtt) file");
+          }}
+        />
+      )}
       <FormError message={submitError} />
       <form.AppForm>
         <form.SubmitButton className="self-start" pendingLabel="Uploading...">

@@ -29,7 +29,8 @@ export function TrashVideoButton({ videoId, title, onTrashed }: TrashVideoButton
   return (
     <>
       <Button
-        variant="destructive"
+        variant="outline"
+        className="text-destructive hover:text-destructive"
         onClick={() => {
           setOpen(true);
         }}

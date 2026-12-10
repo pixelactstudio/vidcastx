@@ -1,5 +1,5 @@
 import type { Treaty } from "@elysiajs/eden";
-import { queryOptions } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 
 import {
   HEALTH_POLL_MS,
@@ -22,8 +22,9 @@ export type LiveSession = Treaty.Data<LiveStreamItem["sessions"]["get"]>["sessio
 
 /** How long the dashboard's preview token lives: long enough for a broadcast. */
 const PREVIEW_TOKEN_TTL_SECONDS = 4 * 60 * 60;
-/** The sessions table shows the latest ones. */
-const SESSIONS_LIMIT = 20;
+/** The sessions table shows the latest ones first, and older ones on request up to what the API returns at once. */
+export const SESSIONS_PAGE = 20;
+export const SESSIONS_MAX = 100;
 /** The list shows up to this many streams (the API caps an organization's streams anyway). */
 const LIST_LIMIT = 100;
 
@@ -54,11 +55,12 @@ export function liveStreamQueryOptions(orgId: string, liveStreamId: string) {
   });
 }
 
-export function liveSessionsQueryOptions(orgId: string, liveStreamId: string) {
+export function liveSessionsQueryOptions(orgId: string, liveStreamId: string, limit: number = SESSIONS_PAGE) {
   return queryOptions({
-    queryKey: [...queryKeys.liveStreams(orgId), liveStreamId, "sessions"] as const,
-    queryFn: async () =>
-      unwrap(await liveStreams({ id: liveStreamId }).sessions.get({ query: { limit: SESSIONS_LIMIT } })).sessions,
+    queryKey: [...queryKeys.liveStreams(orgId), liveStreamId, "sessions", limit] as const,
+    queryFn: async () => unwrap(await liveStreams({ id: liveStreamId }).sessions.get({ query: { limit } })).sessions,
+    // Keep the rows on screen while the longer list loads.
+    placeholderData: keepPreviousData,
     refetchInterval: SESSIONS_POLL_MS,
   });
 }

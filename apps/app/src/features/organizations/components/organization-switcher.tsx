@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
-import { Building2, Check, ChevronsUpDown, Plus } from "lucide-react";
+import { Check, ChevronsUpDown, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -32,7 +32,7 @@ export function OrganizationSwitcher() {
       return;
     }
     await router.invalidate();
-    router.history.push("/library");
+    router.history.push("/home");
   }
 
   return (
@@ -40,7 +40,12 @@ export function OrganizationSwitcher() {
       <SidebarMenuItem>
         <DropdownMenu>
           <DropdownMenuTrigger render={<SidebarMenuButton size="lg" disabled={switching} />}>
-            <Building2 />
+            <span
+              aria-hidden
+              className="bg-muted text-foreground flex size-7 shrink-0 items-center justify-center border text-[11px] font-semibold uppercase"
+            >
+              {active.name.slice(0, 1)}
+            </span>
             <span className="grid flex-1 text-left leading-tight">
               <span className="truncate font-medium">{active.name}</span>
               <span className="text-muted-foreground truncate text-[11px] capitalize">{active.role}</span>

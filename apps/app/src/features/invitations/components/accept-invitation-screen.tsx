@@ -46,7 +46,7 @@ function InvitationDetails({ invitationId }: { invitationId: string }) {
 
   async function goToLibrary() {
     await router.invalidate();
-    router.history.push("/library");
+    router.history.push("/home");
   }
 
   function acceptInvitation(organizationName: string) {

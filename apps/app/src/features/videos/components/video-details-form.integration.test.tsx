@@ -123,4 +123,30 @@ describe("Video details form", () => {
     expect(screen.getByLabelText("Title")).toHaveValue("Weekly sync v2");
     expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
   });
+
+  test("sets the developer fields and clears them again", async () => {
+    const video = videoDetail({ passthrough: "old" });
+    const api = fakeVideoServer(video);
+    const { user } = await renderInApp(<VideoDetailsForm video={video} />);
+
+    // Open because the video already carries a passthrough.
+    expect(screen.getByLabelText("Passthrough")).toHaveValue("old");
+    await user.type(screen.getByLabelText("External ID"), " post_9 ");
+    await user.clear(screen.getByLabelText("Passthrough"));
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() => {
+      expect(api.requestsTo("PATCH", "/api/v1/videos/vid_weekly").map((request) => request.body)).toEqual([
+        { externalId: "post_9", passthrough: null },
+      ]);
+    });
+  });
+
+  test("keeps the developer fields folded away until asked", async () => {
+    const { user } = await renderInApp(<VideoDetailsForm video={videoDetail()} />);
+
+    expect(screen.queryByLabelText("External ID")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Developer fields" }));
+    expect(screen.getByLabelText("External ID")).toHaveValue("");
+  });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { FOLDER_ID_PATTERN, pinnedFirst } from "./browse";
+import { countLabel, FOLDER_ID_PATTERN, pinnedFirst } from "./browse";
 
 describe("pinnedFirst", () => {
   it("puts pinned items ahead of the rest and keeps each group's order", () => {
@@ -18,5 +18,13 @@ describe("FOLDER_ID_PATTERN", () => {
     expect(FOLDER_ID_PATTERN.test("fld_abc123")).toBe(true);
     expect(FOLDER_ID_PATTERN.test("vid_abc123")).toBe(false);
     expect(FOLDER_ID_PATTERN.test("fld_")).toBe(false);
+  });
+});
+
+describe("countLabel", () => {
+  it("uses the singular for one and the plural otherwise", () => {
+    expect(countLabel(1, "video")).toBe("1 video");
+    expect(countLabel(0, "folder")).toBe("0 folders");
+    expect(countLabel(12, "video")).toBe("12 videos");
   });
 });

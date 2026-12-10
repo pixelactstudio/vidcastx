@@ -35,7 +35,7 @@ test("an invited person signs up from the email and joins the organization", asy
     await expect(accept).toBeVisible({ timeout: 5000 });
   });
   await accept.click();
-  await expect(theirs).toHaveURL(/\/library/);
+  await expect(theirs).toHaveURL(/\/home/);
   await context.close();
 
   await page.reload();

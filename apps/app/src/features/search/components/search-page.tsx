@@ -1,15 +1,18 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Search as SearchIcon, SearchX } from "lucide-react";
 
+import { Button } from "@vidcastx/ui/components/button";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 
 import { EmptyState } from "#app/components/empty-state";
 import { ErrorState } from "#app/components/error-state";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { PageHeader } from "#app/components/page-header";
+import { Spinner } from "#app/components/spinner";
 import { useActiveOrg } from "#app/features/organizations";
-import { searchQueryOptions } from "#app/features/search/api/search-queries";
+import { RESULT_MAX, RESULT_PAGE, searchQueryOptions } from "#app/features/search/api/search-queries";
 import { SearchResultCard } from "#app/features/search/components/search-result-card";
 import { SearchFormSchema } from "#app/features/search/validator/search-schema";
 
@@ -68,7 +71,8 @@ function ResultsSkeleton() {
 
 function Results({ q }: { q: string }) {
   const { id: orgId } = useActiveOrg();
-  const search = useQuery(searchQueryOptions(orgId, q));
+  const [limit, setLimit] = useState(RESULT_PAGE);
+  const search = useQuery(searchQueryOptions(orgId, q, limit));
 
   if (search.isPending) return <ResultsSkeleton />;
   if (search.isError) {
@@ -99,6 +103,21 @@ function Results({ q }: { q: string }) {
       {search.data.results.map((hit, index) => (
         <SearchResultCard key={`${hit.videoId}-${String(hit.startSeconds)}-${String(index)}`} hit={hit} />
       ))}
+      {/* A full page may not be every match; the API returns at most RESULT_MAX. */}
+      {search.data.results.length === limit && limit < RESULT_MAX ? (
+        <Button
+          variant="outline"
+          size="sm"
+          className="mt-3 self-center"
+          disabled={search.isFetching}
+          onClick={() => {
+            setLimit(RESULT_MAX);
+          }}
+        >
+          {search.isFetching ? <Spinner /> : null}
+          Show more results
+        </Button>
+      ) : null}
     </section>
   );
 }
@@ -109,7 +128,8 @@ export function SearchPage({ q }: { q: string | undefined }) {
       <PageHeader title="Search" description="Find the moment in a video where something was said." />
       <SearchBox key={q ?? ""} initialQuery={q ?? ""} />
       {q ? (
-        <Results q={q} />
+        // A new query starts again from the first page, and from a skeleton rather than the last results.
+        <Results key={q} q={q} />
       ) : (
         <EmptyState
           icon={SearchIcon}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatBytes, formatDate, formatDuration, formatViews } from "#app/lib/format";
+import { formatBytes, formatDate, formatDateTime, formatDuration, formatViews } from "#app/lib/format";
 
 describe("formatDuration", () => {
   it.each([
@@ -51,5 +51,16 @@ describe("formatDate", () => {
   it("shows a dash for missing or invalid dates", () => {
     expect(formatDate(null)).toBe("—");
     expect(formatDate("not a date")).toBe("—");
+  });
+});
+
+describe("formatDateTime", () => {
+  it("shows the date and the time in the given zone", () => {
+    // ICU puts a narrow no-break space before the day period; \s matches it.
+    expect(formatDateTime("2026-12-08T15:04:00.000Z", "UTC")).toMatch(/^Dec 8, 2026, 3:04\sPM$/);
+  });
+
+  it("shows a dash for a value that is not a date", () => {
+    expect(formatDateTime("not a date")).toBe("—");
   });
 });

@@ -256,3 +256,41 @@ The writers documented the code as it is. They found these gaps, which the docs 
 - Dashboard: no nav highlight on the live pages; a toggle for WebRTC playback; the DVR bar's placement has not been checked by eye.
 - Coverage floors of the worker kit and the live worker were set at the values CI measured.
 - MinIO is the only image pulled from Chainguard's registry; its outage on 2026-12-09 (13:35–14:14 UTC) failed every suite. Consider a mirror or a fallback registry.
+
+# Dashboard catch-up (2026-12-10)
+
+The owner approved a full catch-up of `apps/app` on 2026-12-10 and handed every decision to the agent: every API feature gets a screen, the basics a video dashboard needs are added, and the look is redesigned, sober and clean. One pull request into `dev`, which also carries the Squawk fix that blocks the release (#166).
+
+**Design direction.** Mobbin references, searched by company:
+
+- Vercel: settings sections with a footer action strip, a danger zone, and type-to-confirm deletes.
+- Vimeo: home with quick actions, recents and stats; library filters, sort, a grid/list toggle and a drop zone.
+- Loom: video page with a tabbed side rail, and a folder tree for moving.
+
+The base-lyra components stay as they are, since they are vendored. The look comes from the Geist font, layout, hierarchy and spacing. UI SDK (`@ui-sdk/react`, Vercel Labs) adds styled primitives that shadcn lacks, in `packages/ui/src/sdk/`: file drop zone, segmented control, timeline, number and password inputs, and a tree.
+
+**Out:** two-factor sign-in and changing your email. Neither exists in the auth backend, so there's nothing for a screen to call.
+
+- [x] CI: Squawk lints only migrations not already on `dev` (unblocks #166)
+- [x] Foundation: Geist font, UI SDK set up, `packages/ui/src/sdk` primitives (file drop zone, segmented control, timeline, number and password fields)
+- [x] Shell: brand, grouped nav with Home, settings group, live nav highlight, a top bar with search and a "New" menu, ⌘K command palette
+- [x] Home: quick actions, stats from the list endpoints' totals, recent videos, live now, a getting-started checklist
+- [x] Library: grid/list toggle, sort, status filter, select and bulk move/trash/pin/visibility, pin/unpin, folder settings (color, description, visibility, default privacy, pin), move a folder, drop files to upload
+- [x] All videos: a flat, paged table with status, date and external ID filters, using `GET /v1/videos`
+- [x] Upload: drop zone, several files, import from a URL, description, your own ID and passthrough data
+- [x] Video page: pin, move, details with developer fields (external ID, passthrough), storyboard rebuild, signed share links with a TTL, processing steps, captions with a drop zone
+- [x] Trash: select, restore all, empty trash
+- [x] Live: create and edit every setting (latency, live captions, WebRTC playback, IDs, recording, windows), status and name filters on the list (up to 100 streams; `LIVE_MAX_STREAMS_PER_ORG` defaults to 10), older sessions on request (up to 100)
+- [x] Settings: account (profile, password, connected accounts, sessions, delete account), organization (name, slug, leave, delete), members under settings
+- [x] Developers: webhook delivery payloads and older deliveries, framed tables for keys and members
+- [x] Search: each hit's length and upload date, more results on request
+- [x] Auth pages: brand mark and tagline
+- [x] Tests for every new screen (the app's coverage floor), system specs updated where the UI changed
+- [x] Screenshots of every screen (`~/vidcastx-screens/index.html`), PR #167
+
+## Review
+
+- **Left out on purpose.** The video `scheduledAt` field: the API stores and returns it, but nothing publishes or hides a video by it, so a field for it would promise something that never happens. Moving a folder uses the same list dialog as moving a video, not a tree; the folder depth stays shallow enough that a tree adds nothing yet.
+- **Fixed on the way.** Breadcrumb separators nested a list item in a list item, which broke hydration on folder pages. The command palette dropped "Search videos for …" whenever no page matched, because the item's value trailed the input by a keystroke, and its Search group stayed first and took Enter, because cmdk never reorders groups (it now renders last).
+- **First full CI run of the branch** (earlier runs were cancelled by Autofix pushes) caught three test assertions that could never pass: Base UI marks a disabled switch and the current breadcrumb with `aria-disabled`, not `disabled`, and signing in returns to the page that asked for it rather than Home.
+- **Dependencies added** (owner-approved): `@ui-sdk/react`, `@ui-sdk/core`, `@fontsource-variable/geist`, `@fontsource-variable/geist-mono`.

@@ -35,7 +35,11 @@ export function AppPlayer({ playbackId, token, startAt, handle, onTimeUpdate, fi
       token={token}
       startTime={startAt}
       onTimeUpdate={onTimeUpdate}
-      className={cn("block w-full overflow-hidden bg-black", fill ? "h-full" : "aspect-video")}
+      // Square corners, like every other surface in the app; the player's skin rounds them by default.
+      className={cn(
+        "block w-full overflow-hidden bg-black [--media-border-radius:0px]",
+        fill ? "h-full" : "aspect-video",
+      )}
     />
   );
 }
