@@ -286,7 +286,9 @@ describe("POST /v1/videos/:id/captions/translate", () => {
 
     const { data } = await api.v1.videos({ id: video.id }).insights.get({ headers: session.headers });
     expect(data?.status).toBe("failed");
-    expect(data?.stages).toEqual([expect.objectContaining({ stage: "translate", language: "es", status: "failed", tokensUsed: 3000 })]);
+    expect(data?.stages).toEqual([
+      expect.objectContaining({ stage: "translate", language: "es", status: "failed", tokensUsed: 3000 }),
+    ]);
     expect(JSON.stringify(data)).not.toContain("Expected 2 cues");
 
     // Asking again replaces the failed job and can succeed.
