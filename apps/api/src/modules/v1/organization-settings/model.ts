@@ -1,10 +1,10 @@
 import { LANGUAGE_PATTERN } from "@server/captions/webvtt";
+import { DOMAIN_PATTERN, MAX_EMBED_DOMAINS, MAX_IP_RULES } from "@server/modules/v1/viewer-access/rules";
 import { createSelectSchema } from "drizzle-typebox";
 import { t } from "elysia";
 
 import { organizationSettings } from "@vidcastx/database/schema/organization-settings-schema";
 
-import { DOMAIN_PATTERN, MAX_EMBED_DOMAINS, MAX_IP_RULES } from "@server/modules/v1/viewer-access/rules";
 import { MAX_PLAYBACK_TOKEN_TTL_SECONDS, MAX_TRASH_RETENTION_DAYS } from "./service";
 
 const _settingsSelect = createSelectSchema(organizationSettings);

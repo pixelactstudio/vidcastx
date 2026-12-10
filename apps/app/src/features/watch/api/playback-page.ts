@@ -7,6 +7,7 @@ import { isPlaybackId } from "#app/features/watch/utils/playback-load";
  * "Video not found" instead of failing the server function's validation.
  */
 export async function loadPlaybackPage(playbackId: string, token: string | undefined): Promise<ViewerPage> {
-  if (!isPlaybackId(playbackId)) return { playbackId, load: { ok: false, failure: "not-found" }, settings: null, token };
+  if (!isPlaybackId(playbackId))
+    return { playbackId, load: { ok: false, failure: "not-found" }, settings: null, token };
   return loadViewerPage({ data: { playbackId, token } });
 }

@@ -20,8 +20,8 @@ import type { VidcastxChaptersElement } from "./chapters-menu";
 import type { VidcastxDvrBarElement } from "./dvr-bar";
 import type { PlayerChapter, PlayerErrorCode, PlayerLiveState } from "./events";
 import type { PlayerStore, TextTrackHandle } from "./player-store";
-import { dvrBar, dvrSeekPosition, HlsResume, seekWindow, webrtcDvrBar, webrtcSeekBehind } from "../core/dvr";
 import { endCallToAction, overlayAt } from "../core/calls-to-action";
+import { dvrBar, dvrSeekPosition, HlsResume, seekWindow, webrtcDvrBar, webrtcSeekBehind } from "../core/dvr";
 import { endScreen } from "../core/end-screen";
 import { fatalErrorAction, hlsErrorStatus, hlsErrorType, RecoveryBudget } from "../core/hls-errors";
 import {

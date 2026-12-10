@@ -10,7 +10,11 @@ const UNLOCK = "/api/v1/playback/pb_abc/unlock";
 
 describe("Viewer gate", () => {
   test("trades the right password for a token (MKT-17)", async () => {
-    const api = installFakeApi().on("POST", UNLOCK, reply({ token: "eyJ.minted", expiresAt: "2026-12-11T10:00:00.000Z" }));
+    const api = installFakeApi().on(
+      "POST",
+      UNLOCK,
+      reply({ token: "eyJ.minted", expiresAt: "2026-12-11T10:00:00.000Z" }),
+    );
     const onUnlock = vi.fn();
     const { user } = await renderInApp(
       <ViewerGate failure="password" playbackId="pb_abc" returnTo="/v/pb_abc" onUnlock={onUnlock} />,

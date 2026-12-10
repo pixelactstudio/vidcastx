@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import type { PageBranding } from "#app/features/watch/utils/viewer-page";
-import { accentVariables, brandedPlayerOptions, embedFramePolicy, siteName } from "#app/features/watch/utils/viewer-page";
+import {
+  accentVariables,
+  brandedPlayerOptions,
+  embedFramePolicy,
+  siteName,
+} from "#app/features/watch/utils/viewer-page";
 
 const BRANDING: PageBranding = { name: "Acme", logoUrl: null, accentColor: "#ff0000", playerColor: "#00ff00" };
 

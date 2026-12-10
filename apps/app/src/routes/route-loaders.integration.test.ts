@@ -3,10 +3,10 @@ import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter } from "@tanstack/react-router";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
+import type { PlaybackPageSettings, ViewerPage } from "#app/features/watch/api/playback.functions";
 import type { AppSession } from "#app/lib/auth.functions";
 import { DEFAULT_AUTH_CONFIG } from "#app/features/auth/utils/auth-config";
 import { getOrganizationContext } from "#app/features/organizations/api/organization.functions";
-import type { PlaybackPageSettings, ViewerPage } from "#app/features/watch/api/playback.functions";
 import { loadViewerPage } from "#app/features/watch/api/playback.functions";
 import { getAuthConfig, getSession } from "#app/lib/auth.functions";
 import { routeTree } from "#app/routeTree.gen";
@@ -237,7 +237,9 @@ describe("public watch page", () => {
   });
 
   test("answers not found when the organization turned the watch page off (CFGO-12)", async () => {
-    vi.mocked(loadViewerPage).mockResolvedValue(viewerPage({ ok: false, failure: "needs-token" }, { ...PAGE_SETTINGS, watchPage: false }));
+    vi.mocked(loadViewerPage).mockResolvedValue(
+      viewerPage({ ok: false, failure: "needs-token" }, { ...PAGE_SETTINGS, watchPage: false }),
+    );
 
     const router = await visit("/v/pb_abc123");
 
@@ -246,9 +248,13 @@ describe("public watch page", () => {
   });
 
   test("answers not found when the embed is turned off, and keeps the watch page", async () => {
-    vi.mocked(loadViewerPage).mockResolvedValue(viewerPage({ ok: false, failure: "needs-token" }, { ...PAGE_SETTINGS, embed: false }));
+    vi.mocked(loadViewerPage).mockResolvedValue(
+      viewerPage({ ok: false, failure: "needs-token" }, { ...PAGE_SETTINGS, embed: false }),
+    );
 
-    const embed = (await visit("/embed/pb_abc123")).state.matches.find((match) => match.routeId === "/embed/$playbackId");
+    const embed = (await visit("/embed/pb_abc123")).state.matches.find(
+      (match) => match.routeId === "/embed/$playbackId",
+    );
     const watch = (await visit("/v/pb_abc123")).state.matches.find((match) => match.routeId === "/v/$playbackId");
 
     expect(embed?.status).toBe("notFound");

@@ -58,12 +58,7 @@ function ShareSection({
   );
 }
 
-function WatchContent({
-  playback,
-  token,
-  startAt,
-  options,
-}: WatchContentProps) {
+function WatchContent({ playback, token, startAt, options }: WatchContentProps) {
   const playerHandle = useRef<VidcastxPlayerHandle>(null);
   const [currentTime, setCurrentTime] = useState(0);
   const chapters = playback.chapters ?? [];
@@ -123,7 +118,12 @@ function BrandHeader({ branding }: { branding: PageBranding | null | undefined }
   return (
     <header className="flex items-center gap-2">
       {branding?.logoUrl ? (
-        <img src={branding.logoUrl} alt="" className="h-6 w-auto max-w-32 object-contain" referrerPolicy="no-referrer" />
+        <img
+          src={branding.logoUrl}
+          alt=""
+          className="h-6 w-auto max-w-32 object-contain"
+          referrerPolicy="no-referrer"
+        />
       ) : null}
       <p className="text-muted-foreground text-xs font-medium tracking-wide">{name}</p>
     </header>
@@ -148,7 +148,12 @@ export function WatchPage({ page, startAt, options = {}, onUnlock }: WatchPagePr
           options={brandedPlayerOptions(options, branding)}
         />
       ) : isGateFailure(load.failure) && settings ? (
-        <ViewerGate failure={load.failure} playbackId={page.playbackId} returnTo={`/v/${page.playbackId}`} onUnlock={onUnlock} />
+        <ViewerGate
+          failure={load.failure}
+          playbackId={page.playbackId}
+          returnTo={`/v/${page.playbackId}`}
+          onUnlock={onUnlock}
+        />
       ) : (
         <PlaybackUnavailable failure={load.failure} />
       )}

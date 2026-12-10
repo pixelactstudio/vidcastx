@@ -100,4 +100,3 @@ export function playbackRefusal(
   if (!site || restrictions.embedDomains.length === 0 || ownHosts.includes(site)) return null;
   return restrictions.embedDomains.some((pattern) => hostMatches(site, pattern)) ? null : SITE_REFUSED;
 }
-

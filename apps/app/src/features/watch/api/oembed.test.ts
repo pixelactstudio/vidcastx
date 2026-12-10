@@ -145,7 +145,10 @@ describe("handleOembed", () => {
   });
 
   it("names the organization's brand as the provider", async () => {
-    vi.mocked(loadPlaybackSettings).mockResolvedValue({ ...SETTINGS, branding: { ...SETTINGS.branding, name: "Acme" } });
+    vi.mocked(loadPlaybackSettings).mockResolvedValue({
+      ...SETTINGS,
+      branding: { ...SETTINGS.branding, name: "Acme" },
+    });
     expect(await bodyOf(await get({ url: WATCH }))).toMatchObject({ provider_name: "Acme" });
   });
 
