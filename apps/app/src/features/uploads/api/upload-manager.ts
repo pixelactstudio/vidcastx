@@ -1,4 +1,5 @@
 import AwsS3 from "@uppy/aws-s3";
+import type { Meta, UppyFile } from "@uppy/core";
 import Uppy from "@uppy/core";
 
 import type { UploadDraftInput } from "#app/features/uploads/utils/upload-request";
@@ -30,10 +31,31 @@ const ABORT_WAIT_MS = 5000;
 
 /** Running uploads by id, so they can be cancelled. */
 const running = new Map<string, Uppy>();
+/** Frees the queue slot of a running upload when it is cancelled. */
+const releases = new Map<string, () => void>();
 /** Uploads the user cancelled; their late rejections are not errors. */
 const cancelled = new Set<string>();
 /** The file and draft of each upload of this tab, so a failed one can be retried. */
-const sources = new Map<string, { file: File; title: string; onSettled?: () => void }>();
+const sources = new Map<string, UploadSource>();
+
+/**
+ * What a retry needs: the file and its title, and, before the draft exists, everything needed to
+ * create it.
+ */
+interface UploadSource {
+  file: File;
+  title: string;
+  onSettled?: () => void;
+  input?: StartUploadInput;
+}
+
+/**
+ * The file state `@uppy/aws-s3` resumes a multipart upload from. The plugin keeps it in a file field
+ * Uppy's file type does not declare (the plugin itself writes it the same way).
+ */
+type ResumableFileState = Partial<UppyFile<Meta, Record<string, never>>> & {
+  s3Multipart?: { uploadId: string; key: string };
+};
 
 interface StartUploadInput extends UploadDraftInput {
   file: File;
@@ -155,7 +177,10 @@ async function uploadToDraft(
 
   try {
     const fileId = uppy.addFile({ name: file.name, type: resolveContentType(file), data: file });
-    if (resume) uppy.setFileState(fileId, { s3Multipart: { uploadId: resume.uploadId, key: resume.key } });
+    if (resume) {
+      const state: ResumableFileState = { s3Multipart: { uploadId: resume.uploadId, key: resume.key } };
+      uppy.setFileState(fileId, state);
+    }
     const result = await uppy.upload();
     if (cancelled.has(id)) return;
     if (!result) throw new Error("The upload did not start");
@@ -189,7 +214,15 @@ function run(id: string, filename: string, work: () => Promise<void>, onSettled?
       // Cancelled while it waited: nothing was created or sent.
       if (cancelled.has(id)) return;
       uploadStore.patch(id, { status: "creating" });
-      await work();
+      // A cancelled Uppy upload does not always settle: cancelling frees the slot either way.
+      const stopped = new Promise<void>((resolve) => {
+        releases.set(id, resolve);
+      });
+      try {
+        await Promise.race([work(), stopped]);
+      } finally {
+        releases.delete(id);
+      }
     })
     .catch((error: unknown) => {
       if (cancelled.has(id)) return;
@@ -214,7 +247,7 @@ function addItem(file: File, title: string, videoId: string | null): string {
  */
 export function startUpload(input: StartUploadInput): string {
   const id = addItem(input.file, input.title, null);
-  sources.set(id, { file: input.file, title: input.title, onSettled: input.onSettled });
+  sources.set(id, { file: input.file, title: input.title, onSettled: input.onSettled, input });
   run(id, input.file.name, () => uploadFile(id, input), input.onSettled);
   return id;
 }
@@ -241,10 +274,11 @@ export function retryUpload(id: string): void {
     source.file.name,
     async () => {
       if (!videoId) {
-        await uploadFile(id, { file: source.file, title: source.title });
+        if (!source.input) throw new Error("The upload cannot be retried; start it again");
+        await uploadFile(id, source.input);
         return;
       }
-      const remembered = resumableStore.find(videoId);
+      const remembered = resumableStore.lookup(videoId);
       await uploadToDraft(id, videoId, source.file, source.title, remembered ?? null);
     },
     source.onSettled,
@@ -302,11 +336,12 @@ export function cancelUpload(id: string): void {
   const uppy = running.get(id);
   if (uppy) {
     uppy.cancelAll();
+    releases.get(id)?.();
     return;
   }
   // A failed upload has nothing running: discard its draft directly.
   const item = uploadStore.getSnapshot().find((upload) => upload.id === id);
-  const remembered = item?.videoId ? resumableStore.find(item.videoId) : undefined;
+  const remembered = item?.videoId ? resumableStore.lookup(item.videoId) : undefined;
   if (remembered) void discardInterrupted(remembered);
   else if (item?.videoId) void discardDraft(item.videoId);
 }

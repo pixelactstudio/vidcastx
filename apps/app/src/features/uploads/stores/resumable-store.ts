@@ -57,7 +57,7 @@ function createResumableStore() {
         listeners.delete(listener);
       };
     },
-    find: (videoId: string): ResumableUpload | undefined => current().find((entry) => entry.videoId === videoId),
+    lookup: (videoId: string): ResumableUpload | undefined => current().find((entry) => entry.videoId === videoId),
     save: (upload: ResumableUpload) => {
       update(upsertResumable(current(), upload));
     },

@@ -27,7 +27,8 @@ export function uploadAnnouncement(
       case "cancelled": {
         return [`${upload.title} cancelled.`];
       }
-      default: {
+      case "queued":
+      case "creating": {
         return [];
       }
     }

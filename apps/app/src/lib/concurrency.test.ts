@@ -3,11 +3,16 @@ import { describe, expect, it } from "vitest";
 import { createLimiter, mapSettled } from "./concurrency";
 
 function deferred() {
-  let resolve: () => void = () => undefined;
+  let settle: (() => void) | undefined;
   const promise = new Promise<void>((done) => {
-    resolve = done;
+    settle = done;
   });
-  return { promise, resolve };
+  return {
+    promise,
+    resolve: () => {
+      settle?.();
+    },
+  };
 }
 
 async function flush() {
