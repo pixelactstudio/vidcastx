@@ -550,8 +550,6 @@
                           },
                           "audioDescription": {
                             "nullable": true,
-                            "default": "included",
-                            "description": "Audio description (WCAG 1.2.5): `included` when the video is described, `not_needed` when nothing visual needs describing. Null: not stated.",
                             "type": [
                               "string",
                               "null"
@@ -587,8 +585,6 @@
                               },
                               "audioDescription": {
                                 "nullable": true,
-                                "default": "included",
-                                "description": "Audio description (WCAG 1.2.5): `included` when the video is described, `not_needed` when nothing visual needs describing. Null: not stated.",
                                 "type": [
                                   "string",
                                   "null"
@@ -1337,8 +1333,6 @@
                         },
                         "audioDescription": {
                           "nullable": true,
-                          "default": "included",
-                          "description": "Audio description (WCAG 1.2.5): `included` when the video is described, `not_needed` when nothing visual needs describing. Null: not stated.",
                           "type": [
                             "string",
                             "null"
@@ -1374,8 +1368,6 @@
                             },
                             "audioDescription": {
                               "nullable": true,
-                              "default": "included",
-                              "description": "Audio description (WCAG 1.2.5): `included` when the video is described, `not_needed` when nothing visual needs describing. Null: not stated.",
                               "type": [
                                 "string",
                                 "null"
@@ -1969,8 +1961,6 @@
                     },
                     "audioDescription": {
                       "nullable": true,
-                      "default": "included",
-                      "description": "Audio description (WCAG 1.2.5): `included` when the video is described, `not_needed` when nothing visual needs describing. Null: not stated.",
                       "type": [
                         "string",
                         "null"
@@ -2006,8 +1996,6 @@
                         },
                         "audioDescription": {
                           "nullable": true,
-                          "default": "included",
-                          "description": "Audio description (WCAG 1.2.5): `included` when the video is described, `not_needed` when nothing visual needs describing. Null: not stated.",
                           "type": [
                             "string",
                             "null"
@@ -2400,8 +2388,6 @@
                   },
                   "audioDescription": {
                     "nullable": true,
-                    "default": "included",
-                    "description": "Audio description (WCAG 1.2.5): `included` when the video is described, `not_needed` when nothing visual needs describing. Null: not stated.",
                     "type": [
                       "string",
                       "null"
@@ -2532,8 +2518,6 @@
                   },
                   "audioDescription": {
                     "nullable": true,
-                    "default": "included",
-                    "description": "Audio description (WCAG 1.2.5): `included` when the video is described, `not_needed` when nothing visual needs describing. Null: not stated.",
                     "type": [
                       "string",
                       "null"
@@ -2664,8 +2648,6 @@
                   },
                   "audioDescription": {
                     "nullable": true,
-                    "default": "included",
-                    "description": "Audio description (WCAG 1.2.5): `included` when the video is described, `not_needed` when nothing visual needs describing. Null: not stated.",
                     "type": [
                       "string",
                       "null"
