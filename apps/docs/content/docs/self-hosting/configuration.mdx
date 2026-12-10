@@ -303,6 +303,8 @@ See [Signed playback](/docs/video/signed-playback) and [CDN](/docs/self-hosting/
 | Variable                       | Required | Default | Description                                                                                                                                                                                                                                      |
 | ------------------------------ | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `MAX_TRANSCODES_PER_ORG`       | No       | `2`     | Videos one organization may have `dispatched` or `processing` at once. Workers still cap the total with `CONCURRENT_JOBS`.                                                                                                                       |
+| `STORAGE_QUOTA_BYTES_PER_ORG`    | No       | `0`     | Bytes one organization may store, `0` for no quota. Storage is measured hourly; over the quota, new uploads are refused with `413`. See [Quotas](#quotas). |
+| `ENCODING_QUOTA_MINUTES_PER_ORG` | No       | `0`     | Minutes of video one organization may transcode per calendar month (UTC), `0` for no quota. Over it, its queued videos wait for the next month. See [Quotas](#quotas). |
 | `STALE_JOB_TIMEOUT_MINUTES`    | No       | `180`   | A video with no progress report for this long while `dispatched` or `processing` is re-queued by the reaper. At least 1.                                                                                                                         |
 | `STALE_JOB_MAX_REQUEUES`       | No       | `2`     | Re-queues before the reaper marks such a video `failed`.                                                                                                                                                                                         |
 | `TRANSCODE_MAX_ATTEMPTS`       | No       | `3`     | Attempts of a transcode before the video is `failed`, from 1 to 20. A source FFmpeg cannot read is not retried.                                                                                                                                  |
@@ -311,7 +313,7 @@ See [Signed playback](/docs/video/signed-playback) and [CDN](/docs/self-hosting/
 
 ### Per-organization limits
 
-`MAX_TRANSCODES_PER_ORG`, `LIVE_MAX_STREAMS_PER_ORG`, `LIVE_DVR_MAX_SECONDS`, `LIVE_MAX_SIMULCAST_TARGETS` and the largest upload are install-wide defaults. An instance administrator (`INSTANCE_ADMIN_EMAILS`) can raise or lower them for one organization, without a restart:
+`MAX_TRANSCODES_PER_ORG`, `LIVE_MAX_STREAMS_PER_ORG`, `LIVE_DVR_MAX_SECONDS`, `LIVE_MAX_SIMULCAST_TARGETS`, the largest upload and the two quotas are install-wide defaults. An instance administrator (`INSTANCE_ADMIN_EMAILS`) can raise or lower them for one organization, without a restart:
 
 ```bash
 curl -X PATCH https://vidcastx.example.com/api/v1/admin/organizations/org_abc/limits \
@@ -327,8 +329,21 @@ curl -X PATCH https://vidcastx.example.com/api/v1/admin/organizations/org_abc/li
 | `liveDvrMaxSeconds`       | `LIVE_DVR_MAX_SECONDS`       |
 | `maxSimulcastTargets`     | `LIVE_MAX_SIMULCAST_TARGETS` |
 | `maxUploadBytes`          | `UPLOAD_MAX_BYTES`           |
+| `maxStorageBytes`           | `STORAGE_QUOTA_BYTES_PER_ORG`    |
+| `maxEncodedMinutesPerMonth` | `ENCODING_QUOTA_MINUTES_PER_ORG` |
 
 `null` puts a field back on the default. `GET` on the same address shows the organization's overrides and the limits in effect. Members of the organization see the limits in effect with `GET /api/v1/organization/limits`.
+
+#### Quotas
+
+The quotas compare against the organization's [usage](/docs/dashboard/usage). `0` means no quota.
+
+| Quota                       | Checked                                                                     | Over it                                                                                                    |
+| --------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `maxStorageBytes`           | When an upload starts (with its declared size) and when it completes        | The upload is refused with `413`, and a completed file is deleted. What is already stored stays.          |
+| `maxEncodedMinutesPerMonth` | By the dispatcher, before each transcode starts                             | The organization's queued videos stay `queued` until the month ends or the quota is raised. Nothing fails. |
+
+Storage is the hourly measurement, so an organization can pass its quota by up to an hour of uploads. Encoded time counts when a transcode finishes, so transcodes that started under the quota still finish. Imports from a URL, live recordings and clips are not checked against the storage quota.
 
 ### Webhooks
 

@@ -17,6 +17,17 @@ description: See how much storage, transcoding and playback the organization use
 
 Usage stays when videos are deleted, so a period's numbers do not drop afterwards. It goes when the organization is erased.
 
+## Quotas
+
+The administrator of the server can give each organization a storage quota and a monthly encoding quota. When one is set, a **Quotas** card shows how much of it is used.
+
+| Quota                  | Counts                                                    | When it is reached                                                                    |
+| ---------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Storage                | Storage now, measured every hour                          | New uploads are refused (`413`). Delete videos or ask for more.                       |
+| Transcoded this month  | The length of the videos transcoded this month (UTC)      | New videos wait in the queue until the month ends or the quota is raised. None fails. |
+
+Because storage is measured hourly, an organization can pass its quota by about an hour of uploads. A transcode that started under the encoding quota still finishes. See [Quotas](/docs/self-hosting/configuration#quotas) for how to set them.
+
 ## With the API
 
 ```bash
@@ -24,7 +35,7 @@ curl "$API/v1/organization/usage?from=2026-11-01&to=2026-11-30" \
   -H "Authorization: Bearer $VIDCASTX_API_KEY"
 ```
 
-`from` and `to` are days (`YYYY-MM-DD`, both included), at most 366 days apart. Without them the report covers this month so far. The answer has `storage` (the latest measurement), `totals` (storage in `storageByteDays`: divide by 1,000,000,000 for GB-days) and `daily`.
+`from` and `to` are days (`YYYY-MM-DD`, both included), at most 366 days apart. Without them the report covers this month so far. The answer has `storage` (the latest measurement), `quotas` (null when none is set, and `encodedSecondsThisMonth`, what the encoding quota counts), `totals` (storage in `storageByteDays`: divide by 1,000,000,000 for GB-days) and `daily`.
 
 Instance administrators read any organization's usage at `GET /api/v1/admin/organizations/{id}/usage`, with the same parameters. See [Administration](/docs/self-hosting/administration#with-the-api).
 
