@@ -108,6 +108,9 @@ The `api` service (`vidcastx-api` image). It also runs the scheduled jobs and th
 | `TRUST_PROXY`       | No       | `false`                     | `true` makes the API's rate limits read the client address from the last `X-Forwarded-For` entry. Set it only behind a reverse proxy you control.                               |
 | `DATABASE_URL`      | Yes      | none                        | Postgres connection URL. Compose builds it from `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB`.                                                                         |
 | `MIGRATIONS_FOLDER` | No       | the image's `/app/drizzle`  | Folder of database migrations. Only the migrate job reads it.                                                                                                                   |
+| `DATABASE_POOL_MAX` | No | `10` | Postgres connections the API keeps open at most. Keep the total over all API processes below Postgres's `max_connections`. |
+| `DATABASE_STATEMENT_TIMEOUT_MS` | No | `60000` | A query running longer is cancelled by Postgres. `0` turns the limit off. |
+| `DATABASE_IDLE_IN_TRANSACTION_TIMEOUT_MS` | No | `60000` | A transaction left idle this long is ended, so it cannot hold locks. `0` turns the limit off. |
 
 ### Redis
 
