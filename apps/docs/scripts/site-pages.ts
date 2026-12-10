@@ -1,6 +1,7 @@
 /**
  * The pages the build prerenders beyond the ones it finds by following links: the prerenderer only follows
- * `<a href>`, so pages reached through a collapsed sidebar folder or a button would be left out.
+ * `<a href>`, so pages reached through a collapsed sidebar folder or a button would be left out, and so would
+ * the files nothing links to, such as the sitemap.
  */
 import { slugify } from "../src/lib/api-slugs.ts";
 import { DOCS_ROUTE, pageUrl } from "./docs-links.ts";
@@ -45,8 +46,24 @@ export function markdownUrl(url: string): string {
   return url === DOCS_ROUTE ? `${DOCS_ROUTE}/index.md` : `${url}.md`;
 }
 
-/** Every content page, its markdown twin and every API reference page. `files` are paths inside `content/docs`. */
+/**
+ * The routes that answer with a file instead of a page. The build only finds routes with a component on its own,
+ * so these have to be named.
+ */
+const SITE_FILES = [
+  "/sitemap.xml",
+  "/robots.txt",
+  "/api/search.json",
+  "/openapi.json",
+  "/llms.txt",
+  "/llms-full.txt",
+] as const;
+
+/**
+ * Every content page, its markdown twin, every API reference page and the site's files. `files` are paths inside
+ * `content/docs`.
+ */
 export function prerenderPages(files: readonly string[], document: unknown): string[] {
   const pages = files.filter((file) => file.endsWith(".mdx")).map((file) => pageUrl(file));
-  return [...pages, ...pages.map((url) => markdownUrl(url)), ...apiPageUrls(document)];
+  return [...pages, ...pages.map((url) => markdownUrl(url)), ...apiPageUrls(document), ...SITE_FILES];
 }

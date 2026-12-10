@@ -42,7 +42,7 @@ describe("markdownUrl", () => {
 });
 
 describe("prerenderPages", () => {
-  it("lists every content page, its markdown twin and every API page", () => {
+  it("lists every content page, its markdown twin, every API page and the site's files", () => {
     const pages = prerenderPages(["(docs)/index.mdx", "self-hosting/index.mdx", "guides/meta.json"], {
       paths: { "/a": { get: { tags: ["Search"], summary: "Search videos" } } },
     });
@@ -52,6 +52,12 @@ describe("prerenderPages", () => {
       "/docs/index.md",
       "/docs/self-hosting.md",
       "/docs/api-reference/search/search-videos",
+      "/sitemap.xml",
+      "/robots.txt",
+      "/api/search.json",
+      "/openapi.json",
+      "/llms.txt",
+      "/llms-full.txt",
     ]);
   });
 });
