@@ -3769,8 +3769,6 @@
                     "type": "string"
                   },
                   "kind": {
-                    "default": "subtitles",
-                    "description": "`subtitles`, or `captions` for SDH",
                     "type": "string",
                     "enum": [
                       "subtitles",
@@ -3800,8 +3798,6 @@
                     "type": "string"
                   },
                   "kind": {
-                    "default": "subtitles",
-                    "description": "`subtitles`, or `captions` for SDH",
                     "type": "string",
                     "enum": [
                       "subtitles",
@@ -3831,8 +3827,6 @@
                     "type": "string"
                   },
                   "kind": {
-                    "default": "subtitles",
-                    "description": "`subtitles`, or `captions` for SDH",
                     "type": "string",
                     "enum": [
                       "subtitles",
