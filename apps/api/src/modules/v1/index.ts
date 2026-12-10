@@ -21,6 +21,7 @@ import { subOrganizationController } from "./sub-organizations";
 import { systemController } from "./system";
 import { directUploadController, uploadController } from "./uploads";
 import { videoController } from "./videos";
+import { adminOrganizationUsageController, organizationUsageController } from "./usage";
 import { memberPlaybackController, videoViewerSettingsController } from "./viewer-access";
 import { watermarkController } from "./watermark";
 import { webhookController } from "./webhooks";
@@ -62,6 +63,8 @@ const v1Router = new Elysia({
   .use(accountExportController)
   .use(retentionController)
   .use(watermarkController)
-  .use(organizationAnalyticsController);
+  .use(organizationAnalyticsController)
+  .use(organizationUsageController)
+  .use(adminOrganizationUsageController);
 
 export default v1Router;

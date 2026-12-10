@@ -16,3 +16,4 @@ export * from "./playback-schema";
 export * from "./notification-schema";
 export * from "./export-schema";
 export * from "./analytics-schema";
+export * from "./usage-schema";

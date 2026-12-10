@@ -465,6 +465,30 @@ export async function deleteFolder(prefix: string): Promise<void> {
   } while (continuationToken !== undefined);
 }
 
+/** One object a listing found. */
+export interface ListedObject {
+  key: string;
+  /** Size in bytes. */
+  size: number;
+}
+
+/**
+ * Every object whose key starts with `prefix`, one listing page (up to 1000
+ * objects) at a time, so a large bucket is never held in memory.
+ */
+export async function* listObjects(prefix: string): AsyncGenerator<ListedObject> {
+  let continuationToken: string | undefined;
+  do {
+    const listed = await s3Client.send(
+      new ListObjectsV2Command({ Bucket: BUCKET_NAME, Prefix: prefix, ContinuationToken: continuationToken }),
+    );
+    for (const object of listed.Contents ?? []) {
+      if (object.Key !== undefined) yield { key: object.Key, size: object.Size ?? 0 };
+    }
+    continuationToken = listed.IsTruncated === true ? listed.NextContinuationToken : undefined;
+  } while (continuationToken !== undefined);
+}
+
 /**
  * Lists parts of a multipart upload.
  *

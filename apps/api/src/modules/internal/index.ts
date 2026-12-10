@@ -2,6 +2,7 @@ import bearer from "@elysiajs/bearer";
 import { Elysia } from "elysia";
 
 import { scheduleVideoAi } from "../../ai/schedule";
+import { recordEncoding } from "../../usage/meter";
 import { env } from "../../env";
 import { tryCatch } from "../../utils/try-catch";
 import { VideoService } from "../v1/videos/service";
@@ -116,6 +117,9 @@ export default new Elysia({
         return status(result.code, { error: result.error });
       }
       if (body.status === "ready") {
+        // Usage is counted after the fact: a failure to count it never fails the report.
+        const [, usageError] = await tryCatch(recordEncoding(params.id, body.duration));
+        if (usageError) console.error(`[usage] Could not count the transcode of ${params.id}`, usageError);
         // AI is optional: a failure to plan it never fails the transcoder's report.
         const [, error] = await tryCatch(scheduleVideoAi(params.id, { trigger: "auto" }));
         if (error) console.error(`[ai] Could not schedule AI for ${params.id}`, error);

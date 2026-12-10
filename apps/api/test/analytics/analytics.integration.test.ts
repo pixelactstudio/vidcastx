@@ -136,6 +136,10 @@ describe("viewer analytics (MKT-01)", () => {
     expect(organization.data?.topVideos).toEqual([
       expect.objectContaining({ videoId: video.id, title: "Launch", views: 2, watchSeconds: 84 }),
     ]);
+
+    // The same flush adds the played time to the organization's usage (MKT-20).
+    const usage = await api.v1.organization.usage.get({ query: {}, headers: session.headers });
+    expect(usage.data?.totals).toMatchObject({ deliveredSeconds: 84, views: 2 });
   });
 
   it("adds a viewer once a day, and counts watch time only after a counted view", async () => {

@@ -14,6 +14,7 @@ import { MediaMtxError } from "../../live/mediamtx";
 import { replaceStrandedStreams } from "../../live/placement";
 import { requeueStalledRecordings } from "../../live/recording";
 import { liveSettings } from "../../live/settings";
+import { measureStorage } from "../../usage/meter";
 import { relayPendingDeliveries } from "../../webhooks/emit";
 import { sealPlainSecrets } from "../../webhooks/secret-store";
 import { applyVideoRetention } from "../v1/retention/service";
@@ -159,6 +160,14 @@ async function flushAnalyticsOnce(): Promise<void> {
   });
 }
 
+/** Measure each organization's storage for its usage (MKT-20), guarded by a Redis lock. */
+async function measureStorageOnce(): Promise<void> {
+  if (isReadOnly()) return;
+  await runExclusive("usage-storage:lock", 1800, async () => {
+    await measureStorage();
+  });
+}
+
 /**
  * Queue webhook deliveries recorded but never queued (AI-09), encrypt
  * signing secrets stored before DATA_ENCRYPTION_KEY was set (DATA-11), and
@@ -284,6 +293,16 @@ export const dispatcherCronPlugin = new Elysia()
       async run() {
         const [, err] = await tryCatch(flushAnalyticsOnce());
         if (err) console.error("[CRON ERROR] Failed to write the viewer analytics:", err);
+      },
+    }),
+  )
+  .use(
+    cron({
+      name: "usage-storage",
+      pattern: "0 53 * * * *", // hourly: it lists the whole bucket
+      async run() {
+        const [, err] = await tryCatch(measureStorageOnce());
+        if (err) console.error("[CRON ERROR] Failed to measure storage:", err);
       },
     }),
   )

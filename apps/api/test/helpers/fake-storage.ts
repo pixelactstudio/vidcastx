@@ -1,7 +1,7 @@
 import type { Readable } from "node:stream";
 import { buffer } from "node:stream/consumers";
 import type { ObjectStorage, UploadedPart } from "@server/lib/object-storage";
-import type { ObjectInfo, ObjectStreamResult } from "@vidcastx/storage";
+import type { ListedObject, ObjectInfo, ObjectStreamResult } from "@vidcastx/storage";
 
 const FAKE_ETAG = '"fake-etag"';
 const FAKE_LAST_MODIFIED = new Date("2026-01-01T00:00:00Z");
@@ -186,5 +186,15 @@ export class FakeObjectStorage implements ObjectStorage {
       if (key.startsWith(prefix)) this.objects.delete(key);
     }
     return Promise.resolve();
+  }
+
+  /** The objects under `prefix`, sized by their body, or as a completed upload. */
+  async *listObjects(prefix: string): AsyncGenerator<ListedObject> {
+    for (const key of [...this.objects].toSorted()) {
+      if (!key.startsWith(prefix)) continue;
+      // An await per object, as S3 pages would; the generator must await to be async.
+      await Promise.resolve();
+      yield { key, size: this.body(key)?.length ?? this.completedSizes.get(key) ?? 0 };
+    }
   }
 }

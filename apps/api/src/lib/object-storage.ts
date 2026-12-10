@@ -1,5 +1,5 @@
 import type { Readable } from "node:stream";
-import type { ObjectInfo, ObjectStreamResult } from "@vidcastx/storage";
+import type { ListedObject, ObjectInfo, ObjectStreamResult } from "@vidcastx/storage";
 
 import {
   abortMultipartUpload,
@@ -13,6 +13,7 @@ import {
   getObjectText,
   headObject,
   initMultipartUpload,
+  listObjects,
   listParts,
   objectExists,
   putObject,
@@ -65,6 +66,8 @@ export interface ObjectStorage {
   deleteObject: (key: string) => Promise<void>;
   /** Delete every object whose key starts with `prefix`. */
   deletePrefix: (prefix: string) => Promise<void>;
+  /** Every object whose key starts with `prefix`, with its size, page by page. */
+  listObjects: (prefix: string) => AsyncIterable<ListedObject>;
 }
 
 export const s3ObjectStorage: ObjectStorage = {
@@ -92,6 +95,7 @@ export const s3ObjectStorage: ObjectStorage = {
     await deleteFile(key);
   },
   deletePrefix: deleteFolder,
+  listObjects,
 };
 
 let active: ObjectStorage = s3ObjectStorage;

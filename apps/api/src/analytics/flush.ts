@@ -4,6 +4,9 @@ import { videoAnalyticsDaily } from "@vidcastx/database/schema/analytics-schema"
 import { videos } from "@vidcastx/database/schema/video-schema";
 import { redis } from "@vidcastx/redis";
 
+import type { UsageIncrement } from "../usage/meter";
+import { addUsage } from "../usage/meter";
+
 import type { AnalyticsDevice } from "./collect";
 import { parsePendingField, PENDING_KEY } from "./collect";
 
@@ -48,6 +51,19 @@ function totalsOf(counters: Record<string, string>): Totals[] {
   return [...rows.values()];
 }
 
+/** The views and watch time of a batch, by organization and day, for usage (MKT-20). */
+function usageOf(values: { orgId: string; day: string; views: number; watchSeconds: number }[]): UsageIncrement[] {
+  const byDay = new Map<string, UsageIncrement & { deliveredSeconds: number; views: number }>();
+  for (const row of values) {
+    const key = `${row.orgId}|${row.day}`;
+    const usage = byDay.get(key) ?? { orgId: row.orgId, day: row.day, deliveredSeconds: 0, views: 0 };
+    usage.deliveredSeconds += row.watchSeconds;
+    usage.views += row.views;
+    byDay.set(key, usage);
+  }
+  return [...byDay.values()];
+}
+
 /** Takes the pending counters for writing, unless an earlier batch still waits. */
 async function claimBatch(): Promise<Record<string, string>> {
   if ((await redis.exists(FLUSHING_KEY)) === 0) {
@@ -60,7 +76,8 @@ async function claimBatch(): Promise<Record<string, string>> {
 
 /**
  * Writes the buffered views and watch time into `video_analytics_daily`
- * (MKT-01). Counters of videos deleted meanwhile are dropped. Returns how
+ * (MKT-01), and adds them to each organization's usage (MKT-20). Counters
+ * of videos deleted meanwhile are dropped. Returns how
  * many rows it added to or created.
  */
 export async function flushAnalytics(): Promise<number> {
@@ -105,6 +122,7 @@ export async function flushAnalytics(): Promise<number> {
           },
         });
     }
+    await addUsage(tx, usageOf(values));
   });
   await redis.del(FLUSHING_KEY);
   return values.length;

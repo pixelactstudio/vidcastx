@@ -106,7 +106,7 @@ describe("dispatchFairly", () => {
 });
 
 describe("the scheduled jobs", () => {
-  it("are the dispatcher, the live reconciler, the live recording sweeper, maintenance, retention, the trash, draft and account purges, the stale-job reaper, the upload timeout, the data exports and the analytics flush", () => {
+  it("are the dispatcher, the live reconciler, the live recording sweeper, maintenance, retention, the trash, draft and account purges, the stale-job reaper, the upload timeout, the data exports, the analytics flush and the storage measurement", () => {
     expect(Object.keys(jobs).toSorted()).toEqual([
       "account-purge",
       "analytics-flush",
@@ -120,6 +120,7 @@ describe("the scheduled jobs", () => {
       "stale-job-reaper",
       "trash-purge",
       "upload-timeout",
+      "usage-storage",
     ]);
   });
 
@@ -136,6 +137,7 @@ describe("the scheduled jobs", () => {
     expect(gap("account-purge")).toBe(HOUR);
     expect(gap("data-exports")).toBe(15_000);
     expect(gap("analytics-flush")).toBe(10_000);
+    expect(gap("usage-storage")).toBe(HOUR);
   });
 });
 

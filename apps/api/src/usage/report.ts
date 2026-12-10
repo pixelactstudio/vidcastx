@@ -1,0 +1,125 @@
+import { and, asc, desc, eq, gte, isNotNull, lte } from "@vidcastx/database";
+import { db } from "@vidcastx/database/client";
+import { organization } from "@vidcastx/database/schema/auth-schema";
+import { organizationUsageDaily } from "@vidcastx/database/schema/usage-schema";
+
+import { utcDay } from "../analytics/collect";
+
+/** The longest period one usage report covers, in days. */
+export const MAX_USAGE_DAYS = 366;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A period of whole days (UTC), both ends included. */
+export interface UsagePeriod {
+  from: string;
+  to: string;
+}
+
+/** The first day of `now`'s month (UTC). */
+export function monthStart(now = new Date()): string {
+  return `${utcDay(now).slice(0, 8)}01`;
+}
+
+/** Midnight UTC of a `YYYY-MM-DD` day, or null when it is not a real date. */
+function dayStart(day: string): number | null {
+  if (!DAY_PATTERN.test(day)) return null;
+  const time = Date.parse(`${day}T00:00:00Z`);
+  return Number.isNaN(time) || utcDay(new Date(time)) !== day ? null : time;
+}
+
+/**
+ * The period a request asks for: this month so far unless it says otherwise.
+ * An error message when a day is not a date, `from` is after `to`, or the
+ * period is longer than {@link MAX_USAGE_DAYS}.
+ */
+export function usagePeriod(
+  query: { from?: string; to?: string },
+  now = new Date(),
+): { ok: true; period: UsagePeriod; days: number } | { ok: false; error: string } {
+  const to = query.to ?? utcDay(now);
+  const from = query.from ?? (query.to === undefined ? monthStart(now) : `${to.slice(0, 8)}01`);
+  const start = dayStart(from);
+  const end = dayStart(to);
+  if (start === null || end === null) return { ok: false, error: "from and to must be dates, YYYY-MM-DD" };
+  if (start > end) return { ok: false, error: "from must not be after to" };
+  const days = Math.round((end - start) / DAY_MS) + 1;
+  if (days > MAX_USAGE_DAYS) return { ok: false, error: `A report covers at most ${String(MAX_USAGE_DAYS)} days` };
+  return { ok: true, period: { from, to }, days };
+}
+
+interface DayUsage {
+  day: string;
+  storageBytes: number | null;
+  encodedSeconds: number;
+  deliveredSeconds: number;
+  views: number;
+}
+
+/** Every day of the period, oldest first; a day nothing was recorded on has zeros and no storage. */
+function fillDays(period: UsagePeriod, days: number, rows: DayUsage[]): DayUsage[] {
+  const byDay = new Map(rows.map((row) => [row.day, row]));
+  const start = Date.parse(`${period.from}T00:00:00Z`);
+  return Array.from({ length: days }, (_, index) => {
+    const day = utcDay(new Date(start + index * DAY_MS));
+    return byDay.get(day) ?? { day, storageBytes: null, encodedSeconds: 0, deliveredSeconds: 0, views: 0 };
+  });
+}
+
+function totalsOf(daily: DayUsage[]) {
+  const measured = daily.flatMap((day) => (day.storageBytes === null ? [] : [day.storageBytes]));
+  return {
+    encodedSeconds: daily.reduce((sum, day) => sum + day.encodedSeconds, 0),
+    deliveredSeconds: daily.reduce((sum, day) => sum + day.deliveredSeconds, 0),
+    views: daily.reduce((sum, day) => sum + day.views, 0),
+    storageByteDays: measured.reduce((sum, bytes) => sum + bytes, 0),
+    peakStorageBytes: measured.length > 0 ? Math.max(...measured) : null,
+  };
+}
+
+/** The organization's latest storage measurement, whatever the period. */
+async function latestStorage(orgId: string) {
+  const [row] = await db
+    .select({ day: organizationUsageDaily.day, storageBytes: organizationUsageDaily.storageBytes })
+    .from(organizationUsageDaily)
+    .where(and(eq(organizationUsageDaily.orgId, orgId), isNotNull(organizationUsageDaily.storageBytes)))
+    .orderBy(desc(organizationUsageDaily.day))
+    .limit(1);
+  return { bytes: row?.storageBytes ?? null, measuredOn: row?.day ?? null };
+}
+
+/**
+ * What an organization used over a period (MKT-20): transcoded time,
+ * delivered time and views per day, storage as measured each day, and the
+ * totals a bill is made from (storage in byte-days).
+ */
+export async function organizationUsage(orgId: string, period: UsagePeriod, days: number) {
+  const [rows, storage] = await Promise.all([
+    db
+      .select({
+        day: organizationUsageDaily.day,
+        storageBytes: organizationUsageDaily.storageBytes,
+        encodedSeconds: organizationUsageDaily.encodedSeconds,
+        deliveredSeconds: organizationUsageDaily.deliveredSeconds,
+        views: organizationUsageDaily.views,
+      })
+      .from(organizationUsageDaily)
+      .where(
+        and(
+          eq(organizationUsageDaily.orgId, orgId),
+          gte(organizationUsageDaily.day, period.from),
+          lte(organizationUsageDaily.day, period.to),
+        ),
+      )
+      .orderBy(asc(organizationUsageDaily.day)),
+    latestStorage(orgId),
+  ]);
+  const daily = fillDays(period, days, rows);
+  return { ...period, storage, totals: totalsOf(daily), daily };
+}
+
+/** Whether an organization exists, deleted or not: an administrator can read a deleted one's usage. */
+export async function organizationExists(orgId: string): Promise<boolean> {
+  const [row] = await db.select({ id: organization.id }).from(organization).where(eq(organization.id, orgId)).limit(1);
+  return row !== undefined;
+}
