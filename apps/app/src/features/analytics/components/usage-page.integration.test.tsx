@@ -13,6 +13,7 @@ const REPORT = {
   from: "2026-12-01",
   to: "2026-12-03",
   storage: { bytes: 5 * 1024 ** 3, measuredOn: "2026-12-03" },
+  quotas: { storageBytes: null, encodedMinutesPerMonth: null, encodedSecondsThisMonth: 2 * 3600 },
   totals: {
     encodedSeconds: 2 * 3600,
     deliveredSeconds: 45 * 60,
@@ -79,6 +80,32 @@ describe("Usage page (MKT-20)", () => {
     await renderInApp(<UsagePage period="this-month" onPeriodChange={vi.fn()} />);
     expect(await screen.findByText("Nothing was used in this period.")).toBeVisible();
     expect(screen.getByText("0 GB-days")).toBeVisible();
+  });
+
+  test("shows no quotas when none is set", async () => {
+    installFakeApi().on("GET", USAGE, reply(REPORT));
+    await renderInApp(<UsagePage period="this-month" onPeriodChange={vi.fn()} />);
+    expect(await screen.findByText("12.5 GB-days")).toBeVisible();
+    expect(screen.queryByText("Quotas")).toBeNull();
+  });
+
+  test("shows each quota with what is used of it, and says when one is reached", async () => {
+    installFakeApi().on(
+      "GET",
+      USAGE,
+      reply({
+        ...REPORT,
+        quotas: { storageBytes: 10 * 1024 ** 3, encodedMinutesPerMonth: 120, encodedSecondsThisMonth: 2 * 3600 },
+      }),
+    );
+    await renderInApp(<UsagePage period="this-month" onPeriodChange={vi.fn()} />);
+    expect(await screen.findByText("Quotas")).toBeVisible();
+    expect(screen.getByText("5.0 GB of 10.0 GB")).toBeVisible();
+    expect(screen.getByLabelText("Storage quota")).toBeVisible();
+    // 2 h of a 120-minute quota: reached, so new transcodes wait.
+    expect(screen.getByText("2 h 00 min of 2 h 00 min")).toBeVisible();
+    expect(screen.getByText(/Quota reached\. New videos wait in the queue/)).toBeVisible();
+    expect(screen.queryByText(/New uploads are refused/)).toBeNull();
   });
 
   test("is only for owners and admins", async () => {

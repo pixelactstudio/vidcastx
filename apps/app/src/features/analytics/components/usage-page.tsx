@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
+import { Progress } from "@vidcastx/ui/components/progress";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
 
@@ -56,6 +57,74 @@ function UsageSummary({ usage }: { usage: OrganizationUsage }) {
   );
 }
 
+interface QuotaLine {
+  label: string;
+  used: number;
+  limit: number;
+  usedText: string;
+  limitText: string;
+  over: string;
+}
+
+function quotaLines(usage: OrganizationUsage): QuotaLine[] {
+  const { quotas, storage } = usage;
+  const lines: QuotaLine[] = [];
+  if (quotas.storageBytes !== null) {
+    const used = storage.bytes ?? 0;
+    lines.push({
+      label: "Storage",
+      used,
+      limit: quotas.storageBytes,
+      usedText: formatBytes(used),
+      limitText: formatBytes(quotas.storageBytes),
+      over: "New uploads are refused until something is deleted or the quota is raised.",
+    });
+  }
+  if (quotas.encodedMinutesPerMonth !== null) {
+    const limitSeconds = quotas.encodedMinutesPerMonth * 60;
+    lines.push({
+      label: "Transcoded this month",
+      used: quotas.encodedSecondsThisMonth,
+      limit: limitSeconds,
+      usedText: formatWatchTime(quotas.encodedSecondsThisMonth),
+      limitText: formatWatchTime(limitSeconds),
+      over: "New videos wait in the queue until the month ends or the quota is raised.",
+    });
+  }
+  return lines;
+}
+
+/** The quotas an instance administrator set (MKT-20), with what is used of each. */
+function UsageQuotas({ usage }: { usage: OrganizationUsage }) {
+  const lines = quotaLines(usage);
+  if (lines.length === 0) return null;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Quotas</CardTitle>
+        <CardDescription>Set by the administrator of this server.</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {lines.map((line) => {
+          const reached = line.used >= line.limit;
+          return (
+            <div key={line.label} className="flex flex-col gap-1.5">
+              <div className="flex items-baseline justify-between gap-3 text-sm">
+                <span className="font-medium">{line.label}</span>
+                <span className="text-muted-foreground tabular-nums">
+                  {line.usedText} of {line.limitText}
+                </span>
+              </div>
+              <Progress value={Math.min(100, (line.used / line.limit) * 100)} aria-label={`${line.label} quota`} />
+              {reached ? <p className="text-destructive text-xs">Quota reached. {line.over}</p> : null}
+            </div>
+          );
+        })}
+      </CardContent>
+    </Card>
+  );
+}
+
 function UsageDays({ daily }: { daily: OrganizationUsage["daily"] }) {
   const used = daily
     .filter((day) => day.storageBytes !== null || day.encodedSeconds > 0 || day.deliveredSeconds > 0 || day.views > 0)
@@ -107,6 +176,7 @@ function UsageReport({ period }: { period: UsagePeriod }) {
   return (
     <>
       <UsageSummary usage={usage.data} />
+      <UsageQuotas usage={usage.data} />
       <Card>
         <CardHeader>
           <CardTitle>Per day</CardTitle>
