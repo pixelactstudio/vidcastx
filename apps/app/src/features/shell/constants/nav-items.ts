@@ -1,6 +1,7 @@
 import type { LinkProps } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
 import {
+  Accessibility,
   Building2,
   Clapperboard,
   House,
@@ -14,6 +15,8 @@ import {
   Users,
   Webhook,
   CloudUpload,
+  Flag,
+  ListVideo,
 } from "lucide-react";
 
 export type NavTarget = Exclude<LinkProps["to"], undefined>;
@@ -45,8 +48,16 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: "Library", icon: Library, to: "/library" },
       { label: "All videos", icon: Clapperboard, to: "/videos" },
+      { label: "Playlists", icon: ListVideo, to: "/playlists" },
       { label: "Live streams", icon: Radio, to: "/live/streams", matches: ["/live"] },
       { label: "Trash", icon: Trash2, to: "/trash" },
+    ],
+  },
+  {
+    label: "Compliance",
+    items: [
+      { label: "Accessibility", icon: Accessibility, to: "/accessibility" },
+      { label: "Reports", icon: Flag, to: "/reports" },
     ],
   },
   {

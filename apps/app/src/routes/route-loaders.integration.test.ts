@@ -18,6 +18,7 @@ vi.mock("#app/features/organizations/api/organization.functions", () => ({
   listOrganizations: vi.fn(),
 }));
 vi.mock("#app/features/watch/api/playback.functions", () => ({ loadPlayback: vi.fn() }));
+vi.mock("#app/features/playlists/api/public-playlist.functions", () => ({ loadPublicPlaylist: vi.fn() }));
 
 const ORGANIZATIONS = [
   { id: "org_acme", name: "Acme", slug: "acme" },

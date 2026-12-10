@@ -119,9 +119,11 @@ interface VideoPageProps {
   startAt?: number;
   /** The Move button, supplied by the route (the folder picker lives in the library feature). */
   moveAction?: (video: VideoDetail) => ReactNode;
+  /** The "Add to playlist" menu, supplied by the route (it lives in the playlists feature). */
+  playlistAction?: (video: VideoDetail) => ReactNode;
 }
 
-export function VideoPage({ videoId, startAt, moveAction }: VideoPageProps) {
+export function VideoPage({ videoId, startAt, moveAction, playlistAction }: VideoPageProps) {
   const { id: orgId } = useActiveOrg();
   const canManage = useCanManage();
   const router = useRouter();
@@ -173,6 +175,7 @@ export function VideoPage({ videoId, startAt, moveAction }: VideoPageProps) {
               <>
                 <PinButton video={data} />
                 {moveAction?.(data)}
+                {playlistAction?.(data)}
                 {canManage && !data.takenDownAt ? <TakedownButton videoId={data.id} /> : null}
                 {canManage ? (
                   <TrashVideoButton
