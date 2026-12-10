@@ -63,8 +63,21 @@ export function fixtureFileName(options: MediaFixtureOptions = {}): string {
   return options.container === "webm-live" ? "fixture.webm" : "fixture.mp4";
 }
 
-function pictureFilters(width: number, height: number, interlaced: boolean): string[] {
-  const filters: string[] = [];
+/**
+ * Tags the frames themselves: FFmpeg 7 takes the encoder's colour tags from
+ * the filtered frames, so `-color_trc` alone leaves the file untagged.
+ */
+function hdrFilter(hdr: NonNullable<MediaFixtureOptions["hdr"]>): string {
+  return `setparams=color_primaries=bt2020:color_trc=${HDR_TRANSFER[hdr]}:colorspace=bt2020nc`;
+}
+
+function pictureFilters(
+  width: number,
+  height: number,
+  interlaced: boolean,
+  hdr: MediaFixtureOptions["hdr"],
+): string[] {
+  const filters: string[] = hdr === undefined ? [] : [hdrFilter(hdr)];
   // H.264 4:2:0 cannot be odd-sized, so an odd frame is cropped from an even one and kept in 4:4:4.
   if (isOdd(width) || isOdd(height)) filters.push(`format=yuv444p,crop=${String(width)}:${String(height)}:exact=1`);
   if (interlaced) filters.push("setfield=tff");
@@ -104,7 +117,15 @@ function codecArgs(options: MediaFixtureOptions, oddFrame: boolean): string[] {
 
 /** FFmpeg arguments that render `lavfi` test sources into an H.264/AAC MP4 (or a live WebM) at `output`. */
 export function mediaFixtureArgs(output: string, options: MediaFixtureOptions = {}): string[] {
-  const { durationSeconds = 2, width = 320, height = 240, frameRate = 25, audio = true, interlaced = false } = options;
+  const {
+    durationSeconds = 2,
+    width = 320,
+    height = 240,
+    frameRate = 25,
+    audio = true,
+    interlaced = false,
+    hdr,
+  } = options;
   const duration = String(durationSeconds);
   const oddFrame = isOdd(width) || isOdd(height);
   const sourceWidth = width + (width % 2);
@@ -122,7 +143,7 @@ export function mediaFixtureArgs(output: string, options: MediaFixtureOptions = 
     "error",
     ...video,
     ...sound,
-    ...pictureFilters(width, height, interlaced),
+    ...pictureFilters(width, height, interlaced, hdr),
     ...codecArgs(options, oddFrame),
     "-shortest",
     "-y",

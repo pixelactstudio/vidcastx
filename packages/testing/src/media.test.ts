@@ -38,6 +38,8 @@ describe("mediaFixtureArgs for odd frame sizes", () => {
   });
 });
 
+const valueAfter = (args: string[], flag: string) => args[args.indexOf(flag) + 1];
+
 describe("mediaFixtureArgs for HDR", () => {
   it("encodes 10-bit BT.2020 tagged with the HLG transfer", () => {
     const args = mediaFixtureArgs("/tmp/out.mp4", { hdr: "hlg" });
@@ -46,6 +48,8 @@ describe("mediaFixtureArgs for HDR", () => {
     expect(args[args.indexOf("-color_primaries") + 1]).toBe("bt2020");
     expect(args[args.indexOf("-color_trc") + 1]).toBe("arib-std-b67");
     expect(args[args.indexOf("-colorspace") + 1]).toBe("bt2020nc");
+    // FFmpeg 7 tags the stream from the frames, so the frames carry the tags too.
+    expect(valueAfter(args, "-vf")).toBe("setparams=color_primaries=bt2020:color_trc=arib-std-b67:colorspace=bt2020nc");
   });
 
   it("tags PQ as smpte2084", () => {
@@ -60,8 +64,6 @@ describe("mediaFixtureArgs for HDR", () => {
 });
 
 describe("mediaFixtureArgs for real-world sources", () => {
-  const valueAfter = (args: string[], flag: string) => args[args.indexOf(flag) + 1];
-
   it("renders an exact NTSC rate", () => {
     expect(mediaFixtureArgs("/tmp/out.mp4", { frameRate: "30000/1001" })).toContain(
       "testsrc2=size=320x240:rate=30000/1001:duration=2",
