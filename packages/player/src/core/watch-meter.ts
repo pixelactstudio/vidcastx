@@ -19,9 +19,9 @@ export interface WatchMeterOptions {
 /** The watch time of one video on one page. */
 export interface WatchMeter {
   /** Call on every `timeupdate` while playing, with the playhead. */
-  progressed(currentTime: number, duration: number): void;
+  progressed: (currentTime: number, duration: number) => void;
   /** Sends what is gathered now: on pause, at the end (`ended`), or when the page goes away. */
-  flush(ended?: boolean): void;
+  flush: (ended?: boolean) => void;
 }
 
 /** The watch route next to the views route, keeping its token. */

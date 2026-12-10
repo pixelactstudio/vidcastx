@@ -90,11 +90,11 @@ describe("createWatchMeter (MKT-01)", () => {
 
   it("logs a failed report and keeps going", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const fetch = vi.fn<typeof fetch>(async () => {
+    const failing = vi.fn<typeof globalThis.fetch>(async () => {
       await Promise.resolve();
       throw new TypeError("offline");
     });
-    const meter = createWatchMeter({ url: WATCH_URL, viewerId: () => "viewer-123456", fetch });
+    const meter = createWatchMeter({ url: WATCH_URL, viewerId: () => "viewer-123456", fetch: failing });
     play(meter, 0, 3);
     meter.flush();
     await vi.waitFor(() => {
