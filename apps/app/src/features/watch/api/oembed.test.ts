@@ -31,6 +31,8 @@ const PLAYBACK: PlaybackInfo = {
   recordingPlaybackId: null,
   recordingToken: null,
   webrtcUrl: null,
+  hasVideo: true,
+  downloads: [],
 };
 
 async function bodyOf(response: Response): Promise<Record<string, unknown>> {

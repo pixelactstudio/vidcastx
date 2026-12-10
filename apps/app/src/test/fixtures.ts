@@ -33,6 +33,17 @@ export function videoDetail(overrides: Partial<VideoDetail> = {}): VideoDetail {
     previewUrl: null,
     playbackUrl: null,
     progress: null,
+    hasVideo: true,
+    mp4Support: null,
+    maxResolution: null,
+    codecs: [],
+    encrypted: false,
+    posterTime: null,
+    clipOf: null,
+    clipStart: null,
+    clipEnd: null,
+    staticRenditions: [],
+    replacement: null,
     ...overrides,
   };
 }
