@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { mediaFixtureArgs, rotateFixtureArgs } from "./media";
+import { fixtureFileName, mediaFixtureArgs, rotateFixtureArgs } from "./media";
 
 describe("mediaFixtureArgs", () => {
   it("renders lavfi test video and a tone into H.264 and AAC", () => {
@@ -56,6 +56,42 @@ describe("mediaFixtureArgs for HDR", () => {
 
   it("adds no colour tags to an SDR clip", () => {
     expect(mediaFixtureArgs("/tmp/out.mp4")).not.toContain("-color_trc");
+  });
+});
+
+describe("mediaFixtureArgs for real-world sources", () => {
+  const valueAfter = (args: string[], flag: string) => args[args.indexOf(flag) + 1];
+
+  it("renders an exact NTSC rate", () => {
+    expect(mediaFixtureArgs("/tmp/out.mp4", { frameRate: "30000/1001" })).toContain(
+      "testsrc2=size=320x240:rate=30000/1001:duration=2",
+    );
+  });
+
+  it("upmixes the tone to the requested channel count", () => {
+    expect(valueAfter(mediaFixtureArgs("/tmp/out.mp4", { audioChannels: 6 }), "-ac")).toBe("6");
+  });
+
+  it("encodes interlaced fields, top field first", () => {
+    const args = mediaFixtureArgs("/tmp/out.mp4", { interlaced: true });
+    expect(valueAfter(args, "-vf")).toBe("setfield=tff");
+    expect(valueAfter(args, "-flags")).toBe("+ildct+ilme");
+    expect(valueAfter(args, "-top")).toBe("1");
+  });
+
+  it("writes a live WebM with VP8 and Opus, the way MediaRecorder does", () => {
+    const options = { container: "webm-live" } as const;
+    const args = mediaFixtureArgs("/tmp/out.webm", options);
+    expect(valueAfter(args, "-c:v")).toBe("libvpx");
+    expect(valueAfter(args, "-c:a")).toBe("libopus");
+    expect(valueAfter(args, "-live")).toBe("1");
+    expect(fixtureFileName(options)).toBe("fixture.webm");
+    expect(fixtureFileName()).toBe("fixture.mp4");
+  });
+
+  it("keeps the index at the end of a file that will be truncated", () => {
+    expect(mediaFixtureArgs("/tmp/out.mp4")).toContain("+faststart");
+    expect(mediaFixtureArgs("/tmp/out.mp4", { truncated: true })).not.toContain("+faststart");
   });
 });
 
