@@ -4,7 +4,6 @@ import { z } from "zod";
 import { withFileSecrets } from "@vidcastx/env-files";
 
 import { EMAIL_PROVIDERS } from "./email/settings";
-
 import { signingSecret } from "./secret";
 
 /** Production refuses short and example signing secrets; development and tests take any value. */
