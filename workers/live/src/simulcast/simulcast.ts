@@ -81,8 +81,7 @@ export class SessionSimulcast {
     const outdated = [...this.forwarders.values()].filter((forwarder) => {
       const target = wanted.get(forwarder.target.id);
       return (
-        target?.publishUrl !== forwarder.target.publishUrl ||
-        target.reconnects !== (forwarder.target.reconnects ?? 0)
+        target?.publishUrl !== forwarder.target.publishUrl || target.reconnects !== (forwarder.target.reconnects ?? 0)
       );
     });
     await Promise.all(
