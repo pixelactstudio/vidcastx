@@ -41,7 +41,8 @@ export function canEditVideo(principal: Pick<Principal, "role" | "userId">, vide
 }
 
 /** The refusal when `canEditVideo` says no. */
-export const EDIT_VIDEO_FORBIDDEN = "Members can change only the videos they uploaded; this needs an owner or admin role";
+export const EDIT_VIDEO_FORBIDDEN =
+  "Members can change only the videos they uploaded; this needs an owner or admin role";
 
 function isOrgRole(value: string): value is OrgRole {
   return (ORG_ROLES as readonly string[]).includes(value);

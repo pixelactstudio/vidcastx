@@ -1,7 +1,7 @@
+import type { SQL } from "@vidcastx/database";
 import { objectStorage } from "@server/lib/object-storage";
 import { masterPlaylistUrl } from "@server/modules/v1/playback/urls";
 
-import type { SQL } from "@vidcastx/database";
 import { and, asc, desc, eq, ilike, inArray, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { folders } from "@vidcastx/database/schema/folder-schema";
@@ -12,7 +12,6 @@ import { encodeBrowseCursor } from "./browse-cursor";
 
 type Folder = typeof folders.$inferSelect;
 type VideoStatus = typeof videos.$inferSelect.status;
-
 
 const STATUS_GROUPS: Record<Exclude<BrowseStatusFilter, "all">, VideoStatus[]> = {
   ready: ["ready"],
@@ -82,7 +81,6 @@ export function presentFolder(folder: Folder) {
 }
 
 type FolderSummaryRow = FolderRow & { videoCount: number; subfolderCount: number };
-
 
 const folderSummaryCols = {
   id: folders.id,

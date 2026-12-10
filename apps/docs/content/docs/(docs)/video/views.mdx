@@ -19,13 +19,13 @@ curl -X POST https://videos.example.com/api/v1/playback/pb_Xc3Lp9QzR2mT7vKw1nB5d
 { "counted": true }
 ```
 
-| Rule          | Detail                                                                                                                    |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `viewerId`    | 8 to 64 characters of `A-Z`, `a-z`, `0-9`, `_` and `-`. Anything else answers `400`.                                      |
-| Deduplication | The same `viewerId` counts once per video per 30 minutes (`PLAYBACK_VIEW_DEDUPE_SECONDS`). A repeat in that window answers `{ "counted": false }`.         |
-| Access        | The same as playback: a `signed` video needs `?token=`, and a video that is not `ready` or is in the trash answers `404`. |
-| Rate limit    | 30 reports per minute per client IP address, across all videos. Past that the API answers `429`.                          |
-| Live streams  | Accepted and answered with `{ "counted": false }`. Live streams have no view count.                                       |
+| Rule          | Detail                                                                                                                                             |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `viewerId`    | 8 to 64 characters of `A-Z`, `a-z`, `0-9`, `_` and `-`. Anything else answers `400`.                                                               |
+| Deduplication | The same `viewerId` counts once per video per 30 minutes (`PLAYBACK_VIEW_DEDUPE_SECONDS`). A repeat in that window answers `{ "counted": false }`. |
+| Access        | The same as playback: a `signed` video needs `?token=`, and a video that is not `ready` or is in the trash answers `404`.                          |
+| Rate limit    | 30 reports per minute per client IP address, across all videos. Past that the API answers `429`.                                                   |
+| Live streams  | Accepted and answered with `{ "counted": false }`. Live streams have no view count.                                                                |
 
 No API key is needed, and the route allows any origin, so a player on any site can report. Request details: [Count a view](/docs/api-reference/playback/count-a-view).
 

@@ -52,7 +52,11 @@ function fakeListServer(count: number) {
         videos: matching.slice((page - 1) * limit, page * limit),
       });
     })
-    .on("GET", "/api/v1/folders/browse", reply({ folders: [], videos: [], pinnedVideos: [], nextCursor: null, videoCount: 0 }));
+    .on(
+      "GET",
+      "/api/v1/folders/browse",
+      reply({ folders: [], videos: [], pinnedVideos: [], nextCursor: null, videoCount: 0 }),
+    );
 }
 
 describe("All videos page", () => {

@@ -1,9 +1,9 @@
 import type { CallToolResult, Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { Principal } from "@server/auth/principal";
-import { canEditVideo, EDIT_VIDEO_FORBIDDEN } from "@server/auth/principal";
 import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
 import { videoInsights, videoTranscript } from "@server/ai/read";
 import { searchLibrary } from "@server/ai/search";
+import { canEditVideo, EDIT_VIDEO_FORBIDDEN } from "@server/auth/principal";
 import { startIngest } from "@server/ingest/enqueue";
 import { playbackSettings } from "@server/modules/v1/playback/settings";
 import { signPlaybackToken } from "@server/modules/v1/playback/token";
@@ -231,7 +231,12 @@ const getWatchLink = defineTool({
       return refuse(`atSeconds is past the end of the video (${String(found.duration)} seconds long)`);
     }
     const token =
-      found.playbackPolicy === "signed" ? await signPlaybackToken(found.playbackId, Math.min(WATCH_LINK_TTL_SECONDS, playbackSettings.tokenMaxTtlSeconds)) : null;
+      found.playbackPolicy === "signed"
+        ? await signPlaybackToken(
+            found.playbackId,
+            Math.min(WATCH_LINK_TTL_SECONDS, playbackSettings.tokenMaxTtlSeconds),
+          )
+        : null;
     return ok({
       videoId: found.id,
       url: watchUrl(appUrl(), found.playbackId, { atSeconds, token: token?.token }),

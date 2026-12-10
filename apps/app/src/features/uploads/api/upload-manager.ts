@@ -65,7 +65,9 @@ function createUppy(videoId: string): UploadSession {
     limit: PART_CONCURRENCY,
     createMultipartUpload: async (file) => {
       multipartStarted = true;
-      const init = unwrap(await video.multipart.init.post({ contentType: resolveContentType(file), size: file.size ?? undefined }));
+      const init = unwrap(
+        await video.multipart.init.post({ contentType: resolveContentType(file), size: file.size ?? undefined }),
+      );
       // Uppy wants a key; the API never needs one (it finds the file from the video), so the upload ID stands in.
       return { uploadId: init.uploadId, key: init.uploadId };
     },

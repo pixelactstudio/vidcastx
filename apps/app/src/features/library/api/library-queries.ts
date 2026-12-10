@@ -53,9 +53,7 @@ export function folderLevelQueryOptions(orgId: string, folderId: string | null) 
   return queryOptions({
     queryKey: [...queryKeys.library(orgId), "folder-level", folderId] as const,
     queryFn: async () =>
-      unwrap(
-        await api.api.v1.folders.browse.get({ query: { ...(folderId ? { parentId: folderId } : {}), limit: 0 } }),
-      ),
+      unwrap(await api.api.v1.folders.browse.get({ query: { ...(folderId ? { parentId: folderId } : {}), limit: 0 } })),
   });
 }
 

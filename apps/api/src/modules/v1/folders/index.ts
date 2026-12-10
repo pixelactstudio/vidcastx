@@ -2,6 +2,7 @@ import { accessControl } from "@server/auth";
 import { operation } from "@server/openapi/operation";
 import { Elysia } from "elysia";
 
+import { decodeBrowseCursor } from "./browse-cursor";
 import {
   BrowseQuery,
   BrowseResponse,
@@ -12,7 +13,6 @@ import {
   FolderIdParam,
   UpdateFolderBody,
 } from "./model";
-import { decodeBrowseCursor } from "./browse-cursor";
 import { FolderService, presentFolder } from "./service";
 
 const folderItemController = new Elysia({

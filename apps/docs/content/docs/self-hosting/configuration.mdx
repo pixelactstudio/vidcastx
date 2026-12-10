@@ -163,27 +163,27 @@ See [Email](/docs/self-hosting/email).
 
 See [Signed playback](/docs/video/signed-playback) and [CDN](/docs/self-hosting/cdn).
 
-| Variable                       | Required | Default     | Description                                                                                                               |
-| ------------------------------ | -------- | ----------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `PLAYBACK_SIGNING_SECRET`      | Yes      | none        | Signs playback tokens and the publish tokens of browser live streams. At least 32 characters.                             |
-| `PLAYBACK_DELIVERY`            | No       | `presigned` | `presigned`: segments come from the bucket through presigned URLs. `cdn`: segments get stable URLs on `PLAYBACK_CDN_URL`. |
-| `PLAYBACK_CDN_URL`             | No       | none        | The CDN's address, scheme and host only. Required with `cdn`.                                                             |
-| `PLAYBACK_CDN_EDGE_AUTH`       | No       | `none`      | How the CDN guards signed videos: `none`, `token` or `bunny`.                                                             |
-| `PLAYBACK_CDN_BUNNY_TOKEN_KEY` | No       | none        | The Bunny pull zone's token authentication key, at least 16 characters. Required with `bunny`.                            |
-| `PLAYBACK_SEGMENT_URL_TTL_SECONDS` | No | `7200` | Seconds presigned segment, caption and storyboard URLs stay valid, from 60 to 604800 (7 days). For a signed video they never outlive the viewer's playback token. |
-| `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS` | No | `3600` | Lifetime of a playback token when the request does not name one. |
-| `PLAYBACK_TOKEN_MAX_TTL_SECONDS` | No | `604800` | The longest playback token (and dashboard share link) anyone may ask for, up to a year. Longer requests answer `400`. |
-| `PLAYBACK_VIEW_DEDUPE_SECONDS` | No | `1800` | A viewer counts as one view per video within this many seconds. |
+| Variable                             | Required | Default     | Description                                                                                                                                                       |
+| ------------------------------------ | -------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PLAYBACK_SIGNING_SECRET`            | Yes      | none        | Signs playback tokens and the publish tokens of browser live streams. At least 32 characters.                                                                     |
+| `PLAYBACK_DELIVERY`                  | No       | `presigned` | `presigned`: segments come from the bucket through presigned URLs. `cdn`: segments get stable URLs on `PLAYBACK_CDN_URL`.                                         |
+| `PLAYBACK_CDN_URL`                   | No       | none        | The CDN's address, scheme and host only. Required with `cdn`.                                                                                                     |
+| `PLAYBACK_CDN_EDGE_AUTH`             | No       | `none`      | How the CDN guards signed videos: `none`, `token` or `bunny`.                                                                                                     |
+| `PLAYBACK_CDN_BUNNY_TOKEN_KEY`       | No       | none        | The Bunny pull zone's token authentication key, at least 16 characters. Required with `bunny`.                                                                    |
+| `PLAYBACK_SEGMENT_URL_TTL_SECONDS`   | No       | `7200`      | Seconds presigned segment, caption and storyboard URLs stay valid, from 60 to 604800 (7 days). For a signed video they never outlive the viewer's playback token. |
+| `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS` | No       | `3600`      | Lifetime of a playback token when the request does not name one.                                                                                                  |
+| `PLAYBACK_TOKEN_MAX_TTL_SECONDS`     | No       | `604800`    | The longest playback token (and dashboard share link) anyone may ask for, up to a year. Longer requests answer `400`.                                             |
+| `PLAYBACK_VIEW_DEDUPE_SECONDS`       | No       | `1800`      | A viewer counts as one view per video within this many seconds.                                                                                                   |
 
 ### Uploads from a URL
 
-| Variable                         | Required | Default       | Description                                                                                           |
-| -------------------------------- | -------- | ------------- | ----------------------------------------------------------------------------------------------------- |
+| Variable                         | Required | Default       | Description                                                                                                                              |
+| -------------------------------- | -------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | `UPLOAD_MAX_BYTES`               | No       | `21474836480` | Largest file a multipart or direct upload may store (20 GiB). A larger file is deleted when the upload completes and refused with `413`. |
-| `INGEST_MAX_BYTES`               | No       | `10737418240` | Largest source file `POST /api/v1/videos` with `input.url` fetches, counted while streaming (10 GiB). |
-| `INGEST_CONNECT_TIMEOUT_SECONDS` | No       | `30`          | Seconds to connect and receive the response headers, per request, redirects included.                 |
-| `INGEST_TIMEOUT_SECONDS`         | No       | `3600`        | Seconds for the whole fetch, body included.                                                           |
-| `INGEST_ALLOW_PRIVATE_URLS`      | No       | `false`       | Allow source URLs on loopback and private networks. Keep `false` on a public instance.                |
+| `INGEST_MAX_BYTES`               | No       | `10737418240` | Largest source file `POST /api/v1/videos` with `input.url` fetches, counted while streaming (10 GiB).                                    |
+| `INGEST_CONNECT_TIMEOUT_SECONDS` | No       | `30`          | Seconds to connect and receive the response headers, per request, redirects included.                                                    |
+| `INGEST_TIMEOUT_SECONDS`         | No       | `3600`        | Seconds for the whole fetch, body included.                                                                                              |
+| `INGEST_ALLOW_PRIVATE_URLS`      | No       | `false`       | Allow source URLs on loopback and private networks. Keep `false` on a public instance.                                                   |
 
 ### Transcoding jobs
 

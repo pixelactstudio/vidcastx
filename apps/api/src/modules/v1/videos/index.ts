@@ -231,7 +231,8 @@ const videoItemController = new Elysia({
     },
     {
       detail: operation("Videos", "Restore a video from the trash", {
-        description: "Brings a trashed video back unchanged. Needs an owner or admin role (API keys qualify), like trashing.",
+        description:
+          "Brings a trashed video back unchanged. Needs an owner or admin role (API keys qualify), like trashing.",
       }),
       requireManager: true,
       response: { 200: SuccessResponse, 403: ErrorResponse, 404: ErrorResponse },

@@ -36,7 +36,6 @@ import {
   tokenQuery,
 } from "./urls";
 
-
 /** Media segments the CDN origin serves from a video's HLS folder, by extension, with their type. */
 const SEGMENT_TYPES: Record<string, string> = {
   ts: "video/mp2t",

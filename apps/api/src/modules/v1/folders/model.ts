@@ -84,7 +84,12 @@ export const BrowseQuery = t.Object({
     }),
   ),
   // Not t.UnionEnum: it defaults to its first value and would hide the parameter's absence.
-  sort: t.Optional(t.Union(BROWSE_SORTS.map((value) => t.Literal(value)), { description: "`newest` by default" })),
+  sort: t.Optional(
+    t.Union(
+      BROWSE_SORTS.map((value) => t.Literal(value)),
+      { description: "`newest` by default" },
+    ),
+  ),
   status: t.Optional(
     t.Union(
       BROWSE_STATUS_FILTERS.map((value) => t.Literal(value)),
