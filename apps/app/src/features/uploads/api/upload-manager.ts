@@ -256,6 +256,39 @@ export function startUpload(input: StartUploadInput): string {
   return id;
 }
 
+/** What replacing a video's file needs: the video, the new file and the upload's label. */
+interface StartReplacementInput {
+  videoId: string;
+  title: string;
+  file: File;
+  onSettled?: () => void;
+}
+
+/**
+ * Replaces a ready video's file (MKT-44): starts the replacement, then uploads the new file into it
+ * like any upload. The video keeps playing its current file until the new one is ready. Returns
+ * the upload's id.
+ */
+export function startReplacementUpload(input: StartReplacementInput): string {
+  const id = addItem(input.file, input.title, null);
+  sources.set(id, { file: input.file, title: input.title, onSettled: input.onSettled });
+  run(
+    id,
+    input.file.name,
+    async () => {
+      const started = unwrap(await api.api.v1.videos({ id: input.videoId }).replace.post({ filename: input.file.name }));
+      if (cancelled.has(id)) {
+        uploadStore.patch(id, { videoId: started.replacementId });
+        await discardDraft(started.replacementId);
+        return;
+      }
+      await uploadToDraft(id, started.replacementId, input.file, input.title, null);
+    },
+    input.onSettled,
+  );
+  return id;
+}
+
 /** The draft's status, or null when it is gone. */
 async function draftStatus(videoId: string): Promise<string | null> {
   const response = await api.api.v1.videos({ id: videoId }).get();

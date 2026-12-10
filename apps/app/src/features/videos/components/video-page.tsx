@@ -17,10 +17,14 @@ import { useActiveOrg, useCanManage } from "#app/features/organizations";
 import { usePinVideo } from "#app/features/videos/api/video-mutations";
 import { insightsQueryOptions, videoQueryOptions } from "#app/features/videos/api/video-queries";
 import { AiStatusCard } from "#app/features/videos/components/ai-status-card";
+import { AudioTracksCard } from "#app/features/videos/components/audio-tracks-card";
 import { CaptionsCard } from "#app/features/videos/components/captions-card";
+import { ClipCard } from "#app/features/videos/components/clip-card";
 import { InsightsTabs } from "#app/features/videos/components/insights-tabs";
+import { MediaCard } from "#app/features/videos/components/media-card";
 import { PlaybackIdsCard } from "#app/features/videos/components/playback-ids-card";
 import { ProcessingCard } from "#app/features/videos/components/processing-card";
+import { ReplaceFileCard } from "#app/features/videos/components/replace-file-card";
 import { ShareCard } from "#app/features/videos/components/share-card";
 import { TrashVideoButton } from "#app/features/videos/components/trash-video-button";
 import { BackToLibrary, TrashedBanner } from "#app/features/videos/components/trashed-banner";
@@ -190,6 +194,18 @@ export function VideoPage({ videoId, startAt, moveAction }: VideoPageProps) {
               <VideoDetailsForm key={data.id} video={data} />
             </CardContent>
           </Card>
+          {data.deletedAt ? null : <MediaCard video={data} canManage={canManage} />}
+          {ready ? (
+            <AudioTracksCard
+              videoId={data.id}
+              canManage={canManage}
+              canAddTracks={data.hasVideo && !data.encrypted}
+            />
+          ) : null}
+          {ready && canManage && !data.sourceDeletedAt ? <ClipCard videoId={data.id} duration={data.duration} /> : null}
+          {canManage && !data.deletedAt && (data.status === "ready" || data.status === "failed") ? (
+            <ReplaceFileCard video={data} />
+          ) : null}
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">
