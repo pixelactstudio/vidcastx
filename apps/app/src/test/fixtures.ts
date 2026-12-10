@@ -24,6 +24,8 @@ export function videoDetail(overrides: Partial<VideoDetail> = {}): VideoDetail {
     createdAt: new Date("2026-12-01T10:00:00Z"),
     updatedAt: new Date("2026-12-01T10:00:00Z"),
     deletedAt: null,
+    aiEnabled: null,
+    aiLanguage: null,
     failureReason: null,
     thumbnailUrl: "https://cdn.example.test/weekly.jpg",
     previewUrl: null,

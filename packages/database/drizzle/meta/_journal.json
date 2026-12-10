@@ -197,6 +197,13 @@
       "when": 1796927058699,
       "tag": "0027_r2_web_player",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796928097288,
+      "tag": "0028_r2_webhooks_ai_search",
+      "breakpoints": true
     }
   ]
 }

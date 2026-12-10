@@ -41,7 +41,8 @@ const fields = {
     t.Integer({
       minimum: 1,
       maximum: MAX_TRASH_RETENTION_DAYS,
-      description: "Days a trashed video is kept before it is deleted for good. `null`: the server's default (30).",
+      description:
+        "Days a trashed video is kept before it is deleted for good. `null`: the server's `TRASH_RETENTION_DAYS` (30 unless set; 0 there keeps trash for good).",
     }),
   ),
   playbackTokenTtlSeconds: t.Nullable(

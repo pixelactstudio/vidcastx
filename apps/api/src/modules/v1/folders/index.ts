@@ -1,4 +1,5 @@
 import { accessControl } from "@server/auth";
+import { emitVideoEvent } from "@server/modules/v1/videos/events";
 import { operation } from "@server/openapi/operation";
 import { Elysia } from "elysia";
 
@@ -55,7 +56,9 @@ const folderItemController = new Elysia({
         moveContents: query.moveContents ?? false,
       });
       if (result.ok) {
-        const { movedTo, movedFolders, movedVideos } = result;
+        const { movedTo, movedFolders, movedVideos, movedVideoIds } = result;
+        // Their videos now sit in the parent folder (AI-14).
+        for (const videoId of movedVideoIds) await emitVideoEvent("video.updated", videoId);
         return { status: "deleted" as const, folderId: folder.id, movedTo, movedFolders, movedVideos };
       }
       if (result.reason === "not_found") return status(404, { error: "Folder not found" });

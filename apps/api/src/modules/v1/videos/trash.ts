@@ -20,10 +20,11 @@ type DeletableVideo = typeof videos.$inferSelect & { assets: { storageKey: strin
 
 /**
  * Ids of the trashed videos past their organization's retention (its
- * `trashRetentionDays`, else the instance default), oldest first, at most `limit`.
+ * `trashRetentionDays`, else `instanceDays`), oldest first, at most `limit`.
+ * A retention of 0 days is a legal hold: nothing is deleted for good automatically.
  */
-async function expiredTrashIds(now: Date, limit: number): Promise<string[]> {
-  const retentionDays = sql`coalesce(${organizationSettings.trashRetentionDays}, ${DEFAULT_TRASH_RETENTION_DAYS})`;
+async function expiredTrashIds(now: Date, instanceDays: number, limit: number): Promise<string[]> {
+  const retentionDays = sql`coalesce(${organizationSettings.trashRetentionDays}, ${instanceDays})`;
   const rows = await db
     .select({ id: videos.id })
     .from(videos)
@@ -31,6 +32,7 @@ async function expiredTrashIds(now: Date, limit: number): Promise<string[]> {
     .where(
       and(
         isNotNull(videos.deletedAt),
+        sql`${retentionDays} > 0`,
         lt(videos.deletedAt, sql`${now.toISOString()}::timestamp - make_interval(days => ${retentionDays}::int)`),
       ),
     )
@@ -132,8 +134,14 @@ export async function deleteVideoPermanently(video: DeletableVideo): Promise<voi
  * is logged and skipped so it cannot block the rest. Returns how many videos
  * were removed.
  */
-export async function purgeExpiredTrash(now: Date, limit = TRASH_PURGE_BATCH): Promise<number> {
-  const ids = await expiredTrashIds(now, limit);
+export async function purgeExpiredTrash(
+  now: Date,
+  {
+    instanceDays = DEFAULT_TRASH_RETENTION_DAYS,
+    limit = TRASH_PURGE_BATCH,
+  }: { instanceDays?: number; limit?: number } = {},
+): Promise<number> {
+  const ids = await expiredTrashIds(now, instanceDays, limit);
   if (ids.length === 0) return 0;
   const expired = await db.query.videos.findMany({
     where: inArray(videos.id, ids),

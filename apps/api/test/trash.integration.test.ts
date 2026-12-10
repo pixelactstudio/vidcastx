@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { daysAgo, insertAsset, insertVideo } from "@vidcastx/testing/fixtures";
 
 import { api, useTestApp } from "./helpers/app";
-import { createSession } from "./helpers/auth";
+import { createOrganization, createSession } from "./helpers/auth";
 
 const { storage } = useTestApp();
 
@@ -138,7 +138,7 @@ describe("trash purge", () => {
     const older = await insertVideo(session.orgId, { deletedAt: daysAgo(35) });
     const old = await insertVideo(session.orgId, { deletedAt: daysAgo(31) });
 
-    expect(await purgeExpiredTrash(new Date(), 2)).toBe(2);
+    expect(await purgeExpiredTrash(new Date(), { limit: 2 })).toBe(2);
 
     for (const id of [oldest.id, older.id]) {
       const { status } = await api.v1.videos({ id }).get({ headers: session.headers });
@@ -165,5 +165,13 @@ describe("trash purge", () => {
     expect(recent).toBe(200);
     const { status: kept } = await api.v1.videos({ id: standardKept.id }).get({ headers: standard.headers });
     expect(kept).toBe(200);
+  });
+});
+
+describe("trash retention setting (DATA-17)", () => {
+  it("keeps every trashed video with a retention of 0 days (legal hold)", async () => {
+    const orgId = await createOrganization();
+    await insertVideo(orgId, { deletedAt: daysAgo(400) });
+    expect(await purgeExpiredTrash(new Date(), { instanceDays: 0 })).toBe(0);
   });
 });

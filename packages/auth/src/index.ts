@@ -303,6 +303,9 @@ export function initAuth(options: InitAuthOptions) {
     // registers the victim's address unverified at that provider would be
     // linked to the victim's account.
     account: {
+      // OAuth access and refresh tokens are stored encrypted with the auth
+      // secret (DATA-11); tokens stored before this are still read as they are.
+      encryptOAuthTokens: true,
       accountLinking: {
         enabled: true,
         allowDifferentEmails: false,

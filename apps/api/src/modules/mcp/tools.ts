@@ -131,7 +131,7 @@ const searchVideos = defineTool({
   name: "search_videos",
   title: "Search videos",
   description:
-    "Find moments in the organization's videos (trash excluded). Returns matches with the video, the second the match starts (`startSeconds`) and the matching transcript text. With embeddings configured (`mode: semantic`) passages are ranked by meaning; otherwise titles and transcripts are matched as text. Use get_watch_link to link to a moment." +
+    "Find moments in the organization's videos (trash excluded). Returns matches with the video, the second the match starts (`startSeconds`) and the matching transcript text. Titles, descriptions and transcripts are matched as text; with embeddings configured (`mode: hybrid`) transcript passages are also matched by meaning. Use get_watch_link to link to a moment." +
     USER_CONTENT,
   input: z.object({
     query: z.string().trim().min(1).max(500).describe("What to look for: a phrase, a question or a topic"),
@@ -139,7 +139,7 @@ const searchVideos = defineTool({
   }),
   hints: READ_ONLY,
   run: async ({ query, limit }, { principal }) => {
-    const { mode, results } = await searchLibrary(principal.orgId, query, limit);
+    const { mode, results } = await searchLibrary(principal.orgId, query, { limit });
     return ok({ mode, results });
   },
 });

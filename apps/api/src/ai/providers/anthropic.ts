@@ -1,7 +1,8 @@
 import { z } from "zod";
 
-import type { AnthropicConfig } from "../config";
+import type { AiTuning, AnthropicConfig } from "../config";
 import type { InsightsProvider, TranslationProvider } from "../types";
+import { DEFAULT_AI_TUNING } from "../config";
 import {
   INSIGHTS_JSON_SCHEMA,
   INSIGHTS_SYSTEM_PROMPT,
@@ -10,12 +11,12 @@ import {
   parseInsights,
 } from "../insights";
 import { TRANSLATION_JSON_SCHEMA, TRANSLATION_SYSTEM_PROMPT, translationUserPrompt } from "../translation";
-import { AiProviderError, describeErrorResponse } from "./errors";
+import { AiProviderError, AiRefusedError, providerErrorFrom } from "./errors";
 
 const PROVIDER = "anthropic";
 const API_VERSION = "2026-10-21";
-const MAX_TOKENS = 16_000;
-const REQUEST_TIMEOUT_MS = 10 * 60 * 1000;
+
+type ChatTuning = Pick<AiTuning, "llmTimeoutMs" | "llmMaxTokens">;
 
 /**
  * Models that accept server-side refusal fallbacks: on a policy decline the
@@ -31,7 +32,7 @@ const FALLBACK_MODELS = new Set([
 const FALLBACK_BETA = "server-side-fallback-2026-07-01";
 
 /** Claude declined to answer (`stop_reason: "refusal"`), fallbacks included. */
-export class InsightsRefusedError extends Error {
+export class InsightsRefusedError extends AiRefusedError {
   readonly category: string | null;
 
   constructor(category: string | null) {
@@ -57,7 +58,11 @@ interface StructuredRequest {
 type ClaudeMessage = z.infer<typeof MessageResponse>;
 
 /** One Messages API call with structured JSON output (and refusal fallbacks where the model has them). */
-async function sendStructured(config: AnthropicConfig, request: StructuredRequest): Promise<ClaudeMessage> {
+async function sendStructured(
+  config: AnthropicConfig,
+  tuning: ChatTuning,
+  request: StructuredRequest,
+): Promise<ClaudeMessage> {
   const fallbacks = FALLBACK_MODELS.has(config.model);
   const response = await fetch(`${config.baseUrl}/v1/messages`, {
     method: "POST",
@@ -69,15 +74,15 @@ async function sendStructured(config: AnthropicConfig, request: StructuredReques
     },
     body: JSON.stringify({
       model: config.model,
-      max_tokens: MAX_TOKENS,
+      max_tokens: tuning.llmMaxTokens,
       system: request.system,
       messages: [{ role: "user", content: request.user }],
       output_config: { format: { type: "json_schema", schema: request.schema } },
       ...(fallbacks ? { fallbacks: "default" } : {}),
     }),
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    signal: AbortSignal.timeout(tuning.llmTimeoutMs),
   });
-  if (!response.ok) throw new AiProviderError(PROVIDER, response.status, await describeErrorResponse(response));
+  if (!response.ok) throw await providerErrorFrom(PROVIDER, response);
 
   const parsed = MessageResponse.safeParse(await response.json());
   if (!parsed.success) {
@@ -98,12 +103,15 @@ function tokensOf(message: ClaudeMessage): number {
 }
 
 /** Chapters and summary in one Claude call with structured JSON output. */
-export function createClaudeInsights(config: AnthropicConfig): InsightsProvider {
+export function createClaudeInsights(
+  config: AnthropicConfig,
+  tuning: ChatTuning = DEFAULT_AI_TUNING,
+): InsightsProvider {
   return {
     name: PROVIDER,
     model: config.model,
     async generate(input) {
-      const message = await sendStructured(config, {
+      const message = await sendStructured(config, tuning, {
         system: INSIGHTS_SYSTEM_PROMPT,
         user: insightsUserPrompt(input),
         schema: INSIGHTS_JSON_SCHEMA,
@@ -122,23 +130,22 @@ export function createClaudeInsights(config: AnthropicConfig): InsightsProvider 
  * output. A reply cut off at the token limit is returned as it is: it is
  * incomplete JSON, so the batch is retried.
  */
-export function createClaudeTranslation(config: AnthropicConfig): TranslationProvider {
+export function createClaudeTranslation(
+  config: AnthropicConfig,
+  tuning: ChatTuning = DEFAULT_AI_TUNING,
+): TranslationProvider {
   return {
     name: PROVIDER,
     model: config.model,
     async translate(batch) {
-      const message = await sendStructured(config, {
+      const message = await sendStructured(config, tuning, {
         system: TRANSLATION_SYSTEM_PROMPT,
         user: translationUserPrompt(batch),
         schema: TRANSLATION_JSON_SCHEMA,
       });
       if (message.stop_reason === "refusal") {
         const category = message.stop_details?.category;
-        throw new AiProviderError(
-          PROVIDER,
-          200,
-          `Claude declined to translate the captions${category ? ` (${category})` : ""}`,
-        );
+        throw new AiRefusedError(`Claude declined to translate the captions${category ? ` (${category})` : ""}`);
       }
       return { reply: replyText(message), tokensUsed: tokensOf(message) };
     },

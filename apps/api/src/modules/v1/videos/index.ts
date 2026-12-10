@@ -13,6 +13,7 @@ import { captionsController } from "./captions";
 import { emitVideoEvent } from "./events";
 import { decodeListCursor } from "./list-cursor";
 import {
+  AiRerunBody,
   AiRerunResponse,
   CreateVideoBody,
   CreateVideoResponse,
@@ -47,6 +48,9 @@ import { refuseDeclaredSize } from "./upload-limits";
 /** Why an AI re-run was refused, as the client sees it. */
 const RERUN_REFUSALS = {
   disabled: "AI is not configured on this server",
+  on_request: "AI runs only on request on this server",
+  opted_out: "AI is turned off for this video",
+  no_transcript: "The video has no transcript yet; run transcribe first",
   org_disabled: "AI is turned off in this organization's settings",
   not_ready: "The video is not ready",
   no_audio: "The video has no audio track",
@@ -134,8 +138,12 @@ const videoItemController = new Elysia({
   // Re-run the AI pipeline (replaces the previous outputs)
   .post(
     "/ai/rerun",
-    async function rerunVideoAi({ video, status }) {
-      const result = await scheduleVideoAi(video.id);
+    async function rerunVideoAi({ video, body, status }) {
+      const result = await scheduleVideoAi(video.id, {
+        trigger: "request",
+        stages: body?.stages,
+        language: body?.language,
+      });
       if (result.ok) return { status: "queued" as const, stages: result.stages };
       if (result.reason === "not_found") return status(404, { error: "Video not found" });
       return status(409, { error: RERUN_REFUSALS[result.reason] });
@@ -143,9 +151,10 @@ const videoItemController = new Elysia({
     {
       detail: operation("Videos", "Re-run AI processing", {
         description:
-          "Queues the transcript, captions, chapters, summary and search index again, replacing the previous ones. Needs an owner or admin role (API keys qualify).",
+          "Queues the transcript, captions, chapters, summary and search index again, replacing the previous ones. Pass `stages` to redo only some (`embed` re-indexes search without transcribing again) and `language` to transcribe as a given spoken language. Refused with 409 for a video whose AI is turned off (`aiEnabled: false`). Needs an owner or admin role (API keys qualify).",
       }),
       requireManager: true,
+      body: AiRerunBody,
       response: { 200: AiRerunResponse, 403: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse },
     },
   )
@@ -209,7 +218,7 @@ const videoItemController = new Elysia({
     {
       detail: operation("Videos", "Update a video", {
         description:
-          "Change the title, description, visibility, folder, pin state, schedule, `externalId` or `passthrough`. Making a video public switches its playback policy to `public`. Sends `video.updated`. Owners, admins and API keys can change any video; a member only the videos they uploaded.",
+          "Change the title, description, visibility, folder, pin state, schedule, `externalId`, `passthrough`, or the AI settings (`aiEnabled`, `aiLanguage`). Making a video public switches its playback policy to `public`. Sends `video.updated`. Owners, admins and API keys can change any video; a member only the videos they uploaded.",
       }),
       beforeHandle: function requireEditor({ video, principal, status }) {
         return canEditVideo(principal, video) ? undefined : status(403, { error: EDIT_VIDEO_FORBIDDEN });
@@ -264,7 +273,9 @@ const videoItemController = new Elysia({
   .post(
     "/restore",
     async ({ video, principal }) => {
-      await VideoService.restoreFromTrash(video.id, principal.orgId);
+      if (await VideoService.restoreFromTrash(video.id, principal.orgId)) {
+        await emitVideoEvent("video.restored", video.id);
+      }
       return { status: "restored", videoId: video.id };
     },
     {

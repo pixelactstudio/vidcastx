@@ -1,7 +1,8 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import { boolean, index, integer, jsonb, pgEnum, pgTable, text, timestamp, vector } from "drizzle-orm/pg-core";
 
 import { generateId } from "../utils/id";
+import { organization } from "./auth-schema";
 import { videos } from "./video-schema";
 
 export const transcriptStatusEnum = pgEnum("transcript_status", ["pending", "processing", "completed", "failed"]);
@@ -36,6 +37,8 @@ export const transcripts = pgTable(
   (table) => [
     index("transcript_videoId_idx").on(table.videoId),
     index("transcript_videoId_language_idx").on(table.videoId, table.language),
+    // Full-text search of transcripts; the search query repeats this exact expression.
+    index("transcript_content_search_idx").using("gin", sql`to_tsvector('simple', ${table.content})`),
   ],
 );
 
@@ -51,16 +54,29 @@ export const transcriptEmbeddings = pgTable(
     videoId: text("video_id")
       .notNull()
       .references(() => videos.id, { onDelete: "cascade" }), // The video associated with the embedding
+    /**
+     * The video's organization, copied here so a search scans one org's
+     * vectors instead of filtering the whole table afterwards. Null only on
+     * rows written before the column existed; the AI maintenance job fills them.
+     */
+    orgId: text("org_id").references(() => organization.id, { onDelete: "cascade" }),
+    /** The embeddings model that produced `embedding`; search compares only vectors of the current model. */
+    model: text("model"),
     segmentIndex: integer("segment_index").notNull(), // The index of the segment
     startTime: integer("start_time").notNull(), // The start time of the segment
     endTime: integer("end_time").notNull(), // The end time of the segment
     text: text("text").notNull(), // The text of the segment
-    embedding: vector("embedding", { dimensions: 1536 }), // The vector embedding of the segment
+    /**
+     * The window's vector. Models with fewer dimensions are zero-padded to
+     * 1536, which leaves cosine distances unchanged (see `EMBEDDING_DIMENSIONS`).
+     */
+    embedding: vector("embedding", { dimensions: 1536 }),
     createdAt: timestamp("created_at").defaultNow().notNull(), // The timestamp when the embedding was created
   },
   (table) => [
     index("embedding_transcriptId_idx").on(table.transcriptId),
     index("embedding_videoId_idx").on(table.videoId),
+    index("embedding_orgId_model_idx").on(table.orgId, table.model),
     // Approximate nearest-neighbour search by cosine distance (`<=>`).
     index("embedding_hnsw_cosine_idx").using("hnsw", table.embedding.op("vector_cosine_ops")),
   ],

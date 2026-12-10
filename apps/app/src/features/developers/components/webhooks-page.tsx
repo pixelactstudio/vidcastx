@@ -59,10 +59,16 @@ function EndpointCard({
             {endpoint.url}
           </p>
           {endpoint.description ? <p className="text-muted-foreground text-xs">{endpoint.description}</p> : null}
+          {endpoint.disabledReason ? <p className="text-destructive text-xs">{endpoint.disabledReason}</p> : null}
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge variant={endpoint.enabled ? "default" : "outline"}>
               {endpoint.enabled ? "Enabled" : "Disabled"}
             </Badge>
+            {endpoint.enabled && endpoint.failingSince ? (
+              <Badge variant="destructive">
+                Failing since {new Date(endpoint.failingSince).toLocaleDateString("en-US", { dateStyle: "medium" })}
+              </Badge>
+            ) : null}
             {endpoint.events.length === 0 ? (
               <Badge variant="secondary">All events</Badge>
             ) : (

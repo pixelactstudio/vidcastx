@@ -1,5 +1,6 @@
 import type { LiveStreamLatency } from "@vidcastx/database/schema/live-stream-schema";
 import { aiConfig } from "@server/ai/config";
+import { env } from "@server/env";
 import { liveSettings } from "@server/live/settings";
 import { playbackSettings } from "@server/modules/v1/playback/settings";
 
@@ -16,8 +17,11 @@ type Executor = typeof db | Transaction;
 export type OrganizationSettingsRow = typeof organizationSettings.$inferSelect;
 export type OrganizationSettingsPatch = Partial<Omit<OrganizationSettingsRow, "orgId" | "createdAt" | "updatedAt">>;
 
-/** Days a trashed video is kept before the purge removes it, unless the organization sets its own. */
-export const DEFAULT_TRASH_RETENTION_DAYS = 30;
+/**
+ * Days a trashed video is kept before the purge removes it, unless the
+ * organization sets its own (`TRASH_RETENTION_DAYS`; 0 keeps it, a legal hold).
+ */
+export const DEFAULT_TRASH_RETENTION_DAYS = env.TRASH_RETENTION_DAYS;
 /** Longest a playback token may live: what `POST /playback-token` accepts. */
 export const MAX_PLAYBACK_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
 /** Longest trash retention an organization may choose. */

@@ -107,7 +107,14 @@ async function lockFolderTree(tx: Transaction, orgId: string): Promise<void> {
 
 /** What deleting a folder did, or why it did not. */
 export type FolderDeleteResult =
-  | { ok: true; movedTo: string | null; movedFolders: number; movedVideos: number }
+  | {
+      ok: true;
+      movedTo: string | null;
+      movedFolders: number;
+      movedVideos: number;
+      /** Every video that moved, trashed ones included, for `video.updated`. */
+      movedVideoIds: string[];
+    }
   | { ok: false; reason: "not_found" }
   | { ok: false; reason: "not_empty"; folders: number; videos: number };
 
@@ -415,6 +422,7 @@ export const FolderService = {
         movedTo: folder.parentId,
         movedFolders: movedFolders.length,
         movedVideos: movedVideos.filter((video) => video.deletedAt === null).length,
+        movedVideoIds: movedVideos.map((video) => video.id),
       };
     });
   },

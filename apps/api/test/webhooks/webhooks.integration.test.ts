@@ -119,7 +119,6 @@ describe("webhook endpoint CRUD", () => {
   it("rejects unknown event types", async () => {
     const owner = await createSession();
     const { status } = await api.v1.webhooks.post(
-      // @ts-expect-error -- an unknown event type, sent on purpose to hit validation
       { url: PUBLIC_URL, events: ["video.exploded"] },
       { headers: owner.headers },
     );

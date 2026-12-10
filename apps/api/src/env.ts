@@ -237,7 +237,8 @@ export const env = createEnv({
     // Optional: local servers (Ollama, vLLM) usually need no key.
     AI_LLM_API_KEY: z.string().min(1).optional(),
     AI_LLM_MODEL: z.string().min(1).optional(),
-    // Embeddings for semantic search, any OpenAI-compatible `/embeddings` returning 1536 dimensions.
+    // Embeddings for semantic search, any OpenAI-compatible `/embeddings` returning at most 1536 dimensions
+    // (fewer are zero-padded). Changing the model re-indexes the library in the background.
     AI_EMBEDDINGS_BASE_URL: z.url().optional(),
     AI_EMBEDDINGS_API_KEY: z.string().min(1).optional(),
     AI_EMBEDDINGS_MODEL: z.string().min(1).optional(),
@@ -281,6 +282,54 @@ export const env = createEnv({
       }),
     // Run the AI worker in this API process (turn off on replicas that should only serve HTTP).
     AI_WORKER_ENABLED: z.stringbool().default(true),
+    // AI runs one API process works on at once.
+    AI_WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(64).default(2),
+    // Outputs the pipeline may produce, comma-separated: transcript, insights (chapters and summary), embeddings,
+    // translation. Unset: all of them. config.ts checks each name.
+    AI_FEATURES: z.string().optional(),
+    // `all` (default): every ready video is processed. `none`: only on request (re-run, backfill).
+    AI_AUTO_RUN: z.enum(["all", "none"]).default("all"),
+    // Provider limits (defaults are the built-in values).
+    AI_STT_TIMEOUT_SECONDS: z.coerce.number().int().min(10).max(86_400).optional(),
+    // Speech is transcribed in pieces of at most this many seconds (default 600), then joined.
+    AI_STT_CHUNK_SECONDS: z.coerce.number().int().min(60).max(7200).optional(),
+    AI_LLM_TIMEOUT_SECONDS: z.coerce.number().int().min(10).max(86_400).optional(),
+    AI_LLM_MAX_TOKENS: z.coerce.number().int().min(256).max(200_000).optional(),
+    // Transcript tokens one chapters-and-summary prompt may carry; longer ones are summarised in parts.
+    // Default by provider: Claude 150000, OpenAI-compatible 24000 (match your local model's context, e.g. Ollama num_ctx).
+    AI_LLM_CONTEXT_TOKENS: z.coerce.number().int().min(2000).max(2_000_000).optional(),
+    AI_TRANSLATION_BATCH_SIZE: z.coerce.number().int().min(1).max(500).optional(),
+    AI_EMBEDDINGS_TIMEOUT_SECONDS: z.coerce.number().int().min(5).max(3600).optional(),
+    // Webhook deliveries one API process sends at once.
+    WEBHOOK_WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(200).default(10),
+    // Deliveries in flight to one endpoint at once, across every API process: a slow endpoint cannot hold
+    // every worker slot and delay other organizations' events.
+    WEBHOOK_ENDPOINT_CONCURRENCY: z.coerce.number().int().min(1).max(100).default(3),
+    // Webhook endpoints one organization may have.
+    WEBHOOK_MAX_ENDPOINTS_PER_ORG: z.coerce.number().int().min(1).max(1000).default(20),
+    // Turn an endpoint off after its deliveries have failed for good this many days in a row (0: never).
+    // Owners and admins are emailed when an endpoint starts failing and when it is turned off.
+    WEBHOOK_AUTO_DISABLE_DAYS: z.coerce.number().int().min(0).max(365).default(5),
+    // Encrypts webhook signing secrets at rest: 32 random bytes as 64 hex characters (openssl rand -hex 32).
+    // Unset: secrets are stored as they are. Set it once; stored secrets are encrypted in the background.
+    DATA_ENCRYPTION_KEY: z
+      .string()
+      .regex(/^[0-9a-fA-F]{64}$/, "64 hex characters (openssl rand -hex 32)")
+      .optional(),
+    // Retention, in days (0 keeps rows forever). Settled webhook deliveries.
+    RETENTION_WEBHOOK_DELIVERY_DAYS: z.coerce.number().int().min(0).default(30),
+    // Sign-in sessions after they expired (they keep IP address and user agent).
+    RETENTION_SESSION_DAYS: z.coerce.number().int().min(0).default(30),
+    // Email verification and password reset tokens, and invitations, after they expired.
+    RETENTION_VERIFICATION_DAYS: z.coerce.number().int().min(0).default(7),
+    // Finished direct-upload records (completed, cancelled, timed out).
+    RETENTION_UPLOAD_DAYS: z.coerce.number().int().min(0).default(30),
+    // Ended live sessions of deleted or still existing streams.
+    RETENTION_LIVE_SESSION_DAYS: z.coerce.number().int().min(0).default(365),
+    // AI job rows of videos that no longer exist.
+    RETENTION_AI_JOB_DAYS: z.coerce.number().int().min(0).default(30),
+    // Trashed videos are deleted for good after this many days (0: never, a legal hold).
+    TRASH_RETENTION_DAYS: z.coerce.number().int().min(0).default(30),
     // Comma-separated browser origins allowed to call the API with
     // credentials (CORS) and to start/finish auth flows (Better-Auth).
     TRUSTED_ORIGINS: z

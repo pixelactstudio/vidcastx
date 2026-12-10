@@ -38,6 +38,15 @@ export const VideoResponse = t.Composite([
     "deletedAt",
   ]),
   t.Object({
+    aiEnabled: t.Nullable(
+      t.Boolean({
+        description:
+          "Whether AI (transcript, captions, chapters, summary, search) may process the video. Null follows the organization's default.",
+      }),
+    ),
+    aiLanguage: t.Nullable(
+      t.String({ description: "Spoken language given for speech-to-text (BCP 47); null lets the model detect it" }),
+    ),
     failureReason: t.Nullable(t.String()),
     thumbnailUrl: t.Nullable(t.String()),
     previewUrl: t.Nullable(t.String()),
@@ -54,6 +63,15 @@ export const ExternalId = t.String({
 export const Passthrough = t.String({
   maxLength: 1000,
   description: "Up to 1,000 characters of your own data, stored and returned untouched.",
+});
+export const AiEnabled = t.Boolean({
+  description:
+    "`false` keeps the video away from AI: its audio and text are never sent to a speech-to-text or language model provider. Omit (or null) to follow the organization's default.",
+});
+export const AiLanguage = t.String({
+  pattern: LANGUAGE_PATTERN,
+  description:
+    "The spoken language (BCP 47, e.g. `en`), passed to speech-to-text instead of letting it guess. Omit (or null) to detect it.",
 });
 
 // Create draft video — filename, contentType and input are API-only, not stored in DB.
@@ -96,6 +114,8 @@ export const CreateVideoBody = t.Object({
   visibility: t.Optional(t.Union([t.Literal("private"), t.Literal("public")])),
   externalId: t.Optional(t.Nullable(ExternalId)),
   passthrough: t.Optional(t.Nullable(Passthrough)),
+  aiEnabled: t.Optional(t.Nullable(AiEnabled)),
+  aiLanguage: t.Optional(t.Nullable(AiLanguage)),
 });
 
 // Update video metadata: at least one field, with the same limits as on create.
@@ -107,6 +127,8 @@ export const UpdateVideoBody = t.Composite(
       description: t.Optional(t.Nullable(t.String({ maxLength: 5000 }))),
       externalId: t.Optional(t.Nullable(ExternalId)),
       passthrough: t.Optional(t.Nullable(Passthrough)),
+      aiEnabled: t.Optional(t.Nullable(AiEnabled)),
+      aiLanguage: t.Optional(t.Nullable(AiLanguage)),
     }),
   ],
   { minProperties: 1, description: "Send at least one field; only those change." },
@@ -311,6 +333,28 @@ export const TranscriptResponse = t.Object({
 export const StoryboardBackfillResponse = t.Object({
   status: t.Literal("queued"),
 });
+
+export const AiRerunBody = t.Optional(
+  t.Object({
+    stages: t.Optional(
+      t.Array(AiStageName, {
+        minItems: 1,
+        uniqueItems: true,
+        description:
+          "Only these stages; the others keep their outputs. `generate_metadata`, `embed` and `translate` reuse the current transcript. Default: every stage.",
+      }),
+    ),
+    language: t.Optional(
+      t.Nullable(
+        t.String({
+          pattern: LANGUAGE_PATTERN,
+          description:
+            "Transcribe as this spoken language (BCP 47) instead of detecting it; saved on the video for later runs. Null goes back to detection.",
+        }),
+      ),
+    ),
+  }),
+);
 
 /** One video as `GET /v1/videos/:id` returns it: the video, and how far its transcode is. */
 export const VideoDetailResponse = t.Composite([
