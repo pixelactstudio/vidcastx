@@ -162,6 +162,13 @@ export const env = createEnv({
     // Languages every transcript's captions are translated into, comma-separated BCP 47 tags (`es,fr,de`).
     // Needs the LLM; config.ts checks each tag.
     AI_CAPTION_LANGUAGES: z.string().optional(),
+    // Optional subsystems (all on by default). Off, their routes answer 404.
+    // The MCP server for AI agents (/mcp).
+    MCP_ENABLED: z.stringbool().default(true),
+    // Upload from a URL (`input.url`): the API fetches files from addresses users choose.
+    URL_INGEST_ENABLED: z.stringbool().default(true),
+    // Webhook endpoints and deliveries. Off: /v1/webhooks answers 404 and no event is sent.
+    WEBHOOKS_ENABLED: z.stringbool().default(true),
     // Run the AI worker in this API process (turn off on replicas that should only serve HTTP).
     AI_WORKER_ENABLED: z.stringbool().default(true),
     // Comma-separated browser origins allowed to call the API with

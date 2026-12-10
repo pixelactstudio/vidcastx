@@ -5,6 +5,7 @@ import { webhookDeliveries, webhooks } from "@vidcastx/database/schema/webhook-s
 import { generateId } from "@vidcastx/database/utils/id";
 import { webhookDeliveryQueue } from "@vidcastx/queue";
 
+import { features } from "../lib/features";
 import type { WebhookEvent, WebhookEventData, WebhookEventType } from "./events";
 
 /** Puts one delivery on the queue. Swappable so tests need no BullMQ. */
@@ -61,6 +62,8 @@ export async function emitEvent<T extends WebhookEventType>(
   type: T,
   data: WebhookEventData[T],
 ): Promise<string[]> {
+  // WEBHOOKS_ENABLED=false: endpoints may still be stored, but nothing is sent.
+  if (!features.webhooks) return [];
   const endpoints = await db
     .select({ id: webhooks.id })
     .from(webhooks)

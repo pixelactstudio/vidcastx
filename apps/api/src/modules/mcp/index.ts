@@ -2,6 +2,7 @@ import type { PrincipalResult } from "@server/auth/principal";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { resolvePrincipal } from "@server/auth/principal";
 import { env } from "@server/env";
+import { FEATURE_OFF, features } from "@server/lib/features";
 import { requestClientIp } from "@server/modules/internal/client-ip";
 import { Elysia } from "elysia";
 
@@ -76,6 +77,10 @@ function methodNotAllowed(): Response {
  * documented on its own docs page.
  */
 export const mcpController = new Elysia({ name: "mcp-controller" })
+  // MCP_ENABLED=false: /mcp answers 404 as if it did not exist.
+  .onBeforeHandle(function requireMcpEnabled({ status }) {
+    return features.mcp ? undefined : status(404, FEATURE_OFF);
+  })
   .post(
     "/mcp",
     async function handleMcpRequest({ request, server }) {

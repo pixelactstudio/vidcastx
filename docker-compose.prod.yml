@@ -223,6 +223,10 @@ services:
       AI_EMBEDDINGS_MODEL: ${AI_EMBEDDINGS_MODEL:-}
       AI_CAPTION_LANGUAGES: ${AI_CAPTION_LANGUAGES:-}
       AI_WORKER_ENABLED: ${AI_WORKER_ENABLED:-true}
+      # Optional subsystems, on by default; off, their routes answer 404
+      MCP_ENABLED: ${MCP_ENABLED:-true}
+      URL_INGEST_ENABLED: ${URL_INGEST_ENABLED:-true}
+      WEBHOOKS_ENABLED: ${WEBHOOKS_ENABLED:-true}
     depends_on:
       postgres:
         condition: service_healthy
