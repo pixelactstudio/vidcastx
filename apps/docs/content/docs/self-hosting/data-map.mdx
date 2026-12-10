@@ -7,49 +7,49 @@ Use this table for a record of processing activities or a privacy notice. "Org" 
 
 ## People with an account
 
-| Data                                    | Where                         | Who can read it                       | Deleted                                                                      |
-| --------------------------------------- | ----------------------------- | ------------------------------------- | ---------------------------------------------------------------------------- |
-| Name, email address, profile picture    | Postgres `user`               | The person; members of their orgs     | 30 days after the person deletes their account                               |
-| Password hash                           | Postgres `account`            | Nobody (one-way hash)                 | With the account                                                             |
-| GitHub or Discord link and its tokens   | Postgres `account`            | Nobody through the API                | When disconnected, or with the account                                       |
-| Sessions: IP address, browser, times    | Postgres `session`, Redis     | The person                            | `RETENTION_SESSION_DAYS` (30) after they expire                              |
-| Verification and reset tokens           | Postgres `verification`       | Nobody                                | `RETENTION_VERIFICATION_DAYS` (7) after they expire                          |
-| Membership and role                     | Postgres `member`             | Members of the org                    | When the person leaves or is removed                                         |
-| Invitations: email address, role        | Postgres `invitation`         | Owners and admins of the org          | `RETENTION_VERIFICATION_DAYS` (7) after they expire                          |
-| Notification preferences                | Postgres `notification_preference` | The person                       | With the account                                                             |
+| Data                                  | Where                              | Who can read it                   | Deleted                                             |
+| ------------------------------------- | ---------------------------------- | --------------------------------- | --------------------------------------------------- |
+| Name, email address, profile picture  | Postgres `user`                    | The person; members of their orgs | 30 days after the person deletes their account      |
+| Password hash                         | Postgres `account`                 | Nobody (one-way hash)             | With the account                                    |
+| GitHub or Discord link and its tokens | Postgres `account`                 | Nobody through the API            | When disconnected, or with the account              |
+| Sessions: IP address, browser, times  | Postgres `session`, Redis          | The person                        | `RETENTION_SESSION_DAYS` (30) after they expire     |
+| Verification and reset tokens         | Postgres `verification`            | Nobody                            | `RETENTION_VERIFICATION_DAYS` (7) after they expire |
+| Membership and role                   | Postgres `member`                  | Members of the org                | When the person leaves or is removed                |
+| Invitations: email address, role      | Postgres `invitation`              | Owners and admins of the org      | `RETENTION_VERIFICATION_DAYS` (7) after they expire |
+| Notification preferences              | Postgres `notification_preference` | The person                        | With the account                                    |
 
 ## Videos and what is made from them
 
-| Data                                    | Where                                    | Who can read it                                       | Deleted                                                                   |
-| --------------------------------------- | ---------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------- |
-| Original files                          | Bucket `raw/`                            | The org; nobody else                                  | When the video is purged from the trash (`TRASH_RETENTION_DAYS`, 30)      |
-| Renditions, posters, previews, audio    | Bucket `processed/`, `thumbnails/`, `previews/`, `audio/` | The org; viewers per the video's visibility | With the video                                                     |
-| Title, description, tags, metadata      | Postgres `video`                         | The org; viewers of public and unlisted videos        | With the video                                                            |
-| Transcripts and captions                | Postgres, bucket `captions/`             | The org; viewers of the video                         | With the video                                                            |
-| Chapters, summary, embeddings           | Postgres                                 | The org                                               | With the video                                                            |
-| Who uploaded a video                    | Postgres `video`                         | The org                                               | With the video                                                            |
-| Live streams, sessions and recordings   | Postgres, bucket                         | The org                                               | Sessions `RETENTION_LIVE_SESSION_DAYS` (365) after they end; recordings as videos |
+| Data                                  | Where                                                     | Who can read it                                | Deleted                                                                           |
+| ------------------------------------- | --------------------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------- |
+| Original files                        | Bucket `raw/`                                             | The org; nobody else                           | When the video is purged from the trash (`TRASH_RETENTION_DAYS`, 30)              |
+| Renditions, posters, previews, audio  | Bucket `processed/`, `thumbnails/`, `previews/`, `audio/` | The org; viewers per the video's visibility    | With the video                                                                    |
+| Title, description, tags, metadata    | Postgres `video`                                          | The org; viewers of public and unlisted videos | With the video                                                                    |
+| Transcripts and captions              | Postgres, bucket `captions/`                              | The org; viewers of the video                  | With the video                                                                    |
+| Chapters, summary, embeddings         | Postgres                                                  | The org                                        | With the video                                                                    |
+| Who uploaded a video                  | Postgres `video`                                          | The org                                        | With the video                                                                    |
+| Live streams, sessions and recordings | Postgres, bucket                                          | The org                                        | Sessions `RETENTION_LIVE_SESSION_DAYS` (365) after they end; recordings as videos |
 
 ## Viewers
 
 Viewers of the watch page and embeds have no account and get no cookie from Vidcastx.
 
-| Data                                         | Where            | Who can read it   | Deleted                     |
-| -------------------------------------------- | ---------------- | ----------------- | --------------------------- |
-| View counts and watch time per video and day | Postgres         | The org           | With the video              |
-| Device type and referring site, per day      | Postgres         | The org           | With the video              |
-| IP address                                   | Redis only       | Nobody            | Rate-limit counters keyed by it expire within minutes. It is checked against IP allow and deny lists, never stored in Postgres. |
+| Data                                         | Where      | Who can read it | Deleted                                                                                                                         |
+| -------------------------------------------- | ---------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| View counts and watch time per video and day | Postgres   | The org         | With the video                                                                                                                  |
+| Device type and referring site, per day      | Postgres   | The org         | With the video                                                                                                                  |
+| IP address                                   | Redis only | Nobody          | Rate-limit counters keyed by it expire within minutes. It is checked against IP allow and deny lists, never stored in Postgres. |
 
 ## Integrations and operations
 
-| Data                                    | Where                         | Who can read it                       | Deleted                                                     |
-| --------------------------------------- | ----------------------------- | ------------------------------------- | ----------------------------------------------------------- |
-| API keys                                | Postgres (hash only)          | Nobody; owners and admins see a prefix | When revoked                                               |
-| Webhook endpoints and signing secrets   | Postgres (secret encrypted)   | Owners and admins                     | When the endpoint is deleted                                |
-| Webhook deliveries and their payloads   | Postgres                      | Owners and admins                     | `RETENTION_WEBHOOK_DELIVERY_DAYS` (30)                      |
-| Direct-upload records                   | Postgres                      | The org                               | `RETENTION_UPLOAD_DAYS` (30) after they finish              |
-| Queued jobs                             | Redis                         | Nobody through the API                | When the job finishes, after BullMQ's retention             |
-| Logs                                    | Docker's log files            | Whoever runs the machine              | Per the log rotation ([Monitoring](/docs/self-hosting/monitoring#log-rotation)) |
-| Backups                                 | `BACKUP_DIRECTORY`, `BACKUP_S3_PATH` | Whoever runs the machine       | Per your backup rotation ([Backups](/docs/self-hosting/backups)) |
+| Data                                  | Where                                | Who can read it                        | Deleted                                                                         |
+| ------------------------------------- | ------------------------------------ | -------------------------------------- | ------------------------------------------------------------------------------- |
+| API keys                              | Postgres (hash only)                 | Nobody; owners and admins see a prefix | When revoked                                                                    |
+| Webhook endpoints and signing secrets | Postgres (secret encrypted)          | Owners and admins                      | When the endpoint is deleted                                                    |
+| Webhook deliveries and their payloads | Postgres                             | Owners and admins                      | `RETENTION_WEBHOOK_DELIVERY_DAYS` (30)                                          |
+| Direct-upload records                 | Postgres                             | The org                                | `RETENTION_UPLOAD_DAYS` (30) after they finish                                  |
+| Queued jobs                           | Redis                                | Nobody through the API                 | When the job finishes, after BullMQ's retention                                 |
+| Logs                                  | Docker's log files                   | Whoever runs the machine               | Per the log rotation ([Monitoring](/docs/self-hosting/monitoring#log-rotation)) |
+| Backups                               | `BACKUP_DIRECTORY`, `BACKUP_S3_PATH` | Whoever runs the machine               | Per your backup rotation ([Backups](/docs/self-hosting/backups))                |
 
 Logs hold request paths, IDs and error messages. They are not meant to hold passwords, tokens or video content; review them before you share them.

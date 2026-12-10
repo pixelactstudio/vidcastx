@@ -201,17 +201,17 @@ A managed Redis must use `maxmemory-policy noeviction`: the job queues lose jobs
 
 ### Storage
 
-| Variable               | Required | Default       | Description                                                                                                                                          |
-| ---------------------- | -------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `S3_ENDPOINT`          | Yes      | none          | The S3 API the API reads and writes through. Compose sets `http://minio:9000`.                                                                       |
-| `S3_PUBLIC_ENDPOINT`   | No       | `S3_ENDPOINT` | The address presigned URLs are signed for: where browsers reach the bucket. Compose requires it and passes it from `prod.env`.                       |
-| `S3_REGION`            | No       | `us-east-1`   | Compose sets `us-east-1`.                                                                                                                            |
-| `S3_ACCESS_KEY_ID`     | Yes      | none          | Compose sets `MINIO_APP_USER`.                                                                                                                       |
-| `S3_SECRET_ACCESS_KEY` | Yes      | none          | Compose sets `MINIO_APP_PASSWORD`.                                                                                                                   |
-| `S3_BUCKET_NAME`       | Yes      | none          | Compose passes `S3_BUCKET_NAME` from `prod.env`, default `vidcastx`.                                                                                 |
-| `S3_FORCE_PATH_STYLE`  | No       | `true`        | `true` for path-style URLs (`host/bucket/key`), `false` for virtual-hosted ones (`bucket.host/key`). Exactly `true` or `false`. Compose sets `true`. |
+| Variable               | Required | Default       | Description                                                                                                                                                                    |
+| ---------------------- | -------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `S3_ENDPOINT`          | Yes      | none          | The S3 API the API reads and writes through. Compose sets `http://minio:9000`.                                                                                                 |
+| `S3_PUBLIC_ENDPOINT`   | No       | `S3_ENDPOINT` | The address presigned URLs are signed for: where browsers reach the bucket. Compose requires it and passes it from `prod.env`.                                                 |
+| `S3_REGION`            | No       | `us-east-1`   | Compose sets `us-east-1`.                                                                                                                                                      |
+| `S3_ACCESS_KEY_ID`     | Yes      | none          | Compose sets `MINIO_APP_USER`.                                                                                                                                                 |
+| `S3_SECRET_ACCESS_KEY` | Yes      | none          | Compose sets `MINIO_APP_PASSWORD`.                                                                                                                                             |
+| `S3_BUCKET_NAME`       | Yes      | none          | Compose passes `S3_BUCKET_NAME` from `prod.env`, default `vidcastx`.                                                                                                           |
+| `S3_FORCE_PATH_STYLE`  | No       | `true`        | `true` for path-style URLs (`host/bucket/key`), `false` for virtual-hosted ones (`bucket.host/key`). Exactly `true` or `false`. Compose sets `true`.                           |
 | `S3_SSE`               | No       | empty         | Encryption at rest for every object written: `AES256` (SSE-S3) or `aws:kms` (SSE-KMS). Empty: the bucket's default. See [Storage](/docs/self-hosting/storage#encrypt-at-rest). |
-| `S3_SSE_KMS_KEY_ID`    | No       | empty         | With `S3_SSE=aws:kms`: the key ID, ARN or alias. Empty: the account's default KMS key. Set without `aws:kms`, it stops startup. |
+| `S3_SSE_KMS_KEY_ID`    | No       | empty         | With `S3_SSE=aws:kms`: the key ID, ARN or alias. Empty: the account's default KMS key. Set without `aws:kms`, it stops startup.                                                |
 
 To use another provider than the bundled MinIO, see [Storage](/docs/self-hosting/storage).
 

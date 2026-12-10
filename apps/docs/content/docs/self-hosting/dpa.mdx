@@ -7,34 +7,34 @@ If customers upload videos to an install you run, you process personal data for 
 
 ## Outline
 
-| Section                    | What to write                                                                                                                   |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Parties and roles          | The customer is the controller, you are the processor.                                                                          |
-| Subject and duration       | Hosting, transcoding and delivering the customer's videos, for as long as the service agreement runs.                           |
-| Nature and purpose         | Storage, transcoding, playback, search and, when turned on, transcription and summaries.                                        |
-| Types of personal data     | Account data of the customer's members; any personal data in the videos, transcripts and titles; viewer analytics without IPs.  |
+| Section                     | What to write                                                                                                                  |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Parties and roles           | The customer is the controller, you are the processor.                                                                         |
+| Subject and duration        | Hosting, transcoding and delivering the customer's videos, for as long as the service agreement runs.                          |
+| Nature and purpose          | Storage, transcoding, playback, search and, when turned on, transcription and summaries.                                       |
+| Types of personal data      | Account data of the customer's members; any personal data in the videos, transcripts and titles; viewer analytics without IPs. |
 | Categories of data subjects | The customer's members, people who appear in or are named in the videos, viewers.                                              |
-| Instructions               | You act only on the customer's documented instructions: the settings they choose in their organization count as instructions.   |
-| Confidentiality            | Everyone with access to the machine is bound to confidentiality.                                                                |
-| Security                   | The measures below, as an annex.                                                                                                |
-| Sub-processors             | Your list ([Sub-processors](/docs/self-hosting/sub-processors)), and how you announce changes.                                  |
-| Assistance                 | How you help with data subject requests (exports, deletion) and impact assessments.                                             |
-| Breaches                   | How fast you notify the customer of a breach (for example within 48 hours, so they can meet the 72-hour deadline).              |
-| Deletion at the end        | The customer exports their data, then you delete the organization; backups expire on their rotation.                            |
-| Audits                     | What evidence you give: this page, your hosting provider's certifications, an audit on request.                                 |
+| Instructions                | You act only on the customer's documented instructions: the settings they choose in their organization count as instructions.  |
+| Confidentiality             | Everyone with access to the machine is bound to confidentiality.                                                               |
+| Security                    | The measures below, as an annex.                                                                                               |
+| Sub-processors              | Your list ([Sub-processors](/docs/self-hosting/sub-processors)), and how you announce changes.                                 |
+| Assistance                  | How you help with data subject requests (exports, deletion) and impact assessments.                                            |
+| Breaches                    | How fast you notify the customer of a breach (for example within 48 hours, so they can meet the 72-hour deadline).             |
+| Deletion at the end         | The customer exports their data, then you delete the organization; backups expire on their rotation.                           |
+| Audits                      | What evidence you give: this page, your hosting provider's certifications, an audit on request.                                |
 
 ## Technical and organisational measures
 
 These are what an install provides on its own. Add your hosting, access and staff measures.
 
-| Measure                     | How Vidcastx provides it                                                                                                                       |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Encryption in transit       | TLS at the proxy in front of the app and the API ([Domains and TLS](/docs/self-hosting/domains-and-tls)).                                      |
-| Encryption at rest          | `S3_SSE` for the bucket ([Encrypt at rest](/docs/self-hosting/storage#encrypt-at-rest)); webhook secrets and stream keys encrypted with AES-256-GCM. |
-| Access control              | Organization roles, scoped API keys, sessions that expire, optional captcha and social sign-in ([Securing an install](/docs/self-hosting/security)). |
-| Separation of customers     | Every row and object belongs to one organization; every query filters by it.                                                                   |
-| Private storage             | The bucket is never public; browsers get URLs signed for minutes.                                                                              |
-| Least privilege             | The API's database role cannot change the schema; the bucket user reaches one bucket.                                                          |
-| Retention                   | Automatic deletion of sessions, tokens, deliveries and trashed videos ([Retention settings](/docs/self-hosting/configuration#retention)).     |
-| Availability and recovery   | Nightly database and bucket backups ([Backups](/docs/self-hosting/backups)), health checks ([Monitoring](/docs/self-hosting/monitoring)).       |
-| Supply chain                | Signed images with build provenance ([Verify the images](/docs/self-hosting/security#verify-the-images)).                                      |
+| Measure                   | How Vidcastx provides it                                                                                                                             |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Encryption in transit     | TLS at the proxy in front of the app and the API ([Domains and TLS](/docs/self-hosting/domains-and-tls)).                                            |
+| Encryption at rest        | `S3_SSE` for the bucket ([Encrypt at rest](/docs/self-hosting/storage#encrypt-at-rest)); webhook secrets and stream keys encrypted with AES-256-GCM. |
+| Access control            | Organization roles, scoped API keys, sessions that expire, optional captcha and social sign-in ([Securing an install](/docs/self-hosting/security)). |
+| Separation of customers   | Every row and object belongs to one organization; every query filters by it.                                                                         |
+| Private storage           | The bucket is never public; browsers get URLs signed for minutes.                                                                                    |
+| Least privilege           | The API's database role cannot change the schema; the bucket user reaches one bucket.                                                                |
+| Retention                 | Automatic deletion of sessions, tokens, deliveries and trashed videos ([Retention settings](/docs/self-hosting/configuration#retention)).            |
+| Availability and recovery | Nightly database and bucket backups ([Backups](/docs/self-hosting/backups)), health checks ([Monitoring](/docs/self-hosting/monitoring)).            |
+| Supply chain              | Signed images with build provenance ([Verify the images](/docs/self-hosting/security#verify-the-images)).                                            |

@@ -44,7 +44,12 @@ function entry(name: string, value: unknown): string {
 
 async function organizationPart(orgId: string) {
   const [row] = await db
-    .select({ id: organization.id, name: organization.name, slug: organization.slug, createdAt: organization.createdAt })
+    .select({
+      id: organization.id,
+      name: organization.name,
+      slug: organization.slug,
+      createdAt: organization.createdAt,
+    })
     .from(organization)
     .where(eq(organization.id, orgId))
     .limit(1);
@@ -62,7 +67,12 @@ async function membersPart(orgId: string) {
 
 async function invitationsPart(orgId: string) {
   return db
-    .select({ email: invitation.email, role: invitation.role, status: invitation.status, expiresAt: invitation.expiresAt })
+    .select({
+      email: invitation.email,
+      role: invitation.role,
+      status: invitation.status,
+      expiresAt: invitation.expiresAt,
+    })
     .from(invitation)
     .where(eq(invitation.organizationId, orgId))
     .orderBy(asc(invitation.createdAt));
@@ -322,7 +332,13 @@ async function* discoveryDocument(orgId: string, query: string, ids: readonly st
 /** One person's own data: their profile, sign-in, sessions, memberships and the videos they uploaded. */
 async function* accountDocument(userId: string) {
   const [profile] = await db
-    .select({ id: user.id, name: user.name, email: user.email, emailVerified: user.emailVerified, createdAt: user.createdAt })
+    .select({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      emailVerified: user.emailVerified,
+      createdAt: user.createdAt,
+    })
     .from(user)
     .where(eq(user.id, userId))
     .limit(1);
@@ -350,7 +366,12 @@ async function* accountDocument(userId: string) {
   yield entry(
     "memberships",
     await db
-      .select({ organizationId: organization.id, organization: organization.name, role: member.role, joinedAt: member.createdAt })
+      .select({
+        organizationId: organization.id,
+        organization: organization.name,
+        role: member.role,
+        joinedAt: member.createdAt,
+      })
       .from(member)
       .innerJoin(organization, eq(organization.id, member.organizationId))
       .where(eq(member.userId, userId)),
@@ -369,7 +390,13 @@ async function* accountDocument(userId: string) {
   yield entry(
     "uploadedVideos",
     await db
-      .select({ id: videos.id, organizationId: videos.orgId, title: videos.title, createdAt: videos.createdAt, deletedAt: videos.deletedAt })
+      .select({
+        id: videos.id,
+        organizationId: videos.orgId,
+        title: videos.title,
+        createdAt: videos.createdAt,
+        deletedAt: videos.deletedAt,
+      })
       .from(videos)
       .where(eq(videos.uploaderId, userId))
       .orderBy(asc(videos.createdAt)),
@@ -385,7 +412,8 @@ async function* accountDocument(userId: string) {
 export async function* exportDocument(subject: ExportSubject, stats: ExportStats, now = new Date()) {
   yield header(subject, now);
   if (subject.kind === "organization") yield* organizationDocument(subject.orgId, stats);
-  else if (subject.kind === "discovery") yield* discoveryDocument(subject.orgId, subject.query, subject.videoIds, stats);
+  else if (subject.kind === "discovery")
+    yield* discoveryDocument(subject.orgId, subject.query, subject.videoIds, stats);
   else yield* accountDocument(subject.userId);
   yield "}";
 }

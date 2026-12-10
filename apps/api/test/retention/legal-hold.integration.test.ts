@@ -1,7 +1,7 @@
+import { runQueuedExports } from "@server/exports/service";
 import { purgeDeletedOrganizations } from "@server/modules/internal/account-purge";
 import { applyVideoRetention } from "@server/modules/v1/retention/service";
 import { purgeExpiredTrash } from "@server/modules/v1/videos/trash";
-import { runQueuedExports } from "@server/exports/service";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
@@ -25,7 +25,13 @@ function daysAgo(days: number): Date {
 
 async function insertVideo(
   orgId: string,
-  values: { title?: string; createdAt?: Date; deletedAt?: Date | null; status?: "ready" | "draft"; transcript?: string } = {},
+  values: {
+    title?: string;
+    createdAt?: Date;
+    deletedAt?: Date | null;
+    status?: "ready" | "draft";
+    transcript?: string;
+  } = {},
 ) {
   const [video] = await db
     .insert(videos)
@@ -74,7 +80,10 @@ describe("legal hold on the organization (MKT-18)", () => {
     const permanent = await api.v1.videos({ id: trashed }).permanent.delete(undefined, { headers: owner.headers });
     expect(permanent.status).toBe(409);
 
-    await db.update(organization).set({ deletedAt: daysAgo(60) }).where(eq(organization.id, owner.orgId));
+    await db
+      .update(organization)
+      .set({ deletedAt: daysAgo(60) })
+      .where(eq(organization.id, owner.orgId));
     expect(await purgeDeletedOrganizations(new Date())).toBe(0);
 
     await api.v1.organization.retention.patch({ legalHold: false }, { headers: owner.headers });

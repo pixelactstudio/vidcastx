@@ -269,22 +269,22 @@ aws s3api put-bucket-lifecycle-configuration --bucket vidcastx-media --lifecycle
 
 Two settings make every object Vidcastx writes (originals, renditions, posters, captions, exports) encrypted by the storage server. The API, the worker and the live worker all read them; `docker-compose.prod.yml` passes them from `prod.env`.
 
-| Setting             | Values                 | Effect                                                                         |
-| ------------------- | ---------------------- | ------------------------------------------------------------------------------ |
-| `S3_SSE`            | empty                  | No header: the bucket's default encryption decides.                           |
-|                     | `AES256`               | SSE-S3: the provider encrypts with keys it manages.                            |
-|                     | `aws:kms`              | SSE-KMS: the provider encrypts with a key in its key management service.       |
-| `S3_SSE_KMS_KEY_ID` | a key ID, ARN or alias | With `aws:kms` only. Empty: the account's default KMS key.                     |
+| Setting             | Values                 | Effect                                                                   |
+| ------------------- | ---------------------- | ------------------------------------------------------------------------ |
+| `S3_SSE`            | empty                  | No header: the bucket's default encryption decides.                      |
+|                     | `AES256`               | SSE-S3: the provider encrypts with keys it manages.                      |
+|                     | `aws:kms`              | SSE-KMS: the provider encrypts with a key in its key management service. |
+| `S3_SSE_KMS_KEY_ID` | a key ID, ARN or alias | With `aws:kms` only. Empty: the account's default KMS key.               |
 
 Encryption is transparent: presigned URLs and playback work the same. It applies to objects written after the change; copy older ones onto themselves (`aws s3 cp --recursive --sse AES256 s3://bucket s3://bucket`) to encrypt them too.
 
-| Provider        | What to do                                                                                                                                                                                 |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| AWS S3          | Nothing for SSE-S3: every new object is encrypted by default. For SSE-KMS, set `S3_SSE=aws:kms` and `S3_SSE_KMS_KEY_ID`, and allow the key's `kms:GenerateDataKey` and `kms:Decrypt` to the Vidcastx user. |
-| Cloudflare R2   | Nothing: R2 encrypts every object. Leave `S3_SSE` empty.                                                                                                             |
-| Backblaze B2    | Turn on default encryption for the bucket (SSE-B2), or set `S3_SSE=AES256`.                                                                                                               |
-| Wasabi          | Nothing: Wasabi encrypts every object. Leave `S3_SSE` empty.                                                                                                                               |
-| Bundled MinIO   | MinIO needs a key first. Give the `minio` service `MINIO_KMS_SECRET_KEY` in `docker-compose.override.yml` (a single key; use [KES](https://min.io/docs/kes/) for a real key store), restart it, then run `mc encrypt set sse-s3 local/vidcastx` or set `S3_SSE=AES256`. |
+| Provider      | What to do                                                                                                                                                                                                                                                              |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AWS S3        | Nothing for SSE-S3: every new object is encrypted by default. For SSE-KMS, set `S3_SSE=aws:kms` and `S3_SSE_KMS_KEY_ID`, and allow the key's `kms:GenerateDataKey` and `kms:Decrypt` to the Vidcastx user.                                                              |
+| Cloudflare R2 | Nothing: R2 encrypts every object. Leave `S3_SSE` empty.                                                                                                                                                                                                                |
+| Backblaze B2  | Turn on default encryption for the bucket (SSE-B2), or set `S3_SSE=AES256`.                                                                                                                                                                                             |
+| Wasabi        | Nothing: Wasabi encrypts every object. Leave `S3_SSE` empty.                                                                                                                                                                                                            |
+| Bundled MinIO | MinIO needs a key first. Give the `minio` service `MINIO_KMS_SECRET_KEY` in `docker-compose.override.yml` (a single key; use [KES](https://min.io/docs/kes/) for a real key store), restart it, then run `mc encrypt set sse-s3 local/vidcastx` or set `S3_SSE=AES256`. |
 
 Without a key, MinIO refuses every encrypted write: uploads fail at once, so test with one upload after the change. Encrypt the disks under Postgres, Redis and the MinIO volume as well; the database holds titles, transcripts and member emails.
 

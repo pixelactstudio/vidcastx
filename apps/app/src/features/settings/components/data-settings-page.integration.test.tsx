@@ -25,7 +25,15 @@ describe("Data page (DATA-08)", () => {
     const api = installFakeApi()
       .on("GET", "/api/v1/organization/exports", () => reply({ data: exports }))
       .on("POST", "/api/v1/organization/exports", () => {
-        const queued = { ...READY, id: "exp_new", status: "queued", byteSize: null, videoCount: null, completedAt: null, expiresAt: null };
+        const queued = {
+          ...READY,
+          id: "exp_new",
+          status: "queued",
+          byteSize: null,
+          videoCount: null,
+          completedAt: null,
+          expiresAt: null,
+        };
         exports.unshift(queued);
         return reply(queued, 202);
       });

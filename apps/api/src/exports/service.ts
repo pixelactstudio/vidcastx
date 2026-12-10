@@ -162,7 +162,9 @@ async function subjectOf(row: DataExportRow): Promise<ExportSubject | null> {
 }
 
 function storageKeyOf(row: DataExportRow): string {
-  return row.orgId ? `exports/${row.orgId}/${row.id}.json` : `exports/users/${row.requestedBy ?? "none"}/${row.id}.json`;
+  return row.orgId
+    ? `exports/${row.orgId}/${row.id}.json`
+    : `exports/users/${row.requestedBy ?? "none"}/${row.id}.json`;
 }
 
 /** How the export is described in its email. */
@@ -229,10 +231,19 @@ async function runExport(row: DataExportRow, now: Date): Promise<void> {
   }
   const info = await objectStorage().stat(key);
   const completedAt = new Date();
-  const expiresAt = new Date(completedAt.getTime() + Math.min(env.EXPORT_RETENTION_DAYS * DAY_MS, EXPORT_LINK_SECONDS * 1000));
+  const expiresAt = new Date(
+    completedAt.getTime() + Math.min(env.EXPORT_RETENTION_DAYS * DAY_MS, EXPORT_LINK_SECONDS * 1000),
+  );
   await db
     .update(dataExports)
-    .set({ status: "ready", storageKey: key, byteSize: info?.size ?? null, videoCount: stats.videoCount, completedAt, expiresAt })
+    .set({
+      status: "ready",
+      storageKey: key,
+      byteSize: info?.size ?? null,
+      videoCount: stats.videoCount,
+      completedAt,
+      expiresAt,
+    })
     .where(eq(dataExports.id, row.id));
   await announce(row, expiresAt);
 }

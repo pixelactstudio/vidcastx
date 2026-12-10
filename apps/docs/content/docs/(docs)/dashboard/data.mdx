@@ -11,16 +11,16 @@ description: Export everything an organization holds as one JSON file, with link
 
 The file is JSON and holds:
 
-| Section            | Contents                                                                                                  |
-| ------------------ | --------------------------------------------------------------------------------------------------------- |
-| `organization`     | Name, slug, creation date.                                                                                |
-| `members`          | Name, email address, role and join date of each member.                                                   |
-| `invitations`      | Email address, role and status of each invitation.                                                        |
-| `folders`          | Name, parent, description and visibility.                                                                 |
-| `videos`           | Every video, trashed ones included, with its transcripts, captions, chapters and summaries.               |
-| `liveStreams`      | Name, mode, visibility and status. Stream keys are left out.                                              |
-| `webhookEndpoints` | URL, description, events and whether it is on. Signing secrets are left out.                              |
-| `apiKeys`          | Name, prefix, scopes and dates. The keys themselves are never stored, so they cannot be exported.         |
+| Section            | Contents                                                                                          |
+| ------------------ | ------------------------------------------------------------------------------------------------- |
+| `organization`     | Name, slug, creation date.                                                                        |
+| `members`          | Name, email address, role and join date of each member.                                           |
+| `invitations`      | Email address, role and status of each invitation.                                                |
+| `folders`          | Name, parent, description and visibility.                                                         |
+| `videos`           | Every video, trashed ones included, with its transcripts, captions, chapters and summaries.       |
+| `liveStreams`      | Name, mode, visibility and status. Stream keys are left out.                                      |
+| `webhookEndpoints` | URL, description, events and whether it is on. Signing secrets are left out.                      |
+| `apiKeys`          | Name, prefix, scopes and dates. The keys themselves are never stored, so they cannot be exported. |
 
 Each video's `original.downloadUrl`, and each caption's `downloadUrl`, is a link to the file. The links work for 7 days from the export.
 

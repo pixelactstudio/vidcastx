@@ -11,11 +11,7 @@ export function DataSettingsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Data" description="Export what the organization holds." />
-      {canManage ? (
-        <OrganizationExportSection orgId={orgId} />
-      ) : (
-        <RestrictedState what="the organization's data" />
-      )}
+      {canManage ? <OrganizationExportSection orgId={orgId} /> : <RestrictedState what="the organization's data" />}
     </div>
   );
 }
