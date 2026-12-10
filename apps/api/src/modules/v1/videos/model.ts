@@ -321,10 +321,9 @@ export const UpdateCaptionsBody = t.Object(
     ),
     // Not t.UnionEnum: it defaults to its first value, so leaving kind out would reset it to subtitles.
     kind: t.Optional(
-      t.Union(
-        CAPTION_KINDS.map((kind) => t.Literal(kind)),
-        { description: "`subtitles`, or `captions` for SDH" },
-      ),
+      t.Union([t.Literal("subtitles"), t.Literal("captions")], {
+        description: "`subtitles`, or `captions` for SDH",
+      }),
     ),
     default: t.Optional(
       t.Boolean({ description: "Make this the video's default track; `true` clears the flag on the others" }),
