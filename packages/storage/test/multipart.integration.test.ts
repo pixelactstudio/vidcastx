@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   abortMultipartUpload,
+  abortOpenMultipartUploads,
   completeMultipartUpload,
   getObjectBytes,
   initMultipartUpload,
@@ -125,5 +126,22 @@ describe("multipart upload", () => {
         { PartNumber: 2, ETag: secondTag },
       ]),
     ).rejects.toThrow();
+  });
+});
+
+describe("abortOpenMultipartUploads (API-13)", () => {
+  it("aborts every open session on the key and leaves other keys alone", async () => {
+    const key = "raw/org/abandoned/original.mp4";
+    const other = "raw/org/abandoned/original.mp4.other";
+    const first = await initMultipartUpload(key, CONTENT_TYPE);
+    const second = await initMultipartUpload(key, CONTENT_TYPE);
+    const kept = await initMultipartUpload(other, CONTENT_TYPE);
+
+    expect(await abortOpenMultipartUploads(key)).toBe(2);
+
+    await expect(listParts(key, first)).rejects.toThrow();
+    await expect(listParts(key, second)).rejects.toThrow();
+    expect(await listParts(other, kept)).toEqual([]);
+    expect(await abortOpenMultipartUploads(key)).toBe(0);
   });
 });
