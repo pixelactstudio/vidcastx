@@ -3,18 +3,20 @@ import { t } from "elysia";
 
 export const ErrorResponse = t.Object({ error: t.String() });
 
-const Day = t.String({ pattern: "^\\d{4}-\\d{2}-\\d{2}$", description: "A day, `YYYY-MM-DD` (UTC)." });
+const DAY_PATTERN = String.raw`^\d{4}-\d{2}-\d{2}$`;
+
+const Day = t.String({ pattern: DAY_PATTERN, description: "A day, `YYYY-MM-DD` (UTC)." });
 
 export const UsageQuery = t.Object({
   from: t.Optional(
     t.String({
-      pattern: "^\\d{4}-\\d{2}-\\d{2}$",
+      pattern: DAY_PATTERN,
       description: "The first day, `YYYY-MM-DD` (UTC). The first of the month by default.",
     }),
   ),
   to: t.Optional(
     t.String({
-      pattern: "^\\d{4}-\\d{2}-\\d{2}$",
+      pattern: DAY_PATTERN,
       description: `The last day, included. Today by default. At most ${String(MAX_USAGE_DAYS)} days after \`from\`.`,
     }),
   ),
