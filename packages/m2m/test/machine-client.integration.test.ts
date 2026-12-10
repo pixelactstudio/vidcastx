@@ -190,6 +190,51 @@ describe("when the API refuses a call", () => {
   });
 });
 
+describe("when the API rejects the token itself", () => {
+  it.each([401, 403])("drops the cached token on %i and retries once with a fresh one", async (status) => {
+    let rejectNext = false;
+    const api = fakeApi({
+      pingResponse: () => {
+        if (!rejectNext) return Response.json({ ok: true });
+        rejectNext = false;
+        return new Response("token signed with an old secret", { status });
+      },
+    });
+    const client = await clientFor(api);
+    await client.request("/api/ping");
+    rejectNext = true;
+
+    expect(await client.request("/api/ping", { method: "PATCH", body: "{}" })).toEqual({ ok: true });
+
+    expect(api.tokenRequests()).toHaveLength(2);
+    const pings = api.requests.filter((request) => request.path === "/api/ping");
+    expect(pings.map((request) => request.authorization)).toEqual(["Bearer token-1", "Bearer token-1", "Bearer token-2"]);
+    expect(pings.at(-1)).toMatchObject({ method: "PATCH", body: "{}" });
+  });
+
+  it("gives up after one retry when the fresh token is refused too", async () => {
+    const api = fakeApi({ pingResponse: () => new Response("nope", { status: 401 }) });
+    const client = await clientFor(api);
+
+    const failure = await failureOf(client.request("/api/ping"));
+
+    expect(failure).toMatchObject({ name: "MachineApiError", status: 401 });
+    expect(api.tokenRequests()).toHaveLength(2);
+    expect(api.requests.filter((request) => request.path === "/api/ping")).toHaveLength(2);
+  });
+
+  it("reports a failed token exchange as a MachineApiError with its status", async () => {
+    const api = fakeApi({ tokenResponse: () => new Response("unavailable", { status: 503 }) });
+    const client = await clientFor(api);
+
+    expect(await failureOf(client.request("/api/ping"))).toMatchObject({
+      name: "MachineApiError",
+      endpoint: "/api/internal/token",
+      status: 503,
+    });
+  });
+});
+
 describe("request options", () => {
   it("passes the method and body through", async () => {
     const api = fakeApi();
