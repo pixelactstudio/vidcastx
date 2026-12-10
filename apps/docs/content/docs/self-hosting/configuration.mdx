@@ -185,6 +185,8 @@ See [Signed playback](/docs/video/signed-playback) and [CDN](/docs/self-hosting/
 | `INGEST_MAX_BYTES`               | No       | `10737418240` | Largest source file `POST /api/v1/videos` with `input.url` fetches, counted while streaming (10 GiB).                                    |
 | `INGEST_CONNECT_TIMEOUT_SECONDS` | No       | `30`          | Seconds to connect and receive the response headers, per request, redirects included.                                                    |
 | `INGEST_TIMEOUT_SECONDS`         | No       | `3600`        | Seconds for the whole fetch, body included.                                                                                              |
+| `INGEST_CONCURRENCY` | No | `3` | Fetches each API process runs at once (1 to 50). |
+| `INGEST_MAX_PER_ORG` | No | `2` | Fetches one organization may run at once across every API process; the rest wait their turn, so one organization's bulk import cannot hold every slot. `0` means no cap. |
 | `INGEST_ALLOW_PRIVATE_URLS`      | No       | `false`       | Allow source URLs on loopback and private networks. Keep `false` on a public instance.                                                   |
 
 ### Transcoding jobs

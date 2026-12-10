@@ -158,6 +158,10 @@ export const env = createEnv({
       .min(600)
       .max(7 * 24 * 60 * 60)
       .default(24 * 60 * 60),
+    // Upload from a URL: fetches one API process runs at once, and fetches one organization may run at once
+    // across every API process (0 = no cap), so one organization's bulk import cannot hold every slot.
+    INGEST_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(3),
+    INGEST_MAX_PER_ORG: z.coerce.number().int().min(0).default(2),
     // Seconds to connect and receive the response headers, per request (redirects included).
     INGEST_CONNECT_TIMEOUT_SECONDS: z.coerce.number().int().min(1).default(30),
     // Seconds for the whole fetch, body included.
