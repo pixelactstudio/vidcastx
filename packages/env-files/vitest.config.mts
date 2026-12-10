@@ -1,4 +1,6 @@
-import { defineWorkspaceTestConfig } from "@vidcastx/testing/vitest-config";
+// A relative import, not @vidcastx/testing: that package depends on @vidcastx/database, which depends on this one,
+// and a workspace dependency here would close the cycle.
+import { defineWorkspaceTestConfig } from "../testing/src/vitest-config";
 
 export default defineWorkspaceTestConfig({
   testDirectories: ["src"],
