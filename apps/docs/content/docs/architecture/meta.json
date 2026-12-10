@@ -1,4 +1,6 @@
 {
   "title": "Architecture",
+  "description": "How the services fit together",
+  "root": true,
   "pages": ["overview", "video-pipeline", "transcoding", "live-worker"]
 }

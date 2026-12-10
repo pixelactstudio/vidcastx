@@ -12,6 +12,11 @@ describe("pageUrl", () => {
     assert.equal(pageUrl("index.mdx"), "/docs");
     assert.equal(pageUrl("contributing/index.mdx"), "/docs/contributing");
   });
+
+  it("leaves a group folder in parentheses out of the URL", () => {
+    assert.equal(pageUrl("(docs)/index.mdx"), "/docs");
+    assert.equal(pageUrl("(docs)/video/uploads.mdx"), "/docs/video/uploads");
+  });
 });
 
 describe("slugify", () => {
@@ -81,6 +86,12 @@ describe("brokenLinks", () => {
   it("reports a path outside the docs", () => {
     const broken = brokenLinks([{ file: "a.mdx", source: "# A\n\n[Elsewhere](/pricing)\n" }]);
     assert.deepEqual(broken, ["a.mdx: /pricing (no such page)"]);
+  });
+
+  it("accepts a link to a generated page, without checking its headings", () => {
+    const source = "# A\n\n[List](/docs/api-reference/videos/list-videos#response) [Gone](/docs/api-reference/gone)\n";
+    const broken = brokenLinks([{ file: "a.mdx", source }], ["/docs/api-reference/videos/list-videos"]);
+    assert.deepEqual(broken, ["a.mdx: /docs/api-reference/gone (no such page)"]);
   });
 
   it("resolves relative links the way a browser does from the page's URL", () => {

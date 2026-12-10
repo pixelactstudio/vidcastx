@@ -1,15 +1,18 @@
 {
   "title": "API reference",
+  "description": "Every endpoint of the REST API",
+  "root": true,
   "pages": [
     "index",
+    "verifying-webhooks",
+    "---Endpoints---",
     "videos",
     "uploads",
     "folders",
-    "search",
     "playback",
+    "search",
     "live-streams",
     "api-keys",
-    "webhooks",
-    "verifying-webhooks"
+    "webhooks"
   ]
 }
