@@ -1,6 +1,7 @@
 import { relations } from "drizzle-orm";
-import { doublePrecision, index, jsonb, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+import { doublePrecision, index, jsonb, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
+import { generateId } from "../utils/id";
 import { organization } from "./auth-schema";
 import { videos } from "./video-schema";
 
@@ -14,6 +15,9 @@ export type WatchedRange = [number, number];
 export const viewerProgress = pgTable(
   "viewer_progress",
   {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => generateId("vpr")),
     videoId: text("video_id")
       .notNull()
       .references(() => videos.id, { onDelete: "cascade" }),
@@ -37,7 +41,7 @@ export const viewerProgress = pgTable(
       .notNull(),
   },
   (table) => [
-    primaryKey({ columns: [table.videoId, table.viewerId] }),
+    uniqueIndex("viewer_progress_videoId_viewerId_idx").on(table.videoId, table.viewerId),
     index("viewer_progress_orgId_viewerId_idx").on(table.orgId, table.viewerId),
     index("viewer_progress_videoId_updatedAt_idx").on(table.videoId, table.updatedAt.desc()),
   ],

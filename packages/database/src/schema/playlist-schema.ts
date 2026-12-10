@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm";
-import { index, integer, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+import { index, integer, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 import { generateId } from "../utils/id";
 import { organization, user } from "./auth-schema";
@@ -44,6 +44,9 @@ export const playlists = pgTable(
 export const playlistItems = pgTable(
   "playlist_item",
   {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => generateId("pli")),
     playlistId: text("playlist_id")
       .notNull()
       .references(() => playlists.id, { onDelete: "cascade" }),
@@ -55,7 +58,7 @@ export const playlistItems = pgTable(
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [
-    primaryKey({ columns: [table.playlistId, table.videoId] }),
+    uniqueIndex("playlist_item_playlistId_videoId_idx").on(table.playlistId, table.videoId),
     index("playlist_item_playlistId_position_idx").on(table.playlistId, table.position),
     index("playlist_item_videoId_idx").on(table.videoId),
   ],
