@@ -10,13 +10,13 @@ import type { VideoPlayerElement } from "@videojs/html/video";
 import type { LiveRecording, LiveView } from "../core/live";
 import type { PlaybackFailure, PlaybackMetadata } from "../core/metadata";
 import type { PlaybackEndpoints } from "../core/playback-api";
+import type { ResumeState } from "../core/resume";
 import type { ChapterCue } from "../core/tracks";
 import type { WhepSession } from "../core/whep";
 import type { VidcastxChaptersElement } from "./chapters-menu";
 import type { VidcastxDvrBarElement } from "./dvr-bar";
 import type { PlayerChapter, PlayerErrorCode, PlayerLiveState } from "./events";
 import type { PlayerStore, TextTrackHandle } from "./player-store";
-import type { ResumeState } from "../core/resume";
 import { dvrBar, dvrSeekPosition, HlsResume, seekWindow, webrtcDvrBar, webrtcSeekBehind } from "../core/dvr";
 import { fatalErrorAction, hlsErrorStatus, hlsErrorType, RecoveryBudget } from "../core/hls-errors";
 import {

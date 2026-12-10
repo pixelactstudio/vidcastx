@@ -53,17 +53,17 @@ Each attribute has a matching property (`playbackId`, `apiUrl`, `token`, `startT
 
 ## Properties and methods
 
-| Member                      | Description                                                     |
-| --------------------------- | --------------------------------------------------------------- |
-| `play()`, `pause()`         | Start and pause playback.                                       |
-| `seekTo(seconds, { play })` | Jump to a time; starts playing unless `play: false`.            |
-| `currentTime`               | The playhead in seconds. Setting it seeks.                      |
-| `duration`, `paused`        | Read-only playback state (`duration` is `Infinity` for live).   |
-| `metadata`                  | The loaded playback metadata, or `null`.                        |
-| `chapters`                  | The chapters, in order: `{ index, startTime, endTime, title }`. |
+| Member                      | Description                                                                       |
+| --------------------------- | --------------------------------------------------------------------------------- |
+| `play()`, `pause()`         | Start and pause playback.                                                         |
+| `seekTo(seconds, { play })` | Jump to a time; starts playing unless `play: false`.                              |
+| `currentTime`               | The playhead in seconds. Setting it seeks.                                        |
+| `duration`, `paused`        | Read-only playback state (`duration` is `Infinity` for live).                     |
+| `metadata`                  | The loaded playback metadata, or `null`.                                          |
+| `chapters`                  | The chapters, in order: `{ index, startTime, endTime, title }`.                   |
 | `reload()`                  | Load the video again, keeping its place, for example after its token was renewed. |
-| `liveState`                 | A live stream's state (see Live streams), or `null` for videos. |
-| `transport`                 | How a live stream plays: `webrtc`, `hls`, or `null`.            |
+| `liveState`                 | A live stream's state (see Live streams), or `null` for videos.                   |
+| `transport`                 | How a live stream plays: `webrtc`, `hls`, or `null`.                              |
 
 ## Events
 
