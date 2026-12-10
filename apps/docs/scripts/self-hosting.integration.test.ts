@@ -353,3 +353,14 @@ describe("a managed Postgres and Redis", () => {
     }
   });
 });
+
+describe("the published images", () => {
+  it("are scanned before they are tagged, and signed (OPS-21)", async () => {
+    const release = await readRepositoryFile(".github/workflows/release-images.yml");
+    const scan = release.indexOf("scripts/ci-scan-images.sh");
+    const tagging = release.indexOf("docker buildx imagetools create");
+    assert.ok(scan !== -1 && tagging !== -1 && scan < tagging, "the release scans each image before tagging it");
+    assert.match(release, /cosign sign --yes "\$REPOSITORY@\$digest"/);
+    assert.match(await readRepositoryFile(".github/workflows/ci.yml"), /scripts\/ci-scan-images\.sh/);
+  });
+});
