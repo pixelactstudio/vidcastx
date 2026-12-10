@@ -85,7 +85,10 @@ describe("Defaults page", () => {
     await renderInApp(<OrganizationDefaultsPage />, { role: "member" });
 
     // Base UI renders the switch as a span, so it is disabled through aria-disabled.
-    expect(await screen.findByRole("switch", { name: "Run AI on new videos" })).toHaveAttribute("aria-disabled", "true");
+    expect(await screen.findByRole("switch", { name: "Run AI on new videos" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     expect(screen.getByLabelText("Keep trashed videos for (days)")).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   });
