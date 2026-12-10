@@ -36,7 +36,7 @@ function fakeIdServer(initial: PlaybackIdItem[]): FakeApi {
     })
     .on("DELETE", `${IDS_PATH}/:playbackId`, (_request, { playbackId }) => {
       const index = ids.findIndex((item) => item.id === playbackId);
-      if (index < 0) return failure(404, "Playback ID not found");
+      if (index === -1) return failure(404, "Playback ID not found");
       ids.splice(index, 1);
       return reply({ status: "revoked", playbackId });
     });

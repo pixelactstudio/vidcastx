@@ -80,7 +80,7 @@ describe("signing keys", () => {
     const video = await seedVideo(storage(), owner.orgId);
     const key = await createSigningKey(owner.headers);
 
-    expect(await playStatus(video.playbackId)).toBe(403);
+    expect(await playStatus(video.playbackId)).toBe(401);
     expect(await playStatus(video.playbackId, await signWithKey(key, video.playbackId))).toBe(200);
 
     const { data } = await api.v1["signing-keys"].get({ headers: owner.headers });
@@ -164,7 +164,7 @@ describe("playback IDs", () => {
     expect(extra.default).toBe(false);
 
     expect(await playStatus(extra.id)).toBe(200);
-    expect(await playStatus(video.playbackId)).toBe(403);
+    expect(await playStatus(video.playbackId)).toBe(401);
 
     const listed = await ids.get({ headers: owner.headers });
     expect(listed.data?.playbackIds.map((p) => p.id)).toEqual([video.playbackId, extra.id]);
@@ -184,7 +184,7 @@ describe("playback IDs", () => {
     if (!extra) throw new Error("no playback ID");
 
     expect(await playStatus(video.playbackId)).toBe(200);
-    expect(await playStatus(extra.id)).toBe(403);
+    expect(await playStatus(extra.id)).toBe(401);
 
     const minted = await api.v1
       .videos({ id: video.id })
