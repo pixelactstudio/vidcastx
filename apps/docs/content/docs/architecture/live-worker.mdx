@@ -53,10 +53,10 @@ With several ingest servers, the job names the server its stream is on, and the 
 
 ## Modes
 
-| Mode          | What FFmpeg does                                                                                                                                                                                                                                                                         |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mode          | What FFmpeg does                                                                                                                                                                                                                                                                                                                     |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `standard`    | Probes the input (at most 2 seconds or 1 MB), then encodes the same H.264 ladder as [on-demand video](/docs/architecture/transcoding#build-the-ladder): 1080p, 720p and 480p, with 60 fps rungs for 60 fps input, never above the input's height. The input frame rate is capped at 60. Preset `veryfast`, no CRF, AAC stereo audio. |
-| `passthrough` | Copies the encoder's first video track and its first audio track, if any, as they are (`-c copy`) into one `source` rendition. Nothing is re-encoded, so it costs the least CPU, and segments are cut at the encoder's own keyframes (send one every 2 seconds).                                                            |
+| `passthrough` | Copies the encoder's first video track and its first audio track, if any, as they are (`-c copy`) into one `source` rendition. Nothing is re-encoded, so it costs the least CPU, and segments are cut at the encoder's own keyframes (send one every 2 seconds).                                                                     |
 
 Both write 2 second segments. In standard mode every rendition has a keyframe every 2 seconds, so segments line up across renditions and players can switch quality at any segment. The ladder, the encoder options and the probe come from `packages/worker-kit`, shared with the transcoder.
 
@@ -66,10 +66,10 @@ A browser that publishes over WebRTC (WHIP) sends timestamps that stop advancing
 
 A stream with `latency: "low"` plays as Low-Latency HLS, which MediaMTX packages: 200 ms parts, 1 second segments, a window of 7 segments, blocking playlist reloads and preload hints (`mediamtx.yml`). The worker's part depends on the mode:
 
-| Mode          | At low latency                                                                                                                                                                                                                                                                                                       |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mode          | At low latency                                                                                                                                                                                                                                                                                                                                               |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `standard`    | FFmpeg encodes the ladder as above, with libx264's `-tune zerolatency` (no lookahead, no B-frames), and publishes each rendition back into MediaMTX over RTSP at `live/<stream id>/<rendition>`. Only the live worker may publish there. The worker writes an `index.m3u8` that lists the renditions and their bandwidth, and writes no segments of its own. |
-| `passthrough` | MediaMTX packages the encoder's own stream at `live/<stream id>`. The worker still writes its passthrough HLS as usual.                                                                                                                                                                                              |
+| `passthrough` | MediaMTX packages the encoder's own stream at `live/<stream id>`. The worker still writes its passthrough HLS as usual.                                                                                                                                                                                                                                      |
 
 The session is active once MediaMTX answers for every path. The worker checks MediaMTX's HLS server on `MEDIAMTX_HLS_PORT` (8888) with `Authorization: Bearer <LIVE_READ_SECRET>`, MediaMTX's CDN secret. The API reads the same server the same way to serve the player. Live captions are standard latency only: the API refuses a stream with both `liveCaptions` and `latency: low`, and a low-latency session's job never carries `captions`. See [Low latency](/docs/live/low-latency) for the user's side.
 
@@ -83,14 +83,14 @@ MediaMTX keeps only a few seconds of Low-Latency HLS. For a low-latency session 
 
 Each connection of a session writes to its own folder, `<LIVE_OUTPUT_DIR>/<stream id>/<session id>-<connection>/`. In compose that is the `live_hls` volume.
 
-| File                                | Contents                                                                                                                     |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `index.m3u8`                        | The master playlist: every rendition. FFmpeg writes it in standard mode, the worker in passthrough and low latency.          |
-| `<rendition>.m3u8`                  | A live media playlist (`720p.m3u8`, `source.m3u8`) over the window, with program date times.                                |
-| `<session id>_<rendition>_NNNNN.ts` | MPEG-TS segments. The session ID in the name means a segment name never repeats, so it can be cached forever.               |
-| `captions.m3u8`                     | With live captions on: the subtitles media playlist.                                                                        |
-| `<session id>_captions_NNNNN.vtt`   | With live captions on: one WebVTT segment per 6 second chunk, named after the chunk's first video segment.                   |
-| `ll-...`, `<rendition>-...`         | Low latency with a DVR window: the copy of MediaMTX's segments and their index.                                              |
+| File                                | Contents                                                                                                            |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `index.m3u8`                        | The master playlist: every rendition. FFmpeg writes it in standard mode, the worker in passthrough and low latency. |
+| `<rendition>.m3u8`                  | A live media playlist (`720p.m3u8`, `source.m3u8`) over the window, with program date times.                        |
+| `<session id>_<rendition>_NNNNN.ts` | MPEG-TS segments. The session ID in the name means a segment name never repeats, so it can be cached forever.       |
+| `captions.m3u8`                     | With live captions on: the subtitles media playlist.                                                                |
+| `<session id>_captions_NNNNN.vtt`   | With live captions on: one WebVTT segment per 6 second chunk, named after the chunk's first video segment.          |
+| `ll-...`, `<rendition>-...`         | Low latency with a DVR window: the copy of MediaMTX's segments and their index.                                     |
 
 FFmpeg deletes a segment 3 segments after it leaves the playlist. A pruner sweeps the folder every 10 seconds and deletes segments more than 5 behind the oldest one listed, which catches what FFmpeg leaves behind after a crash or a restart. A folder holds a few megabytes per stream without DVR. When the session ends, the output stays up for 30 seconds so players see the end of the playlist, then the worker withdraws it and deletes the folder.
 
@@ -104,14 +104,14 @@ live:owner:<stream id> = <worker's internal base URL>    (TTL 30 s, refreshed ev
 
 The base URL is `LIVE_INTERNAL_URL` (`http://live-worker:4200` in compose). On that address, on the internal network only (compose never publishes port 4200), the worker serves:
 
-| Request                                          | Answer                                                                        |
-| ------------------------------------------------ | ----------------------------------------------------------------------------- |
-| `GET <base>/live/<stream id>/<file>.m3u8`        | A playlist, `Cache-Control: no-cache`.                                        |
-| `GET <base>/live/<stream id>/<file>.ts`          | A segment, `public, max-age=31536000, immutable`.                             |
-| `GET <base>/live/<stream id>/<file>.vtt`         | A live captions segment, `immutable` too.                                     |
-| `GET <base>/live/<stream id>/<file>.mp4`         | A low-latency segment copied for the DVR window, `immutable` too.             |
-| `GET <base>/stats/<stream id>`                   | The input's health as JSON.                                                   |
-| `GET <base>/health`                              | `200` while the worker runs, `503` otherwise.                                 |
+| Request                                   | Answer                                                            |
+| ----------------------------------------- | ----------------------------------------------------------------- |
+| `GET <base>/live/<stream id>/<file>.m3u8` | A playlist, `Cache-Control: no-cache`.                            |
+| `GET <base>/live/<stream id>/<file>.ts`   | A segment, `public, max-age=31536000, immutable`.                 |
+| `GET <base>/live/<stream id>/<file>.vtt`  | A live captions segment, `immutable` too.                         |
+| `GET <base>/live/<stream id>/<file>.mp4`  | A low-latency segment copied for the DVR window, `immutable` too. |
+| `GET <base>/stats/<stream id>`            | The input's health as JSON.                                       |
+| `GET <base>/health`                       | `200` while the worker runs, `503` otherwise.                     |
 
 Anything else answers `404`. The registration expires on its own if the worker dies. When a session ends, the worker removes it, but only if it still names this worker.
 
@@ -133,10 +133,10 @@ A chunk never spans an FFmpeg restart (`#EXT-X-DISCONTINUITY`), since timestamps
 
 The worker reports to the API's internal endpoints with an M2M token (client ID `worker-live`, secret `TRANSCODER_SECRET`, which every internal worker shares):
 
-| Endpoint                                              | When                                                                                                                                                          |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /api/internal/live/sessions/{sessionId}/active` | Once, when the master playlist exists and every rendition lists a segment (checked every 500 ms). The stream moves to `active` and `live_stream.active` is sent. A session that has ended answers `409`. |
-| `POST /api/internal/live/sessions/{sessionId}/errored` | When FFmpeg cannot be kept running (below). The session ends with the reason `error` and the stream goes back to `idle`.                                    |
+| Endpoint                                               | When                                                                                                                                                                                                     |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/internal/live/sessions/{sessionId}/active`  | Once, when the master playlist exists and every rendition lists a segment (checked every 500 ms). The stream moves to `active` and `live_stream.active` is sent. A session that has ended answers `409`. |
+| `POST /api/internal/live/sessions/{sessionId}/errored` | When FFmpeg cannot be kept running (below). The session ends with the reason `error` and the stream goes back to `idle`.                                                                                 |
 
 These endpoints answer only to the live worker's token, and only while live streaming is on.
 
@@ -148,13 +148,13 @@ For each target the worker runs one more FFmpeg that reads the stream from Media
 
 It reports every change with `POST /api/internal/live/sessions/{sessionId}/simulcast-targets/{targetId}/status`:
 
-| Status     | When                                                 |
-| ---------- | ---------------------------------------------------- |
-| `starting` | FFmpeg starts.                                       |
-| `live`     | FFmpeg writes its first progress.                    |
-| `retrying` | FFmpeg exits and the worker will try again.          |
-| `failed`   | The worker gives up until the next session.          |
-| `idle`     | Forwarding stops.                                    |
+| Status     | When                                        |
+| ---------- | ------------------------------------------- |
+| `starting` | FFmpeg starts.                              |
+| `live`     | FFmpeg writes its first progress.           |
+| `retrying` | FFmpeg exits and the worker will try again. |
+| `failed`   | The worker gives up until the next session. |
+| `idle`     | Forwarding stops.                           |
 
 Error messages are sent with the publish URL and stream key removed. A dropped target is retried after 2 seconds, doubling up to 60 seconds. A run that lasted 30 seconds resets the count, and after 8 failures in a row the target is `failed`. A target removed or disabled during the session is stopped. When the session ends, every forwarder stops and the API puts the targets back to `idle`.
 
@@ -183,25 +183,25 @@ Every 10 seconds the worker writes the recordings volume's free space to `live:r
 
 The worker reads these variables (`workers/live/src/env.ts`). It also needs `REDIS_*` and `S3_*`, the same as the transcoder.
 
-| Variable                      | Default                                 | Notes                                                                                                                      |
-| ----------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `API_URL`                     | required                                | The API on the internal network.                                                                                           |
-| `LIVE_WORKER_ID`              | `worker-live`                           | The M2M client ID.                                                                                                         |
-| `LIVE_WORKER_SECRET`          | required                                | The M2M secret: the API's `TRANSCODER_SECRET`.                                                                             |
-| `LIVE_READ_SECRET`            | required                                | The secret of the MediaMTX user `live-worker`, also MediaMTX's CDN secret for Low-Latency HLS.                             |
-| `MEDIAMTX_HOST`               | required                                | MediaMTX on the internal network (`mediamtx` in compose), for jobs that name no ingest server.                             |
-| `MEDIAMTX_RTSP_PORT`          | `8554`                                  | MediaMTX's RTSP port.                                                                                                      |
-| `MEDIAMTX_HLS_PORT`           | `8888`                                  | MediaMTX's HLS server, where low-latency sessions check their output.                                                     |
-| `LIVE_MAX_STREAMS_PER_WORKER` | `4`                                     | Sessions one worker runs at once. Each one is an FFmpeg process.                                                           |
-| `HW_ENCODER`                  | `libx264`                               | The video encoder of standard mode.                                                                                        |
-| `LIVE_HTTP_PORT`              | `4200`                                  | The port of `/health`, `/stats` and `/live/...`.                                                                           |
-| `LIVE_INTERNAL_URL`           | `http://<hostname>:<LIVE_HTTP_PORT>`    | The address registered in `live:owner:<stream id>`.                                                                       |
-| `LIVE_OUTPUT_DIR`             | `<temp dir>/vidcastx-live`              | Where sessions write their HLS. The image sets `/var/lib/vidcastx-live`, where compose mounts `live_hls`.                  |
-| `LIVE_RECORDINGS_DIR`         | `<temp dir>/vidcastx-recordings`        | MediaMTX's recordings, on a volume shared with it. The image sets `/var/lib/vidcastx-recordings` (`live_recordings`).       |
-| `LIVE_RECORDING_MIN_FREE_MB`  | `2048`                                  | Below this much free space on the recordings volume, ingest refuses new sessions.                                         |
-| `LIVE_RECORDING_CONCURRENCY`  | `2`                                     | Recordings joined and uploaded at once.                                                                                    |
-| `LIVE_INGEST_SERVER_ID`       | `default`                               | The ingest server whose recordings volume this worker shares. It saves that server's recordings only.                     |
-| `AI_STT_BASE_URL`             | OpenAI's API                            | Speech-to-text for live captions, the same provider as the API's AI.                                                      |
-| `AI_STT_API_KEY`              | none                                    | Its key. Live captions are on when this or `AI_STT_BASE_URL` is set.                                                      |
-| `AI_STT_MODEL`                | `whisper-1`                             | The model the server expects.                                                                                              |
-| `SHUTDOWN_GRACE_SECONDS`      | `10`                                    | How long a stopping worker waits before it exits. Its running sessions then move to another worker.                       |
+| Variable                      | Default                              | Notes                                                                                                                 |
+| ----------------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `API_URL`                     | required                             | The API on the internal network.                                                                                      |
+| `LIVE_WORKER_ID`              | `worker-live`                        | The M2M client ID.                                                                                                    |
+| `LIVE_WORKER_SECRET`          | required                             | The M2M secret: the API's `TRANSCODER_SECRET`.                                                                        |
+| `LIVE_READ_SECRET`            | required                             | The secret of the MediaMTX user `live-worker`, also MediaMTX's CDN secret for Low-Latency HLS.                        |
+| `MEDIAMTX_HOST`               | required                             | MediaMTX on the internal network (`mediamtx` in compose), for jobs that name no ingest server.                        |
+| `MEDIAMTX_RTSP_PORT`          | `8554`                               | MediaMTX's RTSP port.                                                                                                 |
+| `MEDIAMTX_HLS_PORT`           | `8888`                               | MediaMTX's HLS server, where low-latency sessions check their output.                                                 |
+| `LIVE_MAX_STREAMS_PER_WORKER` | `4`                                  | Sessions one worker runs at once. Each one is an FFmpeg process.                                                      |
+| `HW_ENCODER`                  | `libx264`                            | The video encoder of standard mode.                                                                                   |
+| `LIVE_HTTP_PORT`              | `4200`                               | The port of `/health`, `/stats` and `/live/...`.                                                                      |
+| `LIVE_INTERNAL_URL`           | `http://<hostname>:<LIVE_HTTP_PORT>` | The address registered in `live:owner:<stream id>`.                                                                   |
+| `LIVE_OUTPUT_DIR`             | `<temp dir>/vidcastx-live`           | Where sessions write their HLS. The image sets `/var/lib/vidcastx-live`, where compose mounts `live_hls`.             |
+| `LIVE_RECORDINGS_DIR`         | `<temp dir>/vidcastx-recordings`     | MediaMTX's recordings, on a volume shared with it. The image sets `/var/lib/vidcastx-recordings` (`live_recordings`). |
+| `LIVE_RECORDING_MIN_FREE_MB`  | `2048`                               | Below this much free space on the recordings volume, ingest refuses new sessions.                                     |
+| `LIVE_RECORDING_CONCURRENCY`  | `2`                                  | Recordings joined and uploaded at once.                                                                               |
+| `LIVE_INGEST_SERVER_ID`       | `default`                            | The ingest server whose recordings volume this worker shares. It saves that server's recordings only.                 |
+| `AI_STT_BASE_URL`             | OpenAI's API                         | Speech-to-text for live captions, the same provider as the API's AI.                                                  |
+| `AI_STT_API_KEY`              | none                                 | Its key. Live captions are on when this or `AI_STT_BASE_URL` is set.                                                  |
+| `AI_STT_MODEL`                | `whisper-1`                          | The model the server expects.                                                                                         |
+| `SHUTDOWN_GRACE_SECONDS`      | `10`                                 | How long a stopping worker waits before it exits. Its running sessions then move to another worker.                   |

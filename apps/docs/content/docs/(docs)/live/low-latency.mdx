@@ -24,11 +24,11 @@ A stream cannot have both `latency: low` and [live captions](/docs/live/live-cap
 
 ## Compared
 
-| Latency               | How far behind viewers are | Packaged by                | Delivery                      | Fits                                                  |
-| --------------------- | -------------------------- | -------------------------- | ----------------------------- | ----------------------------------------------------- |
-| `standard`            | about 6 to 10 s            | The live worker, 2 s segments | HLS, through the API or a CDN | Most streams. The only latency with live captions.   |
-| `low`                 | about 2 to 4 s             | MediaMTX, 200 ms parts     | LL-HLS, through the API or a CDN | Q&A and auctions.                                   |
-| WebRTC playback       | under a second             | MediaMTX, relayed per viewer | WebRTC, straight from the live server | Small audiences. One quality only.          |
+| Latency         | How far behind viewers are | Packaged by                   | Delivery                              | Fits                                               |
+| --------------- | -------------------------- | ----------------------------- | ------------------------------------- | -------------------------------------------------- |
+| `standard`      | about 6 to 10 s            | The live worker, 2 s segments | HLS, through the API or a CDN         | Most streams. The only latency with live captions. |
+| `low`           | about 2 to 4 s             | MediaMTX, 200 ms parts        | LL-HLS, through the API or a CDN      | Q&A and auctions.                                  |
+| WebRTC playback | under a second             | MediaMTX, relayed per viewer  | WebRTC, straight from the live server | Small audiences. One quality only.                 |
 
 ## What viewers get
 
@@ -63,21 +63,21 @@ Viewers never reach MediaMTX. The API reads MediaMTX's LL-HLS server and serves 
 
 Media playlists are served at `/api/v1/playback/{playbackId}/ll/{rendition}/{file}` ([Get a low-latency media playlist](/docs/api-reference/playback/get-a-low-latency-media-playlist)). The API passes the LL-HLS query parameters on to MediaMTX:
 
-| Parameter   | Meaning                                                                               |
-| ----------- | ------------------------------------------------------------------------------------- |
-| `_HLS_msn`  | Blocking reload: answer once this media sequence number exists.                       |
-| `_HLS_part` | With `_HLS_msn`: answer once this part of it exists.                                  |
-| `_HLS_skip` | Delta update (`YES` or `v2`): leave out older segments the player already has.        |
+| Parameter   | Meaning                                                                        |
+| ----------- | ------------------------------------------------------------------------------ |
+| `_HLS_msn`  | Blocking reload: answer once this media sequence number exists.                |
+| `_HLS_part` | With `_HLS_msn`: answer once this part of it exists.                           |
+| `_HLS_skip` | Delta update (`YES` or `v2`): leave out older segments the player already has. |
 
 Malformed parameters get `400` `Invalid _HLS_msn, _HLS_part or _HLS_skip`, and a blocking reload that asks for a part too far ahead also gets `400`. While MediaMTX is briefly unavailable, the API answers `503` with `Retry-After: 1`.
 
-| Response                         | `Cache-Control`               | Why                                                                                         |
-| -------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------- |
-| Blocking reload, public stream   | `public, max-age=6`           | It names the part it waited for, so a CDN can share it among viewers for a short time.      |
-| Non-blocking reload              | `no-cache`                    | It changes every 200 ms.                                                                    |
-| Any playlist of a signed stream  | `private, no-store`           | It carries the viewer's token.                                                              |
-| Parts and segments, public       | `public, max-age=31536000, immutable` | Their URLs never change.                                                            |
-| Parts and segments, signed       | `private`, until the token expires | Shared caches must not keep them.                                                      |
+| Response                        | `Cache-Control`                       | Why                                                                                    |
+| ------------------------------- | ------------------------------------- | -------------------------------------------------------------------------------------- |
+| Blocking reload, public stream  | `public, max-age=6`                   | It names the part it waited for, so a CDN can share it among viewers for a short time. |
+| Non-blocking reload             | `no-cache`                            | It changes every 200 ms.                                                               |
+| Any playlist of a signed stream | `private, no-store`                   | It carries the viewer's token.                                                         |
+| Parts and segments, public      | `public, max-age=31536000, immutable` | Their URLs never change.                                                               |
+| Parts and segments, signed      | `private`, until the token expires    | Shared caches must not keep them.                                                      |
 
 Every part, preload hint, init section and segment in the playlist points at the API's segment route, or at the CDN when the server uses one, with the token on a signed stream.
 
@@ -107,13 +107,13 @@ curl -X POST "https://videos.example.com/api/v1/playback/pb_PfwAuu8TgCFuPIWJhMtg
 
 The API answers `201` with the SDP answer and the session's URL in `Location`; send `DELETE` there when the viewer leaves ([End WebRTC playback](/docs/api-reference/playback/end-webrtc-playback)). Trickle ICE is not supported.
 
-| Response | When                                                                                                    |
-| -------- | ------------------------------------------------------------------------------------------------------- |
-| `400`    | `Invalid SDP offer`.                                                                                    |
-| `401`    | A signed stream, and no token.                                                                          |
-| `403`    | The token is invalid or expired.                                                                        |
+| Response | When                                                                                                                                      |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `400`    | `Invalid SDP offer`.                                                                                                                      |
+| `401`    | A signed stream, and no token.                                                                                                            |
+| `403`    | The token is invalid or expired.                                                                                                          |
 | `404`    | The stream is unknown or not live, or WebRTC playback is off for it (`WebRTC playback is not enabled for this stream`) or for the server. |
-| `503`    | The live server could not be reached. Retry, or play over HLS.                                          |
+| `503`    | The live server could not be reached. Retry, or play over HLS.                                                                            |
 
 What to know before you turn it on:
 
@@ -124,10 +124,10 @@ What to know before you turn it on:
 
 ## Trade-offs
 
-| Choice                                   | What you give up                                                                                    |
-| ---------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `latency: low`, viewers 2 to 4 s behind  | Live captions. Players also reload playlists far more often, about once per 200 ms part.            |
-| WebRTC playback, under a second behind   | The quality ladder and CDN delivery: one quality, and every viewer's media comes from the live server. |
+| Choice                                  | What you give up                                                                                       |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `latency: low`, viewers 2 to 4 s behind | Live captions. Players also reload playlists far more often, about once per 200 ms part.               |
+| WebRTC playback, under a second behind  | The quality ladder and CDN delivery: one quality, and every viewer's media comes from the live server. |
 
 ## How it is tested
 

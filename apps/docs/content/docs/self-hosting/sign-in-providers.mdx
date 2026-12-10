@@ -5,10 +5,10 @@ description: Let people sign in to your VidcastX install with GitHub or Discord,
 
 Email and password sign-in is always on. GitHub and Discord sign-in are optional, and each turns on when both its client ID and its client secret are set on the API. There is nothing else to switch: the sign-in and sign-up pages ask the API which providers are on (`GET /api/auth-providers`) and show a button for each.
 
-| Provider | Variables                                       | Callback URL                                   | Scopes                  |
-| -------- | ----------------------------------------------- | ---------------------------------------------- | ----------------------- |
-| GitHub   | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`      | `<API_PUBLIC_URL>/api/auth/callback/github`    | `read:user user:email`  |
-| Discord  | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`    | `<API_PUBLIC_URL>/api/auth/callback/discord`   | `identify email`        |
+| Provider | Variables                                    | Callback URL                                 | Scopes                 |
+| -------- | -------------------------------------------- | -------------------------------------------- | ---------------------- |
+| GitHub   | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`   | `<API_PUBLIC_URL>/api/auth/callback/github`  | `read:user user:email` |
+| Discord  | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | `<API_PUBLIC_URL>/api/auth/callback/discord` | `identify email`       |
 
 The callback goes to the API, because the API runs sign-in. With the layout from [Domains and TLS](/docs/self-hosting/domains-and-tls), GitHub's callback URL is `https://videos.example.com/api/auth/callback/github`. Set your public addresses before you create the apps: the callback URL must match exactly, scheme and port included.
 
@@ -17,11 +17,11 @@ The callback goes to the API, because the API runs sign-in. With the layout from
 1. On GitHub, open **Settings**, then **Developer settings**, **OAuth Apps** and **New OAuth App**. For an organization, use the organization's settings instead.
 2. Fill in the form:
 
-   | Field                      | Value                                                   |
-   | -------------------------- | ------------------------------------------------------- |
+   | Field                      | Value                                                                         |
+   | -------------------------- | ----------------------------------------------------------------------------- |
    | Application name           | The name people see when they approve, such as your company's video platform. |
-   | Homepage URL               | Your `APP_URL`, such as `https://videos.example.com`.   |
-   | Authorization callback URL | `https://videos.example.com/api/auth/callback/github`   |
+   | Homepage URL               | Your `APP_URL`, such as `https://videos.example.com`.                         |
+   | Authorization callback URL | `https://videos.example.com/api/auth/callback/github`                         |
 
 3. Register the app, then generate a client secret.
 4. Copy the client ID and the secret into `prod.env`:
@@ -61,11 +61,11 @@ Accounts are matched by email address. Someone who signs up with email and passw
 
 ## When it fails
 
-| Symptom                                                         | Cause                                                                                                                           |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| No button on the sign-in page                                   | One of the two variables is empty, or the API was not recreated after the change.                                                |
-| GitHub says the redirect URI is not associated with the app     | The app's callback URL differs from `<API_PUBLIC_URL>/api/auth/callback/github`: another host, scheme or port, or a typo.      |
-| Discord says the redirect is invalid                            | The redirect is missing from the application's OAuth2 settings, or differs from the URL above.                                  |
-| Back on the sign-in page after approving                        | `APP_URL` and `API_PUBLIC_URL` have different host names, so the web app cannot see the session. See [Domains and TLS](/docs/self-hosting/domains-and-tls#one-host-name-for-the-app-and-the-api). |
+| Symptom                                                     | Cause                                                                                                                                                                                             |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No button on the sign-in page                               | One of the two variables is empty, or the API was not recreated after the change.                                                                                                                 |
+| GitHub says the redirect URI is not associated with the app | The app's callback URL differs from `<API_PUBLIC_URL>/api/auth/callback/github`: another host, scheme or port, or a typo.                                                                         |
+| Discord says the redirect is invalid                        | The redirect is missing from the application's OAuth2 settings, or differs from the URL above.                                                                                                    |
+| Back on the sign-in page after approving                    | `APP_URL` and `API_PUBLIC_URL` have different host names, so the web app cannot see the session. See [Domains and TLS](/docs/self-hosting/domains-and-tls#one-host-name-for-the-app-and-the-api). |
 
 Keep the client secrets as private as the other secrets in `prod.env`. Anyone with one can impersonate your app to the provider.

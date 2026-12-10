@@ -6,23 +6,35 @@ description: How to report bugs, propose features and send pull requests, and ho
 VidcastX is MIT-licensed and developed in the open on GitHub. This section is for people who change VidcastX itself: fix a bug, add a feature or improve these docs. Set up a machine with [Local development](/docs/contributing/local-development), then read this page for the workflow.
 
 <Cards>
-  <Card title="Local development" href="/docs/contributing/local-development" description="Run the stack from source with hot reload." />
-  <Card title="Commands" href="/docs/contributing/commands" description="The pnpm scripts, and which ones run only in CI." />
+  <Card
+    title="Local development"
+    href="/docs/contributing/local-development"
+    description="Run the stack from source with hot reload."
+  />
+  <Card
+    title="Commands"
+    href="/docs/contributing/commands"
+    description="The pnpm scripts, and which ones run only in CI."
+  />
   <Card title="Testing" href="/docs/contributing/testing" description="Unit, integration and system tests." />
   <Card title="Worktrees" href="/docs/contributing/worktrees" description="Several branches side by side." />
-  <Card title="Writing docs" href="/docs/contributing/writing-docs" description="How this site is built and how to write a page." />
+  <Card
+    title="Writing docs"
+    href="/docs/contributing/writing-docs"
+    description="How this site is built and how to write a page."
+  />
   <Card title="Architecture" href="/docs/architecture/overview" description="How the services fit together." />
 </Cards>
 
 ## Ways to contribute
 
-| You want to                 | Go to                                                                                                                                             |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Report a bug                | A [GitHub issue](https://github.com/pixelactstudio/vidcastx/issues) from the bug report template. Search existing issues first, and name the affected workspace (`apps/api`, `workers/transcoder`, ...). |
-| Ask a question              | [GitHub Discussions](https://github.com/pixelactstudio/vidcastx/discussions).                                                                    |
-| Propose a feature           | The Ideas category of [GitHub Discussions](https://github.com/pixelactstudio/vidcastx/discussions/new?category=ideas). An idea becomes an issue once it is scoped. |
-| Report a vulnerability      | A [private security advisory](https://github.com/pixelactstudio/vidcastx/security/advisories/new), as `.github/SECURITY.md` describes. Never a public issue. |
-| Change code or docs         | A pull request into `dev`, as described below.                                                                                                    |
+| You want to            | Go to                                                                                                                                                                                                    |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Report a bug           | A [GitHub issue](https://github.com/pixelactstudio/vidcastx/issues) from the bug report template. Search existing issues first, and name the affected workspace (`apps/api`, `workers/transcoder`, ...). |
+| Ask a question         | [GitHub Discussions](https://github.com/pixelactstudio/vidcastx/discussions).                                                                                                                            |
+| Propose a feature      | The Ideas category of [GitHub Discussions](https://github.com/pixelactstudio/vidcastx/discussions/new?category=ideas). An idea becomes an issue once it is scoped.                                       |
+| Report a vulnerability | A [private security advisory](https://github.com/pixelactstudio/vidcastx/security/advisories/new), as `.github/SECURITY.md` describes. Never a public issue.                                             |
+| Change code or docs    | A pull request into `dev`, as described below.                                                                                                                                                           |
 
 ## Proposing a feature
 
@@ -32,13 +44,13 @@ VidcastX is MIT-licensed and developed in the open on GitHub. This section is fo
 
 The repository is a Turbo monorepo with pnpm workspaces:
 
-| Folder       | Holds                                                                                                         |
-| ------------ | ------------------------------------------------------------------------------------------------------------- |
-| `apps/`      | The API (`api`), the web app (`app`), these docs (`docs`), the Drizzle launcher (`studio`) and the system tests (`system`). |
-| `workers/`   | The transcoder and the live worker.                                                                           |
-| `packages/`  | Shared code: auth, database, queues, storage, Redis, the player, the UI kit, test setup and FFmpeg helpers.   |
-| `tooling/`   | Shared TypeScript configuration.                                                                              |
-| `scripts/`   | `worktree.sh` and the scripts CI runs.                                                                        |
+| Folder      | Holds                                                                                                                       |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `apps/`     | The API (`api`), the web app (`app`), these docs (`docs`), the Drizzle launcher (`studio`) and the system tests (`system`). |
+| `workers/`  | The transcoder and the live worker.                                                                                         |
+| `packages/` | Shared code: auth, database, queues, storage, Redis, the player, the UI kit, test setup and FFmpeg helpers.                 |
+| `tooling/`  | Shared TypeScript configuration.                                                                                            |
+| `scripts/`  | `worktree.sh` and the scripts CI runs.                                                                                      |
 
 [Architecture overview](/docs/architecture/overview#repository-layout) describes every workspace.
 
@@ -69,10 +81,10 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/):
 <optional body: why the change is needed>
 ```
 
-| Part    | Rule                                                                                                      |
-| ------- | --------------------------------------------------------------------------------------------------------- |
-| Type    | `feat`, `fix`, `refactor`, `perf`, `docs`, `test`, `chore`, `build`, `ci`, `style` or `revert`.           |
-| Scope   | The area touched, such as `api`, `app`, `db`, `ui`, `auth` or `docs`.                                     |
+| Part    | Rule                                                                                                          |
+| ------- | ------------------------------------------------------------------------------------------------------------- |
+| Type    | `feat`, `fix`, `refactor`, `perf`, `docs`, `test`, `chore`, `build`, `ci`, `style` or `revert`.               |
+| Scope   | The area touched, such as `api`, `app`, `db`, `ui`, `auth` or `docs`.                                         |
 | Summary | Imperative, lowercase, no trailing period, at most 72 characters: `feat(videos): add resumable upload retry`. |
 
 Keep one logical change per commit, so a revert removes exactly that change. Land a refactor apart from the behavior change it enables. Never commit `.env` files, build output or debug leftovers such as `console.log`, `debugger` or commented-out code.
@@ -92,12 +104,12 @@ The required check is `CI`. To fix a bug, push a test that reproduces it first, 
 
 CI's Autofix job fixes what it can instead of failing. It commits each fix on your branch and starts CI again on the new head:
 
-| Commit                               | When                                                                                                                                       |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `build: update lockfile`             | A `package.json` changed and `pnpm-lock.yaml` did not follow.                                                                              |
-| `build(db): generate migration`      | The schema changed without a migration. drizzle-kit names it after the branch: `feat/live-streams` gives `NNNN_live_streams.sql`.         |
-| `docs: regenerate the API reference` | A route changed: `pnpm --filter api openapi:export` rewrites `apps/docs/content/openapi.json`.                                             |
-| `style: format`                      | `vp fmt` changes anything.                                                                                                                 |
+| Commit                               | When                                                                                                                              |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `build: update lockfile`             | A `package.json` changed and `pnpm-lock.yaml` did not follow.                                                                     |
+| `build(db): generate migration`      | The schema changed without a migration. drizzle-kit names it after the branch: `feat/live-streams` gives `NNNN_live_streams.sql`. |
+| `docs: regenerate the API reference` | A route changed: `pnpm --filter api openapi:export` rewrites `apps/docs/content/openapi.json`.                                    |
+| `style: format`                      | `vp fmt` changes anything.                                                                                                        |
 
 Run `git pull --ff-only` before your next commit, or your push is refused. Commit a schema change without its migration, and a dependency change without the lockfile: Autofix adds them. A new dependency needs the maintainer's approval first, with an exact version in the `package.json` of the workspace that uses it.
 
@@ -113,22 +125,22 @@ Open the pull request against `dev` and fill in the template in `.github/pull_re
 
 This page is a summary. The rules contributors and coding agents follow live in the repository:
 
-| File                    | Covers                                                                                                         |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `CLAUDE.md`             | The overview: layout, commands, architecture and the workflow.                                                  |
-| `.claude/rules/*.md`    | One file per domain: `api.md`, `frontend.md`, `features.md`, `database.md`, `typesafety.md`, `error-handling.md`, `env-safety.md`, `tooling.md`, `git-workflow.md`, `commit-discipline.md` and more. Read the one for the area you change. |
-| `tasks/lessons.md`      | Mistakes made in this repository and the rule that prevents each.                                               |
+| File                 | Covers                                                                                                                                                                                                                                     |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `CLAUDE.md`          | The overview: layout, commands, architecture and the workflow.                                                                                                                                                                             |
+| `.claude/rules/*.md` | One file per domain: `api.md`, `frontend.md`, `features.md`, `database.md`, `typesafety.md`, `error-handling.md`, `env-safety.md`, `tooling.md`, `git-workflow.md`, `commit-discipline.md` and more. Read the one for the area you change. |
+| `tasks/lessons.md`   | Mistakes made in this repository and the rule that prevents each.                                                                                                                                                                          |
 
 ## Code style
 
-| Rule                       | Detail                                                                                                                                   |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Type safety                | No `any`, no non-null assertions, no unchecked `as` casts, no `@ts-ignore` without a reason. Lint enforces it.                          |
-| TypeScript syntax          | No `enum` or `namespace`: `erasableSyntaxOnly` rejects them. Use `as const` objects or union types.                                       |
-| Environment variables      | Read them only through the workspace's `env.ts`, validated with `@t3-oss/env-core` and Zod. Never `process.env.X` elsewhere.             |
-| Errors                     | Catch specific errors, log the full error object, and never swallow one. Elysia handlers return `status()` with `{ error }`.             |
-| API responses              | Response schemas use `t.Pick` or `t.Omit`, never a raw table schema, so internal columns stay inside the API.                            |
-| Web app                    | Holds no business logic and imports no backend package (Drizzle, BullMQ, the S3 SDK, ioredis). Feature code lives in `apps/app/src/features/<name>/`. |
-| UI components              | Never edit `packages/ui/src/components/`: it is vendored shadcn code. Fix behavior where the component is used.                         |
-| Files                      | Kebab-case file names, PascalCase component exports.                                                                                     |
-| Database                   | Change the schema in `packages/database/src/schema/` and let CI generate the migration. Never `db:push`.                                 |
+| Rule                  | Detail                                                                                                                                                |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Type safety           | No `any`, no non-null assertions, no unchecked `as` casts, no `@ts-ignore` without a reason. Lint enforces it.                                        |
+| TypeScript syntax     | No `enum` or `namespace`: `erasableSyntaxOnly` rejects them. Use `as const` objects or union types.                                                   |
+| Environment variables | Read them only through the workspace's `env.ts`, validated with `@t3-oss/env-core` and Zod. Never `process.env.X` elsewhere.                          |
+| Errors                | Catch specific errors, log the full error object, and never swallow one. Elysia handlers return `status()` with `{ error }`.                          |
+| API responses         | Response schemas use `t.Pick` or `t.Omit`, never a raw table schema, so internal columns stay inside the API.                                         |
+| Web app               | Holds no business logic and imports no backend package (Drizzle, BullMQ, the S3 SDK, ioredis). Feature code lives in `apps/app/src/features/<name>/`. |
+| UI components         | Never edit `packages/ui/src/components/`: it is vendored shadcn code. Fix behavior where the component is used.                                       |
+| Files                 | Kebab-case file names, PascalCase component exports.                                                                                                  |
+| Database              | Change the schema in `packages/database/src/schema/` and let CI generate the migration. Never `db:push`.                                              |

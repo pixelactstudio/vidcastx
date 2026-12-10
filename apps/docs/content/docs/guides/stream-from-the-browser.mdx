@@ -51,11 +51,14 @@ const app = express();
 
 app.post("/api/live/:streamId/publish-token", async (req, res) => {
   // Check your own session here: is this user allowed to broadcast on this stream?
-  const response = await fetch(`${API_URL}/api/v1/live-streams/${encodeURIComponent(req.params.streamId)}/publish-token`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ ttlSeconds: 120 }),
-  });
+  const response = await fetch(
+    `${API_URL}/api/v1/live-streams/${encodeURIComponent(req.params.streamId)}/publish-token`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ ttlSeconds: 120 }),
+    },
+  );
   const body = await response.json();
   if (!response.ok) {
     console.error("VidcastX refused a publish token", body);
@@ -217,14 +220,14 @@ The stream turns `connected`, then `active`, exactly as with an encoder, and pla
 
 ## Common problems
 
-| Status or symptom                     | Cause and fix                                                                                                                                                     |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `409` on `publish-token`              | The stream is disabled, in passthrough mode, or its live server has no WebRTC. The error says which.                                                              |
-| `401` from the WHIP endpoint          | The token is missing, invalid or expired, or the stream key was reset after it was minted. Mint a new one right before publishing.                                |
-| `403` from the WHIP endpoint          | The stream is disabled, already live, in passthrough mode, live streaming is off, or the recordings volume is nearly full.                                       |
-| `404` from the WHIP endpoint          | The stream's live server does not take WebRTC.                                                                                                                   |
-| `503` from the WHIP endpoint          | The live server could not be reached. Try again after the `Retry-After` seconds.                                                                                  |
-| The offer succeeds, no video arrives  | The browser cannot reach UDP `LIVE_WEBRTC_UDP_PORT`, or `LIVE_WEBRTC_HOSTS` lacks the address it should use. Behind strict networks, the operator can add TURN (`LIVE_TURN_URLS`). |
-| `getUserMedia` throws `NotAllowedError` | The user refused, or the page is not served over HTTPS.                                                                                                        |
+| Status or symptom                       | Cause and fix                                                                                                                                                                      |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `409` on `publish-token`                | The stream is disabled, in passthrough mode, or its live server has no WebRTC. The error says which.                                                                               |
+| `401` from the WHIP endpoint            | The token is missing, invalid or expired, or the stream key was reset after it was minted. Mint a new one right before publishing.                                                 |
+| `403` from the WHIP endpoint            | The stream is disabled, already live, in passthrough mode, live streaming is off, or the recordings volume is nearly full.                                                         |
+| `404` from the WHIP endpoint            | The stream's live server does not take WebRTC.                                                                                                                                     |
+| `503` from the WHIP endpoint            | The live server could not be reached. Try again after the `Retry-After` seconds.                                                                                                   |
+| The offer succeeds, no video arrives    | The browser cannot reach UDP `LIVE_WEBRTC_UDP_PORT`, or `LIVE_WEBRTC_HOSTS` lacks the address it should use. Behind strict networks, the operator can add TURN (`LIVE_TURN_URLS`). |
+| `getUserMedia` throws `NotAllowedError` | The user refused, or the page is not served over HTTPS.                                                                                                                            |
 
 For background, see [Going live from the browser](/docs/live/going-live-from-the-browser).

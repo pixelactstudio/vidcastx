@@ -86,19 +86,19 @@ Running work is handed over:
 | Service           | On stop                                                                                                                                                                     |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Transcoder worker | Stops taking jobs and waits up to `SHUTDOWN_GRACE_SECONDS` (default `30`) for running transcodes. A transcode still running then is retried once its lock in Redis expires. |
-| API               | Lets running webhook deliveries, AI stages and fetches of uploads from a URL finish. A fetch that does not finish in time is abandoned, and its video stays a draft.         |
+| API               | Lets running webhook deliveries, AI stages and fetches of uploads from a URL finish. A fetch that does not finish in time is abandoned, and its video stays a draft.        |
 | Live worker       | Waits up to `LIVE_SHUTDOWN_GRACE_SECONDS` (default `10`). Its running sessions then move to another worker.                                                                 |
 
 ## Choosing a tag
 
 `VIDCASTX_TAG` picks the images. Each release is published for amd64 and arm64 under its own version, and moves a floating tag when it is the newest release that tag covers:
 
-| Tag      | Follows                                                         |
-| -------- | --------------------------------------------------------------- |
-| `1.2.3`  | That release only. Recommended.                                 |
-| `1.2`    | The newest patch release of 1.2.                                |
-| `1`      | The newest release of 1.x.                                      |
-| `latest` | The newest stable release.                                      |
+| Tag      | Follows                          |
+| -------- | -------------------------------- |
+| `1.2.3`  | That release only. Recommended.  |
+| `1.2`    | The newest patch release of 1.2. |
+| `1`      | The newest release of 1.x.       |
+| `latest` | The newest stable release.       |
 
 A pre-release, such as `1.3.0-rc.1`, gets only its own tag and never moves `1.2`, `1` or `latest`.
 

@@ -9,17 +9,17 @@ The API follows Mux's model where it can: videos have playback IDs, playback is 
 
 ## What it does
 
-| Area           | What you get                                                                                                                                                                                                                      |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Uploads        | Resumable multipart uploads that go from the client straight to storage with presigned part URLs, direct uploads that let a browser upload without an API key, and uploads from a URL that the API fetches for you.              |
-| Transcoding    | An FFmpeg worker that produces an H.264 HLS ladder up to 1080p (never above the source), a poster, a six-second hover preview, a scrub storyboard and a speech track. Transcodes are scheduled fairly between organizations.      |
-| Playback       | A playback ID per video. The API serves the HLS playlists and hands out short-lived presigned segment URLs, or serves segments as the origin of your CDN. `signed` videos need a JWT playback token that your server creates.    |
-| Sharing        | A public watch page at `/v/{playbackId}`, an embed at `/embed/{playbackId}`, the `@vidcastx/player` web component and React wrapper, oEmbed and link cards, and a deduplicated view count.                                         |
+| Area           | What you get                                                                                                                                                                                                                            |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Uploads        | Resumable multipart uploads that go from the client straight to storage with presigned part URLs, direct uploads that let a browser upload without an API key, and uploads from a URL that the API fetches for you.                     |
+| Transcoding    | An FFmpeg worker that produces an H.264 HLS ladder up to 1080p (never above the source), a poster, a six-second hover preview, a scrub storyboard and a speech track. Transcodes are scheduled fairly between organizations.            |
+| Playback       | A playback ID per video. The API serves the HLS playlists and hands out short-lived presigned segment URLs, or serves segments as the origin of your CDN. `signed` videos need a JWT playback token that your server creates.           |
+| Sharing        | A public watch page at `/v/{playbackId}`, an embed at `/embed/{playbackId}`, the `@vidcastx/player` web component and React wrapper, oEmbed and link cards, and a deduplicated view count.                                              |
 | Live streaming | Ingest over RTMP, RTMPS and SRT, or from a browser over WebRTC (WHIP). Standard HLS, Low-Latency HLS or WebRTC playback, a DVR window, live captions, a recording of every session as a normal video, and simulcast to other platforms. |
-| AI (optional)  | Transcripts, generated and translated captions, chapters, a summary and semantic search, through any OpenAI-compatible speech-to-text and embeddings endpoint and Claude or any OpenAI-compatible chat model.                       |
-| Library        | Nested folders, a trash that keeps videos for 30 days, uploaded caption tracks, and search across titles and transcripts.                                                                                                         |
-| Developers     | Organization API keys, HMAC-signed webhooks with retries and a delivery log, a generated OpenAPI reference, and an MCP server for AI agents.                                                                                      |
-| Teams          | Organizations with members, email invitations and the roles owner, admin and member. Sign-in with email and password, plus GitHub and Discord when you configure them. Email through any SMTP server.                            |
+| AI (optional)  | Transcripts, generated and translated captions, chapters, a summary and semantic search, through any OpenAI-compatible speech-to-text and embeddings endpoint and Claude or any OpenAI-compatible chat model.                           |
+| Library        | Nested folders, a trash that keeps videos for 30 days, uploaded caption tracks, and search across titles and transcripts.                                                                                                               |
+| Developers     | Organization API keys, HMAC-signed webhooks with retries and a delivery log, a generated OpenAPI reference, and an MCP server for AI agents.                                                                                            |
+| Teams          | Organizations with members, email invitations and the roles owner, admin and member. Sign-in with email and password, plus GitHub and Discord when you configure them. Email through any SMTP server.                                   |
 
 Live streaming and AI are off until you turn them on. With neither configured, uploads, transcoding and playback work the same.
 

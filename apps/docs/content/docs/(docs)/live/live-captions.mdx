@@ -25,16 +25,16 @@ curl -X PATCH https://videos.example.com/api/v1/live-streams/ls_V1StGXR8Z5jdHi6B
   -d '{"liveCaptions": true, "liveCaptionsLanguage": "en"}'
 ```
 
-| Field                  | Default | Meaning                                                                                                   |
-| ---------------------- | ------- | --------------------------------------------------------------------------------------------------------- |
-| `liveCaptions`         | `false` | Caption each session of the stream.                                                                       |
+| Field                  | Default | Meaning                                                                                                                  |
+| ---------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `liveCaptions`         | `false` | Caption each session of the stream.                                                                                      |
 | `liveCaptionsLanguage` | `en`    | The spoken language, as a two-letter ISO 639-1 code. The provider transcribes in it and players label the track with it. |
 
 The API refuses the setting with `400` in two cases:
 
-| `error`                                                                                                       | Fix                                                     |
-| ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `Live captions need a speech-to-text provider: set AI_STT_BASE_URL or AI_STT_API_KEY on the API and the live worker` | The server's owner configures a provider.          |
+| `error`                                                                                                                                   | Fix                                              |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `Live captions need a speech-to-text provider: set AI_STT_BASE_URL or AI_STT_API_KEY on the API and the live worker`                      | The server's owner configures a provider.        |
 | `Live captions need standard latency: they are transcribed a few seconds behind live, from segments a low-latency session does not write` | Set `latency` to `standard` in the same request. |
 
 The change applies from the next session; a session that is already live keeps going without captions. If speech-to-text is later removed from the server, new sessions start without captions and the stream keeps the setting, so captions come back once a provider is configured again.

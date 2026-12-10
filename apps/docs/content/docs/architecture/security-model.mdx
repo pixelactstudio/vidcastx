@@ -46,13 +46,13 @@ flowchart LR
 
 People sign in to the web app through Better Auth: email and password, plus GitHub and Discord when both their client ID and secret are set. Sessions live in Redis and in PostgreSQL, and the cookie is `better-auth.session_token`.
 
-| Check                        | How                                                                                                                                                                 |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Cross-origin requests        | The API allows credentialed CORS only from `TRUSTED_ORIGINS`. Better Auth uses the same list for its CSRF and OAuth redirect checks.                               |
-| Password reset               | Revokes the user's sessions.                                                                                                                                        |
-| Email verification           | Required before sign-in when `EMAIL_VERIFICATION_REQUIRED` is on. Unset, it is on exactly when `SMTP_HOST` is set.                                                  |
-| Deleted account              | Every session is revoked at once, and new sessions are refused.                                                                                                     |
-| Organization                 | Every request runs in the session's active organization. A deleted organization, or one the user is no longer a member of, is refused.                            |
+| Check                 | How                                                                                                                                    |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Cross-origin requests | The API allows credentialed CORS only from `TRUSTED_ORIGINS`. Better Auth uses the same list for its CSRF and OAuth redirect checks.   |
+| Password reset        | Revokes the user's sessions.                                                                                                           |
+| Email verification    | Required before sign-in when `EMAIL_VERIFICATION_REQUIRED` is on. Unset, it is on exactly when `SMTP_HOST` is set.                     |
+| Deleted account       | Every session is revoked at once, and new sessions are refused.                                                                        |
+| Organization          | Every request runs in the session's active organization. A deleted organization, or one the user is no longer a member of, is refused. |
 
 Roles are per organization: `owner`, `admin` and `member`. Managing API keys and webhook endpoints requires an owner or admin, and so does a permanent delete, except of a member's own draft. [Authentication](/docs/authentication) lists what each role may do.
 
@@ -60,13 +60,13 @@ Roles are per organization: `owner`, `admin` and `member`. Managing API keys and
 
 Servers call the API with an organization API key in `Authorization: Bearer vcx_live_...`.
 
-| Property      | Detail                                                                                                                         |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Secret        | `vcx_live_` followed by 24 random bytes in base64url. Returned once, when the key is created.                                  |
-| Storage       | Only a SHA-256 hash, plus the first 15 characters (`prefix`) so people can tell keys apart.                                    |
-| Scope         | One organization, with the `admin` role.                                                                                        |
-| Limits        | A key cannot create, list or revoke keys: those routes need a signed-in owner or admin.                                       |
-| Revocation    | A revoked key is refused on the next request. `lastUsedAt` is updated at most once a minute.                                  |
+| Property   | Detail                                                                                        |
+| ---------- | --------------------------------------------------------------------------------------------- |
+| Secret     | `vcx_live_` followed by 24 random bytes in base64url. Returned once, when the key is created. |
+| Storage    | Only a SHA-256 hash, plus the first 15 characters (`prefix`) so people can tell keys apart.   |
+| Scope      | One organization, with the `admin` role.                                                      |
+| Limits     | A key cannot create, list or revoke keys: those routes need a signed-in owner or admin.       |
+| Revocation | A revoked key is refused on the next request. `lastUsedAt` is updated at most once a minute.  |
 
 The API tries the API key first and the session second. Every handler filters by the caller's organization, so one organization never sees another's rows.
 
@@ -114,12 +114,12 @@ What a worker may change is narrow. A transcoder status report is accepted only 
 
 Encoders talk to MediaMTX, never to the API. MediaMTX asks the API about every connection (`authMethod: http`, `POST /api/internal/live/auth`):
 
-| Who                         | Credential                                                                                                  |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Who                         | Credential                                                                                                      |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | An encoder (RTMP, SRT)      | The stream key, `<live stream id>_<secret>`. Only a SHA-256 of the secret is stored, compared in constant time. |
-| A browser going live (WHIP) | A publish token from the API, valid for 5 minutes by default.                                               |
-| The live worker             | The user `live-worker` with `LIVE_READ_SECRET`, allowed to read, and to publish low-latency renditions.     |
-| MediaMTX's WebRTC relay     | The user `live-relay` with `LIVE_READ_SECRET`.                                                              |
+| A browser going live (WHIP) | A publish token from the API, valid for 5 minutes by default.                                                   |
+| The live worker             | The user `live-worker` with `LIVE_READ_SECRET`, allowed to read, and to publish low-latency renditions.         |
+| MediaMTX's WebRTC relay     | The user `live-relay` with `LIVE_READ_SECRET`.                                                                  |
 
 Refused attempts that presented a credential count toward a limit of 10 a minute per client address and encoder. `POST /api/internal/live/events` carries no credential: the API treats it as a hint and reads the real state from MediaMTX's control API. The live worker strips `LIVE_READ_SECRET` from everything it logs and reports.
 
@@ -127,24 +127,24 @@ Refused attempts that presented a credential count toward a limit of 10 a minute
 
 Three features make the API or a worker connect to an address a user chose:
 
-| Feature                         | Guard                                                                                                                                                                                                                    |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Webhook endpoints               | http or https only, no credentials in the URL, and every address the host resolves to must be public: no loopback, private, link-local, multicast or reserved ranges. Checked when the endpoint is saved and again before every delivery, and the request connects to the checked address so a second DNS answer cannot redirect it. |
-| Upload from a URL               | The same check on the URL and on each of up to 3 redirects, with the same pinning. The size is limited by `INGEST_MAX_BYTES` while the file streams.                                                                    |
-| Simulcast targets               | The same address check when the target is saved and again when the live worker asks for it.                                                                                                                            |
+| Feature           | Guard                                                                                                                                                                                                                                                                                                                                |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Webhook endpoints | http or https only, no credentials in the URL, and every address the host resolves to must be public: no loopback, private, link-local, multicast or reserved ranges. Checked when the endpoint is saved and again before every delivery, and the request connects to the checked address so a second DNS answer cannot redirect it. |
+| Upload from a URL | The same check on the URL and on each of up to 3 redirects, with the same pinning. The size is limited by `INGEST_MAX_BYTES` while the file streams.                                                                                                                                                                                 |
+| Simulcast targets | The same address check when the target is saved and again when the live worker asks for it.                                                                                                                                                                                                                                          |
 
 `WEBHOOKS_ALLOW_PRIVATE_URLS`, `INGEST_ALLOW_PRIVATE_URLS` and `SIMULCAST_ALLOW_PRIVATE_URLS` turn the address check off for local development. Leave them off in production.
 
 ## Secrets at rest
 
-| Secret                 | Stored as                                                                                                                                                       |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Passwords              | Better Auth's password hash.                                                                                                                                    |
-| API keys               | SHA-256 hash.                                                                                                                                                   |
-| Stream keys            | SHA-256 hash of the secret part.                                                                                                                                |
-| Direct upload tokens   | Hash only (`upload.tokenHash`).                                                                                                                                 |
-| Webhook signing secrets | In clear (`whsec_...`), because the API needs them to sign each delivery. Shown on create and on rotate.                                                       |
-| Simulcast stream keys  | AES-256-GCM with `SIMULCAST_ENCRYPTION_KEY` (64 hex characters). Only the live worker receives them decrypted. Changing the key makes the stored ones unreadable. |
+| Secret                  | Stored as                                                                                                                                                         |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Passwords               | Better Auth's password hash.                                                                                                                                      |
+| API keys                | SHA-256 hash.                                                                                                                                                     |
+| Stream keys             | SHA-256 hash of the secret part.                                                                                                                                  |
+| Direct upload tokens    | Hash only (`upload.tokenHash`).                                                                                                                                   |
+| Webhook signing secrets | In clear (`whsec_...`), because the API needs them to sign each delivery. Shown on create and on rotate.                                                          |
+| Simulcast stream keys   | AES-256-GCM with `SIMULCAST_ENCRYPTION_KEY` (64 hex characters). Only the live worker receives them decrypted. Changing the key makes the stored ones unreadable. |
 
 Webhook deliveries carry `VidcastX-Signature: t=<unix time>,v1=<hex>`, an HMAC-SHA256 of `<t>.<raw body>` with the endpoint's secret. Receivers should reject a timestamp more than 300 seconds old; see [Verifying webhooks](/docs/api-reference/verifying-webhooks).
 

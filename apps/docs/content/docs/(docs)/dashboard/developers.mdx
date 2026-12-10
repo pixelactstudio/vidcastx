@@ -35,12 +35,12 @@ A webhook endpoint is a URL on your server that VidcastX sends a signed JSON `PO
 
 Choose **Add webhook**:
 
-| Field                          | Meaning                                                                                                        |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| **Endpoint URL**               | A full `https://` (or `http://`) URL, up to 2,048 characters.                                                  |
-| **Description (optional)**     | A note for your team, such as "Production", up to 500 characters.                                              |
-| **Enabled**                    | On by default. Off, events are not sent to the endpoint.                                                       |
-| **Only send selected events**  | Off by default, which sends every event, including ones added to VidcastX later. On, it shows a checklist of events with a line on each; tick at least one. |
+| Field                         | Meaning                                                                                                                                                     |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Endpoint URL**              | A full `https://` (or `http://`) URL, up to 2,048 characters.                                                                                               |
+| **Description (optional)**    | A note for your team, such as "Production", up to 500 characters.                                                                                           |
+| **Enabled**                   | On by default. Off, events are not sent to the endpoint.                                                                                                    |
+| **Only send selected events** | Off by default, which sends every event, including ones added to VidcastX later. On, it shows a checklist of events with a line on each; tick at least one. |
 
 The events cover videos (`video.ready`, `video.failed` and others), direct uploads, live streams, live sessions and simulcast targets. [Webhook events](/docs/integrations/webhook-events) lists them all with their payloads.
 
@@ -50,11 +50,11 @@ After **Add webhook**, **Your signing secret** shows the secret once. Your serve
 
 The **…** menu on an endpoint has:
 
-| Item              | What it does                                                                                                     |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------- |
-| **Edit**          | Changes the URL, description, **Enabled** and the events. Saved with **Save changes**.                           |
+| Item              | What it does                                                                                                                                                                       |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Edit**          | Changes the URL, description, **Enabled** and the events. Saved with **Save changes**.                                                                                             |
 | **Rotate secret** | After you confirm, makes a new signing secret and shows it once in **Your new signing secret**. The old secret stops verifying right away, so update your server with the new one. |
-| **Delete**        | After you confirm, stops sending events to the endpoint and removes its delivery log.                             |
+| **Delete**        | After you confirm, stops sending events to the endpoint and removes its delivery log.                                                                                              |
 
 ### The delivery log
 
@@ -62,13 +62,13 @@ The **…** menu on an endpoint has:
 
 **Deliveries** on an endpoint opens its log, newest first:
 
-| Column       | Meaning                                                                    |
-| ------------ | -------------------------------------------------------------------------- |
-| **Event**    | The event type.                                                            |
+| Column       | Meaning                                                                               |
+| ------------ | ------------------------------------------------------------------------------------- |
+| **Event**    | The event type.                                                                       |
 | **Status**   | **Pending** (not delivered yet, or waiting for a retry), **Delivered** or **Failed**. |
-| **Attempts** | How many times VidcastX has tried.                                         |
-| **Response** | The HTTP status of the last attempt, and the error when there was one.     |
-| **When**     | When the delivery was created.                                             |
+| **Attempts** | How many times VidcastX has tried.                                                    |
+| **Response** | The HTTP status of the last attempt, and the error when there was one.                |
+| **When**     | When the delivery was created.                                                        |
 
 The log shows the latest 50 deliveries; **Show older deliveries** shows up to 100. **Refresh** reloads it.
 

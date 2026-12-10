@@ -58,10 +58,10 @@ rm prod.env.bak
 
 Nothing else needs to change for this page. The public addresses in `prod.env` already point at this machine:
 
-| Variable             | Value in the template   | What it is                                                                                    |
-| -------------------- | ----------------------- | --------------------------------------------------------------------------------------------- |
-| `APP_URL`            | `http://localhost:4000` | The web app. The API accepts the web app's requests from this origin only.                   |
-| `API_PUBLIC_URL`     | `http://localhost:4001` | The API. Playback URLs point here.                                                            |
+| Variable             | Value in the template   | What it is                                                                                       |
+| -------------------- | ----------------------- | ------------------------------------------------------------------------------------------------ |
+| `APP_URL`            | `http://localhost:4000` | The web app. The API accepts the web app's requests from this origin only.                       |
+| `API_PUBLIC_URL`     | `http://localhost:4001` | The API. Playback URLs point here.                                                               |
 | `S3_PUBLIC_ENDPOINT` | `http://localhost:9000` | The storage (MinIO) as a browser or `curl` reaches it. Presigned upload and segment URLs use it. |
 
 `SMTP_HOST` stays empty, so no email is sent and signing up needs no email verification. Live streaming and AI stay off.
@@ -266,14 +266,14 @@ echo "http://localhost:4000/v/$PLAYBACK_ID?token=$TOKEN"
 
 ## If something goes wrong
 
-| Symptom                                                                 | Cause and fix                                                                                                                                                                                                       |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `docker compose up` stops and names a variable, such as `POSTGRES_PASSWORD` | That secret is empty in `prod.env`. Run the configuration step again, or fill it in by hand.                                                                                                                         |
-| Signing up fails in the browser                                         | The page is open on another address than `APP_URL`, such as `http://127.0.0.1:4000`. The API accepts the web app's requests from `APP_URL` only. Open `http://localhost:4000`.                                       |
-| The `PUT` of the part fails or `ETAG` is empty                          | `curl` cannot reach `S3_PUBLIC_ENDPOINT`, or the `Content-Type` of the `PUT` differs from the one sent to `init`. Check that port 9000 is open and both say `video/mp4`.                                             |
-| `{"error":"Unauthorized"}`                                              | `VIDCASTX_API_KEY` is empty, mistyped or revoked.                                                                                                                                                                   |
-| The video ends `failed`                                                 | `failureReason` says which step failed. The transcoder's log has the details: `docker compose -f docker-compose.prod.yml --env-file prod.env logs worker`.                                                           |
-| The watch page says "This video is private"                             | The video's visibility is `private`. Add a token as in the last step, or make it public with `PATCH /api/v1/videos/{id}` and `{"visibility": "public"}`.                                                             |
+| Symptom                                                                     | Cause and fix                                                                                                                                                                  |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `docker compose up` stops and names a variable, such as `POSTGRES_PASSWORD` | That secret is empty in `prod.env`. Run the configuration step again, or fill it in by hand.                                                                                   |
+| Signing up fails in the browser                                             | The page is open on another address than `APP_URL`, such as `http://127.0.0.1:4000`. The API accepts the web app's requests from `APP_URL` only. Open `http://localhost:4000`. |
+| The `PUT` of the part fails or `ETAG` is empty                              | `curl` cannot reach `S3_PUBLIC_ENDPOINT`, or the `Content-Type` of the `PUT` differs from the one sent to `init`. Check that port 9000 is open and both say `video/mp4`.       |
+| `{"error":"Unauthorized"}`                                                  | `VIDCASTX_API_KEY` is empty, mistyped or revoked.                                                                                                                              |
+| The video ends `failed`                                                     | `failureReason` says which step failed. The transcoder's log has the details: `docker compose -f docker-compose.prod.yml --env-file prod.env logs worker`.                     |
+| The watch page says "This video is private"                                 | The video's visibility is `private`. Add a token as in the last step, or make it public with `PATCH /api/v1/videos/{id}` and `{"visibility": "public"}`.                       |
 
 [Troubleshooting](/docs/self-hosting/troubleshooting) covers more cases.
 

@@ -47,15 +47,15 @@ else console.log(`${health.width}x${health.height} at ${health.frameRate} fps, $
 }
 ```
 
-| Field                     | Meaning                                                                                                                  |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `status`                  | The stream's status.                                                                                                    |
-| `health`                  | The latest sample, or `null` (see below).                                                                                |
-| `measuredAt`              | When the sample ended.                                                                                                   |
-| `sampleSeconds`           | How many seconds of video the sample read: 6.                                                                            |
-| `width`, `height`         | The resolution of the encoder's video, in pixels.                                                                        |
-| `frameRate`               | Frames per second, to two decimals, worked out from the packets' timestamps.                                            |
-| `videoBitrateKbps`        | The video's bitrate in kbit/s over the sample, as a whole number. Audio is not included.                                |
+| Field                     | Meaning                                                                                                                                                       |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `status`                  | The stream's status.                                                                                                                                          |
+| `health`                  | The latest sample, or `null` (see below).                                                                                                                     |
+| `measuredAt`              | When the sample ended.                                                                                                                                        |
+| `sampleSeconds`           | How many seconds of video the sample read: 6.                                                                                                                 |
+| `width`, `height`         | The resolution of the encoder's video, in pixels.                                                                                                             |
+| `frameRate`               | Frames per second, to two decimals, worked out from the packets' timestamps.                                                                                  |
+| `videoBitrateKbps`        | The video's bitrate in kbit/s over the sample, as a whole number. Audio is not included.                                                                      |
 | `keyframeIntervalSeconds` | The average time between keyframes, to two decimals. `null` when the sample held fewer than two keyframes, which means the interval is longer than 3 seconds. |
 
 Any of the measured fields is `null` when the sample could not tell.
@@ -76,12 +76,12 @@ A sample runs only when someone asks, at most once every 10 seconds per stream. 
 
 ## What healthy looks like
 
-| Measure          | Healthy                                                                                 | Why                                                                                                     |
-| ---------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Keyframe interval | 2 s, give or take 0.25 s                                                               | Segments are cut on keyframes. Other intervals add delay and make players stall.                       |
-| Video bitrate    | Close to what the encoder is set to, and steady. At least 500 kbps.                     | A bitrate far below the setting means the encoder or its upload cannot keep up.                        |
-| Frame rate       | What the encoder is set to: 30 or 60, for example.                                     | A lower number means the encoder is dropping frames.                                                    |
-| Resolution       | What the encoder is set to.                                                             | In `standard` mode the quality ladder stops at the input's height, so a small input means a small ladder. |
+| Measure           | Healthy                                                             | Why                                                                                                       |
+| ----------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Keyframe interval | 2 s, give or take 0.25 s                                            | Segments are cut on keyframes. Other intervals add delay and make players stall.                          |
+| Video bitrate     | Close to what the encoder is set to, and steady. At least 500 kbps. | A bitrate far below the setting means the encoder or its upload cannot keep up.                           |
+| Frame rate        | What the encoder is set to: 30 or 60, for example.                  | A lower number means the encoder is dropping frames.                                                      |
+| Resolution        | What the encoder is set to.                                         | In `standard` mode the quality ladder stops at the input's height, so a small input means a small ladder. |
 
 For a `passthrough` stream at [low latency](/docs/live/low-latency), a 1-second keyframe interval is fine too.
 
@@ -91,10 +91,10 @@ The **Status** card on a stream's page shows the four numbers while an encoder i
 
 It warns in two cases:
 
-| Warning                                                                                                                            | When                                                       |
-| ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| Set the encoder's keyframe interval to 2 s: segments are cut on keyframes, so other intervals add delay and stalls.                | The interval is more than 0.25 s away from 2 s, or over 3 s. |
-| The bitrate is very low: viewers will see a blurry picture. Check the encoder's bitrate setting.                                   | The video bitrate is under 500 kbps.                       |
+| Warning                                                                                                             | When                                                         |
+| ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Set the encoder's keyframe interval to 2 s: segments are cut on keyframes, so other intervals add delay and stalls. | The interval is more than 0.25 s away from 2 s, or over 3 s. |
+| The bitrate is very low: viewers will see a blurry picture. Check the encoder's bitrate setting.                    | The video bitrate is under 500 kbps.                         |
 
 ## Troubleshooting
 

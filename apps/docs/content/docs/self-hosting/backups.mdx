@@ -7,12 +7,12 @@ An install keeps its state in three places: the Postgres database, the bucket th
 
 ## What to back up
 
-| What              | Where                                               | Why                                                                                                                       |
-| ----------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| The database      | The `postgres_data` volume                          | Accounts, organizations, videos, captions, transcripts, API keys, webhooks and live streams. Without it the files mean nothing. |
-| The bucket        | The `minio_data` volume, or your S3 provider        | Sources, renditions, posters, captions and recordings. Without it the videos cannot play.                                |
-| `prod.env`        | The root of the checkout                            | The secrets that sign sessions and tokens, and the passwords the data volumes were created with.                         |
-| `live-node.env`   | Each live node                                      | Only with [live nodes](/docs/self-hosting/live-servers). Its secrets are the main machine's.                              |
+| What            | Where                                        | Why                                                                                                                             |
+| --------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| The database    | The `postgres_data` volume                   | Accounts, organizations, videos, captions, transcripts, API keys, webhooks and live streams. Without it the files mean nothing. |
+| The bucket      | The `minio_data` volume, or your S3 provider | Sources, renditions, posters, captions and recordings. Without it the videos cannot play.                                       |
+| `prod.env`      | The root of the checkout                     | The secrets that sign sessions and tokens, and the passwords the data volumes were created with.                                |
+| `live-node.env` | Each live node                               | Only with [live nodes](/docs/self-hosting/live-servers). Its secrets are the main machine's.                                    |
 
 Redis, `transcoder_tmp`, `live_hls` and `live_recordings` hold work in progress. [Redis](#redis) explains what a lost Redis costs.
 
@@ -118,14 +118,14 @@ Redis holds the job queues, a copy of the sessions and other short-lived state. 
 
 Keep a copy of `prod.env` with the backups, encrypted or in a password manager. Losing a secret costs this much:
 
-| Secret                     | When it is lost or changed                                                                                  |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `BETTER_AUTH_SECRET`       | Everyone signs in again.                                                                                    |
-| `PLAYBACK_SIGNING_SECRET`  | Signed playback tokens and live publish tokens already handed out stop working. Issue new ones.             |
-| `JWT_SECRET`               | Restart the workers so they fetch new tokens.                                                               |
-| `TRANSCODER_SECRET`        | Set the new value on every worker and live node.                                                            |
-| `SIMULCAST_ENCRYPTION_KEY` | The stored simulcast stream keys cannot be read any more. Enter every simulcast target's key again.         |
-| `POSTGRES_PASSWORD`        | The API cannot connect to the existing database. Postgres keeps the password it was created with.          |
+| Secret                     | When it is lost or changed                                                                          |
+| -------------------------- | --------------------------------------------------------------------------------------------------- |
+| `BETTER_AUTH_SECRET`       | Everyone signs in again.                                                                            |
+| `PLAYBACK_SIGNING_SECRET`  | Signed playback tokens and live publish tokens already handed out stop working. Issue new ones.     |
+| `JWT_SECRET`               | Restart the workers so they fetch new tokens.                                                       |
+| `TRANSCODER_SECRET`        | Set the new value on every worker and live node.                                                    |
+| `SIMULCAST_ENCRYPTION_KEY` | The stored simulcast stream keys cannot be read any more. Enter every simulcast target's key again. |
+| `POSTGRES_PASSWORD`        | The API cannot connect to the existing database. Postgres keeps the password it was created with.   |
 
 [Security](/docs/self-hosting/security#secrets) explains each secret.
 

@@ -31,23 +31,23 @@ curl -G https://videos.example.com/api/v1/search \
 }
 ```
 
-| Parameter | Value                                                                  |
-| --------- | ---------------------------------------------------------------------- |
+| Parameter | Value                                                                    |
+| --------- | ------------------------------------------------------------------------ |
 | `q`       | What to look for: 1 to 500 characters. Spaces at either end are trimmed. |
-| `limit`   | How many results: 1 to 50, 10 by default.                              |
+| `limit`   | How many results: 1 to 50, 10 by default.                                |
 
 Any member of the organization can search, and so can an API key. Results come only from that organization's videos, and never from the trash. Request details: [Search the library](/docs/api-reference/search/search-the-library).
 
 ## Results
 
-| Field          | Meaning                                                                                        |
-| -------------- | ---------------------------------------------------------------------------------------------- |
-| `videoId`      | The video (`vid_…`).                                                                           |
-| `title`        | Its title.                                                                                     |
-| `playbackId`   | Its playback ID, to build a player or watch link.                                              |
-| `startSeconds` | Where the matching passage starts. Seek the player here.                                       |
-| `endSeconds`   | Where it ends, or `null` for a title-only match.                                               |
-| `snippet`      | The passage, up to 300 characters, or `null` for a title-only match.                           |
+| Field          | Meaning                                                                                           |
+| -------------- | ------------------------------------------------------------------------------------------------- |
+| `videoId`      | The video (`vid_…`).                                                                              |
+| `title`        | Its title.                                                                                        |
+| `playbackId`   | Its playback ID, to build a player or watch link.                                                 |
+| `startSeconds` | Where the matching passage starts. Seek the player here.                                          |
+| `endSeconds`   | Where it ends, or `null` for a title-only match.                                                  |
+| `snippet`      | The passage, up to 300 characters, or `null` for a title-only match.                              |
 | `score`        | Cosine similarity, from about 0 to 1 (higher is closer). Semantic mode only; `null` in text mode. |
 
 To open a result at its moment, use the `t` parameter of the watch page or the embed, for example `https://videos.example.com/v/pb_Xc3Lp9QzR2mT7vKw1nB5d?t=754`, or `seekTo(startSeconds)` on the [player](/docs/video/player).

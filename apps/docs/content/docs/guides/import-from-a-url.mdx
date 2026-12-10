@@ -52,12 +52,12 @@ The response is the same video object as for an upload (shortened here). Without
 
 The API checks the URL's shape at once and answers `400` when it is wrong:
 
-| Error                                                        | Cause                                              |
-| ------------------------------------------------------------ | -------------------------------------------------- |
-| `input.url is not a valid URL`                               | The value does not parse as a URL.                 |
-| `input.url must use http or https`                           | Another scheme, such as `ftp:` or `s3:`.           |
-| `input.url must not contain credentials`                     | The URL has a `user:password@` part.               |
-| `Send either filename or input, not both`                    | The body has both.                                 |
+| Error                                     | Cause                                    |
+| ----------------------------------------- | ---------------------------------------- |
+| `input.url is not a valid URL`            | The value does not parse as a URL.       |
+| `input.url must use http or https`        | Another scheme, such as `ftp:` or `s3:`. |
+| `input.url must not contain credentials`  | The URL has a `user:password@` part.     |
+| `Send either filename or input, not both` | The body has both.                       |
 
 </Step>
 <Step>
@@ -122,14 +122,14 @@ Run it with `node import.ts` on Node 22.18 or later, in a project whose `package
 
 The API keeps the reason for a failed fetch out of the response; the API log has it, on a line that starts with `[ingest] Could not fetch the source of video vid_…`.
 
-| Cause in the log                                                   | Fix                                                                                                                                                |
-| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Source answered HTTP 403` (or another status)                     | The URL needs a cookie, a header or a fresh signature. Use a public URL or a presigned one with enough time left.                                  |
-| `Source Content-Type "text/html" is not video/* or application/octet-stream` | The URL leads to a web page (a login or a share page), not to the file. Use the direct download link.                                  |
-| `Source URL refused`                                               | The host resolves to a private or loopback address. Self-hosters testing with a local file server can set `INGEST_ALLOW_PRIVATE_URLS=true`; leave it off in production. |
-| `More than 3 redirects`                                            | Resolve the redirects yourself and send the final URL.                                                                                             |
-| `larger than INGEST_MAX_BYTES`                                     | The file is over the limit. Raise `INGEST_MAX_BYTES`, or upload the file with the [multipart flow](/docs/guides/upload-from-your-server).          |
-| A timeout                                                          | The source is slow or the file is large. Raise `INGEST_TIMEOUT_SECONDS`, or upload the file yourself.                                             |
+| Cause in the log                                                             | Fix                                                                                                                                                                     |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Source answered HTTP 403` (or another status)                               | The URL needs a cookie, a header or a fresh signature. Use a public URL or a presigned one with enough time left.                                                       |
+| `Source Content-Type "text/html" is not video/* or application/octet-stream` | The URL leads to a web page (a login or a share page), not to the file. Use the direct download link.                                                                   |
+| `Source URL refused`                                                         | The host resolves to a private or loopback address. Self-hosters testing with a local file server can set `INGEST_ALLOW_PRIVATE_URLS=true`; leave it off in production. |
+| `More than 3 redirects`                                                      | Resolve the redirects yourself and send the final URL.                                                                                                                  |
+| `larger than INGEST_MAX_BYTES`                                               | The file is over the limit. Raise `INGEST_MAX_BYTES`, or upload the file with the [multipart flow](/docs/guides/upload-from-your-server).                               |
+| A timeout                                                                    | The source is slow or the file is large. Raise `INGEST_TIMEOUT_SECONDS`, or upload the file yourself.                                                                   |
 
 A video that downloads but then fails in processing has `"failureReason": "Processing failed"`: the file was fetched, and the transcoder could not use it, for example because it is not a video FFmpeg can read.
 

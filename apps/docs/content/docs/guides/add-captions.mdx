@@ -84,11 +84,11 @@ node upload-captions.ts vid_V1StGXR8Z5jdHi6BmyT2a en ./captions.en.vtt
 }
 ```
 
-| Field      | Required | Description                                                                                                         |
-| ---------- | -------- | ------------------------------------------------------------------------------------------------------------------- |
-| `language` | Yes      | A language tag such as `en`, `pt-BR` or `zh-Hant`: two or three lowercase letters, then optional subtags.           |
-| `label`    | No       | What players show in their captions menu, 1 to 100 characters. Defaults to the language's English name.             |
-| `vtt`      | Yes      | The WebVTT file's contents, at most 1 MB.                                                                           |
+| Field      | Required | Description                                                                                               |
+| ---------- | -------- | --------------------------------------------------------------------------------------------------------- |
+| `language` | Yes      | A language tag such as `en`, `pt-BR` or `zh-Hant`: two or three lowercase letters, then optional subtags. |
+| `label`    | No       | What players show in their captions menu, 1 to 100 characters. Defaults to the language's English name.   |
+| `vtt`      | Yes      | The WebVTT file's contents, at most 1 MB.                                                                 |
 
 An uploaded track replaces whatever track the video has in that language, and the API sends the `video.captions.ready` webhook. You can upload at any time, also while the video is still processing; only a video in the trash refuses (`409`). Generated and translated tracks never replace an uploaded one, so your file stays even when AI runs again later.
 
@@ -120,13 +120,13 @@ The source is the track in the transcript's language, or else the oldest track t
 
 To translate every video automatically, the operator lists the languages in `AI_CAPTION_LANGUAGES` (for example `es,fr,de`); each AI run then ends with those translations.
 
-| Status | Error                                                                    | Meaning                                                     |
-| ------ | ------------------------------------------------------------------------ | ----------------------------------------------------------- |
-| `409`  | `AI translation is not configured on this server`                        | No language model is set up.                                |
-| `409`  | `The video is not ready`                                                 | Wait for `video.ready`.                                     |
-| `409`  | `The video has no captions to translate`                                 | Upload captions, or wait for the generated track.           |
-| `409`  | `An AI run is already in progress`                                       | Try again when the current run ends.                        |
-| `400`  | `Every language asked for is the source's own or has uploaded captions`  | Nothing to do.                                              |
+| Status | Error                                                                   | Meaning                                           |
+| ------ | ----------------------------------------------------------------------- | ------------------------------------------------- |
+| `409`  | `AI translation is not configured on this server`                       | No language model is set up.                      |
+| `409`  | `The video is not ready`                                                | Wait for `video.ready`.                           |
+| `409`  | `The video has no captions to translate`                                | Upload captions, or wait for the generated track. |
+| `409`  | `An AI run is already in progress`                                      | Try again when the current run ends.              |
+| `400`  | `Every language asked for is the source's own or has uploaded captions` | Nothing to do.                                    |
 
 ## Check that it worked
 
@@ -140,8 +140,22 @@ curl "$VIDCASTX_API_URL/api/v1/videos/vid_V1StGXR8Z5jdHi6BmyT2a/captions" \
 ```json
 {
   "captions": [
-    { "language": "en", "label": "English", "source": "uploaded", "url": "https://media.example.com/...", "createdAt": "2026-12-10T10:12:00.000Z", "updatedAt": "2026-12-10T10:12:00.000Z" },
-    { "language": "es", "label": "Spanish", "source": "translated", "url": "https://media.example.com/...", "createdAt": "2026-12-10T10:20:41.000Z", "updatedAt": "2026-12-10T10:20:41.000Z" }
+    {
+      "language": "en",
+      "label": "English",
+      "source": "uploaded",
+      "url": "https://media.example.com/...",
+      "createdAt": "2026-12-10T10:12:00.000Z",
+      "updatedAt": "2026-12-10T10:12:00.000Z"
+    },
+    {
+      "language": "es",
+      "label": "Spanish",
+      "source": "translated",
+      "url": "https://media.example.com/...",
+      "createdAt": "2026-12-10T10:20:41.000Z",
+      "updatedAt": "2026-12-10T10:20:41.000Z"
+    }
   ]
 }
 ```
@@ -161,12 +175,12 @@ curl -X DELETE "$VIDCASTX_API_URL/api/v1/videos/vid_V1StGXR8Z5jdHi6BmyT2a/captio
 
 ## Common problems
 
-| Error                                                    | Fix                                                                                                   |
-| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `400 Captions must be a WebVTT file starting with WEBVTT` | The file is SRT or another format, or has text before `WEBVTT`. Convert it.                           |
-| `400 Invalid cue timing on line 12`                      | That line has a malformed timing, or its end is before its start. SRT-style commas (`00:00:01,000`) are one cause. |
-| `400 Captions must contain at least one cue`             | The file has a header but no cues.                                                                    |
-| `403` on upload, translate or delete                     | The caller is a member without the owner or admin role. Use an API key or an admin account.          |
-| No generated track after the video is ready              | Speech-to-text is not configured, or the video has no audio track. `insights` shows `"status": "disabled"` in the first case. |
+| Error                                                     | Fix                                                                                                                           |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `400 Captions must be a WebVTT file starting with WEBVTT` | The file is SRT or another format, or has text before `WEBVTT`. Convert it.                                                   |
+| `400 Invalid cue timing on line 12`                       | That line has a malformed timing, or its end is before its start. SRT-style commas (`00:00:01,000`) are one cause.            |
+| `400 Captions must contain at least one cue`              | The file has a header but no cues.                                                                                            |
+| `403` on upload, translate or delete                      | The caller is a member without the owner or admin role. Use an API key or an admin account.                                   |
+| No generated track after the video is ready               | Speech-to-text is not configured, or the video has no audio track. `insights` shows `"status": "disabled"` in the first case. |
 
 For how captions work end to end, see [Captions](/docs/video/captions) and [AI](/docs/video/ai).

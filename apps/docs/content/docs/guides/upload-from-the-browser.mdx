@@ -17,7 +17,8 @@ You need:
 
 ## How it works
 
-<Mermaid chart={`
+<Mermaid
+  chart={`
 sequenceDiagram
   participant P as Browser
   participant S as Your server
@@ -34,7 +35,8 @@ sequenceDiagram
   end
   P->>A: POST {url}/multipart/complete
   A-->>P: queued for transcoding
-`} />
+`}
+/>
 
 The routes under the upload `url` need no API key: the secret token in the URL authorizes them, for one draft video, until the upload expires. They answer only requests from the `corsOrigin` you set (or requests with no `Origin` header at all, which do not come from browsers).
 
@@ -58,7 +60,8 @@ app.use(express.json());
 
 app.post("/api/video-uploads", async (req, res) => {
   // Check your own session here, and refuse users who may not upload.
-  const title = typeof req.body?.title === "string" && req.body.title.trim() !== "" ? req.body.title.slice(0, 200) : undefined;
+  const title =
+    typeof req.body?.title === "string" && req.body.title.trim() !== "" ? req.body.title.slice(0, 200) : undefined;
 
   const response = await fetch(`${API_URL}/api/v1/uploads`, {
     method: "POST",
@@ -98,16 +101,16 @@ The API creates the draft video at once and answers:
 
 The `url` carries the secret token and is returned only here. Hand it to the one browser that uploads, and do not log it.
 
-| Field                | Required | Description                                                                                                  |
-| -------------------- | -------- | ------------------------------------------------------------------------------------------------------------ |
-| `corsOrigin`         | Yes      | The only browser origin that may use the URL, such as `https://app.example.com`: scheme, host and port only. |
-| `timeoutSeconds`     | No       | How long the URL stays valid, from 60 seconds to a week. Defaults to one hour.                               |
-| `video.title`        | No       | 1 to 200 characters. Defaults to `Untitled video`.                                                           |
-| `video.description`  | No       | Up to 5,000 characters.                                                                                      |
-| `video.folderId`     | No       | A folder of your organization (`fld_…`).                                                                     |
-| `video.visibility`   | No       | `private` (the default, needs a playback token) or `public`.                                                 |
-| `video.externalId`   | No       | Your own ID for the video, up to 128 characters.                                                             |
-| `video.passthrough`  | No       | Any string up to 1,000 characters, returned with the video and its webhooks.                                 |
+| Field               | Required | Description                                                                                                  |
+| ------------------- | -------- | ------------------------------------------------------------------------------------------------------------ |
+| `corsOrigin`        | Yes      | The only browser origin that may use the URL, such as `https://app.example.com`: scheme, host and port only. |
+| `timeoutSeconds`    | No       | How long the URL stays valid, from 60 seconds to a week. Defaults to one hour.                               |
+| `video.title`       | No       | 1 to 200 characters. Defaults to `Untitled video`.                                                           |
+| `video.description` | No       | Up to 5,000 characters.                                                                                      |
+| `video.folderId`    | No       | A folder of your organization (`fld_…`).                                                                     |
+| `video.visibility`  | No       | `private` (the default, needs a playback token) or `public`.                                                 |
+| `video.externalId`  | No       | Your own ID for the video, up to 128 characters.                                                             |
+| `video.passthrough` | No       | Any string up to 1,000 characters, returned with the video and its webhooks.                                 |
 
 </Step>
 <Step>
@@ -150,8 +153,7 @@ export async function uploadVideo(file: File, onProgress: (percent: number) => v
       call<{ url: string; headers: Record<string, string> }>(
         `${url}/multipart/sign-part?${new URLSearchParams({ uploadId, partNumber: String(partNumber) })}`,
       ),
-    listParts: (_file, { uploadId = "" }) =>
-      call(`${url}/multipart/list-parts?${new URLSearchParams({ uploadId })}`),
+    listParts: (_file, { uploadId = "" }) => call(`${url}/multipart/list-parts?${new URLSearchParams({ uploadId })}`),
     completeMultipartUpload: async (_file, { uploadId, parts }) => {
       const completed = parts
         .flatMap((part) => (part.PartNumber && part.ETag ? [{ PartNumber: part.PartNumber, ETag: part.ETag }] : []))
@@ -196,8 +198,7 @@ input?.addEventListener("change", async () => {
 ```
 
 ```html title="index.html"
-<input type="file" id="file" accept="video/*" />
-<progress id="progress" max="100" value="0"></progress>
+<input type="file" id="file" accept="video/*" /> <progress id="progress" max="100" value="0"></progress>
 ```
 
 Uppy splits the file into parts, signs each one through the upload URL, sends four at a time to storage and retries failed parts. When the last part is in, `complete` joins them and queues the video.
@@ -226,13 +227,13 @@ If the browser gives up by itself, Uppy calls `abortMultipartUpload`: the upload
 
 An upload nobody finished before `expiresAt` becomes `timed_out`: its parts are discarded, its draft is deleted, and `upload.timed_out` is sent.
 
-| Upload status | Meaning                                                                      |
-| ------------- | ---------------------------------------------------------------------------- |
-| `waiting`     | Created; the URL works until `expiresAt`.                                    |
-| `completed`   | The browser completed the upload; the video is queued.                       |
-| `cancelled`   | Your server cancelled it; the draft is deleted.                              |
-| `timed_out`   | `expiresAt` passed before the upload completed; the draft is deleted.        |
-| `errored`     | The browser aborted it; the video is `failed`.                               |
+| Upload status | Meaning                                                               |
+| ------------- | --------------------------------------------------------------------- |
+| `waiting`     | Created; the URL works until `expiresAt`.                             |
+| `completed`   | The browser completed the upload; the video is queued.                |
+| `cancelled`   | Your server cancelled it; the draft is deleted.                       |
+| `timed_out`   | `expiresAt` passed before the upload completed; the draft is deleted. |
+| `errored`     | The browser aborted it; the video is `failed`.                        |
 
 ## Sign the parts on your own server instead
 
@@ -256,7 +257,10 @@ function currentUserId(_req: Request): string {
 async function vidcastx(method: string, path: string, body?: unknown) {
   return fetch(`${API_URL}/api/v1${path}`, {
     method,
-    headers: { Authorization: `Bearer ${API_KEY}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+    headers: {
+      Authorization: `Bearer ${API_KEY}`,
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 }
@@ -334,18 +338,18 @@ const url = `/api/videos/${videoId}`;
 
 ## Common problems
 
-| Symptom                                                                 | Cause and fix                                                                                                                                                             |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `400 corsOrigin must be an http(s) origin, without a path`              | `corsOrigin` has a path, a query or a trailing segment. Send only `https://host[:port]`.                                                                                   |
-| `403 This origin may not use this upload`, or the preflight fails       | The page's origin differs from `corsOrigin` (for example `http` against `https`, or a different port).                                                                    |
-| The `PUT` to storage fails with a CORS error                            | The bucket's CORS rules do not allow your origin, the `PUT` method or the `Content-Type` header.                                                                          |
-| Uppy reports that the part has no ETag                                  | The bucket's CORS rules do not expose the `ETag` header.                                                                                                                  |
-| `410 This upload has expired`                                           | The upload outlived `timeoutSeconds`, even if parts were still arriving. Create a new upload with a longer timeout for large files.                                       |
-| `409 This upload is already complete`, `409 This upload was aborted`    | The upload is closed. Create a new one.                                                                                                                                   |
-| `410 This upload was cancelled`                                         | Your server cancelled it.                                                                                                                                                 |
-| `400 Unknown uploadId for this upload`                                  | The browser called `init` again, which aborts the earlier multipart session. Use the `uploadId` of the last `init`.                                                       |
-| `429 Too many part signatures; slow down`                               | More than 100 part signatures within 5 seconds for one upload. Lower Uppy's `limit` so fewer parts are in flight at once.                                                   |
-| Storage answers `403` with `SignatureDoesNotMatch`                      | The `PUT` did not carry the `Content-Type` that `sign-part` returned. Pass Uppy the same type you sent to `init`.                                                          |
-| The browser cannot reach storage at all                                 | Part URLs use the install's `S3_PUBLIC_ENDPOINT` (or `S3_ENDPOINT` when unset). It must be an address browsers can reach; `http://localhost:9000` works only on that machine. |
+| Symptom                                                              | Cause and fix                                                                                                                                                                 |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `400 corsOrigin must be an http(s) origin, without a path`           | `corsOrigin` has a path, a query or a trailing segment. Send only `https://host[:port]`.                                                                                      |
+| `403 This origin may not use this upload`, or the preflight fails    | The page's origin differs from `corsOrigin` (for example `http` against `https`, or a different port).                                                                        |
+| The `PUT` to storage fails with a CORS error                         | The bucket's CORS rules do not allow your origin, the `PUT` method or the `Content-Type` header.                                                                              |
+| Uppy reports that the part has no ETag                               | The bucket's CORS rules do not expose the `ETag` header.                                                                                                                      |
+| `410 This upload has expired`                                        | The upload outlived `timeoutSeconds`, even if parts were still arriving. Create a new upload with a longer timeout for large files.                                           |
+| `409 This upload is already complete`, `409 This upload was aborted` | The upload is closed. Create a new one.                                                                                                                                       |
+| `410 This upload was cancelled`                                      | Your server cancelled it.                                                                                                                                                     |
+| `400 Unknown uploadId for this upload`                               | The browser called `init` again, which aborts the earlier multipart session. Use the `uploadId` of the last `init`.                                                           |
+| `429 Too many part signatures; slow down`                            | More than 100 part signatures within 5 seconds for one upload. Lower Uppy's `limit` so fewer parts are in flight at once.                                                     |
+| Storage answers `403` with `SignatureDoesNotMatch`                   | The `PUT` did not carry the `Content-Type` that `sign-part` returned. Pass Uppy the same type you sent to `init`.                                                             |
+| The browser cannot reach storage at all                              | Part URLs use the install's `S3_PUBLIC_ENDPOINT` (or `S3_ENDPOINT` when unset). It must be an address browsers can reach; `http://localhost:9000` works only on that machine. |
 
 For the API side of uploads, see [Uploads](/docs/video/uploads) and the [Create a direct upload](/docs/api-reference/uploads/create-a-direct-upload) reference.

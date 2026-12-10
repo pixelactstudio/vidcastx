@@ -22,7 +22,14 @@ The player counts a view when playback starts. See [View counts](/docs/video/vie
 The embed page, at `/embed/` followed by the playback ID, is only the player, filling the frame. Any site may frame it, and search engines are asked not to index it. The **Embed code** from the share card is an `<iframe>` of it:
 
 ```html
-<iframe src="https://videos.example.com/embed/pb_…" width="640" height="360" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>
+<iframe
+  src="https://videos.example.com/embed/pb_…"
+  width="640"
+  height="360"
+  frameborder="0"
+  allow="autoplay; fullscreen; picture-in-picture"
+  allowfullscreen
+></iframe>
 ```
 
 The **Web component** snippet puts the player straight into your page instead of a frame. It loads the player from a CDN and points it at the API:
@@ -38,10 +45,10 @@ See [Player](/docs/video/player) for the player's options.
 
 Both pages read two options from the address:
 
-| Option   | Example                         | Effect                                                                                                    |
-| -------- | ------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `t`      | `?t=90`, `?t=1m30s`, `?t=1:30`  | Starts the video at that point. A value that is not a time is ignored and the video starts from the top.  |
-| `token`  | `?token=eyJ…`                   | A playback token for a private video. The dashboard's signed links carry one. See [Signed playback](/docs/video/signed-playback). |
+| Option  | Example                        | Effect                                                                                                                            |
+| ------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `t`     | `?t=90`, `?t=1m30s`, `?t=1:30` | Starts the video at that point. A value that is not a time is ignored and the video starts from the top.                          |
+| `token` | `?token=eyJ…`                  | A playback token for a private video. The dashboard's signed links carry one. See [Signed playback](/docs/video/signed-playback). |
 
 Combine them with `&`, for example `?token=eyJ…&t=90`.
 
@@ -51,12 +58,12 @@ When someone posts the watch link of a public video in a chat or social app, the
 
 ## When a video cannot play
 
-| Message                          | Why                                                                                  |
-| -------------------------------- | ------------------------------------------------------------------------------------ |
-| **Video not found**              | The video does not exist, is in the trash, or is not ready yet.                      |
-| **This video is private**        | The video is private and the link has no token. Ask for a link that includes access. |
-| **This link has expired**        | The link's token expired or is not valid. Ask for a new link.                        |
-| **Could not load the video**     | Something went wrong between the web app and the API. Try again in a moment.         |
+| Message                      | Why                                                                                  |
+| ---------------------------- | ------------------------------------------------------------------------------------ |
+| **Video not found**          | The video does not exist, is in the trash, or is not ready yet.                      |
+| **This video is private**    | The video is private and the link has no token. Ask for a link that includes access. |
+| **This link has expired**    | The link's token expired or is not valid. Ask for a new link.                        |
+| **Could not load the video** | Something went wrong between the web app and the API. Try again in a moment.         |
 
 A page showing one of these messages is kept out of search engines.
 

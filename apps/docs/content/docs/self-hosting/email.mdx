@@ -5,25 +5,25 @@ description: Connect an SMTP server so VidcastX can send address verification, p
 
 VidcastX sends three emails, through any SMTP server you point it at. Email is optional: without an SMTP server everything works, nothing is delivered, and sign-up skips address verification. The API sends the emails, so every variable on this page is an API setting in `prod.env`.
 
-| Email                   | Subject                                            | Sent when                                                                    | Link valid for |
-| ----------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------- | -------------- |
-| Address verification    | Verify your email for VidcastX                     | Someone signs up with email and password, and again when they try to sign in unverified | 24 hours       |
-| Password reset          | Reset your VidcastX password                       | Someone asks for a reset with **Forgot your password?** on the sign-in page    | 1 hour         |
-| Organization invitation | `<name>` invited you to `<organization>` on VidcastX | An owner or admin invites a member                                         | 48 hours       |
+| Email                   | Subject                                              | Sent when                                                                               | Link valid for |
+| ----------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------- | -------------- |
+| Address verification    | Verify your email for VidcastX                       | Someone signs up with email and password, and again when they try to sign in unverified | 24 hours       |
+| Password reset          | Reset your VidcastX password                         | Someone asks for a reset with **Forgot your password?** on the sign-in page             | 1 hour         |
+| Organization invitation | `<name>` invited you to `<organization>` on VidcastX | An owner or admin invites a member                                                      | 48 hours       |
 
 Opening a verification link signs the person in. A password reset ends every session of that account. Invitation links point at your web app, at the first origin in `TRUSTED_ORIGINS` (`APP_URL` in the Compose install), so set `APP_URL` before you invite anyone.
 
 ## Settings
 
-| Variable                      | Default                         | Notes                                                                                                         |
-| ----------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `SMTP_HOST`                   | empty                           | The SMTP server. Empty means log mode: nothing is sent.                                                       |
-| `SMTP_PORT`                   | `587`                           | `587` or `25` for STARTTLS, `465` for TLS from the first byte.                                                |
-| `SMTP_SECURE`                 | `false`                         | `true` starts TLS on connect (port 465). `false` upgrades with STARTTLS when the server offers it.             |
-| `SMTP_USER`                   | empty                           | Set it together with `SMTP_PASSWORD`, or leave both empty for a server without login.                         |
-| `SMTP_PASSWORD`               | empty                           | One of the two without the other stops the API at startup.                                                    |
+| Variable                      | Default                         | Notes                                                                                                                         |
+| ----------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `SMTP_HOST`                   | empty                           | The SMTP server. Empty means log mode: nothing is sent.                                                                       |
+| `SMTP_PORT`                   | `587`                           | `587` or `25` for STARTTLS, `465` for TLS from the first byte.                                                                |
+| `SMTP_SECURE`                 | `false`                         | `true` starts TLS on connect (port 465). `false` upgrades with STARTTLS when the server offers it.                            |
+| `SMTP_USER`                   | empty                           | Set it together with `SMTP_PASSWORD`, or leave both empty for a server without login.                                         |
+| `SMTP_PASSWORD`               | empty                           | One of the two without the other stops the API at startup.                                                                    |
 | `EMAIL_FROM`                  | `VidcastX <no-reply@localhost>` | The `From` header. Use an address your provider lets you send from. `prod.env.example` has `VidcastX <no-reply@example.com>`. |
-| `EMAIL_VERIFICATION_REQUIRED` | empty                           | Whether email and password accounts must verify their address. See below.                                     |
+| `EMAIL_VERIFICATION_REQUIRED` | empty                           | Whether email and password accounts must verify their address. See below.                                                     |
 
 Apply changes with `docker compose -f docker-compose.prod.yml --env-file prod.env up -d`, which recreates the API.
 
@@ -48,11 +48,11 @@ The API gives the server 15 seconds each to connect, to greet and to answer. Ema
 
 `EMAIL_VERIFICATION_REQUIRED` decides whether someone who signs up with email and password must open the emailed link before they can sign in.
 
-| Value           | Verification required                                  |
-| --------------- | ------------------------------------------------------ |
-| empty (default) | When `SMTP_HOST` is set. Off without an SMTP server.   |
-| `true`          | Always.                                                |
-| `false`         | Never.                                                 |
+| Value           | Verification required                                |
+| --------------- | ---------------------------------------------------- |
+| empty (default) | When `SMTP_HOST` is set. Off without an SMTP server. |
+| `true`          | Always.                                              |
+| `false`         | Never.                                               |
 
 The default lets an install without SMTP sign people up. GitHub and Discord sign-in never need an emailed link.
 

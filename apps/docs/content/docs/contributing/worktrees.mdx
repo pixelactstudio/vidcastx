@@ -13,10 +13,10 @@ Each worktree needs its own `.env` files and its own `node_modules`. `scripts/wo
 pnpm worktree:new <branch>
 ```
 
-| Option         | Default                                   | Effect                                   |
-| -------------- | ----------------------------------------- | ---------------------------------------- |
-| `--base <ref>` | `origin/dev`                              | The ref the new branch starts from.      |
-| `--dir <path>` | `<main checkout>.worktrees/<branch>`      | Where the worktree goes.                 |
+| Option         | Default                              | Effect                              |
+| -------------- | ------------------------------------ | ----------------------------------- |
+| `--base <ref>` | `origin/dev`                         | The ref the new branch starts from. |
+| `--dir <path>` | `<main checkout>.worktrees/<branch>` | Where the worktree goes.            |
 
 The script refuses a branch that already exists and a directory that already exists. Then it:
 
@@ -54,10 +54,10 @@ pnpm worktree:setup
 
 It copies the git-ignored local files from the main checkout: every `.env` and `.env.*` file outside `node_modules`, `.git`, `.turbo`, `dist` and `.cache`, except `*.example`, `*.sample` and `*.template`, plus `.claude/settings.local.json`. It never prints their contents. Then it runs `pnpm install --frozen-lockfile`, through a temporary corepack shim when `pnpm` is not on the `PATH`.
 
-| Option           | Effect                                                              |
-| ---------------- | ------------------------------------------------------------------- |
+| Option           | Effect                                                                         |
+| ---------------- | ------------------------------------------------------------------------------ |
 | `--force`        | Overwrites files that already exist in the worktree. Without it they are kept. |
-| `--skip-install` | Copies the files and skips the install.                             |
+| `--skip-install` | Copies the files and skips the install.                                        |
 
 If the main checkout has no `.env` yet, the script warns you. Create one first with `cp .env.example .env` (see [Local development](/docs/contributing/local-development)).
 

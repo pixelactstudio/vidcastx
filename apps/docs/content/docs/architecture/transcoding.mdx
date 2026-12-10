@@ -15,11 +15,11 @@ The transcoder re-encodes the source into H.264 video and AAC audio, at several 
 
 HTTP Live Streaming (HLS) is a set of plain files served over plain HTTP:
 
-| File                            | Contents                                                                 |
-| ------------------------------- | ------------------------------------------------------------------------ |
-| Segment (`.ts`)                 | A few seconds of one rendition's video and audio.                        |
-| Media playlist (`.m3u8`)        | One rendition's segments in order, with the duration of each.            |
-| Master playlist (`master.m3u8`) | Every rendition, with its bandwidth and resolution.                      |
+| File                            | Contents                                                      |
+| ------------------------------- | ------------------------------------------------------------- |
+| Segment (`.ts`)                 | A few seconds of one rendition's video and audio.             |
+| Media playlist (`.m3u8`)        | One rendition's segments in order, with the duration of each. |
+| Master playlist (`master.m3u8`) | Every rendition, with its bandwidth and resolution.           |
 
 The player downloads the master playlist and picks a rendition. It then downloads that rendition's media playlist and fetches segments one after another. To seek, it works out which segment holds the target time and fetches that one. Any static file host, object store or CDN can serve HLS, and every file can be cached.
 
@@ -61,12 +61,12 @@ ffprobe -v error -show_streams -show_format -of json source-video.mp4
 
 It asks for full stream information so rotation metadata is included. `parseProbeOutput` (`probe-output.ts`) keeps four facts:
 
-| Field      | Source                                                                                     | Fallback |
-| ---------- | ------------------------------------------------------------------------------------------ | -------- |
+| Field      | Source                                                                                                     | Fallback |
+| ---------- | ---------------------------------------------------------------------------------------------------------- | -------- |
 | `height`   | The first video stream's height as a viewer sees it: its width when the video is rotated 90 or 270 degrees | `1080`   |
-| `fps`      | `r_frame_rate` (a fraction such as `30000/1001`), rounded                                  | `30`     |
-| `duration` | The video stream's `duration`, else the container's `format.duration`                       | `0`      |
-| `hasAudio` | Whether any stream has `codec_type: audio`                                                  | none     |
+| `fps`      | `r_frame_rate` (a fraction such as `30000/1001`), rounded                                                  | `30`     |
+| `duration` | The video stream's `duration`, else the container's `format.duration`                                      | `0`      |
+| `hasAudio` | Whether any stream has `codec_type: audio`                                                                 | none     |
 
 A file with no video stream fails the probe. `hasAudio` matters because mapping an audio stream that does not exist makes FFmpeg fail. Rotation matters because a phone video stored as 1920 by 1080 with a 90 degree rotation plays as a 1080 by 1920 portrait video, so its ladder is sized from 1920 rows.
 
@@ -193,15 +193,15 @@ Each rendition gets AAC at 128 kb/s, requested as stereo. Every rendition carrie
 
 ### The HLS muxer
 
-| Option                                      | Effect                                                                                                    |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `-f hls`                                    | Write HLS: playlists plus MPEG-TS segments.                                                               |
-| `-hls_time 6`                               | Target segment length of 6 seconds. With a keyframe every 2 seconds, segments are 6 seconds long, except the last. |
-| `-hls_playlist_type vod`                    | Keep every segment and mark the playlist `VOD` and complete (`#EXT-X-ENDLIST`).                          |
-| `-hls_segment_filename .../%v_segment%03d.ts` | Segment names: `%v` is the variant name, `%03d` a zero-padded counter.                                  |
-| `-var_stream_map "v:0,a:0,name:1080p ..."`  | Groups output streams into variants: video 0 with audio 0 is the variant `1080p`, and so on.             |
-| `-master_pl_name master.m3u8`               | Also write a master playlist that lists every variant.                                                    |
-| `.../%v_playlist.m3u8`                      | The media playlist name of each variant.                                                                  |
+| Option                                        | Effect                                                                                                             |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `-f hls`                                      | Write HLS: playlists plus MPEG-TS segments.                                                                        |
+| `-hls_time 6`                                 | Target segment length of 6 seconds. With a keyframe every 2 seconds, segments are 6 seconds long, except the last. |
+| `-hls_playlist_type vod`                      | Keep every segment and mark the playlist `VOD` and complete (`#EXT-X-ENDLIST`).                                    |
+| `-hls_segment_filename .../%v_segment%03d.ts` | Segment names: `%v` is the variant name, `%03d` a zero-padded counter.                                             |
+| `-var_stream_map "v:0,a:0,name:1080p ..."`    | Groups output streams into variants: video 0 with audio 0 is the variant `1080p`, and so on.                       |
+| `-master_pl_name master.m3u8`                 | Also write a master playlist that lists every variant.                                                             |
+| `.../%v_playlist.m3u8`                        | The media playlist name of each variant.                                                                           |
 
 ### What comes out
 
@@ -305,11 +305,11 @@ ffmpeg -y -framerate 1 -start_number 0 -i frames/frame-%05d.jpg -vf tile=10x10 -
   -q:v 5 -start_number 0 sheets/sheet-%d.jpg
 ```
 
-| Setting      | Value                                                                                                     |
-| ------------ | --------------------------------------------------------------------------------------------------------- |
+| Setting      | Value                                                                                                                                          |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | Interval     | One frame every 2 seconds, or every `ceil(duration / 200)` seconds for videos longer than 400 seconds, so no video needs more than 200 frames. |
-| Frame width  | 160 pixels. The height follows the picture, upright for rotated phone videos.                            |
-| Sheet layout | Up to 10 by 10 frames per sheet, shrunk to the frame count so a short clip gets one small sheet.         |
+| Frame width  | 160 pixels. The height follows the picture, upright for rotated phone videos.                                                                  |
+| Sheet layout | Up to 10 by 10 frames per sheet, shrunk to the frame count so a short clip gets one small sheet.                                               |
 
 The frames come out first so the worker can count them. It then writes `storyboard.vtt` with one cue per frame: frame `k` covers `k × interval` to `(k + 1) × interval`, clipped to the duration, and points at its tile with a `#xywh=x,y,w,h` media fragment, such as `sheet-0.jpg#xywh=160,0,160,90`. The sheets go up first, then `storyboard.vtt`, all under `storyboards/{orgId}/{videoId}/`, and the VTT is recorded as the `storyboard` asset. The VTT names its sheets relative to itself, and the playback API presigns them when it serves the file.
 
@@ -325,10 +325,10 @@ For a video that has no storyboard, [`POST /api/v1/videos/{id}/storyboard`](/doc
 
 Two settings decide it:
 
-| Setting                  | Read by                | Default | What it limits                                                         |
-| ------------------------ | ---------------------- | ------- | ---------------------------------------------------------------------- |
-| `MAX_TRANSCODES_PER_ORG` | The API's dispatcher   | `2`     | Videos one organization may have `dispatched` or `processing` at once. |
-| `CONCURRENT_JOBS`        | Each transcoder        | `2`     | Videos one worker transcodes in parallel, whatever the organization.   |
+| Setting                  | Read by              | Default | What it limits                                                         |
+| ------------------------ | -------------------- | ------- | ---------------------------------------------------------------------- |
+| `MAX_TRANSCODES_PER_ORG` | The API's dispatcher | `2`     | Videos one organization may have `dispatched` or `processing` at once. |
+| `CONCURRENT_JOBS`        | Each transcoder      | `2`     | Videos one worker transcodes in parallel, whatever the organization.   |
 
 The dispatcher uses `MAX_TRANSCODES_PER_ORG` to decide which queued videos to hand to the workers, counting the videos already `dispatched` or `processing`. A self-hosted install often has one organization, so this setting is what lets it transcode more than one video at a time. When several organizations have videos waiting, the dispatcher fills their slots in turns, so a long line in one organization cannot hold up the others.
 
@@ -340,10 +340,10 @@ The workers still cap the total. With the defaults, one worker transcodes at mos
 
 These are deliberate simplifications. Know them before you change the ladder.
 
-| Limit                                         | Detail                                                                                                                                                                                                                |
-| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Frame rates from 31 to 57 fps become 30 fps   | A 50 fps source gets only 30 fps variants.                                                                                                                                                                            |
-| Audio is encoded once per rendition           | The copies are identical. A separate audio rendition (`#EXT-X-MEDIA`) would encode it once.                                                                                                                           |
-| `-ac:${idx}` addresses the wrong stream       | A bare number in a stream specifier selects the output stream with that index. Output streams alternate video and audio, so `-ac:0 2` targets a video stream. The form for the audio stream is `-ac:a:${idx}`.          |
-| One video is one FFmpeg process on one worker | A worker runs up to `CONCURRENT_JOBS` videos in parallel, but one video is never split across workers. `workers/transcoder/ROADMAP.md` describes chunked transcoding, which is not built.                             |
-| H.264 and MPEG-TS only                        | There are no HEVC, AV1 or fragmented MP4 (CMAF) outputs for on-demand video.                                                                                                                                         |
+| Limit                                         | Detail                                                                                                                                                                                                         |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Frame rates from 31 to 57 fps become 30 fps   | A 50 fps source gets only 30 fps variants.                                                                                                                                                                     |
+| Audio is encoded once per rendition           | The copies are identical. A separate audio rendition (`#EXT-X-MEDIA`) would encode it once.                                                                                                                    |
+| `-ac:${idx}` addresses the wrong stream       | A bare number in a stream specifier selects the output stream with that index. Output streams alternate video and audio, so `-ac:0 2` targets a video stream. The form for the audio stream is `-ac:a:${idx}`. |
+| One video is one FFmpeg process on one worker | A worker runs up to `CONCURRENT_JOBS` videos in parallel, but one video is never split across workers. `workers/transcoder/ROADMAP.md` describes chunked transcoding, which is not built.                      |
+| H.264 and MPEG-TS only                        | There are no HEVC, AV1 or fragmented MP4 (CMAF) outputs for on-demand video.                                                                                                                                   |

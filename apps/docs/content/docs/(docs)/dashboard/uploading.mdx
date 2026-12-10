@@ -28,12 +28,12 @@ On the **From this computer** tab, drop files on **Drop videos here** or choose 
 
 A file with another extension, an empty file or a file over 50 GB is refused with the reason.
 
-| Field             | Meaning                                                                                                                         |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| **Title**         | Up to 200 characters. Defaults to the file name without its extension. Shown only for a single file.                           |
-| **More options**  | Opens **Description** (up to 5,000 characters), **External ID** (up to 128) and **Passthrough** (up to 1,000). Single file only. |
-| **Folder**        | Where the video goes. Starts at the folder you were looking at.                                                                 |
-| **Visibility**    | **Private (signed playback)** or **Public (anyone with the link)**. Starts at the folder's default, private unless the folder says otherwise. |
+| Field            | Meaning                                                                                                                                       |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Title**        | Up to 200 characters. Defaults to the file name without its extension. Shown only for a single file.                                          |
+| **More options** | Opens **Description** (up to 5,000 characters), **External ID** (up to 128) and **Passthrough** (up to 1,000). Single file only.              |
+| **Folder**       | Where the video goes. Starts at the folder you were looking at.                                                                               |
+| **Visibility**   | **Private (signed playback)** or **Public (anyone with the link)**. Starts at the folder's default, private unless the folder says otherwise. |
 
 **External ID** and **Passthrough** are your own data; see [Developer fields](/docs/dashboard/video-page#developer-fields). Choose **Upload** (or **Upload 3 videos** for three files) to start.
 
@@ -49,13 +49,13 @@ The upload runs in your browser tab. You can move around the dashboard while it 
 
 A tray in the bottom right corner lists this session's uploads, so you can follow them from any page:
 
-| Status line                        | Meaning                                                                    |
-| ---------------------------------- | -------------------------------------------------------------------------- |
-| Preparing...                       | The draft video is being created.                                          |
-| Uploading 42%                      | Parts are being sent.                                                      |
-| Uploaded. Processing has started.  | Every part arrived. **Open** goes to the video page.                       |
-| Cancelled                          | You cancelled it.                                                          |
-| An error message                   | The upload failed, with the reason.                                        |
+| Status line                       | Meaning                                              |
+| --------------------------------- | ---------------------------------------------------- |
+| Preparing...                      | The draft video is being created.                    |
+| Uploading 42%                     | Parts are being sent.                                |
+| Uploaded. Processing has started. | Every part arrived. **Open** goes to the video page. |
+| Cancelled                         | You cancelled it.                                    |
+| An error message                  | The upload failed, with the reason.                  |
 
 The **×** next to a running upload cancels it: the dashboard stops sending, asks the API to abort the multipart upload, and deletes the draft video, so nothing is left in the library. **Clear finished** removes the uploads that are no longer running from the tray.
 
@@ -71,7 +71,8 @@ The server fetches the file, so your browser can be closed as soon as the dialog
 
 After the upload, the video moves through these states on its own. The library, **All videos** and the video page refresh by themselves every few seconds while a video is still in progress.
 
-<Mermaid chart={`
+<Mermaid
+  chart={`
 stateDiagram-v2
   direction LR
   Draft --> Uploaded
@@ -81,12 +82,13 @@ stateDiagram-v2
   Processing --> Ready
   Processing --> Failed
   Draft --> Failed
-`} />
+`}
+/>
 
-| Status         | Meaning                                                                                                   |
-| -------------- | --------------------------------------------------------------------------------------------------------- |
+| Status         | Meaning                                                                                                    |
+| -------------- | ---------------------------------------------------------------------------------------------------------- |
 | **Draft**      | The video exists but its file has not fully arrived, or an import is still fetching it.                    |
-| **Uploaded**   | The file reached storage. This lasts a moment.                                                            |
+| **Uploaded**   | The file reached storage. This lasts a moment.                                                             |
 | **Queued**     | Waiting for a transcoder. Each organization has one video transcoding at a time; the rest wait their turn. |
 | **Starting**   | A transcoder has picked up the job.                                                                        |
 | **Processing** | FFmpeg is rendering the quality ladder, the poster and the hover preview.                                  |

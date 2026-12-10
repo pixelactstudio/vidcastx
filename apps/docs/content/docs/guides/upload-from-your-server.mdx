@@ -22,7 +22,8 @@ export VIDCASTX_API_KEY="vcx_live_..."
 
 ## How the upload works
 
-<Mermaid chart={`
+<Mermaid
+  chart={`
 sequenceDiagram
   participant S as Your server
   participant A as VidcastX API
@@ -39,7 +40,8 @@ sequenceDiagram
   end
   S->>A: POST /videos/{id}/multipart/complete
   A-->>S: queued for transcoding
-`} />
+`}
+/>
 
 <Steps>
 <Step>
@@ -358,12 +360,12 @@ Node 22.18 and later run TypeScript files directly. On Node 22.6 to 22.17, add `
 
 The script polls `GET /api/v1/videos/{id}` every 5 seconds. After `complete`, the video moves through these statuses:
 
-| Status       | Meaning                                                                            |
-| ------------ | ---------------------------------------------------------------------------------- |
-| `queued`     | The file is in storage and waits for a transcoder.                                 |
-| `dispatched` | A transcoder has the job.                                                          |
-| `processing` | The transcoder is making the HLS renditions, the poster and the preview.           |
-| `ready`      | The video plays. `playbackUrl` is set.                                             |
+| Status       | Meaning                                                                              |
+| ------------ | ------------------------------------------------------------------------------------ |
+| `queued`     | The file is in storage and waits for a transcoder.                                   |
+| `dispatched` | A transcoder has the job.                                                            |
+| `processing` | The transcoder is making the HLS renditions, the poster and the preview.             |
+| `ready`      | The video plays. `playbackUrl` is set.                                               |
 | `failed`     | Processing failed. `failureReason` says `Processing failed` or why the upload ended. |
 
 Polling is fine for a script. In an application, subscribe to the `video.ready` and `video.failed` webhooks instead: see [React to webhooks](/docs/guides/react-to-webhooks). The video also shows up in the web app's library as soon as it is created.
@@ -386,16 +388,16 @@ A draft you give up on is not cleaned up by itself. Abort its multipart upload (
 
 ## Common problems
 
-| Symptom                                                                    | Cause and fix                                                                                                                                                                         |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `400 Unsupported file type` on create                                      | The `filename` has no extension or an extension outside the list in step 1. Send the real file name, or one with the right extension.                                              |
-| `400` on `init` or on create, about `contentType`                          | The content type does not start with `video/`.                                                                                                                                        |
-| `409 Start the upload before signing parts`                                | `sign-part` was called before `init` succeeded.                                                                                                                                       |
-| `409 Upload already completed or video not in draft`                       | The video already left `draft`: a previous `complete` went through, or the upload was aborted.                                                                                        |
-| Storage answers `403` with `SignatureDoesNotMatch`                         | The `PUT` did not carry exactly the `headers` from `sign-part`, usually a different or missing `Content-Type`.                                                                        |
-| Storage answers `403` with `AccessDenied` or `Request has expired`         | The part URL is older than one hour. Sign the part again right before sending it.                                                                                                      |
-| The `PUT` cannot connect                                                   | Your server cannot reach the storage address in the URL. Check `S3_PUBLIC_ENDPOINT` on the install: `http://localhost:9000` only works from the machine that runs the stack.          |
-| `complete` fails with `400 Uploaded file not found in storage`, or a `500` | A part is missing, a part other than the last is under 5 MiB, or an ETag does not match. List the parts with `list-parts` and compare.                                                 |
-| The video stays `queued`                                                   | No transcoder is running, or it is busy with the organization's other videos. See [Troubleshooting](/docs/self-hosting/troubleshooting).                                             |
+| Symptom                                                                    | Cause and fix                                                                                                                                                                |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `400 Unsupported file type` on create                                      | The `filename` has no extension or an extension outside the list in step 1. Send the real file name, or one with the right extension.                                        |
+| `400` on `init` or on create, about `contentType`                          | The content type does not start with `video/`.                                                                                                                               |
+| `409 Start the upload before signing parts`                                | `sign-part` was called before `init` succeeded.                                                                                                                              |
+| `409 Upload already completed or video not in draft`                       | The video already left `draft`: a previous `complete` went through, or the upload was aborted.                                                                               |
+| Storage answers `403` with `SignatureDoesNotMatch`                         | The `PUT` did not carry exactly the `headers` from `sign-part`, usually a different or missing `Content-Type`.                                                               |
+| Storage answers `403` with `AccessDenied` or `Request has expired`         | The part URL is older than one hour. Sign the part again right before sending it.                                                                                            |
+| The `PUT` cannot connect                                                   | Your server cannot reach the storage address in the URL. Check `S3_PUBLIC_ENDPOINT` on the install: `http://localhost:9000` only works from the machine that runs the stack. |
+| `complete` fails with `400 Uploaded file not found in storage`, or a `500` | A part is missing, a part other than the last is under 5 MiB, or an ETag does not match. List the parts with `list-parts` and compare.                                       |
+| The video stays `queued`                                                   | No transcoder is running, or it is busy with the organization's other videos. See [Troubleshooting](/docs/self-hosting/troubleshooting).                                     |
 
 For what each status and field means, see [Videos and statuses](/docs/video/videos) and [Uploads](/docs/video/uploads).

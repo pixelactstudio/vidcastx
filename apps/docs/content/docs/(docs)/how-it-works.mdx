@@ -9,18 +9,18 @@ A VidcastX install is a few containers on one Docker network. Your code and the 
 
 These are the services in `docker-compose.prod.yml`. The live streaming services start only with the `live` profile, and the TURN relay only with the `turn` profile.
 
-| Service                 | Runs                        | What it does                                                                                                                                                                                         | Port                                     |
-| ----------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| `api`                   | Bun                         | The REST API under `/api/v1`, sign-in and organizations under `/api/auth`, public playback, and the [MCP server](/docs/integrations/mcp). The same process runs the scheduled jobs, the webhook worker and the AI worker. | 4001                                     |
-| `app`                   | Node                        | The web app: library, video pages, live streams, developer pages, settings, and the public watch page and embed. Everything it does is an API call.                                                 | 4000                                     |
-| `worker`                | Node and FFmpeg             | The transcoder. Turns an upload into HLS renditions, a poster, a hover preview, a storyboard and a speech track.                                                                                   | None                                     |
-| `live-worker` (`live`)  | Node and FFmpeg             | Turns each live stream into HLS, saves recordings, sends simulcast copies and writes live captions.                                                                                                | 4200, internal network only              |
-| `mediamtx` (`live`)     | MediaMTX                    | Takes encoders over RTMP, RTMPS, SRT and WebRTC, records sessions to disk and packages Low-Latency HLS.                                                                                              | 1935, 1936, 8890/udp, 8189/udp           |
-| `coturn` (`turn`)       | coturn                      | A TURN relay for browsers that go live from networks that block UDP.                                                                                                                               | 3478, host network                       |
-| `postgres`              | PostgreSQL 16 with pgvector | Users, organizations, videos, live streams, keys, webhooks, transcripts and search embeddings.                                                                                                       | Internal                                 |
-| `redis`                 | Redis 7                     | The job queues (BullMQ), sessions, locks for scheduled jobs and live stream state.                                                                                                                   | Internal                                 |
-| `minio`                 | MinIO                       | The S3 bucket for originals and every produced file. Nothing in it is public.                                                                                                                       | 9000, console on 127.0.0.1:9001          |
-| `migrate`, `minio-init` | One-shot jobs               | Apply the database migrations and create the bucket before the API starts.                                                                                                                         | None                                     |
+| Service                 | Runs                        | What it does                                                                                                                                                                                                              | Port                            |
+| ----------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| `api`                   | Bun                         | The REST API under `/api/v1`, sign-in and organizations under `/api/auth`, public playback, and the [MCP server](/docs/integrations/mcp). The same process runs the scheduled jobs, the webhook worker and the AI worker. | 4001                            |
+| `app`                   | Node                        | The web app: library, video pages, live streams, developer pages, settings, and the public watch page and embed. Everything it does is an API call.                                                                       | 4000                            |
+| `worker`                | Node and FFmpeg             | The transcoder. Turns an upload into HLS renditions, a poster, a hover preview, a storyboard and a speech track.                                                                                                          | None                            |
+| `live-worker` (`live`)  | Node and FFmpeg             | Turns each live stream into HLS, saves recordings, sends simulcast copies and writes live captions.                                                                                                                       | 4200, internal network only     |
+| `mediamtx` (`live`)     | MediaMTX                    | Takes encoders over RTMP, RTMPS, SRT and WebRTC, records sessions to disk and packages Low-Latency HLS.                                                                                                                   | 1935, 1936, 8890/udp, 8189/udp  |
+| `coturn` (`turn`)       | coturn                      | A TURN relay for browsers that go live from networks that block UDP.                                                                                                                                                      | 3478, host network              |
+| `postgres`              | PostgreSQL 16 with pgvector | Users, organizations, videos, live streams, keys, webhooks, transcripts and search embeddings.                                                                                                                            | Internal                        |
+| `redis`                 | Redis 7                     | The job queues (BullMQ), sessions, locks for scheduled jobs and live stream state.                                                                                                                                        | Internal                        |
+| `minio`                 | MinIO                       | The S3 bucket for originals and every produced file. Nothing in it is public.                                                                                                                                             | 9000, console on 127.0.0.1:9001 |
+| `migrate`, `minio-init` | One-shot jobs               | Apply the database migrations and create the bucket before the API starts.                                                                                                                                                | None                            |
 
 Three rules hold this layout together.
 
@@ -32,7 +32,8 @@ Background work runs from queues and schedules. Finishing an upload only marks t
 
 ## The life of a video
 
-<Mermaid chart={`
+<Mermaid
+  chart={`
 sequenceDiagram
   participant C as Your server or browser
   participant A as API
@@ -55,7 +56,8 @@ sequenceDiagram
   P->>A: GET the master playlist
   A-->>P: Playlists with presigned segment URLs
   P->>S: GET the segments
-`} />
+`}
+/>
 
 1. You create the video with `POST /api/v1/videos`. It starts as a `draft`, with an ID (`vid_…`) and a playback ID (`pb_…`). It is `private` unless you set `visibility` to `public`, and a private video plays only with a [signed playback token](/docs/video/signed-playback).
 2. You upload the file. The [multipart upload](/docs/video/uploads#multipart-upload) sends parts straight to the bucket. A [direct upload](/docs/video/uploads#direct-uploads-from-a-browser) does the same from a visitor's browser without your API key. With an [input URL](/docs/video/uploads#upload-from-a-url), the API fetches the file itself.
@@ -72,7 +74,8 @@ sequenceDiagram
 
 Live streaming is off until you start the `live` profile and set `LIVE_ENABLED`. See [Live streaming setup](/docs/self-hosting/live).
 
-<Mermaid chart={`
+<Mermaid
+  chart={`
 flowchart LR
   E["Encoder: RTMP, RTMPS or SRT"] -- stream key --> M[MediaMTX]
   B["Browser: WebRTC"] -- publish token --> A
@@ -85,7 +88,8 @@ flowchart LR
   M -- LL-HLS, WebRTC --> A
   A -- playlists and segments --> V[Viewers]
   W -- recording --> S[(Bucket)]
-`} />
+`}
+/>
 
 1. You create a live stream (`ls_…`). It has a stream key for encoders and a playback ID for viewers, and starts `idle`.
 2. An encoder connects to MediaMTX over RTMP, RTMPS or SRT with the stream key. A browser can [go live over WebRTC](/docs/live/going-live-from-the-browser) instead: it sends its offer to the API with a short-lived publish token, and the API forwards it to MediaMTX.
@@ -102,18 +106,19 @@ During a session the live worker can also send a copy to [simulcast targets](/do
 
 AI is optional and off until you configure a provider. When a video turns `ready` and has a speech track, the API queues a run on the `video-ai` queue. The AI worker runs inside the API process (turn it off on an instance with `AI_WORKER_ENABLED=false`) and works through the stages it has a provider for:
 
-| Stage               | Provider                                                  | Produces                                    |
-| ------------------- | --------------------------------------------------------- | ------------------------------------------- |
-| `transcribe`        | Speech-to-text, any OpenAI-compatible endpoint            | The transcript and a generated caption track |
-| `generate_metadata` | An LLM: Anthropic, or any OpenAI-compatible endpoint      | Chapters and a summary                      |
-| `embed`             | Embeddings, any OpenAI-compatible endpoint                | The vectors behind semantic search          |
-| `translate`         | The LLM                                                   | Caption tracks in other languages           |
+| Stage               | Provider                                             | Produces                                     |
+| ------------------- | ---------------------------------------------------- | -------------------------------------------- |
+| `transcribe`        | Speech-to-text, any OpenAI-compatible endpoint       | The transcript and a generated caption track |
+| `generate_metadata` | An LLM: Anthropic, or any OpenAI-compatible endpoint | Chapters and a summary                       |
+| `embed`             | Embeddings, any OpenAI-compatible endpoint           | The vectors behind semantic search           |
+| `translate`         | The LLM                                              | Caption tracks in other languages            |
 
 Each stage records its own status, so a retry repeats only the stages that did not finish. When every stage is done the API sends `video.ai.ready`, and each new caption track sends `video.captions.ready`. Without embeddings, search still matches titles and transcripts as text. Local servers such as Ollama or vLLM work as providers. [AI features](/docs/video/ai) describes what viewers and your code get, and [AI setup](/docs/self-hosting/ai) how to configure it.
 
 ## How webhooks are sent
 
-<Mermaid chart={`
+<Mermaid
+  chart={`
 flowchart LR
   X[A change in the API] --> F[Find the organization's enabled endpoints for this event]
   F --> D[(One delivery row per endpoint)]
@@ -121,7 +126,8 @@ flowchart LR
   Q --> W[Webhook worker in the API]
   W -- signed POST --> Y[Your endpoint]
   W -- non-2xx or timeout --> Q
-`} />
+`}
+/>
 
 1. When something changes, such as a video turning `ready`, the API builds one event (`evt_…`) with its `type`, `createdAt` and `data`.
 2. It finds the organization's enabled endpoints that subscribe to that event type (an endpoint with no event filter gets every event), records one delivery per endpoint and queues it on `webhook-delivery`.

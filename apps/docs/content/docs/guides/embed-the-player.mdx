@@ -56,10 +56,10 @@ For a video that is not 16:9, take the ratio from the `aspectRatio` field of the
 
 The embed URL takes two query parameters:
 
-| Parameter | Example                 | Description                                                                                                       |
-| --------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Parameter | Example                        | Description                                                                                                              |
+| --------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
 | `t`       | `?t=90`, `?t=1:30`, `?t=1m30s` | Start at this time. Seconds, a clock time or a duration, up to 24 hours. A value it cannot read starts at the beginning. |
-| `token`   | `?token=eyJhbGciOi...`  | The playback token of a private video.                                                                            |
+| `token`   | `?token=eyJhbGciOi...`         | The playback token of a private video.                                                                                   |
 
 Both together: `https://videos.example.com/embed/pb_3kTMd92jFhLq0ZxYw8NcR?t=90&token=eyJhbGciOi...`
 
@@ -70,12 +70,12 @@ Both together: `https://videos.example.com/embed/pb_3kTMd92jFhLq0ZxYw8NcR?t=90&t
 
 Open the page that holds the iframe. The poster shows, the video plays, and the fullscreen button works. If something is wrong, the frame shows one of these messages instead:
 
-| Message                    | Cause                                                                                   |
-| -------------------------- | --------------------------------------------------------------------------------------- |
-| Video not found            | No such playback ID, or the video is in the trash or still processing.                  |
-| This video is private      | The video is private and the URL has no `token`.                                        |
-| This link has expired      | The `token` is invalid or expired. Embed a fresh one.                                   |
-| Could not load the video   | The web app could not reach the API. Check the install.                                 |
+| Message                  | Cause                                                                  |
+| ------------------------ | ---------------------------------------------------------------------- |
+| Video not found          | No such playback ID, or the video is in the trash or still processing. |
+| This video is private    | The video is private and the URL has no `token`.                       |
+| This link has expired    | The `token` is invalid or expired. Embed a fresh one.                  |
+| Could not load the video | The web app could not reach the API. Check the install.                |
 
 ## Embed a private video
 
@@ -116,11 +116,11 @@ Public watch pages also announce themselves: they carry an oEmbed discovery link
 
 ## Common problems
 
-| Symptom                                                    | Cause and fix                                                                                                                                 |
-| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| The frame stays blank or the browser refuses to frame it   | Your own site's Content Security Policy blocks the web app's address. Add it to your `frame-src`.                                             |
-| Fullscreen does nothing                                    | The iframe lacks `allowfullscreen` or `fullscreen` in `allow`.                                                                                |
-| The private video plays today and not tomorrow             | The token in the `src` expired. Mint the token when the page renders, not once when you write the page.                                       |
-| oEmbed answers `404` for a public video                    | The `url` uses another host than the web app's `APP_URL` (for example `localhost` against the public name), or a path other than `/v/` or `/embed/`. |
+| Symptom                                                  | Cause and fix                                                                                                                                        |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The frame stays blank or the browser refuses to frame it | Your own site's Content Security Policy blocks the web app's address. Add it to your `frame-src`.                                                    |
+| Fullscreen does nothing                                  | The iframe lacks `allowfullscreen` or `fullscreen` in `allow`.                                                                                       |
+| The private video plays today and not tomorrow           | The token in the `src` expired. Mint the token when the page renders, not once when you write the page.                                              |
+| oEmbed answers `404` for a public video                  | The `url` uses another host than the web app's `APP_URL` (for example `localhost` against the public name), or a path other than `/v/` or `/embed/`. |
 
 To build your own player instead, see [Play with hls.js](/docs/guides/play-with-hls-js). For the web component and the watch page, see [Player, watch page and embed](/docs/video/player).

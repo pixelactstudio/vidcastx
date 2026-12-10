@@ -7,11 +7,11 @@ A production install answers on two host names: one for the web app and the API 
 
 ## The public addresses
 
-| Variable             | Example                      | What it is                                                                                         |
-| -------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------- |
-| `APP_URL`            | `https://videos.example.com` | The web app: dashboard, watch page, embed.                                                         |
-| `API_PUBLIC_URL`     | `https://videos.example.com` | The API. Every playback, caption and storyboard URL the API returns starts with it.                |
-| `S3_PUBLIC_ENDPOINT` | `https://media.example.com`  | The bucket, as browsers reach it. Presigned URLs are signed for this host.                         |
+| Variable             | Example                      | What it is                                                                          |
+| -------------------- | ---------------------------- | ----------------------------------------------------------------------------------- |
+| `APP_URL`            | `https://videos.example.com` | The web app: dashboard, watch page, embed.                                          |
+| `API_PUBLIC_URL`     | `https://videos.example.com` | The API. Every playback, caption and storyboard URL the API returns starts with it. |
+| `S3_PUBLIC_ENDPOINT` | `https://media.example.com`  | The bucket, as browsers reach it. Presigned URLs are signed for this host.          |
 
 The compose file derives the rest from these. The API's `TRUSTED_ORIGINS` (the origins allowed to call it with cookies) and the web app's `VITE_APP_URL` are set to `APP_URL`. `BETTER_AUTH_URL` (the base of the sign-in endpoints and OAuth callbacks) and the web app's `VITE_API_URL` are set to `API_PUBLIC_URL`. With a hosted bucket, `S3_PUBLIC_ENDPOINT` is the provider's endpoint and you need no storage host of your own; see [Storage](/docs/self-hosting/storage).
 
@@ -30,12 +30,12 @@ Apply changes with `docker compose -f docker-compose.prod.yml --env-file prod.en
 
 Route by path on the shared host. The two services use different paths:
 
-| Path                     | Container    |
-| ------------------------ | ------------ |
-| `/api/*`                 | `api:4001`   |
-| `/mcp`                   | `api:4001`   |
-| `/openapi`, `/openapi/*` | `api:4001`   |
-| everything else          | `app:4000`   |
+| Path                     | Container  |
+| ------------------------ | ---------- |
+| `/api/*`                 | `api:4001` |
+| `/mcp`                   | `api:4001` |
+| `/openapi`, `/openapi/*` | `api:4001` |
+| everything else          | `app:4000` |
 
 The API's `/health` and `/ready` are left out on purpose: check them on the server, or add them to the API's paths if an outside monitor needs them. The internal endpoints under `/api/internal/*` are only called by the workers and MediaMTX inside the Compose network, so you can block them at the proxy.
 
@@ -43,14 +43,14 @@ The examples elsewhere in these docs use `https://videos.example.com` for the AP
 
 ## What the proxy must do
 
-| Requirement                                                     | Why                                                                                                                                  |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Pass the `Host` header unchanged to MinIO                       | A presigned URL's signature covers the host. A rewritten `Host` makes every upload and segment request fail with a signature error.  |
-| No body size limit on the storage host, and no request buffering | Upload parts are at least 5 MiB and go straight to the bucket.                                                                      |
-| A body limit of at least 10 MB on the API                       | Caption files, up to 1,000,000 bytes each, are uploaded through the API. Video files never are.                                     |
-| Set `X-Forwarded-For` to the client's address, one entry        | With `TRUST_PROXY=true` the API's rate limits read it. Sign-in rate limits only read the header when it holds a single address.      |
-| Set `X-Forwarded-Proto`                                         | The web app builds its own URLs from it.                                                                                             |
-| Add no `X-Frame-Options` or `frame-ancestors` header to `/embed/*` | The embed sets `frame-ancestors *` itself so other sites can frame it.                                                           |
+| Requirement                                                        | Why                                                                                                                                 |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Pass the `Host` header unchanged to MinIO                          | A presigned URL's signature covers the host. A rewritten `Host` makes every upload and segment request fail with a signature error. |
+| No body size limit on the storage host, and no request buffering   | Upload parts are at least 5 MiB and go straight to the bucket.                                                                      |
+| A body limit of at least 10 MB on the API                          | Caption files, up to 1,000,000 bytes each, are uploaded through the API. Video files never are.                                     |
+| Set `X-Forwarded-For` to the client's address, one entry           | With `TRUST_PROXY=true` the API's rate limits read it. Sign-in rate limits only read the header when it holds a single address.     |
+| Set `X-Forwarded-Proto`                                            | The web app builds its own URLs from it.                                                                                            |
+| Add no `X-Frame-Options` or `frame-ancestors` header to `/embed/*` | The embed sets `frame-ancestors *` itself so other sites can frame it.                                                              |
 
 Caddy and Traefik do all of this with their defaults. nginx needs the settings shown below.
 

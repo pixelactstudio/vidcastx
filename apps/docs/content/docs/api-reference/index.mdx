@@ -39,13 +39,13 @@ const { videos, total, nextCursor } = await response.json();
 
 ## Authentication
 
-| Credential       | How to send it                                    | Used for                                                                                        |
-| ---------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| API key          | `Authorization: Bearer vcx_live_…`                | Your servers and scripts. Acts as an admin of the key's organization.                            |
-| Session cookie   | The cookie the web app gets when a user signs in  | The dashboard, and pages on one of the API's `TRUSTED_ORIGINS`.                                  |
-| Playback token   | `?token=…` on playback URLs                       | Playing a private video or live stream (`playbackPolicy: "signed"`).                             |
-| Upload URL       | The token inside a direct upload's URL            | A browser uploading one file, with no API key ([Uploads](/docs/video/uploads)).                  |
-| Publish token    | `Authorization: Bearer …` on the WHIP endpoint    | Going live from a browser ([Going live from the browser](/docs/live/going-live-from-the-browser)). |
+| Credential     | How to send it                                   | Used for                                                                                           |
+| -------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| API key        | `Authorization: Bearer vcx_live_…`               | Your servers and scripts. Acts as an admin of the key's organization.                              |
+| Session cookie | The cookie the web app gets when a user signs in | The dashboard, and pages on one of the API's `TRUSTED_ORIGINS`.                                    |
+| Playback token | `?token=…` on playback URLs                      | Playing a private video or live stream (`playbackPolicy: "signed"`).                               |
+| Upload URL     | The token inside a direct upload's URL           | A browser uploading one file, with no API key ([Uploads](/docs/video/uploads)).                    |
+| Publish token  | `Authorization: Bearer …` on the WHIP endpoint   | Going live from a browser ([Going live from the browser](/docs/live/going-live-from-the-browser)). |
 
 An API key belongs to one organization and can do what an owner or admin can, except manage API keys: creating, listing and revoking keys needs a signed-in user. Members, signed in with a session, cannot manage webhooks or API keys, and other operations that need an owner or admin role say so on their page. The playback endpoints need no credentials for public videos. [Authentication](/docs/authentication) covers all of this in detail.
 
@@ -63,17 +63,17 @@ An error is a JSON object with one `error` string, and the HTTP status tells you
 { "error": "Video not found" }
 ```
 
-| Status | Meaning                                                                                                                          |
-| ------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| Status | Meaning                                                                                                                                           |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 400    | The request failed validation, the body is not valid JSON, or the request does not make sense, such as `Send either filename or input, not both`. |
-| 401    | No valid credentials: `Unauthorized`.                                                                                            |
-| 403    | Valid credentials without the right, such as `This action requires an owner or admin role`, or a key used where a session is needed. |
-| 404    | No such resource, or it belongs to another organization. An unknown route gives `Endpoint not found`.                          |
-| 409    | The resource is not in a state that allows the action, such as `Only a waiting upload can be cancelled`.                         |
-| 410    | A direct upload that was cancelled or has expired.                                                                               |
-| 429    | Too many requests. See [Rate limits](#rate-limits).                                                                              |
-| 500    | `Internal server error`. The cause is in the API's log, never in the response.                                                   |
-| 503    | A part of the server the request needs is not available, such as the live server. Retry later; some responses carry `Retry-After`. |
+| 401    | No valid credentials: `Unauthorized`.                                                                                                             |
+| 403    | Valid credentials without the right, such as `This action requires an owner or admin role`, or a key used where a session is needed.              |
+| 404    | No such resource, or it belongs to another organization. An unknown route gives `Endpoint not found`.                                             |
+| 409    | The resource is not in a state that allows the action, such as `Only a waiting upload can be cancelled`.                                          |
+| 410    | A direct upload that was cancelled or has expired.                                                                                                |
+| 429    | Too many requests. See [Rate limits](#rate-limits).                                                                                               |
+| 500    | `Internal server error`. The cause is in the API's log, never in the response.                                                                    |
+| 503    | A part of the server the request needs is not available, such as the live server. Retry later; some responses carry `Retry-After`.                |
 
 Every authenticated operation can answer 401 and 403, even where its page does not list them. Two more 400 answers can come from any operation: `No active organization. Please select an organization first.` for a session with no organization selected, and `Request contains characters that cannot be stored, such as a null byte`.
 
@@ -83,14 +83,14 @@ When validation fails, `error` holds the message of the first check that failed,
 
 The lists that can grow long are paginated:
 
-| Operation                                     | Parameters                                                    | Response                                          |
-| --------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------- |
-| `GET /api/v1/videos`                          | `limit` (1 to 100, default 10), `cursor`, or `page`           | `videos`, `total`, `page`, `limit`, `nextCursor`  |
-| `GET /api/v1/live-streams`                    | `limit` (1 to 100, default 10), `cursor`, or `page`           | `liveStreams`, `total`, `page`, `limit`, `nextCursor` |
-| `GET /api/v1/live-streams/{id}/sessions`      | `limit` (1 to 100, default 20), `cursor`                      | `sessions`, `nextCursor`                          |
-| `GET /api/v1/uploads`                         | `limit` (1 to 100, default 10), `page`                        | `uploads`, `total`, `page`, `limit`               |
-| `GET /api/v1/webhooks/{id}/deliveries`        | `limit` (1 to 100, default 50)                                | `deliveries`, newest first, no further pages      |
-| `GET /api/v1/search`                          | `limit` (1 to 50, default 10)                                 | The best matches, no further pages                |
+| Operation                                | Parameters                                          | Response                                              |
+| ---------------------------------------- | --------------------------------------------------- | ----------------------------------------------------- |
+| `GET /api/v1/videos`                     | `limit` (1 to 100, default 10), `cursor`, or `page` | `videos`, `total`, `page`, `limit`, `nextCursor`      |
+| `GET /api/v1/live-streams`               | `limit` (1 to 100, default 10), `cursor`, or `page` | `liveStreams`, `total`, `page`, `limit`, `nextCursor` |
+| `GET /api/v1/live-streams/{id}/sessions` | `limit` (1 to 100, default 20), `cursor`            | `sessions`, `nextCursor`                              |
+| `GET /api/v1/uploads`                    | `limit` (1 to 100, default 10), `page`              | `uploads`, `total`, `page`, `limit`                   |
+| `GET /api/v1/webhooks/{id}/deliveries`   | `limit` (1 to 100, default 50)                      | `deliveries`, newest first, no further pages          |
+| `GET /api/v1/search`                     | `limit` (1 to 50, default 10)                       | The best matches, no further pages                    |
 
 Other lists, such as folders, API keys, webhook endpoints, simulcast targets and caption tracks, return everything at once.
 
@@ -118,19 +118,19 @@ do {
 
 IDs are strings: a prefix that names the type, an underscore and 21 letters and digits, such as `vid_7Qm2XkP9bTzR4nWc8LhJd`. Treat them as opaque and compare them as whole strings.
 
-| Prefix | Object                                         |
-| ------ | ---------------------------------------------- |
-| `vid_` | Video                                          |
-| `pb_`  | Playback ID, the public ID in playback URLs    |
-| `fld_` | Folder                                         |
-| `upl_` | Direct upload                                  |
-| `ls_`  | Live stream                                    |
-| `lss_` | Live session                                   |
-| `sct_` | Simulcast target                               |
+| Prefix | Object                                           |
+| ------ | ------------------------------------------------ |
+| `vid_` | Video                                            |
+| `pb_`  | Playback ID, the public ID in playback URLs      |
+| `fld_` | Folder                                           |
+| `upl_` | Direct upload                                    |
+| `ls_`  | Live stream                                      |
+| `lss_` | Live session                                     |
+| `sct_` | Simulcast target                                 |
 | `key_` | API key (the key itself starts with `vcx_live_`) |
-| `wh_`  | Webhook endpoint                               |
-| `whd_` | Webhook delivery                               |
-| `evt_` | Webhook event                                  |
+| `wh_`  | Webhook endpoint                                 |
+| `whd_` | Webhook delivery                                 |
+| `evt_` | Webhook event                                    |
 
 A video's `id` is for the API. Its `playbackId` is the one to put in pages and players: it is all a viewer sees.
 
@@ -142,11 +142,11 @@ Times are ISO 8601 strings in UTC with milliseconds, such as `2026-12-10T09:30:0
 
 Most of the API has no rate limit. These operations do:
 
-| Operation                                                      | Limit                                        |
-| -------------------------------------------------------------- | -------------------------------------------- |
-| `POST /api/v1/playback/{playbackId}/views` (count a view)      | 30 requests a minute per client address      |
-| Presigning a part of a direct upload                           | 100 requests every 5 seconds per upload      |
-| `POST /mcp` ([MCP server](/docs/integrations/mcp))             | 120 requests a minute per client address     |
+| Operation                                                 | Limit                                    |
+| --------------------------------------------------------- | ---------------------------------------- |
+| `POST /api/v1/playback/{playbackId}/views` (count a view) | 30 requests a minute per client address  |
+| Presigning a part of a direct upload                      | 100 requests every 5 seconds per upload  |
+| `POST /mcp` ([MCP server](/docs/integrations/mcp))        | 120 requests a minute per client address |
 
 Over the limit, the API answers 429. Each API process counts on its own, so with several API instances behind a load balancer every instance allows the full amount. Behind a reverse proxy, the API sees the proxy's address unless `TRUST_PROXY=true` is set; see [Configuration](/docs/self-hosting/configuration).
 
@@ -220,19 +220,57 @@ docker compose -f docker-compose.prod.yml -f docker-compose.override.yml --env-f
 ```
 
 <Callout type="warn" title="A trusted origin is trusted with your users' sessions">
-Pages on an origin in `TRUSTED_ORIGINS` can call your API with the visitor's session cookie, and Better Auth accepts sign-in requests from them. Add the docs' origin on a development or test install, not on one with real users, or use `curl` instead.
+  Pages on an origin in `TRUSTED_ORIGINS` can call your API with the visitor's session cookie, and Better Auth accepts
+  sign-in requests from them. Add the docs' origin on a development or test install, not on one with real users, or use
+  `curl` instead.
 </Callout>
 
 ## Endpoints
 
 <Cards>
-  <Card title="Videos" href="/docs/api-reference/videos/create-a-video" description="Create, upload, update and delete videos, with captions, AI insights and storyboards." />
-  <Card title="Uploads" href="/docs/api-reference/uploads/create-a-direct-upload" description="Direct uploads: a URL a browser uploads one file to, with no API key." />
-  <Card title="Folders" href="/docs/api-reference/folders/browse-the-library" description="Browse the library and organize videos in folders." />
-  <Card title="Playback" href="/docs/api-reference/playback/get-playback-metadata" description="Public playback: HLS playlists, posters, previews, storyboards and view counts." />
-  <Card title="Search" href="/docs/api-reference/search/search-the-library" description="Search titles and transcripts, by meaning when embeddings are set up." />
-  <Card title="Live streams" href="/docs/api-reference/live-streams/create-a-live-stream" description="Live streams, sessions, health, simulcast targets and WebRTC publishing. Off unless LIVE_ENABLED is set." />
-  <Card title="API keys" href="/docs/api-reference/api-keys/create-an-api-key" description="Create, list and revoke your organization's API keys." />
-  <Card title="Webhooks" href="/docs/api-reference/webhooks/create-a-webhook-endpoint" description="Webhook endpoints, their signing secrets and delivery logs." />
-  <Card title="Verifying webhooks" href="/docs/api-reference/verifying-webhooks" description="Check the signature on every webhook delivery." />
+  <Card
+    title="Videos"
+    href="/docs/api-reference/videos/create-a-video"
+    description="Create, upload, update and delete videos, with captions, AI insights and storyboards."
+  />
+  <Card
+    title="Uploads"
+    href="/docs/api-reference/uploads/create-a-direct-upload"
+    description="Direct uploads: a URL a browser uploads one file to, with no API key."
+  />
+  <Card
+    title="Folders"
+    href="/docs/api-reference/folders/browse-the-library"
+    description="Browse the library and organize videos in folders."
+  />
+  <Card
+    title="Playback"
+    href="/docs/api-reference/playback/get-playback-metadata"
+    description="Public playback: HLS playlists, posters, previews, storyboards and view counts."
+  />
+  <Card
+    title="Search"
+    href="/docs/api-reference/search/search-the-library"
+    description="Search titles and transcripts, by meaning when embeddings are set up."
+  />
+  <Card
+    title="Live streams"
+    href="/docs/api-reference/live-streams/create-a-live-stream"
+    description="Live streams, sessions, health, simulcast targets and WebRTC publishing. Off unless LIVE_ENABLED is set."
+  />
+  <Card
+    title="API keys"
+    href="/docs/api-reference/api-keys/create-an-api-key"
+    description="Create, list and revoke your organization's API keys."
+  />
+  <Card
+    title="Webhooks"
+    href="/docs/api-reference/webhooks/create-a-webhook-endpoint"
+    description="Webhook endpoints, their signing secrets and delivery logs."
+  />
+  <Card
+    title="Verifying webhooks"
+    href="/docs/api-reference/verifying-webhooks"
+    description="Check the signature on every webhook delivery."
+  />
 </Cards>

@@ -7,15 +7,15 @@ VidcastX keeps every file in one private S3-compatible bucket, named by `S3_BUCK
 
 ## Prefixes
 
-| Key                                                   | Written by                       | Contents                                                                                 | Asset type     |
-| ----------------------------------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------- | -------------- |
-| `raw/{orgId}/{videoId}.{ext}`                         | The browser, the ingest worker, the live worker | The original: a multipart upload, a file fetched from a URL, or a joined live recording (`.mp4`). A direct upload whose filename is unknown has no extension. | none (the video's `masterAccessUrl`) |
-| `processed/{orgId}/{videoId}/`                        | The transcoder                   | `master.m3u8`, one `<variant>_playlist.m3u8` per rendition and the `<variant>_segmentNNN.ts` segments. | `hls_playlist` (the master playlist) |
-| `thumbnails/{orgId}/{videoId}.jpg`                    | The transcoder                   | The poster, 1280 pixels wide.                                                            | `thumbnail`    |
-| `previews/{orgId}/{videoId}.webm`                     | The transcoder                   | The 6 second muted hover preview.                                                        | `preview_gif`  |
-| `audio/{orgId}/{videoId}.mp3`                         | The transcoder                   | The 16 kHz mono speech track, the input to transcription. Only for sources with audio.   | `audio`        |
-| `storyboards/{orgId}/{videoId}/`                      | The transcoder                   | `storyboard.vtt` and the `sheet-N.jpg` sprite sheets it points at.                        | `storyboard` (the VTT) |
-| `captions/{orgId}/{videoId}/{language}.{source}.vtt`  | The API                          | One WebVTT file per caption track. `source` is `generated`, `translated` or `uploaded`.   | none (a `caption_track` row) |
+| Key                                                  | Written by                                      | Contents                                                                                                                                                      | Asset type                           |
+| ---------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `raw/{orgId}/{videoId}.{ext}`                        | The browser, the ingest worker, the live worker | The original: a multipart upload, a file fetched from a URL, or a joined live recording (`.mp4`). A direct upload whose filename is unknown has no extension. | none (the video's `masterAccessUrl`) |
+| `processed/{orgId}/{videoId}/`                       | The transcoder                                  | `master.m3u8`, one `<variant>_playlist.m3u8` per rendition and the `<variant>_segmentNNN.ts` segments.                                                        | `hls_playlist` (the master playlist) |
+| `thumbnails/{orgId}/{videoId}.jpg`                   | The transcoder                                  | The poster, 1280 pixels wide.                                                                                                                                 | `thumbnail`                          |
+| `previews/{orgId}/{videoId}.webm`                    | The transcoder                                  | The 6 second muted hover preview.                                                                                                                             | `preview_gif`                        |
+| `audio/{orgId}/{videoId}.mp3`                        | The transcoder                                  | The 16 kHz mono speech track, the input to transcription. Only for sources with audio.                                                                        | `audio`                              |
+| `storyboards/{orgId}/{videoId}/`                     | The transcoder                                  | `storyboard.vtt` and the `sheet-N.jpg` sprite sheets it points at.                                                                                            | `storyboard` (the VTT)               |
+| `captions/{orgId}/{videoId}/{language}.{source}.vtt` | The API                                         | One WebVTT file per caption track. `source` is `generated`, `translated` or `uploaded`.                                                                       | none (a `caption_track` row)         |
 
 The `asset` table holds one row per type per video with the storage key, so a retried transcode replaces its rows. [Transcoding](/docs/architecture/transcoding) explains how each file is made, and [Data model](/docs/architecture/data-model) describes the tables.
 
@@ -77,12 +77,12 @@ One ready video with captions in two languages looks like this:
 
 The bucket has no public access. `minio-init` creates it private, and nothing outside the API and the workers holds its credentials. Every read by a browser or a player goes through a presigned URL:
 
-| URL                          | Signed by                               | Lifetime                                                       |
-| ---------------------------- | --------------------------------------- | -------------------------------------------------------------- |
-| Upload part                  | `GET .../multipart/sign-part`           | One hour by default. The URL also signs the part's `content-type`. |
-| HLS segment                  | The playback API, in each rendition playlist it serves | Two hours.                                       |
-| Storyboard sheet             | The playback API, in `storyboard.vtt`   | Signed each time the file is served.                           |
-| Poster, preview, caption file | The playback API, as a `302` redirect from `thumbnail.jpg`, `preview.webm` and `captions/{file}` | Signed on each request.             |
+| URL                           | Signed by                                                                                        | Lifetime                                                           |
+| ----------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Upload part                   | `GET .../multipart/sign-part`                                                                    | One hour by default. The URL also signs the part's `content-type`. |
+| HLS segment                   | The playback API, in each rendition playlist it serves                                           | Two hours.                                                         |
+| Storyboard sheet              | The playback API, in `storyboard.vtt`                                                            | Signed each time the file is served.                               |
+| Poster, preview, caption file | The playback API, as a `302` redirect from `thumbnail.jpg`, `preview.webm` and `captions/{file}` | Signed on each request.                                            |
 
 The API signs these URLs for `S3_PUBLIC_ENDPOINT` when it is set, and for `S3_ENDPOINT` otherwise, so that the host in the URL is one the browser can reach. The API and the workers always talk to the bucket at `S3_ENDPOINT`.
 
@@ -102,11 +102,11 @@ The transcoder works in a temporary folder on its own disk (`vidcastx-transcode-
 
 Live output does not go to the bucket until a recording is saved.
 
-| Location                                                       | Owner            | Contents                                                                                                 | Lifetime                                                                  |
-| -------------------------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `<LIVE_OUTPUT_DIR>/<stream id>/<session id>-<connection>/`     | The live worker  | The session's HLS window: playlists, segments, live captions, and the low-latency DVR copy.             | Deleted 30 seconds after the session ends. Segments leave as the window moves. |
-| `<LIVE_RECORDINGS_DIR>/live/<stream id>/`                      | MediaMTX         | The recording, as fragmented MP4 segments.                                                               | Deleted once the recording is uploaded, or by MediaMTX after 7 days (`recordDeleteAfter`). |
-| `<LIVE_RECORDINGS_DIR>/joined/<session id>.mp4`                | The live worker  | The joined recording, waiting for its upload to `raw/{orgId}/{videoId}.mp4`.                             | Until the upload.                                                         |
+| Location                                                   | Owner           | Contents                                                                                    | Lifetime                                                                                   |
+| ---------------------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `<LIVE_OUTPUT_DIR>/<stream id>/<session id>-<connection>/` | The live worker | The session's HLS window: playlists, segments, live captions, and the low-latency DVR copy. | Deleted 30 seconds after the session ends. Segments leave as the window moves.             |
+| `<LIVE_RECORDINGS_DIR>/live/<stream id>/`                  | MediaMTX        | The recording, as fragmented MP4 segments.                                                  | Deleted once the recording is uploaded, or by MediaMTX after 7 days (`recordDeleteAfter`). |
+| `<LIVE_RECORDINGS_DIR>/joined/<session id>.mp4`            | The live worker | The joined recording, waiting for its upload to `raw/{orgId}/{videoId}.mp4`.                | Until the upload.                                                                          |
 
 In compose, `LIVE_OUTPUT_DIR` is the `live_hls` volume and `LIVE_RECORDINGS_DIR` the `live_recordings` volume, shared with MediaMTX. Size `live_recordings` for your longest streams: it holds a whole session until it is uploaded. [Live worker](/docs/architecture/live-worker#recordings) describes how a recording is saved.
 
@@ -125,10 +125,10 @@ Then the API clears the cached playback state of the video's playback ID and sen
 
 These paths lead to a permanent delete:
 
-| Trigger                                                                                                       | Notes                                                                                     |
-| ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| The `trash-purge` job, hourly                                                                                 | Videos in the trash for more than 30 days. A video that fails is logged and skipped.     |
-| [`DELETE /api/v1/videos/{id}/permanent`](/docs/api-reference/videos/permanently-delete-a-video)               | An owner or admin, or the uploader of their own draft.                                    |
-| A direct upload that is cancelled or times out                                                               | The API aborts the multipart upload and deletes the draft.                                |
+| Trigger                                                                                         | Notes                                                                                |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| The `trash-purge` job, hourly                                                                   | Videos in the trash for more than 30 days. A video that fails is logged and skipped. |
+| [`DELETE /api/v1/videos/{id}/permanent`](/docs/api-reference/videos/permanently-delete-a-video) | An owner or admin, or the uploader of their own draft.                               |
+| A direct upload that is cancelled or times out                                                  | The API aborts the multipart upload and deletes the draft.                           |
 
 Two narrower cleanups delete only the original. When a video is deleted while its source is still being fetched from a URL, the ingest worker deletes the file it fetched. When a live stream is deleted before its recording is saved, the API deletes the draft video and any recording file already uploaded.

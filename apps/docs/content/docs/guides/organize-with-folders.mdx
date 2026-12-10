@@ -49,16 +49,16 @@ curl -X POST "$VIDCASTX_API_URL/api/v1/folders" \
 }
 ```
 
-| Field                 | Required | Description                                                                         |
-| --------------------- | -------- | ----------------------------------------------------------------------------------- |
-| `name`                | Yes      | 1 to 60 characters.                                                                 |
-| `color`               | Yes      | A hex color such as `#2563eb`, shown in the web app.                                |
-| `visibility`          | Yes      | `private` or `public`.                                                              |
-| `pinned`              | Yes      | Pinned folders are listed apart, at the top of the library.                         |
-| `defaultVideoPrivate` | Yes      | `true` or `false`.                                                                  |
-| `parentId`            | No       | The folder to create this one in (`fld_…`). Leave it out for the top level.         |
-| `description`         | No       | Up to 280 characters.                                                               |
-| `coverImageUrl`       | No       | An image URL for the folder.                                                        |
+| Field                 | Required | Description                                                                 |
+| --------------------- | -------- | --------------------------------------------------------------------------- |
+| `name`                | Yes      | 1 to 60 characters.                                                         |
+| `color`               | Yes      | A hex color such as `#2563eb`, shown in the web app.                        |
+| `visibility`          | Yes      | `private` or `public`.                                                      |
+| `pinned`              | Yes      | Pinned folders are listed apart, at the top of the library.                 |
+| `defaultVideoPrivate` | Yes      | `true` or `false`.                                                          |
+| `parentId`            | No       | The folder to create this one in (`fld_…`). Leave it out for the top level. |
+| `description`         | No       | Up to 280 characters.                                                       |
+| `coverImageUrl`       | No       | An image URL for the folder.                                                |
 
 A folder's `visibility` and `defaultVideoPrivate` are stored with it. They do not change who can play the videos inside: each video has its own `visibility`.
 
@@ -132,10 +132,22 @@ curl "$VIDCASTX_API_URL/api/v1/folders/browse?parentId=fld_7QxR2mLp9KdV4nTz8WcYb
   "folder": { "id": "fld_7QxR2mLp9KdV4nTz8WcYb", "name": "Support 101", "parentId": null },
   "ancestors": [{ "id": "fld_7QxR2mLp9KdV4nTz8WcYb", "name": "Support 101", "parentId": null }],
   "folders": [
-    { "id": "fld_Hk4Zp8Rm2QxT7nLc9VwYa", "name": "Module 2: Refunds", "parentId": "fld_7QxR2mLp9KdV4nTz8WcYb", "videoCount": 1, "subfolderCount": 0 }
+    {
+      "id": "fld_Hk4Zp8Rm2QxT7nLc9VwYa",
+      "name": "Module 2: Refunds",
+      "parentId": "fld_7QxR2mLp9KdV4nTz8WcYb",
+      "videoCount": 1,
+      "subfolderCount": 0
+    }
   ],
   "videos": [
-    { "id": "vid_V1StGXR8Z5jdHi6BmyT2a", "title": "Welcome", "folderId": "fld_7QxR2mLp9KdV4nTz8WcYb", "status": "ready", "playbackId": "pb_3kTMd92jFhLq0ZxYw8NcR" }
+    {
+      "id": "vid_V1StGXR8Z5jdHi6BmyT2a",
+      "title": "Welcome",
+      "folderId": "fld_7QxR2mLp9KdV4nTz8WcYb",
+      "status": "ready",
+      "playbackId": "pb_3kTMd92jFhLq0ZxYw8NcR"
+    }
   ],
   "pinnedFolders": [],
   "pinnedVideos": []
@@ -177,12 +189,12 @@ Deleting a folder also deletes every folder inside it. The videos are kept: ever
 
 ## Common problems
 
-| Error                                          | Cause                                                                                      |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `400 Parent folder not found`                  | `parentId` names a folder that does not exist in this organization.                        |
-| `400 Folder cannot be its own parent`          | The `PATCH` sets a folder's `parentId` to its own ID.                                       |
-| `400 Cannot move folder into its own descendant` | The new parent is inside the folder being moved.                                         |
-| `400` on create, about a missing property      | `name`, `color`, `visibility`, `pinned` and `defaultVideoPrivate` are all required.        |
-| `403` on delete                                | The caller is a member without the owner or admin role.                                    |
+| Error                                            | Cause                                                                               |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| `400 Parent folder not found`                    | `parentId` names a folder that does not exist in this organization.                 |
+| `400 Folder cannot be its own parent`            | The `PATCH` sets a folder's `parentId` to its own ID.                               |
+| `400 Cannot move folder into its own descendant` | The new parent is inside the folder being moved.                                    |
+| `400` on create, about a missing property        | `name`, `color`, `visibility`, `pinned` and `defaultVideoPrivate` are all required. |
+| `403` on delete                                  | The caller is a member without the owner or admin role.                             |
 
 For the library, the trash and how they relate, see [Folders and trash](/docs/video/folders-and-trash).

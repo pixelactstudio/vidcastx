@@ -7,23 +7,24 @@ VidcastX runs on your own machines. There is no hosted version: you install the 
 
 ## What runs
 
-| Service       | Image                                           | Published ports                                     | What it does                                                                                                    |
-| ------------- | ----------------------------------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `postgres`    | `pgvector/pgvector:pg16`                        | none                                                | The database: users, organizations, videos, API keys, webhooks, transcripts and search vectors.                 |
-| `redis`       | `redis:7-alpine`                                | none                                                | Job queues (BullMQ), the session cache, cron locks and the auth rate-limit counters.                            |
-| `minio`       | `cgr.dev/chainguard/minio:latest`               | `9000` (S3 API), `127.0.0.1:9001` (console)         | The bucket: originals, renditions, posters, previews, captions and storyboards.                                 |
-| `minio-init`  | `cgr.dev/chainguard/minio-client:latest`        | none                                                | Creates the bucket, then exits.                                                                                 |
-| `migrate`     | `ghcr.io/pixelactstudio/vidcastx-api`           | none                                                | Applies pending database migrations, then exits. The API waits for it.                                          |
-| `api`         | `ghcr.io/pixelactstudio/vidcastx-api`           | `4001`                                              | The REST API, sign-in, playback, the MCP server, the scheduled jobs, and the webhook, URL-ingest and AI workers. |
-| `app`         | `ghcr.io/pixelactstudio/vidcastx-app`           | `4000`                                              | The web app: dashboard, public watch page and embed.                                                            |
-| `worker`      | `ghcr.io/pixelactstudio/vidcastx-transcoder`    | none                                                | Transcodes uploads with FFmpeg into HLS renditions.                                                             |
-| `mediamtx`    | `bluenviron/mediamtx:1.21.4-ffmpeg`             | `1935/tcp`, `1936/tcp`, `8890/udp`, `8189/udp`      | Live ingest (RTMP, RTMPS, SRT, WebRTC). Only with the `live` profile.                                           |
-| `live-worker` | `ghcr.io/pixelactstudio/vidcastx-live-worker`   | none                                                | Turns live streams into HLS, saves recordings and runs live captions. Only with the `live` profile.             |
-| `coturn`      | `coturn/coturn:4.19.2`                          | host network: `3478` and `49160-49200/udp`          | A TURN relay for browsers going live behind strict networks. Only with the `turn` profile.                      |
+| Service       | Image                                         | Published ports                                | What it does                                                                                                     |
+| ------------- | --------------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `postgres`    | `pgvector/pgvector:pg16`                      | none                                           | The database: users, organizations, videos, API keys, webhooks, transcripts and search vectors.                  |
+| `redis`       | `redis:7-alpine`                              | none                                           | Job queues (BullMQ), the session cache, cron locks and the auth rate-limit counters.                             |
+| `minio`       | `cgr.dev/chainguard/minio:latest`             | `9000` (S3 API), `127.0.0.1:9001` (console)    | The bucket: originals, renditions, posters, previews, captions and storyboards.                                  |
+| `minio-init`  | `cgr.dev/chainguard/minio-client:latest`      | none                                           | Creates the bucket, then exits.                                                                                  |
+| `migrate`     | `ghcr.io/pixelactstudio/vidcastx-api`         | none                                           | Applies pending database migrations, then exits. The API waits for it.                                           |
+| `api`         | `ghcr.io/pixelactstudio/vidcastx-api`         | `4001`                                         | The REST API, sign-in, playback, the MCP server, the scheduled jobs, and the webhook, URL-ingest and AI workers. |
+| `app`         | `ghcr.io/pixelactstudio/vidcastx-app`         | `4000`                                         | The web app: dashboard, public watch page and embed.                                                             |
+| `worker`      | `ghcr.io/pixelactstudio/vidcastx-transcoder`  | none                                           | Transcodes uploads with FFmpeg into HLS renditions.                                                              |
+| `mediamtx`    | `bluenviron/mediamtx:1.21.4-ffmpeg`           | `1935/tcp`, `1936/tcp`, `8890/udp`, `8189/udp` | Live ingest (RTMP, RTMPS, SRT, WebRTC). Only with the `live` profile.                                            |
+| `live-worker` | `ghcr.io/pixelactstudio/vidcastx-live-worker` | none                                           | Turns live streams into HLS, saves recordings and runs live captions. Only with the `live` profile.              |
+| `coturn`      | `coturn/coturn:4.19.2`                        | host network: `3478` and `49160-49200/udp`     | A TURN relay for browsers going live behind strict networks. Only with the `turn` profile.                       |
 
 The `live` and `turn` profiles are off unless you start them; see [Live streaming](/docs/self-hosting/live). Postgres, Redis, the workers and MediaMTX's internal listeners are reachable only inside the Compose network.
 
-<Mermaid chart={`
+<Mermaid
+  chart={`
 flowchart LR
   Browser --> Proxy[Reverse proxy]
   Proxy --> App[app :4000]
@@ -36,7 +37,8 @@ flowchart LR
   Worker[worker] --> Redis
   Worker --> API
   Worker --> MinIO
-`} />
+`}
+/>
 
 Browsers reach three things: the web app, the API and the bucket. The bucket stays private, and browsers only touch it through short-lived presigned URLs the API hands out, for upload parts and video segments. [Domains and TLS](/docs/self-hosting/domains-and-tls) shows how to put them behind one reverse proxy.
 
@@ -46,11 +48,11 @@ Transcoding decides how big the machine needs to be. Each transcode is one FFmpe
 
 The work per video depends on the source. A 1080p source gets three renditions (1080p, 720p, 480p). A source at 58 fps or more also gets 1080p60 and 720p60, and a source above 115 fps gets a third frame rate on top. Smaller sources get fewer renditions, and nothing is upscaled. The published transcoder image encodes on the CPU (`HW_ENCODER=libx264`).
 
-| Use                                                  | CPU                                                  | Memory      | Settings                                                                     |
-| ---------------------------------------------------- | ---------------------------------------------------- | ----------- | ---------------------------------------------------------------------------- |
-| Trying it out                                        | 2 vCPU                                               | 4 GB        | `CONCURRENT_JOBS=1`. Transcodes work, slowly.                                |
-| A team uploading through the day                     | 4 to 8 vCPU                                          | 8 GB        | The defaults.                                                                |
-| Many uploads, long or high-frame-rate videos, live   | 8 vCPU or more, or separate transcoder machines      | 16 GB       | See [Scaling](/docs/self-hosting/scaling).                                   |
+| Use                                                | CPU                                             | Memory | Settings                                      |
+| -------------------------------------------------- | ----------------------------------------------- | ------ | --------------------------------------------- |
+| Trying it out                                      | 2 vCPU                                          | 4 GB   | `CONCURRENT_JOBS=1`. Transcodes work, slowly. |
+| A team uploading through the day                   | 4 to 8 vCPU                                     | 8 GB   | The defaults.                                 |
+| Many uploads, long or high-frame-rate videos, live | 8 vCPU or more, or separate transcoder machines | 16 GB  | See [Scaling](/docs/self-hosting/scaling).    |
 
 These are starting points, not measured limits. Upload a video that looks like what your users will send, note how long it takes from `queued` to `ready`, watch `docker stats` while it runs, and size from there.
 
@@ -66,33 +68,97 @@ Each live stream in `standard` mode is an FFmpeg process that encodes the rendit
 
 ## Before you start
 
-| You need                                                 | Required       | Notes                                                                                                                    |
-| -------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| A machine with Docker and the Compose v2 plugin          | Yes            | `amd64` or `arm64`. The commands use `docker compose`.                                                                   |
-| `git` and `openssl`                                      | Yes            | `git` to get the compose files, `openssl` to generate secrets.                                                           |
-| A domain name and a reverse proxy with TLS               | For production | One host name for the app and the API, and one for storage. A trial runs on `localhost` or a bare IP address without them. |
-| Object storage                                           | Yes            | The bundled MinIO works out of the box. AWS S3, Cloudflare R2, Backblaze B2, Wasabi or another S3-compatible service also work. |
-| An SMTP server                                           | No             | For address verification, password reset and invitation emails. Without one, emails are only logged.                    |
-| An AI provider                                           | No             | For transcripts, captions, chapters, summaries and semantic search. Hosted APIs or servers you run yourself.             |
-| A GitHub or Discord OAuth app                            | No             | For "Continue with GitHub" and "Continue with Discord". Email and password always work.                                  |
+| You need                                        | Required       | Notes                                                                                                                           |
+| ----------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| A machine with Docker and the Compose v2 plugin | Yes            | `amd64` or `arm64`. The commands use `docker compose`.                                                                          |
+| `git` and `openssl`                             | Yes            | `git` to get the compose files, `openssl` to generate secrets.                                                                  |
+| A domain name and a reverse proxy with TLS      | For production | One host name for the app and the API, and one for storage. A trial runs on `localhost` or a bare IP address without them.      |
+| Object storage                                  | Yes            | The bundled MinIO works out of the box. AWS S3, Cloudflare R2, Backblaze B2, Wasabi or another S3-compatible service also work. |
+| An SMTP server                                  | No             | For address verification, password reset and invitation emails. Without one, emails are only logged.                            |
+| An AI provider                                  | No             | For transcripts, captions, chapters, summaries and semantic search. Hosted APIs or servers you run yourself.                    |
+| A GitHub or Discord OAuth app                   | No             | For "Continue with GitHub" and "Continue with Discord". Email and password always work.                                         |
 
 ## Pages in this section
 
 <Cards>
-  <Card title="Install" href="/docs/self-hosting/install" description="Start the stack with Docker Compose, sign in and check that it is healthy." />
-  <Card title="Configuration" href="/docs/self-hosting/configuration" description="Every environment variable of every service." />
-  <Card title="Storage" href="/docs/self-hosting/storage" description="The bundled MinIO or an S3-compatible bucket, CORS and lifecycle rules." />
-  <Card title="Domains and TLS" href="/docs/self-hosting/domains-and-tls" description="Public addresses and Caddy, nginx and Traefik configurations." />
-  <Card title="Email" href="/docs/self-hosting/email" description="SMTP for verification, password reset and invitations." />
-  <Card title="Sign-in providers" href="/docs/self-hosting/sign-in-providers" description="GitHub and Discord sign-in." />
-  <Card title="AI providers" href="/docs/self-hosting/ai" description="Speech-to-text, an LLM and embeddings, hosted or local." />
-  <Card title="CDN" href="/docs/self-hosting/cdn" description="Serve video segments through Cloudflare, Bunny or nginx." />
-  <Card title="Live streaming" href="/docs/self-hosting/live" description="MediaMTX, ingest ports, RTMPS, WebRTC and TURN." />
-  <Card title="Live on several servers" href="/docs/self-hosting/live-servers" description="More ingest servers and live workers." />
-  <Card title="Upgrading" href="/docs/self-hosting/upgrading" description="New releases, migrations, version pinning and rolling back." />
-  <Card title="Backups" href="/docs/self-hosting/backups" description="Back up and restore the database, the bucket and the secrets." />
-  <Card title="Scaling" href="/docs/self-hosting/scaling" description="More transcoders, fair dispatch, API replicas and live workers." />
-  <Card title="Monitoring" href="/docs/self-hosting/monitoring" description="Health checks, logs, queues and OpenTelemetry." />
-  <Card title="Security" href="/docs/self-hosting/security" description="A hardening checklist for a public instance." />
-  <Card title="Troubleshooting" href="/docs/self-hosting/troubleshooting" description="Symptoms, causes and fixes for common failures." />
+  <Card
+    title="Install"
+    href="/docs/self-hosting/install"
+    description="Start the stack with Docker Compose, sign in and check that it is healthy."
+  />
+  <Card
+    title="Configuration"
+    href="/docs/self-hosting/configuration"
+    description="Every environment variable of every service."
+  />
+  <Card
+    title="Storage"
+    href="/docs/self-hosting/storage"
+    description="The bundled MinIO or an S3-compatible bucket, CORS and lifecycle rules."
+  />
+  <Card
+    title="Domains and TLS"
+    href="/docs/self-hosting/domains-and-tls"
+    description="Public addresses and Caddy, nginx and Traefik configurations."
+  />
+  <Card
+    title="Email"
+    href="/docs/self-hosting/email"
+    description="SMTP for verification, password reset and invitations."
+  />
+  <Card
+    title="Sign-in providers"
+    href="/docs/self-hosting/sign-in-providers"
+    description="GitHub and Discord sign-in."
+  />
+  <Card
+    title="AI providers"
+    href="/docs/self-hosting/ai"
+    description="Speech-to-text, an LLM and embeddings, hosted or local."
+  />
+  <Card
+    title="CDN"
+    href="/docs/self-hosting/cdn"
+    description="Serve video segments through Cloudflare, Bunny or nginx."
+  />
+  <Card
+    title="Live streaming"
+    href="/docs/self-hosting/live"
+    description="MediaMTX, ingest ports, RTMPS, WebRTC and TURN."
+  />
+  <Card
+    title="Live on several servers"
+    href="/docs/self-hosting/live-servers"
+    description="More ingest servers and live workers."
+  />
+  <Card
+    title="Upgrading"
+    href="/docs/self-hosting/upgrading"
+    description="New releases, migrations, version pinning and rolling back."
+  />
+  <Card
+    title="Backups"
+    href="/docs/self-hosting/backups"
+    description="Back up and restore the database, the bucket and the secrets."
+  />
+  <Card
+    title="Scaling"
+    href="/docs/self-hosting/scaling"
+    description="More transcoders, fair dispatch, API replicas and live workers."
+  />
+  <Card
+    title="Monitoring"
+    href="/docs/self-hosting/monitoring"
+    description="Health checks, logs, queues and OpenTelemetry."
+  />
+  <Card
+    title="Security"
+    href="/docs/self-hosting/security"
+    description="A hardening checklist for a public instance."
+  />
+  <Card
+    title="Troubleshooting"
+    href="/docs/self-hosting/troubleshooting"
+    description="Symptoms, causes and fixes for common failures."
+  />
 </Cards>

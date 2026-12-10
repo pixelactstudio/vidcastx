@@ -13,9 +13,9 @@ Each delivery carries a `VidcastX-Signature` header:
 VidcastX-Signature: t=1796892903,v1=5f2b8c0e4d1a9f7c3b6e8d2a1f4c7b9e0d3a6c8f1b4e7d0a2c5f8b1e4d7a0c3f
 ```
 
-| Part | Meaning                                                                                                                       |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `t`  | When VidcastX signed this attempt, in Unix seconds.                                                                           |
+| Part | Meaning                                                                                                                      |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `t`  | When VidcastX signed this attempt, in Unix seconds.                                                                          |
 | `v1` | Lowercase hex of `HMAC-SHA256(secret, "<t>.<raw body>")`: the timestamp, a literal `.`, then the request body byte for byte. |
 
 The key is the endpoint's whole signing secret, `whsec_` prefix included. You get it once when you [create the endpoint](/docs/api-reference/webhooks/create-a-webhook-endpoint) or [rotate its secret](/docs/api-reference/webhooks/rotate-the-signing-secret). It is not your API key, and each endpoint has its own.

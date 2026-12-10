@@ -35,11 +35,11 @@ Your account is separate from any organization. Your name, email address, passwo
 
 ## Roles
 
-| Role     | Can                                                                                                                                                       |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `owner`  | Everything an admin can, plus delete the organization, make someone an owner, and change or remove other owners.                                          |
+| Role     | Can                                                                                                                                                                        |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `owner`  | Everything an admin can, plus delete the organization, make someone an owner, and change or remove other owners.                                                           |
 | `admin`  | Everything a member can, plus delete videos and live streams, manage captions, webhooks and API keys, invite and remove people, and edit the organization's name and slug. |
-| `member` | See the organization's videos and live streams, upload and edit videos, organize folders, and create live streams.                                        |
+| `member` | See the organization's videos and live streams, upload and edit videos, organize folders, and create live streams.                                                         |
 
 An organization can have several owners, and always has at least one. [Authentication](/docs/authentication#roles) lists every action by role, and what an API key can do.
 
@@ -52,7 +52,8 @@ Owners and admins invite people from **Settings → Members → Invite**: enter 
 VidcastX emails a link to `/accept-invitation/…` on the web app. The person opens it, signs in or creates an account with the address the invitation was sent to, and chooses **Accept invitation** or **Decline**. Accepting makes the organization their active one. An account with a different email address cannot accept: the web app says "This invitation is for another email address".
 
 <Callout type="warn" title="Invitations need SMTP">
-The link only reaches people by email. Without [SMTP](/docs/self-hosting/email), VidcastX does not send the email, and the link appears nowhere in the web app or in production logs. Set up SMTP before you invite anyone.
+  The link only reaches people by email. Without [SMTP](/docs/self-hosting/email), VidcastX does not send the email, and
+  the link appears nowhere in the web app or in production logs. Set up SMTP before you invite anyone.
 </Callout>
 
 Invitations wait under **Pending invitations** until they are accepted, declined or cancelled, or until they expire after 48 hours. **Cancel** withdraws one. An address that already has a pending invitation cannot be invited again until you cancel the first one, and someone who is already a member cannot be invited. An organization can have up to 100 pending invitations at once.

@@ -28,14 +28,14 @@ For a private live stream, call `POST /api/v1/live-streams/{id}/playback-token` 
 
 Put the token on the first URL the viewer loads. Every URL the API returns from there (rendition playlists, subtitles, poster, storyboard, captions) already carries it.
 
-| Where                                | URL                                                                     |
-| ------------------------------------ | ----------------------------------------------------------------------- |
-| Your own HLS player                  | `https://videos.example.com/api/v1/playback/{playbackId}/master.m3u8?token=…` |
-| Playback metadata                    | `https://videos.example.com/api/v1/playback/{playbackId}?token=…`          |
-| Poster in an `<img>` or `poster=`    | `https://videos.example.com/api/v1/playback/{playbackId}/thumbnail.jpg?token=…` |
-| Watch page                           | `https://videos.example.com/v/{playbackId}?token=…`                     |
-| Embed                                | `https://videos.example.com/embed/{playbackId}?token=…`                 |
-| `<vidcastx-player>` web component    | The `token` attribute                                                   |
+| Where                             | URL                                                                             |
+| --------------------------------- | ------------------------------------------------------------------------------- |
+| Your own HLS player               | `https://videos.example.com/api/v1/playback/{playbackId}/master.m3u8?token=…`   |
+| Playback metadata                 | `https://videos.example.com/api/v1/playback/{playbackId}?token=…`               |
+| Poster in an `<img>` or `poster=` | `https://videos.example.com/api/v1/playback/{playbackId}/thumbnail.jpg?token=…` |
+| Watch page                        | `https://videos.example.com/v/{playbackId}?token=…`                             |
+| Embed                             | `https://videos.example.com/embed/{playbackId}?token=…`                         |
+| `<vidcastx-player>` web component | The `token` attribute                                                           |
 
 A token on a `public` video is ignored.
 
@@ -71,12 +71,12 @@ export async function embedUrl(videoId: string, playbackId: string): Promise<str
 
 A token is a JWT signed with HS256 and the server's `PLAYBACK_SIGNING_SECRET`:
 
-| Claim | Value                                                  |
-| ----- | ------------------------------------------------------ |
-| `sub` | The video's playback ID (`pb_…`), not its video ID.    |
-| `aud` | `playback`                                             |
-| `iat` | When it was created.                                   |
-| `exp` | When it stops working. Required.                       |
+| Claim | Value                                               |
+| ----- | --------------------------------------------------- |
+| `sub` | The video's playback ID (`pb_…`), not its video ID. |
+| `aud` | `playback`                                          |
+| `iat` | When it was created.                                |
+| `exp` | When it stops working. Required.                    |
 
 VidcastX accepts a token only when the algorithm is HS256, the signature checks out with the secret, `aud` is `playback`, `sub` is the playback ID being requested and `exp` has not passed. A token for one video does not play another, and no other JWT (a session, a worker token) passes as a playback token.
 
@@ -103,7 +103,8 @@ export async function signPlaybackToken(playbackId: string): Promise<string> {
 ```
 
 <Callout type="warn">
-`PLAYBACK_SIGNING_SECRET` is one secret for the whole server. Whoever holds it can play every private video of every organization. Give it only to systems you would trust with all of them, and never to a browser.
+  `PLAYBACK_SIGNING_SECRET` is one secret for the whole server. Whoever holds it can play every private video of every
+  organization. Give it only to systems you would trust with all of them, and never to a browser.
 </Callout>
 
 ## Choose a lifetime
@@ -138,11 +139,11 @@ Every token issued before stops working at once and answers `403`. Viewers on an
 
 ## Errors
 
-| Status | Error                               | Cause                                                                                              |
-| ------ | ----------------------------------- | -------------------------------------------------------------------------------------------------- |
-| 401    | `Playback token required`           | A `signed` video was requested without `?token=`.                                                  |
-| 403    | `Invalid or expired playback token` | The token expired, belongs to another video, was signed with an old secret, or was cut short when copied. |
+| Status | Error                               | Cause                                                                                                                |
+| ------ | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| 401    | `Playback token required`           | A `signed` video was requested without `?token=`.                                                                    |
+| 403    | `Invalid or expired playback token` | The token expired, belongs to another video, was signed with an old secret, or was cut short when copied.            |
 | 404    | `Playback not found`                | The playback ID does not exist, the video is not `ready`, or it is in the trash. A valid token does not change this. |
-| 404    | `Video not found`                   | When creating a token: the video ID is wrong or belongs to another organization.                   |
+| 404    | `Video not found`                   | When creating a token: the video ID is wrong or belongs to another organization.                                     |
 
 The watch page and the embed turn these into messages for viewers: "This video is private" without a token, and "This link has expired" for a rejected one. See [Player, watch page and embed](/docs/video/player).

@@ -7,13 +7,13 @@ This page sets up a development environment: PostgreSQL, Redis, MinIO and Mailpi
 
 ## Prerequisites
 
-| Tool              | Version                                         | Why                                                                                                            |
-| ----------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Node.js           | 24, pinned in `.node-version`                   | The web app, the docs, the workers and the scripts.                                                            |
-| pnpm              | 11.15.0, pinned in `package.json`               | Run `corepack enable` and corepack picks the pinned version.                                                   |
-| Bun               | pinned in `.bun-version`                        | The API runs on Bun.                                                                                           |
-| Docker            | with Docker Compose                             | PostgreSQL, Redis, MinIO, Mailpit, and MediaMTX for live streaming.                                            |
-| FFmpeg            | with `ffprobe`, on your `PATH`                  | The workers spawn both. The build needs `libx264`, `libvpx-vp9` (hover preview) and `libmp3lame` (speech track). |
+| Tool    | Version                           | Why                                                                                                              |
+| ------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Node.js | 24, pinned in `.node-version`     | The web app, the docs, the workers and the scripts.                                                              |
+| pnpm    | 11.15.0, pinned in `package.json` | Run `corepack enable` and corepack picks the pinned version.                                                     |
+| Bun     | pinned in `.bun-version`          | The API runs on Bun.                                                                                             |
+| Docker  | with Docker Compose               | PostgreSQL, Redis, MinIO, Mailpit, and MediaMTX for live streaming.                                              |
+| FFmpeg  | with `ffprobe`, on your `PATH`    | The workers spawn both. The build needs `libx264`, `libvpx-vp9` (hover preview) and `libmp3lame` (speech track). |
 
 ## Set up
 
@@ -81,19 +81,19 @@ Open [http://localhost:4000](http://localhost:4000), sign up, create an organiza
 
 ## Local addresses
 
-| Service            | Address                         | Defined in                                       |
-| ------------------ | ------------------------------- | ------------------------------------------------ |
-| Web app            | `http://localhost:4000`         | `apps/app/package.json` (`vite dev --port 4000`) |
-| API                | `http://localhost:4001`         | `PORT` in `.env`                                 |
-| OpenAPI viewer     | `http://localhost:4001/openapi` | `apps/api/src/index.ts`                          |
-| Docs               | `http://localhost:4002`         | `apps/docs/package.json`                         |
-| Player test page   | `http://localhost:4003`         | `packages/player/vite.config.ts`                 |
-| Transcoder health  | `http://localhost:4100/health`  | `HEALTH_PORT` in `.env`                          |
-| PostgreSQL         | `localhost:5432`                | `docker-compose.yml`                             |
-| Redis              | `localhost:6380`                | `docker-compose.yml` (container port 6379)       |
-| MinIO S3 API       | `http://localhost:9000`         | `docker-compose.yml`                             |
-| MinIO console      | `http://localhost:9001`         | `docker-compose.yml`                             |
-| Mailpit SMTP, web  | `localhost:1025`, `http://localhost:8025` | `docker-compose.yml`                   |
+| Service           | Address                                   | Defined in                                       |
+| ----------------- | ----------------------------------------- | ------------------------------------------------ |
+| Web app           | `http://localhost:4000`                   | `apps/app/package.json` (`vite dev --port 4000`) |
+| API               | `http://localhost:4001`                   | `PORT` in `.env`                                 |
+| OpenAPI viewer    | `http://localhost:4001/openapi`           | `apps/api/src/index.ts`                          |
+| Docs              | `http://localhost:4002`                   | `apps/docs/package.json`                         |
+| Player test page  | `http://localhost:4003`                   | `packages/player/vite.config.ts`                 |
+| Transcoder health | `http://localhost:4100/health`            | `HEALTH_PORT` in `.env`                          |
+| PostgreSQL        | `localhost:5432`                          | `docker-compose.yml`                             |
+| Redis             | `localhost:6380`                          | `docker-compose.yml` (container port 6379)       |
+| MinIO S3 API      | `http://localhost:9000`                   | `docker-compose.yml`                             |
+| MinIO console     | `http://localhost:9001`                   | `docker-compose.yml`                             |
+| Mailpit SMTP, web | `localhost:1025`, `http://localhost:8025` | `docker-compose.yml`                             |
 
 <Callout title="Redis is on 6380">
   Compose maps Redis to host port 6380 so it does not collide with a Redis you may already run on 6379. `.env.example`

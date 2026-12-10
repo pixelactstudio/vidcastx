@@ -240,13 +240,13 @@ If your receiver was down longer than that, catch up from the API: `GET /api/v1/
 
 ## Common problems
 
-| Symptom                                                 | Cause and fix                                                                                                                                       |
-| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Every request fails the signature check                 | The body was parsed before the check. Mount `express.raw` on the webhook route, ahead of any `express.json()` that would consume it.               |
-| Signatures fail after rotating the secret               | `POST /api/v1/webhooks/{id}/rotate-secret` returns a new secret and the old one stops working. Update `VIDCASTX_WEBHOOK_SECRET`.                   |
-| Signatures fail only sometimes                          | Your server's clock is more than 5 minutes off. Sync it with NTP.                                                                                   |
-| Creating the endpoint fails because of the URL          | The URL resolves to a private or loopback address. Use a public address or a tunnel.                                                               |
-| Deliveries fail with `lastResponseCode` 301, 302 or 308 | Deliveries do not follow redirects. Register the final URL (for example with `https://` and the exact path your server expects).                 |
-| The lesson is not updated                               | The video has no `externalId`, or it does not match a lesson's `id`.                                                                               |
+| Symptom                                                 | Cause and fix                                                                                                                        |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Every request fails the signature check                 | The body was parsed before the check. Mount `express.raw` on the webhook route, ahead of any `express.json()` that would consume it. |
+| Signatures fail after rotating the secret               | `POST /api/v1/webhooks/{id}/rotate-secret` returns a new secret and the old one stops working. Update `VIDCASTX_WEBHOOK_SECRET`.     |
+| Signatures fail only sometimes                          | Your server's clock is more than 5 minutes off. Sync it with NTP.                                                                    |
+| Creating the endpoint fails because of the URL          | The URL resolves to a private or loopback address. Use a public address or a tunnel.                                                 |
+| Deliveries fail with `lastResponseCode` 301, 302 or 308 | Deliveries do not follow redirects. Register the final URL (for example with `https://` and the exact path your server expects).     |
+| The lesson is not updated                               | The video has no `externalId`, or it does not match a lesson's `id`.                                                                 |
 
 For more on endpoints and the signature, see [Webhooks](/docs/integrations/webhooks) and [Verifying webhooks](/docs/api-reference/verifying-webhooks).

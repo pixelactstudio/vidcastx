@@ -7,13 +7,13 @@ One MediaMTX and one live worker carry a handful of streams. For more streams, o
 
 ## How streams are placed
 
-| Situation                     | What happens                                                                                                                                                                                                                                      |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A stream is created           | It goes to the ingest server with the fewest streams. Servers with equal counts fill in the order they are listed.                                                                                                                              |
-| Later                         | The stream keeps its server, because its encoder is set up with that server's address. Every read of the stream shows it, as `ingest.serverId` and the server's `rtmpUrl`, `srtUrl` and `rtmpsUrl`.                                            |
-| An encoder uses another server | Each MediaMTX tells the API who it is. An encoder that connects to the wrong server with a valid key is refused, and a publisher that gets in anyway is disconnected.                                                                          |
-| A server is down              | Placement skips a server marked `"down": true` and a server whose control API did not answer the last reconciliation (every 5 seconds). When every server is down, a new stream is still placed and works once its server is back. Streams already on an unreachable server are left alone: their sessions do not end just because the API cannot see them. |
-| A server is drained           | Mark it `"down": true`, or remove it, and recreate the API. Its idle and disabled streams move to other servers within seconds; live streams keep it until they end. Each moved stream shows its new address, so update those encoders.         |
+| Situation                      | What happens                                                                                                                                                                                                                                                                                                                                                |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A stream is created            | It goes to the ingest server with the fewest streams. Servers with equal counts fill in the order they are listed.                                                                                                                                                                                                                                          |
+| Later                          | The stream keeps its server, because its encoder is set up with that server's address. Every read of the stream shows it, as `ingest.serverId` and the server's `rtmpUrl`, `srtUrl` and `rtmpsUrl`.                                                                                                                                                         |
+| An encoder uses another server | Each MediaMTX tells the API who it is. An encoder that connects to the wrong server with a valid key is refused, and a publisher that gets in anyway is disconnected.                                                                                                                                                                                       |
+| A server is down               | Placement skips a server marked `"down": true` and a server whose control API did not answer the last reconciliation (every 5 seconds). When every server is down, a new stream is still placed and works once its server is back. Streams already on an unreachable server are left alone: their sessions do not end just because the API cannot see them. |
+| A server is drained            | Mark it `"down": true`, or remove it, and recreate the API. Its idle and disabled streams move to other servers within seconds; live streams keep it until they end. Each moved stream shows its new address, so update those encoders.                                                                                                                     |
 
 ## Live workers
 
@@ -38,18 +38,18 @@ LIVE_INGEST_SERVERS=[{"id":"main","internalHost":"mediamtx","rtmpUrl":"rtmp://li
 LIVE_INGEST_SERVER_ID=main
 ```
 
-| Field          | Required | Notes                                                                                                                                                                                                     |
-| -------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`           | Yes      | Lowercase letters, digits and dashes, at most 32. The server uses the same ID as its `LIVE_INGEST_SERVER_ID`.                                                                                             |
-| `internalHost` | Yes      | Where the API reaches the control API (`apiPort`) and the live workers read streams (`rtspPort`). The main machine's own MediaMTX is `mediamtx`.                                                          |
-| `rtmpUrl`      | Yes      | The RTMP address encoders use, such as `rtmp://live2.example.com:1935`.                                                                                                                                   |
-| `srtUrl`       | Yes      | The SRT address encoders use.                                                                                                                                                                             |
-| `rtmpsUrl`     | No       | The RTMPS address, when that server has a certificate.                                                                                                                                                    |
-| `rtspPort`     | No       | Default `8554`.                                                                                                                                                                                           |
-| `apiPort`      | No       | Default `9997`.                                                                                                                                                                                           |
-| `hlsPort`      | No       | Default `8888`. MediaMTX's [Low-Latency HLS](/docs/live/low-latency) server, which the API and the live workers read for `latency: low` streams.                                                           |
+| Field          | Required | Notes                                                                                                                                                                                                                       |
+| -------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`           | Yes      | Lowercase letters, digits and dashes, at most 32. The server uses the same ID as its `LIVE_INGEST_SERVER_ID`.                                                                                                               |
+| `internalHost` | Yes      | Where the API reaches the control API (`apiPort`) and the live workers read streams (`rtspPort`). The main machine's own MediaMTX is `mediamtx`.                                                                            |
+| `rtmpUrl`      | Yes      | The RTMP address encoders use, such as `rtmp://live2.example.com:1935`.                                                                                                                                                     |
+| `srtUrl`       | Yes      | The SRT address encoders use.                                                                                                                                                                                               |
+| `rtmpsUrl`     | No       | The RTMPS address, when that server has a certificate.                                                                                                                                                                      |
+| `rtspPort`     | No       | Default `8554`.                                                                                                                                                                                                             |
+| `apiPort`      | No       | Default `9997`.                                                                                                                                                                                                             |
+| `hlsPort`      | No       | Default `8888`. MediaMTX's [Low-Latency HLS](/docs/live/low-latency) server, which the API and the live workers read for `latency: low` streams.                                                                            |
 | `webrtcPort`   | No       | MediaMTX's [WebRTC](/docs/self-hosting/live#webrtc) port (WHIP and WHEP), `8889`. Set it to let browsers go live and viewers watch over WebRTC on this server; unset, its streams take RTMP and SRT and play over HLS only. |
-| `down`         | No       | `true` takes the server out of placement and moves its idle streams off it.                                                                                                                              |
+| `down`         | No       | `true` takes the server out of placement and moves its idle streams off it.                                                                                                                                                 |
 
 With `LIVE_INGEST_SERVERS` set, `LIVE_RTMP_URL`, `LIVE_SRT_URL`, `LIVE_RTMPS_URL`, `MEDIAMTX_API_URL` and `MEDIAMTX_WEBRTC_URL` are not used. A publish token's `whipUrl` stays the API's, and the API forwards the offer to the stream's own server. `LIVE_INGEST_SERVER_ID` names the main machine's `mediamtx`. Recreate the API and MediaMTX after a change:
 
@@ -124,11 +124,11 @@ Then start the stack with `-f docker-compose.prod.yml -f docker-compose.override
 
 Every machine uses the main machine's secrets, and none of them leaves the private network:
 
-| Secret                                      | What it does on a live node                                                                        |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `LIVE_READ_SECRET`                          | The password live workers read streams with. Every MediaMTX checks it with the API, so one secret serves all servers. |
-| `TRANSCODER_SECRET`                         | How live workers authenticate against the API's internal endpoints.                                |
-| `REDIS_PASSWORD`                            | The live workers' access to Redis.                                                                 |
-| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`  | The live workers' access to the bucket, to upload recordings. With the bundled MinIO, the main machine's `MINIO_ROOT_USER` and `MINIO_ROOT_PASSWORD`. |
+| Secret                                     | What it does on a live node                                                                                                                           |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LIVE_READ_SECRET`                         | The password live workers read streams with. Every MediaMTX checks it with the API, so one secret serves all servers.                                 |
+| `TRANSCODER_SECRET`                        | How live workers authenticate against the API's internal endpoints.                                                                                   |
+| `REDIS_PASSWORD`                           | The live workers' access to Redis.                                                                                                                    |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | The live workers' access to the bucket, to upload recordings. With the bundled MinIO, the main machine's `MINIO_ROOT_USER` and `MINIO_ROOT_PASSWORD`. |
 
 Stream keys travel only as connection passwords and are checked by the API, so nothing about them is configured per server.

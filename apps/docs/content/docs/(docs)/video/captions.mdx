@@ -5,11 +5,11 @@ description: Upload WebVTT captions, let AI generate and translate them, and see
 
 A video holds at most one caption track per language. Each track is a WebVTT file with a language, a label (the name players show in their captions menu) and a source:
 
-| Source       | Comes from                                                                                   |
-| ------------ | -------------------------------------------------------------------------------------------- |
-| `generated`  | The [AI](/docs/video/ai) run, built from the transcript in the language that was spoken.     |
-| `translated` | An AI translation of another track.                                                          |
-| `uploaded`   | You, with the API or the captions card on the video's page in the dashboard.                 |
+| Source       | Comes from                                                                               |
+| ------------ | ---------------------------------------------------------------------------------------- |
+| `generated`  | The [AI](/docs/video/ai) run, built from the transcript in the language that was spoken. |
+| `translated` | An AI translation of another track.                                                      |
+| `uploaded`   | You, with the API or the captions card on the video's page in the dashboard.             |
 
 Languages are lowercase codes of two or three letters, optionally followed by subtags: `en`, `es`, `pt-BR`, `zh-Hant`. Without a `label`, a track is named after the language in English (`Spanish`, `Brazilian Portuguese`), and the code `und` (undetermined) becomes `Captions`. A label is 1 to 100 characters.
 
@@ -40,12 +40,12 @@ jq -n --rawfile vtt captions.es.vtt '{language: "es", label: "Español", vtt: $v
 
 The API checks the file before it stores it. A byte order mark is removed and line endings become `\n`.
 
-| Rule                                                  | Error when broken (`400`)                                 |
-| ----------------------------------------------------- | --------------------------------------------------------- |
-| `vtt` is at most 1,000,000 characters (about 1 MB)   | A validation error                                        |
-| Starts with `WEBVTT`                                  | `Captions must be a WebVTT file starting with WEBVTT`     |
-| Every cue timing is valid and its end is not before its start | `Invalid cue timing on line N`                    |
-| At least one cue                                      | `Captions must contain at least one cue`                  |
+| Rule                                                          | Error when broken (`400`)                             |
+| ------------------------------------------------------------- | ----------------------------------------------------- |
+| `vtt` is at most 1,000,000 characters (about 1 MB)            | A validation error                                    |
+| Starts with `WEBVTT`                                          | `Captions must be a WebVTT file starting with WEBVTT` |
+| Every cue timing is valid and its end is not before its start | `Invalid cue timing on line N`                        |
+| At least one cue                                              | `Captions must contain at least one cue`              |
 
 A video in the trash answers `409`. The upload sends `video.captions.ready`. Uploading needs an owner or admin role (API keys have it). Request details: [Upload a caption track](/docs/api-reference/videos/upload-a-caption-track).
 
@@ -72,13 +72,13 @@ It answers at once and works in the background, 50 cues per request to the model
 
 The source is the track in the transcript's language, or else the oldest track that is not a translation, so captions you uploaded can be translated too. `languages` takes 1 to 20 codes. Languages that need no work (the source's own, and any with uploaded captions) are left out of the answer.
 
-| Status | Error                                                                       |
-| ------ | --------------------------------------------------------------------------- |
-| 400    | `Every language asked for is the source's own or has uploaded captions`     |
-| 409    | `AI translation is not configured on this server`                           |
-| 409    | `The video is not ready`                                                    |
-| 409    | `The video has no captions to translate`                                    |
-| 409    | `An AI run is already in progress`                                          |
+| Status | Error                                                                   |
+| ------ | ----------------------------------------------------------------------- |
+| 400    | `Every language asked for is the source's own or has uploaded captions` |
+| 409    | `AI translation is not configured on this server`                       |
+| 409    | `The video is not ready`                                                |
+| 409    | `The video has no captions to translate`                                |
+| 409    | `An AI run is already in progress`                                      |
 
 To translate every video automatically, set `AI_CAPTION_LANGUAGES` on the server; each AI run then translates the new transcript into those languages. See [AI providers](/docs/self-hosting/ai). Translating needs an owner or admin role.
 
@@ -90,12 +90,12 @@ To translate every video automatically, set `AI_CAPTION_LANGUAGES` on the server
 
 ## Which track wins
 
-| Event                                             | Result                                                                        |
-| ------------------------------------------------- | ----------------------------------------------------------------------------- |
-| You upload a language the video already has       | Your file replaces the track, whatever its source.                            |
-| AI makes a track in a language you uploaded       | Your track stays. Machine-made tracks never replace an uploaded one.          |
-| A new transcript comes out in another language    | The previous `generated` track is removed. Uploaded and translated tracks stay. |
-| You translate into a language again               | The new translation replaces the `translated` track.                          |
+| Event                                          | Result                                                                          |
+| ---------------------------------------------- | ------------------------------------------------------------------------------- |
+| You upload a language the video already has    | Your file replaces the track, whatever its source.                              |
+| AI makes a track in a language you uploaded    | Your track stays. Machine-made tracks never replace an uploaded one.            |
+| A new transcript comes out in another language | The previous `generated` track is removed. Uploaded and translated tracks stay. |
+| You translate into a language again            | The new translation replaces the `translated` track.                            |
 
 ## How players get captions
 

@@ -46,22 +46,22 @@ curl -X POST https://videos.example.com/api/v1/live-streams/ls_V1StGXR8Z5jdHi6Bm
 
 If the stream is live, forwarding to the new target starts within about 10 seconds.
 
-| Field       | Rules                                  | Meaning                                                                                    |
-| ----------- | -------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `name`      | 1 to 100 characters, trimmed           | A label for people, such as `YouTube`.                                                     |
-| `url`       | 1 to 2,048 characters                  | The platform's RTMP or RTMPS server, without the key. A trailing `/` is removed.           |
-| `streamKey` | 1 to 512 characters                    | The platform's stream key. Stored encrypted and never returned.                            |
-| `enabled`   | Default `true`                         | Forward to this target while the stream is live. Set `false` to keep a target but skip it. |
+| Field       | Rules                        | Meaning                                                                                    |
+| ----------- | ---------------------------- | ------------------------------------------------------------------------------------------ |
+| `name`      | 1 to 100 characters, trimmed | A label for people, such as `YouTube`.                                                     |
+| `url`       | 1 to 2,048 characters        | The platform's RTMP or RTMPS server, without the key. A trailing `/` is removed.           |
+| `streamKey` | 1 to 512 characters          | The platform's stream key. Stored encrypted and never returned.                            |
+| `enabled`   | Default `true`               | Forward to this target while the stream is live. Set `false` to keep a target but skip it. |
 
 The response adds:
 
-| Field             | Meaning                                                                                                    |
-| ----------------- | ---------------------------------------------------------------------------------------------------------- |
-| `id`              | `sct_...`.                                                                                                 |
+| Field             | Meaning                                                                                                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`              | `sct_...`.                                                                                                                                                                |
 | `streamKeyHint`   | The key, masked: `••••` and its last 4 characters for keys of 16 characters or more, its last 2 for keys of 8 to 15, nothing for shorter ones. Enough to tell keys apart. |
-| `status`          | Where forwarding stands: see [Statuses](#statuses).                                                        |
-| `lastError`       | Why the last connection failed, up to 500 characters. Set while `retrying` or `failed`.                   |
-| `statusChangedAt` | When `status` last changed.                                                                                |
+| `status`          | Where forwarding stands: see [Statuses](#statuses).                                                                                                                       |
+| `lastError`       | Why the last connection failed, up to 500 characters. Set while `retrying` or `failed`.                                                                                   |
+| `statusChangedAt` | When `status` last changed.                                                                                                                                               |
 
 In the dashboard, the **Simulcast** card on a stream's page lists the targets with their status and has **Add target**.
 
@@ -71,15 +71,15 @@ Any RTMP or RTMPS server works. VidcastX has no list of platforms: you give it t
 
 The URL is checked when you save it. It must:
 
-| Rule                                         | Error (`400`)                                                                    |
-| -------------------------------------------- | -------------------------------------------------------------------------------- |
-| Be a valid URL                               | `The server URL is not valid`                                                    |
-| Start with `rtmp://` or `rtmps://`           | `The server URL must start with rtmp:// or rtmps://`                             |
-| Have a host                                  | `The server URL needs a host`                                                    |
-| Have no user name or password in it          | `The server URL must not contain credentials`                                    |
-| Have no `#fragment`                          | `The server URL must not contain a fragment`                                     |
-| Have a host that resolves                    | `The server's host could not be resolved`                                        |
-| Resolve to a public address                  | `The server URL must not point to a private, loopback or link-local address`     |
+| Rule                                | Error (`400`)                                                                |
+| ----------------------------------- | ---------------------------------------------------------------------------- |
+| Be a valid URL                      | `The server URL is not valid`                                                |
+| Start with `rtmp://` or `rtmps://`  | `The server URL must start with rtmp:// or rtmps://`                         |
+| Have a host                         | `The server URL needs a host`                                                |
+| Have no user name or password in it | `The server URL must not contain credentials`                                |
+| Have no `#fragment`                 | `The server URL must not contain a fragment`                                 |
+| Have a host that resolves           | `The server's host could not be resolved`                                    |
+| Resolve to a public address         | `The server URL must not point to a private, loopback or link-local address` |
 
 The last rule keeps a target from being used to reach services on the server's own network. It is checked again each time the live worker fetches the targets: a target whose host now resolves to a private address is marked `failed` and skipped. For local development, the server's owner can turn the rule off with `SIMULCAST_ALLOW_PRIVATE_URLS=true`.
 
@@ -93,13 +93,13 @@ Simulcast runs only during a session. A target gets nothing between sessions.
 
 ## Statuses
 
-| Status     | Meaning                                                                                      | Webhook                      |
-| ---------- | -------------------------------------------------------------------------------------------- | ---------------------------- |
-| `idle`     | Not forwarding: the stream is not live, or the target is disabled.                          | `simulcast_target.idle`      |
-| `starting` | The live worker is connecting to the platform.                                              | `simulcast_target.starting`  |
-| `live`     | The stream is being forwarded; the platform is taking data.                                 | `simulcast_target.live`      |
+| Status     | Meaning                                                                                            | Webhook                     |
+| ---------- | -------------------------------------------------------------------------------------------------- | --------------------------- |
+| `idle`     | Not forwarding: the stream is not live, or the target is disabled.                                 | `simulcast_target.idle`     |
+| `starting` | The live worker is connecting to the platform.                                                     | `simulcast_target.starting` |
+| `live`     | The stream is being forwarded; the platform is taking data.                                        | `simulcast_target.live`     |
 | `retrying` | The connection dropped or was refused. The worker tries again after a pause. `lastError` says why. | `simulcast_target.retrying` |
-| `failed`   | The worker gave up after repeated failures. `lastError` says why.                           | `simulcast_target.failed`    |
+| `failed`   | The worker gave up after repeated failures. `lastError` says why.                                  | `simulcast_target.failed`   |
 
 The worker retries after 2 seconds, then 4, 8 and so on, up to a minute between attempts. After 8 failures in a row, about three minutes of trying, it gives up and the target turns `failed`. A connection that held for 30 seconds resets the count, so a platform that drops the stream now and then is retried for as long as the broadcast lasts.
 
@@ -118,28 +118,28 @@ curl -X PATCH https://videos.example.com/api/v1/live-streams/ls_V1StGXR8Z5jdHi6B
 
 The live worker reads the targets every 10 seconds, so during a broadcast a change applies within about 10 seconds. Disabling a target stops forwarding to it. A new URL or key reconnects it. Deleting a target stops forwarding and removes it.
 
-| Operation                                                                                      | Route                                                           | Role           |
-| ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | -------------- |
-| [List targets](/docs/api-reference/live-streams/list-a-live-stream-s-simulcast-targets)       | `GET /api/v1/live-streams/{id}/simulcast-targets`               | Any member     |
-| [Add a target](/docs/api-reference/live-streams/add-a-simulcast-target)                        | `POST /api/v1/live-streams/{id}/simulcast-targets`              | Owner or admin |
-| [Get a target](/docs/api-reference/live-streams/get-a-simulcast-target)                        | `GET /api/v1/live-streams/{id}/simulcast-targets/{targetId}`    | Any member     |
-| [Update a target](/docs/api-reference/live-streams/update-a-simulcast-target)                  | `PATCH /api/v1/live-streams/{id}/simulcast-targets/{targetId}`  | Owner or admin |
-| [Delete a target](/docs/api-reference/live-streams/delete-a-simulcast-target)                  | `DELETE /api/v1/live-streams/{id}/simulcast-targets/{targetId}` | Owner or admin |
+| Operation                                                                               | Route                                                           | Role           |
+| --------------------------------------------------------------------------------------- | --------------------------------------------------------------- | -------------- |
+| [List targets](/docs/api-reference/live-streams/list-a-live-stream-s-simulcast-targets) | `GET /api/v1/live-streams/{id}/simulcast-targets`               | Any member     |
+| [Add a target](/docs/api-reference/live-streams/add-a-simulcast-target)                 | `POST /api/v1/live-streams/{id}/simulcast-targets`              | Owner or admin |
+| [Get a target](/docs/api-reference/live-streams/get-a-simulcast-target)                 | `GET /api/v1/live-streams/{id}/simulcast-targets/{targetId}`    | Any member     |
+| [Update a target](/docs/api-reference/live-streams/update-a-simulcast-target)           | `PATCH /api/v1/live-streams/{id}/simulcast-targets/{targetId}`  | Owner or admin |
+| [Delete a target](/docs/api-reference/live-streams/delete-a-simulcast-target)           | `DELETE /api/v1/live-streams/{id}/simulcast-targets/{targetId}` | Owner or admin |
 
 The list returns `{ "simulcastTargets": [...] }`, oldest first. Delete returns `{ "status": "deleted", "id": "sct_..." }`. Adding a sixth target answers `409` `This live stream already has the maximum of 5 simulcast targets`. Deleting the stream deletes its targets.
 
 ## Webhooks
 
-| Event                        | When                                                              |
-| ---------------------------- | ----------------------------------------------------------------- |
-| `simulcast_target.created`   | A target was added.                                               |
-| `simulcast_target.updated`   | Its name, server, key or `enabled` changed.                       |
-| `simulcast_target.deleted`   | It was deleted.                                                   |
-| `simulcast_target.starting`  | The worker is connecting to it.                                   |
-| `simulcast_target.live`      | The stream is being forwarded to it.                              |
-| `simulcast_target.retrying`  | The connection dropped; the worker tries again. See `lastError`.  |
-| `simulcast_target.failed`    | The worker gave up. See `lastError`.                              |
-| `simulcast_target.idle`      | Forwarding stopped: the session ended or the target was disabled. |
+| Event                       | When                                                              |
+| --------------------------- | ----------------------------------------------------------------- |
+| `simulcast_target.created`  | A target was added.                                               |
+| `simulcast_target.updated`  | Its name, server, key or `enabled` changed.                       |
+| `simulcast_target.deleted`  | It was deleted.                                                   |
+| `simulcast_target.starting` | The worker is connecting to it.                                   |
+| `simulcast_target.live`     | The stream is being forwarded to it.                              |
+| `simulcast_target.retrying` | The connection dropped; the worker tries again. See `lastError`.  |
+| `simulcast_target.failed`   | The worker gave up. See `lastError`.                              |
+| `simulcast_target.idle`     | Forwarding stopped: the session ended or the target was disabled. |
 
 Each carries the target as `data`, with the masked key. See the [webhook event reference](/docs/integrations/webhook-events).
 
@@ -149,10 +149,10 @@ Target keys are encrypted with AES-256-GCM under `SIMULCAST_ENCRYPTION_KEY` befo
 
 ## Troubleshooting
 
-| Symptom                                       | Cause and fix                                                                                                                         |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Symptom                                       | Cause and fix                                                                                                                                                                      |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `failed` with a refused or closed connection  | The platform refused the connection. Check the server URL and key against the platform's live dashboard and correct them; a changed URL or key is retried within about 10 seconds. |
-| `failed` with a timeout or a resolution error | The live worker cannot reach the platform. Check the server URL and the worker's outbound network.                                   |
-| `retrying` again and again                    | The platform accepts the stream and drops it. Check that the encoder's settings meet the platform's requirements, since the stream is forwarded as it is. |
-| Stays `idle` while the stream is live         | The target is disabled, or the server has no `SIMULCAST_ENCRYPTION_KEY` (the API logs that no target can be forwarded to).             |
-| `503` when adding a target                    | The server has no `SIMULCAST_ENCRYPTION_KEY`.                                                                                         |
+| `failed` with a timeout or a resolution error | The live worker cannot reach the platform. Check the server URL and the worker's outbound network.                                                                                 |
+| `retrying` again and again                    | The platform accepts the stream and drops it. Check that the encoder's settings meet the platform's requirements, since the stream is forwarded as it is.                          |
+| Stays `idle` while the stream is live         | The target is disabled, or the server has no `SIMULCAST_ENCRYPTION_KEY` (the API logs that no target can be forwarded to).                                                         |
+| `503` when adding a target                    | The server has no `SIMULCAST_ENCRYPTION_KEY`.                                                                                                                                      |

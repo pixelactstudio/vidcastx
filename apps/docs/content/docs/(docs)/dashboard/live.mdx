@@ -13,13 +13,13 @@ If the page says **Live streaming is off**, the server does not run live streami
 
 The list shows each stream's **Name**, **Status**, **Mode**, **Visibility** and **Created** date. Badges next to the mode show **LL-HLS** for low latency, **CC** for live captions and **WebRTC** for sub-second playback. **Filter by name** and the status filter (**All**, **Live now**, **Idle**, **Disabled**) narrow the list. It refreshes every 10 seconds.
 
-| Status           | Meaning                                                                                 |
-| ---------------- | --------------------------------------------------------------------------------------- |
-| **Idle**         | No encoder is connected.                                                                |
-| **Connecting**   | An encoder is connected. Viewers can watch once the first segments are ready.           |
-| **Live**         | Viewers can watch.                                                                      |
-| **Reconnecting** | The encoder dropped. The session stays open for the reconnect window.                   |
-| **Disabled**     | Encoders are refused until the stream is enabled.                                       |
+| Status           | Meaning                                                                       |
+| ---------------- | ----------------------------------------------------------------------------- |
+| **Idle**         | No encoder is connected.                                                      |
+| **Connecting**   | An encoder is connected. Viewers can watch once the first segments are ready. |
+| **Live**         | Viewers can watch.                                                            |
+| **Reconnecting** | The encoder dropped. The session stays open for the reconnect window.         |
+| **Disabled**     | Encoders are refused until the stream is enabled.                             |
 
 **Live now** in the filter covers **Connecting**, **Live** and **Reconnecting**.
 
@@ -29,30 +29,30 @@ The list shows each stream's **Name**, **Status**, **Mode**, **Visibility** and 
 
 Choose **Create live stream** (or **New**, **New live stream** anywhere in the dashboard). The dialog groups the settings:
 
-| Section       | Field                                  | Default    | Meaning                                                                                                                       |
-| ------------- | -------------------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Basics        | **Name**                               | (required) | Up to 200 characters.                                                                                                         |
-| Basics        | **Folder for recordings**              | Library    | Each session's recording is saved here as a video.                                                                            |
-| Basics        | **Visibility and playback**            | Private    | **Private (signed playback)** needs a signed playback token; **Public (public playback)** plays for anyone with the playback ID. |
-| Delivery      | **Mode**                               | Standard   | **Standard (quality ladder)** re-encodes into several qualities. **Passthrough** sends the encoder's stream as is: it costs least but plays in one quality only. |
-| Delivery      | **Latency**                            | Standard   | Standard puts viewers about 6 to 10 seconds behind. **Low** uses Low-Latency HLS, about 2 to 4 seconds behind, and suits Q&A and auctions. See [Low latency](/docs/live/low-latency). |
-| Delivery      | **Sub-second playback over WebRTC**    | Off        | Adds WebRTC playback next to HLS, for small audiences: not cached by a CDN and in the encoder's one quality. Needs WebRTC set up on the server. |
-| Sessions      | **Reconnect window (seconds)**         | 60         | 0 to 1,800. How long the encoder may be gone before the session ends. Coming back in time continues the same session and recording. |
-| Sessions      | **DVR window (minutes)**               | 0 (off)    | How far back viewers can seek while the stream is live, up to the server's limit. Hidden when the server allows no DVR.       |
-| Sessions      | **Record each session as a video**     | On         | See [Recordings](#recordings).                                                                                                |
-| Live captions | **Caption the stream as it happens**   | Off        | Speech to text, a few seconds behind live, in the **Spoken language** you pick. Needs standard latency and a speech-to-text provider on the server, which bills per minute. See [Live captions](/docs/live/live-captions). |
+| Section       | Field                                | Default    | Meaning                                                                                                                                                                                                                    |
+| ------------- | ------------------------------------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Basics        | **Name**                             | (required) | Up to 200 characters.                                                                                                                                                                                                      |
+| Basics        | **Folder for recordings**            | Library    | Each session's recording is saved here as a video.                                                                                                                                                                         |
+| Basics        | **Visibility and playback**          | Private    | **Private (signed playback)** needs a signed playback token; **Public (public playback)** plays for anyone with the playback ID.                                                                                           |
+| Delivery      | **Mode**                             | Standard   | **Standard (quality ladder)** re-encodes into several qualities. **Passthrough** sends the encoder's stream as is: it costs least but plays in one quality only.                                                           |
+| Delivery      | **Latency**                          | Standard   | Standard puts viewers about 6 to 10 seconds behind. **Low** uses Low-Latency HLS, about 2 to 4 seconds behind, and suits Q&A and auctions. See [Low latency](/docs/live/low-latency).                                      |
+| Delivery      | **Sub-second playback over WebRTC**  | Off        | Adds WebRTC playback next to HLS, for small audiences: not cached by a CDN and in the encoder's one quality. Needs WebRTC set up on the server.                                                                            |
+| Sessions      | **Reconnect window (seconds)**       | 60         | 0 to 1,800. How long the encoder may be gone before the session ends. Coming back in time continues the same session and recording.                                                                                        |
+| Sessions      | **DVR window (minutes)**             | 0 (off)    | How far back viewers can seek while the stream is live, up to the server's limit. Hidden when the server allows no DVR.                                                                                                    |
+| Sessions      | **Record each session as a video**   | On         | See [Recordings](#recordings).                                                                                                                                                                                             |
+| Live captions | **Caption the stream as it happens** | Off        | Speech to text, a few seconds behind live, in the **Spoken language** you pick. Needs standard latency and a speech-to-text provider on the server, which bills per minute. See [Live captions](/docs/live/live-captions). |
 
 **Developer fields** at the bottom holds **External ID** and **Passthrough**, your own data returned untouched in the API and webhooks. The server may limit how many streams an organization can have; creating one past the limit fails with a message.
 
 Choose **Create live stream**. A dialog titled **Your new live stream** shows, once, everything an encoder needs:
 
-| Field                  | Use                                                              |
-| ---------------------- | ---------------------------------------------------------------- |
-| **Server**             | OBS's Server field: the RTMP ingest address.                     |
-| **Stream key**         | OBS's Stream Key field.                                          |
-| **RTMP URL (FFmpeg)**  | The server and key in one URL, for FFmpeg.                       |
-| **RTMPS URL**          | The same over TLS, when the server has RTMPS set up.             |
-| **SRT URL**            | The full SRT address, for encoders that use SRT.                 |
+| Field                 | Use                                                  |
+| --------------------- | ---------------------------------------------------- |
+| **Server**            | OBS's Server field: the RTMP ingest address.         |
+| **Stream key**        | OBS's Stream Key field.                              |
+| **RTMP URL (FFmpeg)** | The server and key in one URL, for FFmpeg.           |
+| **RTMPS URL**         | The same over TLS, when the server has RTMPS set up. |
+| **SRT URL**           | The full SRT address, for encoders that use SRT.     |
 
 **Copy OBS settings** copies every OBS setting with this key. Store the key somewhere safe: anyone with it can stream to this live stream, and the dashboard cannot show it again. The dialog closes only with **I have saved it**, and then opens the stream's page.
 
@@ -62,12 +62,12 @@ Choose **Create live stream**. A dialog titled **Your new live stream** shows, o
 
 The header shows the status, **Public** or **Private**, and, for owners and admins, the actions:
 
-| Action                          | What it does                                                                                                         |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| **Go live from the browser**    | Opens the [browser broadcast](#going-live-from-the-browser) page. Standard-mode streams that are not disabled only.   |
-| **End now**                     | While live. Ends the session at once and finishes its recording. The encoder is cut off; streaming again starts a new session. |
-| **Disable** / **Enable**        | Disabling refuses encoders and ends a live session at once; viewers see the stream as unavailable.                     |
-| **Delete**                      | Deletes the stream, its key and its session history. Recordings stay in the library as videos. Ends a live session at once. |
+| Action                       | What it does                                                                                                                   |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| **Go live from the browser** | Opens the [browser broadcast](#going-live-from-the-browser) page. Standard-mode streams that are not disabled only.            |
+| **End now**                  | While live. Ends the session at once and finishes its recording. The encoder is cut off; streaming again starts a new session. |
+| **Disable** / **Enable**     | Disabling refuses encoders and ends a live session at once; viewers see the stream as unavailable.                             |
+| **Delete**                   | Deletes the stream, its key and its session history. Recordings stay in the library as videos. Ends a live session at once.    |
 
 **End now**, **Disable** and **Delete** ask you to confirm first.
 
@@ -81,16 +81,16 @@ Owners and admins can choose **Reset key**. The current key stops working for ne
 
 The card ends with **OBS settings**, which **Copy OBS settings** copies as text:
 
-| OBS setting       | Value                                                                  |
-| ----------------- | ---------------------------------------------------------------------- |
-| Service           | Custom...                                                              |
-| Server            | The stream's RTMP address                                              |
-| Stream Key        | The key you saved                                                      |
-| Video encoder     | x264, or your GPU's H.264 encoder                                      |
-| Rate control      | CBR                                                                    |
-| Bitrate           | 6000 kbps for 1080p30, 4500 kbps for 720p60, 3000 kbps for 720p30      |
-| Keyframe interval | 2 s                                                                    |
-| Audio             | AAC, 160 kbps, 48 kHz                                                  |
+| OBS setting       | Value                                                             |
+| ----------------- | ----------------------------------------------------------------- |
+| Service           | Custom...                                                         |
+| Server            | The stream's RTMP address                                         |
+| Stream Key        | The key you saved                                                 |
+| Video encoder     | x264, or your GPU's H.264 encoder                                 |
+| Rate control      | CBR                                                               |
+| Bitrate           | 6000 kbps for 1080p30, 4500 kbps for 720p60, 3000 kbps for 720p30 |
+| Keyframe interval | 2 s                                                               |
+| Audio             | AAC, 160 kbps, 48 kHz                                             |
 
 See [Going live](/docs/live/going-live) for OBS, FFmpeg and SRT in detail.
 
@@ -98,12 +98,12 @@ See [Going live](/docs/live/going-live) for OBS, FFmpeg and SRT in detail.
 
 The **Status** card explains the current status. While an encoder is streaming, it shows what the server measures from the incoming stream and when it last measured it:
 
-| Measure               | Shown as                             |
-| --------------------- | ------------------------------------ |
-| **Bitrate**           | Video bitrate in kbps                |
-| **Frame rate**        | Frames per second                    |
-| **Resolution**        | Width × height                       |
-| **Keyframe interval** | Seconds between keyframes            |
+| Measure               | Shown as                  |
+| --------------------- | ------------------------- |
+| **Bitrate**           | Video bitrate in kbps     |
+| **Frame rate**        | Frames per second         |
+| **Resolution**        | Width × height            |
+| **Keyframe interval** | Seconds between keyframes |
 
 It warns when the keyframe interval is not 2 seconds (segments are cut on keyframes, so other intervals add delay and stalls) and when the bitrate is under 500 kbps. **Measuring the encoder's stream…** shows for the first seconds of a session. See [Stream health](/docs/live/health).
 
@@ -111,14 +111,14 @@ It warns when the keyframe interval is not 2 seconds (segments are cut on keyfra
 
 Each time the stream went live gets a row, newest first, with **Started**, **Length**, **Ended** and **Recording**. Times are in UTC. **Ended** says why a session ended:
 
-| Ended                              | Why                                          |
-| ---------------------------------- | -------------------------------------------- |
-| **Live now**                       | The session is still open.                   |
-| **Encoder left**                   | The encoder stopped and did not come back within the reconnect window. |
-| **Ended from the dashboard or API** | Someone chose **End now**, or called the API. |
-| **Stream disabled**                | The stream was disabled.                     |
-| **Stream deleted**                 | The stream was deleted.                      |
-| **Failed**                         | The session failed.                          |
+| Ended                               | Why                                                                    |
+| ----------------------------------- | ---------------------------------------------------------------------- |
+| **Live now**                        | The session is still open.                                             |
+| **Encoder left**                    | The encoder stopped and did not come back within the reconnect window. |
+| **Ended from the dashboard or API** | Someone chose **End now**, or called the API.                          |
+| **Stream disabled**                 | The stream was disabled.                                               |
+| **Stream deleted**                  | The stream was deleted.                                                |
+| **Failed**                          | The session failed.                                                    |
 
 The card shows 20 sessions; **Show older sessions** shows up to 100.
 
@@ -138,12 +138,12 @@ With **Record each session as a video** on, each session becomes a video in the 
 
 The **Simulcast** card forwards the stream, without re-encoding, to YouTube, Twitch or any RTMP server while it is live. Owners and admins choose **Add target**:
 
-| Field                  | Meaning                                                                                                   |
-| ---------------------- | --------------------------------------------------------------------------------------------------------- |
-| **Name**               | A name such as "YouTube", up to 100 characters.                                                           |
-| **Server URL**         | The platform's server, starting with `rtmp://` or `rtmps://`. The server only; the key goes below.        |
+| Field                  | Meaning                                                                                                     |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------- |
+| **Name**               | A name such as "YouTube", up to 100 characters.                                                             |
+| **Server URL**         | The platform's server, starting with `rtmp://` or `rtmps://`. The server only; the key goes below.          |
 | **Stream key**         | The platform's stream key. Stored encrypted and never shown again; when editing, leave it empty to keep it. |
-| **Forward while live** | On by default. Off keeps the target but stops forwarding to it.                                          |
+| **Forward while live** | On by default. Off keeps the target but stops forwarding to it.                                             |
 
 Copy the server and stream key from the platform's own live dashboard. Each target shows its server, the last four characters of its key, and its state: **Idle**, **Starting**, **Live**, **Retrying** or **Failed**, with the last error when it is retrying or failed, and **Disabled** when forwarding is off. The pencil edits a target and the trash icon removes it, which also deletes its stored key. See [Simulcast](/docs/live/simulcast).
 

@@ -23,25 +23,25 @@ Folders arrange an organization's library as a tree, as deep as you like. A vide
 }
 ```
 
-| Field                 | Description                                                                                         |
-| --------------------- | --------------------------------------------------------------------------------------------------- |
-| `id`                  | `fld_…`.                                                                                            |
-| `name`                | 1 to 60 characters.                                                                                 |
-| `parentId`            | The folder it is in, or `null` at the top level.                                                    |
-| `color`               | A hex color, `#RRGGBB`.                                                                             |
-| `coverImageUrl`       | An image URL for the folder's card, or `null`.                                                      |
-| `description`         | Up to 280 characters, or `null`.                                                                    |
-| `pinned`              | Shown first in its parent folder.                                                                   |
-| `visibility`, `defaultVideoPrivate` | Stored and returned, with no effect on videos yet.                                    |
+| Field                               | Description                                        |
+| ----------------------------------- | -------------------------------------------------- |
+| `id`                                | `fld_…`.                                           |
+| `name`                              | 1 to 60 characters.                                |
+| `parentId`                          | The folder it is in, or `null` at the top level.   |
+| `color`                             | A hex color, `#RRGGBB`.                            |
+| `coverImageUrl`                     | An image URL for the folder's card, or `null`.     |
+| `description`                       | Up to 280 characters, or `null`.                   |
+| `pinned`                            | Shown first in its parent folder.                  |
+| `visibility`, `defaultVideoPrivate` | Stored and returned, with no effect on videos yet. |
 
 Folders change only how the library is arranged. They do not affect who can play a video; that is each video's [visibility](/docs/video/playback#playback-policies).
 
-| Request                       | Does                                                                         | Who                |
-| ----------------------------- | ---------------------------------------------------------------------------- | ------------------ |
-| `POST /api/v1/folders`        | Creates a folder. `name`, `visibility`, `color`, `pinned` and `defaultVideoPrivate` are required. | Any member |
-| `GET /api/v1/folders/{id}`    | Returns a folder.                                                            | Any member         |
-| `PATCH /api/v1/folders/{id}`  | Renames, moves (`parentId`), recolors or pins it. Send only what changes.    | Any member         |
-| `DELETE /api/v1/folders/{id}` | Deletes the folder and every folder inside it.                               | Owner or admin     |
+| Request                       | Does                                                                                              | Who            |
+| ----------------------------- | ------------------------------------------------------------------------------------------------- | -------------- |
+| `POST /api/v1/folders`        | Creates a folder. `name`, `visibility`, `color`, `pinned` and `defaultVideoPrivate` are required. | Any member     |
+| `GET /api/v1/folders/{id}`    | Returns a folder.                                                                                 | Any member     |
+| `PATCH /api/v1/folders/{id}`  | Renames, moves (`parentId`), recolors or pins it. Send only what changes.                         | Any member     |
+| `DELETE /api/v1/folders/{id}` | Deletes the folder and every folder inside it.                                                    | Owner or admin |
 
 ```bash
 curl -X POST https://videos.example.com/api/v1/folders \
@@ -58,13 +58,13 @@ Deleting a folder deletes every folder below it too. The videos in all of them a
 
 `GET /api/v1/folders/browse?parentId=fld_…` returns one level of the tree; leave out `parentId` for the top level.
 
-| Field           | Holds                                                                                                       |
-| --------------- | ----------------------------------------------------------------------------------------------------------- |
-| `folder`        | The folder you opened, or `null` at the top level.                                                          |
-| `ancestors`     | The path from the top level down, as `{ id, name, parentId }`, for a breadcrumb.                            |
-| `folders`       | The folders directly inside it, each with `videoCount` and `subfolderCount`.                                |
-| `videos`        | The videos directly inside it, as summaries: `id`, `title`, `status`, `duration`, `views`, `playbackId`, `thumbnailUrl`, `previewUrl` and a few more. |
-| `pinnedFolders`, `pinnedVideos` | The pinned folders and videos of this level. They are not repeated in `folders` and `videos`. |
+| Field                           | Holds                                                                                                                                                 |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `folder`                        | The folder you opened, or `null` at the top level.                                                                                                    |
+| `ancestors`                     | The path from the top level down, as `{ id, name, parentId }`, for a breadcrumb.                                                                      |
+| `folders`                       | The folders directly inside it, each with `videoCount` and `subfolderCount`.                                                                          |
+| `videos`                        | The videos directly inside it, as summaries: `id`, `title`, `status`, `duration`, `views`, `playbackId`, `thumbnailUrl`, `previewUrl` and a few more. |
+| `pinnedFolders`, `pinnedVideos` | The pinned folders and videos of this level. They are not repeated in `folders` and `videos`.                                                         |
 
 Videos in the trash are left out. Browse does not page; to page through a large folder, use `GET /api/v1/videos?folderId=fld_…` instead. Request details: [Browse the library](/docs/api-reference/folders/browse-the-library).
 

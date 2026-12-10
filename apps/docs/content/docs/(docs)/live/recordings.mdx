@@ -15,7 +15,8 @@ Whether a session records is decided when it opens, from the stream's `recording
 
 ## From session to video
 
-<Mermaid chart={`
+<Mermaid
+  chart={`
 sequenceDiagram
   participant A as API
   participant W as Live worker
@@ -28,7 +29,8 @@ sequenceDiagram
   W->>A: uploaded
   A->>T: video queued
   T->>A: video ready
-`} />
+`}
+/>
 
 <Steps>
 <Step>
@@ -55,12 +57,12 @@ The API marks the video `queued`, and the [transcoder](/docs/video/transcoding) 
 
 The recording video gets these from its stream:
 
-| Video field   | Value                                                                                   |
-| ------------- | --------------------------------------------------------------------------------------- |
-| `title`       | The stream's name and the session's start, in UTC: `Weekly town hall · 2026-12-09 14:03 UTC`. |
-| `folderId`    | The stream's `folderId`, the folder its recordings go to. `null` puts them at the library root. |
-| `visibility`  | The stream's `visibility`. A `private` stream's recordings are `private` videos with [signed playback](/docs/video/signed-playback). |
-| Uploader      | The member who created the stream.                                                      |
+| Video field  | Value                                                                                                                                |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `title`      | The stream's name and the session's start, in UTC: `Weekly town hall · 2026-12-09 14:03 UTC`.                                        |
+| `folderId`   | The stream's `folderId`, the folder its recordings go to. `null` puts them at the library root.                                      |
+| `visibility` | The stream's `visibility`. A `private` stream's recordings are `private` videos with [signed playback](/docs/video/signed-playback). |
+| Uploader     | The member who created the stream.                                                                                                   |
 
 Change any of them afterwards like any video ([Videos](/docs/video/videos)). The video is not tied to the stream: renaming, moving or deleting it does not affect the stream, and the other way around.
 
@@ -70,13 +72,13 @@ Joining copies data and does not re-encode, so it is quick. Most of the time goe
 
 ## Finding a session's recording
 
-| Where                                                                                                   | What you get                                                                     |
-| ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| The `live_session.ended` webhook                                                                        | `recordingVideoId`, as soon as the session ends.                                 |
-| [List a live stream's sessions](/docs/api-reference/live-streams/list-a-live-stream-s-sessions)         | `recordingVideoId` on every session; `null` when it was not recorded.            |
-| `video.ready` for that ID                                                                               | The moment the recording plays.                                                  |
-| The stream's [playback metadata](/docs/live#playback-metadata)                                          | `recordingPlaybackId` of the last ended session, once that video is ready.       |
-| The dashboard                                                                                           | The **Sessions** card on the stream's page links each session to its video.      |
+| Where                                                                                           | What you get                                                                |
+| ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| The `live_session.ended` webhook                                                                | `recordingVideoId`, as soon as the session ends.                            |
+| [List a live stream's sessions](/docs/api-reference/live-streams/list-a-live-stream-s-sessions) | `recordingVideoId` on every session; `null` when it was not recorded.       |
+| `video.ready` for that ID                                                                       | The moment the recording plays.                                             |
+| The stream's [playback metadata](/docs/live#playback-metadata)                                  | `recordingPlaybackId` of the last ended session, once that video is ready.  |
+| The dashboard                                                                                   | The **Sessions** card on the stream's page links each session to its video. |
 
 ```bash
 curl "https://videos.example.com/api/v1/live-streams/ls_V1StGXR8Z5jdHi6BmyT2a/sessions?limit=5" \
@@ -137,12 +139,12 @@ The live worker reports the free space on that volume every 10 seconds. When it 
 
 ## Webhooks
 
-| Event                 | When                                                                                  |
-| --------------------- | ------------------------------------------------------------------------------------- |
-| `live_session.ended`  | The session ended. `recordingVideoId` is set when it was recorded.                   |
-| `video.created`       | The recording's draft video was created, at the same moment.                         |
-| `video.ready`         | The recording was transcoded and plays.                                              |
-| `video.failed`        | The recording could not be saved, or failed to transcode.                            |
-| `video.deleted`       | A recording still being saved was discarded with its stream, or you deleted it.      |
+| Event                | When                                                                            |
+| -------------------- | ------------------------------------------------------------------------------- |
+| `live_session.ended` | The session ended. `recordingVideoId` is set when it was recorded.              |
+| `video.created`      | The recording's draft video was created, at the same moment.                    |
+| `video.ready`        | The recording was transcoded and plays.                                         |
+| `video.failed`       | The recording could not be saved, or failed to transcode.                       |
+| `video.deleted`      | A recording still being saved was discarded with its stream, or you deleted it. |
 
 The payloads are in the [webhook event reference](/docs/integrations/webhook-events).

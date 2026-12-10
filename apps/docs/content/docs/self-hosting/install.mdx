@@ -125,11 +125,11 @@ curl -fsS http://127.0.0.1:4001/ready
 curl -fsS http://127.0.0.1:4000/healthz
 ```
 
-| Request                   | Healthy answer                                            | What it checks                                                     |
-| ------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------ |
-| `GET /health` on the API  | `{"status":"ok"}`                                         | The API process answers.                                           |
-| `GET /ready` on the API   | `{"status":"ok","checks":{"postgres":"up","redis":"up"}}` | The API reaches Postgres and Redis. `503` and `"down"` otherwise.  |
-| `GET /healthz` on the app | `ok`                                                      | The web app server answers.                                        |
+| Request                   | Healthy answer                                            | What it checks                                                    |
+| ------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------- |
+| `GET /health` on the API  | `{"status":"ok"}`                                         | The API process answers.                                          |
+| `GET /ready` on the API   | `{"status":"ok","checks":{"postgres":"up","redis":"up"}}` | The API reaches Postgres and Redis. `503` and `"down"` otherwise. |
+| `GET /healthz` on the app | `ok`                                                      | The web app server answers.                                       |
 
 The worker has its own health check on port `4100` inside the Compose network, which `docker compose ps` reports as `healthy`. [Monitoring](/docs/self-hosting/monitoring) covers all of them.
 
@@ -146,18 +146,18 @@ Sign-up stays open after the first account: anyone who can reach the web app can
 
 ## What to do next
 
-| Task                                                   | Page                                                         |
-| ------------------------------------------------------ | ------------------------------------------------------------ |
-| Put it behind a domain with TLS                         | [Domains and TLS](/docs/self-hosting/domains-and-tls)        |
-| Use AWS S3, R2, B2 or Wasabi instead of MinIO           | [Storage](/docs/self-hosting/storage)                        |
-| Send verification, reset and invitation emails          | [Email](/docs/self-hosting/email)                            |
-| Add GitHub or Discord sign-in                           | [Sign-in providers](/docs/self-hosting/sign-in-providers)    |
-| Turn on transcripts, captions, chapters and search      | [AI providers](/docs/self-hosting/ai)                        |
-| Turn on live streaming                                  | [Live streaming](/docs/self-hosting/live)                    |
-| Schedule backups                                        | [Backups](/docs/self-hosting/backups)                        |
-| Go through the hardening checklist                      | [Security](/docs/self-hosting/security)                      |
-| Upload and play a video through the API                 | [Quickstart](/docs/quickstart)                               |
-| Learn the dashboard                                     | [Dashboard](/docs/dashboard)                                 |
+| Task                                               | Page                                                      |
+| -------------------------------------------------- | --------------------------------------------------------- |
+| Put it behind a domain with TLS                    | [Domains and TLS](/docs/self-hosting/domains-and-tls)     |
+| Use AWS S3, R2, B2 or Wasabi instead of MinIO      | [Storage](/docs/self-hosting/storage)                     |
+| Send verification, reset and invitation emails     | [Email](/docs/self-hosting/email)                         |
+| Add GitHub or Discord sign-in                      | [Sign-in providers](/docs/self-hosting/sign-in-providers) |
+| Turn on transcripts, captions, chapters and search | [AI providers](/docs/self-hosting/ai)                     |
+| Turn on live streaming                             | [Live streaming](/docs/self-hosting/live)                 |
+| Schedule backups                                   | [Backups](/docs/self-hosting/backups)                     |
+| Go through the hardening checklist                 | [Security](/docs/self-hosting/security)                   |
+| Upload and play a video through the API            | [Quickstart](/docs/quickstart)                            |
+| Learn the dashboard                                | [Dashboard](/docs/dashboard)                              |
 
 ## Build the images from source
 

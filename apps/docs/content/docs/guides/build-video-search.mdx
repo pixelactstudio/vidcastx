@@ -56,18 +56,18 @@ curl -G "$VIDCASTX_API_URL/api/v1/search" \
 }
 ```
 
-| Parameter | Description                                     |
-| --------- | ----------------------------------------------- |
-| `q`       | What to look for, 1 to 500 characters.          |
-| `limit`   | How many results, 1 to 50. Defaults to 10.      |
+| Parameter | Description                                |
+| --------- | ------------------------------------------ |
+| `q`       | What to look for, 1 to 500 characters.     |
+| `limit`   | How many results, 1 to 50. Defaults to 10. |
 
-| Field          | Description                                                                                                |
-| -------------- | ---------------------------------------------------------------------------------------------------------- |
-| `mode`         | `semantic` (ranked by meaning) or `text` (a text match, when embeddings are off or the provider failed).   |
-| `startSeconds` | Where the passage starts. Seek the player here.                                                            |
-| `endSeconds`   | Where it ends, or `null`.                                                                                  |
-| `snippet`      | The matching transcript text, up to 300 characters; `null` when only the title matched.                    |
-| `score`        | Cosine similarity, higher is closer. `null` in `text` mode.                                                |
+| Field          | Description                                                                                              |
+| -------------- | -------------------------------------------------------------------------------------------------------- |
+| `mode`         | `semantic` (ranked by meaning) or `text` (a text match, when embeddings are off or the provider failed). |
+| `startSeconds` | Where the passage starts. Seek the player here.                                                          |
+| `endSeconds`   | Where it ends, or `null`.                                                                                |
+| `snippet`      | The matching transcript text, up to 300 characters; `null` when only the title matched.                  |
+| `score`        | Cosine similarity, higher is closer. `null` in `text` mode.                                              |
 
 One video can appear several times, once per matching passage. Videos in the trash never appear.
 
@@ -115,7 +115,10 @@ function coursesOf(_req: Request): Set<string> {
 async function vidcastx<T>(method: string, path: string, body?: unknown): Promise<T> {
   const response = await fetch(`${API_URL}/api/v1${path}`, {
     method,
-    headers: { Authorization: `Bearer ${API_KEY}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+    headers: {
+      Authorization: `Bearer ${API_KEY}`,
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const payload = await response.json();
@@ -182,12 +185,12 @@ The answer lists your lessons only, each with a `url` that ends in `?t=754` (plu
 
 ## Common problems
 
-| Symptom                                                   | Cause and fix                                                                                                                                                         |
-| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| No results for words you know are spoken                  | The video has no transcript yet. Check `GET /api/v1/videos/{id}/insights`; for older videos, call `ai/rerun`.                                                         |
-| `mode` is always `text`                                   | No embeddings endpoint is configured, or it does not answer. Semantic search needs `AI_EMBEDDINGS_*` with a model that returns 1536 dimensions.                      |
-| Results include videos the user must not see              | Search covers the whole organization. Filter every hit against your own records before returning it, as the route above does.                                        |
-| Text mode returns drafts or failed videos by title        | The text match does not look at the video's status. Drop hits whose video is not in your records as ready.                                                           |
-| `400` from the search                                     | `q` is empty or longer than 500 characters, or `limit` is outside 1 to 50.                                                                                            |
+| Symptom                                            | Cause and fix                                                                                                                                   |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| No results for words you know are spoken           | The video has no transcript yet. Check `GET /api/v1/videos/{id}/insights`; for older videos, call `ai/rerun`.                                   |
+| `mode` is always `text`                            | No embeddings endpoint is configured, or it does not answer. Semantic search needs `AI_EMBEDDINGS_*` with a model that returns 1536 dimensions. |
+| Results include videos the user must not see       | Search covers the whole organization. Filter every hit against your own records before returning it, as the route above does.                   |
+| Text mode returns drafts or failed videos by title | The text match does not look at the video's status. Drop hits whose video is not in your records as ready.                                      |
+| `400` from the search                              | `q` is empty or longer than 500 characters, or `limit` is outside 1 to 50.                                                                      |
 
 For how indexing works, see [Search](/docs/video/search) and [AI](/docs/video/ai). The web app has the same search under **Search**: see [Search in the dashboard](/docs/dashboard/search).

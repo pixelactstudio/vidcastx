@@ -42,7 +42,11 @@ curl "https://videos.example.com/api/v1/playback/pb_3kTMd92jFhLq0ZxYw8NcR"
   "createdAt": "2026-12-09T14:03:11.000Z",
   "chapters": [{ "start": 0, "title": "Welcome" }],
   "captions": [
-    { "language": "en", "label": "English", "url": "https://videos.example.com/api/v1/playback/pb_3kTMd92jFhLq0ZxYw8NcR/captions/en.vtt" }
+    {
+      "language": "en",
+      "label": "English",
+      "url": "https://videos.example.com/api/v1/playback/pb_3kTMd92jFhLq0ZxYw8NcR/captions/en.vtt"
+    }
   ],
   "live": false,
   "liveStatus": null,
@@ -57,11 +61,11 @@ curl "https://videos.example.com/api/v1/playback/pb_3kTMd92jFhLq0ZxYw8NcR"
 
 For a private video, every URL in the response already carries the token, so you can pass them on as they are.
 
-| Status | Error                                | Meaning                                                                 |
-| ------ | ------------------------------------ | ----------------------------------------------------------------------- |
-| `404`  | `Playback not found`                 | No such playback ID, or the video is in the trash or not `ready` yet.   |
-| `401`  | `Playback token required`            | The video is private and the request has no `?token=`.                  |
-| `403`  | `Invalid or expired playback token`  | The token is wrong, for another video, or expired.                      |
+| Status | Error                               | Meaning                                                               |
+| ------ | ----------------------------------- | --------------------------------------------------------------------- |
+| `404`  | `Playback not found`                | No such playback ID, or the video is in the trash or not `ready` yet. |
+| `401`  | `Playback token required`           | The video is private and the request has no `?token=`.                |
+| `403`  | `Invalid or expired playback token` | The token is wrong, for another video, or expired.                    |
 
 </Step>
 <Step>
@@ -279,14 +283,14 @@ The caption menu uses the metadata's `captions` list, which is known before the 
 
 ## Common problems
 
-| Symptom                                                         | Cause and fix                                                                                                                                                                           |
-| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Playlists load but segments fail with a CORS error              | The storage bucket (or CDN) does not allow `GET` from your page's origin. Safari's native player does not need CORS, so the problem shows only with hls.js.                            |
-| `404 Playback not found` for a video you can see in the library | The video is not `ready` yet, or it is in the trash. Wait for `video.ready`.                                                                                                            |
-| `401` from every playback URL                                   | The video is private. Pass a token from your server, or make the video public.                                                                                                          |
-| Playback stops with `403` after a while                         | The token expired mid-way, or a presigned segment URL (valid for 2 hours) did. Mint tokens that outlast the video, and fetch the metadata again to start over with fresh URLs.          |
-| No captions in the menu                                         | The video has no caption tracks. Upload one or let AI make them: see [Add captions](/docs/guides/add-captions).                                                                         |
-| The view count does not move                                    | The same `viewerId` counted within the last 30 minutes, or more than 30 view calls came from one IP address in a minute.                                                               |
+| Symptom                                                         | Cause and fix                                                                                                                                                                  |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Playlists load but segments fail with a CORS error              | The storage bucket (or CDN) does not allow `GET` from your page's origin. Safari's native player does not need CORS, so the problem shows only with hls.js.                    |
+| `404 Playback not found` for a video you can see in the library | The video is not `ready` yet, or it is in the trash. Wait for `video.ready`.                                                                                                   |
+| `401` from every playback URL                                   | The video is private. Pass a token from your server, or make the video public.                                                                                                 |
+| Playback stops with `403` after a while                         | The token expired mid-way, or a presigned segment URL (valid for 2 hours) did. Mint tokens that outlast the video, and fetch the metadata again to start over with fresh URLs. |
+| No captions in the menu                                         | The video has no caption tracks. Upload one or let AI make them: see [Add captions](/docs/guides/add-captions).                                                                |
+| The view count does not move                                    | The same `viewerId` counted within the last 30 minutes, or more than 30 view calls came from one IP address in a minute.                                                       |
 
 ## Live streams
 

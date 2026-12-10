@@ -31,14 +31,14 @@ Pages are MDX files under `apps/docs/content/docs`. Each top-level folder with `
   </Folder>
 </Files>
 
-| Folder          | Tab           | URL                    |
-| --------------- | ------------- | ---------------------- |
-| `(docs)`        | Documentation | `/docs`                |
-| `api-reference` | API reference | `/docs/api-reference`  |
-| `guides`        | Guides        | `/docs/guides`         |
-| `self-hosting`  | Self-hosting  | `/docs/self-hosting`   |
-| `architecture`  | Architecture  | `/docs/architecture`   |
-| `contributing`  | Contributing  | `/docs/contributing`   |
+| Folder          | Tab           | URL                   |
+| --------------- | ------------- | --------------------- |
+| `(docs)`        | Documentation | `/docs`               |
+| `api-reference` | API reference | `/docs/api-reference` |
+| `guides`        | Guides        | `/docs/guides`        |
+| `self-hosting`  | Self-hosting  | `/docs/self-hosting`  |
+| `architecture`  | Architecture  | `/docs/architecture`  |
+| `contributing`  | Contributing  | `/docs/contributing`  |
 
 A file's path gives its URL: `self-hosting/storage.mdx` is `/docs/self-hosting/storage`, and an `index.mdx` serves its folder. A folder in parentheses groups files without taking part in the URL, so `(docs)/video/uploads.mdx` is `/docs/video/uploads`.
 
@@ -66,28 +66,28 @@ A folder's `meta.json` sets its sidebar. Add a new page to `pages`, or it does n
 }
 ```
 
-| Entry       | Effect                                                                 |
-| ----------- | ---------------------------------------------------------------------- |
-| `"name"`    | A page (`name.mdx`) or a subfolder.                                    |
-| `"---Video---"` | A section label in the sidebar.                                    |
-| `"...video"` | The subfolder's pages, inline, instead of a collapsible folder.       |
+| Entry           | Effect                                                          |
+| --------------- | --------------------------------------------------------------- |
+| `"name"`        | A page (`name.mdx`) or a subfolder.                             |
+| `"---Video---"` | A section label in the sidebar.                                 |
+| `"...video"`    | The subfolder's pages, inline, instead of a collapsible folder. |
 
 ## Components
 
 Pages use these components without an import. `src/components/mdx.tsx` registers them.
 
-| Component                       | Use it for                                                       |
-| ------------------------------- | ---------------------------------------------------------------- |
-| `Callout`                       | A note or warning the reader must not miss. `type="warn"` for warnings. |
-| `Cards`, `Card`                 | Links to other pages, on index pages.                            |
-| `Steps`, `Step`                 | A procedure the reader follows in order.                         |
-| `Tabs`, `Tab`                   | The same thing in several forms, such as curl and TypeScript.    |
-| `Accordions`, `Accordion`       | Questions and details most readers skip.                         |
-| `Files`, `Folder`, `File`       | A directory tree.                                                |
-| `TypeTable`                     | The fields of an object, with types and defaults.                |
-| `Mermaid`                       | A diagram, drawn in the browser.                                 |
+| Component                 | Use it for                                                              |
+| ------------------------- | ----------------------------------------------------------------------- |
+| `Callout`                 | A note or warning the reader must not miss. `type="warn"` for warnings. |
+| `Cards`, `Card`           | Links to other pages, on index pages.                                   |
+| `Steps`, `Step`           | A procedure the reader follows in order.                                |
+| `Tabs`, `Tab`             | The same thing in several forms, such as curl and TypeScript.           |
+| `Accordions`, `Accordion` | Questions and details most readers skip.                                |
+| `Files`, `Folder`, `File` | A directory tree.                                                       |
+| `TypeTable`               | The fields of an object, with types and defaults.                       |
+| `Mermaid`                 | A diagram, drawn in the browser.                                        |
 
-````mdx
+```mdx
 <Callout type="warn" title="Keep the bucket private">
   Playback goes through the API, which signs every segment.
 </Callout>
@@ -98,7 +98,7 @@ flowchart LR
   Client --> API --> Storage
 `}
 />
-````
+```
 
 Mermaid loads only on pages that have a diagram and redraws when the reader switches to dark mode. The source stays in the page as text until then.
 
@@ -120,15 +120,15 @@ Never edit `openapi.json` by hand. It is the API's own OpenAPI document. When a 
 
 `pnpm --filter docs build` runs `vite build`, then `node scripts/og-images.ts`. CI runs it in the Checks job. TanStack Start prerenders the whole site: every page it reaches by following links, plus the pages `scripts/site-pages.ts` lists, which are every content page, its markdown twin and every API operation. A page that fails to render fails the build. `dist/client` is the finished static site.
 
-| Output                         | What it is                                                                                     |
-| ------------------------------ | ---------------------------------------------------------------------------------------------- |
-| `/docs/...`                    | The pages, with the data client-side navigation reads saved as files.                          |
-| `/docs/<page>.md`              | Each page's markdown twin.                                                                     |
-| `/api/search.json`             | The search index. The search dialog downloads it once and searches in the browser.             |
-| `/og/docs/<page>/image.png`    | Each page's social image, drawn after the build by `scripts/og-images.ts` from its title and description. |
-| `/sitemap.xml`, `/robots.txt`  | The sitemap, and robots.txt pointing at it.                                                    |
-| `/llms.txt`, `/llms-full.txt`  | An index of the pages, and every page as text.                                                 |
-| `/openapi.json`                | The API's OpenAPI document.                                                                    |
+| Output                        | What it is                                                                                                |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `/docs/...`                   | The pages, with the data client-side navigation reads saved as files.                                     |
+| `/docs/<page>.md`             | Each page's markdown twin.                                                                                |
+| `/api/search.json`            | The search index. The search dialog downloads it once and searches in the browser.                        |
+| `/og/docs/<page>/image.png`   | Each page's social image, drawn after the build by `scripts/og-images.ts` from its title and description. |
+| `/sitemap.xml`, `/robots.txt` | The sitemap, and robots.txt pointing at it.                                                               |
+| `/llms.txt`, `/llms-full.txt` | An index of the pages, and every page as text.                                                            |
+| `/openapi.json`               | The API's OpenAPI document.                                                                               |
 
 ## Style
 
@@ -152,12 +152,12 @@ Link to other pages by absolute path (`/docs/architecture/storage-layout`), and 
 
 The tests in `apps/docs/scripts` run in CI like every other workspace's.
 
-| File                              | Project     | What it checks                                                                                                     |
-| --------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------ |
-| `docs-links.test.ts`              | unit        | Page URLs, link and heading extraction, and broken link detection.                                                 |
-| `site-pages.test.ts`              | unit        | The list of pages to prerender and the API page URLs.                                                              |
-| `og-images.test.ts`               | unit        | Reading a built page's meta tags for its social image.                                                             |
-| `docs-links.integration.test.ts`  | integration | The committed content: no link to a page or heading that does not exist, and every `meta.json` lists only pages and folders that exist. |
-| `site.integration.test.ts`        | integration | A real build: every page renders under its own title, a page for every API operation, a canonical URL, description, markdown twin and social image for every page, the sitemap and robots.txt, the search index and page data as files, and no link to a missing page, heading or file. |
+| File                             | Project     | What it checks                                                                                                                                                                                                                                                                          |
+| -------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs-links.test.ts`             | unit        | Page URLs, link and heading extraction, and broken link detection.                                                                                                                                                                                                                      |
+| `site-pages.test.ts`             | unit        | The list of pages to prerender and the API page URLs.                                                                                                                                                                                                                                   |
+| `og-images.test.ts`              | unit        | Reading a built page's meta tags for its social image.                                                                                                                                                                                                                                  |
+| `docs-links.integration.test.ts` | integration | The committed content: no link to a page or heading that does not exist, and every `meta.json` lists only pages and folders that exist.                                                                                                                                                 |
+| `site.integration.test.ts`       | integration | A real build: every page renders under its own title, a page for every API operation, a canonical URL, description, markdown twin and social image for every page, the sitemap and robots.txt, the search index and page data as files, and no link to a missing page, heading or file. |
 
 A broken link, a page missing from the build or a `meta.json` entry for a page that does not exist fails the Tests job.

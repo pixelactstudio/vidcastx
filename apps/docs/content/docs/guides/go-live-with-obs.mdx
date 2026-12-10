@@ -64,13 +64,13 @@ The response is shortened. The `streamKey` and the `publish` settings appear onl
 
 Useful settings at creation (all can change later with `PATCH`, and apply from the next session):
 
-| Field                    | Default    | Description                                                                                            |
-| ------------------------ | ---------- | ------------------------------------------------------------------------------------------------------ |
+| Field                    | Default    | Description                                                                                                          |
+| ------------------------ | ---------- | -------------------------------------------------------------------------------------------------------------------- |
 | `latency`                | `standard` | `standard` puts viewers about 6 to 10 seconds behind; `low` about 2 to 4. See [Low latency](/docs/live/low-latency). |
-| `reconnectWindowSeconds` | `60`       | How long OBS may be gone before the session ends, 0 to 1,800.                                          |
-| `recordingEnabled`       | `true`     | Save each session as a video.                                                                          |
-| `folderId`               | none       | The folder recordings go into.                                                                         |
-| `dvrWindowSeconds`       | `0`        | How far viewers can seek back while live.                                                              |
+| `reconnectWindowSeconds` | `60`       | How long OBS may be gone before the session ends, 0 to 1,800.                                                        |
+| `recordingEnabled`       | `true`     | Save each session as a video.                                                                                        |
+| `folderId`               | none       | The folder recordings go into.                                                                                       |
+| `dvrWindowSeconds`       | `0`        | How far viewers can seek back while live.                                                                            |
 
 </Step>
 <Step>
@@ -163,24 +163,24 @@ curl "$VIDCASTX_API_URL/api/v1/live-streams/ls_V1StGXR8Z5jdHi6BmyT2a/sessions" \
 - The watch page played the stream with a delay of a few seconds.
 - The library has the recording, and it plays.
 
-| `endReason`    | Why the session ended                                       |
-| -------------- | ----------------------------------------------------------- |
+| `endReason`    | Why the session ended                                          |
+| -------------- | -------------------------------------------------------------- |
 | `disconnected` | OBS stopped and did not come back within the reconnect window. |
-| `completed`    | You called `complete`.                                      |
-| `disabled`     | The stream was disabled while live.                         |
-| `deleted`      | The stream was deleted while live.                          |
-| `error`        | The session failed on the server.                           |
+| `completed`    | You called `complete`.                                         |
+| `disabled`     | The stream was disabled while live.                            |
+| `deleted`      | The stream was deleted while live.                             |
+| `error`        | The session failed on the server.                              |
 
 ## Common problems
 
-| Symptom                                                         | Cause and fix                                                                                                                                                                                  |
-| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| OBS says it failed to connect                                   | The server address is wrong or port 1935 is blocked, or the key is wrong. Copy `ingest.rtmpUrl` and `publish.obsStreamKey` again; reset the key if you lost it (`POST /api/v1/live-streams/{id}/reset-stream-key`). |
-| OBS connects and is dropped right away                          | The stream is `disabled`, already live from another encoder, bound to another ingest server, or the recordings volume is nearly full. The API log has a `[live] Refused publish on live/ls_…` line with the reason. |
-| `404` on every live stream route                                | Live streaming is off on the install (`LIVE_ENABLED`).                                                                                                                                        |
-| `409 This organization already has the maximum of 10 live streams` | The organization reached `LIVE_MAX_STREAMS_PER_ORG`. Delete a stream you no longer use.                                                                                                     |
-| The stream stays `connected` and never turns `active`           | The live worker is not producing output. Check that it runs and read its log.                                                                                                                  |
-| Viewers see long stalls                                         | The keyframe interval is too long or the bitrate too high for the upload. Check `health`, and set a 2-second keyframe interval.                                                               |
-| No recording                                                    | `recordingEnabled` was `false` for that session.                                                                                                                                              |
+| Symptom                                                            | Cause and fix                                                                                                                                                                                                       |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OBS says it failed to connect                                      | The server address is wrong or port 1935 is blocked, or the key is wrong. Copy `ingest.rtmpUrl` and `publish.obsStreamKey` again; reset the key if you lost it (`POST /api/v1/live-streams/{id}/reset-stream-key`). |
+| OBS connects and is dropped right away                             | The stream is `disabled`, already live from another encoder, bound to another ingest server, or the recordings volume is nearly full. The API log has a `[live] Refused publish on live/ls_…` line with the reason. |
+| `404` on every live stream route                                   | Live streaming is off on the install (`LIVE_ENABLED`).                                                                                                                                                              |
+| `409 This organization already has the maximum of 10 live streams` | The organization reached `LIVE_MAX_STREAMS_PER_ORG`. Delete a stream you no longer use.                                                                                                                             |
+| The stream stays `connected` and never turns `active`              | The live worker is not producing output. Check that it runs and read its log.                                                                                                                                       |
+| Viewers see long stalls                                            | The keyframe interval is too long or the bitrate too high for the upload. Check `health`, and set a 2-second keyframe interval.                                                                                     |
+| No recording                                                       | `recordingEnabled` was `false` for that session.                                                                                                                                                                    |
 
 After 10 refused attempts within a minute from one IP address, the ingest refuses that address until the minute has passed, so fix the key before retrying in a loop. For more, see [Live streams](/docs/live) and [Recordings](/docs/live/recordings).

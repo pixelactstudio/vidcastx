@@ -53,32 +53,32 @@ A video's ID and its playback ID are different on purpose. The video ID is for y
 }
 ```
 
-| Field            | Type             | Description                                                                                                                                                                                       |
-| ---------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`             | string           | `vid_…`.                                                                                                                                                                                          |
-| `title`          | string           | Up to 200 characters. Defaults to the file name, the last part of the source URL, or `Untitled video`.                                                                                            |
-| `description`    | string or null   | Up to 5,000 characters. Shown on the watch page.                                                                                                                                                  |
-| `externalId`     | string or null   | Your own ID for the video, up to 128 characters. See [Your own IDs and data](#your-own-ids-and-data).                                                                                             |
-| `passthrough`    | string or null   | Up to 1,000 characters of your own data, returned untouched.                                                                                                                                      |
-| `folderId`       | string or null   | The folder it is in, or `null` at the top level. See [Folders and trash](/docs/video/folders-and-trash).                                                                                          |
-| `visibility`     | string           | `private` (the default) or `public`.                                                                                                                                                              |
-| `pinned`         | boolean          | Pinned to the top of its folder. The browse endpoint returns pinned videos in their own list.                                                                                                     |
-| `status`         | string           | Where processing stands. See [Statuses](#statuses).                                                                                                                                               |
-| `playbackId`     | string           | `pb_…`, set when the video is created and never changed.                                                                                                                                          |
-| `playbackPolicy` | string           | `public` for a public video, `signed` for a private one. The database derives it from `visibility`, so the two always agree.                                                                      |
-| `failureReason`  | string or null   | Set only when `status` is `failed`. See [Failures and retries](#failures-and-retries).                                                                                                            |
-| `duration`       | integer or null  | Length in whole seconds, once the transcoder has probed the file.                                                                                                                                 |
-| `resolution`     | string or null   | The source's height as a viewer sees it (rotation applied), such as `1080p` or `2160p`. The renditions stop at 1080p; see [Renditions and transcoding](/docs/video/transcoding).                  |
-| `aspectRatio`    | string or null   | Not filled in yet: always `null`.                                                                                                                                                    |
-| `views`          | integer          | Counted plays. See [View counts](/docs/video/views).                                                                                                                                              |
-| `scheduledAt`    | string or null   | A time you can store with `PATCH`. VidcastX keeps it and returns it, and does nothing else with it.                                                                                               |
-| `publishedAt`    | string or null   | Not used yet: `null`.                                                                                                                                                                             |
-| `createdAt`      | string           | ISO 8601.                                                                                                                                                                                         |
-| `updatedAt`      | string           | Changes on every edit and status change. A counted view does not change it.                                                                                                                       |
-| `deletedAt`      | string or null   | When the video went to the trash; `null` outside it.                                                                                                                                              |
-| `thumbnailUrl`   | string or null   | A presigned URL of the poster JPEG, valid for one hour. `null` until there is a poster.                                                                                                           |
-| `previewUrl`     | string or null   | A presigned URL of the six-second hover preview (WebM, no sound), valid for one hour.                                                                                                             |
-| `playbackUrl`    | string or null   | The HLS master playlist on your API, once the video has renditions. For a `signed` video, add `?token=`; see [Signed playback](/docs/video/signed-playback).                                       |
+| Field            | Type            | Description                                                                                                                                                                      |
+| ---------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`             | string          | `vid_…`.                                                                                                                                                                         |
+| `title`          | string          | Up to 200 characters. Defaults to the file name, the last part of the source URL, or `Untitled video`.                                                                           |
+| `description`    | string or null  | Up to 5,000 characters. Shown on the watch page.                                                                                                                                 |
+| `externalId`     | string or null  | Your own ID for the video, up to 128 characters. See [Your own IDs and data](#your-own-ids-and-data).                                                                            |
+| `passthrough`    | string or null  | Up to 1,000 characters of your own data, returned untouched.                                                                                                                     |
+| `folderId`       | string or null  | The folder it is in, or `null` at the top level. See [Folders and trash](/docs/video/folders-and-trash).                                                                         |
+| `visibility`     | string          | `private` (the default) or `public`.                                                                                                                                             |
+| `pinned`         | boolean         | Pinned to the top of its folder. The browse endpoint returns pinned videos in their own list.                                                                                    |
+| `status`         | string          | Where processing stands. See [Statuses](#statuses).                                                                                                                              |
+| `playbackId`     | string          | `pb_…`, set when the video is created and never changed.                                                                                                                         |
+| `playbackPolicy` | string          | `public` for a public video, `signed` for a private one. The database derives it from `visibility`, so the two always agree.                                                     |
+| `failureReason`  | string or null  | Set only when `status` is `failed`. See [Failures and retries](#failures-and-retries).                                                                                           |
+| `duration`       | integer or null | Length in whole seconds, once the transcoder has probed the file.                                                                                                                |
+| `resolution`     | string or null  | The source's height as a viewer sees it (rotation applied), such as `1080p` or `2160p`. The renditions stop at 1080p; see [Renditions and transcoding](/docs/video/transcoding). |
+| `aspectRatio`    | string or null  | Not filled in yet: always `null`.                                                                                                                                                |
+| `views`          | integer         | Counted plays. See [View counts](/docs/video/views).                                                                                                                             |
+| `scheduledAt`    | string or null  | A time you can store with `PATCH`. VidcastX keeps it and returns it, and does nothing else with it.                                                                              |
+| `publishedAt`    | string or null  | Not used yet: `null`.                                                                                                                                                            |
+| `createdAt`      | string          | ISO 8601.                                                                                                                                                                        |
+| `updatedAt`      | string          | Changes on every edit and status change. A counted view does not change it.                                                                                                      |
+| `deletedAt`      | string or null  | When the video went to the trash; `null` outside it.                                                                                                                             |
+| `thumbnailUrl`   | string or null  | A presigned URL of the poster JPEG, valid for one hour. `null` until there is a poster.                                                                                          |
+| `previewUrl`     | string or null  | A presigned URL of the six-second hover preview (WebM, no sound), valid for one hour.                                                                                            |
+| `playbackUrl`    | string or null  | The HLS master playlist on your API, once the video has renditions. For a `signed` video, add `?token=`; see [Signed playback](/docs/video/signed-playback).                     |
 
 `thumbnailUrl` and `previewUrl` point straight at storage and expire. Use them in your own dashboards right after you fetch the video. For public pages, use the stable playback routes instead (`/thumbnail.jpg`, `/preview.webm`), described in [Playback](/docs/video/playback).
 
@@ -110,10 +110,10 @@ Any member of the organization can create a video, and so can an API key. Reques
 
 Two optional fields link a video to a record in your app. Set them on create, or change or clear them (`null`) with `PATCH`.
 
-| Field         | Limit            | Use                                                                                                      |
-| ------------- | ---------------- | -------------------------------------------------------------------------------------------------------- |
-| `externalId`  | 128 characters   | Your record's ID, such as a lesson or customer ID. It is not unique: several videos can share one.       |
-| `passthrough` | 1,000 characters | Any text, often JSON. VidcastX stores it and returns it exactly as sent, and never reads it.             |
+| Field         | Limit            | Use                                                                                                |
+| ------------- | ---------------- | -------------------------------------------------------------------------------------------------- |
+| `externalId`  | 128 characters   | Your record's ID, such as a lesson or customer ID. It is not unique: several videos can share one. |
+| `passthrough` | 1,000 characters | Any text, often JSON. VidcastX stores it and returns it exactly as sent, and never reads it.       |
 
 Both appear in every video response and every video webhook, so a webhook handler can find your record without a lookup.
 
@@ -128,17 +128,18 @@ curl -X POST https://videos.example.com/api/v1/videos \
 
 `status` is one of these values.
 
-| Status       | Meaning                                                                                                                       |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| `draft`      | The video exists and its place in storage is reserved. No file yet, or the API is still fetching it from a URL.               |
-| `uploaded`   | The file is complete in storage. This lasts only an instant: the API moves the video on to `queued` in the same request.      |
-| `queued`     | Waiting for a free transcoding slot for its organization.                                                                     |
-| `dispatched` | A transcode job is on the queue for a worker.                                                                                 |
-| `processing` | A worker picked the job up and is transcoding.                                                                                |
-| `ready`      | The renditions exist and the video plays.                                                                                     |
-| `failed`     | The upload was cancelled, the source URL could not be fetched, or processing failed. `failureReason` says which.              |
+| Status       | Meaning                                                                                                                  |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `draft`      | The video exists and its place in storage is reserved. No file yet, or the API is still fetching it from a URL.          |
+| `uploaded`   | The file is complete in storage. This lasts only an instant: the API moves the video on to `queued` in the same request. |
+| `queued`     | Waiting for a free transcoding slot for its organization.                                                                |
+| `dispatched` | A transcode job is on the queue for a worker.                                                                            |
+| `processing` | A worker picked the job up and is transcoding.                                                                           |
+| `ready`      | The renditions exist and the video plays.                                                                                |
+| `failed`     | The upload was cancelled, the source URL could not be fetched, or processing failed. `failureReason` says which.         |
 
-<Mermaid chart={`
+<Mermaid
+  chart={`
 stateDiagram-v2
   [*] --> draft
   draft --> uploaded: file complete
@@ -151,7 +152,8 @@ stateDiagram-v2
   dispatched --> queued: worker went silent
   processing --> queued: worker went silent
   ready --> [*]
-`} />
+`}
+/>
 
 A `ready` video stays `ready`. Trash is separate from the status: a trashed video keeps its status and gets a `deletedAt`.
 
@@ -171,12 +173,12 @@ A worker reports in at least once a minute while it works. If a video sits in `d
 
 `failureReason` is coarse on purpose. The FFmpeg output and the internal cause stay in the logs.
 
-| `failureReason`                     | Cause                                                                                     |
-| ----------------------------------- | ----------------------------------------------------------------------------------------- |
-| `Upload was cancelled`              | The uploader aborted the multipart upload.                                                |
-| `Could not fetch the source URL`    | The API could not download `input.url`. See [Upload from a URL](/docs/video/uploads).     |
-| `Could not save the live recording` | A live session's recording could not be joined or stored.                                 |
-| `Processing failed`                 | Anything else: the transcode failed on every attempt, or timed out.                       |
+| `failureReason`                     | Cause                                                                                 |
+| ----------------------------------- | ------------------------------------------------------------------------------------- |
+| `Upload was cancelled`              | The uploader aborted the multipart upload.                                            |
+| `Could not fetch the source URL`    | The API could not download `input.url`. See [Upload from a URL](/docs/video/uploads). |
+| `Could not save the live recording` | A live session's recording could not be joined or stored.                             |
+| `Processing failed`                 | Anything else: the transcode failed on every attempt, or timed out.                   |
 
 A failed video is not processed again. Create a new video and upload the file again; [Renditions and transcoding](/docs/video/transcoding) lists what makes a transcode fail.
 
@@ -184,13 +186,13 @@ A failed video is not processed again. Create a new video and upload the file ag
 
 `GET /api/v1/videos` lists the organization's videos, newest first. Videos in the trash are left out unless you ask for them.
 
-| Query parameter                 | Keeps                                                                                       |
-| ------------------------------- | ------------------------------------------------------------------------------------------- |
-| `status`                        | Videos in that status, such as `ready`.                                                     |
-| `folderId`                      | Videos in that folder (not in its subfolders).                                              |
-| `externalId`                    | Videos with exactly that `externalId`.                                                      |
+| Query parameter                 | Keeps                                                                                              |
+| ------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `status`                        | Videos in that status, such as `ready`.                                                            |
+| `folderId`                      | Videos in that folder (not in its subfolders).                                                     |
+| `externalId`                    | Videos with exactly that `externalId`.                                                             |
 | `createdAfter`, `createdBefore` | Videos created strictly after or strictly before an ISO 8601 time, such as `2026-03-01T00:00:00Z`. |
-| `trashed`                       | `true` lists the trash instead, most recently trashed first.                                |
+| `trashed`                       | `true` lists the trash instead, most recently trashed first.                                       |
 
 The response has `videos`, `total` (every video that matches the filters, across all pages), `page`, `limit` and `nextCursor`.
 
@@ -269,16 +271,16 @@ Trashing and permanent deletes need an owner or admin role (API keys have it). [
 
 These events carry the video object above as `data`, except `video.captions.ready`, which carries the video and the track.
 
-| Event                  | Sent when                                                                                               |
-| ---------------------- | ------------------------------------------------------------------------------------------------------- |
-| `video.created`        | A video was created with `POST /api/v1/videos`, or a live session's recording was created.              |
-| `video.updated`        | A `PATCH` changed it.                                                                                   |
-| `video.processing`     | A worker started on it. Sent once, not on every progress report.                                        |
-| `video.ready`          | It can play.                                                                                            |
-| `video.failed`         | The transcode failed on its last attempt, the source URL could not be fetched, or a recording failed.   |
-| `video.trashed`        | It moved to the trash.                                                                                  |
-| `video.deleted`        | It was permanently deleted. The payload has no URLs: the files are gone.                                |
-| `video.ai.ready`       | Every stage of an AI run completed. See [AI](/docs/video/ai).                                           |
-| `video.captions.ready` | A caption track was added or replaced. See [Captions](/docs/video/captions).                            |
+| Event                  | Sent when                                                                                             |
+| ---------------------- | ----------------------------------------------------------------------------------------------------- |
+| `video.created`        | A video was created with `POST /api/v1/videos`, or a live session's recording was created.            |
+| `video.updated`        | A `PATCH` changed it.                                                                                 |
+| `video.processing`     | A worker started on it. Sent once, not on every progress report.                                      |
+| `video.ready`          | It can play.                                                                                          |
+| `video.failed`         | The transcode failed on its last attempt, the source URL could not be fetched, or a recording failed. |
+| `video.trashed`        | It moved to the trash.                                                                                |
+| `video.deleted`        | It was permanently deleted. The payload has no URLs: the files are gone.                              |
+| `video.ai.ready`       | Every stage of an AI run completed. See [AI](/docs/video/ai).                                         |
+| `video.captions.ready` | A caption track was added or replaced. See [Captions](/docs/video/captions).                          |
 
 A direct upload creates its video without `video.created`; it sends `upload.created` instead (see [Uploads](/docs/video/uploads)). Restoring a video from the trash sends nothing. Payload formats and delivery rules are in the [webhook event reference](/docs/integrations/webhook-events).

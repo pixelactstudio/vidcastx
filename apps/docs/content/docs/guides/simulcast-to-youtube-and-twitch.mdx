@@ -50,12 +50,12 @@ curl -X POST "$VIDCASTX_API_URL/api/v1/live-streams/ls_V1StGXR8Z5jdHi6BmyT2a/sim
 }
 ```
 
-| Field       | Required | Description                                                                                                       |
-| ----------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
-| `name`      | Yes      | A label, 1 to 100 characters.                                                                                     |
-| `url`       | Yes      | The platform's server, `rtmp://` or `rtmps://`, without the key. It must resolve to a public address.            |
+| Field       | Required | Description                                                                                                           |
+| ----------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
+| `name`      | Yes      | A label, 1 to 100 characters.                                                                                         |
+| `url`       | Yes      | The platform's server, `rtmp://` or `rtmps://`, without the key. It must resolve to a public address.                 |
 | `streamKey` | Yes      | The platform's stream key, up to 512 characters. Stored encrypted and never returned; responses show `streamKeyHint`. |
-| `enabled`   | No       | Forward to this target while the stream is live. Defaults to `true`.                                              |
+| `enabled`   | No       | Forward to this target while the stream is live. Defaults to `true`.                                                  |
 
 The worker publishes to the server URL with the key appended as the last path segment, the way OBS does.
 
@@ -95,13 +95,13 @@ curl "$VIDCASTX_API_URL/api/v1/live-streams/ls_V1StGXR8Z5jdHi6BmyT2a/simulcast-t
   -H "Authorization: Bearer $VIDCASTX_API_KEY"
 ```
 
-| Status     | Meaning                                                                                  |
-| ---------- | ---------------------------------------------------------------------------------------- |
-| `idle`     | Not forwarding: the stream is not live, or the target is disabled.                       |
-| `starting` | The worker is connecting to the platform.                                                |
-| `live`     | The platform accepted the stream and is receiving it.                                    |
-| `retrying` | The connection dropped; the worker tries again after a pause.                            |
-| `failed`   | The worker gave up. `lastError` says why.                                                |
+| Status     | Meaning                                                            |
+| ---------- | ------------------------------------------------------------------ |
+| `idle`     | Not forwarding: the stream is not live, or the target is disabled. |
+| `starting` | The worker is connecting to the platform.                          |
+| `live`     | The platform accepted the stream and is receiving it.              |
+| `retrying` | The connection dropped; the worker tries again after a pause.      |
+| `failed`   | The worker gave up. `lastError` says why.                          |
 
 Each change also sends a webhook: `simulcast_target.starting`, `simulcast_target.live`, `simulcast_target.retrying`, `simulcast_target.failed` and `simulcast_target.idle`.
 
@@ -122,24 +122,24 @@ When a platform drops the connection, the worker retries after 2 seconds, then 4
 
 ## Manage targets
 
-| Task                         | Call                                                                                        |
-| ---------------------------- | ------------------------------------------------------------------------------------------- |
-| Pause one target             | `PATCH /api/v1/live-streams/{id}/simulcast-targets/{targetId}` with `{ "enabled": false }` |
-| Change the key or server     | The same `PATCH` with `streamKey` or `url`. A live stream reconnects within seconds, and a `failed` target is cleared. |
-| Remove a target              | `DELETE /api/v1/live-streams/{id}/simulcast-targets/{targetId}`                             |
+| Task                     | Call                                                                                                                   |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| Pause one target         | `PATCH /api/v1/live-streams/{id}/simulcast-targets/{targetId}` with `{ "enabled": false }`                             |
+| Change the key or server | The same `PATCH` with `streamKey` or `url`. A live stream reconnects within seconds, and a `failed` target is cleared. |
+| Remove a target          | `DELETE /api/v1/live-streams/{id}/simulcast-targets/{targetId}`                                                        |
 
 Adding, changing and removing targets needs an owner or admin role; API keys have it.
 
 ## Common problems
 
-| Error or symptom                                                       | Cause and fix                                                                                                                         |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `503 Simulcast is not configured on this server`                       | `SIMULCAST_ENCRYPTION_KEY` is not set. The operator sets it and restarts the API.                                                    |
-| `400 The server URL must start with rtmp:// or rtmps://`               | Use the platform's RTMP server, not a web address.                                                                                    |
-| `400 The server URL must not point to a private, loopback or link-local address` | The host resolves to a private address. For a local test server, the operator can set `SIMULCAST_ALLOW_PRIVATE_URLS=true`. |
-| `409 This live stream already has the maximum of 5 simulcast targets`  | Remove a target first.                                                                                                                |
-| The target goes `retrying`, then `failed`                              | The platform refuses the key or the stream. Copy the key again, check that the platform expects a stream now, and read `lastError`.   |
-| The platform shows the stream with poor quality or warnings            | It gets your encoder's output as it is. Adjust the encoder's bitrate and keyframe interval.                                           |
-| All targets stopped after the operator changed `SIMULCAST_ENCRYPTION_KEY` | The stored keys can no longer be read. Enter each target's `streamKey` again.                                                      |
+| Error or symptom                                                                 | Cause and fix                                                                                                                       |
+| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `503 Simulcast is not configured on this server`                                 | `SIMULCAST_ENCRYPTION_KEY` is not set. The operator sets it and restarts the API.                                                   |
+| `400 The server URL must start with rtmp:// or rtmps://`                         | Use the platform's RTMP server, not a web address.                                                                                  |
+| `400 The server URL must not point to a private, loopback or link-local address` | The host resolves to a private address. For a local test server, the operator can set `SIMULCAST_ALLOW_PRIVATE_URLS=true`.          |
+| `409 This live stream already has the maximum of 5 simulcast targets`            | Remove a target first.                                                                                                              |
+| The target goes `retrying`, then `failed`                                        | The platform refuses the key or the stream. Copy the key again, check that the platform expects a stream now, and read `lastError`. |
+| The platform shows the stream with poor quality or warnings                      | It gets your encoder's output as it is. Adjust the encoder's bitrate and keyframe interval.                                         |
+| All targets stopped after the operator changed `SIMULCAST_ENCRYPTION_KEY`        | The stored keys can no longer be read. Enter each target's `streamKey` again.                                                       |
 
 For background, see [Simulcast](/docs/live/simulcast).

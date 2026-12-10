@@ -7,7 +7,8 @@ A webhook endpoint is a URL on your server that VidcastX calls when something ha
 
 The [event reference](/docs/integrations/webhook-events) lists every event and its payload. [Verifying webhooks](/docs/api-reference/verifying-webhooks) shows how to check the signature in TypeScript, Python and Go.
 
-<Mermaid chart={`
+<Mermaid
+  chart={`
 sequenceDiagram
   participant V as VidcastX API
   participant Y as Your endpoint
@@ -20,7 +21,8 @@ sequenceDiagram
     Y-->>V: 500
     V->>V: Wait, then try again (8 attempts in all)
   end
-`} />
+`}
+/>
 
 ## Add an endpoint
 
@@ -81,12 +83,12 @@ curl https://videos.example.com/api/v1/webhooks \
 
 The `secret` is in this response only. `GET /api/v1/webhooks` and `GET /api/v1/webhooks/{id}` never return it. If you lose it, [rotate it](#rotate-the-signing-secret).
 
-| Field         | Type             | Description                                                                                                    |
-| ------------- | ---------------- | -------------------------------------------------------------------------------------------------------------- |
-| `url`         | string           | Where to send events, up to 2,048 characters. `http` or `https`. See [URL rules](#url-rules).                |
-| `description` | string or null   | A note for people, up to 500 characters.                                                                       |
-| `enabled`     | boolean          | Whether events are sent. `true` by default.                                                                    |
-| `events`      | array of strings | The event types to send, each listed once. Omitted or empty means every event, including ones added later.    |
+| Field         | Type             | Description                                                                                                |
+| ------------- | ---------------- | ---------------------------------------------------------------------------------------------------------- |
+| `url`         | string           | Where to send events, up to 2,048 characters. `http` or `https`. See [URL rules](#url-rules).              |
+| `description` | string or null   | A note for people, up to 500 characters.                                                                   |
+| `enabled`     | boolean          | Whether events are sent. `true` by default.                                                                |
+| `events`      | array of strings | The event types to send, each listed once. Omitted or empty means every event, including ones added later. |
 
 The API reference has the full operations: [Create a webhook endpoint](/docs/api-reference/webhooks/create-a-webhook-endpoint), [Update a webhook endpoint](/docs/api-reference/webhooks/update-a-webhook-endpoint), [List webhook endpoints](/docs/api-reference/webhooks/list-webhook-endpoints) and [Delete a webhook endpoint](/docs/api-reference/webhooks/delete-a-webhook-endpoint).
 
@@ -102,10 +104,10 @@ An endpoint with no event filter also receives event types that later versions o
 
 Each delivery is one `POST` to the endpoint's URL, with these headers:
 
-| Header               | Value                                                                       |
-| -------------------- | --------------------------------------------------------------------------- |
-| `Content-Type`       | `application/json`                                                          |
-| `User-Agent`         | `VidcastX-Webhooks/1`                                                       |
+| Header               | Value                                                                                                               |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `Content-Type`       | `application/json`                                                                                                  |
+| `User-Agent`         | `VidcastX-Webhooks/1`                                                                                               |
 | `VidcastX-Signature` | `t=<unix seconds>,v1=<hex HMAC-SHA256>`, described in [Verifying webhooks](/docs/api-reference/verifying-webhooks). |
 
 The body is the event envelope:
@@ -152,12 +154,12 @@ The last attempt comes about 64 minutes after the first. If it fails too, the de
 
 Some failures stop the retries at once, because trying again would not help or would not be safe:
 
-| `lastError`                                                      | Cause                                                                                   |
-| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `Endpoint is disabled`                                           | The endpoint was disabled after the event was created.                                  |
-| `Organization was deleted`                                       | The organization was deleted.                                                           |
-| `URL host could not be resolved`                                 | The host name did not resolve when VidcastX tried to send, even if the DNS failure was temporary. |
-| `URL must not point to a private, loopback or link-local address` | The host name now resolves to a private address.                                        |
+| `lastError`                                                       | Cause                                                                                             |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `Endpoint is disabled`                                            | The endpoint was disabled after the event was created.                                            |
+| `Organization was deleted`                                        | The organization was deleted.                                                                     |
+| `URL host could not be resolved`                                  | The host name did not resolve when VidcastX tried to send, even if the DNS failure was temporary. |
+| `URL must not point to a private, loopback or link-local address` | The host name now resolves to a private address.                                                  |
 
 Each attempt is signed again with a fresh timestamp, so a retry passes the 5-minute timestamp check even an hour after the event.
 
@@ -173,19 +175,19 @@ In the dashboard, click **Deliveries** on an endpoint. The table shows each deli
 
 With the API, `GET /api/v1/webhooks/{id}/deliveries` returns the newest deliveries first. `limit` takes 1 to 100 (50 by default); there are no further pages. See [List deliveries](/docs/api-reference/webhooks/list-deliveries).
 
-| Field              | Type            | Description                                                                                                  |
-| ------------------ | --------------- | ------------------------------------------------------------------------------------------------------------ |
-| `id`               | string          | `whd_…`                                                                                                      |
-| `eventId`          | string          | The event's `evt_…` ID, the same as `id` in the payload.                                                     |
-| `eventType`        | string          | Such as `video.ready`.                                                                                       |
-| `status`           | string          | `pending` (queued or waiting for a retry), `succeeded` or `failed`.                                          |
-| `attemptCount`     | integer         | Attempts made so far.                                                                                        |
-| `lastResponseCode` | integer or null | The HTTP status of the last attempt. Null when no response came back.                                        |
-| `lastError`        | string or null  | Why the last attempt failed, such as `Endpoint responded with HTTP 503`, or a network error.                 |
-| `nextAttemptAt`    | string or null  | When the next attempt is due. Null once the delivery succeeded or failed.                                    |
-| `deliveredAt`      | string or null  | When your endpoint answered 2xx.                                                                             |
-| `createdAt`        | string          | When the delivery was created, which is when the event happened.                                             |
-| `payload`          | object          | The envelope that was, or will be, sent.                                                                     |
+| Field              | Type            | Description                                                                                  |
+| ------------------ | --------------- | -------------------------------------------------------------------------------------------- |
+| `id`               | string          | `whd_…`                                                                                      |
+| `eventId`          | string          | The event's `evt_…` ID, the same as `id` in the payload.                                     |
+| `eventType`        | string          | Such as `video.ready`.                                                                       |
+| `status`           | string          | `pending` (queued or waiting for a retry), `succeeded` or `failed`.                          |
+| `attemptCount`     | integer         | Attempts made so far.                                                                        |
+| `lastResponseCode` | integer or null | The HTTP status of the last attempt. Null when no response came back.                        |
+| `lastError`        | string or null  | Why the last attempt failed, such as `Endpoint responded with HTTP 503`, or a network error. |
+| `nextAttemptAt`    | string or null  | When the next attempt is due. Null once the delivery succeeded or failed.                    |
+| `deliveredAt`      | string or null  | When your endpoint answered 2xx.                                                             |
+| `createdAt`        | string          | When the delivery was created, which is when the event happened.                             |
+| `payload`          | object          | The envelope that was, or will be, sent.                                                     |
 
 Deleting an endpoint deletes its delivery log.
 

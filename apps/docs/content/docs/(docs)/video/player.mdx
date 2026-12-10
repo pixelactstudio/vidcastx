@@ -5,10 +5,10 @@ description: Share a video with the watch page, embed it with an iframe or the p
 
 The VidcastX web app serves two public pages for every playback ID: a watch page to send people to, and a bare embed page for an `<iframe>`. Both play through `@vidcastx/player`, a web component with a React wrapper, which you can also put on your own pages. All three call the public [playback routes](/docs/video/playback), so they work for public videos as they are and for signed videos with a token.
 
-| Page       | URL                                                     | Use                                                  |
-| ---------- | ------------------------------------------------------- | ---------------------------------------------------- |
-| Watch page | `https://videos.example.com/v/pb_Xc3Lp9QzR2mT7vKw1nB5d`     | A link to send or post.                              |
-| Embed      | `https://videos.example.com/embed/pb_Xc3Lp9QzR2mT7vKw1nB5d` | An `<iframe>` on another site.                       |
+| Page       | URL                                                         | Use                            |
+| ---------- | ----------------------------------------------------------- | ------------------------------ |
+| Watch page | `https://videos.example.com/v/pb_Xc3Lp9QzR2mT7vKw1nB5d`     | A link to send or post.        |
+| Embed      | `https://videos.example.com/embed/pb_Xc3Lp9QzR2mT7vKw1nB5d` | An `<iframe>` on another site. |
 
 `videos.example.com` stands for your web app's address (`VITE_APP_URL`).
 
@@ -18,12 +18,12 @@ The VidcastX web app serves two public pages for every playback ID: a watch page
 
 When there is nothing to play, the page says why:
 
-| Message                    | Cause                                                                                    |
-| -------------------------- | ---------------------------------------------------------------------------------------- |
+| Message                    | Cause                                                                                                     |
+| -------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `Video not found`          | Unknown playback ID, a video still processing, or one in the trash (the API answers `404` for all three). |
-| `This video is private`    | A `signed` video opened without a token.                                                 |
-| `This link has expired`    | The token is expired or invalid.                                                         |
-| `Could not load the video` | The API could not be reached or answered with an error.                                  |
+| `This video is private`    | A `signed` video opened without a token.                                                                  |
+| `This link has expired`    | The token is expired or invalid.                                                                          |
+| `Could not load the video` | The API could not be reached or answered with an error.                                                   |
 
 These pages carry `noindex`. A page that plays is not marked `noindex`.
 
@@ -77,11 +77,11 @@ curl "https://videos.example.com/oembed?url=https://videos.example.com/v/pb_Xc3L
 }
 ```
 
-| Parameter                | Meaning                                                                                          |
-| ------------------------ | ------------------------------------------------------------------------------------------------ |
-| `url`                    | A watch or embed link of this web app. Required.                                                 |
-| `maxwidth`, `maxheight`  | Scale the 640 × 360 frame down to fit, keeping its 16:9 ratio. They never make it larger.        |
-| `format`                 | `json`, the default. Any other value answers `501`.                                              |
+| Parameter               | Meaning                                                                                   |
+| ----------------------- | ----------------------------------------------------------------------------------------- |
+| `url`                   | A watch or embed link of this web app. Required.                                          |
+| `maxwidth`, `maxheight` | Scale the 640 × 360 frame down to fit, keeping its 16:9 ratio. They never make it larger. |
+| `format`                | `json`, the default. Any other value answers `501`.                                       |
 
 Unknown links and `signed` videos answer `404`, and a failed lookup `502`. Responses are cached for five minutes (`Cache-Control: public, max-age=300`). Apps such as Discord play a video inline only from a direct MP4 file, so they show the card with its poster and title, without the player.
 
@@ -98,7 +98,10 @@ Unknown links and `signed` videos answer `404`, and a failed lookup `502`. Respo
 It plays through hls.js where Media Source Extensions work, and through the browser's own HLS elsewhere (iOS). The controls come from Video.js v10: every control works from the keyboard and has a label for screen readers.
 
 <Callout type="warn">
-The package lives in the repository at `packages/player` and is not published to npm by any release workflow yet (its version is `0.0.0`). The share card's script tag loads `@vidcastx/player@0` from jsDelivr, which works only once a `0.x` version is on npm. Until then, build it from the repository: `pnpm --filter @vidcastx/player build` writes the npm bundle to `dist/` and the script-tag bundle to `dist/cdn/`.
+  The package lives in the repository at `packages/player` and is not published to npm by any release workflow yet (its
+  version is `0.0.0`). The share card's script tag loads `@vidcastx/player@0` from jsDelivr, which works only once a
+  `0.x` version is on npm. Until then, build it from the repository: `pnpm --filter @vidcastx/player build` writes the
+  npm bundle to `dist/` and the script-tag bundle to `dist/cdn/`.
 </Callout>
 
 ### Add it to a page
@@ -117,40 +120,40 @@ Without a bundler, load the script-tag bundle (`dist/cdn/vidcastx-player.js`) fr
 
 For a `signed` video, set the `token` attribute. When the token expires, set a new one (attribute or property) and the player loads the video again.
 
-| Attribute     | Description                                                                                          |
-| ------------- | ---------------------------------------------------------------------------------------------------- |
-| `playback-id` | The playback ID (`pb_…`). Required.                                                                  |
-| `api-url`     | Your VidcastX API, such as `https://videos.example.com`. Required.                                      |
-| `token`       | The playback token of a `signed` video.                                                              |
-| `start-time`  | Where to start: seconds (`90`), a clock (`1:30`) or units (`1m30s`).                                 |
-| `autoplay`    | Start once loaded. Browsers allow it only when `muted` is set too, or after the viewer interacted.   |
-| `muted`       | Start muted.                                                                                         |
-| `loop`        | Start again at the end.                                                                              |
-| `poster`      | An image URL that replaces the video's poster.                                                       |
+| Attribute     | Description                                                                                        |
+| ------------- | -------------------------------------------------------------------------------------------------- |
+| `playback-id` | The playback ID (`pb_…`). Required.                                                                |
+| `api-url`     | Your VidcastX API, such as `https://videos.example.com`. Required.                                 |
+| `token`       | The playback token of a `signed` video.                                                            |
+| `start-time`  | Where to start: seconds (`90`), a clock (`1:30`) or units (`1m30s`).                               |
+| `autoplay`    | Start once loaded. Browsers allow it only when `muted` is set too, or after the viewer interacted. |
+| `muted`       | Start muted.                                                                                       |
+| `loop`        | Start again at the end.                                                                            |
+| `poster`      | An image URL that replaces the video's poster.                                                     |
 
 Every attribute has a property: `playbackId`, `apiUrl`, `token`, `startTime`, `autoplay`, `muted`, `loop` and `poster`.
 
 ### Control it from JavaScript
 
-| Member                      | Description                                                         |
-| --------------------------- | ------------------------------------------------------------------- |
-| `play()`, `pause()`         | Start and pause playback.                                           |
-| `seekTo(seconds, { play })` | Jump to a time. Starts playing unless `play` is `false`.            |
-| `currentTime`               | The playhead in seconds. Setting it seeks.                          |
-| `duration`, `paused`        | Read-only state. `duration` is `Infinity` for a live stream.        |
-| `metadata`                  | The loaded playback metadata, or `null`.                            |
-| `chapters`                  | The chapters in order, each `{ index, startTime, endTime, title }`. |
-| `reload()`                  | Load the video again.                                               |
+| Member                      | Description                                                                             |
+| --------------------------- | --------------------------------------------------------------------------------------- |
+| `play()`, `pause()`         | Start and pause playback.                                                               |
+| `seekTo(seconds, { play })` | Jump to a time. Starts playing unless `play` is `false`.                                |
+| `currentTime`               | The playhead in seconds. Setting it seeks.                                              |
+| `duration`, `paused`        | Read-only state. `duration` is `Infinity` for a live stream.                            |
+| `metadata`                  | The loaded playback metadata, or `null`.                                                |
+| `chapters`                  | The chapters in order, each `{ index, startTime, endTime, title }`.                     |
+| `reload()`                  | Load the video again.                                                                   |
 | `liveState`, `transport`    | Where a live stream stands and whether it plays over WebRTC or HLS; `null` for a video. |
 
-| Event             | Fired when                                                                                         |
-| ----------------- | -------------------------------------------------------------------------------------------------- |
-| `play`, `pause`   | Playback starts or pauses.                                                                         |
-| `ended`           | Playback reaches the end.                                                                          |
-| `timeupdate`      | The playhead moves. Read `event.currentTime` and `event.duration`, in seconds.                     |
-| `chapterchange`   | Playback enters another chapter. `event.chapter` is the chapter, or `null` before the first one.   |
-| `error`           | Nothing can play. `event.code` says why and `event.message` is the text the player shows.          |
-| `livestatechange` | A live stream changed state. `event.state` is the new one.                                         |
+| Event             | Fired when                                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------------ |
+| `play`, `pause`   | Playback starts or pauses.                                                                       |
+| `ended`           | Playback reaches the end.                                                                        |
+| `timeupdate`      | The playhead moves. Read `event.currentTime` and `event.duration`, in seconds.                   |
+| `chapterchange`   | Playback enters another chapter. `event.chapter` is the chapter, or `null` before the first one. |
+| `error`           | Nothing can play. `event.code` says why and `event.message` is the text the player shows.        |
+| `livestatechange` | A live stream changed state. `event.state` is the new one.                                       |
 
 The `error` codes are `not-found`, `needs-token`, `bad-token`, `not-ready` (no stream yet), `unavailable` (the API could not be reached), `invalid-attributes`, and `playback` (the stream failed after the player's retries).
 
@@ -219,17 +222,17 @@ Give the element a height to fill a box whatever the video's ratio.
 
 With the player focused:
 
-| Keys                  | Action                     |
-| --------------------- | -------------------------- |
-| Space, `k`            | Play or pause              |
-| Left, Right, `j`, `l` | Seek 10 seconds            |
-| Up, Down              | Volume                     |
-| `m`                   | Mute                       |
-| `c`                   | Captions on or off         |
-| `f`                   | Fullscreen                 |
-| `i`                   | Picture-in-picture         |
-| `0` to `9`            | Jump to 0 %, 10 %, … 90 %  |
-| `<`, `>`              | Slower, faster             |
+| Keys                  | Action                    |
+| --------------------- | ------------------------- |
+| Space, `k`            | Play or pause             |
+| Left, Right, `j`, `l` | Seek 10 seconds           |
+| Up, Down              | Volume                    |
+| `m`                   | Mute                      |
+| `c`                   | Captions on or off        |
+| `f`                   | Fullscreen                |
+| `i`                   | Picture-in-picture        |
+| `0` to `9`            | Jump to 0 %, 10 %, … 90 % |
+| `<`, `>`              | Slower, faster            |
 
 In the Chapters menu, the arrow keys, Home and End move between chapters, Enter plays one, and Escape closes the menu.
 
@@ -245,12 +248,12 @@ Give the player a live stream's playback ID and it plays in live mode by itself:
 
 If your site sends a Content Security Policy, allow:
 
-| Directive                   | Source                                                                                  |
-| --------------------------- | --------------------------------------------------------------------------------------- |
-| `connect-src`, `media-src`  | Your API, and your storage (segments come from presigned URLs) or your CDN.             |
-| `img-src`                   | Your API and your storage, for the poster and storyboard tiles.                         |
-| `media-src`, `worker-src`   | `blob:`, for hls.js.                                                                    |
-| `script-src`                | Wherever you load the script-tag bundle from.                                           |
+| Directive                  | Source                                                                      |
+| -------------------------- | --------------------------------------------------------------------------- |
+| `connect-src`, `media-src` | Your API, and your storage (segments come from presigned URLs) or your CDN. |
+| `img-src`                  | Your API and your storage, for the poster and storyboard tiles.             |
+| `media-src`, `worker-src`  | `blob:`, for hls.js.                                                        |
+| `script-src`               | Wherever you load the script-tag bundle from.                               |
 
 ## Using your own player
 

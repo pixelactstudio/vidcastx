@@ -16,7 +16,8 @@ The browser never sees the stream key. Your server asks VidcastX for a publish t
 
 ## How it works
 
-<Mermaid chart={`
+<Mermaid
+  chart={`
 sequenceDiagram
   participant B as Browser
   participant S as Your server
@@ -31,7 +32,8 @@ sequenceDiagram
   M-->>A: SDP answer
   A-->>B: 201, SDP answer, Location
   B->>M: audio and video over UDP
-`} />
+`}
+/>
 
 The browser posts its offer to the API, not to the live server. The API checks the token and forwards the offer to the stream's own ingest server, so the handshake runs over the API's HTTPS address and the WebRTC listener stays on the internal network. Only the media goes straight from the browser to the live server, over UDP. From there the broadcast runs like an encoder's: the stream turns `connected`, then `active`, with the same webhooks, recording, simulcast, DVR, live captions and [low latency](/docs/live/low-latency).
 
@@ -85,12 +87,12 @@ export async function createPublishToken(liveStreamId: string) {
 }
 ```
 
-| Field        | Meaning                                                                                                                                                                  |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `token`      | The publish token. Send it as `Authorization: Bearer` to `whipUrl`.                                                                                                     |
-| `expiresAt`  | When the token stops starting broadcasts.                                                                                                                               |
-| `whipUrl`    | The stream's WHIP endpoint on the API: `/api/v1/whip/{liveStreamId}`.                                                                                                   |
-| `iceServers` | Pass to `RTCPeerConnection`. Empty unless the server runs TURN or STUN; with a TURN secret, each response gets its own TURN credentials, valid for 12 hours.          |
+| Field        | Meaning                                                                                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `token`      | The publish token. Send it as `Authorization: Bearer` to `whipUrl`.                                                                                          |
+| `expiresAt`  | When the token stops starting broadcasts.                                                                                                                    |
+| `whipUrl`    | The stream's WHIP endpoint on the API: `/api/v1/whip/{liveStreamId}`.                                                                                        |
+| `iceServers` | Pass to `RTCPeerConnection`. Empty unless the server runs TURN or STUN; with a TURN secret, each response gets its own TURN credentials, valid for 12 hours. |
 
 `ttlSeconds` is optional: 30 to 3,600 seconds, 300 by default. It only limits when the broadcast may start. A broadcast that started in time runs as long as it likes.
 
@@ -220,14 +222,14 @@ A `standard` stream re-encodes at either latency, so `latency: low` works from t
 
 The WHIP endpoint answers errors as JSON, `{ "error": "..." }`.
 
-| Response                                   | Cause and fix                                                                                                                                                                 |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `400` `Invalid SDP offer`                  | The body is not an SDP offer MediaMTX accepts. Send `pc.localDescription.sdp` as it is, with `Content-Type: application/sdp`.                                                 |
-| `401` `Invalid publish token`              | The token is missing, expired, for another stream, or was made before a key reset. Get a new one.                                                                             |
-| `403`                                      | The stream cannot go live now: it is disabled, already live, in `passthrough` mode, live streaming is off, or the recordings disk is nearly full. `error` says which.        |
-| `404` `This server does not take WebRTC publishing` | The stream's ingest server has no WebRTC set up. See [Live streaming setup](/docs/self-hosting/live).                                                               |
-| `503`, with `Retry-After: 1`               | The API could not reach the live server's WebRTC listener. Retry; if it persists, the server's owner checks `MEDIAMTX_WEBRTC_URL` and that MediaMTX runs.                    |
-| `201`, but the connection never starts     | The media cannot reach the live server: the WebRTC UDP port (8189 by default) is blocked, or the server advertises an address the browser cannot reach (`LIVE_WEBRTC_HOSTS`). A strict network needs TURN. |
-| The camera or screen cannot be opened      | The page is not a secure context, the user refused the permission, no device was found, or another app holds the camera.                                                    |
+| Response                                            | Cause and fix                                                                                                                                                                                              |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `400` `Invalid SDP offer`                           | The body is not an SDP offer MediaMTX accepts. Send `pc.localDescription.sdp` as it is, with `Content-Type: application/sdp`.                                                                              |
+| `401` `Invalid publish token`                       | The token is missing, expired, for another stream, or was made before a key reset. Get a new one.                                                                                                          |
+| `403`                                               | The stream cannot go live now: it is disabled, already live, in `passthrough` mode, live streaming is off, or the recordings disk is nearly full. `error` says which.                                      |
+| `404` `This server does not take WebRTC publishing` | The stream's ingest server has no WebRTC set up. See [Live streaming setup](/docs/self-hosting/live).                                                                                                      |
+| `503`, with `Retry-After: 1`                        | The API could not reach the live server's WebRTC listener. Retry; if it persists, the server's owner checks `MEDIAMTX_WEBRTC_URL` and that MediaMTX runs.                                                  |
+| `201`, but the connection never starts              | The media cannot reach the live server: the WebRTC UDP port (8189 by default) is blocked, or the server advertises an address the browser cannot reach (`LIVE_WEBRTC_HOSTS`). A strict network needs TURN. |
+| The camera or screen cannot be opened               | The page is not a secure context, the user refused the permission, no device was found, or another app holds the camera.                                                                                   |
 
 In the dashboard, a `401` shows "The live server refused the publish token. Is the stream already live?", and a network failure "Could not reach the live server. Check that its WebRTC port is open."

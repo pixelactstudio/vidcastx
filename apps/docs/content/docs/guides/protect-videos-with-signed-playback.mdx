@@ -72,7 +72,15 @@ interface Lesson {
 
 // Your own records. Store the video's ID and playback ID when you create it.
 const lessons = new Map<string, Lesson>([
-  ["intro", { videoId: "vid_V1StGXR8Z5jdHi6BmyT2a", playbackId: "pb_3kTMd92jFhLq0ZxYw8NcR", durationSeconds: 2712, paidOnly: true }],
+  [
+    "intro",
+    {
+      videoId: "vid_V1StGXR8Z5jdHi6BmyT2a",
+      playbackId: "pb_3kTMd92jFhLq0ZxYw8NcR",
+      durationSeconds: 2712,
+      paidOnly: true,
+    },
+  ],
 ]);
 
 interface User {
@@ -97,7 +105,8 @@ async function playbackToken(videoId: string, ttlSeconds: number): Promise<{ tok
     body: JSON.stringify({ ttlSeconds }),
   });
   const body = await response.json();
-  if (!response.ok) throw new Error(`VidcastX refused a playback token for ${videoId}: ${response.status} ${body.error}`);
+  if (!response.ok)
+    throw new Error(`VidcastX refused a playback token for ${videoId}: ${response.status} ${body.error}`);
 
   const minted = { token: body.token, expiresAt: Date.parse(body.expiresAt) };
   tokens.set(videoId, minted);
@@ -143,12 +152,12 @@ A token is a bearer credential: whoever holds it can watch that one video until 
 
 Every way of playing a video takes the token:
 
-| Player                                   | How                                                                                                                            |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| The embed                                | `https://videos.example.com/embed/{playbackId}?token=…`, see [Embed the player](/docs/guides/embed-the-player).                |
-| The watch page                           | `https://videos.example.com/v/{playbackId}?token=…`                                                                             |
-| Your own hls.js player                   | Add `?token=` to `GET /api/v1/playback/{playbackId}`. Every URL it returns already carries the token, see [Play with hls.js](/docs/guides/play-with-hls-js). |
-| The `<vidcastx-player>` web component    | Its `token` attribute, see [Player, watch page and embed](/docs/video/player).                                                 |
+| Player                                | How                                                                                                                                                          |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The embed                             | `https://videos.example.com/embed/{playbackId}?token=…`, see [Embed the player](/docs/guides/embed-the-player).                                              |
+| The watch page                        | `https://videos.example.com/v/{playbackId}?token=…`                                                                                                          |
+| Your own hls.js player                | Add `?token=` to `GET /api/v1/playback/{playbackId}`. Every URL it returns already carries the token, see [Play with hls.js](/docs/guides/play-with-hls-js). |
+| The `<vidcastx-player>` web component | Its `token` attribute, see [Player, watch page and embed](/docs/video/player).                                                                               |
 
 </Step>
 </Steps>
@@ -171,11 +180,11 @@ With the token from your route, it answers `200`, and the `playbackUrl`, `poster
 
 The token is checked whenever the player asks the API for something: the metadata, the master playlist, a rendition playlist (also when it switches quality), captions, the poster. In the default delivery mode, segments come by presigned storage URLs that stay valid for 2 hours after the playlist was fetched.
 
-| Lifetime                         | Effect                                                                                                                                     |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Shorter than the video           | Playback starts, then fails with `403` when the player changes quality or loads captions after the token expired.                          |
-| A bit longer than the video      | A viewer can watch to the end. A copied link stops working soon after.                                                                     |
-| Days                             | Convenient for a link you send by email, and as easy to pass around for those days.                                                       |
+| Lifetime                    | Effect                                                                                                            |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Shorter than the video      | Playback starts, then fails with `403` when the player changes quality or loads captions after the token expired. |
+| A bit longer than the video | A viewer can watch to the end. A copied link stops working soon after.                                            |
+| Days                        | Convenient for a link you send by email, and as easy to pass around for those days.                               |
 
 When a token runs out during playback, ask your server for a new one and load the player again from the current time.
 
@@ -187,12 +196,12 @@ Live streams work the same way. A stream is `private` unless you create it `publ
 
 ## Common problems
 
-| Symptom                                                      | Cause and fix                                                                                                                                                |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `401 Playback token required`                                | The request has no `?token=`. Check that your player passes it on every URL; the metadata's URLs already carry it.                                           |
-| `403 Invalid or expired playback token`                      | The token expired, belongs to another video, or was signed before `PLAYBACK_SIGNING_SECRET` changed. Mint a new one.                                         |
-| `400` from `playback-token`                                  | `ttlSeconds` is under 60 or over 604,800.                                                                                                                    |
-| The video plays without a token                              | It is `public`. Set `visibility` to `private`.                                                                                                               |
-| Link previews in chat apps show nothing for the video        | Expected: private videos get no oEmbed answer, Open Graph video tags or player card.                                                                        |
+| Symptom                                               | Cause and fix                                                                                                        |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `401 Playback token required`                         | The request has no `?token=`. Check that your player passes it on every URL; the metadata's URLs already carry it.   |
+| `403 Invalid or expired playback token`               | The token expired, belongs to another video, or was signed before `PLAYBACK_SIGNING_SECRET` changed. Mint a new one. |
+| `400` from `playback-token`                           | `ttlSeconds` is under 60 or over 604,800.                                                                            |
+| The video plays without a token                       | It is `public`. Set `visibility` to `private`.                                                                       |
+| Link previews in chat apps show nothing for the video | Expected: private videos get no oEmbed answer, Open Graph video tags or player card.                                 |
 
 For background, see [Signed playback](/docs/video/signed-playback).

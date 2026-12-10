@@ -9,18 +9,18 @@ A VidcastX install holds its users' videos and the keys their servers use. This 
 
 Every secret lives in `prod.env`, which only the account that runs Docker should read (`chmod 600 prod.env`). Generate each one with `openssl rand -hex 32`, and never reuse one value for two secrets.
 
-| Secret                     | Protects                                                                                                       | Required        |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------- | --------------- |
-| `BETTER_AUTH_SECRET`       | Sessions and sign-in: Better Auth signs its cookies and tokens with it.                                        | Yes             |
-| `JWT_SECRET`               | The tokens the transcoder and live workers use on the API's internal endpoints. Each token lasts an hour.     | Yes             |
-| `TRANSCODER_SECRET`        | How the workers get those tokens. Shared with every transcoder and live worker.                               | Yes             |
-| `PLAYBACK_SIGNING_SECRET`  | Signed playback tokens and live publish tokens. At least 32 characters.                                       | Yes             |
-| `POSTGRES_PASSWORD`        | The database.                                                                                                  | Yes             |
-| `REDIS_PASSWORD`           | Redis: the queues and sessions.                                                                                | Yes             |
-| `MINIO_ROOT_PASSWORD`      | The bundled MinIO, and with it every video file.                                                               | Yes             |
-| `LIVE_READ_SECRET`         | Reading streams from MediaMTX. Only the live workers know it. At least 32 characters.                         | With live       |
-| `LIVE_TURN_SECRET`         | The bundled TURN server's credentials. At least 16 characters.                                                | With TURN       |
-| `SIMULCAST_ENCRYPTION_KEY` | Simulcast targets' stream keys, encrypted in the database. Exactly 64 hex characters.                         | With simulcast  |
+| Secret                     | Protects                                                                                                  | Required       |
+| -------------------------- | --------------------------------------------------------------------------------------------------------- | -------------- |
+| `BETTER_AUTH_SECRET`       | Sessions and sign-in: Better Auth signs its cookies and tokens with it.                                   | Yes            |
+| `JWT_SECRET`               | The tokens the transcoder and live workers use on the API's internal endpoints. Each token lasts an hour. | Yes            |
+| `TRANSCODER_SECRET`        | How the workers get those tokens. Shared with every transcoder and live worker.                           | Yes            |
+| `PLAYBACK_SIGNING_SECRET`  | Signed playback tokens and live publish tokens. At least 32 characters.                                   | Yes            |
+| `POSTGRES_PASSWORD`        | The database.                                                                                             | Yes            |
+| `REDIS_PASSWORD`           | Redis: the queues and sessions.                                                                           | Yes            |
+| `MINIO_ROOT_PASSWORD`      | The bundled MinIO, and with it every video file.                                                          | Yes            |
+| `LIVE_READ_SECRET`         | Reading streams from MediaMTX. Only the live workers know it. At least 32 characters.                     | With live      |
+| `LIVE_TURN_SECRET`         | The bundled TURN server's credentials. At least 16 characters.                                            | With TURN      |
+| `SIMULCAST_ENCRYPTION_KEY` | Simulcast targets' stream keys, encrypted in the database. Exactly 64 hex characters.                     | With simulcast |
 
 `SMTP_PASS`, `GITHUB_CLIENT_SECRET`, `DISCORD_CLIENT_SECRET`, `PLAYBACK_CDN_BUNNY_TOKEN_KEY` and the `AI_*_API_KEY` settings are credentials for outside services. Treat them the same way.
 
@@ -28,15 +28,15 @@ Every secret lives in `prod.env`, which only the account that runs Docker should
 
 Change the value in `prod.env` and recreate the stack with `up -d`. What else happens depends on the secret:
 
-| Secret                     | After the change                                                                                                                               |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BETTER_AUTH_SECRET`       | Everyone signs in again.                                                                                                                       |
-| `JWT_SECRET`               | Workers keep their old token until it fails. Restart every worker, including those on other machines, after the API.                          |
-| `TRANSCODER_SECRET`        | Set the same value on every transcoder and live node, then restart them.                                                                       |
+| Secret                     | After the change                                                                                                                                                              |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BETTER_AUTH_SECRET`       | Everyone signs in again.                                                                                                                                                      |
+| `JWT_SECRET`               | Workers keep their old token until it fails. Restart every worker, including those on other machines, after the API.                                                          |
+| `TRANSCODER_SECRET`        | Set the same value on every transcoder and live node, then restart them.                                                                                                      |
 | `PLAYBACK_SIGNING_SECRET`  | Signed playback tokens and live publish tokens already handed out stop working. Update your CDN edge if it checks tokens. See [Signed playback](/docs/video/signed-playback). |
-| `LIVE_READ_SECRET`         | Set the same value on every live node and run `up -d` there too.                                                                              |
-| `SIMULCAST_ENCRYPTION_KEY` | The stored stream keys cannot be read any more. Enter every simulcast target's key again.                                                     |
-| `POSTGRES_PASSWORD`        | Postgres keeps the password it was created with. Change it in the database first, then in `prod.env`.                                           |
+| `LIVE_READ_SECRET`         | Set the same value on every live node and run `up -d` there too.                                                                                                              |
+| `SIMULCAST_ENCRYPTION_KEY` | The stored stream keys cannot be read any more. Enter every simulcast target's key again.                                                                                     |
+| `POSTGRES_PASSWORD`        | Postgres keeps the password it was created with. Change it in the database first, then in `prod.env`.                                                                         |
 
 To change the database password, open `psql` in the Postgres container:
 
@@ -53,14 +53,14 @@ ALTER USER vidcastx PASSWORD 'the-new-password';
 
 ## Exposed ports
 
-| Port                                    | Service           | Who needs it                                                                              |
-| --------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------- |
-| `4000`                                  | Web app           | Browsers, or only your proxy.                                                             |
-| `4001`                                  | API               | Browsers and your servers, or only your proxy. Workers on other machines.                 |
-| `9000`                                  | MinIO             | Browsers, for uploads and segments, or only your proxy. Workers on other machines.        |
-| `9001`                                  | MinIO console     | Published on `127.0.0.1` only. Reach it through an SSH tunnel.                             |
-| `1935`, `1936`, `8890/udp`, `8189/udp`  | MediaMTX          | Encoders and WebRTC viewers. Only with `--profile live`.                                  |
-| `3478` and `49160` to `49200/udp`       | coturn            | Browsers behind strict networks. Only with `--profile turn`, on the host network.         |
+| Port                                   | Service       | Who needs it                                                                       |
+| -------------------------------------- | ------------- | ---------------------------------------------------------------------------------- |
+| `4000`                                 | Web app       | Browsers, or only your proxy.                                                      |
+| `4001`                                 | API           | Browsers and your servers, or only your proxy. Workers on other machines.          |
+| `9000`                                 | MinIO         | Browsers, for uploads and segments, or only your proxy. Workers on other machines. |
+| `9001`                                 | MinIO console | Published on `127.0.0.1` only. Reach it through an SSH tunnel.                     |
+| `1935`, `1936`, `8890/udp`, `8189/udp` | MediaMTX      | Encoders and WebRTC viewers. Only with `--profile live`.                           |
+| `3478` and `49160` to `49200/udp`      | coturn        | Browsers behind strict networks. Only with `--profile turn`, on the host network.  |
 
 Postgres and Redis are not published. Keep it that way, or publish them on a private address only, as in [Live on several servers](/docs/self-hosting/live-servers#network).
 
@@ -92,14 +92,14 @@ The API's rate limits key on the client's address. By default it is the address 
 
 ## Rate limits
 
-| What                                    | Limit                                   |
-| --------------------------------------- | --------------------------------------- |
-| View counting                           | 30 per minute per client address        |
-| MCP requests                            | 120 per minute per client address       |
-| Worker tokens (`/api/internal/token`)   | 10 per minute per client address        |
-| Refused stream keys                     | 10 per minute per encoder address       |
-| Upload part signing                     | 100 per 5 seconds per upload            |
-| Sign-up, sign-in and other auth routes  | Better Auth's defaults, in production   |
+| What                                   | Limit                                 |
+| -------------------------------------- | ------------------------------------- |
+| View counting                          | 30 per minute per client address      |
+| MCP requests                           | 120 per minute per client address     |
+| Worker tokens (`/api/internal/token`)  | 10 per minute per client address      |
+| Refused stream keys                    | 10 per minute per encoder address     |
+| Upload part signing                    | 100 per 5 seconds per upload          |
+| Sign-up, sign-in and other auth routes | Better Auth's defaults, in production |
 
 The first five are counted in each API process's memory. Better Auth counts in Redis. Other API routes have no rate limit: put one in your proxy if you need it.
 
@@ -107,11 +107,11 @@ The first five are counted in each API process's memory. Better Auth counts in R
 
 Webhook URLs, uploads from a URL and simulcast targets make the API connect to addresses your users choose. By default it refuses loopback and private addresses, so a user cannot point it at Postgres, Redis or your internal network. Three settings turn that guard off for local development. Keep them `false` in production:
 
-| Setting                         | Default |
-| ------------------------------- | ------- |
-| `WEBHOOKS_ALLOW_PRIVATE_URLS`   | `false` |
-| `INGEST_ALLOW_PRIVATE_URLS`     | `false` |
-| `SIMULCAST_ALLOW_PRIVATE_URLS`  | `false` |
+| Setting                        | Default |
+| ------------------------------ | ------- |
+| `WEBHOOKS_ALLOW_PRIVATE_URLS`  | `false` |
+| `INGEST_ALLOW_PRIVATE_URLS`    | `false` |
+| `SIMULCAST_ALLOW_PRIVATE_URLS` | `false` |
 
 ## Updates
 

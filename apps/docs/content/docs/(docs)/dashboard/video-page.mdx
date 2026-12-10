@@ -11,11 +11,11 @@ Every video has a page in the dashboard. Open it from a card or row in the libra
 
 **Back to the library** returns to the folder the video is in. Under the title, one line sums up the video: its status, **Public** or **Private**, views, duration, resolution and upload date.
 
-| Button            | What it does                                                                                                 |
-| ----------------- | ------------------------------------------------------------------------------------------------------------ |
-| **Pin** / **Unpin** | Pins the video to the top of its folder.                                                                   |
-| **Move**          | Opens **Move video**: open the folder you want, then choose **Move here**.                                   |
-| **Move to trash** | Owners and admins only. After you confirm, the video stops playing and the dashboard goes back to the library. Restore it from the [trash](/docs/dashboard/library#trash). |
+| Button              | What it does                                                                                                                                                               |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Pin** / **Unpin** | Pins the video to the top of its folder.                                                                                                                                   |
+| **Move**            | Opens **Move video**: open the folder you want, then choose **Move here**.                                                                                                 |
+| **Move to trash**   | Owners and admins only. After you confirm, the video stops playing and the dashboard goes back to the library. Restore it from the [trash](/docs/dashboard/library#trash). |
 
 ## The player
 
@@ -27,11 +27,11 @@ To open the page with the video parked at a given second, add `?t=` to its addre
 
 Under the player, every member can edit the video's title, description and visibility. **Save changes** becomes available once you change something.
 
-| Field           | Meaning                                                                                                    |
-| --------------- | ---------------------------------------------------------------------------------------------------------- |
-| **Title**       | Required, up to 200 characters.                                                                            |
-| **Description** | Up to 5,000 characters. Shown on the public watch page.                                                     |
-| **Visibility**  | **Private (signed playback)** or **Public (anyone with the link)**.                                        |
+| Field           | Meaning                                                             |
+| --------------- | ------------------------------------------------------------------- |
+| **Title**       | Required, up to 200 characters.                                     |
+| **Description** | Up to 5,000 characters. Shown on the public watch page.             |
+| **Visibility**  | **Private (signed playback)** or **Public (anyone with the link)**. |
 
 **Public** videos play for anyone who has the link. **Private** videos need a playback token, which the dashboard creates for itself and which you can hand out as a [signed link](#signed-links). The **About this video** card shows the result as the playback policy: **Signed** for private, **Public** for public. See [Signed playback](/docs/video/signed-playback) for how tokens work.
 
@@ -39,10 +39,10 @@ Under the player, every member can edit the video's title, description and visib
 
 **Developer fields** opens two more fields, meant for whoever connects VidcastX to another app. It starts open when either has a value.
 
-| Field           | Meaning                                                                                                       |
-| --------------- | ------------------------------------------------------------------------------------------------------------- |
+| Field           | Meaning                                                                                                             |
+| --------------- | ------------------------------------------------------------------------------------------------------------------- |
 | **External ID** | Your own ID for this video, such as a record ID in your app, up to 128 characters. **All videos** can filter by it. |
-| **Passthrough** | Up to 1,000 characters of your own data, returned untouched in the API and in webhooks.                       |
+| **Passthrough** | Up to 1,000 characters of your own data, returned untouched in the API and in webhooks.                             |
 
 Emptying a field removes the value.
 
@@ -72,11 +72,11 @@ A **private** video that is ready shows **Signed link** instead, to share it wit
 
 The card at the top of the right column has three tabs, filled by [AI processing](/docs/video/ai) once the video is ready:
 
-| Tab            | What it shows                                                                                               |
-| -------------- | ----------------------------------------------------------------------------------------------------------- |
-| **Chapters**   | Titled sections with their start time. Click one to jump there. The chapter playing now is highlighted.     |
-| **Summary**    | A one-line summary, a longer one, **Key points** and topic tags.                                            |
-| **Transcript** | The spoken words in timed lines. Click a line to jump there; the line playing now is highlighted.           |
+| Tab            | What it shows                                                                                           |
+| -------------- | ------------------------------------------------------------------------------------------------------- |
+| **Chapters**   | Titled sections with their start time. Click one to jump there. The chapter playing now is highlighted. |
+| **Summary**    | A one-line summary, a longer one, **Key points** and topic tags.                                        |
+| **Transcript** | The spoken words in timed lines. Click a line to jump there; the line playing now is highlighted.       |
 
 Before the video is ready, the card says **Chapters, summary and transcript appear once the video is ready.** After that, each tab says **No chapters yet.**, **No summary yet.** or **No transcript yet.** until there is something to show.
 
@@ -90,11 +90,11 @@ The **AI processing** card below shows the state of the run: **AI is not configu
 
 A video has at most one caption track per language, and viewers pick one from the player's captions menu. Each track shows its label and language code (click it to open the WebVTT file) and where it came from:
 
-| Badge          | Source                                                    |
-| -------------- | --------------------------------------------------------- |
-| **AI**         | Generated from the transcript.                            |
-| **Translated** | Translated by AI from another track.                       |
-| **Uploaded**   | Uploaded by someone in the organization.                   |
+| Badge          | Source                                   |
+| -------------- | ---------------------------------------- |
+| **AI**         | Generated from the transcript.           |
+| **Translated** | Translated by AI from another track.     |
+| **Uploaded**   | Uploaded by someone in the organization. |
 
 Owners and admins can change the tracks; members see **Only owners and admins can upload, translate or delete captions.**
 
