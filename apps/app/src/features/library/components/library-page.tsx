@@ -26,7 +26,7 @@ import { useDebouncedValue } from "#app/lib/use-debounced-value";
 import { useSelection } from "#app/features/library/hooks/use-selection";
 import { countLabel, ROOT_LABEL } from "#app/features/library/utils/browse";
 import { matchesQuery, sortFolders } from "#app/features/library/utils/library-view";
-import { useActiveOrg, useCanManage } from "#app/features/organizations";
+import { useActiveOrg, useCanEdit, useCanManage } from "#app/features/organizations";
 import { ACCEPT_ATTRIBUTE, startUpload, titleFromFilename, validateUploadFile } from "#app/features/uploads";
 import { VideoCard } from "#app/features/videos";
 import { queryKeys } from "#app/lib/query-keys";
@@ -62,6 +62,8 @@ interface LibraryPageProps {
 export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }: LibraryPageProps) {
   const { id: orgId } = useActiveOrg();
   const canManage = useCanManage();
+  // Viewers only watch (MKT-16): no folders, uploads or folder settings.
+  const canEdit = useCanEdit();
   const queryClient = useQueryClient();
   const [creating, setCreating] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -121,36 +123,38 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
             (folder ? undefined : "Every folder and video in the organization. Drop files anywhere to upload.")
           }
           actions={
-            <>
-              {folder ? (
+            canEdit ? (
+              <>
+                {folder ? (
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      setEditingFolder(true);
+                    }}
+                  >
+                    <Settings2 />
+                    Folder settings
+                  </Button>
+                ) : null}
                 <Button
-                  variant="ghost"
+                  variant="outline"
                   onClick={() => {
-                    setEditingFolder(true);
+                    setCreating(true);
                   }}
                 >
-                  <Settings2 />
-                  Folder settings
+                  <FolderPlus />
+                  New folder
                 </Button>
-              ) : null}
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setCreating(true);
-                }}
-              >
-                <FolderPlus />
-                New folder
-              </Button>
-              <Button
-                onClick={() => {
-                  setUploading(true);
-                }}
-              >
-                <Upload />
-                Upload
-              </Button>
-            </>
+                <Button
+                  onClick={() => {
+                    setUploading(true);
+                  }}
+                >
+                  <Upload />
+                  Upload
+                </Button>
+              </>
+            ) : undefined
           }
         />
       </div>
@@ -183,16 +187,22 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
         <EmptyState
           icon={Film}
           title={folderId ? "This folder is empty" : "Your library is empty"}
-          description="Upload a video, drop files anywhere on this page, or create a folder to get started."
+          description={
+            canEdit
+              ? "Upload a video, drop files anywhere on this page, or create a folder to get started."
+              : "Nothing has been shared with you here yet."
+          }
         >
-          <Button
-            onClick={() => {
-              setUploading(true);
-            }}
-          >
-            <Upload />
-            Upload a video
-          </Button>
+          {canEdit ? (
+            <Button
+              onClick={() => {
+                setUploading(true);
+              }}
+            >
+              <Upload />
+              Upload a video
+            </Button>
+          ) : null}
         </EmptyState>
       ) : null}
 
@@ -269,16 +279,18 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
       ) : null}
 
       <BulkActionBar selection={selection} canManage={canManage} folderId={folderId} />
-      <FileDropOverlay
-        accept={ACCEPT_ATTRIBUTE}
-        label={`Drop to upload to ${folder?.name ?? ROOT_LABEL}`}
-        onFiles={uploadDropped}
-        onReject={(rejected) => {
-          toast.error(
-            `${String(rejected.length)} ${rejected.length === 1 ? "file is" : "files are"} not a video and ${rejected.length === 1 ? "was" : "were"} skipped`,
-          );
-        }}
-      />
+      {canEdit ? (
+        <FileDropOverlay
+          accept={ACCEPT_ATTRIBUTE}
+          label={`Drop to upload to ${folder?.name ?? ROOT_LABEL}`}
+          onFiles={uploadDropped}
+          onReject={(rejected) => {
+            toast.error(
+              `${String(rejected.length)} ${rejected.length === 1 ? "file is" : "files are"} not a video and ${rejected.length === 1 ? "was" : "were"} skipped`,
+            );
+          }}
+        />
+      ) : null}
       <NewFolderDialog open={creating} onOpenChange={setCreating} parentId={folderId} />
       <UploadDialog open={uploading} onOpenChange={setUploading} folderId={folderId} defaultVisibility={visibility} />
       {folder ? (

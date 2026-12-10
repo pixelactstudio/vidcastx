@@ -73,10 +73,23 @@ function invitationRow({ id, email, role, expiresAt = LIVE_UNTIL }: InvitationFi
 }
 
 /** A fake auth API whose member and invitation lists change as the page edits them. */
+const FOLDERS = [
+  { id: "fld_brand", name: "Brand", parentId: null },
+  { id: "fld_launch", name: "Launch", parentId: "fld_brand" },
+];
+
 function fakeOrganizationServer(initialMembers: MemberFixture[], initialInvitations: InvitationFixture[] = []) {
   const members = [...initialMembers];
   const invitations = [...initialInvitations];
   const api = installFakeApi()
+    .on("GET", "/api/v1/folder-access", () =>
+      reply({
+        members: members
+          .filter((member) => member.role === "member" || member.role === "viewer")
+          .map(({ userId, name, email, role }) => ({ userId, name, email, role, restricted: false, folders: [] })),
+        folders: FOLDERS,
+      }),
+    )
     .on("GET", `${AUTH}/list-members`, () =>
       reply({ members: members.map((member) => memberRow(member)), total: members.length }),
     )
@@ -145,7 +158,7 @@ describe("Members page", () => {
       within(select)
         .getAllByRole("option")
         .map((option) => option.textContent),
-    ).toEqual(["Member", "Admin"]);
+    ).toEqual(["Viewer", "Member", "Admin"]);
   });
 
   test("shows a plain member the list without any controls", async () => {
@@ -334,5 +347,47 @@ describe("Members page", () => {
     await waitFor(() => {
       expect(pending.queryByText("Expired")).not.toBeInTheDocument();
     });
+  });
+
+  test("limits a member to chosen folders", async () => {
+    const api = fakeOrganizationServer([OWNER, MEMBER]).on("PUT", "/api/v1/folder-access/:userId", ({ body }) =>
+      reply({
+        userId: MEMBER.userId,
+        name: MEMBER.name,
+        email: MEMBER.email,
+        role: "member",
+        restricted: true,
+        folders: [{ id: "fld_launch", name: "Launch" }],
+        ...z.object({ restricted: z.boolean() }).parse(body),
+      }),
+    );
+    const { user } = await renderInApp(<MembersPage currentUserId={OWNER.userId} emailDelivery="smtp" />, {
+      role: "owner",
+    });
+
+    await user.click(await screen.findByRole("button", { name: "Folder access of Maya Member" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Folder access for Maya Member" }));
+    await user.click(dialog.getByRole("switch", { name: "Limit to chosen folders" }));
+    await user.click(dialog.getByRole("checkbox", { name: "Launch" }));
+    await user.click(dialog.getByRole("button", { name: "Save access" }));
+
+    await waitFor(() => {
+      expect(api.requestsTo("PUT", "/api/v1/folder-access/:userId").map((request) => request.path)).toEqual([
+        `/api/v1/folder-access/${MEMBER.userId}`,
+      ]);
+    });
+    expect(api.requestsTo("PUT", "/api/v1/folder-access/:userId")[0]?.body).toEqual({
+      restricted: true,
+      folderIds: ["fld_launch"],
+    });
+  });
+
+  test("does not ask a plain member's browser for folder access", async () => {
+    const api = fakeOrganizationServer([OWNER, MEMBER]);
+    await renderInApp(<MembersPage currentUserId={MEMBER.userId} emailDelivery="smtp" />, { role: "member" });
+    await screen.findByRole("row", { name: /Maya Member/ });
+
+    expect(api.requestsTo("GET", "/api/v1/folder-access")).toHaveLength(0);
+    expect(screen.queryByRole("button", { name: /Folder access of/ })).not.toBeInTheDocument();
   });
 });

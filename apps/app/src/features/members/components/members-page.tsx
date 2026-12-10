@@ -23,7 +23,10 @@ import {
   useRemoveMember,
   useResendInvitation,
 } from "#app/features/members/api/member-mutations";
+import type { FolderAccessEntry } from "#app/features/members/api/folder-access";
+import { folderAccessQueryOptions, useSetFolderAccess } from "#app/features/members/api/folder-access";
 import { invitationsQueryOptions, membersQueryOptions } from "#app/features/members/api/member-queries";
+import { FolderAccessDialog } from "#app/features/members/components/folder-access-dialog";
 import { InviteMemberDialog } from "#app/features/members/components/invite-member-dialog";
 import { invitationLink, isInvitationExpired } from "#app/features/members/utils/invitation";
 import { ROLE_LABELS } from "#app/features/members/utils/role-labels";
@@ -63,16 +66,53 @@ function RoleCell({ member, actorRole, editable }: { member: MemberRow; actorRol
   );
 }
 
+function folderAccessLabel(entry: FolderAccessEntry): string {
+  if (!entry.restricted) return "Everything";
+  if (entry.folders.length === 0) return "No folders";
+  return entry.folders.map((folder) => folder.name).join(", ");
+}
+
+function FolderAccessCell({
+  entry,
+  onEdit,
+}: {
+  entry: FolderAccessEntry | undefined;
+  onEdit: ((entry: FolderAccessEntry) => void) | undefined;
+}) {
+  if (!entry) return <span className="text-muted-foreground text-xs">Everything</span>;
+  const label = folderAccessLabel(entry);
+  if (!onEdit) return <span className="text-muted-foreground text-xs">{label}</span>;
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="max-w-full justify-start truncate"
+      aria-label={`Folder access of ${entry.name}`}
+      onClick={() => {
+        onEdit(entry);
+      }}
+    >
+      {entry.restricted ? <Badge variant="outline">Limited</Badge> : null}
+      <span className="truncate">{label}</span>
+    </Button>
+  );
+}
+
 function MembersTable({
   members,
   actorRole,
   currentUserId,
   onRemove,
+  folderAccess,
+  onEditFolders,
 }: {
   members: MemberRow[];
   actorRole: OrgRole;
   currentUserId: string;
   onRemove: (member: MemberRow) => void;
+  /** Folder access by user id, for managers; undefined hides the column. */
+  folderAccess: Map<string, FolderAccessEntry> | undefined;
+  onEditFolders: (entry: FolderAccessEntry) => void;
 }) {
   return (
     <div className="border">
@@ -81,6 +121,7 @@ function MembersTable({
           <TableRow>
             <TableHead>Member</TableHead>
             <TableHead className="w-44">Role</TableHead>
+            {folderAccess ? <TableHead className="hidden w-48 md:table-cell">Folders</TableHead> : null}
             <TableHead className="hidden w-40 sm:table-cell">Joined</TableHead>
             <TableHead className="w-0">
               <span className="sr-only">Actions</span>
@@ -114,6 +155,14 @@ function MembersTable({
                 <TableCell>
                   <RoleCell member={member} actorRole={actorRole} editable={editable} />
                 </TableCell>
+                {folderAccess ? (
+                  <TableCell className="hidden max-w-48 md:table-cell">
+                    <FolderAccessCell
+                      entry={folderAccess.get(member.userId)}
+                      onEdit={editable ? onEditFolders : undefined}
+                    />
+                  </TableCell>
+                ) : null}
                 <TableCell className="text-muted-foreground hidden sm:table-cell">
                   <LocalDate value={member.createdAt} />
                 </TableCell>
@@ -226,13 +275,19 @@ export function MembersPage({
   /** `log`: the server has no SMTP, so invitation emails reach nobody. */
   emailDelivery: "smtp" | "log";
 }) {
-  const { role } = useActiveOrg();
+  const { id: orgId, role } = useActiveOrg();
   const members = useMembersData();
   const invite = useInviteMember();
   const remove = useRemoveMember();
   const [inviting, setInviting] = useState(false);
   const [removing, setRemoving] = useState<MemberRow | null>(null);
   const canManage = canManageMembers(role);
+  const folderAccess = useQuery({ ...folderAccessQueryOptions(orgId), enabled: canManage });
+  const setFolderAccess = useSetFolderAccess();
+  const [editingFolders, setEditingFolders] = useState<FolderAccessEntry | null>(null);
+  const accessByUser = folderAccess.data
+    ? new Map(folderAccess.data.members.map((entry) => [entry.userId, entry]))
+    : undefined;
 
   return (
     <div className="flex flex-col gap-6">
@@ -268,7 +323,14 @@ export function MembersPage({
         />
       ) : null}
       {members.data ? (
-        <MembersTable members={members.data} actorRole={role} currentUserId={currentUserId} onRemove={setRemoving} />
+        <MembersTable
+          members={members.data}
+          actorRole={role}
+          currentUserId={currentUserId}
+          onRemove={setRemoving}
+          folderAccess={accessByUser}
+          onEditFolders={setEditingFolders}
+        />
       ) : null}
       {canManage && emailDelivery === "log" ? (
         <p className="bg-muted text-muted-foreground rounded-md p-3 text-sm">
@@ -284,6 +346,14 @@ export function MembersPage({
         roles={assignableRoles(role)}
         onInvite={(input) => invite.mutateAsync(input)}
         emailDelivery={emailDelivery}
+      />
+      <FolderAccessDialog
+        entry={editingFolders}
+        folders={folderAccess.data?.folders ?? []}
+        onOpenChange={(open) => {
+          if (!open) setEditingFolders(null);
+        }}
+        onSave={(values) => setFolderAccess.mutateAsync({ userId: editingFolders?.userId ?? "", ...values })}
       />
       <ConfirmDialog
         open={removing !== null}
