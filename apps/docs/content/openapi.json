@@ -16394,7 +16394,7 @@
                       {
                         "minimum": 1,
                         "maximum": 365,
-                        "description": "Days a trashed video is kept before it is deleted for good. `null`: the server's default (30).",
+                        "description": "Days a trashed video is kept before it is deleted for good. `null`: the server's `TRASH_RETENTION_DAYS` (30 unless set; 0 there keeps trash for good).",
                         "anyOf": [
                           {
                             "format": "integer",
@@ -16404,7 +16404,7 @@
                           {
                             "minimum": 1,
                             "maximum": 365,
-                            "description": "Days a trashed video is kept before it is deleted for good. `null`: the server's default (30).",
+                            "description": "Days a trashed video is kept before it is deleted for good. `null`: the server's `TRASH_RETENTION_DAYS` (30 unless set; 0 there keeps trash for good).",
                             "type": "integer"
                           }
                         ]
@@ -16592,7 +16592,7 @@
                       {
                         "minimum": 1,
                         "maximum": 365,
-                        "description": "Days a trashed video is kept before it is deleted for good. `null`: the server's default (30).",
+                        "description": "Days a trashed video is kept before it is deleted for good. `null`: the server's `TRASH_RETENTION_DAYS` (30 unless set; 0 there keeps trash for good).",
                         "anyOf": [
                           {
                             "format": "integer",
@@ -16602,7 +16602,7 @@
                           {
                             "minimum": 1,
                             "maximum": 365,
-                            "description": "Days a trashed video is kept before it is deleted for good. `null`: the server's default (30).",
+                            "description": "Days a trashed video is kept before it is deleted for good. `null`: the server's `TRASH_RETENTION_DAYS` (30 unless set; 0 there keeps trash for good).",
                             "type": "integer"
                           }
                         ]
@@ -16790,7 +16790,7 @@
                       {
                         "minimum": 1,
                         "maximum": 365,
-                        "description": "Days a trashed video is kept before it is deleted for good. `null`: the server's default (30).",
+                        "description": "Days a trashed video is kept before it is deleted for good. `null`: the server's `TRASH_RETENTION_DAYS` (30 unless set; 0 there keeps trash for good).",
                         "anyOf": [
                           {
                             "format": "integer",
@@ -16800,7 +16800,7 @@
                           {
                             "minimum": 1,
                             "maximum": 365,
-                            "description": "Days a trashed video is kept before it is deleted for good. `null`: the server's default (30).",
+                            "description": "Days a trashed video is kept before it is deleted for good. `null`: the server's `TRASH_RETENTION_DAYS` (30 unless set; 0 there keeps trash for good).",
                             "type": "integer"
                           }
                         ]
