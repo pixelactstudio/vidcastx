@@ -19,8 +19,8 @@ import { usePinVideo } from "#app/features/videos/api/video-mutations";
 import { insightsQueryOptions, videoQueryOptions } from "#app/features/videos/api/video-queries";
 import { AccessibilityBadge } from "#app/features/videos/components/accessibility-badge";
 import { AiStatusCard } from "#app/features/videos/components/ai-status-card";
-import { CaptionEditor } from "#app/features/videos/components/caption-editor";
 import { CallsToActionCard } from "#app/features/videos/components/calls-to-action-card";
+import { CaptionEditor } from "#app/features/videos/components/caption-editor";
 import { CaptionsCard } from "#app/features/videos/components/captions-card";
 import { InsightsTabs } from "#app/features/videos/components/insights-tabs";
 import { PlaybackIdsCard } from "#app/features/videos/components/playback-ids-card";
@@ -34,8 +34,8 @@ import { VideoDetailsForm } from "#app/features/videos/components/video-details-
 import { VideoInfoCard } from "#app/features/videos/components/video-info-card";
 import { VideoPlayerPanel } from "#app/features/videos/components/video-player-panel";
 import { VideoStatusBadge } from "#app/features/videos/components/video-status-badge";
-import { REVIEW_STATUS_LABELS } from "#app/features/videos/utils/review";
 import { ViewerAccessCard } from "#app/features/videos/components/viewer-access-card";
+import { REVIEW_STATUS_LABELS } from "#app/features/videos/utils/review";
 import { ApiError } from "#app/lib/api-error";
 import { formatDuration, formatViews } from "#app/lib/format";
 

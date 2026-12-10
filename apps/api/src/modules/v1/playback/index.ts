@@ -20,7 +20,13 @@ import { ReportService } from "../reports/service";
 import { PlaybackProgressResponse, ProgressReportBody, ProgressResponse } from "../viewer-progress/model";
 import { ViewerProgressService } from "../viewer-progress/service";
 import { LivePlayback } from "./live";
-import { progressRateLimiter, reportRateLimiter, unlockRateLimiter, viewRateLimiter, whepRateLimiter } from "./rate-limit";
+import {
+  progressRateLimiter,
+  reportRateLimiter,
+  unlockRateLimiter,
+  viewRateLimiter,
+  whepRateLimiter,
+} from "./rate-limit";
 import { PlaybackService } from "./service";
 import { playbackTokenViewer } from "./token";
 import { whepSessionUrl } from "./urls";
