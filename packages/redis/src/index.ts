@@ -1,13 +1,13 @@
 import { Redis } from "ioredis";
 
 import type { RedisRole } from "./options";
-import { env } from "./env";
+import { env, envValidationSkipped } from "./env";
 import { redisOptions } from "./options";
 
 const globalForRedis = globalThis as unknown as { redis: Redis | undefined; requestRedis: Redis | undefined };
 
 const createRedisClient = (role: RedisRole) => {
-  const client = new Redis(redisOptions(env, role));
+  const client = envValidationSkipped ? new Redis({ lazyConnect: true }) : new Redis(redisOptions(env, role));
 
   client.on("error", (err) => {
     console.error(`[Redis] Connection error (${role} client):`, err);

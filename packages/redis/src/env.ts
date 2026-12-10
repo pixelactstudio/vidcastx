@@ -1,6 +1,12 @@
 import { createEnv } from "@t3-oss/env-core";
 import { z } from "zod";
 
+/**
+ * True when a build step (such as the OpenAPI export) imports the package without settings:
+ * the clients are then created unconnected instead of failing on the missing host.
+ */
+export const envValidationSkipped = !!process.env.SKIP_ENV_VALIDATION;
+
 export const env = createEnv({
   server: {
     // Either a URL (redis:// or rediss:// for TLS, with user, password and database), or host and port.
@@ -26,5 +32,5 @@ export const env = createEnv({
 
   runtimeEnv: process.env,
   emptyStringAsUndefined: true,
-  skipValidation: !!process.env.SKIP_ENV_VALIDATION,
+  skipValidation: envValidationSkipped,
 });
