@@ -140,7 +140,13 @@ const playbackIdListController = new Elysia({ prefix: "/:id/playback-ids", name:
         description: `Adds a playback ID to the video with its own policy, so one video can play publicly in one place and only with a token in another. A \`signed\` ID needs a token minted for it: pass it as \`playbackId\` to the playback token and share link routes, or sign one with a signing key. The video's visibility does not change any extra ID. At most ${String(MAX_PLAYBACK_IDS_PER_VIDEO)} per video. Owners, admins and API keys can add one to any video; a member only to the videos they uploaded. Send an \`Idempotency-Key\` header to make retries safe.`,
       }),
       body: CreatePlaybackIdBody,
-      response: { 200: PlaybackIdResponse, 403: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse, 422: ErrorResponse },
+      response: {
+        200: PlaybackIdResponse,
+        403: ErrorResponse,
+        404: ErrorResponse,
+        409: ErrorResponse,
+        422: ErrorResponse,
+      },
     },
   );
 

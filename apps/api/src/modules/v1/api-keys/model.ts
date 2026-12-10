@@ -42,7 +42,8 @@ export const CreateApiKeyBody = t.Object({
   expiresAt: t.Optional(
     t.String({
       format: "date-time",
-      description: "When the key stops working on its own; it must be in the future. Omit for a key that never expires.",
+      description:
+        "When the key stops working on its own; it must be in the future. Omit for a key that never expires.",
     }),
   ),
 });

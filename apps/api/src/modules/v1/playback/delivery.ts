@@ -1,9 +1,9 @@
 import type { PlaybackPolicy } from "@vidcastx/database/schema/video-schema";
 import { env } from "@server/env";
 
+import type { PlaybackTarget } from "./token";
 import type { SegmentAccess } from "./urls";
 import { bunnyTokenQuery, verifyBunnyToken } from "./bunny-token";
-import type { PlaybackTarget } from "./token";
 import { playbackTokenExpiry } from "./token";
 import { segmentPath, segmentsPathPrefix, tokenQuery } from "./urls";
 

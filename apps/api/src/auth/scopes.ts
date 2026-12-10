@@ -78,7 +78,8 @@ export function scopeForRequest(method: string, pathname: string): ApiKeyScope {
   const owner = segment === undefined ? undefined : RESOURCE_BY_SEGMENT[segment];
   if (owner === undefined) return "admin";
   const sub = parts[v1 + 3];
-  const resource: ApiKeyResource = owner === "videos" && sub !== undefined && PLAYBACK_SUBRESOURCES.has(sub) ? "playback" : owner;
+  const resource: ApiKeyResource =
+    owner === "videos" && sub !== undefined && PLAYBACK_SUBRESOURCES.has(sub) ? "playback" : owner;
   const access: Access = READ_METHODS.has(method.toUpperCase()) ? "read" : "write";
   return `${resource}:${access}` as const;
 }

@@ -15,7 +15,9 @@ const SIGNING_KEY_ALGORITHM = "RS256";
 const encoder = new TextEncoder();
 const secret = encoder.encode(env.PLAYBACK_SIGNING_SECRET);
 /** The secret PLAYBACK_SIGNING_SECRET replaced, still accepted so a rotation has no outage (API-09). */
-const previousSecret = env.PLAYBACK_SIGNING_SECRET_PREVIOUS ? encoder.encode(env.PLAYBACK_SIGNING_SECRET_PREVIOUS) : null;
+const previousSecret = env.PLAYBACK_SIGNING_SECRET_PREVIOUS
+  ? encoder.encode(env.PLAYBACK_SIGNING_SECRET_PREVIOUS)
+  : null;
 
 /** What a token is checked against: the playback ID it must name, and the organization that owns it. */
 export interface PlaybackTarget {
@@ -100,7 +102,8 @@ function keyIdOf(token: string): string | null | undefined {
 export async function playbackTokenExpiry(token: string, target: PlaybackTarget): Promise<Date | null> {
   const kid = keyIdOf(token);
   if (kid === undefined) return null;
-  const payload = kid === null ? await verifyServerToken(token, target.playbackId) : await verifySigningKeyToken(token, kid, target);
+  const payload =
+    kid === null ? await verifyServerToken(token, target.playbackId) : await verifySigningKeyToken(token, kid, target);
   if (payload?.exp === undefined) return null;
   if (!(await shareLinkAllows(payload.jti, target.playbackId))) return null;
   return new Date(payload.exp * 1000);

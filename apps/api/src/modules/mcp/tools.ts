@@ -1,10 +1,10 @@
 import type { CallToolResult, Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { Principal } from "@server/auth/principal";
+import type { ApiKeyScope } from "@server/auth/scopes";
 import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
 import { videoInsights, videoTranscript } from "@server/ai/read";
 import { scheduleCaptionTranslation } from "@server/ai/schedule";
 import { searchLibrary } from "@server/ai/search";
-import type { ApiKeyScope } from "@server/auth/scopes";
 import { canEditVideo, canManage, EDIT_VIDEO_FORBIDDEN, hasScope } from "@server/auth/principal";
 import { deleteCaptionTrack, listCaptionTracks, saveCaptionTrack } from "@server/captions/store";
 import { checkWebVtt, LANGUAGE_PATTERN, MAX_CAPTIONS_BYTES } from "@server/captions/webvtt";

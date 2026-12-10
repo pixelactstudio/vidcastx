@@ -319,9 +319,7 @@ describe("share links", () => {
     const owner = await createSession();
     const stranger = await createSession();
     const video = await seedVideo(storage(), owner.orgId);
-    const { data: link } = await api.v1
-      .videos({ id: video.id })
-      ["share-links"].post({}, { headers: owner.headers });
+    const { data: link } = await api.v1.videos({ id: video.id })["share-links"].post({}, { headers: owner.headers });
     if (!link) throw new Error("no share link");
 
     expect((await api.v1.videos({ id: video.id })["share-links"].get({ headers: stranger.headers })).status).toBe(404);

@@ -126,7 +126,9 @@ const shareLinkListController = new Elysia({ prefix: "/:id/share-links", name: "
       const revoked = await db
         .update(shareLinks)
         .set({ revokedAt: new Date() })
-        .where(and(eq(shareLinks.videoId, video.id), isNull(shareLinks.revokedAt), gt(shareLinks.expiresAt, new Date())))
+        .where(
+          and(eq(shareLinks.videoId, video.id), isNull(shareLinks.revokedAt), gt(shareLinks.expiresAt, new Date())),
+        )
         .returning({ id: shareLinks.id });
       return { status: "revoked" as const, revoked: revoked.length };
     },

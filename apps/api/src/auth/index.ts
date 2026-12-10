@@ -163,9 +163,7 @@ export const accessControl = new Elysia({ name: "access-control" })
       if (!claim) return;
       claimsByRequest.delete(request);
       const success = successOf(responseValue, set.status);
-      await (success
-        ? storeIdempotentResponse(claim, success.status, success.body)
-        : releaseIdempotencyKey(claim));
+      await (success ? storeIdempotentResponse(claim, success.status, success.body) : releaseIdempotencyKey(claim));
     },
     // A handler that threw never reached `afterHandle`: give the key back so the retry runs.
     async afterResponse({ request }) {

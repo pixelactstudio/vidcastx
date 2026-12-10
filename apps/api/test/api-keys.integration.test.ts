@@ -328,7 +328,10 @@ describe("scopes and expiry", () => {
     expect(key.expiresAt).toEqual(new Date(soon));
     expect((await api.v1.videos.get({ query: {}, ...bearer(key.secret) })).status).toBe(200);
 
-    await db.update(apiKeys).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(apiKeys.id, key.id));
+    await db
+      .update(apiKeys)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(apiKeys.id, key.id));
     expect((await api.v1.videos.get({ query: {}, ...bearer(key.secret) })).status).toBe(401);
   });
 

@@ -32,7 +32,11 @@ export const apiKeyController = new Elysia({
       if (expiresAt && !(expiresAt.getTime() > Date.now())) {
         return status(400, { error: "expiresAt must be in the future" });
       }
-      return ApiKeyService.create(principal.orgId, principal.userId, { name: body.name, scopes: body.scopes, expiresAt });
+      return ApiKeyService.create(principal.orgId, principal.userId, {
+        name: body.name,
+        scopes: body.scopes,
+        expiresAt,
+      });
     },
     {
       requireManager: true,

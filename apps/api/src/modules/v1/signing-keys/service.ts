@@ -115,6 +115,9 @@ export const SigningKeyService = {
     const last = lastTouched.get(id);
     if (last !== undefined && now - last < LAST_USED_THROTTLE_MS) return;
     lastTouched.set(id, now);
-    await db.update(playbackSigningKeys).set({ lastUsedAt: new Date(now) }).where(eq(playbackSigningKeys.id, id));
+    await db
+      .update(playbackSigningKeys)
+      .set({ lastUsedAt: new Date(now) })
+      .where(eq(playbackSigningKeys.id, id));
   },
 };

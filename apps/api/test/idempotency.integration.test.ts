@@ -117,6 +117,8 @@ describe("requestFingerprint", () => {
     expect(requestFingerprint("post", "/api/v1/videos", { b: { c: [1, 2] }, a: 1 })).toBe(base);
     expect(requestFingerprint("POST", "/api/v1/videos", { a: 2, b: { c: [1, 2] } })).not.toBe(base);
     expect(requestFingerprint("POST", "/api/v1/folders", { a: 1, b: { c: [1, 2] } })).not.toBe(base);
-    expect(requestFingerprint("POST", "/api/v1/videos", undefined)).toBe(requestFingerprint("POST", "/api/v1/videos", null));
+    expect(requestFingerprint("POST", "/api/v1/videos", undefined)).toBe(
+      requestFingerprint("POST", "/api/v1/videos", null),
+    );
   });
 });

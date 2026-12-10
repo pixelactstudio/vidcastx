@@ -116,7 +116,10 @@ export const folderController = new Elysia({
       return presentFolder(result.folder);
     },
     {
-      detail: operation("Folders", "Create a folder", { description: "Send an `Idempotency-Key` header to make retries safe: the same key and body within 24 hours returns the first response." }),
+      detail: operation("Folders", "Create a folder", {
+        description:
+          "Send an `Idempotency-Key` header to make retries safe: the same key and body within 24 hours returns the first response.",
+      }),
       idempotent: true,
       body: CreateFolderBody,
       response: { 200: FolderDetail, 400: ErrorResponse, 409: ErrorResponse, 422: ErrorResponse },

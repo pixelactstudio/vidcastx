@@ -18,7 +18,8 @@ export const API_TAGS = [
   { name: "API Keys", description: "Create and revoke the organization's API keys." },
   {
     name: "Signing Keys",
-    description: "Key pairs your servers sign playback tokens with, so private videos play without an API call per viewer.",
+    description:
+      "Key pairs your servers sign playback tokens with, so private videos play without an API call per viewer.",
   },
   {
     name: "Webhooks",
