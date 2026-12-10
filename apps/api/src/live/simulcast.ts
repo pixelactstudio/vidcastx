@@ -7,7 +7,12 @@ import { generateId } from "@vidcastx/database/utils/id";
 
 import { presentSimulcastTarget } from "./presenter";
 import { liveSettings } from "./settings";
-import { decryptStreamKey, encryptStreamKey, StreamKeyDecryptionError, streamKeyHint } from "./simulcast-crypto";
+import {
+  decryptStreamKeyWithAny,
+  encryptStreamKey,
+  StreamKeyDecryptionError,
+  streamKeyHint,
+} from "./simulcast-crypto";
 import { emitSimulcastTargetEvent, SIMULCAST_STATUS_EVENTS } from "./simulcast-events";
 import { checkSimulcastUrl, publishUrlOf } from "./simulcast-url";
 
@@ -72,11 +77,29 @@ async function setStatus(target: SimulcastTarget, status: SimulcastTargetStatus,
   return changed;
 }
 
+/** Store a key an earlier encryption key opened under the current one (LIVE-28). A failure is logged. */
+async function reencrypt(target: SimulcastTarget, streamKey: string, key: Buffer): Promise<void> {
+  try {
+    await db
+      .update(simulcastTargets)
+      .set({ streamKeyEncrypted: encryptStreamKey(streamKey, key, target.id) })
+      .where(eq(simulcastTargets.id, target.id));
+  } catch (error) {
+    console.error("[simulcast] Could not encrypt the stream key of %s with the current key", target.id, error);
+  }
+}
+
 /** Decrypt a target's key and re-check its server; a target that fails either is marked `failed`. */
 async function workerTarget(target: SimulcastTarget, key: Buffer): Promise<WorkerSimulcastTarget | null> {
   let streamKey: string;
   try {
-    streamKey = decryptStreamKey(target.streamKeyEncrypted, key, target.id);
+    const opened = decryptStreamKeyWithAny(
+      target.streamKeyEncrypted,
+      [key, ...liveSettings.simulcastPreviousKeys],
+      target.id,
+    );
+    streamKey = opened.streamKey;
+    if (opened.keyIndex > 0) await reencrypt(target, streamKey, key);
   } catch (error) {
     if (!(error instanceof StreamKeyDecryptionError)) throw error;
     console.error("[simulcast] Could not decrypt the stream key of %s", target.id, error);

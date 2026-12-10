@@ -185,6 +185,7 @@ services:
       LIVE_INGEST_SERVERS: ${LIVE_INGEST_SERVERS:-}
       # Encrypts simulcast targets' stream keys at rest (64 hex characters); empty: simulcast is unavailable
       SIMULCAST_ENCRYPTION_KEY: ${SIMULCAST_ENCRYPTION_KEY:-}
+      SIMULCAST_PREVIOUS_ENCRYPTION_KEYS: ${SIMULCAST_PREVIOUS_ENCRYPTION_KEYS:-}
       # Email (all optional; empty SMTP_HOST means emails are only logged and sign-up needs no verification)
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}

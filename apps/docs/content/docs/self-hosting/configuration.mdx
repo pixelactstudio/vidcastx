@@ -215,7 +215,8 @@ See [Live streaming](/docs/self-hosting/live) and [Live on several servers](/doc
 | `LIVE_TURN_URLS`               | No       | none                     | TURN or STUN servers handed to browsers, comma-separated, each starting with `stun:`, `stuns:`, `turn:` or `turns:`.                         |
 | `LIVE_TURN_SECRET`             | No       | none                     | coturn's shared secret, at least 16 characters. Each browser then gets its own credentials, valid for 12 hours.                              |
 | `LIVE_INGEST_SERVERS`          | No       | none                     | More than one ingest server, as a JSON array. Unset, the one MediaMTX above.                                                                 |
-| `SIMULCAST_ENCRYPTION_KEY`     | No       | none                     | 64 hex characters that encrypt simulcast targets' stream keys. Unset, targets cannot be added. Changing it makes the stored keys unreadable. |
+| `SIMULCAST_ENCRYPTION_KEY`     | No       | none                     | 64 hex characters that encrypt simulcast targets' stream keys. Unset, targets cannot be added. To change it, keep the old one in `SIMULCAST_PREVIOUS_ENCRYPTION_KEYS`. |
+| `SIMULCAST_PREVIOUS_ENCRYPTION_KEYS` | No | none                     | Earlier `SIMULCAST_ENCRYPTION_KEY`s, comma-separated. Stored keys they encrypted still work, and are encrypted again with the current key when a stream goes live. |
 | `SIMULCAST_ALLOW_PRIVATE_URLS` | No       | `false`                  | Allow simulcast servers on loopback and private networks. Not passed by Compose.                                                             |
 
 `<API host>` is the host name of `API_PUBLIC_URL`.

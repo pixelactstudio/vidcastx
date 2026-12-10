@@ -48,6 +48,8 @@ export const liveSettings = {
   ],
   /** Encrypts simulcast targets' stream keys at rest (`SIMULCAST_ENCRYPTION_KEY`); null: simulcast is unavailable. */
   simulcastEncryptionKey: env.SIMULCAST_ENCRYPTION_KEY ? parseEncryptionKey(env.SIMULCAST_ENCRYPTION_KEY) : null,
+  /** Earlier encryption keys (`SIMULCAST_PREVIOUS_ENCRYPTION_KEYS`), tried after the current one (LIVE-28). */
+  simulcastPreviousKeys: (env.SIMULCAST_PREVIOUS_ENCRYPTION_KEYS?.split(",") ?? []).map((hex) => parseEncryptionKey(hex)),
   /** Allow simulcast servers on private networks (SSRF guard off; local development and tests only). */
   simulcastAllowPrivateUrls: env.SIMULCAST_ALLOW_PRIVATE_URLS,
   /** Simulcast targets one live stream may have. */

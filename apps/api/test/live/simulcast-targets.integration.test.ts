@@ -1,7 +1,7 @@
 import { env } from "@server/env";
 import { moveLiveStream } from "@server/live/lifecycle";
 import { liveSettings } from "@server/live/settings";
-import { decryptStreamKey } from "@server/live/simulcast-crypto";
+import { decryptStreamKey, encryptStreamKey } from "@server/live/simulcast-crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { eq } from "@vidcastx/database";
@@ -426,6 +426,28 @@ describe("the live worker's simulcast endpoints", () => {
       status: "failed",
       lastError: "The stored stream key could not be decrypted; enter it again",
     });
+  });
+
+  it("reads a key an earlier encryption key stored, and stores it again under the current one (LIVE-28)", async () => {
+    const { youtube, sessionId } = await liveWithTargets();
+    const oldKey = Buffer.alloc(32, 7);
+    const current = Buffer.from(env.SIMULCAST_ENCRYPTION_KEY ?? "", "hex");
+    await db
+      .update(simulcastTargets)
+      .set({ streamKeyEncrypted: encryptStreamKey(STREAM_KEY, oldKey, youtube.id) })
+      .where(eq(simulcastTargets.id, youtube.id));
+    liveSettings.simulcastPreviousKeys = [oldKey];
+
+    try {
+      const { data } = await sessions(sessionId)["simulcast-targets"].get(auth());
+
+      expect(data?.targets.find((t) => t.id === youtube.id)?.streamKey).toBe(STREAM_KEY);
+      const stored = await storedRow(youtube.id);
+      expect(decryptStreamKey(stored?.streamKeyEncrypted ?? "", current, youtube.id)).toBe(STREAM_KEY);
+      expect(stored?.status).not.toBe("failed");
+    } finally {
+      liveSettings.simulcastPreviousKeys = [];
+    }
   });
 
   it("refuses everyone but the live worker", async () => {

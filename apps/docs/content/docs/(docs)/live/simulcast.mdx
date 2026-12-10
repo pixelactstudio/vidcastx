@@ -147,7 +147,7 @@ Each carries the target as `data`, with the masked key. See the [webhook event r
 
 ## Stream keys
 
-Target keys are encrypted with AES-256-GCM under `SIMULCAST_ENCRYPTION_KEY` before they reach the database, and no response or webhook contains them. The live worker gets them in clear only to connect, and removes them from what it logs. If the server's owner changes `SIMULCAST_ENCRYPTION_KEY`, stored keys can no longer be read: those targets turn `failed` with `The stored stream key could not be decrypted; enter it again`, and you enter each key again.
+Target keys are encrypted with AES-256-GCM under `SIMULCAST_ENCRYPTION_KEY` before they reach the database, and no response or webhook contains them. The live worker gets them in clear only to connect, and removes them from what it logs. The server's owner can change `SIMULCAST_ENCRYPTION_KEY` without touching your targets by keeping the old key in `SIMULCAST_PREVIOUS_ENCRYPTION_KEYS`. If the old key is lost instead, stored keys can no longer be read: those targets turn `failed` with `The stored stream key could not be decrypted; enter it again`, and you enter each key again.
 
 ## Troubleshooting
 

@@ -107,6 +107,12 @@ export const env = createEnv({
       .string()
       .regex(/^[0-9a-fA-F]{64}$/, "64 hex characters (openssl rand -hex 32)")
       .optional(),
+    // Earlier SIMULCAST_ENCRYPTION_KEYs, comma-separated: stored keys they encrypted still decrypt, and are
+    // encrypted again with the current key when read. Drop an old key once every target was read.
+    SIMULCAST_PREVIOUS_ENCRYPTION_KEYS: z
+      .string()
+      .regex(/^[0-9a-fA-F]{64}(,[0-9a-fA-F]{64})*$/, "64 hex characters per key, comma-separated")
+      .optional(),
     // SSRF guard off-switch for simulcast targets: allow RTMP servers on loopback/private networks (local dev only).
     SIMULCAST_ALLOW_PRIVATE_URLS: z.stringbool().default(false),
     // SSRF guard off-switch: allow webhook URLs on loopback/private networks (local dev only).
