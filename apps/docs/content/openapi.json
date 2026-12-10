@@ -5433,7 +5433,7 @@
           "Videos"
         ],
         "summary": "Start a multipart upload",
-        "description": "Begins an S3 multipart upload of the video file. Then upload each part to a URL from `sign-part` and finish with `complete`. Files over the server's upload limit (`UPLOAD_MAX_BYTES`) are refused with 413: at once when you send `size`, otherwise at `complete`.",
+        "description": "Begins an S3 multipart upload of the video file. Then upload each part to a URL from `sign-part` and finish with `complete`. Files over the server's upload limit (`UPLOAD_MAX_BYTES`) are refused with 413: at once when you send `size`, otherwise at `complete`. So is an upload that would take the organization past its storage quota.",
         "security": [
           {
             "apiKey": []
@@ -42219,7 +42219,7 @@
           "Organization"
         ],
         "summary": "Get the organization's media limits",
-        "description": "Transcodes at once, live streams, DVR window, simulcast targets per stream and upload size. `effective` is what applies; `overrides` are the values an instance administrator set for this organization, `instance` the server's own. Any member can read them.",
+        "description": "Transcodes at once, live streams, DVR window, simulcast targets per stream, upload size and the storage and monthly encoding quotas (0: none). `effective` is what applies; `overrides` are the values an instance administrator set for this organization, `instance` the server's own. Any member can read them.",
         "security": [
           {
             "apiKey": []
@@ -42253,7 +42253,9 @@
                         "maxLiveStreams",
                         "liveDvrMaxSeconds",
                         "maxSimulcastTargets",
-                        "maxUploadBytes"
+                        "maxUploadBytes",
+                        "maxStorageBytes",
+                        "maxEncodedMinutesPerMonth"
                       ],
                       "properties": {
                         "maxConcurrentTranscodes": {
@@ -42305,6 +42307,30 @@
                           ]
                         },
                         "maxUploadBytes": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "maxStorageBytes": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "maxEncodedMinutesPerMonth": {
                           "anyOf": [
                             {
                               "format": "integer",
@@ -42326,7 +42352,9 @@
                         "maxLiveStreams",
                         "liveDvrMaxSeconds",
                         "maxSimulcastTargets",
-                        "maxUploadBytes"
+                        "maxUploadBytes",
+                        "maxStorageBytes",
+                        "maxEncodedMinutesPerMonth"
                       ],
                       "properties": {
                         "maxConcurrentTranscodes": {
@@ -42410,6 +42438,46 @@
                           ]
                         },
                         "maxUploadBytes": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "maxStorageBytes": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "maxEncodedMinutesPerMonth": {
                           "nullable": true,
                           "anyOf": [
                             {
@@ -42439,7 +42507,9 @@
                         "maxLiveStreams",
                         "liveDvrMaxSeconds",
                         "maxSimulcastTargets",
-                        "maxUploadBytes"
+                        "maxUploadBytes",
+                        "maxStorageBytes",
+                        "maxEncodedMinutesPerMonth"
                       ],
                       "properties": {
                         "maxConcurrentTranscodes": {
@@ -42491,6 +42561,30 @@
                           ]
                         },
                         "maxUploadBytes": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "maxStorageBytes": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "maxEncodedMinutesPerMonth": {
                           "anyOf": [
                             {
                               "format": "integer",
@@ -42669,7 +42763,9 @@
                         "maxLiveStreams",
                         "liveDvrMaxSeconds",
                         "maxSimulcastTargets",
-                        "maxUploadBytes"
+                        "maxUploadBytes",
+                        "maxStorageBytes",
+                        "maxEncodedMinutesPerMonth"
                       ],
                       "properties": {
                         "maxConcurrentTranscodes": {
@@ -42721,6 +42817,30 @@
                           ]
                         },
                         "maxUploadBytes": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "maxStorageBytes": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "maxEncodedMinutesPerMonth": {
                           "anyOf": [
                             {
                               "format": "integer",
@@ -42742,7 +42862,9 @@
                         "maxLiveStreams",
                         "liveDvrMaxSeconds",
                         "maxSimulcastTargets",
-                        "maxUploadBytes"
+                        "maxUploadBytes",
+                        "maxStorageBytes",
+                        "maxEncodedMinutesPerMonth"
                       ],
                       "properties": {
                         "maxConcurrentTranscodes": {
@@ -42826,6 +42948,46 @@
                           ]
                         },
                         "maxUploadBytes": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "maxStorageBytes": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "maxEncodedMinutesPerMonth": {
                           "nullable": true,
                           "anyOf": [
                             {
@@ -42855,7 +43017,9 @@
                         "maxLiveStreams",
                         "liveDvrMaxSeconds",
                         "maxSimulcastTargets",
-                        "maxUploadBytes"
+                        "maxUploadBytes",
+                        "maxStorageBytes",
+                        "maxEncodedMinutesPerMonth"
                       ],
                       "properties": {
                         "maxConcurrentTranscodes": {
@@ -42907,6 +43071,30 @@
                           ]
                         },
                         "maxUploadBytes": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "maxStorageBytes": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "maxEncodedMinutesPerMonth": {
                           "anyOf": [
                             {
                               "format": "integer",
@@ -43192,6 +43380,56 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "maxStorageBytes": {
+                    "nullable": true,
+                    "anyOf": [
+                      {
+                        "minimum": 0,
+                        "description": "Storage quota in bytes; 0 for none. Instance default: `STORAGE_QUOTA_BYTES_PER_ORG`.",
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "default": 0,
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 0,
+                            "description": "Storage quota in bytes; 0 for none. Instance default: `STORAGE_QUOTA_BYTES_PER_ORG`.",
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "maxEncodedMinutesPerMonth": {
+                    "nullable": true,
+                    "anyOf": [
+                      {
+                        "minimum": 0,
+                        "maximum": 100000000,
+                        "description": "Minutes of video transcoded per calendar month (UTC); 0 for none. Instance default: `ENCODING_QUOTA_MINUTES_PER_ORG`.",
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "default": 0,
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 0,
+                            "maximum": 100000000,
+                            "description": "Minutes of video transcoded per calendar month (UTC); 0 for none. Instance default: `ENCODING_QUOTA_MINUTES_PER_ORG`.",
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 }
               }
@@ -43319,6 +43557,56 @@
                           {
                             "minimum": 1,
                             "description": "Largest upload, in bytes. Instance default: `UPLOAD_MAX_BYTES`.",
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "maxStorageBytes": {
+                    "nullable": true,
+                    "anyOf": [
+                      {
+                        "minimum": 0,
+                        "description": "Storage quota in bytes; 0 for none. Instance default: `STORAGE_QUOTA_BYTES_PER_ORG`.",
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "default": 0,
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 0,
+                            "description": "Storage quota in bytes; 0 for none. Instance default: `STORAGE_QUOTA_BYTES_PER_ORG`.",
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "maxEncodedMinutesPerMonth": {
+                    "nullable": true,
+                    "anyOf": [
+                      {
+                        "minimum": 0,
+                        "maximum": 100000000,
+                        "description": "Minutes of video transcoded per calendar month (UTC); 0 for none. Instance default: `ENCODING_QUOTA_MINUTES_PER_ORG`.",
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "default": 0,
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 0,
+                            "maximum": 100000000,
+                            "description": "Minutes of video transcoded per calendar month (UTC); 0 for none. Instance default: `ENCODING_QUOTA_MINUTES_PER_ORG`.",
                             "type": "integer"
                           }
                         ]
@@ -43462,6 +43750,56 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "maxStorageBytes": {
+                    "nullable": true,
+                    "anyOf": [
+                      {
+                        "minimum": 0,
+                        "description": "Storage quota in bytes; 0 for none. Instance default: `STORAGE_QUOTA_BYTES_PER_ORG`.",
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "default": 0,
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 0,
+                            "description": "Storage quota in bytes; 0 for none. Instance default: `STORAGE_QUOTA_BYTES_PER_ORG`.",
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "maxEncodedMinutesPerMonth": {
+                    "nullable": true,
+                    "anyOf": [
+                      {
+                        "minimum": 0,
+                        "maximum": 100000000,
+                        "description": "Minutes of video transcoded per calendar month (UTC); 0 for none. Instance default: `ENCODING_QUOTA_MINUTES_PER_ORG`.",
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "default": 0,
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 0,
+                            "maximum": 100000000,
+                            "description": "Minutes of video transcoded per calendar month (UTC); 0 for none. Instance default: `ENCODING_QUOTA_MINUTES_PER_ORG`.",
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 }
               }
@@ -43493,7 +43831,9 @@
                         "maxLiveStreams",
                         "liveDvrMaxSeconds",
                         "maxSimulcastTargets",
-                        "maxUploadBytes"
+                        "maxUploadBytes",
+                        "maxStorageBytes",
+                        "maxEncodedMinutesPerMonth"
                       ],
                       "properties": {
                         "maxConcurrentTranscodes": {
@@ -43545,6 +43885,30 @@
                           ]
                         },
                         "maxUploadBytes": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "maxStorageBytes": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "maxEncodedMinutesPerMonth": {
                           "anyOf": [
                             {
                               "format": "integer",
@@ -43566,7 +43930,9 @@
                         "maxLiveStreams",
                         "liveDvrMaxSeconds",
                         "maxSimulcastTargets",
-                        "maxUploadBytes"
+                        "maxUploadBytes",
+                        "maxStorageBytes",
+                        "maxEncodedMinutesPerMonth"
                       ],
                       "properties": {
                         "maxConcurrentTranscodes": {
@@ -43650,6 +44016,46 @@
                           ]
                         },
                         "maxUploadBytes": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "maxStorageBytes": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "maxEncodedMinutesPerMonth": {
                           "nullable": true,
                           "anyOf": [
                             {
@@ -43679,7 +44085,9 @@
                         "maxLiveStreams",
                         "liveDvrMaxSeconds",
                         "maxSimulcastTargets",
-                        "maxUploadBytes"
+                        "maxUploadBytes",
+                        "maxStorageBytes",
+                        "maxEncodedMinutesPerMonth"
                       ],
                       "properties": {
                         "maxConcurrentTranscodes": {
@@ -43731,6 +44139,30 @@
                           ]
                         },
                         "maxUploadBytes": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "maxStorageBytes": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "maxEncodedMinutesPerMonth": {
                           "anyOf": [
                             {
                               "format": "integer",
@@ -55466,6 +55898,7 @@
                     "from",
                     "to",
                     "storage",
+                    "quotas",
                     "totals",
                     "daily"
                   ],
@@ -55515,6 +55948,75 @@
                           "type": [
                             "string",
                             "null"
+                          ]
+                        }
+                      }
+                    },
+                    "quotas": {
+                      "description": "Over the storage quota, uploads are refused with 413; over the encoding quota, queued videos wait for the next month.",
+                      "type": "object",
+                      "required": [
+                        "storageBytes",
+                        "encodedMinutesPerMonth",
+                        "encodedSecondsThisMonth"
+                      ],
+                      "properties": {
+                        "storageBytes": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "description": "The storage quota in bytes; null: none.",
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "description": "The storage quota in bytes; null: none.",
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "encodedMinutesPerMonth": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "description": "Minutes of video the organization may transcode per calendar month; null: none.",
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "description": "Minutes of video the organization may transcode per calendar month; null: none.",
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "encodedSecondsThisMonth": {
+                          "description": "Seconds transcoded this calendar month (UTC), whatever the period: what the encoding quota counts.",
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "description": "Seconds transcoded this calendar month (UTC), whatever the period: what the encoding quota counts.",
+                              "type": "integer"
+                            }
                           ]
                         }
                       }
@@ -55842,6 +56344,7 @@
                     "from",
                     "to",
                     "storage",
+                    "quotas",
                     "totals",
                     "daily"
                   ],
@@ -55891,6 +56394,75 @@
                           "type": [
                             "string",
                             "null"
+                          ]
+                        }
+                      }
+                    },
+                    "quotas": {
+                      "description": "Over the storage quota, uploads are refused with 413; over the encoding quota, queued videos wait for the next month.",
+                      "type": "object",
+                      "required": [
+                        "storageBytes",
+                        "encodedMinutesPerMonth",
+                        "encodedSecondsThisMonth"
+                      ],
+                      "properties": {
+                        "storageBytes": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "description": "The storage quota in bytes; null: none.",
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "description": "The storage quota in bytes; null: none.",
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "encodedMinutesPerMonth": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "description": "Minutes of video the organization may transcode per calendar month; null: none.",
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "description": "Minutes of video the organization may transcode per calendar month; null: none.",
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "encodedSecondsThisMonth": {
+                          "description": "Seconds transcoded this calendar month (UTC), whatever the period: what the encoding quota counts.",
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "description": "Seconds transcoded this calendar month (UTC), whatever the period: what the encoding quota counts.",
+                              "type": "integer"
+                            }
                           ]
                         }
                       }
