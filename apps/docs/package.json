@@ -14,13 +14,19 @@
     "clean": "git clean -xdf .cache .source .tanstack .turbo dist node_modules"
   },
   "dependencies": {
+    "@fontsource-variable/geist": "5.3.1",
+    "@fontsource-variable/geist-mono": "5.3.1",
     "@tanstack/react-router": "~1.170.42",
     "@tanstack/react-start": "~1.168.60",
-    "fumadocs-core": "16.15.12",
-    "fumadocs-mdx": "15.4.3",
-    "fumadocs-ui": "npm:@fumadocs/base-ui@16.15.12",
+    "@tanstack/start-static-server-functions": "1.167.40",
+    "fumadocs-core": "16.20.3",
+    "fumadocs-mdx": "15.6.6",
+    "fumadocs-openapi": "12.6.13",
+    "fumadocs-ui": "npm:@fumadocs/base-ui@16.20.3",
+    "mermaid": "12.4.1",
     "react": "19.2.4",
-    "react-dom": "19.2.4"
+    "react-dom": "19.2.4",
+    "takumi-js": "2.22.1"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.2.2",
