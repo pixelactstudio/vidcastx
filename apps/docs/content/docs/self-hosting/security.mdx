@@ -72,7 +72,22 @@ Nothing in the bucket is public. Players get each segment through a presigned UR
 
 ## Accounts and organizations
 
-Sign-up is open: anyone who reaches the web app can create an account and their own organization. There is no setting to turn it off. Each account sees only the organizations it belongs to, and joins another one only by invitation. Require a verified email address with SMTP set up, as in [Email](/docs/self-hosting/email#address-verification), so accounts belong to real addresses.
+Each account sees only the organizations it belongs to, and joins another one only by invitation. Require a verified email address with SMTP set up, as in [Email](/docs/self-hosting/email#address-verification), so accounts belong to real addresses.
+
+### Sign-up
+
+`SIGN_UP_MODE` decides who may create an account:
+
+| Value            | Who may sign up                                                                                                                                                       |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `open` (default) | Anyone who reaches the web app, by email or a [sign-in provider](/docs/self-hosting/sign-in-providers), and they can create their own organization.                   |
+| `invite-only`    | The first account, so you can set up the server, then only an address with a pending invitation. Only people who own an organization can create another organization. |
+
+On a server for one team, set `invite-only` once your own account exists. The sign-up page then says that accounts are by invitation, and the API refuses any other sign-up with 403.
+
+### Captcha
+
+Set `CAPTCHA_PROVIDER` (`turnstile` for Cloudflare Turnstile, or `hcaptcha`), `CAPTCHA_SITE_KEY` and `CAPTCHA_SECRET_KEY` to put a captcha on sign-up, sign-in and the password reset request. The pages show the widget, and the API checks every answer with the provider: a request with no answer gets 400, a wrong one 403. The API refuses to start with only some of the three set. Create the keys for your `APP_URL` domain in the provider's dashboard.
 
 Roles inside an organization are Owner, Admin and Member. [Organizations](/docs/organizations) lists what each can do.
 
