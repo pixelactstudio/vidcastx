@@ -108,3 +108,20 @@ export class VidcastxNextEvent extends Event {
     this.playbackId = playbackId;
   }
 }
+
+/**
+ * `calltoaction`: the viewer clicked a call to action's button (the link opens in a new tab
+ * whatever listeners do), with the call to action's ID, placement and URL.
+ */
+export class VidcastxCallToActionEvent extends Event {
+  readonly id: string;
+  readonly placement: "overlay" | "end";
+  readonly url: string;
+
+  constructor(id: string, placement: "overlay" | "end", url: string) {
+    super("calltoaction");
+    this.id = id;
+    this.placement = placement;
+    this.url = url;
+  }
+}

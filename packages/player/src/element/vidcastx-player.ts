@@ -7,6 +7,7 @@ import type { LiveVideoPlayerElement } from "@videojs/html/live-video";
 import type { HlsJsVideoElement } from "@videojs/html/media/hlsjs-video";
 import type { VideoPlayerElement } from "@videojs/html/video";
 
+import type { CallToAction } from "../core/calls-to-action";
 import type { EndScreen } from "../core/end-screen";
 import type { LiveRecording, LiveView } from "../core/live";
 import type { PlaybackFailure, PlaybackMetadata } from "../core/metadata";
@@ -20,6 +21,7 @@ import type { VidcastxDvrBarElement } from "./dvr-bar";
 import type { PlayerChapter, PlayerErrorCode, PlayerLiveState } from "./events";
 import type { PlayerStore, TextTrackHandle } from "./player-store";
 import { dvrBar, dvrSeekPosition, HlsResume, seekWindow, webrtcDvrBar, webrtcSeekBehind } from "../core/dvr";
+import { endCallToAction, overlayAt } from "../core/calls-to-action";
 import { endScreen } from "../core/end-screen";
 import { fatalErrorAction, hlsErrorStatus, hlsErrorType, RecoveryBudget } from "../core/hls-errors";
 import {
@@ -59,6 +61,7 @@ import { createViewBeacon } from "../core/view-beacon";
 import { browserViewerId, pageViewerId } from "../core/viewer-id";
 import { startWhep, supportsWebRtc, WhepError } from "../core/whep";
 import {
+  VidcastxCallToActionEvent,
   VidcastxChapterChangeEvent,
   VidcastxErrorEvent,
   VidcastxLiveStateEvent,
@@ -171,11 +174,14 @@ function isAbort(error: unknown): boolean {
  * `end-screen` shows Replay when the video ends; `next-playback-id` (with
  * `next-title` and, for a signed video, `next-token`) adds "Up next", which
  * fires a cancelable `next` event and then loads and plays that video.
+ * The video's calls to action (from the playback metadata) show over the
+ * video for their time range, and on the end screen; the viewer can close an
+ * overlay, and a click fires `calltoaction`.
  *
  * Events: `play`, `pause`, `ended`, `timeupdate`, `seeking`, `seeked`,
  * `ratechange`, `volumechange`, `waiting` (buffering), `playing`,
  * `qualitychange`, `milestone` (25, 50, 75 and 100 percent), `chapterchange`,
- * `error`, `livestatechange`, `next`.
+ * `error`, `livestatechange`, `next`, `calltoaction`.
  */
 export class VidcastxPlayerElement extends HTMLElement {
   static readonly tagName = "vidcastx-player";
@@ -193,6 +199,12 @@ export class VidcastxPlayerElement extends HTMLElement {
   #liveScreen: HTMLElement | null = null;
   /** Replay and "Up next" after a video ends (`end-screen`, `next-playback-id`). */
   #endScreen: HTMLElement | null = null;
+  /** The call to action shown over the video, if any. */
+  #ctaOverlay: HTMLElement | null = null;
+  /** The ID of the overlay on show; null for none. */
+  #ctaShown: string | null = null;
+  /** Overlays the viewer closed, which stay closed for this video. */
+  #ctaDismissed = new Set<string>();
   /** Start playing as soon as the next video loads (the viewer picked it on the end screen). */
   #playWhenLoaded = false;
   /** The DVR seek bar (live streams only). */
@@ -499,7 +511,10 @@ export class VidcastxPlayerElement extends HTMLElement {
     const endScreenElement = document.createElement("div");
     endScreenElement.className = "vidcastx-end-screen";
     endScreenElement.hidden = true;
-    this.replaceChildren(player, message, liveScreen, endScreenElement);
+    const ctaOverlay = document.createElement("div");
+    ctaOverlay.className = "vidcastx-cta";
+    ctaOverlay.hidden = true;
+    this.replaceChildren(player, message, liveScreen, endScreenElement, ctaOverlay);
 
     this.#player = player;
     this.#media = media;
@@ -507,6 +522,7 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#message = message;
     this.#liveScreen = liveScreen;
     this.#endScreen = endScreenElement;
+    this.#ctaOverlay = ctaOverlay;
     this.#dvr = dvr;
     for (const flag of MEDIA_FLAGS) this.#syncMediaFlag(flag);
     this.#syncAccentColor();
@@ -641,6 +657,8 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#message = null;
     this.#liveScreen = null;
     this.#endScreen = null;
+    this.#ctaOverlay = null;
+    this.#ctaShown = null;
     this.#dvr = null;
   }
 
@@ -1204,6 +1222,8 @@ export class VidcastxPlayerElement extends HTMLElement {
     if (this.#media?.source) this.#media.source = null;
     this.#hideMessage();
     this.#hideEndScreen();
+    this.#ctaDismissed = new Set();
+    this.#showOverlay(null);
   }
 
   // ─── End screen ─────────────────────────────────────────────────────
@@ -1217,8 +1237,66 @@ export class VidcastxPlayerElement extends HTMLElement {
       nextTitle: this.getAttribute("next-title"),
     });
     const container = this.#endScreen;
-    if (!screen || !container) return;
-    container.replaceChildren(...this.#endScreenButtons(screen));
+    const cta = this.#isLive() || this.loop ? null : endCallToAction(this.#metadata?.callsToAction ?? []);
+    if ((!screen && !cta) || !container) return;
+    this.#showOverlay(null);
+    const buttons = this.#endScreenButtons(screen ?? { next: null });
+    container.replaceChildren(...(cta ? [this.#callToActionBlock(cta)] : []), ...buttons);
+    container.hidden = false;
+  }
+
+  // ─── Calls to action ────────────────────────────────────────────────
+
+  /** A call to action's message and its link button; the click opens the link and fires `calltoaction`. */
+  #callToActionBlock(cta: CallToAction): HTMLElement {
+    const block = document.createElement("div");
+    block.className = "vidcastx-cta-body";
+    if (cta.text.trim() !== "") {
+      const text = document.createElement("p");
+      text.textContent = cta.text;
+      block.append(text);
+    }
+    const link = document.createElement("a");
+    link.className = "vidcastx-cta-link";
+    link.href = cta.url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = cta.buttonLabel;
+    link.addEventListener("click", () => {
+      this.dispatchEvent(new VidcastxCallToActionEvent(cta.id, cta.placement, cta.url));
+    });
+    block.append(link);
+    return block;
+  }
+
+  /** Shows the overlay due at the playhead, unless the viewer closed it or the end screen is up. */
+  #syncCallToAction(time: number): void {
+    const ctas = this.#metadata?.callsToAction ?? [];
+    if (ctas.length === 0 && this.#ctaShown === null) return;
+    const due = overlayAt(ctas, time);
+    const endShown = this.#endScreen ? !this.#endScreen.hidden : false;
+    this.#showOverlay(due && !endShown && !this.#ctaDismissed.has(due.id) ? due : null);
+  }
+
+  #showOverlay(cta: CallToAction | null): void {
+    const container = this.#ctaOverlay;
+    if (!container || (cta?.id ?? null) === this.#ctaShown) return;
+    this.#ctaShown = cta?.id ?? null;
+    if (!cta) {
+      container.hidden = true;
+      container.replaceChildren();
+      return;
+    }
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "vidcastx-cta-close";
+    close.setAttribute("aria-label", "Close");
+    close.textContent = "×";
+    close.addEventListener("click", () => {
+      this.#ctaDismissed.add(cta.id);
+      this.#showOverlay(null);
+    });
+    container.replaceChildren(this.#callToActionBlock(cta), close);
     container.hidden = false;
   }
 
@@ -1291,6 +1369,7 @@ export class VidcastxPlayerElement extends HTMLElement {
     this.#budget.progressed(media.currentTime);
     this.dispatchEvent(new VidcastxTimeUpdateEvent(media.currentTime, media.duration));
     this.#checkEndTime(media);
+    if (!this.#isLive()) this.#syncCallToAction(media.currentTime);
     if (!this.#isLive()) {
       for (const percent of crossedMilestones(this.#milestones, media.currentTime, media.duration)) {
         this.dispatchEvent(new VidcastxProgressEvent(percent, media.currentTime));
