@@ -133,6 +133,7 @@ describe("Live streams page", () => {
         reconnectWindowSeconds: 120,
         dvrWindowSeconds: 1800,
         recordingEnabled: false,
+        recordingVisibility: null,
         liveCaptions: false,
         webrtcPlayback: false,
       },

@@ -103,6 +103,8 @@ export const liveStreams = pgTable(
     dvrWindowSeconds: integer("dvr_window_seconds").notNull().default(0),
     /** Whether each session's recording becomes a video. */
     recordingEnabled: boolean("recording_enabled").notNull().default(true),
+    /** The recordings' visibility; null: the stream's own (CFGO-03). */
+    recordingVisibility: visibilityEnum("recording_visibility"),
     /** Live captions: speech-to-text a few seconds behind live, as a subtitles track. Costs per minute, so off by default. */
     liveCaptions: boolean("live_captions").notNull().default(false),
     /** ISO 639-1 code of the spoken language live captions transcribe. */

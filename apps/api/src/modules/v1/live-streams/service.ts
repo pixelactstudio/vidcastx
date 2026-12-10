@@ -28,6 +28,7 @@ export interface LiveStreamSettings {
   reconnectWindowSeconds: number;
   dvrWindowSeconds: number;
   recordingEnabled: boolean;
+  recordingVisibility: "private" | "public" | null;
   liveCaptions: boolean;
   liveCaptionsLanguage: string;
   webrtcPlayback: boolean;
@@ -127,6 +128,7 @@ export const LiveStreamService = {
           reconnectWindowSeconds: data.reconnectWindowSeconds ?? 60,
           dvrWindowSeconds: data.dvrWindowSeconds ?? 0,
           recordingEnabled: data.recordingEnabled ?? true,
+          recordingVisibility: data.recordingVisibility ?? null,
           liveCaptions: data.liveCaptions ?? false,
           liveCaptionsLanguage: data.liveCaptionsLanguage ?? "en",
           webrtcPlayback: data.webrtcPlayback ?? false,

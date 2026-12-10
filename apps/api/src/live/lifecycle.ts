@@ -132,6 +132,7 @@ async function applyMove(liveStreamId: string, to: LiveStreamStatus, options: Mo
         name: liveStreams.name,
         folderId: liveStreams.folderId,
         visibility: liveStreams.visibility,
+        recordingVisibility: liveStreams.recordingVisibility,
         createdBy: liveStreams.createdBy,
         recordingEnabled: liveStreams.recordingEnabled,
         latency: liveStreams.latency,

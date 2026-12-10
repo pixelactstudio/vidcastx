@@ -50,6 +50,8 @@ export interface RecordingSource {
   name: string;
   folderId: string | null;
   visibility: "private" | "public";
+  /** Overrides `visibility` for recordings when set (CFGO-03). */
+  recordingVisibility: "private" | "public" | null;
   createdBy: string | null;
 }
 
@@ -86,7 +88,7 @@ export async function attachRecordingVideo(
     uploaderId: stream.createdBy,
     folderId: stream.folderId,
     title: recordingTitle(stream.name, session.startedAt),
-    visibility: stream.visibility,
+    visibility: stream.recordingVisibility ?? stream.visibility,
     status: "draft",
     masterAccessUrl: recordingKey(stream.orgId, videoId),
   });

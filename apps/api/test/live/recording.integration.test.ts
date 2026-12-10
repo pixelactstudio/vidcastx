@@ -105,6 +105,15 @@ describe("a session that ends", () => {
     expect(events[2]?.payload).toMatchObject({ data: { id: session.id, recordingVideoId: videoId } });
   });
 
+  it("takes the stream's recordingVisibility when set, so a public stream's replay can stay private (CFGO-03)", async () => {
+    const orgId = await createOrganization();
+    const stream = await insertLiveStream(orgId, { visibility: "public", recordingVisibility: "private" });
+
+    const session = await runSession(stream.id);
+
+    expect(await videoRow(session.recordingVideoId ?? "")).toMatchObject({ visibility: "private" });
+  });
+
   it("queues its recording for the live worker, keyed by the session", async () => {
     const orgId = await createOrganization();
     const stream = await insertLiveStream(orgId);
