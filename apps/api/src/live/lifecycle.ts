@@ -49,20 +49,28 @@ export type MoveResult =
 export interface MoveExpectation {
   /** The status the caller read. */
   status?: LiveStreamStatus;
-  /** The `updated_at` the caller read: any change to the row since then refuses the move. */
-  updatedAt?: Date;
+  /**
+   * The `status_changed_at` the caller read: any status move since then (even one that came back to
+   * the same status) refuses the move. Edits of other fields do not.
+   */
+  statusChangedAt?: Date;
   /** The session the caller acts on: it must be the stream's open session. */
   sessionId?: string;
 }
 
 /** Whether the locked row (and its open session) still match what the caller saw. */
 function matches(
-  current: { status: LiveStreamStatus; updatedAt: Date },
+  current: { status: LiveStreamStatus; statusChangedAt: Date },
   openSessionId: string | null,
   expected: MoveExpectation,
 ): boolean {
   if (expected.status !== undefined && expected.status !== current.status) return false;
-  if (expected.updatedAt !== undefined && expected.updatedAt.getTime() !== current.updatedAt.getTime()) return false;
+  if (
+    expected.statusChangedAt !== undefined &&
+    expected.statusChangedAt.getTime() !== current.statusChangedAt.getTime()
+  ) {
+    return false;
+  }
   return expected.sessionId === undefined || expected.sessionId === openSessionId;
 }
 
@@ -115,7 +123,7 @@ async function applyMove(liveStreamId: string, to: LiveStreamStatus, options: Mo
     const [current] = await tx
       .select({
         status: liveStreams.status,
-        updatedAt: liveStreams.updatedAt,
+        statusChangedAt: liveStreams.statusChangedAt,
         orgId: liveStreams.orgId,
         playbackId: liveStreams.playbackId,
         ingestServerId: liveStreams.ingestServerId,

@@ -101,7 +101,7 @@ async function openSession(liveStreamId: string) {
 async function ageStatus(liveStreamId: string, seconds: number): Promise<void> {
   // Raw SQL: Drizzle's `$onUpdate` would set updated_at back to now.
   await db.execute(
-    sql`UPDATE live_stream SET updated_at = now() - make_interval(secs => ${seconds}) WHERE id = ${liveStreamId}`,
+    sql`UPDATE live_stream SET status_changed_at = now() - make_interval(secs => ${seconds}) WHERE id = ${liveStreamId}`,
   );
 }
 
@@ -649,6 +649,19 @@ describe("reconciliation", () => {
     expect(await reconcile()).toEqual({ idle: 1 });
     expect(await statusOf(stream.id)).toBe("idle");
     expect((await sessionsOf(stream.id))[0]).toMatchObject({ endReason: "disconnected" });
+  });
+
+  it("times the reconnect window from the disconnect, not from a later edit of the stream (LIVE-21)", async () => {
+    const { stream } = await streamWithKey(await createOrganization(), { reconnectWindowSeconds: 30 });
+    await moveLiveStream(stream.id, "connected");
+    await moveLiveStream(stream.id, "disconnected");
+    await ageStatus(stream.id, 31);
+
+    // Renaming the stream bumps updated_at, not the time the window counts from.
+    await db.update(liveStreams).set({ name: "Renamed while away" }).where(eq(liveStreams.id, stream.id));
+
+    expect(await reconcile()).toEqual({ idle: 1 });
+    expect(await statusOf(stream.id)).toBe("idle");
   });
 
   it("disconnects an unexpected publisher once it has been online past the grace period", async () => {

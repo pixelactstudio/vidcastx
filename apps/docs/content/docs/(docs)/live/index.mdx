@@ -221,7 +221,7 @@ stateDiagram-v2
 `}
 />
 
-Every status change goes through one state machine in the API, which opens and closes sessions and sends the webhook for the status the stream enters. Moves it does not allow, such as `disabled` to `connected`, are refused. With `reconnectWindowSeconds` at `0`, a stream goes from `connected` or `active` straight back to `idle` when the encoder leaves. The API checks for reconnect windows that ran out every 5 seconds, so a session can end a few seconds after its window.
+Every status change goes through one state machine in the API, which opens and closes sessions and sends the webhook for the status the stream enters. Moves it does not allow, such as `disabled` to `connected`, are refused. With `reconnectWindowSeconds` at `0`, a stream goes from `connected` or `active` straight back to `idle` when the encoder leaves. The API checks for reconnect windows that ran out every 5 seconds, so a session can end a few seconds after its window. The window counts from the moment the stream went `disconnected`; editing the stream meanwhile does not extend it.
 
 ## Sessions
 

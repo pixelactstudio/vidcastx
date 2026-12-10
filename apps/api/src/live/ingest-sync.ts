@@ -50,7 +50,6 @@ const STREAM_COLUMNS = {
   liveCaptions: liveStreams.liveCaptions,
   liveCaptionsLanguage: liveStreams.liveCaptionsLanguage,
   dvrWindowSeconds: liveStreams.dvrWindowSeconds,
-  updatedAt: liveStreams.updatedAt,
   statusChangedAt: liveStreams.statusChangedAt,
   ingestServerId: liveStreams.ingestServerId,
 };
@@ -64,7 +63,6 @@ interface SyncedStream {
   liveCaptions: boolean;
   liveCaptionsLanguage: string;
   dvrWindowSeconds: number;
-  updatedAt: Date;
   statusChangedAt: Date;
   ingestServerId: string | null;
 }
@@ -232,11 +230,12 @@ async function giveUpStart(stream: SyncedStream, server: IngestServer, path: Ing
 
 /** What a move expects of the stream: exactly the row the caller read (LIVE-01). */
 function seen(stream: SyncedStream) {
-  return { status: stream.status, updatedAt: stream.updatedAt };
+  return { status: stream.status, statusChangedAt: stream.statusChangedAt };
 }
 
+/** The reconnect window counts from the move to `disconnected`, not from the row's last edit (LIVE-21). */
 function windowIsOver(stream: SyncedStream, now: Date): boolean {
-  return now.getTime() - stream.updatedAt.getTime() >= stream.reconnectWindowSeconds * 1000;
+  return now.getTime() - stream.statusChangedAt.getTime() >= stream.reconnectWindowSeconds * 1000;
 }
 
 /**
