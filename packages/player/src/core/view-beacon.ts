@@ -1,9 +1,13 @@
+import { referrerHost } from "./watch-meter";
+
 /** What reporting a view needs: where to send it and how. */
 export interface ViewBeaconOptions {
   /** `POST /api/v1/playback/:playbackId/views`, with `?token=` for a signed video. */
   url: string;
   /** The viewer's anonymous ID (read lazily, on the first report). */
   viewerId: () => string;
+  /** The page the viewer came from (`document.referrer`); only its host name is sent. */
+  referrer?: string;
   /** Defaults to `fetch`; tests pass a fake. */
   fetch?: typeof fetch;
 }
@@ -18,6 +22,7 @@ export interface ViewBeaconOptions {
 export function createViewBeacon(options: ViewBeaconOptions): () => Promise<boolean> {
   let sent = false;
   const send = options.fetch ?? globalThis.fetch.bind(globalThis);
+  const referrer = referrerHost(options.referrer);
 
   return async function reportView(): Promise<boolean> {
     if (sent) return false;
@@ -26,7 +31,7 @@ export function createViewBeacon(options: ViewBeaconOptions): () => Promise<bool
       const response = await send(options.url, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ viewerId: options.viewerId() }),
+        body: JSON.stringify({ viewerId: options.viewerId(), ...(referrer ? { referrer } : {}) }),
         keepalive: true,
         credentials: "omit",
       });

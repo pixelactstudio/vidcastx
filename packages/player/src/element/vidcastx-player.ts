@@ -58,6 +58,8 @@ import { pickResume, sourceKey } from "../core/resume";
 import { parseStartTime } from "../core/start-time";
 import { chapterIndexAt, playerTracks } from "../core/tracks";
 import { createViewBeacon } from "../core/view-beacon";
+import type { WatchMeter } from "../core/watch-meter";
+import { createWatchMeter, watchUrl } from "../core/watch-meter";
 import { browserViewerId, pageViewerId } from "../core/viewer-id";
 import { startWhep, supportsWebRtc, WhepError } from "../core/whep";
 import {
@@ -221,6 +223,8 @@ export class VidcastxPlayerElement extends HTMLElement {
   #chapters: ChapterCue[] = [];
   #chapterIndex = -1;
   #reportView: (() => Promise<boolean>) | null = null;
+  /** Measures how long the video on show is played (MKT-01); null for live streams or without tracking. */
+  #watchMeter: WatchMeter | null = null;
   #budget = new RecoveryBudget();
   /** What the next load of the same source resumes from; set by a recovery or a failed reload. */
   #resume: ResumePoint | null = null;
@@ -533,7 +537,12 @@ export class VidcastxPlayerElement extends HTMLElement {
     on(media, "play", () => {
       this.#onPlay();
     });
+    // Closing or leaving the page: send the watch time gathered since the last report.
+    on(window, "pagehide", () => {
+      this.#watchMeter?.flush();
+    });
     on(media, "pause", () => {
+      this.#watchMeter?.flush(media.ended);
       // Reaching the end pauses the media too: a live playlist ends (EXT-X-ENDLIST) when the
       // encoder drops. That is not the viewer pausing, so a returning stream still starts again.
       if (!media.ended) this.#viewerWasPlaying = false;
@@ -543,6 +552,7 @@ export class VidcastxPlayerElement extends HTMLElement {
       this.#reconnects = 0;
     });
     on(media, "ended", () => {
+      this.#watchMeter?.flush(true);
       this.dispatchEvent(new Event("ended"));
       this.#showEndScreen();
     });
@@ -550,6 +560,7 @@ export class VidcastxPlayerElement extends HTMLElement {
       this.#hideEndScreen();
     });
     on(media, "timeupdate", () => {
+      if (!media.paused) this.#watchMeter?.progressed(media.currentTime, media.duration);
       this.#onTimeUpdate();
       this.#syncDvr();
     });
@@ -783,6 +794,7 @@ export class VidcastxPlayerElement extends HTMLElement {
     menu.setChapters(tracks.chapters);
 
     this.#reportView = resume ? resume.reportView : this.#viewBeacon(viewsUrl);
+    this.#watchMeter = this.#meter(viewsUrl);
     if (resume?.budget) this.#budget = resume.budget;
     this.#pendingStart = resume ? resume.time : parseStartTime(this.startTime);
     this.#loadedSource = resume?.source ?? sourceKey(this.apiUrl, this.playbackId);
@@ -1200,6 +1212,8 @@ export class VidcastxPlayerElement extends HTMLElement {
 
   /** Forgets the current video: its tracks, chapters, source and per-video state. */
   #clearVideo(): void {
+    this.#watchMeter?.flush();
+    this.#watchMeter = null;
     for (const track of this.#tracks) track.remove();
     this.#tracks = [];
     this.#metadata = null;
@@ -1476,7 +1490,22 @@ export class VidcastxPlayerElement extends HTMLElement {
   #viewBeacon(viewsUrl: string): (() => Promise<boolean>) | null {
     if (this.hasAttribute("disable-tracking")) return null;
     const anonymous = this.hasAttribute("disable-viewer-id");
-    return createViewBeacon({ url: viewsUrl, viewerId: () => (anonymous ? pageViewerId() : browserViewerId()) });
+    return createViewBeacon({
+      url: viewsUrl,
+      viewerId: () => (anonymous ? pageViewerId() : browserViewerId()),
+      referrer: document.referrer,
+    });
+  }
+
+  /** The watch-time meter for a video, unless tracking is off. */
+  #meter(viewsUrl: string): WatchMeter | null {
+    if (this.hasAttribute("disable-tracking")) return null;
+    const anonymous = this.hasAttribute("disable-viewer-id");
+    return createWatchMeter({
+      url: watchUrl(viewsUrl),
+      viewerId: () => (anonymous ? pageViewerId() : browserViewerId()),
+      referrer: document.referrer,
+    });
   }
 
   #syncPreload(media: HlsJsVideoElement): void {
