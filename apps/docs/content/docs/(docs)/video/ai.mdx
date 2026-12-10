@@ -48,10 +48,38 @@ A failure that a retry cannot fix, such as a rejected API key, a refused request
 {
   "status": "completed",
   "stages": [
-    { "stage": "transcribe", "status": "completed", "tokensUsed": null, "audioSeconds": 1840, "estimatedCostUsd": 0.184, "language": null },
-    { "stage": "generate_metadata", "status": "completed", "tokensUsed": 5120, "audioSeconds": null, "estimatedCostUsd": 0.021, "language": null },
-    { "stage": "embed", "status": "completed", "tokensUsed": 4380, "audioSeconds": null, "estimatedCostUsd": 0.0001, "language": null },
-    { "stage": "translate", "status": "completed", "tokensUsed": 2950, "audioSeconds": null, "estimatedCostUsd": 0.016, "language": "es" }
+    {
+      "stage": "transcribe",
+      "status": "completed",
+      "tokensUsed": null,
+      "audioSeconds": 1840,
+      "estimatedCostUsd": 0.184,
+      "language": null
+    },
+    {
+      "stage": "generate_metadata",
+      "status": "completed",
+      "tokensUsed": 5120,
+      "audioSeconds": null,
+      "estimatedCostUsd": 0.021,
+      "language": null
+    },
+    {
+      "stage": "embed",
+      "status": "completed",
+      "tokensUsed": 4380,
+      "audioSeconds": null,
+      "estimatedCostUsd": 0.0001,
+      "language": null
+    },
+    {
+      "stage": "translate",
+      "status": "completed",
+      "tokensUsed": 2950,
+      "audioSeconds": null,
+      "estimatedCostUsd": 0.016,
+      "language": "es"
+    }
   ],
   "transcript": { "language": "en" },
   "summary": {
@@ -115,14 +143,14 @@ Each stage replaces what the previous run made. Until it does, the old transcrip
 
 To run AI on videos that have none yet, for example ones uploaded before a provider was configured, call `POST /api/v1/ai/backfill` (owner or admin, and API keys). It queues up to `limit` videos (100 by default, 500 at most), oldest first, skips videos whose AI is turned off, and answers `{ "queued": 100, "more": true }`. Call it again while `more` is true.
 
-| Status | Error                                 | Cause                                                                  |
-| ------ | ------------------------------------- | ---------------------------------------------------------------------- |
-| 409    | `AI is not configured on this server` | No provider is configured, so no stage can run.                        |
-| 409    | `The video is not ready`              | The video is not `ready`, or it is in the trash.                       |
-| 409    | `The video has no audio track`        | The transcoder made no speech track.                                   |
-| 409    | `An AI run is already in progress`    | A stage is pending or processing and was updated within the last hour. |
-| 409    | `AI is turned off for this video`     | The video's `aiEnabled` is `false`.                                    |
-| 409    | `The organization has reached its monthly AI limit` | The month's usage reached a [limit](#costs-and-limits). |
+| Status | Error                                               | Cause                                                                  |
+| ------ | --------------------------------------------------- | ---------------------------------------------------------------------- |
+| 409    | `AI is not configured on this server`               | No provider is configured, so no stage can run.                        |
+| 409    | `The video is not ready`                            | The video is not `ready`, or it is in the trash.                       |
+| 409    | `The video has no audio track`                      | The transcoder made no speech track.                                   |
+| 409    | `An AI run is already in progress`                  | A stage is pending or processing and was updated within the last hour. |
+| 409    | `AI is turned off for this video`                   | The video's `aiEnabled` is `false`.                                    |
+| 409    | `The organization has reached its monthly AI limit` | The month's usage reached a [limit](#costs-and-limits).                |
 
 There is no endpoint to edit the transcript or the chapters. To replace the captions, upload your own track: machine-made tracks never overwrite an uploaded one. Request details: [Re-run AI processing](/docs/api-reference/videos/re-run-ai-processing).
 
@@ -143,11 +171,11 @@ An organization can ask the same question of every video and get the answer as J
 }
 ```
 
-| Schema part  | Allowed                                                                                       |
-| ------------ | --------------------------------------------------------------------------------------------- |
-| Types        | `object`, `array`, `string`, `number`, `integer`, `boolean`                                   |
-| Extras       | `description` on any part, `enum` on strings, `maxItems` on arrays (50 by default, 200 at most) |
-| Size         | The root is an object; 4 levels deep and 50 properties at most                                |
+| Schema part | Allowed                                                                                         |
+| ----------- | ----------------------------------------------------------------------------------------------- |
+| Types       | `object`, `array`, `string`, `number`, `integer`, `boolean`                                     |
+| Extras      | `description` on any part, `enum` on strings, `maxItems` on arrays (50 by default, 200 at most) |
+| Size        | The root is an object; 4 levels deep and 50 properties at most                                  |
 
 Every property is always present in the result. Without a schema, the result is `{ "answer": "…" }`. A schema outside these rules answers `400` with the part at fault. The same settings hold the `instructions` added to the chapters, summary and tags prompts, and turn tags on (`tagsEnabled`). New settings apply to the next run of each video; re-run a video to apply them to it now.
 
@@ -167,7 +195,16 @@ Each run calls the providers you configured, and they bill you as their pricing 
   "inputTokens": 512000,
   "outputTokens": 38000,
   "estimatedCostUsd": 4.21,
-  "byStage": [{ "stage": "transcribe", "runs": 12, "audioSeconds": 18400, "inputTokens": 0, "outputTokens": 0, "estimatedCostUsd": 1.84 }],
+  "byStage": [
+    {
+      "stage": "transcribe",
+      "runs": 12,
+      "audioSeconds": 18400,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "estimatedCostUsd": 1.84
+    }
+  ],
   "limits": { "monthlyMinutes": 600, "monthlyCostUsd": 25 },
   "limitReached": null,
   "priced": { "stt": true, "llm": true, "embeddings": false }
@@ -180,11 +217,11 @@ Owners and admins can set monthly limits for their organization in Settings → 
 
 These calls leave your server:
 
-| Provider       | Receives                                                                                                            | Time limit per call |
-| -------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| Speech-to-text | The speech track: 16 kHz mono MP3 in pieces of up to 10 minutes, about 10 MB per hour of video.                     | 10 minutes          |
+| Provider       | Receives                                                                                                                                                                                     | Time limit per call |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| Speech-to-text | The speech track: 16 kHz mono MP3 in pieces of up to 10 minutes, about 10 MB per hour of video.                                                                                              | 10 minutes          |
 | Language model | The title, the duration and the timestamped transcript. For tags and extraction, also the summary and the organization's prompt. For translation, the caption cue text, 50 cues per request. | 10 minutes          |
-| Embeddings     | The transcript in chunks, and the text of every search query.                                                       | 60 seconds          |
+| Embeddings     | The transcript in chunks, and the text of every search query.                                                                                                                                | 60 seconds          |
 
 A self-hosted server can change each of these limits; see [AI settings](/docs/self-hosting/ai#settings).
 

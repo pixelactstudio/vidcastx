@@ -69,7 +69,8 @@ function parseObject(raw: Record<string, unknown>, path: string, depth: number, 
       return fail(path, `property "${name}" must be letters, digits and underscores, starting with a letter`);
     }
     budget.properties += 1;
-    if (budget.properties > MAX_PROPERTIES) return fail(path, `a schema has at most ${String(MAX_PROPERTIES)} properties`);
+    if (budget.properties > MAX_PROPERTIES)
+      return fail(path, `a schema has at most ${String(MAX_PROPERTIES)} properties`);
     const parsed = parseNode(child, `${path}.${name}`, depth, budget);
     if (!parsed.ok) return parsed;
     properties.push({ name, schema: parsed.node });
@@ -178,7 +179,9 @@ export function strictJsonSchema(node: ExtractionNode): Record<string, unknown> 
 export function extractionValidator(node: ExtractionNode): z.ZodType<unknown> {
   switch (node.type) {
     case "object": {
-      return z.object(Object.fromEntries(node.properties.map(({ name, schema }) => [name, extractionValidator(schema)])));
+      return z.object(
+        Object.fromEntries(node.properties.map(({ name, schema }) => [name, extractionValidator(schema)])),
+      );
     }
     case "array": {
       return z.array(extractionValidator(node.items)).transform((items) => items.slice(0, node.maxItems));

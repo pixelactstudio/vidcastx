@@ -39,16 +39,24 @@ describe("parseExtractionSchema", () => {
     expect(nullType).toMatchObject({ ok: false, error: expect.stringContaining("schema.x") });
     expect(parseExtractionSchema({ type: "object", properties: { "a-b": { type: "string" } } }).ok).toBe(false);
     expect(parseExtractionSchema({ type: "object", properties: {} }).ok).toBe(false);
-    expect(
-      parseExtractionSchema({ type: "object", properties: { s: { type: "string", enum: [] } } }).ok,
-    ).toBe(false);
+    expect(parseExtractionSchema({ type: "object", properties: { s: { type: "string", enum: [] } } }).ok).toBe(false);
   });
 
   it("limits nesting and array length", () => {
     const deep = {
       type: "object",
       properties: {
-        a: { type: "object", properties: { b: { type: "object", properties: { c: { type: "object", properties: { d: { type: "object", properties: { e: { type: "string" } } } } } } } } },
+        a: {
+          type: "object",
+          properties: {
+            b: {
+              type: "object",
+              properties: {
+                c: { type: "object", properties: { d: { type: "object", properties: { e: { type: "string" } } } } },
+              },
+            },
+          },
+        },
       },
     };
     expect(parseExtractionSchema(deep).ok).toBe(false);
@@ -85,11 +93,18 @@ describe("extractionValidator", () => {
         action: { owner: "Ada", done: false },
         extra: "ignored",
       }),
-    ).toEqual({ speakers: ["Ada", "Grace", "Linus"], sentiment: "positive", minutes: 12, action: { owner: "Ada", done: false } });
+    ).toEqual({
+      speakers: ["Ada", "Grace", "Linus"],
+      sentiment: "positive",
+      minutes: 12,
+      action: { owner: "Ada", done: false },
+    });
   });
 
   it("refuses a reply of the wrong shape", () => {
-    expect(validate.safeParse({ speakers: [], sentiment: "angry", minutes: 1, action: { owner: "", done: true } }).success).toBe(false);
+    expect(
+      validate.safeParse({ speakers: [], sentiment: "angry", minutes: 1, action: { owner: "", done: true } }).success,
+    ).toBe(false);
     expect(validate.safeParse({ speakers: [] }).success).toBe(false);
   });
 });

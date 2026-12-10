@@ -119,7 +119,10 @@ describe("orgStages", () => {
   it("translates only with translation on, an LLM and at least one language", () => {
     expect(orgStages(everything, { ...ai, translation: false }, none)).not.toContain("translate");
     expect(orgStages(everything, { ...ai, captionLanguages: [] }, none)).not.toContain("translate");
-    expect(orgStages({ ...everything, translation: false, insights: false }, ai, none)).toEqual(["transcribe", "embed"]);
+    expect(orgStages({ ...everything, translation: false, insights: false }, ai, none)).toEqual([
+      "transcribe",
+      "embed",
+    ]);
   });
 
   it("adds tags and the extraction only when the organization turned them on", () => {

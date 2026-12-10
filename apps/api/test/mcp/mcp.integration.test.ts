@@ -9,9 +9,9 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
 import { app } from "@server/app";
 import { setIngestEnqueuer } from "@server/ingest/enqueue";
+import { liveSettings } from "@server/live/settings";
 import { mcpRateLimiter } from "@server/modules/mcp/rate-limit";
 import { MCP_TOOLS } from "@server/modules/mcp/tools";
-import { liveSettings } from "@server/live/settings";
 import { verifyPlaybackToken } from "@server/modules/v1/playback/token";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -687,9 +687,9 @@ describe("MCP tools", () => {
     expect(expiresAt - Date.now()).toBeLessThanOrEqual(600 * 1000);
     expectNoInternalFields(minted, orgId);
 
-    expect(
-      await callError(client, "create_playback_token", { videoId: secret.id, ttlSeconds: 100_000_000 }),
-    ).toContain("longer than this server allows");
+    expect(await callError(client, "create_playback_token", { videoId: secret.id, ttlSeconds: 100_000_000 })).toContain(
+      "longer than this server allows",
+    );
     const stranger = await tenant();
     expect(await callError(stranger.client, "create_playback_token", { videoId: secret.id })).toBe("Video not found");
   });
@@ -709,7 +709,10 @@ describe("MCP tools", () => {
       expect(firstPage.total).toBe(2);
       const nextPage = await callOk(client, "list_live_streams", { limit: 1, cursor: firstPage.nextCursor });
       expect(
-        [firstPage, nextPage].flatMap((page) => z.array(z.object({ id: z.string() })).parse(page.liveStreams)).map((s) => s.id).toSorted(),
+        [firstPage, nextPage]
+          .flatMap((page) => z.array(z.object({ id: z.string() })).parse(page.liveStreams))
+          .map((s) => s.id)
+          .toSorted(),
       ).toEqual([stream.id, second.id].toSorted());
       await db.delete(liveStreams).where(eq(liveStreams.id, second.id));
 

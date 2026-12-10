@@ -99,7 +99,10 @@ const UsageTotals = {
 
 export const AiUsageQuery = t.Object({
   month: t.Optional(
-    t.String({ pattern: String.raw`^\d{4}-\d{2}$`, description: "Calendar month (UTC) as `YYYY-MM`; default this month" }),
+    t.String({
+      pattern: String.raw`^\d{4}-\d{2}$`,
+      description: "Calendar month (UTC) as `YYYY-MM`; default this month",
+    }),
   ),
 });
 

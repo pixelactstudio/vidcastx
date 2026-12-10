@@ -88,25 +88,25 @@ Claude replies through structured outputs, so its JSON always fits the schema. A
 
 Every stage run records what it spent: seconds of audio sent to speech-to-text, and tokens the LLM and embeddings read and wrote. Set unit prices to turn that into an estimated cost in US dollars. An unset price counts as free.
 
-| Variable                                 | Notes                                                                    |
-| ---------------------------------------- | ------------------------------------------------------------------------ |
-| `AI_PRICE_STT_PER_MINUTE`                | Dollars per minute of audio. OpenAI's `whisper-1` is `0.006`.            |
-| `AI_PRICE_LLM_INPUT_PER_MILLION_TOKENS`  | Dollars per million tokens the LLM reads.                                |
-| `AI_PRICE_LLM_OUTPUT_PER_MILLION_TOKENS` | Dollars per million tokens the LLM writes.                               |
-| `AI_PRICE_EMBEDDINGS_PER_MILLION_TOKENS` | Dollars per million tokens sent to embeddings.                           |
-| `AI_MONTHLY_MINUTES_LIMIT`               | Most minutes of audio each organization may transcribe per month.        |
+| Variable                                 | Notes                                                                     |
+| ---------------------------------------- | ------------------------------------------------------------------------- |
+| `AI_PRICE_STT_PER_MINUTE`                | Dollars per minute of audio. OpenAI's `whisper-1` is `0.006`.             |
+| `AI_PRICE_LLM_INPUT_PER_MILLION_TOKENS`  | Dollars per million tokens the LLM reads.                                 |
+| `AI_PRICE_LLM_OUTPUT_PER_MILLION_TOKENS` | Dollars per million tokens the LLM writes.                                |
+| `AI_PRICE_EMBEDDINGS_PER_MILLION_TOKENS` | Dollars per million tokens sent to embeddings.                            |
+| `AI_MONTHLY_MINUTES_LIMIT`               | Most minutes of audio each organization may transcribe per month.         |
 | `AI_MONTHLY_COST_LIMIT_USD`              | Most estimated spend in dollars per organization per month. Needs prices. |
 
 A month is a calendar month in UTC. An organization can set lower limits of its own in Settings → AI; the lower one applies. Once a month reaches a limit, new runs are refused: automatic runs are skipped, and a re-run, a translation or a backfill answers `409`. A run that is already going finishes. Usage is a ledger of its own, so it survives re-runs and the clean-up of old AI jobs.
 
 Where to read it:
 
-| Where                               | What                                                                 |
-| ----------------------------------- | -------------------------------------------------------------------- |
-| Settings → AI in the web app        | The month's usage against the limits, by stage                       |
+| Where                                | What                                                                  |
+| ------------------------------------ | --------------------------------------------------------------------- |
+| Settings → AI in the web app         | The month's usage against the limits, by stage                        |
 | `GET /api/v1/ai/usage?month=2026-12` | Totals and stages for a month; `limitReached` says which limit is hit |
-| `GET /api/v1/videos/{id}/insights`  | `audioSeconds` and `estimatedCostUsd` for each stage of a video      |
-| MCP `get_ai_usage`                  | The same as the usage endpoint                                       |
+| `GET /api/v1/videos/{id}/insights`   | `audioSeconds` and `estimatedCostUsd` for each stage of a video       |
+| MCP `get_ai_usage`                   | The same as the usage endpoint                                        |
 
 Costs are estimates. Providers round and bill in their own ways, so check their invoices for what you pay.
 
@@ -114,11 +114,11 @@ Costs are estimates. Providers round and bill in their own ways, so check their 
 
 These run per organization and are off until an owner or admin turns them on in Settings → AI (`PATCH /api/v1/ai/settings`):
 
-| Setting           | Effect                                                                                                                                       |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tags              | A `generate_tags` stage gives each video up to 10 keywords, in `aiTags`.                                                                     |
-| Instructions      | Extra text for the chapters, summary and tags prompts, such as a tone or terms to use. The built-in rules still apply.                       |
-| Extraction prompt | An `extract` stage answers the prompt for every video, as JSON in `extraction`.                                                              |
+| Setting           | Effect                                                                                                                                                                                                                |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tags              | A `generate_tags` stage gives each video up to 10 keywords, in `aiTags`.                                                                                                                                              |
+| Instructions      | Extra text for the chapters, summary and tags prompts, such as a tone or terms to use. The built-in rules still apply.                                                                                                |
+| Extraction prompt | An `extract` stage answers the prompt for every video, as JSON in `extraction`.                                                                                                                                       |
 | Extraction schema | The shape of that JSON: a JSON Schema object of objects, arrays, strings (with an optional `enum`), numbers, integers and booleans. Every property is always present. Without one, the answer is `{ "answer": "…" }`. |
 
 Both stages read the title, the summary and as much of the transcript as `AI_LLM_CONTEXT_TOKENS` allows. A reply of the wrong shape is asked for once more; a second one fails the stage. `AI_FEATURES` can turn either off for the whole server.

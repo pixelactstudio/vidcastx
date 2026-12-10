@@ -39,7 +39,10 @@ function lower(a: number | null, b: number | null): number | null {
 }
 
 /** The limits in force for an organization: its own, never above the server's. */
-export function effectiveLimits(row: Pick<AiOrgSettingsRow, "monthlyMinutesLimit" | "monthlyCostLimitCents">, server: AiLimits): AiLimits {
+export function effectiveLimits(
+  row: Pick<AiOrgSettingsRow, "monthlyMinutesLimit" | "monthlyCostLimitCents">,
+  server: AiLimits,
+): AiLimits {
   return {
     monthlyMinutes: lower(row.monthlyMinutesLimit, server.monthlyMinutes),
     monthlyCostCents: lower(row.monthlyCostLimitCents, server.monthlyCostCents),

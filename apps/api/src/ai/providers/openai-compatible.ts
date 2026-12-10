@@ -218,9 +218,12 @@ export function createOpenAiEmbeddings(
 
 /** Without native structured outputs, the schema travels in the prompt and the server is asked for a JSON object. */
 function jsonInstructions(system: string, schema: Readonly<Record<string, unknown>>): string {
-  return [system, "", "Reply with only a JSON object, no other text. It must follow this JSON Schema:", JSON.stringify(schema)].join(
-    "\n",
-  );
+  return [
+    system,
+    "",
+    "Reply with only a JSON object, no other text. It must follow this JSON Schema:",
+    JSON.stringify(schema),
+  ].join("\n");
 }
 
 type ChatTuning = Pick<AiTuning, "llmTimeoutMs" | "llmMaxTokens">;

@@ -11,9 +11,9 @@ The audio minutes transcribed and the estimated cost of the calendar month (UTC)
 
 ## Monthly limits
 
-| Field                                 | Meaning                                                                              |
-| ------------------------------------- | ------------------------------------------------------------------------------------ |
-| Audio minutes per month               | Most minutes of audio sent to speech-to-text. Empty: no limit of the organization's. |
+| Field                                 | Meaning                                                                               |
+| ------------------------------------- | ------------------------------------------------------------------------------------- |
+| Audio minutes per month               | Most minutes of audio sent to speech-to-text. Empty: no limit of the organization's.  |
 | Estimated cost per month (US dollars) | Most estimated spend, such as `25` or `12.50`. Empty: no limit of the organization's. |
 
 The server can set limits of its own, shown under each field. The lower one applies. A run already going when a limit is reached finishes.
@@ -22,11 +22,11 @@ The server can set limits of its own, shown under each field. The lower one appl
 
 **AI tags** gives every video up to 10 keywords from its transcript, shown on the video page's **Summary** tab. It costs one more language model call per run, and needs a language model on the server.
 
-**Instructions** is added to the prompts for chapters, summaries and tags, for example *Write for engineers. Call the product Acme Cloud.* The built-in rules still apply, so a video's own content cannot override them.
+**Instructions** is added to the prompts for chapters, summaries and tags, for example _Write for engineers. Call the product Acme Cloud._ The built-in rules still apply, so a video's own content cannot override them.
 
 ## Structured extraction
 
-**What to extract** is a question every video is asked, such as *List the people who speak and the overall sentiment.* Leave it empty to turn extraction off.
+**What to extract** is a question every video is asked, such as _List the people who speak and the overall sentiment._ Leave it empty to turn extraction off.
 
 **Result schema** is the shape of the answer, as a JSON Schema object. Leave it empty for one free-text `answer`. The answer shows on the video page's **Summary** tab and in the API's insights. The allowed schema parts are listed under [Structured extraction](/docs/video/ai#structured-extraction).
 

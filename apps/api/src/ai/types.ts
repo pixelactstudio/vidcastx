@@ -84,7 +84,9 @@ export interface TranslationProvider {
   readonly name: string;
   readonly model: string;
   /** The model's raw reply for one batch; `translateCues` checks it and retries. */
-  translate: (batch: TranslationBatch) => Promise<{ reply: string; tokensUsed: number | null; outputTokens?: number | null }>;
+  translate: (
+    batch: TranslationBatch,
+  ) => Promise<{ reply: string; tokensUsed: number | null; outputTokens?: number | null }>;
 }
 
 /** One LLM call whose reply must follow `schema` (tags, extraction). */

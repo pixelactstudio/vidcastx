@@ -20,8 +20,8 @@ import { FolderService, presentFolder } from "@server/modules/v1/folders/service
 import { LiveStreamService } from "@server/modules/v1/live-streams/service";
 import { resolveOrgDefaults } from "@server/modules/v1/organization-settings/service";
 import { playbackSettings, playbackTokenTtl } from "@server/modules/v1/playback/settings";
-import { masterPlaylistUrl } from "@server/modules/v1/playback/urls";
 import { signPlaybackToken } from "@server/modules/v1/playback/token";
+import { masterPlaylistUrl } from "@server/modules/v1/playback/urls";
 import { presentTrack, TRANSLATE_REFUSALS } from "@server/modules/v1/videos/captions";
 import { emitVideoEvent } from "@server/modules/v1/videos/events";
 import { decodeListCursor } from "@server/modules/v1/videos/list-cursor";
@@ -623,7 +623,10 @@ const createPlaybackToken = defineTool({
 });
 
 const LIVE_OFF = "Live streaming is not enabled on this server";
-const LiveStreamId = z.string().regex(/^ls_/, "A live stream ID starts with ls_").describe("The live stream's ID (ls_…)");
+const LiveStreamId = z
+  .string()
+  .regex(/^ls_/, "A live stream ID starts with ls_")
+  .describe("The live stream's ID (ls_…)");
 
 const listLiveStreams = defineTool({
   name: "list_live_streams",

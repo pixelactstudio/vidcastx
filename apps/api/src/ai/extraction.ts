@@ -1,7 +1,12 @@
 import type { ExtractionNode } from "./extraction-schema";
 import type { StructuredResult, VideoText } from "./structured";
 import type { StructuredProvider } from "./types";
-import { DEFAULT_EXTRACTION_SCHEMA, extractionValidator, parseExtractionSchema, strictJsonSchema } from "./extraction-schema";
+import {
+  DEFAULT_EXTRACTION_SCHEMA,
+  extractionValidator,
+  parseExtractionSchema,
+  strictJsonSchema,
+} from "./extraction-schema";
 import { completeStructured, videoTextPrompt } from "./structured";
 
 /** Longest extraction prompt an organization may write. */

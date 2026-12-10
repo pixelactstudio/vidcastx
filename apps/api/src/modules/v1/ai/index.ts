@@ -27,7 +27,6 @@ function jsonObject(value: unknown): Record<string, unknown> | null {
   return isJsonObject(value) ? value : null;
 }
 
-
 /** The stored AI settings as the API returns them: an allowlist, with the limits in force. */
 function presentAiSettings(row: AiOrgSettingsRow) {
   const server = aiServerLimits(aiConfig());
@@ -45,7 +44,6 @@ function presentAiSettings(row: AiOrgSettingsRow) {
     updatedAt: row.updatedAt,
   };
 }
-
 
 /** `PATCH /v1/ai/settings` as it arrives: the cost limit in dollars. */
 interface AiSettingsBody extends Omit<AiOrgSettingsPatch, "monthlyCostLimitCents"> {

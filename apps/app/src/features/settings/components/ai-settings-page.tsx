@@ -68,7 +68,17 @@ function Footer({ canEdit, hint, children }: { canEdit: boolean; hint: string; c
   );
 }
 
-function LimitMeter({ label, used, limit, value }: { label: string; used: string; limit: string | null; value: number | null }) {
+function LimitMeter({
+  label,
+  used,
+  limit,
+  value,
+}: {
+  label: string;
+  used: string;
+  limit: string | null;
+  value: number | null;
+}) {
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-baseline justify-between gap-2 text-xs">
@@ -106,9 +116,7 @@ function UsageTable({ usage }: { usage: AiUsage }) {
             <TableCell className="text-right tabular-nums">
               {row.audioSeconds > 0 ? formatMinutes(row.audioSeconds) : "–"}
             </TableCell>
-            <TableCell className="text-right tabular-nums">
-              {formatCount(row.inputTokens + row.outputTokens)}
-            </TableCell>
+            <TableCell className="text-right tabular-nums">{formatCount(row.inputTokens + row.outputTokens)}</TableCell>
             <TableCell className="text-right tabular-nums">{formatUsd(row.estimatedCostUsd)}</TableCell>
           </TableRow>
         ))}
@@ -348,7 +356,11 @@ function ExtractionSection({ settings, canEdit }: SectionProps) {
       footer={
         <Footer
           canEdit={canEdit}
-          hint={settings.available.extraction ? "Leave the prompt empty to turn extraction off." : "Needs an LLM configured on this server."}
+          hint={
+            settings.available.extraction
+              ? "Leave the prompt empty to turn extraction off."
+              : "Needs an LLM configured on this server."
+          }
         >
           <form.AppForm>
             <form.Subscribe selector={(state) => state.isDirty}>

@@ -5,7 +5,14 @@ import { extractionEntries } from "./extraction";
 describe("extractionEntries", () => {
   it("shows scalars and lists of scalars as text", () => {
     expect(
-      extractionEntries({ speaker: "Ada", minutes: 12, live: true, missing: null, products: ["Kite", "Hub"], none: [] }),
+      extractionEntries({
+        speaker: "Ada",
+        minutes: 12,
+        live: true,
+        missing: null,
+        products: ["Kite", "Hub"],
+        none: [],
+      }),
     ).toEqual([
       { key: "speaker", kind: "text", text: "Ada" },
       { key: "minutes", kind: "text", text: "12" },
