@@ -932,13 +932,13 @@ describe("MediaMTX recording, per session", () => {
   });
 });
 
-describe("live worker capacity (LIVE-02)", () => {
-  /** A live worker's report of its session slots, as `workers/live/src/capacity.ts` writes it. */
-  async function reportCapacity(workerId: string, slots: number, busy: number): Promise<void> {
-    const report = { slots, busy, reportedAt: new Date().toISOString() };
-    await redis.set(liveCapacityKey(workerId), JSON.stringify(report), "EX", 30);
-  }
+/** A live worker's report of its session slots, as `workers/live/src/capacity.ts` writes it. */
+async function reportCapacity(workerId: string, slots: number, busy: number): Promise<void> {
+  const report = { slots, busy, reportedAt: new Date().toISOString() };
+  await redis.set(liveCapacityKey(workerId), JSON.stringify(report), "EX", 30);
+}
 
+describe("live worker capacity (LIVE-02)", () => {
   afterEach(async () => {
     await redis.del(liveCapacityKey("worker-a"), liveCapacityKey("worker-b"));
   });
