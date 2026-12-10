@@ -98,7 +98,7 @@ Each track carries three settings players read:
 | `kind`    | `subtitles` (default), `captions` | `captions` are closed captions for deaf and hard-of-hearing viewers (SDH): the dialogue plus sounds and music. Players that sort tracks by need list them as such. |
 | `forced`  | `true` or `false` (default)       | Forced narrative: only the lines in another language than the audio, shown whatever the viewer picked.                                                             |
 
-`PATCH /api/v1/videos/{id}/captions/{language}` changes them, and the `label`, with any of `{ "default": true, "kind": "captions", "forced": false, "label": "English (SDH)" }`. Making a track the default clears it on the others. It answers the track, needs an owner or admin role, and answers `404 Caption track not found` for a language without a track. Uploading a new file in the language keeps the track's settings.
+`PATCH /api/v1/videos/{id}/captions/{language}` changes them, and the `label`, with any of `{ "default": true, "kind": "captions", "forced": false, "label": "English (SDH)" }`. Fields left out keep their value. Making a track the default clears it on the others. It answers the track, needs an owner or admin role, and answers `404 Caption track not found` for a language without a track. Uploading a new file in the language keeps the track's settings.
 
 ## Which track wins
 

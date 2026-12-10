@@ -325,7 +325,7 @@ export const UpdateCaptionsBody = t.Object(
     ),
     forced: t.Optional(t.Boolean({ description: "Forced narrative" })),
   },
-  { minProperties: 1 },
+  { description: "Only the fields sent change; an empty body changes nothing" },
 );
 
 export const CaptionTrackListResponse = t.Object({

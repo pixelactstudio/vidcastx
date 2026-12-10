@@ -130,7 +130,7 @@ describe("caption tracks", () => {
     ]);
   });
 
-  it("refuses settings for a language without a track and an empty change", async () => {
+  it("refuses settings for a language without a track and changes only the fields sent", async () => {
     const owner = await createSession();
     const video = await readyVideo(owner);
 
@@ -138,8 +138,19 @@ describe("caption tracks", () => {
       (await captionsOf(video.id)({ language: "fr" }).patch({ default: true }, { headers: owner.headers })).status,
     ).toBe(404);
     await captionsOf(video.id).post({ language: "en", vtt: ENGLISH }, { headers: owner.headers });
+    await captionsOf(video.id)({ language: "en" }).patch(
+      { default: true, forced: true, kind: "captions" },
+      { headers: owner.headers },
+    );
+
+    const renamed = await captionsOf(video.id)({ language: "en" }).patch(
+      { label: "English (CC)" },
+      { headers: owner.headers },
+    );
+    expect(renamed.data).toMatchObject({ label: "English (CC)", default: true, forced: true, kind: "captions" });
     const empty = await captionsOf(video.id)({ language: "en" }).patch({}, { headers: owner.headers });
-    expect({ status: empty.status, data: empty.data }).toEqual({ status: 400, data: null });
+    expect(empty.status).toBe(200);
+    expect(empty.data).toMatchObject({ label: "English (CC)", default: true, forced: true, kind: "captions" });
   });
 
   it("deletes a track and its file", async () => {
