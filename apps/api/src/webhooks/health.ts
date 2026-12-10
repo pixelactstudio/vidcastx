@@ -1,28 +1,25 @@
-import type { Mailer } from "@vidcastx/auth/email";
+import type { MailSender } from "@vidcastx/auth/email";
 
-import { createMailer, resolveEmailSettings } from "@vidcastx/auth/email";
 import { and, eq, inArray, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { member, user } from "@vidcastx/database/schema/auth-schema";
 import { webhooks } from "@vidcastx/database/schema/webhook-schema";
 
-import { env } from "../env";
+import { queuedMailSender } from "../email/sender";
 import { webhookSettings } from "./settings";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-let mailer: Mailer | null = null;
+let mailer: MailSender | null = null;
 
-function healthMailer(): Mailer {
-  if (!mailer) {
-    const settings = resolveEmailSettings(env);
-    mailer = createMailer({ smtp: settings.smtp, from: settings.from, logMessageBodies: false });
-  }
+/** The email queue, which retries delivery in the background, like every other email the API sends. */
+function healthMailer(): MailSender {
+  mailer ??= queuedMailSender();
   return mailer;
 }
 
-/** Replace the mailer (tests). */
-export function setWebhookHealthMailer(next: Mailer): void {
+/** Replace the sender (tests). */
+export function setWebhookHealthMailer(next: MailSender): void {
   mailer = next;
 }
 

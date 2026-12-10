@@ -1,4 +1,4 @@
-import type { Mailer } from "@vidcastx/auth/email";
+import type { MailSender } from "@vidcastx/auth/email";
 import type { FetchServer } from "@vidcastx/testing/http-server";
 import { saveCaptionTrack, deleteCaptionTrack } from "@server/captions/store";
 import { emitVideoEvent } from "@server/modules/v1/videos/events";
@@ -39,8 +39,7 @@ let respond: () => Response = () => new Response("ok");
 let enqueued: string[] = [];
 let mail: { to: string; subject: string }[] = [];
 
-const mailer: Mailer = {
-  mode: "log",
+const mailer: MailSender = {
   send: (message) => {
     mail.push({ to: message.to, subject: message.subject });
     return Promise.resolve();
