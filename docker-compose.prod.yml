@@ -47,7 +47,13 @@ x-restart: &restart
 x-api-env: &api-env
   NODE_ENV: production
   PORT: "4001"
-  DATABASE_URL: postgresql://${POSTGRES_USER:-vidcastx}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-vidcastx}
+  # The API's own role (postgres-roles below): it reads and writes the tables but cannot change the schema.
+  DATABASE_URL: postgresql://${POSTGRES_APP_USER:-vidcastx_app}:${POSTGRES_APP_PASSWORD:-}@postgres:5432/${POSTGRES_DB:-vidcastx}
+
+# The bucket user minio-init creates: objects in S3_BUCKET_NAME only. The MinIO root keys stay with MinIO.
+x-s3-keys: &s3-keys
+  S3_ACCESS_KEY_ID: ${MINIO_APP_USER:-vidcastx-app}
+  S3_SECRET_ACCESS_KEY: ${MINIO_APP_PASSWORD:-}
 
 services:
   # ----------------------------------------------------------------------------------------
@@ -100,17 +106,22 @@ services:
       - "${MINIO_PORT:-9000}:9000"
       - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
 
-  # One-shot: creates the bucket. It stays private: playback goes through the API, which hands
-  # out short-lived presigned URLs. The client image has no shell, so `mc` runs directly and
-  # reads its alias from MC_HOST_<alias>.
+  # One-shot, on every start: waits for MinIO, creates the bucket and the services' bucket user
+  # (deploy/minio-init.sh). The bucket stays private: playback goes through the API, which hands out
+  # short-lived presigned URLs. The -dev image has a shell; `mc` reads its alias from MC_HOST_<alias>.
   minio-init:
-    image: cgr.dev/chainguard/minio-client:latest@sha256:0d6058d66ccc4e2251d66dce457428ee8a916031671d8f20e47758350cd1e48f
+    image: cgr.dev/chainguard/minio-client:latest-dev@sha256:14513c0616d5924e898e2b626e2ab98669b106de235b43334c944c7e9f053ad4
     depends_on:
       - minio
+    entrypoint: ["/bin/sh", "/minio-init.sh"]
     environment:
       MC_HOST_vidcastx: http://${MINIO_ROOT_USER:-vidcastx}:${MINIO_ROOT_PASSWORD}@minio:9000
-    command: ["mb", "--ignore-existing", "vidcastx/${S3_BUCKET_NAME:-vidcastx}"]
-    restart: on-failure
+      BUCKET: ${S3_BUCKET_NAME:-vidcastx}
+      APP_USER: ${MINIO_APP_USER:-vidcastx-app}
+      APP_PASSWORD: ${MINIO_APP_PASSWORD:-}
+    volumes:
+      - ./deploy/minio-init.sh:/minio-init.sh:ro
+    restart: "no"
     logging: *logging
 
   # ----------------------------------------------------------------------------------------
@@ -124,10 +135,33 @@ services:
     pull_policy: missing
     build: *api-build
     command: ["/app/migrate"]
-    environment: *api-env
+    environment:
+      <<: *api-env
+      # The owner role: migrations change the schema.
+      DATABASE_URL: postgresql://${POSTGRES_USER:-vidcastx}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-vidcastx}
     depends_on:
       postgres:
         condition: service_healthy
+    restart: "no"
+    logging: *logging
+
+  # One-shot, after the migrations on every start: creates the API's role and grants it the tables
+  # (deploy/postgres-roles.sh). The owner role above, a superuser, is used only by migrate and this job.
+  postgres-roles:
+    image: pgvector/pgvector:0.8.7-pg16-trixie@sha256:c28c0b700f3f1b5eec14082b31ad6e7c8a566d14386323609c615315e7c0ffc8
+    entrypoint: ["/bin/sh", "/postgres-roles.sh"]
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:-vidcastx}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-vidcastx}
+      APP_USER: ${POSTGRES_APP_USER:-vidcastx_app}
+      APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-}
+    volumes:
+      - ./deploy/postgres-roles.sh:/postgres-roles.sh:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     restart: "no"
     logging: *logging
 
@@ -138,7 +172,7 @@ services:
     pull_policy: missing
     build: *api-build
     environment:
-      <<: *api-env
+      <<: [*api-env, *s3-keys]
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       REDIS_PASSWORD: ${REDIS_PASSWORD}
@@ -147,8 +181,6 @@ services:
       S3_ENDPOINT: http://minio:9000
       S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:?set S3_PUBLIC_ENDPOINT}
       S3_REGION: us-east-1
-      S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-vidcastx}
-      S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
       S3_BUCKET_NAME: ${S3_BUCKET_NAME:-vidcastx}
       S3_FORCE_PATH_STYLE: "true"
       # Public addresses
@@ -235,6 +267,8 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
+      postgres-roles:
+        condition: service_completed_successfully
       minio-init:
         condition: service_completed_successfully
     ports:
@@ -305,8 +339,7 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       S3_ENDPOINT: http://minio:9000
       S3_REGION: us-east-1
-      S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-vidcastx}
-      S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
+      <<: *s3-keys
       S3_BUCKET_NAME: ${S3_BUCKET_NAME:-vidcastx}
       S3_FORCE_PATH_STYLE: "true"
       API_URL: http://api:4001
@@ -475,8 +508,7 @@ services:
       LIVE_RECORDING_MIN_FREE_MB: ${LIVE_RECORDING_MIN_FREE_MB:-2048}
       S3_ENDPOINT: http://minio:9000
       S3_REGION: us-east-1
-      S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-vidcastx}
-      S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
+      <<: *s3-keys
       S3_BUCKET_NAME: ${S3_BUCKET_NAME:-vidcastx}
       S3_FORCE_PATH_STYLE: "true"
       # Live captions (opt-in per stream) use the same speech-to-text provider as the API's AI.

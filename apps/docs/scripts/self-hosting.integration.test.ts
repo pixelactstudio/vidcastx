@@ -303,3 +303,18 @@ describe("the images", () => {
     assert.deepEqual(floating, []);
   });
 });
+
+describe("the accounts the services use", () => {
+  it("are scoped: a bucket user and a database role, not the MinIO root or the Postgres owner (OPS-12)", async () => {
+    const project = await prodConfig({ MINIO_ROOT_USER: "root-user", POSTGRES_USER: "owner" });
+    for (const name of ["api", "worker", "live-worker"]) {
+      const environment = environmentOf(project, name);
+      assert.equal(environment.S3_ACCESS_KEY_ID, "vidcastx-app", name);
+      assert.notEqual(environment.S3_SECRET_ACCESS_KEY, "test-minio_root_password", name);
+    }
+    assert.equal(new URL(environmentOf(project, "api").DATABASE_URL ?? "").username, "vidcastx_app");
+    assert.equal(new URL(environmentOf(project, "migrate").DATABASE_URL ?? "").username, "owner");
+    assert.equal(environmentOf(project, "minio-init").APP_USER, "vidcastx-app");
+    assert.equal(environmentOf(project, "postgres-roles").APP_USER, "vidcastx_app");
+  });
+});

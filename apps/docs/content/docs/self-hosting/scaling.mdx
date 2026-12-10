@@ -87,7 +87,7 @@ volumes:
 docker compose -f docker-compose.transcoder.yml --env-file transcoder.env up -d
 ```
 
-`transcoder.env` holds `VIDCASTX_TAG`, the main machine's `TRANSCODER_SECRET` and `REDIS_PASSWORD`, and the bucket's keys: with the bundled MinIO, its `MINIO_ROOT_USER` and `MINIO_ROOT_PASSWORD`. `10.0.0.10` stands for the main machine's private address. With another S3 provider, use its endpoint, region and keys as in [Storage](/docs/self-hosting/storage). `TRANSCODER_ID` must be `worker-transcoder`: it is the only transcoder client ID the API accepts.
+`transcoder.env` holds `VIDCASTX_TAG`, the main machine's `TRANSCODER_SECRET` and `REDIS_PASSWORD`, and the bucket's keys: with the bundled MinIO, `MINIO_APP_USER` and `MINIO_APP_PASSWORD`, never the root keys. For a key per machine that you can revoke alone, create one more user with the same `vidcastx-app` policy in the MinIO console (`127.0.0.1:9001`), or with `mc admin user add` and `mc admin policy attach <alias> vidcastx-app --user <name>` and the root keys. `10.0.0.10` stands for the main machine's private address. With another S3 provider, use its endpoint, region and keys as in [Storage](/docs/self-hosting/storage). `TRANSCODER_ID` must be `worker-transcoder`: it is the only transcoder client ID the API accepts.
 
 </Step>
 </Steps>

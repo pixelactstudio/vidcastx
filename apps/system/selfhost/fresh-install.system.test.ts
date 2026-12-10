@@ -29,8 +29,24 @@ describe("a fresh self-hosted install", () => {
     expect(await stack.appliedMigrations()).toBe(await journalMigrations());
   });
 
-  it("creates the storage bucket", async () => {
+  it("creates the storage bucket and the services' bucket user", async () => {
     expect(await stack.exitCode("minio-init")).toBe(0);
+  });
+
+  it("connects the API as its own role, which is not a superuser (OPS-12)", async () => {
+    expect(await stack.exitCode("postgres-roles")).toBe(0);
+    const superuser = await stack.compose(
+      [
+        "exec",
+        "-T",
+        "postgres",
+        "sh",
+        "-c",
+        'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "select rolsuper from pg_roles where rolname = \'vidcastx_app\'"',
+      ],
+      { capture: true },
+    );
+    expect(superuser.trim()).toBe("f");
   });
 
   it("is healthy and serves the web app", async () => {

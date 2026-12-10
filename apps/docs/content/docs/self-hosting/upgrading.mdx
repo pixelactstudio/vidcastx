@@ -38,7 +38,7 @@ git checkout v1.2.3
 diff <(grep -o '^[A-Z_0-9]*=' prod.env.example | sort) <(grep -o '^[A-Z_0-9]*=' prod.env | sort)
 ```
 
-Lines starting with `<` are settings the new `prod.env.example` has and your `prod.env` lacks. Copy the ones you need, with the values the release notes give. Lines starting with `>` are in your file only: settings that were removed, or optional ones you added. [Configuration](/docs/self-hosting/configuration) describes each one.
+Lines starting with `<` are settings the new `prod.env.example` has and your `prod.env` lacks. Copy the ones you need, with the values the release notes give. A new secret, such as `POSTGRES_APP_PASSWORD` and `MINIO_APP_PASSWORD` (the API's database role and the services' bucket user), needs a value of its own (`openssl rand -hex 24`): without one the `postgres-roles` or `minio-init` job stops the start and says which. Lines starting with `>` are in your file only: settings that were removed, or optional ones you added. [Configuration](/docs/self-hosting/configuration) describes each one.
 
 </Step>
 <Step>

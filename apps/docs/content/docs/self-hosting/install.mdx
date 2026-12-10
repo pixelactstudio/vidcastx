@@ -44,10 +44,10 @@ chmod 600 prod.env
 
 ### Generate the secrets
 
-Seven values have no default and must all be different. This fills them in place (GNU `sed`, as on Linux):
+Nine values have no default and must all be different. This fills them in place (GNU `sed`, as on Linux):
 
 ```bash
-for name in POSTGRES_PASSWORD REDIS_PASSWORD MINIO_ROOT_PASSWORD; do
+for name in POSTGRES_PASSWORD POSTGRES_APP_PASSWORD REDIS_PASSWORD MINIO_ROOT_PASSWORD MINIO_APP_PASSWORD; do
   sed -i "s/^$name=.*/$name=$(openssl rand -hex 24)/" prod.env
 done
 for name in BETTER_AUTH_SECRET JWT_SECRET PLAYBACK_SIGNING_SECRET TRANSCODER_SECRET; do
@@ -55,7 +55,7 @@ for name in BETTER_AUTH_SECRET JWT_SECRET PLAYBACK_SIGNING_SECRET TRANSCODER_SEC
 done
 ```
 
-Use hex for the three passwords: they end up inside connection URLs, where characters such as `@` or `/` would break them. `PLAYBACK_SIGNING_SECRET` must be at least 32 characters. Compose refuses to start while a required value is empty. [Security](/docs/self-hosting/security#secrets) explains what each secret protects.
+Use hex for the five passwords: they end up inside connection URLs, where characters such as `@` or `/` would break them. `PLAYBACK_SIGNING_SECRET` must be at least 32 characters. Compose refuses to start while a required value is empty. [Security](/docs/self-hosting/security#secrets) explains what each secret protects.
 
 </Step>
 <Step>
