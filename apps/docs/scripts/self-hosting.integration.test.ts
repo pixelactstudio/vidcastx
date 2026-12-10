@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,21 +29,18 @@ function bashBlockAfter(page: string, heading: string): string {
   return block[1];
 }
 
-const GIT_IDENTITY = {
-  GIT_AUTHOR_NAME: "Test",
-  GIT_AUTHOR_EMAIL: "test@example.com",
-  GIT_COMMITTER_NAME: "Test",
-  GIT_COMMITTER_EMAIL: "test@example.com",
-};
 
 describe("the install guide's first step", () => {
   let checkout = "";
 
   beforeEach(async () => {
     checkout = await mkdtemp(path.join(tmpdir(), "vidcastx-install-"));
-    const git = (...args: string[]) => run("git", args, { cwd: checkout, env: { ...process.env, ...GIT_IDENTITY } });
-    await git("init", "--quiet", "--initial-branch=dev");
-    await git("commit", "--quiet", "--allow-empty", "--message", "first");
+    await run("git", ["init", "--quiet", "--initial-branch=dev"], { cwd: checkout });
+    await run(
+      "git",
+      ["-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--quiet", "--allow-empty", "-m", "first"],
+      { cwd: checkout },
+    );
   });
 
   afterEach(async () => {
@@ -133,5 +130,93 @@ describe("the example public addresses", () => {
     }
     assert.ok(checked > 0, "found no example addresses");
     assert.deepEqual(mismatched, []);
+  });
+});
+
+interface ComposeService {
+  image?: string;
+  environment?: Record<string, string | null>;
+  [key: string]: unknown;
+}
+
+interface ComposeProject {
+  services: Record<string, ComposeService>;
+}
+
+/** Every profile of the compose files, so `config` shows every service. */
+const PROFILES = ["live", "turn"];
+
+function isComposeProject(value: unknown): value is ComposeProject {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "services" in value &&
+    typeof value.services === "object" &&
+    value.services !== null
+  );
+}
+
+/** An example settings file with every empty value filled in, then `overrides` applied. */
+function filledSettings(example: string, overrides: Record<string, string>): string {
+  const lines = example.split("\n").map((line) => {
+    const match = /^([A-Z][A-Z0-9_]*)=(.*)$/.exec(line);
+    if (!match?.[1]) return line;
+    const name = match[1];
+    if (Object.hasOwn(overrides, name)) return `${name}=${overrides[name] ?? ""}`;
+    return match[2] === "" ? `${name}=test-${name.toLowerCase()}` : line;
+  });
+  const missing = Object.entries(overrides)
+    .filter(([name]) => !lines.some((line) => line.startsWith(`${name}=`)))
+    .map(([name, value]) => `${name}=${value}`);
+  return [...lines, ...missing].join("\n");
+}
+
+/**
+ * The compose file as Compose resolves it (`docker compose config`), with the example settings filled in and every
+ * profile on.
+ */
+async function composeConfig(
+  composeFile: string,
+  example: string,
+  overrides: Record<string, string> = {},
+): Promise<ComposeProject> {
+  const directory = await mkdtemp(path.join(tmpdir(), "vidcastx-compose-"));
+  try {
+    const envFile = path.join(directory, "settings.env");
+    await writeFile(envFile, filledSettings(await readRepositoryFile(example), overrides));
+    // The variables in the test's own environment win over the settings file: CI sets none of these.
+    const { stdout } = await run(
+      "docker",
+      ["compose", "-f", composeFile, "--env-file", envFile, ...PROFILES.flatMap((profile) => ["--profile", profile]), "config", "--format", "json"],
+      { cwd: repository, maxBuffer: 16 * 1024 * 1024 },
+    );
+    const parsed: unknown = JSON.parse(stdout);
+    assert.ok(isComposeProject(parsed), "compose config has no services");
+    return parsed;
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+function service(project: ComposeProject, name: string): ComposeService {
+  const found = project.services[name];
+  assert.ok(found, `no service ${name}`);
+  return found;
+}
+
+function environmentOf(project: ComposeProject, name: string): Record<string, string | null> {
+  return service(project, name).environment ?? {};
+}
+
+const prodConfig = (overrides?: Record<string, string>) =>
+  composeConfig("docker-compose.prod.yml", "prod.env.example", overrides);
+const liveNodeConfig = (overrides?: Record<string, string>) =>
+  composeConfig("docker-compose.live-node.yml", "live-node.env.example", overrides);
+
+describe("an extra live node", () => {
+  it("gives its live worker the speech-to-text settings, for live captions (KNOWN-07)", async () => {
+    const settings = { AI_STT_BASE_URL: "https://stt.example.com/v1", AI_STT_API_KEY: "key", AI_STT_MODEL: "model" };
+    const worker = environmentOf(await liveNodeConfig(settings), "live-worker");
+    for (const [name, value] of Object.entries(settings)) assert.equal(worker[name], value, name);
   });
 });

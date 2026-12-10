@@ -21,7 +21,7 @@ Any number of live workers take sessions from the same queue, as transcoders do.
 
 `LIVE_MAX_STREAMS_PER_WORKER` (default `4`) caps the sessions of each worker. Add workers when streams wait in `connected` for a free one.
 
-`docker-compose.live-node.yml` passes no speech-to-text settings to its worker, so a session that worker takes runs without [live captions](/docs/live/live-captions), and the worker logs `[live] Live captions off (no AI_STT_* settings)` when it starts. To caption every stream, give each node's worker the same `AI_STT_BASE_URL`, `AI_STT_API_KEY` and `AI_STT_MODEL` as the main machine with an override file.
+[Live captions](/docs/live/live-captions) need speech-to-text on every live worker that may run a captioned stream. Set the same `AI_STT_BASE_URL`, `AI_STT_API_KEY` and `AI_STT_MODEL` in each node's `live-node.env` as in the main machine's `prod.env`; `docker-compose.live-node.yml` passes them to its worker. A worker without them logs `[live] Live captions off (no AI_STT_* settings)` when it starts, and the sessions it takes run without captions.
 
 ## Recordings
 
@@ -71,7 +71,7 @@ cp live-node.env.example live-node.env
 chmod 600 live-node.env
 ```
 
-Set `LIVE_INGEST_SERVER_ID`, the machine's private address `LIVE_NODE_PRIVATE_IP`, the API's address on the private network `VIDCASTX_API_URL`, the main machine's Redis (`REDIS_HOST`, `REDIS_PASSWORD`), the main machine's `TRANSCODER_SECRET` and `LIVE_READ_SECRET`, and the bucket recordings are uploaded to (`S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET_NAME`).
+Set `LIVE_INGEST_SERVER_ID`, the machine's private address `LIVE_NODE_PRIVATE_IP`, the API's address on the private network `VIDCASTX_API_URL`, the main machine's Redis (`REDIS_HOST`, `REDIS_PASSWORD`), the main machine's `TRANSCODER_SECRET` and `LIVE_READ_SECRET`, and the bucket recordings are uploaded to (`S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET_NAME`). For live captions, copy the main machine's `AI_STT_*` settings too. Set `VIDCASTX_TAG` to the main machine's release.
 
 </Step>
 <Step>
@@ -81,6 +81,8 @@ Set `LIVE_INGEST_SERVER_ID`, the machine's private address `LIVE_NODE_PRIVATE_IP
 ```bash
 docker compose -f docker-compose.live-node.yml --env-file live-node.env up -d
 ```
+
+This pulls the release's live worker image. Before the first release, with `VIDCASTX_TAG=local`, add `--build` to build it from the checkout.
 
 </Step>
 <Step>
