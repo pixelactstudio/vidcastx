@@ -210,6 +210,8 @@ A managed Redis must use `maxmemory-policy noeviction`: the job queues lose jobs
 | `S3_SECRET_ACCESS_KEY` | Yes      | none          | Compose sets `MINIO_APP_PASSWORD`.                                                                                                                   |
 | `S3_BUCKET_NAME`       | Yes      | none          | Compose passes `S3_BUCKET_NAME` from `prod.env`, default `vidcastx`.                                                                                 |
 | `S3_FORCE_PATH_STYLE`  | No       | `true`        | `true` for path-style URLs (`host/bucket/key`), `false` for virtual-hosted ones (`bucket.host/key`). Exactly `true` or `false`. Compose sets `true`. |
+| `S3_SSE`               | No       | empty         | Encryption at rest for every object written: `AES256` (SSE-S3) or `aws:kms` (SSE-KMS). Empty: the bucket's default. See [Storage](/docs/self-hosting/storage#encrypt-at-rest). |
+| `S3_SSE_KMS_KEY_ID`    | No       | empty         | With `S3_SSE=aws:kms`: the key ID, ARN or alias. Empty: the account's default KMS key. Set without `aws:kms`, it stops startup. |
 
 To use another provider than the bundled MinIO, see [Storage](/docs/self-hosting/storage).
 

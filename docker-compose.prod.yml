@@ -63,6 +63,9 @@ x-owner-database-url: &owner-database-url ${MIGRATION_DATABASE_URL:-postgresql:/
 x-s3-keys: &s3-keys
   S3_ACCESS_KEY_ID: ${MINIO_APP_USER:-vidcastx-app}
   S3_SECRET_ACCESS_KEY: ${MINIO_APP_PASSWORD:-}
+  # Encryption at rest for every object written: AES256 (SSE-S3) or aws:kms (SSE-KMS). Empty: the bucket's default.
+  S3_SSE: ${S3_SSE:-}
+  S3_SSE_KMS_KEY_ID: ${S3_SSE_KMS_KEY_ID:-}
 
 services:
   # ----------------------------------------------------------------------------------------
