@@ -51,7 +51,8 @@ export function openApiOptions(): ElysiaOpenAPIConfig {
       },
     },
     // `staticFile: false` keeps master.m3u8, thumbnail.jpg and preview.webm in the document.
-    exclude: { paths: [/^\/api\/internal(\/|$)/], staticFile: false },
+    // The LTI endpoints are a protocol for learning platforms, described in the LMS guide instead.
+    exclude: { paths: [/^\/api\/internal(\/|$)/, /^\/api\/lti(\/|$)/], staticFile: false },
   };
 }
 

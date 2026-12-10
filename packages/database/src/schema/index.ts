@@ -17,3 +17,4 @@ export * from "./notification-schema";
 export * from "./export-schema";
 export * from "./analytics-schema";
 export * from "./usage-schema";
+export * from "./lti-schema";

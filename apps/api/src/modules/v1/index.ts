@@ -20,6 +20,13 @@ import { signingKeyController } from "./signing-keys";
 import { subOrganizationController } from "./sub-organizations";
 import { systemController } from "./system";
 import { directUploadController, uploadController } from "./uploads";
+<<<<<<< Updated upstream
+||||||| Stash base
+import { videoController } from "./videos";
+=======
+import { videoController } from "./videos";
+import { ltiPlatformController } from "./lti";
+>>>>>>> Stashed changes
 import { adminOrganizationUsageController, organizationUsageController } from "./usage";
 import { videoController } from "./videos";
 import { memberPlaybackController, videoViewerSettingsController } from "./viewer-access";
@@ -65,6 +72,7 @@ const v1Router = new Elysia({
   .use(watermarkController)
   .use(organizationAnalyticsController)
   .use(organizationUsageController)
-  .use(adminOrganizationUsageController);
+  .use(adminOrganizationUsageController)
+  .use(ltiPlatformController);
 
 export default v1Router;
