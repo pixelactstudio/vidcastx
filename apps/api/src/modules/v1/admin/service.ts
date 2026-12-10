@@ -13,7 +13,8 @@ export interface AdminPage {
   offset?: number;
 }
 
-type AdminResult = { ok: true } | { ok: false; code: 400 | 404 | 409; error: string };
+/** An action's outcome; `Code` lists the statuses it can fail with, so each route declares exactly those. */
+type AdminResult<Code extends 404 | 409 = 404> = { ok: true } | { ok: false; code: Code; error: string };
 
 const parentOrganization = alias(organization, "parent_organization");
 
@@ -140,7 +141,7 @@ export const AdminService = {
    * Schedule an account for deletion, as its owner would: the same grace
    * period and purge. Refused while it is the only owner of an organization.
    */
-  async removeUser(userId: string): Promise<AdminResult> {
+  async removeUser(userId: string): Promise<AdminResult<404 | 409>> {
     const stranded = await organizationsOnlyOwnedBy(userId);
     if (stranded.length > 0) {
       return {

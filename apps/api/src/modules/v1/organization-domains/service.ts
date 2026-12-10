@@ -63,7 +63,10 @@ async function takenElsewhere(orgId: string, domain: string): Promise<boolean> {
   return row !== undefined;
 }
 
-export type DomainResult = { ok: true; domain: OrganizationDomain } | { ok: false; code: 400 | 404 | 409; error: string };
+/** An action's outcome; `Code` lists the statuses it can fail with, so each route declares exactly those. */
+export type DomainResult<Code extends 400 | 404 | 409 = 400 | 404 | 409> =
+  | { ok: true; domain: OrganizationDomain }
+  | { ok: false; code: Code; error: string };
 
 export const OrganizationDomainService = {
   async list(orgId: string): Promise<OrganizationDomain[]> {
@@ -84,7 +87,7 @@ export const OrganizationDomainService = {
   },
 
   /** Claim a domain. It does nothing until it is verified. */
-  async add(orgId: string, raw: string, autoJoinRole: AutoJoinRole, createdBy: string | null): Promise<DomainResult> {
+  async add(orgId: string, raw: string, autoJoinRole: AutoJoinRole, createdBy: string | null): Promise<DomainResult<400 | 409>> {
     const domain = normalizeDomain(raw);
     if (!domain) return { ok: false, code: 400, error: "Enter a domain such as example.com" };
     if (await takenElsewhere(orgId, domain)) return { ok: false, code: 409, error: DOMAIN_TAKEN };
