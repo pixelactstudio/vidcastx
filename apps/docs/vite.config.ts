@@ -10,7 +10,9 @@ import tsconfigPaths from "vite-tsconfig-paths";
 import { prerenderPages } from "./scripts/site-pages.ts";
 
 const contentFiles = readdirSync(path.join(import.meta.dirname, "content/docs"), { recursive: true, encoding: "utf8" });
-const openapiDocument: unknown = JSON.parse(readFileSync(path.join(import.meta.dirname, "content/openapi.json"), "utf8"));
+const openapiDocument: unknown = JSON.parse(
+  readFileSync(path.join(import.meta.dirname, "content/openapi.json"), "utf8"),
+);
 
 const config = defineConfig({
   plugins: [

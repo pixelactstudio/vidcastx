@@ -13,7 +13,7 @@ function page(image: string, title = "Uploads &amp; resumes", description = "Sen
     `<meta name="description" content="${description}"/>`,
     `<meta property="og:description" content="${description}"/>`,
     `<meta property="og:image" content="${image}"/>`,
-    "<meta charSet=\"utf8\"/>",
+    '<meta charSet="utf8"/>',
     "</head></html>",
   ].join("");
 }
@@ -46,7 +46,10 @@ describe("cardOf", () => {
   });
 
   it("skips a page that borrows another page's image, or has none", () => {
-    assert.equal(cardOf("/docs/api-reference/videos/list", page("https://site.test/og/docs/api-reference/image.png")), null);
+    assert.equal(
+      cardOf("/docs/api-reference/videos/list", page("https://site.test/og/docs/api-reference/image.png")),
+      null,
+    );
     assert.equal(cardOf("/", "<html></html>"), null);
   });
 });

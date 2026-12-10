@@ -9,8 +9,8 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { renderSocialCard } from "../src/lib/og-image.ts";
 import type { SocialCard } from "../src/lib/og-image.ts";
+import { renderSocialCard } from "../src/lib/og-image.ts";
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", "#39": "'", "#x27": "'" };
 

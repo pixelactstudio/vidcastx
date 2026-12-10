@@ -1,3 +1,4 @@
+import type { SharedProps } from "fumadocs-ui/contexts/search";
 import { useDocsSearch } from "fumadocs-core/search/client";
 import { staticClient } from "fumadocs-core/search/client/orama-static";
 import {
@@ -10,7 +11,6 @@ import {
   SearchDialogList,
   SearchDialogOverlay,
 } from "fumadocs-ui/components/dialog/search";
-import type { SharedProps } from "fumadocs-ui/contexts/search";
 
 const client = staticClient({ from: "/api/search.json" });
 
