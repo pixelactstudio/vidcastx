@@ -43,7 +43,11 @@
     },
     {
       "name": "Organization",
-      "description": "The organization's settings: defaults for new videos and live streams, AI, trash and branding."
+      "description": "The organization's settings: defaults for new videos and live streams, media, AI, trash and branding, and its limits."
+    },
+    {
+      "name": "Admin",
+      "description": "Instance administration for the addresses in `INSTANCE_ADMIN_EMAILS`, such as per-organization limits."
     },
     {
       "name": "System",
@@ -13269,7 +13273,7 @@
           "Live Streams"
         ],
         "summary": "Create a live stream",
-        "description": "Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`, when `liveCaptions` is on and no speech-to-text provider is configured, or with both `liveCaptions` and `latency: low`; 409 when the organization already has `LIVE_MAX_STREAMS_PER_ORG` streams.",
+        "description": "Creates an `idle` stream and returns its stream key, once. Sends `live_stream.created`. 400 when `dvrWindowSeconds` is over the organization's DVR limit (`LIVE_DVR_MAX_SECONDS` unless an instance administrator set its own), when `liveCaptions` is on and no speech-to-text provider is configured, or with both `liveCaptions` and `latency: low`; 409 when the organization already has its maximum of streams (`LIVE_MAX_STREAMS_PER_ORG` unless an instance administrator set its own).",
         "security": [
           {
             "apiKey": []
@@ -13985,7 +13989,7 @@
           "Live Streams"
         ],
         "summary": "Get the live stream limits",
-        "description": "This server's limits on live stream settings: the longest DVR window a stream may set.",
+        "description": "The limits on this organization's live streams: the longest DVR window a stream may set, how many streams the organization may have and how many simulcast targets each may have. The server's values, unless an instance administrator set the organization its own.",
         "security": [
           {
             "apiKey": []
@@ -14002,12 +14006,14 @@
                 "schema": {
                   "type": "object",
                   "required": [
-                    "dvrMaxSeconds"
+                    "dvrMaxSeconds",
+                    "maxLiveStreams",
+                    "maxSimulcastTargets"
                   ],
                   "properties": {
                     "dvrMaxSeconds": {
                       "minimum": 0,
-                      "description": "The longest `dvrWindowSeconds` a stream may set on this server (`LIVE_DVR_MAX_SECONDS`); 0: DVR is off.",
+                      "description": "The longest `dvrWindowSeconds` a stream may set (`LIVE_DVR_MAX_SECONDS`, or the organization's own limit); 0: DVR is off.",
                       "anyOf": [
                         {
                           "format": "integer",
@@ -14016,7 +14022,39 @@
                         },
                         {
                           "minimum": 0,
-                          "description": "The longest `dvrWindowSeconds` a stream may set on this server (`LIVE_DVR_MAX_SECONDS`); 0: DVR is off.",
+                          "description": "The longest `dvrWindowSeconds` a stream may set (`LIVE_DVR_MAX_SECONDS`, or the organization's own limit); 0: DVR is off.",
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "maxLiveStreams": {
+                      "minimum": 1,
+                      "description": "Live streams the organization may have (`LIVE_MAX_STREAMS_PER_ORG`, or its own limit).",
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "minimum": 1,
+                          "description": "Live streams the organization may have (`LIVE_MAX_STREAMS_PER_ORG`, or its own limit).",
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "maxSimulcastTargets": {
+                      "minimum": 1,
+                      "description": "Simulcast targets one stream may have (`LIVE_MAX_SIMULCAST_TARGETS`, or the organization's own limit).",
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "minimum": 1,
+                          "description": "Simulcast targets one stream may have (`LIVE_MAX_SIMULCAST_TARGETS`, or the organization's own limit).",
                           "type": "integer"
                         }
                       ]
@@ -15929,7 +15967,7 @@
           "Live Streams"
         ],
         "summary": "Update a live stream",
-        "description": "Change the name, folder, visibility, mode, latency, reconnect window, DVR window, recording, live captions, WebRTC playback, `externalId` or `passthrough`. Mode, latency, DVR, recording and live caption changes apply from the next session; WebRTC playback from the next viewer. 400 when `dvrWindowSeconds` is over the server's `LIVE_DVR_MAX_SECONDS`, when turning live captions on without a speech-to-text provider, or when the stream would have both live captions and `latency: low`. Sends `live_stream.updated`.",
+        "description": "Change the name, folder, visibility, mode, latency, reconnect window, DVR window, recording, live captions, WebRTC playback, `externalId` or `passthrough`. Mode, latency, DVR, recording and live caption changes apply from the next session; WebRTC playback from the next viewer. 400 when `dvrWindowSeconds` is over the organization's DVR limit (`LIVE_DVR_MAX_SECONDS` unless an instance administrator set its own), when turning live captions on without a speech-to-text provider, or when the stream would have both live captions and `latency: low`. Sends `live_stream.updated`.",
         "security": [
           {
             "apiKey": []
@@ -23871,6 +23909,1654 @@
           }
         },
         "operationId": "patchApiV1OrganizationSettings"
+      }
+    },
+    "/api/v1/organization/limits": {
+      "get": {
+        "tags": [
+          "Organization"
+        ],
+        "summary": "Get the organization's media limits",
+        "description": "Transcodes at once, live streams, DVR window, simulcast targets per stream and upload size. `effective` is what applies; `overrides` are the values an instance administrator set for this organization, `instance` the server's own. Any member can read them.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "orgId",
+                    "effective",
+                    "overrides",
+                    "instance"
+                  ],
+                  "properties": {
+                    "orgId": {
+                      "type": "string"
+                    },
+                    "effective": {
+                      "description": "The limits that apply to this organization.",
+                      "type": "object",
+                      "required": [
+                        "maxConcurrentTranscodes",
+                        "maxLiveStreams",
+                        "liveDvrMaxSeconds",
+                        "maxSimulcastTargets",
+                        "maxUploadBytes"
+                      ],
+                      "properties": {
+                        "maxConcurrentTranscodes": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "maxLiveStreams": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "liveDvrMaxSeconds": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "maxSimulcastTargets": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "maxUploadBytes": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "overrides": {
+                      "description": "Values an instance administrator set for this organization; null uses the instance's.",
+                      "type": "object",
+                      "required": [
+                        "maxConcurrentTranscodes",
+                        "maxLiveStreams",
+                        "liveDvrMaxSeconds",
+                        "maxSimulcastTargets",
+                        "maxUploadBytes"
+                      ],
+                      "properties": {
+                        "maxConcurrentTranscodes": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "maxLiveStreams": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "liveDvrMaxSeconds": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "maxSimulcastTargets": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "maxUploadBytes": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "instance": {
+                      "description": "The install-wide values (env vars).",
+                      "type": "object",
+                      "required": [
+                        "maxConcurrentTranscodes",
+                        "maxLiveStreams",
+                        "liveDvrMaxSeconds",
+                        "maxSimulcastTargets",
+                        "maxUploadBytes"
+                      ],
+                      "properties": {
+                        "maxConcurrentTranscodes": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "maxLiveStreams": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "liveDvrMaxSeconds": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "maxSimulcastTargets": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "maxUploadBytes": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A signed-in session with no active organization, or a request that fails validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: the caller's role is too low, the credential is the wrong kind for this operation, or the organization was deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1OrganizationLimits"
+      }
+    },
+    "/api/v1/admin/organizations/{orgId}/limits": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Get an organization's media limits",
+        "description": "For instance administrators (`INSTANCE_ADMIN_EMAILS`), signed in.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "orgId",
+                    "effective",
+                    "overrides",
+                    "instance"
+                  ],
+                  "properties": {
+                    "orgId": {
+                      "type": "string"
+                    },
+                    "effective": {
+                      "description": "The limits that apply to this organization.",
+                      "type": "object",
+                      "required": [
+                        "maxConcurrentTranscodes",
+                        "maxLiveStreams",
+                        "liveDvrMaxSeconds",
+                        "maxSimulcastTargets",
+                        "maxUploadBytes"
+                      ],
+                      "properties": {
+                        "maxConcurrentTranscodes": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "maxLiveStreams": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "liveDvrMaxSeconds": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "maxSimulcastTargets": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "maxUploadBytes": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "overrides": {
+                      "description": "Values an instance administrator set for this organization; null uses the instance's.",
+                      "type": "object",
+                      "required": [
+                        "maxConcurrentTranscodes",
+                        "maxLiveStreams",
+                        "liveDvrMaxSeconds",
+                        "maxSimulcastTargets",
+                        "maxUploadBytes"
+                      ],
+                      "properties": {
+                        "maxConcurrentTranscodes": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "maxLiveStreams": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "liveDvrMaxSeconds": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "maxSimulcastTargets": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "maxUploadBytes": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "instance": {
+                      "description": "The install-wide values (env vars).",
+                      "type": "object",
+                      "required": [
+                        "maxConcurrentTranscodes",
+                        "maxLiveStreams",
+                        "liveDvrMaxSeconds",
+                        "maxSimulcastTargets",
+                        "maxUploadBytes"
+                      ],
+                      "properties": {
+                        "maxConcurrentTranscodes": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "maxLiveStreams": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "liveDvrMaxSeconds": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "maxSimulcastTargets": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "maxUploadBytes": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A signed-in session with no active organization, or a request that fails validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1AdminOrganizationsByOrgIdLimits"
+      },
+      "patch": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Change an organization's media limits",
+        "description": "Send only what changes; `null` returns a limit to the instance's value. Applies at once: the dispatcher, live stream and simulcast creation, DVR checks and uploads read it on every request. Lowering a limit never stops what already runs. For instance administrators (`INSTANCE_ADMIN_EMAILS`), signed in.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "maxConcurrentTranscodes": {
+                    "nullable": true,
+                    "anyOf": [
+                      {
+                        "minimum": 1,
+                        "maximum": 1000,
+                        "description": "Transcodes active at once. Instance default: `MAX_TRANSCODES_PER_ORG`.",
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "default": 0,
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 1,
+                            "maximum": 1000,
+                            "description": "Transcodes active at once. Instance default: `MAX_TRANSCODES_PER_ORG`.",
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "maxLiveStreams": {
+                    "nullable": true,
+                    "anyOf": [
+                      {
+                        "minimum": 1,
+                        "maximum": 100000,
+                        "description": "Live streams the organization may have. Instance default: `LIVE_MAX_STREAMS_PER_ORG`.",
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "default": 0,
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 1,
+                            "maximum": 100000,
+                            "description": "Live streams the organization may have. Instance default: `LIVE_MAX_STREAMS_PER_ORG`.",
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "liveDvrMaxSeconds": {
+                    "nullable": true,
+                    "anyOf": [
+                      {
+                        "minimum": 0,
+                        "maximum": 604800,
+                        "description": "Longest DVR window a live stream may set, in seconds; 0 turns DVR off. Instance default: `LIVE_DVR_MAX_SECONDS`.",
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "default": 0,
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 0,
+                            "maximum": 604800,
+                            "description": "Longest DVR window a live stream may set, in seconds; 0 turns DVR off. Instance default: `LIVE_DVR_MAX_SECONDS`.",
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "maxSimulcastTargets": {
+                    "nullable": true,
+                    "anyOf": [
+                      {
+                        "minimum": 1,
+                        "maximum": 100,
+                        "description": "Simulcast targets one live stream may have. Instance default: `LIVE_MAX_SIMULCAST_TARGETS`.",
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "default": 0,
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 1,
+                            "maximum": 100,
+                            "description": "Simulcast targets one live stream may have. Instance default: `LIVE_MAX_SIMULCAST_TARGETS`.",
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "maxUploadBytes": {
+                    "nullable": true,
+                    "anyOf": [
+                      {
+                        "minimum": 1,
+                        "description": "Largest upload, in bytes. Instance default: `UPLOAD_MAX_BYTES`.",
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "default": 0,
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 1,
+                            "description": "Largest upload, in bytes. Instance default: `UPLOAD_MAX_BYTES`.",
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "maxConcurrentTranscodes": {
+                    "nullable": true,
+                    "anyOf": [
+                      {
+                        "minimum": 1,
+                        "maximum": 1000,
+                        "description": "Transcodes active at once. Instance default: `MAX_TRANSCODES_PER_ORG`.",
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "default": 0,
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 1,
+                            "maximum": 1000,
+                            "description": "Transcodes active at once. Instance default: `MAX_TRANSCODES_PER_ORG`.",
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "maxLiveStreams": {
+                    "nullable": true,
+                    "anyOf": [
+                      {
+                        "minimum": 1,
+                        "maximum": 100000,
+                        "description": "Live streams the organization may have. Instance default: `LIVE_MAX_STREAMS_PER_ORG`.",
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "default": 0,
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 1,
+                            "maximum": 100000,
+                            "description": "Live streams the organization may have. Instance default: `LIVE_MAX_STREAMS_PER_ORG`.",
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "liveDvrMaxSeconds": {
+                    "nullable": true,
+                    "anyOf": [
+                      {
+                        "minimum": 0,
+                        "maximum": 604800,
+                        "description": "Longest DVR window a live stream may set, in seconds; 0 turns DVR off. Instance default: `LIVE_DVR_MAX_SECONDS`.",
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "default": 0,
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 0,
+                            "maximum": 604800,
+                            "description": "Longest DVR window a live stream may set, in seconds; 0 turns DVR off. Instance default: `LIVE_DVR_MAX_SECONDS`.",
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "maxSimulcastTargets": {
+                    "nullable": true,
+                    "anyOf": [
+                      {
+                        "minimum": 1,
+                        "maximum": 100,
+                        "description": "Simulcast targets one live stream may have. Instance default: `LIVE_MAX_SIMULCAST_TARGETS`.",
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "default": 0,
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 1,
+                            "maximum": 100,
+                            "description": "Simulcast targets one live stream may have. Instance default: `LIVE_MAX_SIMULCAST_TARGETS`.",
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "maxUploadBytes": {
+                    "nullable": true,
+                    "anyOf": [
+                      {
+                        "minimum": 1,
+                        "description": "Largest upload, in bytes. Instance default: `UPLOAD_MAX_BYTES`.",
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "default": 0,
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 1,
+                            "description": "Largest upload, in bytes. Instance default: `UPLOAD_MAX_BYTES`.",
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "maxConcurrentTranscodes": {
+                    "nullable": true,
+                    "anyOf": [
+                      {
+                        "minimum": 1,
+                        "maximum": 1000,
+                        "description": "Transcodes active at once. Instance default: `MAX_TRANSCODES_PER_ORG`.",
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "default": 0,
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 1,
+                            "maximum": 1000,
+                            "description": "Transcodes active at once. Instance default: `MAX_TRANSCODES_PER_ORG`.",
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "maxLiveStreams": {
+                    "nullable": true,
+                    "anyOf": [
+                      {
+                        "minimum": 1,
+                        "maximum": 100000,
+                        "description": "Live streams the organization may have. Instance default: `LIVE_MAX_STREAMS_PER_ORG`.",
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "default": 0,
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 1,
+                            "maximum": 100000,
+                            "description": "Live streams the organization may have. Instance default: `LIVE_MAX_STREAMS_PER_ORG`.",
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "liveDvrMaxSeconds": {
+                    "nullable": true,
+                    "anyOf": [
+                      {
+                        "minimum": 0,
+                        "maximum": 604800,
+                        "description": "Longest DVR window a live stream may set, in seconds; 0 turns DVR off. Instance default: `LIVE_DVR_MAX_SECONDS`.",
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "default": 0,
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 0,
+                            "maximum": 604800,
+                            "description": "Longest DVR window a live stream may set, in seconds; 0 turns DVR off. Instance default: `LIVE_DVR_MAX_SECONDS`.",
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "maxSimulcastTargets": {
+                    "nullable": true,
+                    "anyOf": [
+                      {
+                        "minimum": 1,
+                        "maximum": 100,
+                        "description": "Simulcast targets one live stream may have. Instance default: `LIVE_MAX_SIMULCAST_TARGETS`.",
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "default": 0,
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 1,
+                            "maximum": 100,
+                            "description": "Simulcast targets one live stream may have. Instance default: `LIVE_MAX_SIMULCAST_TARGETS`.",
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "maxUploadBytes": {
+                    "nullable": true,
+                    "anyOf": [
+                      {
+                        "minimum": 1,
+                        "description": "Largest upload, in bytes. Instance default: `UPLOAD_MAX_BYTES`.",
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "default": 0,
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 1,
+                            "description": "Largest upload, in bytes. Instance default: `UPLOAD_MAX_BYTES`.",
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "orgId",
+                    "effective",
+                    "overrides",
+                    "instance"
+                  ],
+                  "properties": {
+                    "orgId": {
+                      "type": "string"
+                    },
+                    "effective": {
+                      "description": "The limits that apply to this organization.",
+                      "type": "object",
+                      "required": [
+                        "maxConcurrentTranscodes",
+                        "maxLiveStreams",
+                        "liveDvrMaxSeconds",
+                        "maxSimulcastTargets",
+                        "maxUploadBytes"
+                      ],
+                      "properties": {
+                        "maxConcurrentTranscodes": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "maxLiveStreams": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "liveDvrMaxSeconds": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "maxSimulcastTargets": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "maxUploadBytes": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "overrides": {
+                      "description": "Values an instance administrator set for this organization; null uses the instance's.",
+                      "type": "object",
+                      "required": [
+                        "maxConcurrentTranscodes",
+                        "maxLiveStreams",
+                        "liveDvrMaxSeconds",
+                        "maxSimulcastTargets",
+                        "maxUploadBytes"
+                      ],
+                      "properties": {
+                        "maxConcurrentTranscodes": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "maxLiveStreams": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "liveDvrMaxSeconds": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "maxSimulcastTargets": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "maxUploadBytes": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "instance": {
+                      "description": "The install-wide values (env vars).",
+                      "type": "object",
+                      "required": [
+                        "maxConcurrentTranscodes",
+                        "maxLiveStreams",
+                        "liveDvrMaxSeconds",
+                        "maxSimulcastTargets",
+                        "maxUploadBytes"
+                      ],
+                      "properties": {
+                        "maxConcurrentTranscodes": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "maxLiveStreams": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "liveDvrMaxSeconds": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "maxSimulcastTargets": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "maxUploadBytes": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "patchApiV1AdminOrganizationsByOrgIdLimits"
       }
     },
     "/api/v1/whip/{liveStreamId}": {
