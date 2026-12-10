@@ -38,3 +38,25 @@ export type OrganizationValues = z.infer<typeof OrganizationSchema>;
 
 /** The social sign-in providers the app has buttons for. */
 export type SocialProviderId = "google" | "github" | "discord";
+
+/** The account password, when the account has one; empty for accounts that sign in with a provider only. */
+export const TwoFactorPasswordSchema = z.object({ password: z.string() });
+
+/** A six-digit code from the authenticator app. */
+export const TotpCodeSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, "Enter the 6-digit code from your app"),
+});
+
+/** An email domain to add to the organization (CFGP-12). */
+export const OrganizationDomainSchema = z.object({
+  domain: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^(?=.{3,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/, "Enter a domain such as example.com"),
+  autoJoinRole: z.enum(["member", "viewer"]),
+});
+export type OrganizationDomainValues = z.infer<typeof OrganizationDomainSchema>;

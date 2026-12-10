@@ -28,3 +28,16 @@ export const ResetPasswordSchema = z
     path: ["confirmPassword"],
   });
 export type ResetPasswordValues = z.infer<typeof ResetPasswordSchema>;
+
+/** The second sign-in step: a 6-digit code from the app, or a backup code (DATA-09). */
+export const SecondFactorSchema = z
+  .object({
+    method: z.enum(["totp", "backup"]),
+    code: z.string().trim().min(1, "Enter the code"),
+    trustDevice: z.boolean(),
+  })
+  .refine((values) => values.method === "backup" || /^\d{6}$/.test(values.code), {
+    message: "Enter the 6-digit code from your app",
+    path: ["code"],
+  });
+export type SecondFactorValues = z.infer<typeof SecondFactorSchema>;

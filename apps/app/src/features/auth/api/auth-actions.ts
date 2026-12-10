@@ -2,7 +2,7 @@ import type { AuthResult } from "#app/features/auth/utils/auth-result";
 import type { SocialProvider } from "#app/features/auth/utils/social-providers";
 import type { SignInValues, SignUpValues } from "#app/features/auth/validator/auth-schema";
 import { env } from "#app/env";
-import { signedInAfterSignUp, toAuthResult } from "#app/features/auth/utils/auth-result";
+import { needsSecondFactor, signedInAfterSignUp, toAuthResult } from "#app/features/auth/utils/auth-result";
 import { captchaFetchOptions } from "#app/features/auth/utils/captcha";
 import { resetPasswordUrl } from "#app/features/auth/utils/reset-link";
 import { errorMessage } from "#app/lib/api-error";
@@ -24,21 +24,43 @@ async function run(action: () => Promise<{ error: unknown }>, fallback: string):
   }
 }
 
+/** A sign-in that worked, or needs the second step (`twoFactor`) before the session exists. */
+export type SignInResult = { ok: true; twoFactor: boolean } | Extract<AuthResult, { ok: false }>;
+
 /** `captchaToken` is the answer to the server's captcha, or `null` when it has none. */
-export function signInWithEmail(
+export async function signInWithEmail(
   values: SignInValues,
   redirectTo: string | undefined,
   captchaToken: string | null = null,
+): Promise<SignInResult> {
+  const fallback = "Could not sign in";
+  try {
+    const { data, error } = await auth.signIn.email({
+      email: values.email,
+      password: values.password,
+      callbackURL: callbackUrl(redirectTo),
+      fetchOptions: captchaFetchOptions(captchaToken),
+    });
+    const failure = toAuthResult(error, fallback);
+    if (!failure.ok) return failure;
+    return { ok: true, twoFactor: needsSecondFactor(data) };
+  } catch (error) {
+    console.error(fallback, error);
+    return { ok: false, message: errorMessage(error, fallback), emailNotVerified: false };
+  }
+}
+
+/**
+ * The second step of a sign-in (DATA-09): a code from the authenticator app, or a backup code. With
+ * `trustDevice`, this browser skips the step for 30 days.
+ */
+export function verifySecondFactor(
+  input: { code: string; method: "totp" | "backup"; trustDevice: boolean },
 ): Promise<AuthResult> {
+  const path = input.method === "totp" ? "/two-factor/verify-totp" : "/two-factor/verify-backup-code";
   return run(
-    () =>
-      auth.signIn.email({
-        email: values.email,
-        password: values.password,
-        callbackURL: callbackUrl(redirectTo),
-        fetchOptions: captchaFetchOptions(captchaToken),
-      }),
-    "Could not sign in",
+    () => auth.$fetch(path, { method: "POST", body: { code: input.code, trustDevice: input.trustDevice } }),
+    "That code did not work",
   );
 }
 
