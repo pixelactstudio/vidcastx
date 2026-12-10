@@ -4,6 +4,7 @@ import { isReadOnly } from "@server/lib/maintenance";
 import { runExclusive } from "@server/lib/redis-lock";
 import { failVideo } from "@server/modules/v1/videos/events";
 import { tryCatch } from "@server/utils/try-catch";
+import { resolveWatermark } from "@server/watermark/service";
 
 import { and, count, eq, inArray, isNull, lte, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -71,7 +72,8 @@ async function failUnprocessable(video: QueuedVideo): Promise<void> {
 
 /** queued → dispatched → BullMQ. A failed enqueue puts the video back so the next tick retries it. */
 async function dispatchOne(video: QueuedVideo, enqueue: EnqueueTranscode): Promise<void> {
-  if (!video.masterAccessUrl) return failUnprocessable(video);
+  const source = video.masterAccessUrl;
+  if (!source) return failUnprocessable(video);
 
   const [claimed] = await db
     .update(videos)
@@ -81,10 +83,20 @@ async function dispatchOne(video: QueuedVideo, enqueue: EnqueueTranscode): Promi
   if (!claimed) return;
 
   const [, enqueueError] = await tryCatch(
-    enqueue(
-      { videoId: video.id, orgId: video.orgId, userId: video.uploaderId, s3InputKey: video.masterAccessUrl },
-      transcodeJobId(video.id, video.requeueCount),
-    ),
+    (async () => {
+      // Resolved now, so a change to the setting reaches every video transcoded after it (MKT-37).
+      const watermark = await resolveWatermark(video.orgId, video.id);
+      return enqueue(
+        {
+          videoId: video.id,
+          orgId: video.orgId,
+          userId: video.uploaderId,
+          s3InputKey: source,
+          ...(watermark ? { watermark } : {}),
+        },
+        transcodeJobId(video.id, video.requeueCount),
+      );
+    })(),
   );
   if (enqueueError) {
     console.error(`[Dispatcher] Could not queue video ${video.id}, returning it to the queue:`, enqueueError);

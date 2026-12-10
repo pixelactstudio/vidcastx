@@ -22,6 +22,7 @@ import { directUploadController, uploadController } from "./uploads";
 import { videoController } from "./videos";
 import { memberPlaybackController, videoViewerSettingsController } from "./viewer-access";
 import { webhookController } from "./webhooks";
+import { watermarkController } from "./watermark";
 import { whipController } from "./whip";
 
 /**
@@ -58,6 +59,7 @@ const v1Router = new Elysia({
   .use(notificationPreferencesController)
   .use(organizationExportController)
   .use(accountExportController)
-  .use(retentionController);
+  .use(retentionController)
+  .use(watermarkController);
 
 export default v1Router;

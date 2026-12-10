@@ -51,6 +51,7 @@ import { shareLinksController } from "./share-links";
 import { scheduleStoryboard } from "./storyboard";
 import { deleteVideoPermanently } from "./trash";
 import { refuseDeclaredSize } from "./upload-limits";
+import { videoWatermarkController } from "./watermark";
 
 /** Why an AI re-run was refused, as the client sees it. */
 const RERUN_REFUSALS = {
@@ -532,4 +533,7 @@ export const videoController = new Elysia({
   .use(playbackIdsController)
 
   // Share links: /:id/share-links and /:id/share-links/:linkId
-  .use(shareLinksController);
+  .use(shareLinksController)
+
+  // Watermark chosen before transcoding: /:id/watermark
+  .use(videoWatermarkController);

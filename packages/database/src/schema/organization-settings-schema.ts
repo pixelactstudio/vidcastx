@@ -41,6 +41,15 @@ export const organizationSettings = pgTable("organization_settings", {
   videoRetentionDays: integer("video_retention_days"),
   /** When a legal hold was put on the whole organization: nothing of it is deleted for good while set. */
   legalHoldAt: timestamp("legal_hold_at"),
+  /** Text burned into every rendition of the videos transcoded from now on (MKT-37). Null: no watermark. */
+  watermarkText: text("watermark_text"),
+  /** Where the watermark sits: `top-left`, `top-right`, `bottom-left`, `bottom-right` or `center`. */
+  watermarkPosition: text("watermark_position")
+    .$type<"top-left" | "top-right" | "bottom-left" | "bottom-right" | "center">()
+    .notNull()
+    .default("bottom-right"),
+  /** How opaque the watermark is, 10 to 100 percent. */
+  watermarkOpacity: integer("watermark_opacity").notNull().default(60),
   /** Lifetime of a playback token minted without `ttlSeconds`. Null: the instance default. */
   playbackTokenTtlSeconds: integer("playback_token_ttl_seconds"),
 
