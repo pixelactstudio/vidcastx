@@ -92,7 +92,9 @@ No route presigns a `raw/` key for reading, and the video's `masterAccessUrl` co
 
 ## Lifecycle
 
-The original stays in `raw/` after the transcode. A storyboard made later for an older video ([`POST /api/v1/videos/{id}/storyboard`](/docs/api-reference/videos/generate-a-storyboard)) reads it from there.
+The original stays in `raw/` after the transcode. A storyboard made later for an older video ([`POST /api/v1/videos/{id}/storyboard`](/docs/api-reference/videos/generate-a-storyboard)) reads it from there, as do a retry, MP4 downloads added later and clips.
+
+With a source retention set (`SOURCE_RETENTION_DAYS`, or an organization's `sourceRetentionDays`), the hourly `source-retention` job deletes the original that many days after the video became ready, unless the video is marked `keepSource`. The video's `sourceDeletedAt` then holds the time; the renditions and every other file stay. See [Source retention](/docs/self-hosting/configuration#source-retention).
 
 Caption files change with their tracks. A video has one track per language: saving a track replaces that language's track and deletes the previous file when its key differs, except that a `generated` or `translated` track never replaces an `uploaded` one. Deleting a track deletes its file. When transcription writes a `generated` track, it deletes the `generated` tracks of other languages.
 

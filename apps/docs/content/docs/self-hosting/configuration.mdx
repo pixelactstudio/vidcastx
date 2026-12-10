@@ -346,6 +346,13 @@ An hourly job deletes rows past their window. `0` keeps them forever.
 | `RETENTION_LIVE_SESSION_DAYS`     | No       | `365`   | Live sessions after they ended.                                                                      |
 | `RETENTION_AI_JOB_DAYS`           | No       | `30`    | AI job rows of videos that were deleted.                                                             |
 | `TRASH_RETENTION_DAYS`            | No       | `30`    | Trashed videos are deleted for good after this many days. `0` never purges the trash (a legal hold). |
+| `SOURCE_RETENTION_DAYS` | No | none | A ready video's original upload (`raw/`) is deleted this many days after the video became ready; the HLS renditions stay. Empty keeps every original. See [Source retention](#source-retention). |
+
+#### Source retention
+
+The `source-retention` job runs hourly and deletes the original of each ready video older than the retention. Each organization can set its own number of days (`sourceRetentionDays`, `0` keeps them), and a video marked `keepSource` keeps its original whatever the setting. Videos in the trash are left to the trash purge.
+
+Once the original is gone, a video still plays, but whatever reads the original is refused with `409`: retrying a failed transcode, generating a storyboard, adding MP4 downloads and making clips. Replace the video's file (`POST /api/v1/videos/{id}/replace`) to bring those back.
 
 ### Live streaming
 

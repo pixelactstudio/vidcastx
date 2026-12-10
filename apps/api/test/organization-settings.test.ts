@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 const instance = {
   captionLanguages: ["es", "fr"],
   trashRetentionDays: 30,
+  sourceRetentionDays: 0,
   playbackTokenTtlSeconds: 3600,
   liveDvrMaxSeconds: 4 * 3600,
 };
@@ -22,6 +23,7 @@ const row = (overrides: Partial<OrganizationSettingsRow> = {}): OrganizationSett
   aiTranslation: true,
   captionLanguages: null,
   trashRetentionDays: null,
+  sourceRetentionDays: null,
   playbackTokenTtlSeconds: null,
   liveLatency: "standard",
   liveDvrWindowSeconds: 0,

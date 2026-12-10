@@ -65,6 +65,7 @@ export function aiPatch(values: AiDefaultsValues): OrganizationSettingsPatch {
 export function retentionValues(settings: OrganizationSettings): RetentionDefaultsValues {
   return {
     trashRetentionDays: numberOrBlank(settings.trashRetentionDays),
+    sourceRetentionDays: numberOrBlank(settings.sourceRetentionDays),
     playbackTokenTtlMinutes:
       settings.playbackTokenTtlSeconds === null ? "" : String(Math.round(settings.playbackTokenTtlSeconds / 60)),
   };
@@ -72,9 +73,11 @@ export function retentionValues(settings: OrganizationSettings): RetentionDefaul
 
 export function retentionPatch(values: RetentionDefaultsValues): OrganizationSettingsPatch {
   const days = blankToNull(values.trashRetentionDays);
+  const sourceDays = blankToNull(values.sourceRetentionDays);
   const minutes = blankToNull(values.playbackTokenTtlMinutes);
   return {
     trashRetentionDays: days === null ? null : Number(days),
+    sourceRetentionDays: sourceDays === null ? null : Number(sourceDays),
     playbackTokenTtlSeconds: minutes === null ? null : Number(minutes) * 60,
   };
 }

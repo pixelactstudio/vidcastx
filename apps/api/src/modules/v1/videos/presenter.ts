@@ -103,6 +103,8 @@ export async function presentVideo(video: Video, assetRefs: AssetRef[] = [], { s
     createdAt: video.createdAt,
     updatedAt: video.updatedAt,
     deletedAt: video.deletedAt,
+    keepSource: video.keepSource,
+    sourceDeletedAt: video.sourceDeletedAt,
     thumbnailUrl,
     previewUrl,
     playbackUrl,

@@ -4,6 +4,7 @@ import { env } from "@server/env";
 import { liveSettings } from "@server/live/settings";
 import { resolveOrgLimits } from "@server/modules/v1/organization-limits/service";
 import { playbackSettings } from "@server/modules/v1/playback/settings";
+import { sourceRetentionSettings } from "@server/modules/v1/videos/source-retention";
 
 import { and, eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -27,12 +28,15 @@ export const DEFAULT_TRASH_RETENTION_DAYS = env.TRASH_RETENTION_DAYS;
 export const MAX_PLAYBACK_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
 /** Longest trash retention an organization may choose. */
 export const MAX_TRASH_RETENTION_DAYS = 365;
+/** Longest source retention an organization may choose (100 years; 0 keeps sources for good). */
+export const MAX_SOURCE_RETENTION_DAYS = 36_500;
 
 /** The instance's own defaults, which an organization's null settings fall back to. */
 export function instanceDefaults() {
   return {
     captionLanguages: aiConfig().captionLanguages ?? [],
     trashRetentionDays: DEFAULT_TRASH_RETENTION_DAYS,
+    sourceRetentionDays: sourceRetentionSettings.instanceDays,
     playbackTokenTtlSeconds: playbackSettings.tokenDefaultTtlSeconds,
     liveDvrMaxSeconds: liveSettings.dvrMaxSeconds,
   };

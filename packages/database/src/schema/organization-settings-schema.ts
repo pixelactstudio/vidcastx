@@ -37,6 +37,11 @@ export const organizationSettings = pgTable("organization_settings", {
 
   /** Days a trashed video is kept before it is deleted for good. Null: the instance default. */
   trashRetentionDays: integer("trash_retention_days"),
+  /**
+   * Days a ready video's source file is kept before it is deleted (CFGM-13).
+   * 0 keeps sources for good. Null: the instance's `SOURCE_RETENTION_DAYS` (unset keeps them).
+   */
+  sourceRetentionDays: integer("source_retention_days"),
   /** Lifetime of a playback token minted without `ttlSeconds`. Null: the instance default. */
   playbackTokenTtlSeconds: integer("playback_token_ttl_seconds"),
 

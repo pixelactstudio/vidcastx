@@ -18,6 +18,7 @@ const stored = {
   aiTranslation: true,
   captionLanguages: null,
   trashRetentionDays: null,
+  sourceRetentionDays: null,
   playbackTokenTtlSeconds: null,
   liveLatency: "standard",
   liveDvrWindowSeconds: 0,
@@ -31,6 +32,7 @@ const stored = {
   instanceDefaults: {
     captionLanguages: ["es"],
     trashRetentionDays: 30,
+    sourceRetentionDays: 0,
     playbackTokenTtlSeconds: 3600,
     liveDvrMaxSeconds: 14_400,
   },
@@ -50,18 +52,19 @@ function fakeSettingsServer() {
 }
 
 describe("Defaults page", () => {
-  test("saves the trash retention and token lifetime an admin sets", async () => {
+  test("saves the trash and source retention and token lifetime an admin sets", async () => {
     const api = fakeSettingsServer();
     const { user } = await renderInApp(<OrganizationDefaultsPage />, { role: "admin" });
 
     const days = await screen.findByLabelText("Keep trashed videos for (days)");
     await user.type(days, "7");
+    await user.type(screen.getByLabelText("Keep source files for (days)"), "90");
     await user.type(screen.getByLabelText("Playback token lifetime (minutes)"), "15");
     await user.click(screen.getAllByRole("button", { name: "Save" })[2] ?? days);
 
     await waitFor(() => {
       expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([
-        { trashRetentionDays: 7, playbackTokenTtlSeconds: 900 },
+        { trashRetentionDays: 7, sourceRetentionDays: 90, playbackTokenTtlSeconds: 900 },
       ]);
     });
   });

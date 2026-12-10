@@ -21,6 +21,7 @@ import { resolveOrgDefaults } from "../organization-settings/service";
 import { failVideo, stageVideoEvent } from "./events";
 import { encodeListCursor } from "./list-cursor";
 import { presentVideo, UPLOAD_ABORTED_REASON } from "./presenter";
+import { SOURCE_DELETED_MESSAGE } from "./source-retention";
 import { fileTooLarge } from "./upload-limits";
 
 type Video = typeof videos.$inferSelect;
@@ -376,6 +377,7 @@ export const VideoService = {
       passthrough: string | null;
       aiEnabled: boolean | null;
       aiLanguage: string | null;
+      keepSource: boolean;
     }>,
   ) {
     if (patch.folderId && !(await folderBelongsToOrg(patch.folderId, orgId))) {
@@ -555,6 +557,8 @@ export const VideoService = {
           errorReason: data?.errorReason,
           duration: data?.duration,
           resolution: data?.resolution,
+          // Source retention counts from here (CFGM-13).
+          ...(status === "ready" ? { readyAt: new Date() } : {}),
         })
         .where(eq(videos.id, videoId));
       if (data?.assets) await VideoService.addProcessingAssets(videoId, data.assets, tx);
@@ -614,6 +618,7 @@ export const VideoService = {
   async retry(video: Video) {
     if (video.deletedAt) return refuseRetry("The video is in the trash");
     if (video.status !== "failed") return refuseRetry(`The video is ${video.status}, not failed`);
+    if (video.sourceDeletedAt) return refuseRetry(SOURCE_DELETED_MESSAGE);
     const source = video.masterAccessUrl;
     if (!source || !(await objectStorage().objectExists(source))) {
       return refuseRetry("The video's source file is no longer stored");

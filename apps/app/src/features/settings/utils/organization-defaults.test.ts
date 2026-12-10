@@ -24,6 +24,7 @@ const settings: OrganizationSettings = {
   aiTranslation: true,
   captionLanguages: null,
   trashRetentionDays: null,
+  sourceRetentionDays: null,
   playbackTokenTtlSeconds: 1800,
   liveLatency: "standard",
   liveDvrWindowSeconds: 600,
@@ -37,6 +38,7 @@ const settings: OrganizationSettings = {
   instanceDefaults: {
     captionLanguages: ["es", "fr"],
     trashRetentionDays: 30,
+    sourceRetentionDays: 0,
     playbackTokenTtlSeconds: 3600,
     liveDvrMaxSeconds: 14_400,
   },
@@ -68,25 +70,31 @@ describe("AI section", () => {
 
 describe("trash and token section", () => {
   it("shows empty for the server default and minutes for the token lifetime", () => {
-    expect(retentionValues(settings)).toEqual({ trashRetentionDays: "", playbackTokenTtlMinutes: "30" });
+    expect(retentionValues(settings)).toEqual({
+      trashRetentionDays: "",
+      sourceRetentionDays: "",
+      playbackTokenTtlMinutes: "30",
+    });
   });
 
   it("sends null for empty fields and seconds for the token lifetime", () => {
-    expect(retentionPatch({ trashRetentionDays: "", playbackTokenTtlMinutes: "15" })).toEqual({
+    expect(retentionPatch({ trashRetentionDays: "", sourceRetentionDays: "", playbackTokenTtlMinutes: "15" })).toEqual({
       trashRetentionDays: null,
+      sourceRetentionDays: null,
       playbackTokenTtlSeconds: 900,
     });
-    expect(retentionPatch({ trashRetentionDays: "7", playbackTokenTtlMinutes: "" })).toEqual({
+    expect(retentionPatch({ trashRetentionDays: "7", sourceRetentionDays: "0", playbackTokenTtlMinutes: "" })).toEqual({
       trashRetentionDays: 7,
+      sourceRetentionDays: 0,
       playbackTokenTtlSeconds: null,
     });
   });
 
   it("refuses values out of range", () => {
-    expect(RetentionDefaultsSchema.safeParse({ trashRetentionDays: "0", playbackTokenTtlMinutes: "" }).success).toBe(
+    expect(RetentionDefaultsSchema.safeParse({ trashRetentionDays: "0", sourceRetentionDays: "", playbackTokenTtlMinutes: "" }).success).toBe(
       false,
     );
-    expect(RetentionDefaultsSchema.safeParse({ trashRetentionDays: "2.5", playbackTokenTtlMinutes: "" }).success).toBe(
+    expect(RetentionDefaultsSchema.safeParse({ trashRetentionDays: "2.5", sourceRetentionDays: "", playbackTokenTtlMinutes: "" }).success).toBe(
       false,
     );
   });

@@ -319,17 +319,18 @@ function RetentionSection({ settings, canEdit }: SectionProps) {
       });
     },
   });
-  const { trashRetentionDays, playbackTokenTtlSeconds } = settings.instanceDefaults;
+  const { trashRetentionDays, sourceRetentionDays, playbackTokenTtlSeconds } = settings.instanceDefaults;
+  const sourceDefault = sourceRetentionDays === 0 ? "kept for good" : `${String(sourceRetentionDays)} days`;
 
   return (
     <SettingsSection
-      title="Trash and playback tokens"
+      title="Retention and playback tokens"
       description="Leave a field empty to use the server's default."
       onSubmit={() => {
         void form.handleSubmit();
       }}
       footer={
-        <Footer canEdit={canEdit} hint="Retention applies at the next purge, which runs daily.">
+        <Footer canEdit={canEdit} hint="Retention applies at the next purge, which runs hourly.">
           <form.AppForm>
             <form.Subscribe selector={(state) => state.isDirty}>
               {(isDirty) => (
@@ -349,6 +350,15 @@ function RetentionSection({ settings, canEdit }: SectionProps) {
               label="Keep trashed videos for (days)"
               placeholder={String(trashRetentionDays)}
               description={`1 to 365. Empty: ${String(trashRetentionDays)} days.`}
+            />
+          )}
+        </form.AppField>
+        <form.AppField name="sourceRetentionDays">
+          {(field) => (
+            <field.TextField
+              label="Keep source files for (days)"
+              placeholder={sourceRetentionDays === 0 ? "Forever" : String(sourceRetentionDays)}
+              description={`After a video is ready, its original upload is deleted; the playable renditions stay. 0 keeps sources for good. Retrying, downloads and clips need the source, so after it is deleted you replace the file. Empty: ${sourceDefault}.`}
             />
           )}
         </form.AppField>

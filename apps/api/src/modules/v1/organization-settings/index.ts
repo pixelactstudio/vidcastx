@@ -20,6 +20,7 @@ function presentSettings(row: OrganizationSettingsRow, defaults: Awaited<ReturnT
     aiTranslation: row.aiTranslation,
     captionLanguages: row.captionLanguages,
     trashRetentionDays: row.trashRetentionDays,
+    sourceRetentionDays: row.sourceRetentionDays,
     playbackTokenTtlSeconds: row.playbackTokenTtlSeconds,
     liveLatency: row.liveLatency,
     liveDvrWindowSeconds: row.liveDvrWindowSeconds,

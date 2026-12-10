@@ -36,6 +36,8 @@ export const VideoResponse = t.Composite([
     "createdAt",
     "updatedAt",
     "deletedAt",
+    "keepSource",
+    "sourceDeletedAt",
   ]),
   t.Object({
     aiEnabled: t.Nullable(
@@ -129,6 +131,12 @@ export const UpdateVideoBody = t.Composite(
       passthrough: t.Optional(t.Nullable(Passthrough)),
       aiEnabled: t.Optional(t.Nullable(AiEnabled)),
       aiLanguage: t.Optional(t.Nullable(AiLanguage)),
+      keepSource: t.Optional(
+        t.Boolean({
+          description:
+            "Keep the source file whatever the organization's source retention. Once the policy deleted it, `sourceDeletedAt` is set and re-transcoding needs a new file.",
+        }),
+      ),
     }),
   ],
   { minProperties: 1, description: "Send at least one field; only those change." },

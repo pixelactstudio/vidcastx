@@ -4,7 +4,7 @@ import { t } from "elysia";
 
 import { organizationSettings } from "@vidcastx/database/schema/organization-settings-schema";
 
-import { MAX_PLAYBACK_TOKEN_TTL_SECONDS, MAX_TRASH_RETENTION_DAYS } from "./service";
+import { MAX_PLAYBACK_TOKEN_TTL_SECONDS, MAX_SOURCE_RETENTION_DAYS, MAX_TRASH_RETENTION_DAYS } from "./service";
 
 const _settingsSelect = createSelectSchema(organizationSettings);
 
@@ -43,6 +43,14 @@ const fields = {
       maximum: MAX_TRASH_RETENTION_DAYS,
       description:
         "Days a trashed video is kept before it is deleted for good. `null`: the server's `TRASH_RETENTION_DAYS` (30 unless set; 0 there keeps trash for good).",
+    }),
+  ),
+  sourceRetentionDays: t.Nullable(
+    t.Integer({
+      minimum: 0,
+      maximum: MAX_SOURCE_RETENTION_DAYS,
+      description:
+        "Days a ready video's source file is kept before it is deleted; the HLS renditions stay. `0` keeps sources for good. `null`: the server's `SOURCE_RETENTION_DAYS` (unset keeps them). Videos with `keepSource` keep theirs. Retrying, adding downloads or clips need the source: after it is deleted, replace the video's file.",
     }),
   ),
   playbackTokenTtlSeconds: t.Nullable(
@@ -98,6 +106,7 @@ export const OrganizationSettingsResponse = t.Composite([
     "aiSummary",
     "aiTranslation",
     "trashRetentionDays",
+    "sourceRetentionDays",
     "playbackTokenTtlSeconds",
     "liveLatency",
     "liveDvrWindowSeconds",
@@ -115,6 +124,7 @@ export const OrganizationSettingsResponse = t.Composite([
       {
         captionLanguages: t.Array(t.String()),
         trashRetentionDays: t.Integer(),
+        sourceRetentionDays: t.Integer({ description: "`SOURCE_RETENTION_DAYS`; 0 when unset (sources kept for good)." }),
         playbackTokenTtlSeconds: t.Integer(),
         liveDvrMaxSeconds: t.Integer(),
       },

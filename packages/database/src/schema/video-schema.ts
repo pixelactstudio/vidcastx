@@ -111,6 +111,12 @@ export const videos = pgTable(
     /** MIME type the source upload was started with; presigned part URLs require it. */
     sourceContentType: text("source_content_type"),
     metadata: jsonb("metadata").default({}), // Metadata associated with the video
+    /** When the video last became `ready`; the source retention policy counts from it. */
+    readyAt: timestamp("ready_at"),
+    /** Keep the source file whatever the organization's source retention (CFGM-13). */
+    keepSource: boolean("keep_source").notNull().default(false),
+    /** When the source retention policy deleted the source file; re-transcoding then needs a new upload. */
+    sourceDeletedAt: timestamp("source_deleted_at"),
     createdAt: timestamp("created_at").defaultNow().notNull(), // The timestamp when the video was created
     updatedAt: timestamp("updated_at")
       .defaultNow()
@@ -134,6 +140,10 @@ export const videos = pgTable(
     index("video_pinned_idx")
       .on(table.orgId, table.pinned)
       .where(sql`${table.pinned} = true`),
+    // The source retention job looks for ready videos whose source is still stored.
+    index("video_source_retention_idx")
+      .on(table.readyAt)
+      .where(sql`${table.status} = 'ready' AND ${table.sourceDeletedAt} IS NULL AND ${table.keepSource} = false`),
     // The trash purge looks for videos trashed before a cutoff.
     index("video_deletedAt_idx")
       .on(table.deletedAt)

@@ -42,6 +42,7 @@ import {
 } from "./model";
 import { presentVideo } from "./presenter";
 import { VideoService } from "./service";
+import { SOURCE_DELETED_MESSAGE } from "./source-retention";
 import { scheduleStoryboard } from "./storyboard";
 import { deleteVideoPermanently } from "./trash";
 import { refuseDeclaredSize } from "./upload-limits";
@@ -63,6 +64,7 @@ const STORYBOARD_REFUSALS = {
   not_ready: "The video is not ready",
   trashed: "The video is in the trash",
   no_source: "The video's source file is no longer stored",
+  source_deleted: SOURCE_DELETED_MESSAGE,
 } as const;
 
 /** An upload its uploader started and never finished (they may discard it without a manager role). */
@@ -172,7 +174,7 @@ const videoItemController = new Elysia({
     {
       detail: operation("Videos", "Generate a storyboard", {
         description:
-          "Queues a storyboard-only job that renders the scrub-preview storyboard from the kept source file, for videos transcoded before storyboards existed. The video stays ready and playable meanwhile; once done, playback metadata carries `storyboardUrl`. Needs an owner or admin role (API keys qualify).",
+          "Queues a storyboard-only job that renders the scrub-preview storyboard from the kept source file, for videos transcoded before storyboards existed. Refused with 409 once the source retention policy deleted the source. The video stays ready and playable meanwhile; once done, playback metadata carries `storyboardUrl`. Needs an owner or admin role (API keys qualify).",
       }),
       requireManager: true,
       response: {
@@ -196,7 +198,7 @@ const videoItemController = new Elysia({
     {
       detail: operation("Videos", "Retry a failed video", {
         description:
-          "Queues a `failed` video for transcoding again from the source file its upload kept, for a failure with a passing cause (a restart, a full disk, a storage outage). `failureReason` is cleared, and the video goes on to send `video.processing` and `video.ready` or `video.failed`. Refused with 409 when the video is not failed, is in the trash, or its source is gone (an aborted upload). Needs an owner or admin role (API keys qualify), or the member who uploaded the video.",
+          "Queues a `failed` video for transcoding again from the source file its upload kept, for a failure with a passing cause (a restart, a full disk, a storage outage). `failureReason` is cleared, and the video goes on to send `video.processing` and `video.ready` or `video.failed`. Refused with 409 when the video is not failed, is in the trash, or its source is gone (an aborted upload, or deleted by the source retention policy: replace the file instead). Needs an owner or admin role (API keys qualify), or the member who uploaded the video.",
       }),
       beforeHandle: function requireManagerOrUploader({ video, principal, status }) {
         return canManage(principal.role) || (principal.userId !== null && video.uploaderId === principal.userId)

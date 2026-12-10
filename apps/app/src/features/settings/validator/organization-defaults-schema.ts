@@ -47,6 +47,8 @@ export type AiDefaultsValues = z.infer<typeof AiDefaultsSchema>;
 
 export const RetentionDefaultsSchema = z.object({
   trashRetentionDays: optionalWholeNumber(1, 365, "days"),
+  /** "0" keeps source files for good. */
+  sourceRetentionDays: optionalWholeNumber(0, 36_500, "days"),
   playbackTokenTtlMinutes: optionalWholeNumber(1, 7 * 24 * 60, "minutes"),
 });
 export type RetentionDefaultsValues = z.infer<typeof RetentionDefaultsSchema>;
