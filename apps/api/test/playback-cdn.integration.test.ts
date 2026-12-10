@@ -278,9 +278,11 @@ describe("CDN delivery of a signed video", () => {
     const { dir, playbackId } = await seedVideo(storage(), "private");
     const { token } = await signPlaybackToken(playbackId, 600);
 
-    expect(await segmentUrls(playbackId, token)).toEqual([
-      `https://storage.test/${dir}/0_segment000.ts?signed=1&expires=7200`,
-      `https://storage.test/${dir}/0_segment001.ts?signed=1&expires=7200`,
+    // API-08: the presigned segments never outlive the token (600 s, a second or so already spent).
+    const urls = await segmentUrls(playbackId, token);
+    expect(urls.map((url) => url.replace(/expires=(59\d|600)$/, "expires=token"))).toEqual([
+      `https://storage.test/${dir}/0_segment000.ts?signed=1&expires=token`,
+      `https://storage.test/${dir}/0_segment001.ts?signed=1&expires=token`,
     ]);
     const res = await get(`${API}/${playbackId}/segments/signed/1/0_segment000.ts?token=${token}`);
     expect(res.status).toBe(404);
