@@ -9,7 +9,7 @@ Every video has two public pages on the web app that need no sign-in: a watch pa
 
 ![The public watch page with the player, the title, the date and a share card with the link and embed code](/images/dashboard/watch-page.webp)
 
-The watch page lives at `/v/` followed by the playback ID, for example `https://videos.example.com/v/pb_…`. It shows the player, the title, the duration and upload date, the description, the **Chapters** when the video has any, and the **Transcript** when the AI pipeline made one; clicking a chapter or a transcript line jumps to it, and **Download** saves the transcript as a text file. Anyone who can play the video can read its transcript, as they can its captions.
+The watch page lives at `/v/` followed by the playback ID, for example `https://videos.example.com/v/pb_…`. It shows the organization's logo and name when it set them ([Branding](/docs/dashboard/defaults#branding)), then the player, the title, the duration and upload date, the description, the **Chapters** when the video has any, and the **Transcript** when the AI pipeline made one; clicking a chapter or a transcript line jumps to it, and **Download** saves the transcript as a text file. Anyone who can play the video can read its transcript, as they can its captions.
 
 Below, a **Share** card lets viewers pass the video on: **Link** with a copy button, the **Embed code** with **Copy embed code**, and the **Web component** snippet with **Copy web component**. A watch page opened from a signed link has no share card, since the link only works with its token.
 
@@ -62,16 +62,23 @@ Combine them with `&`, for example `?token=eyJ…&t=90`.
 
 ## Link previews
 
-When someone posts the watch link of a public video in a chat or social app, the page gives that app a title, a description and the poster as the image, and a player card pointing at the embed. The web app also answers [oEmbed](https://oembed.com) requests at `/oembed?url=` followed by the watch or embed link, which some sites use to embed a video from its link alone. A private video gets no player card and no oEmbed answer.
+When someone posts the watch link of a public video in a chat or social app, the page gives that app a title, a description and the poster as the image, and a player card pointing at the embed. The web app also answers [oEmbed](https://oembed.com) requests at `/oembed?url=` followed by the watch or embed link, which some sites use to embed a video from its link alone. A private video gets no player card and no oEmbed answer, and neither does a video whose watch page or embed is turned off.
+
+## Who can watch, and where
+
+A private video can also be watched with its password, or by the organization's members, and any video can be kept to some sites or networks, or have its watch page or embed turned off. See [Viewer access](/docs/dashboard/video-page#viewer-access).
 
 ## When a video cannot play
 
-| Message                      | Why                                                                                  |
-| ---------------------------- | ------------------------------------------------------------------------------------ |
-| **Video not found**          | The video does not exist, is in the trash, or is not ready yet.                      |
-| **This video is private**    | The video is private and the link has no token. Ask for a link that includes access. |
-| **This link has expired**    | The link's token expired or is not valid. Ask for a new link.                        |
-| **Could not load the video** | Something went wrong between the web app and the API. Try again in a moment.         |
+| Message                            | Why                                                                                  |
+| ---------------------------------- | ------------------------------------------------------------------------------------ |
+| **Video not found**                | The video does not exist, is in the trash, or is not ready yet.                      |
+| **This video is private**          | The video is private and the link has no token. Ask for a link that includes access. |
+| **This link has expired**          | The link's token expired or is not valid. Ask for a new link.                        |
+| **This video is protected**        | The video has a password. Type it and choose **Watch**.                              |
+| **Sign in to watch**               | The video is for members of its organization. **Sign in** brings you back to it.     |
+| **This video is for members only** | You are signed in, but not as a member of the video's organization.                  |
+| **Could not load the video**       | Something went wrong between the web app and the API. Try again in a moment.         |
 
 A page showing one of these messages is kept out of search engines.
 

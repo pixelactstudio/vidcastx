@@ -3,8 +3,10 @@ import type { QueryKey } from "@tanstack/react-query";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import type { VideoViewerSettingsPatch } from "#app/features/videos/types";
 import type { ListedVideoPatch } from "#app/lib/library-cache";
 import { useActiveOrg } from "#app/features/organizations";
+import { viewerSettingsQueryOptions } from "#app/features/videos/api/video-queries";
 import { api } from "#app/lib/api";
 import { errorMessage, unwrap } from "#app/lib/api-error";
 import { patchListedVideo } from "#app/lib/library-cache";
@@ -431,5 +433,20 @@ export function useTakedown(videoId: string) {
       await invalidate();
     },
     onError: reportFailure("Could not change the takedown"),
+  });
+}
+
+/** Saves part of a video's viewer settings; the cache takes the API's answer. */
+export function useUpdateViewerSettings(videoId: string, successMessage = "Viewer settings saved") {
+  const queryClient = useQueryClient();
+  const { id: orgId } = useActiveOrg();
+  return useMutation({
+    mutationFn: async (patch: VideoViewerSettingsPatch) =>
+      unwrap(await api.api.v1.videos({ id: videoId })["viewer-settings"].patch(patch)),
+    onSuccess: (settings) => {
+      queryClient.setQueryData(viewerSettingsQueryOptions(orgId, videoId).queryKey, settings);
+      toast.success(successMessage);
+    },
+    onError: reportFailure("Could not save the viewer settings"),
   });
 }

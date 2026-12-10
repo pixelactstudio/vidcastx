@@ -3,6 +3,12 @@ import { aiConfig } from "@server/ai/config";
 import { env } from "@server/env";
 import { liveSettings } from "@server/live/settings";
 import { playbackSettings } from "@server/modules/v1/playback/settings";
+import {
+  invalidIpRule,
+  isDomainPattern,
+  normalizeDomains,
+  normalizeIpRules,
+} from "@server/modules/v1/viewer-access/rules";
 
 import { and, eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -143,6 +149,12 @@ async function patchError(orgId: string, patch: OrganizationSettingsPatch): Prom
     if (!folder) return "Folder not found";
   }
   if (patch.brandLogoUrl && !URL.canParse(patch.brandLogoUrl)) return "brandLogoUrl is not a valid URL";
+  const badDomain = patch.embedDomains?.find((domain) => !isDomainPattern(domain));
+  if (badDomain !== undefined) return `"${badDomain}" is not a host name`;
+  for (const list of [patch.ipAllowList, patch.ipDenyList]) {
+    const bad = list ? invalidIpRule(list) : null;
+    if (bad !== null) return `"${bad}" is not an IP address or CIDR range`;
+  }
   const { liveDvrMaxSeconds } = instanceDefaults();
   if (patch.liveDvrWindowSeconds !== undefined && patch.liveDvrWindowSeconds > liveDvrMaxSeconds) {
     return liveDvrMaxSeconds === 0
@@ -157,6 +169,15 @@ function distinct(languages: string[] | null | undefined): string[] | null | und
   return languages ? [...new Set(languages)] : languages;
 }
 
+/** The domain and address lists of a patch as they are stored: trimmed, distinct, domains in lower case. */
+function normalizedLists(patch: OrganizationSettingsPatch): OrganizationSettingsPatch {
+  const lists: OrganizationSettingsPatch = {};
+  if (patch.embedDomains) lists.embedDomains = normalizeDomains(patch.embedDomains);
+  if (patch.ipAllowList) lists.ipAllowList = normalizeIpRules(patch.ipAllowList);
+  if (patch.ipDenyList) lists.ipDenyList = normalizeIpRules(patch.ipDenyList);
+  return lists;
+}
+
 export const OrganizationSettingsService = {
   get: loadOrganizationSettings,
 
@@ -168,7 +189,7 @@ export const OrganizationSettingsService = {
     if (Object.keys(patch).length === 0) return { ok: true as const, settings: current };
     const [row] = await db
       .update(organizationSettings)
-      .set({ ...patch, captionLanguages: distinct(patch.captionLanguages) })
+      .set({ ...patch, ...normalizedLists(patch), captionLanguages: distinct(patch.captionLanguages) })
       .where(eq(organizationSettings.orgId, orgId))
       .returning();
     if (!row) throw new Error(`Settings of organization ${orgId} vanished during the update`);

@@ -70,13 +70,39 @@ A **private** video that is ready shows **Signed link** instead, to share it wit
 - **Signed embed URL**, the embed page address with the same token,
 - the date and time until which they work.
 
-Copy them then: the token is shown only once. **Create another** makes a fresh link. To embed a video on another site without tokens, make it public.
+Copy them then: the token is shown only once. **Create another** makes a fresh link. To embed a video on another site without tokens, make it public, or protect it with a password.
 
 **Links handed out** lists the links that have not expired yet, with their label, who made them and when they expire. **Revoke** on a link stops it at once, after you confirm; **Revoke all** (shown with two or more active links) stops every link of the video. A revoked link stays in the list with a **Revoked** badge until it would have expired. Viewers who already started playing may keep the parts of the video their player loaded. See [Share links](/docs/video/signed-playback#share-links).
 
 ## Playback IDs
 
 The **Playback IDs** card lists the video's playback IDs: its own (**Default**, public or signed as its visibility says) and any extra ones, each **Public** or **Signed**. Owners and admins pick a **Policy** and choose **Add playback ID** to add one, for example a public ID for a private video's trailer page, or **Revoke** an extra ID, which stops it playing at once. See [Several playback IDs](/docs/video/signed-playback#several-playback-ids).
+
+## Viewer access
+
+The **Viewer access** card says who can watch the video and where. Owners and admins change it; members see it without **Save**. Changes reach viewers within a minute. [Viewer access](/docs/video/viewer-access) explains each setting.
+
+| Field                                 | What it does                                                                                                                          |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| **Who can watch**                     | For a private video: **Only people with a signed link**, **Anyone with the password**, or **Signed-in members of this organization**. |
+| **Password** / **New password**       | Shows with password access. At least 4 characters. Leave **New password** empty to keep the one set.                                  |
+| **Watch page**, **Embed**             | **Organization default**, **On** or **Off**. Off answers "not found" on that page.                                                    |
+| **Choose this video's embed domains** | On: only the sites listed under **Allowed embed domains** can frame or play the video. Off: the organization's list.                  |
+| **Choose this video's networks**      | On: **Allowed addresses** and **Blocked addresses** for this video. Off: the organization's.                                          |
+
+## Calls to action
+
+The **Calls to action** card lists the buttons the player shows over the video or on its end screen. **Add call to action** asks for:
+
+| Field                            | Meaning                                                                             |
+| -------------------------------- | ----------------------------------------------------------------------------------- |
+| **Where**                        | **Over the video, for a while**, or **On the end screen** (one per video).          |
+| **Message**                      | Optional text next to the button, up to 140 characters.                             |
+| **Button label**                 | Up to 40 characters.                                                                |
+| **Link**                         | An `http://` or `https://` address. It opens in a new tab.                          |
+| **Appears at**, **Goes away at** | Over the video only: times such as `0:30` or `90`. Empty **Goes away at**: the end. |
+
+The trash button next to one removes it. A video has up to 10. See [Calls to action](/docs/video/player#calls-to-action) for how the player shows them.
 
 ## Chapters, summary and transcript
 

@@ -20,6 +20,7 @@ import { insightsQueryOptions, videoQueryOptions } from "#app/features/videos/ap
 import { AccessibilityBadge } from "#app/features/videos/components/accessibility-badge";
 import { AiStatusCard } from "#app/features/videos/components/ai-status-card";
 import { CaptionEditor } from "#app/features/videos/components/caption-editor";
+import { CallsToActionCard } from "#app/features/videos/components/calls-to-action-card";
 import { CaptionsCard } from "#app/features/videos/components/captions-card";
 import { InsightsTabs } from "#app/features/videos/components/insights-tabs";
 import { PlaybackIdsCard } from "#app/features/videos/components/playback-ids-card";
@@ -34,6 +35,7 @@ import { VideoInfoCard } from "#app/features/videos/components/video-info-card";
 import { VideoPlayerPanel } from "#app/features/videos/components/video-player-panel";
 import { VideoStatusBadge } from "#app/features/videos/components/video-status-badge";
 import { REVIEW_STATUS_LABELS } from "#app/features/videos/utils/review";
+import { ViewerAccessCard } from "#app/features/videos/components/viewer-access-card";
 import { ApiError } from "#app/lib/api-error";
 import { formatDuration, formatViews } from "#app/lib/format";
 
@@ -273,7 +275,18 @@ export function VideoPage({ videoId, startAt, moveAction, playlistAction }: Vide
             <ReviewCard orgId={orgId} videoId={data.id} status={data.reviewStatus} canDecide={canManage} canRequest />
           )}
           <ShareCard video={data} />
-          {data.deletedAt ? null : <PlaybackIdsCard videoId={data.id} canManage={canManage} />}
+          {data.deletedAt ? null : (
+            <>
+              <PlaybackIdsCard videoId={data.id} canManage={canManage} />
+              <ViewerAccessCard
+                orgId={orgId}
+                videoId={data.id}
+                isPrivate={data.visibility !== "public"}
+                canManage={canManage}
+              />
+              <CallsToActionCard orgId={orgId} videoId={data.id} canManage={canManage} />
+            </>
+          )}
           <VideoInfoCard video={data} canManage={canManage} />
         </div>
       </div>

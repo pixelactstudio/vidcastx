@@ -27,3 +27,9 @@ export const progressRateLimiter: Limiter = new RedisRateLimiter("progress", { l
 
 /** `POST /v1/playback/:playbackId/reports`: 5 abuse reports per 10 minutes per client address. */
 export const reportRateLimiter: Limiter = new RedisRateLimiter("abuse-reports", { limit: 5, windowMs: 600_000 });
+
+/**
+ * `POST /v1/playback/:playbackId/unlock`: 10 password tries per minute per client address, so a
+ * video's password cannot be guessed by brute force.
+ */
+export const unlockRateLimiter: Limiter = new RedisRateLimiter("unlock", { limit: 10, windowMs: 60_000 });
