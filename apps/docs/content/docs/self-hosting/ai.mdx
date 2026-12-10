@@ -7,7 +7,7 @@ AI is optional. Vidcastx ships no models: it calls hosted APIs such as OpenAI an
 
 ## What each provider enables
 
-When a video finishes transcoding, the API runs up to four stages, depending on what you configured:
+When a video finishes transcoding, the API runs up to six stages, depending on what you configured:
 
 | Stage                | Needs                          | Produces                                                                                    |
 | -------------------- | ------------------------------ | ------------------------------------------------------------------------------------------- |
@@ -15,6 +15,8 @@ When a video finishes transcoding, the API runs up to four stages, depending on 
 | Chapters and summary | An LLM, and the transcript     | A chapter list with start times, and a short summary                                        |
 | Embed                | Embeddings, and the transcript | Vectors for [semantic search](/docs/video/search)                                           |
 | Translate            | An LLM, and the transcript     | A `translated` caption track per language in `AI_CAPTION_LANGUAGES`                         |
+| Tags                 | An LLM, and the transcript     | Up to 10 keywords, when the organization turns tags on in Settings → AI                     |
+| Extraction           | An LLM, and the transcript     | JSON in the organization's own schema, when it sets an extraction prompt in Settings → AI   |
 
 Every stage starts from the transcript, so speech-to-text is what turns the pipeline on. A run only starts for a video with a speech track, which the transcoder extracts from any source that has audio.
 
@@ -52,7 +54,7 @@ All of these are API settings in `prod.env`. The live worker also reads the thre
 | `AI_CAPTION_LANGUAGES`   | none                        | Languages every transcript's captions are translated into, as comma-separated BCP 47 tags: `es,fr,pt-BR`. An organization can choose its own. |
 | `AI_WORKER_ENABLED`      | `true`                      | Run the AI worker in this API process. Set `false` on API replicas that should only serve HTTP.                                               |
 | `AI_WORKER_CONCURRENCY`  | `2`                         | AI runs one API process works on at once.                                                                                                     |
-| `AI_FEATURES`            | all                         | The outputs to make: `transcript`, `insights`, `embeddings`, `translation`, comma-separated.                                                  |
+| `AI_FEATURES`            | all                         | The outputs to make: `transcript`, `insights`, `embeddings`, `translation`, `tags`, `extraction`, comma-separated.                            |
 | `AI_AUTO_RUN`            | `all`                       | `none` runs AI only on request: a re-run or `POST /api/v1/ai/backfill`.                                                                       |
 
 Provider limits, all optional: `AI_STT_TIMEOUT_SECONDS` and `AI_LLM_TIMEOUT_SECONDS` (600; raise them for a slow local model), `AI_STT_CHUNK_SECONDS` (600, the length of each piece of speech sent), `AI_LLM_MAX_TOKENS` (16000), `AI_LLM_CONTEXT_TOKENS` (150000 for Claude, 24000 for an OpenAI-compatible server; a longer transcript is summarised in parts), `AI_TRANSLATION_BATCH_SIZE` (50) and `AI_EMBEDDINGS_TIMEOUT_SECONDS` (60). See [Configuration](/docs/self-hosting/configuration).
@@ -81,6 +83,45 @@ The two base URLs do different jobs. Setting `AI_LLM_BASE_URL` selects an OpenAI
 The API refuses to start, with a message naming the problem, when the chosen provider is missing what it needs: `AI_LLM_PROVIDER=anthropic` without `ANTHROPIC_API_KEY`, an OpenAI-compatible server without `AI_LLM_MODEL`, or a tag in `AI_CAPTION_LANGUAGES` that is not a language tag.
 
 Claude replies through structured outputs, so its JSON always fits the schema. An OpenAI-compatible server is asked for a JSON object (`response_format: json_object`), with the schema in the prompt. Vidcastx validates every reply. An invalid one is sent back to the model with the error, once; a second invalid reply fails the stage with an error naming the model, and the job's retries apply. The AI job records which provider ran it.
+
+## Usage, cost and limits
+
+Every stage run records what it spent: seconds of audio sent to speech-to-text, and tokens the LLM and embeddings read and wrote. Set unit prices to turn that into an estimated cost in US dollars. An unset price counts as free.
+
+| Variable                                 | Notes                                                                     |
+| ---------------------------------------- | ------------------------------------------------------------------------- |
+| `AI_PRICE_STT_PER_MINUTE`                | Dollars per minute of audio. OpenAI's `whisper-1` is `0.006`.             |
+| `AI_PRICE_LLM_INPUT_PER_MILLION_TOKENS`  | Dollars per million tokens the LLM reads.                                 |
+| `AI_PRICE_LLM_OUTPUT_PER_MILLION_TOKENS` | Dollars per million tokens the LLM writes.                                |
+| `AI_PRICE_EMBEDDINGS_PER_MILLION_TOKENS` | Dollars per million tokens sent to embeddings.                            |
+| `AI_MONTHLY_MINUTES_LIMIT`               | Most minutes of audio each organization may transcribe per month.         |
+| `AI_MONTHLY_COST_LIMIT_USD`              | Most estimated spend in dollars per organization per month. Needs prices. |
+
+A month is a calendar month in UTC. An organization can set lower limits of its own in Settings → AI; the lower one applies. Once a month reaches a limit, new runs are refused: automatic runs are skipped, and a re-run, a translation or a backfill answers `409`. A run that is already going finishes. Usage is a ledger of its own, so it survives re-runs and the clean-up of old AI jobs.
+
+Where to read it:
+
+| Where                                | What                                                                  |
+| ------------------------------------ | --------------------------------------------------------------------- |
+| Settings → AI in the web app         | The month's usage against the limits, by stage                        |
+| `GET /api/v1/ai/usage?month=2026-12` | Totals and stages for a month; `limitReached` says which limit is hit |
+| `GET /api/v1/videos/{id}/insights`   | `audioSeconds` and `estimatedCostUsd` for each stage of a video       |
+| MCP `get_ai_usage`                   | The same as the usage endpoint                                        |
+
+Costs are estimates. Providers round and bill in their own ways, so check their invoices for what you pay.
+
+## Tags, instructions and extraction
+
+These run per organization and are off until an owner or admin turns them on in Settings → AI (`PATCH /api/v1/ai/settings`):
+
+| Setting           | Effect                                                                                                                                                                                                                |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tags              | A `generate_tags` stage gives each video up to 10 keywords, in `aiTags`.                                                                                                                                              |
+| Instructions      | Extra text for the chapters, summary and tags prompts, such as a tone or terms to use. The built-in rules still apply.                                                                                                |
+| Extraction prompt | An `extract` stage answers the prompt for every video, as JSON in `extraction`.                                                                                                                                       |
+| Extraction schema | The shape of that JSON: a JSON Schema object of objects, arrays, strings (with an optional `enum`), numbers, integers and booleans. Every property is always present. Without one, the answer is `{ "answer": "…" }`. |
+
+Both stages read the title, the summary and as much of the transcript as `AI_LLM_CONTEXT_TOKENS` allows. A reply of the wrong shape is asked for once more; a second one fails the stage. `AI_FEATURES` can turn either off for the whole server.
 
 ## Caption translation
 

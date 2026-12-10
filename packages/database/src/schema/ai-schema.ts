@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm";
-import { index, integer, jsonb, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { bigint, boolean, index, integer, jsonb, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 import { generateId } from "../utils/id";
 import { organization } from "./auth-schema";
@@ -12,6 +12,8 @@ export const jobTypeEnum = pgEnum("ai_job_type", [
   "clean_mode",
   "generate_metadata",
   "embed",
+  "generate_tags",
+  "extract",
 ]);
 
 export const jobStatusEnum = pgEnum("ai_job_status", ["pending", "processing", "completed", "failed"]);
@@ -32,7 +34,13 @@ export const aiJobs = pgTable(
     type: jobTypeEnum("type").notNull(), // The type of AI job
     provider: text("provider").notNull(), // The provider of the AI service
     tokensUsed: integer("tokens_used").default(0), // The number of tokens used for the job
-    costInCents: integer("cost_in_cents").default(0), // The cost of the job in cents
+    /** Of `tokensUsed`, the tokens the model wrote; null when the provider reports only a total. */
+    outputTokens: integer("output_tokens"),
+    /** Seconds of audio sent to speech-to-text (the transcribe stage). */
+    audioSeconds: integer("audio_seconds"),
+    costInCents: integer("cost_in_cents").default(0), // The cost of the job in cents, rounded
+    /** Estimated cost in millionths of a US dollar, from the configured unit prices (AI-18). */
+    costMicros: bigint("cost_micros", { mode: "number" }),
     executionTimeMs: integer("execution_time_ms"), // The time taken to execute the job in milliseconds
     status: jobStatusEnum("status").default("pending").notNull(), // The status of the job
     errorLog: text("error_log"), // Log of any errors that occurred during the job
@@ -69,3 +77,86 @@ export const aiJobsRelations = relations(aiJobs, ({ one }) => ({
     references: [assets.id],
   }),
 }));
+
+/**
+ * What every AI stage spent, one row per stage run (AI-18). Unlike `ai_job`,
+ * whose rows a re-run replaces and the retention job prunes, this ledger is
+ * kept, so monthly usage and limits count every run.
+ */
+export const aiUsage = pgTable(
+  "ai_usage",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => generateId("aiu")),
+    orgId: text("org_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    videoId: text("video_id").references(() => videos.id, { onDelete: "set null" }),
+    /** The pipeline stage (`transcribe`, `generate_metadata`, …). */
+    stage: text("stage").notNull(),
+    provider: text("provider").notNull(),
+    model: text("model"),
+    audioSeconds: integer("audio_seconds").default(0).notNull(),
+    /** Tokens the model read; a provider that reports only a total counts it all here. */
+    inputTokens: integer("input_tokens").default(0).notNull(),
+    outputTokens: integer("output_tokens").default(0).notNull(),
+    /** Estimated cost in millionths of a US dollar; 0 when no unit price is configured. */
+    costMicros: bigint("cost_micros", { mode: "number" }).default(0).notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    // Monthly usage sums one organization's rows from a date.
+    index("ai_usage_orgId_createdAt_idx").on(table.orgId, table.createdAt),
+    index("ai_usage_videoId_idx").on(table.videoId),
+  ],
+);
+
+/**
+ * One organization's AI settings beyond the on/off switches of
+ * `organization_settings`: monthly limits (AI-18), tags, its own
+ * instructions and a structured extraction (MKT-43). Created with the
+ * column defaults the first time it is read.
+ */
+export const aiOrgSettings = pgTable("ai_org_settings", {
+  orgId: text("org_id")
+    .primaryKey()
+    .references(() => organization.id, { onDelete: "cascade" }),
+  /** Tag every video with keywords from its transcript. */
+  tagsEnabled: boolean("tags_enabled").default(false).notNull(),
+  /** Extra instructions for chapters, summary and tags (tone, terms, audience). */
+  instructions: text("instructions"),
+  /** What to extract from every transcript; null turns extraction off. */
+  extractionPrompt: text("extraction_prompt"),
+  /** JSON Schema of the extraction's result; null: `{ "answer": string }`. */
+  extractionSchema: jsonb("extraction_schema"),
+  /** Most minutes of audio transcribed per calendar month (UTC); null: the server's limit, if any. */
+  monthlyMinutesLimit: integer("monthly_minutes_limit"),
+  /** Most estimated spend per calendar month (UTC), in US cents; null: the server's limit, if any. */
+  monthlyCostLimitCents: integer("monthly_cost_limit_cents"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at")
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
+});
+
+/** What the tags and extraction stages produced for a video (MKT-43). */
+export const videoAiOutputs = pgTable("video_ai_output", {
+  videoId: text("video_id")
+    .primaryKey()
+    .references(() => videos.id, { onDelete: "cascade" }),
+  /** Keywords the LLM chose, most relevant first; null until the tags stage ran. */
+  tags: jsonb("tags").$type<string[]>(),
+  tagsModel: text("tags_model"),
+  tagsUpdatedAt: timestamp("tags_updated_at"),
+  /** The extraction's result, shaped by the organization's schema; null until it ran. */
+  extraction: jsonb("extraction"),
+  extractionModel: text("extraction_model"),
+  extractionUpdatedAt: timestamp("extraction_updated_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at")
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
+});

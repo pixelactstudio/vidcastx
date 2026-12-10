@@ -12,6 +12,8 @@ import { videoAiQueue } from "@vidcastx/queue";
 import type { AiStage } from "./stages";
 import { needsNoTranslation, translationSource } from "./caption-translation";
 import { aiCapabilities, aiConfig } from "./config";
+import { overAiLimit } from "./limits";
+import { resolveOrgAiExtras } from "./org-settings";
 import { orgStages } from "./org-stages";
 import { aiAllowedFor } from "./policy";
 import { plannedStages, stageProvider } from "./stages";
@@ -43,9 +45,23 @@ export type ScheduleRefusal =
   | "not_ready"
   | "no_audio"
   | "no_transcript"
-  | "running";
+  | "running"
+  | "over_limit";
 
 export type ScheduleResult = { ok: true; stages: AiStage[] } | { ok: false; reason: ScheduleRefusal };
+
+/** Why an AI re-run was refused, as a client reads it (REST and MCP). */
+export const RERUN_REFUSALS: Record<Exclude<ScheduleRefusal, "not_found">, string> = {
+  disabled: "AI is not configured on this server",
+  on_request: "AI runs only on request on this server",
+  opted_out: "AI is turned off for this video",
+  no_transcript: "The video has no transcript yet; run transcribe first",
+  org_disabled: "AI is turned off in this organization's settings",
+  not_ready: "The video is not ready",
+  no_audio: "The video has no audio track",
+  running: "An AI run is already in progress",
+  over_limit: "The organization has reached its monthly AI limit",
+};
 
 /** What the planning transaction decided: the rows to queue, or why not. */
 type Planned<Reason> = { ok: true; ids: string[]; orgId: string } | { ok: false; reason: Reason };
@@ -140,11 +156,13 @@ export async function scheduleVideoAi(videoId: string, options: ScheduleOptions 
     if (await isRunning(tx, videoId)) return { ok: false, reason: "running" };
     if (!stages.includes("transcribe") && !(await findTranscript(videoId)))
       return { ok: false, reason: "no_transcript" };
+    // A month past the organization's AI limit starts nothing new (AI-18).
+    if (await overAiLimit(video.orgId)) return { ok: false, reason: "over_limit" };
     // The organization's stage switches narrow the run. Whether AI runs at
     // all was settled by `aiAllowedFor` (the video's own switch wins over
     // the organization's default), so only the per-stage switches apply here.
-    const { ai } = await resolveOrgDefaults(video.orgId);
-    const allowed = orgStages(aiCapabilities(config), { ...ai, enabled: true });
+    const [{ ai }, extras] = await Promise.all([resolveOrgDefaults(video.orgId), resolveOrgAiExtras(video.orgId)]);
+    const allowed = orgStages(aiCapabilities(config), { ...ai, enabled: true }, extras);
     const runStages = stages.filter((stage) => allowed.includes(stage));
     if (runStages.length === 0) return { ok: false, reason: "org_disabled" };
     if (options.language !== undefined) {
@@ -198,7 +216,8 @@ type TranslationRefusal =
   | "not_ready"
   | "no_captions"
   | "running"
-  | "nothing_to_translate";
+  | "nothing_to_translate"
+  | "over_limit";
 
 export type TranslationScheduleResult = { ok: true; languages: string[] } | { ok: false; reason: TranslationRefusal };
 
@@ -228,6 +247,7 @@ export async function scheduleCaptionTranslation(
     if (!translationSource(tracks, trackSet.transcriptLanguage)) return { ok: false, reason: "no_captions" };
     if (await isRunning(tx, videoId)) return { ok: false, reason: "running" };
     if (targets.length === 0) return { ok: false, reason: "nothing_to_translate" };
+    if (await overAiLimit(video.orgId)) return { ok: false, reason: "over_limit" };
 
     const previous = await tx
       .select({ id: aiJobs.id, params: aiJobs.params })
@@ -286,7 +306,9 @@ async function backfillCandidates(orgId: string, limit: number): Promise<string[
   return rows.map((row) => row.id);
 }
 
-export type BackfillResult = { ok: true; queued: number; more: boolean } | { ok: false; reason: "disabled" };
+export type BackfillResult =
+  | { ok: true; queued: number; more: boolean }
+  | { ok: false; reason: "disabled" | "over_limit" };
 
 /**
  * Queue AI for up to `limit` ready videos of the org that have no
@@ -295,6 +317,7 @@ export type BackfillResult = { ok: true; queued: number; more: boolean } | { ok:
  */
 export async function scheduleAiBackfill(orgId: string, limit: number): Promise<BackfillResult> {
   if (plannedStages(aiCapabilities(aiConfig())).length === 0) return { ok: false, reason: "disabled" };
+  if (await overAiLimit(orgId)) return { ok: false, reason: "over_limit" };
   const candidates = await backfillCandidates(orgId, limit);
   let queued = 0;
   for (const videoId of candidates.slice(0, limit)) {

@@ -3,7 +3,7 @@ import { objectStorage } from "@server/lib/object-storage";
 
 import { and, asc, eq, isNull } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
-import { aiJobs } from "@vidcastx/database/schema/ai-schema";
+import { aiJobs, videoAiOutputs } from "@vidcastx/database/schema/ai-schema";
 import { videoChapters, videoSummaries } from "@vidcastx/database/schema/transcript-schema";
 
 import { aiCapabilities, aiConfig } from "./config";
@@ -24,19 +24,51 @@ function targetLanguage(params: unknown): string | null {
 /** Every stage of the run, in run order; translations by language. */
 async function stagesOf(videoId: string) {
   const rows = await db
-    .select({ type: aiJobs.type, status: aiJobs.status, tokensUsed: aiJobs.tokensUsed, params: aiJobs.params })
+    .select({
+      type: aiJobs.type,
+      status: aiJobs.status,
+      tokensUsed: aiJobs.tokensUsed,
+      audioSeconds: aiJobs.audioSeconds,
+      costMicros: aiJobs.costMicros,
+      params: aiJobs.params,
+    })
     .from(aiJobs)
     .where(eq(aiJobs.videoId, videoId));
   return rows
     .flatMap((row) =>
       isAiStage(row.type)
-        ? [{ stage: row.type, status: row.status, tokensUsed: row.tokensUsed, language: targetLanguage(row.params) }]
+        ? [
+            {
+              stage: row.type,
+              status: row.status,
+              tokensUsed: row.tokensUsed,
+              audioSeconds: row.audioSeconds,
+              // Millionths of a dollar on the row; dollars for people.
+              estimatedCostUsd: row.costMicros === null ? null : row.costMicros / 1_000_000,
+              language: targetLanguage(row.params),
+            },
+          ]
         : [],
     )
     .toSorted(
       (a, b) =>
         AI_STAGES.indexOf(a.stage) - AI_STAGES.indexOf(b.stage) || (a.language ?? "").localeCompare(b.language ?? ""),
     );
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** The video's AI tags and extraction result (MKT-43); empty until those stages ran. */
+async function aiOutputsOf(videoId: string) {
+  const [row] = await db
+    .select({ tags: videoAiOutputs.tags, extraction: videoAiOutputs.extraction })
+    .from(videoAiOutputs)
+    .where(eq(videoAiOutputs.videoId, videoId))
+    .limit(1);
+  const extraction: unknown = row?.extraction;
+  return { aiTags: stringArray(row?.tags), extraction: isObject(extraction) ? extraction : null };
 }
 
 /**
@@ -46,7 +78,7 @@ async function stagesOf(videoId: string) {
  * with its target `language`. Error logs and storage keys stay internal.
  */
 export async function videoInsights(videoId: string) {
-  const [stages, transcript, chapterRows, [summary], captionTracks] = await Promise.all([
+  const [stages, transcript, chapterRows, [summary], captionTracks, outputs] = await Promise.all([
     stagesOf(videoId),
     findTranscript(videoId),
     db
@@ -65,6 +97,7 @@ export async function videoInsights(videoId: string) {
       .where(eq(videoSummaries.videoId, videoId))
       .limit(1),
     listCaptionTracks(videoId),
+    aiOutputsOf(videoId),
   ]);
 
   return {
@@ -83,6 +116,8 @@ export async function videoInsights(videoId: string) {
         }
       : null,
     chapters: chapterRows,
+    aiTags: outputs.aiTags,
+    extraction: outputs.extraction,
     captions: await Promise.all(
       captionTracks.map(async (track) => ({
         language: track.language,

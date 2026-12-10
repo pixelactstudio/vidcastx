@@ -46,9 +46,11 @@ describe("with no AI provider configured", () => {
       llm: null,
       embeddings: null,
       captionLanguages: [],
-      features: ["transcript", "insights", "embeddings", "translation"],
+      features: ["transcript", "insights", "embeddings", "translation", "tags", "extraction"],
       autoRun: true,
       tuning: {},
+      prices: {},
+      limits: {},
     });
   });
 
@@ -110,6 +112,8 @@ describe("with no AI provider configured", () => {
       summary: null,
       chapters: [],
       captions: [],
+      aiTags: [],
+      extraction: null,
     });
 
     const transcript = await api.v1.videos({ id: video.id }).transcript.get({ headers: session.headers });
