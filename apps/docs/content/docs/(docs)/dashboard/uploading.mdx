@@ -37,25 +37,37 @@ A file with another extension, an empty file or a file over 50 GB is refused wit
 
 **External ID** and **Passthrough** are your own data; see [Developer fields](/docs/dashboard/video-page#developer-fields). Choose **Upload** (or **Upload 3 videos** for three files) to start.
 
-With one file, the dialog shows its progress and a **Cancel upload** button, then **Open video** once the file is uploaded. With several, each video takes its title from its file name, the dialog closes, and a message says their progress shows in the corner. Closing the dialog never stops an upload.
+With one file, the dialog shows its progress and a **Cancel upload** button, then **Open video** once the file is uploaded. With several, each video takes its title from its file name, the dialog closes, and a message says their progress shows in the corner. Two files upload at a time and the rest wait their turn, so a large batch does not compete with itself for bandwidth. Closing the dialog never stops an upload.
 
 ### How the file travels
 
 The dashboard first creates a draft video, then sends the file directly from your browser to the storage bucket in parts, four at a time, using upload addresses the API signs for each part. The file does not pass through the API. When the last part arrives, the API marks the video for processing.
 
-The upload runs in your browser tab. You can move around the dashboard while it runs, but keep the tab open until the upload says it is done.
+The upload runs in your browser tab. You can move around the dashboard while it runs. Closing or reloading the tab while an upload runs asks you to confirm first. A part that fails is retried a few times (after 1, 3, 5, 10 and 20 seconds) before the upload counts as failed.
+
+### Resuming an upload
+
+The browser remembers every upload it starts until the last part arrives, for up to 7 days. If the tab was closed or reloaded, or the connection dropped, the tray lists the upload under **Interrupted uploads** the next time you open the dashboard in the same browser:
+
+- **Resume** asks for the file again. Choose the same file (same name, size and modification date): the dashboard asks the API which parts storage already has and sends only the rest.
+- **Discard** aborts the multipart upload and deletes the draft video, so nothing is left in the library.
+
+If the video already finished uploading in the meantime, **Resume** just removes the entry.
 
 ### The uploads tray
 
 A tray in the bottom right corner lists this session's uploads, so you can follow them from any page:
 
-| Status line                       | Meaning                                              |
-| --------------------------------- | ---------------------------------------------------- |
-| Preparing...                      | The draft video is being created.                    |
+| Status line                         | Meaning                                              |
+| ----------------------------------- | ---------------------------------------------------- |
+| Waiting for the uploads ahead of it | Two uploads run at a time; this one is next in line. |
+| Preparing...                        | The draft video is being created.                    |
 | Uploading 42%                     | Parts are being sent.                                |
 | Uploaded. Processing has started. | Every part arrived. **Open** goes to the video page. |
 | Cancelled                         | You cancelled it.                                    |
 | An error message                  | The upload failed, with the reason.                  |
+
+A failed upload has **Retry**, which continues it from the parts that already arrived, and **Discard**, which aborts it and deletes the draft video.
 
 The **×** next to a running upload cancels it: the dashboard stops sending, asks the API to abort the multipart upload, and deletes the draft video, so nothing is left in the library. **Clear finished** removes the uploads that are no longer running from the tray.
 

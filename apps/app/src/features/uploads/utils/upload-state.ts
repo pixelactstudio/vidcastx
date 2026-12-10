@@ -1,4 +1,4 @@
-export type UploadStatus = "creating" | "uploading" | "complete" | "error" | "cancelled";
+export type UploadStatus = "queued" | "creating" | "uploading" | "complete" | "error" | "cancelled";
 
 export interface UploadItem {
   id: string;
@@ -24,7 +24,7 @@ export function removeUpload(uploads: readonly UploadItem[], id: string): Upload
 }
 
 export function isActive(item: Pick<UploadItem, "status">): boolean {
-  return item.status === "creating" || item.status === "uploading";
+  return item.status === "queued" || item.status === "creating" || item.status === "uploading";
 }
 
 /** Drops everything that has finished one way or another. */

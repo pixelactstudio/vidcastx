@@ -2,17 +2,28 @@ import AwsS3 from "@uppy/aws-s3";
 import Uppy from "@uppy/core";
 
 import type { UploadDraftInput } from "#app/features/uploads/utils/upload-request";
+import type { ResumableUpload } from "#app/features/uploads/utils/upload-resume";
+import { resumableStore } from "#app/features/uploads/stores/resumable-store";
 import { uploadStore } from "#app/features/uploads/stores/upload-store";
 import {
   buildCompleteParts,
   buildCreateVideoBody,
   resolveContentType,
 } from "#app/features/uploads/utils/upload-request";
+import { isSameFile, resumeAction } from "#app/features/uploads/utils/upload-resume";
 import { toPercent } from "#app/features/uploads/utils/upload-state";
 import { api } from "#app/lib/api";
 import { errorMessage, unwrap } from "#app/lib/api-error";
+import { createLimiter } from "#app/lib/concurrency";
 
 const PART_CONCURRENCY = 4;
+
+/** Retries of a failed part or signature before the upload fails (Uppy waits this long, in ms, before each). */
+const PART_RETRY_DELAYS = [0, 1000, 3000, 5000, 10_000, 20_000];
+
+/** Uploads that send parts at once; the others wait as `queued`. Each sends `PART_CONCURRENCY` parts. */
+const UPLOAD_CONCURRENCY = 2;
+const queue = createLimiter(UPLOAD_CONCURRENCY);
 
 /** How long a cancelled upload waits for the server to abort its multipart upload before discarding the draft. */
 const ABORT_WAIT_MS = 5000;
@@ -21,6 +32,8 @@ const ABORT_WAIT_MS = 5000;
 const running = new Map<string, Uppy>();
 /** Uploads the user cancelled; their late rejections are not errors. */
 const cancelled = new Set<string>();
+/** The file and draft of each upload of this tab, so a failed one can be retried. */
+const sources = new Map<string, { file: File; title: string; onSettled?: () => void }>();
 
 interface StartUploadInput extends UploadDraftInput {
   file: File;
@@ -53,8 +66,11 @@ interface UploadSession {
   abortSettled: () => Promise<void>;
 }
 
-/** An Uppy instance that uploads one file to the given draft video with S3 multipart. */
-function createUppy(videoId: string): UploadSession {
+/**
+ * An Uppy instance that uploads one file to the given draft video with S3 multipart. Every
+ * multipart upload it starts is remembered (`resumableStore`) so it can continue after a refresh.
+ */
+function createUppy(videoId: string, file: File, title: string): UploadSession {
   const video = api.api.v1.videos({ id: videoId });
   const uppy = new Uppy({ autoProceed: false, restrictions: { maxNumberOfFiles: 1 } });
   let multipartStarted = false;
@@ -63,9 +79,20 @@ function createUppy(videoId: string): UploadSession {
   uppy.use(AwsS3, {
     shouldUseMultipart: true,
     limit: PART_CONCURRENCY,
-    createMultipartUpload: async (file) => {
+    retryDelays: PART_RETRY_DELAYS,
+    createMultipartUpload: async (uppyFile) => {
       multipartStarted = true;
-      const init = unwrap(await video.multipart.init.post({ contentType: resolveContentType(file) }));
+      const init = unwrap(await video.multipart.init.post({ contentType: resolveContentType(uppyFile) }));
+      resumableStore.save({
+        videoId,
+        uploadId: init.uploadId,
+        key: init.key,
+        title,
+        filename: file.name,
+        size: file.size,
+        lastModified: file.lastModified,
+        savedAt: Date.now(),
+      });
       return { uploadId: init.uploadId, key: init.key };
     },
     signPart: async (_file, { uploadId, partNumber }) => {
@@ -105,6 +132,43 @@ async function discardDraft(videoId: string, abortSettled?: () => Promise<void>)
   } catch (error) {
     console.error(`could not discard the draft ${videoId} of a cancelled upload`, error);
   }
+  resumableStore.forget(videoId);
+}
+
+/**
+ * Uploads `file` into the draft `videoId`. With `resume`, it continues that multipart upload:
+ * Uppy lists the parts storage already has and sends only the others.
+ */
+async function uploadToDraft(
+  id: string,
+  videoId: string,
+  file: File,
+  title: string,
+  resume: Pick<ResumableUpload, "uploadId" | "key"> | null,
+): Promise<void> {
+  uploadStore.patch(id, { videoId, status: "uploading", error: null });
+  const { uppy, abortSettled } = createUppy(videoId, file, title);
+  running.set(id, uppy);
+  uppy.on("progress", (percent) => {
+    uploadStore.patch(id, { progress: toPercent(percent) });
+  });
+
+  try {
+    const fileId = uppy.addFile({ name: file.name, type: resolveContentType(file), data: file });
+    if (resume) uppy.setFileState(fileId, { s3Multipart: { uploadId: resume.uploadId, key: resume.key } });
+    const result = await uppy.upload();
+    if (cancelled.has(id)) return;
+    if (!result) throw new Error("The upload did not start");
+    const failure = result.failed?.[0];
+    if (failure) throw new Error(failure.error ?? "The upload failed");
+    resumableStore.forget(videoId);
+    sources.delete(id);
+    uploadStore.patch(id, { status: "complete", progress: 100 });
+  } finally {
+    running.delete(id);
+    uppy.destroy();
+    if (cancelled.has(id)) await discardDraft(videoId, abortSettled);
+  }
 }
 
 async function uploadFile(id: string, input: StartUploadInput): Promise<void> {
@@ -115,27 +179,32 @@ async function uploadFile(id: string, input: StartUploadInput): Promise<void> {
     await discardDraft(videoId);
     return;
   }
-  uploadStore.patch(id, { videoId, status: "uploading" });
+  await uploadToDraft(id, videoId, input.file, input.title, null);
+}
 
-  const { uppy, abortSettled } = createUppy(videoId);
-  running.set(id, uppy);
-  uppy.on("progress", (percent) => {
-    uploadStore.patch(id, { progress: toPercent(percent) });
-  });
+/** Runs one upload of this tab when a slot is free, and records how it ended. */
+function run(id: string, filename: string, work: () => Promise<void>, onSettled?: () => void): void {
+  queue
+    .run(async () => {
+      // Cancelled while it waited: nothing was created or sent.
+      if (cancelled.has(id)) return;
+      uploadStore.patch(id, { status: "creating" });
+      await work();
+    })
+    .catch((error: unknown) => {
+      if (cancelled.has(id)) return;
+      console.error(`upload of ${filename} failed`, error);
+      uploadStore.patch(id, { status: "error", error: errorMessage(error, "The upload failed") });
+    })
+    .finally(() => {
+      onSettled?.();
+    });
+}
 
-  try {
-    uppy.addFile({ name: input.file.name, type: resolveContentType(input.file), data: input.file });
-    const result = await uppy.upload();
-    if (cancelled.has(id)) return;
-    if (!result) throw new Error("The upload did not start");
-    const failure = result.failed?.[0];
-    if (failure) throw new Error(failure.error ?? "The upload failed");
-    uploadStore.patch(id, { status: "complete", progress: 100 });
-  } finally {
-    running.delete(id);
-    uppy.destroy();
-    if (cancelled.has(id)) await discardDraft(videoId, abortSettled);
-  }
+function addItem(file: File, title: string, videoId: string | null): string {
+  const id = crypto.randomUUID();
+  uploadStore.add({ id, filename: file.name, title, status: "queued", progress: 0, videoId, error: null });
+  return id;
 }
 
 /**
@@ -144,32 +213,100 @@ async function uploadFile(id: string, input: StartUploadInput): Promise<void> {
  * Returns the upload's id.
  */
 export function startUpload(input: StartUploadInput): string {
-  const id = crypto.randomUUID();
-  uploadStore.add({
-    id,
-    filename: input.file.name,
-    title: input.title,
-    status: "creating",
-    progress: 0,
-    videoId: null,
-    error: null,
-  });
-
-  uploadFile(id, input)
-    .catch((error: unknown) => {
-      if (cancelled.has(id)) return;
-      console.error(`upload of ${input.file.name} failed`, error);
-      uploadStore.patch(id, { status: "error", error: errorMessage(error, "The upload failed") });
-    })
-    .finally(() => {
-      input.onSettled?.();
-    });
+  const id = addItem(input.file, input.title, null);
+  sources.set(id, { file: input.file, title: input.title, onSettled: input.onSettled });
+  run(id, input.file.name, () => uploadFile(id, input), input.onSettled);
   return id;
+}
+
+/** The draft's status, or null when it is gone. */
+async function draftStatus(videoId: string): Promise<string | null> {
+  const response = await api.api.v1.videos({ id: videoId }).get();
+  if (response.status === 404) return null;
+  return unwrap(response).status;
+}
+
+/**
+ * Tries a failed upload of this tab again. It continues the multipart upload it had started (only
+ * the missing parts are sent), or starts one on the same draft, or creates the draft again.
+ */
+export function retryUpload(id: string): void {
+  const source = sources.get(id);
+  const item = uploadStore.getSnapshot().find((upload) => upload.id === id);
+  if (!source || item?.status !== "error") return;
+  uploadStore.patch(id, { status: "queued", error: null });
+  const { videoId } = item;
+  run(
+    id,
+    source.file.name,
+    async () => {
+      if (!videoId) {
+        await uploadFile(id, { file: source.file, title: source.title });
+        return;
+      }
+      const remembered = resumableStore.find(videoId);
+      await uploadToDraft(id, videoId, source.file, source.title, remembered ?? null);
+    },
+    source.onSettled,
+  );
+}
+
+/** Why a file cannot continue a remembered upload; null when it can. */
+export function resumeMismatch(upload: ResumableUpload, file: File): string | null {
+  return isSameFile(upload, file)
+    ? null
+    : `Choose the same file as before: ${upload.filename}. A different or edited file cannot continue this upload.`;
+}
+
+/**
+ * Continues an upload a refresh, a closed tab or a lost connection interrupted, with the same file
+ * chosen again. Returns the new upload's id, or null when the video no longer waits for it.
+ */
+export async function resumeUpload(upload: ResumableUpload, file: File): Promise<string | null> {
+  const status = await draftStatus(upload.videoId);
+  if (resumeAction(status) === "forget") {
+    resumableStore.forget(upload.videoId);
+    return null;
+  }
+  const id = addItem(file, upload.title, upload.videoId);
+  sources.set(id, { file, title: upload.title });
+  run(id, file.name, () => uploadToDraft(id, upload.videoId, file, upload.title, upload));
+  return id;
+}
+
+/**
+ * Gives up an interrupted upload: aborts its multipart upload and deletes its draft, so the
+ * library keeps no video that can never finish. A video that is no longer a draft is left alone.
+ */
+export async function discardInterrupted(upload: ResumableUpload): Promise<void> {
+  const status = await draftStatus(upload.videoId);
+  if (resumeAction(status) === "forget") {
+    resumableStore.forget(upload.videoId);
+    return;
+  }
+  const video = api.api.v1.videos({ id: upload.videoId });
+  try {
+    unwrap(await video.multipart.abort.delete({ uploadId: upload.uploadId }));
+  } catch (error) {
+    // Storage may already have dropped the multipart upload; the draft still goes.
+    console.warn(`could not abort the multipart upload of ${upload.videoId}`, error);
+  }
+  await discardDraft(upload.videoId);
 }
 
 /** Stops an upload, aborts its multipart upload on the server and deletes its draft video. */
 export function cancelUpload(id: string): void {
   cancelled.add(id);
+  sources.delete(id);
   uploadStore.patch(id, { status: "cancelled" });
-  running.get(id)?.cancelAll();
+  const uppy = running.get(id);
+  if (uppy) {
+    uppy.cancelAll();
+    return;
+  }
+  // A failed upload has nothing running: discard its draft directly.
+  const item = uploadStore.getSnapshot().find((upload) => upload.id === id);
+  const remembered = item?.videoId ? resumableStore.find(item.videoId) : undefined;
+  if (remembered) void discardInterrupted(remembered);
+  else if (item?.videoId) void discardDraft(item.videoId);
 }
