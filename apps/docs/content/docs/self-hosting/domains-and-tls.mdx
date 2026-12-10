@@ -215,7 +215,7 @@ Docker writes its own firewall rules for published ports, so a host firewall suc
 
 ## TLS
 
-Serve all three addresses over HTTPS once the install is public. A page on `https://` cannot load `http://` segments or upload parts, and browsers only allow the camera for [going live from the browser](/docs/live/going-live-from-the-browser) on secure pages. With HTTPS, the API also marks its session cookie `Secure`.
+Serve all three addresses over HTTPS once the install is public. A page on `https://` cannot load `http://` segments or upload parts, and browsers only allow the camera for [going live from the browser](/docs/live/going-live-from-the-browser) on secure pages. With HTTPS, the API also marks its session cookie `Secure`, and the web app and the API send `Strict-Transport-Security` (see [Security headers](/docs/self-hosting/security#security-headers)).
 
 ## Live ingest addresses
 

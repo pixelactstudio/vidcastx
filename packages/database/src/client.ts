@@ -2,15 +2,22 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 
 import { env } from "./env";
+import { logIdleClientErrors, poolConfig } from "./pool";
 import * as schema from "./schema";
 
 /**
  * CACHE THE CONNECTION POOL
- * This prevents creating multiple connection pools during Next.js Hot Reloads.
+ * This prevents creating multiple connection pools during dev hot reloads.
  */
 const globalForDb = globalThis as unknown as { conn: Pool | undefined };
 
-const pool = globalForDb.conn ?? new Pool({ connectionString: env.DATABASE_URL });
+function createPool(): Pool {
+  const created = new Pool(poolConfig(env));
+  logIdleClientErrors(created);
+  return created;
+}
+
+const pool = globalForDb.conn ?? createPool();
 
 if (env.NODE_ENV !== "production") {
   globalForDb.conn = pool;

@@ -3,6 +3,7 @@ import { initAuth } from "@vidcastx/auth";
 import { emailSettings } from "../email/mailer";
 import { queuedMailSender } from "../email/sender";
 import { env } from "../env";
+import { authLogLevel } from "../lib/request-logger";
 
 /**
  * The web app's origin: the first trusted origin, which is where invitation links lead.
@@ -32,4 +33,5 @@ export const auth = initAuth({
     appUrl: appOrigin.replace(/\/+$/, ""),
     verificationRequired: emailSettings.verificationRequired,
   },
+  logLevel: authLogLevel(env.LOG_LEVEL),
 });
