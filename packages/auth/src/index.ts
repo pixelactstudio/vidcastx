@@ -16,7 +16,7 @@
 import type { BetterAuthOptions } from "better-auth";
 import { APIError, betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { captcha, customSession, openAPI, organization } from "better-auth/plugins";
+import { captcha, customSession, haveIBeenPwned, openAPI, organization } from "better-auth/plugins";
 
 import { and, eq, isNull } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -55,6 +55,9 @@ function authNotInitialised(): Promise<void> {
 // Public options
 // -----------------------------------------------------------------------------
 
+/** The longest password accepted. The web app's forms use the same limit. */
+const MAX_PASSWORD_LENGTH = 128;
+
 /**
  * Runtime configuration for `initAuth`. All values come from the consumer
  * app's validated environment; only the OAuth credentials are optional. If the consumer
@@ -86,6 +89,12 @@ export interface InitAuthOptions {
    * rate limits on it and ignores `X-Forwarded-For`, which a client can forge.
    */
   clientIpHeader?: string | undefined;
+  /**
+   * Refuse new passwords found in the Have I Been Pwned corpus (sign-up,
+   * change and reset). Only the first five characters of the password's
+   * SHA-1 leave the server. Off by default, for installs without internet.
+   */
+  passwordBreachCheck?: boolean | undefined;
   /** Rate limit the auth routes. Defaults to on in production only (Better Auth's default). */
   rateLimitEnabled?: boolean | undefined;
   /**
@@ -236,7 +245,9 @@ export function initAuth(options: InitAuthOptions) {
       enabled: true,
       requireEmailVerification: options.email.verificationRequired,
       minPasswordLength: 8,
-      maxPasswordLength: 32,
+      // NIST SP 800-63B: accept at least 64 characters, so passphrases and
+      // password managers' defaults fit.
+      maxPasswordLength: MAX_PASSWORD_LENGTH,
       sendResetPassword: emails.sendResetPassword,
       resetPasswordTokenExpiresIn: EMAIL_LINK_TTL_SECONDS.resetPassword,
       // A reset usually means the old password may be known to someone else.
@@ -579,6 +590,10 @@ export function initAuth(options: InitAuthOptions) {
 
       // Sign-up, sign-in and password reset need a solved captcha when one is configured.
       ...(options.captcha ? [captchaPlugin(options.captcha)] : []),
+
+      ...(options.passwordBreachCheck
+        ? [haveIBeenPwned({ customPasswordCompromisedMessage: "This password appears in a data breach. Choose another." })]
+        : []),
 
       // Adds organizations, members, invitations, and teams. Our extensions:
       //   - `organization.deletedAt` column (for soft delete)

@@ -102,7 +102,7 @@ export function SignUpForm({
               label="Password"
               type="password"
               autoComplete="new-password"
-              description="8 to 32 characters."
+              description="8 to 128 characters."
             />
           )}
         </form.AppField>

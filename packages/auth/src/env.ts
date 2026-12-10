@@ -23,6 +23,10 @@ export function authEnv() {
       GOOGLE_CLIENT_ID: z.string().min(1).optional(),
       GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
 
+      // Refuse new passwords found in Have I Been Pwned (k-anonymity: only a
+      // 5-character hash prefix leaves the server). Needs internet access.
+      PASSWORD_BREACH_CHECK: z.stringbool().default(false),
+
       // Captcha on sign-up, sign-in and password reset. Off unless all three are set.
       CAPTCHA_PROVIDER: z.enum(["turnstile", "hcaptcha"]).optional(),
       CAPTCHA_SITE_KEY: z.string().min(1).optional(),

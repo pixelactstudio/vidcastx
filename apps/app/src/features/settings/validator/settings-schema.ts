@@ -8,7 +8,7 @@ export type ProfileValues = z.infer<typeof ProfileSchema>;
 export const ChangePasswordSchema = z
   .object({
     currentPassword: z.string().min(1, "Enter your current password"),
-    newPassword: z.string().min(8, "Use at least 8 characters").max(32, "Use at most 32 characters"),
+    newPassword: z.string().min(8, "Use at least 8 characters").max(128, "Use at most 128 characters"),
     confirmPassword: z.string(),
     revokeOtherSessions: z.boolean(),
   })

@@ -29,6 +29,7 @@ export const auth = initAuth({
   clientIpHeader: AUTH_CLIENT_IP_HEADER,
   signUpMode: env.SIGN_UP_MODE,
   captcha: captchaSettings ?? undefined,
+  passwordBreachCheck: env.PASSWORD_BREACH_CHECK,
   // Its videos and live streams stop playing at once, not when a cached lookup expires.
   onOrganizationDeleted: async (organizationId) => {
     const playbackIds = await organizationPlaybackIds(organizationId);
