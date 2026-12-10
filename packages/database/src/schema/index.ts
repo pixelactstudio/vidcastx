@@ -8,3 +8,4 @@ export * from "./api-key-schema";
 export * from "./webhook-schema";
 export * from "./upload-schema";
 export * from "./live-stream-schema";
+export * from "./organization-settings-schema";

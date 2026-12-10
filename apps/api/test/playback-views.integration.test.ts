@@ -10,8 +10,8 @@ import { api, useTestApp } from "./helpers/app";
 import { createSession } from "./helpers/auth";
 
 useTestApp();
-beforeEach(() => {
-  viewRateLimiter.clear();
+beforeEach(async () => {
+  await viewRateLimiter.clear();
 });
 
 const API = "http://localhost:4001/api/v1/playback";

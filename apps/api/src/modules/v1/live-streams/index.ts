@@ -12,6 +12,7 @@ import { discardRecordingVideos, queueRecordingBestEffort } from "@server/live/r
 import { liveSettings } from "@server/live/settings";
 import { signalLiveEndedBestEffort } from "@server/live/signals";
 import { isLive } from "@server/live/transitions";
+import { resolveOrgDefaults } from "@server/modules/v1/organization-settings/service";
 import { invalidatePlayable } from "@server/modules/v1/playback/cache";
 import { playbackTokenTtl } from "@server/modules/v1/playback/settings";
 import { signPlaybackToken } from "@server/modules/v1/playback/token";
@@ -40,8 +41,6 @@ import {
 } from "./model";
 import { LiveStreamService } from "./service";
 import { simulcastTargetController } from "./simulcast-targets";
-
-/** Default playback-token lifetime: one hour, as for videos. */
 
 /**
  * TURN credentials outlive the publish token: coturn checks them again on every allocation refresh,
@@ -168,7 +167,7 @@ const liveStreamItemController = new Elysia({
   .post(
     "/playback-token",
     async function createLiveStreamPlaybackToken({ liveStream, body, status }) {
-      const lifetime = playbackTokenTtl(body?.ttlSeconds);
+      const lifetime = playbackTokenTtl(body?.ttlSeconds, (await resolveOrgDefaults(liveStream.orgId)).playbackTokenTtlSeconds);
       if (!lifetime.ok) return status(400, { error: lifetime.error });
       const { token, expiresAt } = await signPlaybackToken(liveStream.playbackId, lifetime.ttlSeconds);
       return { token, expiresAt: expiresAt.toISOString() };
@@ -176,7 +175,7 @@ const liveStreamItemController = new Elysia({
     {
       detail: operation("Live Streams", "Create a playback token", {
         description:
-          "Mint a short-lived JWT for watching a `signed` (private) live stream. Pass it as `?token=` on every playback URL, exactly as for signed videos. The lifetime defaults to one hour and is at most seven days; the server's operator can change both (`PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, `PLAYBACK_TOKEN_MAX_TTL_SECONDS`).",
+          "Mint a short-lived JWT for watching a `signed` (private) live stream. Pass it as `?token=` on every playback URL, exactly as for signed videos. The lifetime defaults to the organization's `playbackTokenTtlSeconds` setting (else the server's `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, one hour) and is at most the server's `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (seven days unless changed).",
       }),
       body: PlaybackTokenBody,
       response: { 200: PlaybackTokenResponse, 400: ErrorResponse, 404: ErrorResponse },

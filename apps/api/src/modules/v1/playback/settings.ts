@@ -30,18 +30,19 @@ export function presignSeconds(grant: PlaybackGrant | undefined, now = new Date(
 }
 
 /**
- * The lifetime of a playback token a caller asked for: the default when they
- * named none, or a refusal when it is longer than the server allows.
+ * The lifetime of a playback token a caller asked for: `fallback` (the
+ * organization's default, else the server's) when they named none, capped by
+ * the server's maximum, or a refusal when they asked for longer than that.
  */
 export function playbackTokenTtl(
   requested: number | undefined,
+  fallback: number = playbackSettings.tokenDefaultTtlSeconds,
 ): { ok: true; ttlSeconds: number } | { ok: false; error: string } {
-  const ttlSeconds = requested ?? playbackSettings.tokenDefaultTtlSeconds;
-  if (ttlSeconds > playbackSettings.tokenMaxTtlSeconds) {
+  if (requested !== undefined && requested > playbackSettings.tokenMaxTtlSeconds) {
     return {
       ok: false,
       error: `ttlSeconds is longer than this server allows (${String(playbackSettings.tokenMaxTtlSeconds)} seconds)`,
     };
   }
-  return { ok: true, ttlSeconds: Math.min(ttlSeconds, playbackSettings.tokenMaxTtlSeconds) };
+  return { ok: true, ttlSeconds: Math.min(requested ?? fallback, playbackSettings.tokenMaxTtlSeconds) };
 }

@@ -1,0 +1,34 @@
+---
+title: Defaults
+description: Set what an organization's new videos and live streams start with, its AI, how long its trash is kept, its playback token lifetime and its branding.
+---
+
+**Defaults** (sidebar, **Settings**) holds the organization's settings. Owners and admins change them; members see them without the **Save** buttons. Each card saves on its own and applies to what is created from then on. The API has the same settings: see [Settings and defaults](/docs/organizations#settings-and-defaults).
+
+## New videos and live streams
+
+**Default visibility** is what a new upload, import or live stream gets when nobody chose one: **Private** needs a signed playback token, **Public** plays for anyone with the playback ID. **Default folder** is where they land; the library root unless you pick one. An upload, an API request or a live stream form that chooses a visibility or folder keeps its choice.
+
+## AI
+
+These apply only when the server has AI set up ([AI providers](/docs/self-hosting/ai)).
+
+- **Run AI on new videos** off: no transcript, captions, chapters, summary or search index for this organization's videos. **Re-run AI** on a video is refused too.
+- **Transcript and captions** off stops the whole run, since every other stage reads the transcript.
+- **Chapters** and **Summary** come from one call to the language model; with both off, it is skipped.
+- **Translate captions** adds a caption track in each language below.
+- **Choose this organization's languages**: off, captions are translated into the server's languages (listed under the switch). On, type your own, such as `es, fr, pt-BR`; leave the field empty to translate into none.
+
+## Trash and playback tokens
+
+**Keep trashed videos for (days)**: 1 to 365. The hourly purge deletes a trashed video for good once it is older than this. Empty: 30 days.
+
+**Playback token lifetime (minutes)**: how long a playback token lasts when it is minted without a lifetime. Up to seven days. Empty: 60 minutes.
+
+## Live streams
+
+**Latency**, **DVR window**, **Reconnect window** and **Record each session as a video** are what a new live stream starts with; each stream can still change them on its own page. A stream created with live captions always gets standard latency. The DVR field shows only when the server allows DVR, and is capped by the server's limit. **Visibility of recordings** gives the videos that recordings become their own visibility, or the stream's.
+
+## Branding
+
+**Display name**, **Accent colour** (`#rrggbb`) and **Logo URL** (`https://`). They are stored now; the watch page and the player will use them in a later release.

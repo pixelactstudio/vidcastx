@@ -2,6 +2,8 @@ import type { AssetType, videos } from "@vidcastx/database/schema/video-schema";
 import { objectStorage } from "@server/lib/object-storage";
 import { masterPlaylistUrl, posterUrl, previewUrl } from "@server/modules/v1/playback/urls";
 
+import { transcoderFailureMessage } from "./failure-reasons";
+
 type Video = typeof videos.$inferSelect;
 
 export interface AssetRef {
@@ -19,15 +21,17 @@ export const INGEST_FAILED_REASON = "Could not fetch the source URL";
 export const RECORDING_FAILED_REASON = "Could not save the live recording";
 
 /**
- * Coarse, client-safe failure reason. The raw `errorReason` can hold
- * transcoder output and internal paths, so it never leaves the API.
+ * Client-safe failure reason. The raw `errorReason` can hold transcoder
+ * output and internal paths, so it never leaves the API: a transcoder
+ * failure code becomes a message of the API's own, anything else
+ * "Processing failed".
  */
 export function toFailureReason(video: Pick<Video, "status" | "errorReason">): string | null {
   if (video.status !== "failed") return null;
   if (video.errorReason === UPLOAD_ABORTED_REASON) return "Upload was cancelled";
   if (video.errorReason === INGEST_FAILED_REASON) return INGEST_FAILED_REASON;
   if (video.errorReason === RECORDING_FAILED_REASON) return RECORDING_FAILED_REASON;
-  return "Processing failed";
+  return transcoderFailureMessage(video.errorReason);
 }
 
 /**

@@ -1,27 +1,31 @@
 import { Redis } from "ioredis";
 
-import { env } from "./env";
+import type { RedisRole } from "./options";
+import { env, envValidationSkipped } from "./env";
+import { redisOptions } from "./options";
 
-const globalForRedis = globalThis as unknown as { redis: Redis | undefined };
+const globalForRedis = globalThis as unknown as { redis: Redis | undefined; requestRedis: Redis | undefined };
 
-const createRedisClient = () => {
-  const client = new Redis({
-    host: env.REDIS_HOST,
-    port: env.REDIS_PORT,
-    password: env.REDIS_PASSWORD,
-    db: env.REDIS_DB,
-    maxRetriesPerRequest: null,
-  });
+const createRedisClient = (role: RedisRole) => {
+  const client = envValidationSkipped ? new Redis({ lazyConnect: true }) : new Redis(redisOptions(env, role));
 
   client.on("error", (err) => {
-    console.error("[Redis] Connection Error:", err);
+    console.error(`[Redis] Connection error (${role} client):`, err);
   });
 
   return client;
 };
 
-export const redis = globalForRedis.redis ?? createRedisClient();
+/** The queue connection (BullMQ): commands wait while Redis is away. */
+export const redis = globalForRedis.redis ?? createRedisClient("queue");
+
+/**
+ * For commands on a request path (sessions, rate limits, locks, health): fails within
+ * REDIS_COMMAND_TIMEOUT_MS when Redis is away, so a request answers an error instead of hanging.
+ */
+export const requestRedis = globalForRedis.requestRedis ?? createRedisClient("request");
 
 if (env.NODE_ENV !== "production") {
   globalForRedis.redis = redis;
+  globalForRedis.requestRedis = requestRedis;
 }

@@ -6,6 +6,8 @@ import { unstorableTextState } from "@vidcastx/database/utils/errors";
 import { auth } from "./auth/server";
 import { env } from "./env";
 import { requestIdOf } from "./lib/request-id";
+import { MAINTENANCE_RESPONSE, refusedByMaintenance } from "./lib/maintenance";
+import { apiSecurityHeaders } from "./lib/security-headers";
 import { authProvidersController } from "./modules/config";
 import { healthController } from "./modules/health";
 import { mcpController } from "./modules/mcp";
@@ -18,7 +20,13 @@ import { apiRouter } from "./router";
  * The HTTP application without process concerns (listening, cron, tracing).
  * `index.ts` wraps it for production; tests drive it via `app.handle()`.
  */
+const securityHeaders = apiSecurityHeaders(env.API_PUBLIC_URL);
+
 export const app = new Elysia({ name: "api-app" })
+  // First, so early answers (preflights, segment HEAD), errors and the mounted auth handler carry them too.
+  .onRequest(function addSecurityHeaders({ set }) {
+    Object.assign(set.headers, securityHeaders);
+  })
   // Every response carries the request's ID, which the error log quotes, so a caller can point support at one request.
   .onRequest(function tagRequest({ request, set }) {
     set.headers["x-request-id"] = requestIdOf(request);
@@ -40,6 +48,13 @@ export const app = new Elysia({ name: "api-app" })
       maxAge: 300,
     }),
   )
+  // After CORS, so a browser can read the refusal. Playback views (a write) also pause.
+  .onRequest(function refuseChangesInMaintenance({ request, set }) {
+    if (!refusedByMaintenance(request.method, new URL(request.url).pathname)) return;
+    set.status = 503;
+    set.headers["retry-after"] = "300";
+    return MAINTENANCE_RESPONSE;
+  })
   // Centralized error handling — registered before routes so it catches all of them
   .onError(({ code, error, request, status }) => {
     // Schema validation failed (body, query, params, headers)

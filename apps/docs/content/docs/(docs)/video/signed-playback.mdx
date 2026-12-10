@@ -7,7 +7,7 @@ A `private` video has the `signed` playback policy: every playback request must 
 
 ## Create a token
 
-`POST /api/v1/videos/{id}/playback-token` takes an optional `ttlSeconds`: from 60 seconds to seven days, one hour by default. The server's operator can change both with `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS` and `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (up to a year); a longer request answers `400`.
+`POST /api/v1/videos/{id}/playback-token` takes an optional `ttlSeconds`: from 60 seconds to seven days. Without it, the token lives for the organization's `playbackTokenTtlSeconds` ([settings](/docs/organizations#settings-and-defaults)), else the server's default of one hour. The server's operator can change the default and the longest lifetime with `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS` and `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (up to a year); a longer request answers `400`.
 
 ```bash
 curl -X POST https://videos.example.com/api/v1/videos/vid_4f9KqZ2xLm7Rt0WbN8cYe/playback-token \

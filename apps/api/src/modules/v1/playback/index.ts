@@ -1,7 +1,6 @@
 import type { ObjectInfo } from "@vidcastx/storage";
-import { env } from "@server/env";
 import { WHEP_SESSION_ID } from "@server/live/whep";
-import { resolveClientIp } from "@server/modules/internal/client-ip";
+import { requestClientIp } from "@server/modules/internal/client-ip";
 import { operation } from "@server/openapi/operation";
 import { Elysia, t } from "elysia";
 
@@ -142,15 +141,10 @@ type HeaderMap = Record<string, string | number>;
  * shared-cached briefly; responses carrying presigned URLs stay private.
  */
 /** The caller's address (behind a trusted proxy, from its headers) and user agent. */
-function playbackClient(request: Request, socketIp: string | undefined): PlaybackClient {
+function playbackClient(incoming: Parameters<typeof requestClientIp>[0]): PlaybackClient {
   return {
-    ip: resolveClientIp({
-      socketIp,
-      forwardedFor: request.headers.get("x-forwarded-for"),
-      realIp: request.headers.get("x-real-ip"),
-      trustProxy: env.TRUST_PROXY,
-    }),
-    userAgent: request.headers.get("user-agent") ?? "",
+    ip: requestClientIp(incoming),
+    userAgent: incoming.request.headers.get("user-agent") ?? "",
   };
 }
 
@@ -408,7 +402,7 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
     async function getPlaybackMetadata({ params, query, request, server, set, status }) {
       const access = await PlaybackService.authorize(params.playbackId, query.token);
       if (!access.ok) return status(access.code, { error: access.error });
-      await PlaybackService.noteWatched(access.playable, playbackClient(request, server?.requestIP(request)?.address));
+      await PlaybackService.noteWatched(access.playable, playbackClient({ request, server }));
 
       set.headers["cache-control"] =
         access.playable.kind === "live"
@@ -430,8 +424,9 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
   .post(
     "/:playbackId/views",
     async function recordPlaybackView({ params, query, body, request, server, status }) {
-      const client = playbackClient(request, server?.requestIP(request)?.address);
-      if (!viewRateLimiter.isAllowed(client.ip)) return status(429, { error: "Too many requests. Try again later." });
+      const client = playbackClient({ request, server });
+      if (!(await viewRateLimiter.isAllowed(client.ip)))
+        return status(429, { error: "Too many requests. Try again later." });
 
       const access = await PlaybackService.authorize(params.playbackId, query.token);
       if (!access.ok) return status(access.code, { error: access.error });
@@ -518,7 +513,7 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
     async function getMasterPlaylist({ params, query, request, server, set, status }) {
       const access = await PlaybackService.authorize(params.playbackId, query.token);
       if (!access.ok) return status(access.code, { error: access.error });
-      await PlaybackService.noteWatched(access.playable, playbackClient(request, server?.requestIP(request)?.address));
+      await PlaybackService.noteWatched(access.playable, playbackClient({ request, server }));
 
       if (access.playable.kind === "live") {
         const live = await LivePlayback.masterPlaylist(access.playable, access.token);

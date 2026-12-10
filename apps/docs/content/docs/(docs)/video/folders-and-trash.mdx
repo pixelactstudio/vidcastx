@@ -3,7 +3,7 @@ title: Folders and trash
 description: Organize an organization's videos in nested folders, and how the trash, restore, permanent delete and the purge job work.
 ---
 
-Folders arrange an organization's library as a tree, as deep as you like. A video is in at most one folder, or at the top level when its `folderId` is `null`. Deleting a video moves it to the trash first, where it waits 30 days before it is deleted for good.
+Folders arrange an organization's library as a tree, as deep as you like. A video is in at most one folder, or at the top level when its `folderId` is `null`. Deleting a video moves it to the trash first, where it waits 30 days (or the organization's own [retention](/docs/organizations#settings-and-defaults)) before it is deleted for good.
 
 ## Folders
 
@@ -96,4 +96,4 @@ Permanent deletes need an owner or admin role. One exception: a member can perma
 
 ### The purge job
 
-A job in the API runs every hour, at 17 minutes past, and permanently deletes every video that has been in the trash for more than 30 days, the same way as above, with `video.deleted` for each. The 30 days are fixed. A Redis lock makes sure only one API instance runs the job at a time.
+A job in the API runs every hour, at 17 minutes past, and permanently deletes every video that has been in the trash longer than its organization's `trashRetentionDays` (30 days unless the organization [changed it](/docs/organizations#settings-and-defaults)), the same way as above, with `video.deleted` for each. A Redis lock makes sure only one API instance runs the job at a time.

@@ -2,6 +2,7 @@ import { initAuth } from "@vidcastx/auth";
 import { createMailer, resolveEmailSettings } from "@vidcastx/auth/email";
 
 import { env } from "../env";
+import { authLogLevel } from "../lib/request-logger";
 
 const emailSettings = resolveEmailSettings(env);
 
@@ -36,4 +37,5 @@ export const auth = initAuth({
     appUrl: appOrigin.replace(/\/+$/, ""),
     verificationRequired: emailSettings.verificationRequired,
   },
+  logLevel: authLogLevel(env.LOG_LEVEL),
 });

@@ -7,6 +7,7 @@ import { operation } from "@server/openapi/operation";
 import { Elysia } from "elysia";
 
 import { playbackTokenTtl } from "../playback/settings";
+import { resolveOrgDefaults } from "../organization-settings/service";
 import { signPlaybackToken } from "../playback/token";
 import { captionsController } from "./captions";
 import { emitVideoEvent } from "./events";
@@ -45,6 +46,7 @@ import { refuseDeclaredSize } from "./upload-limits";
 /** Why an AI re-run was refused, as the client sees it. */
 const RERUN_REFUSALS = {
   disabled: "AI is not configured on this server",
+  org_disabled: "AI is turned off in this organization's settings",
   not_ready: "The video is not ready",
   no_audio: "The video has no audio track",
   running: "An AI run is already in progress",
@@ -188,7 +190,7 @@ const videoItemController = new Elysia({
   .post(
     "/playback-token",
     async function createPlaybackToken({ video, body, status }) {
-      const lifetime = playbackTokenTtl(body?.ttlSeconds);
+      const lifetime = playbackTokenTtl(body?.ttlSeconds, (await resolveOrgDefaults(video.orgId)).playbackTokenTtlSeconds);
       if (!lifetime.ok) return status(400, { error: lifetime.error });
       const { token, expiresAt } = await signPlaybackToken(video.playbackId, lifetime.ttlSeconds);
       return { token, expiresAt: expiresAt.toISOString() };
@@ -196,7 +198,7 @@ const videoItemController = new Elysia({
     {
       detail: operation("Videos", "Create a playback token", {
         description:
-          "Mint a short-lived JWT for playing a `signed` (private) video. Pass it as `?token=` on every playback URL. The lifetime defaults to one hour and is at most seven days; the server's operator can change both (`PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, `PLAYBACK_TOKEN_MAX_TTL_SECONDS`).",
+          "Mint a short-lived JWT for playing a `signed` (private) video. Pass it as `?token=` on every playback URL. The lifetime defaults to the organization's `playbackTokenTtlSeconds` setting (else the server's `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, one hour) and is at most the server's `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (seven days unless changed).",
       }),
       body: PlaybackTokenBody,
       response: { 200: PlaybackTokenResponse, 400: ErrorResponse, 404: ErrorResponse },
