@@ -219,6 +219,8 @@ const videoItemController = new Elysia({
   .patch(
     "/",
     async function updateVideo({ video, body, principal, status }) {
+      // The schema's `minProperties` is not enforced once a field decodes (`scheduledAt` is a t.Date).
+      if (Object.keys(body).length === 0) return status(400, { error: "Send at least one field to change" });
       const refusal = await publishRefusal(principal, video, body);
       if (refusal) return status(refusal.code, { error: refusal.error });
       const update = async () => VideoService.updateMetadata(video.id, principal.orgId, body);
