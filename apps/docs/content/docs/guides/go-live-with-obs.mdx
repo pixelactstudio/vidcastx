@@ -121,7 +121,7 @@ curl -X POST "$VIDCASTX_API_URL/api/v1/live-streams/ls_V1StGXR8Z5jdHi6BmyT2a/com
   -H "Authorization: Bearer $VIDCASTX_API_KEY"
 ```
 
-This answers `409` when the stream is not live.
+This answers `409` when the stream is not live. If OBS is still sending, Vidcastx disconnects it, and for 30 seconds refuses a new session on the stream, so OBS's automatic reconnect does not start one. To keep encoders out for longer, disable the stream.
 
 </Step>
 <Step>
