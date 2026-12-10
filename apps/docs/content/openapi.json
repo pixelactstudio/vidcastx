@@ -9865,7 +9865,7 @@
           "Playback"
         ],
         "summary": "Count a view",
-        "description": "Call once when playback starts. A `viewerId` counts once per video per 30 minutes. Signed videos need `?token=`.",
+        "description": "Call once when playback starts. A view counts only after the same address loaded the video's metadata or master playlist, and at most once per video per view window (30 minutes by default) for each `viewerId` and for each address and browser. Signed videos need `?token=`.",
         "security": [],
         "parameters": [
           {
