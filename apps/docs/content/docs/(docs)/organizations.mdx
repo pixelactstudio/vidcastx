@@ -86,11 +86,11 @@ Under **Settings → Organization → Your membership**, choose **Leave organiza
 
 Only an owner can delete an organization: **Settings → Organization → Delete organization**, then type the organization's name to confirm.
 
-Deleting gives the organization a deletion date 30 days ahead, and it stops working at once:
+Deleting stops the organization at once, and erases it for good 30 days later:
 
 - every API call for it answers `403` with `This organization has been deleted`, from members and API keys alike
 - it disappears from everyone's organization switcher, and nobody can switch to it
 - it sends no more webhooks, and deliveries still queued are given up
 - its videos and live streams stop playing, on the watch page, in embeds and in every player, and its live streams cannot go live
 
-Neither the web app nor the API can undo a deletion.
+After 30 days, an hourly job erases the organization: every file in the bucket, then its videos, live streams, folders, keys, webhooks, members and invitations. Neither the web app nor the API can undo a deletion.

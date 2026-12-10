@@ -12,6 +12,7 @@ import { requeueStalledRecordings } from "../../live/recording";
 import { liveSettings } from "../../live/settings";
 import { UploadService } from "../v1/uploads/service";
 import { purgeExpiredTrash } from "../v1/videos/trash";
+import { purgeDeletedOrganizations, purgeDeletedUsers } from "./account-purge";
 import { dispatchFairly } from "./dispatcher";
 import { reapStaleVideos } from "./reaper";
 
@@ -31,6 +32,21 @@ async function purgeTrashOnce(): Promise<void> {
   await runExclusive("trash-purge:lock", 600, async () => {
     const purged = await purgeExpiredTrash(new Date());
     if (purged > 0) console.warn(`[Trash] Purged ${String(purged)} expired video(s)`);
+  });
+}
+
+/**
+ * Erase organizations and accounts whose 30-day grace period is over,
+ * guarded by a Redis lock so only one API instance runs it.
+ */
+export async function purgeDeletedAccountsOnce(): Promise<void> {
+  await runExclusive("account-purge:lock", 600, async () => {
+    const now = new Date();
+    const organizations = await purgeDeletedOrganizations(now);
+    const users = await purgeDeletedUsers(now);
+    if (organizations + users > 0) {
+      console.warn(`[Purge] Erased ${String(organizations)} organization(s) and ${String(users)} account(s)`);
+    }
   });
 }
 
@@ -118,6 +134,16 @@ export const dispatcherCronPlugin = new Elysia()
       async run() {
         const [, err] = await tryCatch(purgeTrashOnce());
         if (err) console.error("[CRON ERROR] Failed to purge expired trash:", err);
+      },
+    }),
+  )
+  .use(
+    cron({
+      name: "account-purge",
+      pattern: "0 47 * * * *", // hourly, away from the trash purge
+      async run() {
+        const [, err] = await tryCatch(purgeDeletedAccountsOnce());
+        if (err) console.error("[CRON ERROR] Failed to purge deleted accounts:", err);
       },
     }),
   )
