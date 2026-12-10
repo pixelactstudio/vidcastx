@@ -16,10 +16,15 @@ test("an invited person signs up from the email and joins the organization", asy
   const dialog = page.getByRole("dialog", { name: "Invite a member" });
   await dialog.getByLabel("Email").fill(invitee);
   await dialog.getByRole("button", { name: "Send invitation" }).click();
+  const created = page.getByRole("dialog", { name: "Invitation created" });
+  const shown = await created.getByRole("textbox", { name: "Invitation link" }).inputValue();
+  await created.getByRole("button", { name: "Done" }).click();
   await expect(page.getByRole("region", { name: "Pending invitations" }).getByText(invitee)).toBeVisible();
 
   const email = await waitForEmail(invitee);
   const link = linkIn(email, `${urls.app}/accept-invitation/`);
+  // The dialog hands out the same link as the email, for servers without SMTP.
+  expect(shown).toBe(link);
 
   // The invitee, in their own browser.
   const context = await browser.newContext();
