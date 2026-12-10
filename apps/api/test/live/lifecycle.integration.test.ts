@@ -112,6 +112,45 @@ describe("moveLiveStream", () => {
     expect(await eventsSentTo(endpoint)).toEqual([]);
   });
 
+  it("refuses a move when the stream changed since the caller read it (compare-and-set)", async () => {
+    const stream = await insertLiveStream(await createOrganization());
+    await moveLiveStream(stream.id, "connected");
+    const [read] = await db
+      .select({ status: liveStreams.status, updatedAt: liveStreams.updatedAt })
+      .from(liveStreams)
+      .where(eq(liveStreams.id, stream.id));
+    if (!read) throw new Error("stream not found");
+    // Someone moves it in between: the encoder drops and comes back.
+    await moveLiveStream(stream.id, "disconnected");
+    await moveLiveStream(stream.id, "connected");
+
+    const stale = await moveLiveStream(stream.id, "idle", { expected: read });
+    expect(stale).toEqual({ ok: false, reason: "stale", current: "connected" });
+    expect(await statusOf(stream.id)).toBe("connected");
+    expect((await sessionsOf(stream.id))[0]?.endedAt).toBeNull();
+
+    expect(await moveLiveStream(stream.id, "idle", { expected: { status: "disconnected" } })).toMatchObject({
+      ok: false,
+      reason: "stale",
+    });
+  });
+
+  it("refuses a move on behalf of a session that is no longer the open one", async () => {
+    const stream = await insertLiveStream(await createOrganization());
+    await moveLiveStream(stream.id, "connected");
+    const [first] = await sessionsOf(stream.id);
+    await moveLiveStream(stream.id, "idle");
+    await moveLiveStream(stream.id, "connected");
+
+    const stale = await moveLiveStream(stream.id, "idle", { expected: { sessionId: first?.id ?? "" } });
+    expect(stale).toMatchObject({ ok: false, reason: "stale" });
+    expect(await statusOf(stream.id)).toBe("connected");
+    const [, second] = await sessionsOf(stream.id);
+    expect(await moveLiveStream(stream.id, "active", { expected: { sessionId: second?.id ?? "" } })).toMatchObject({
+      ok: true,
+    });
+  });
+
   it("answers not_found for an unknown stream, or one outside the given organization", async () => {
     const orgId = await createOrganization();
     const otherOrg = await createOrganization();

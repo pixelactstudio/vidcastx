@@ -710,6 +710,26 @@ describe("reconciliation racing the ingest hooks", () => {
   });
 });
 
+describe("reconciliation racing the ingest hooks, after the pass's second reading", () => {
+  it("does not end a session the encoder resumed while the pass moved it", async () => {
+    const { stream } = await streamWithKey(await createOrganization(), { reconnectWindowSeconds: 30 });
+    await moveLiveStream(stream.id, "connected");
+    await moveLiveStream(stream.id, "disconnected");
+    await ageStatus(stream.id, 31);
+    // The pass reads the stream and its path again; the encoder reconnects right after that reading.
+    mediaMtx.afterNextGetPath = async () => {
+      mediaMtx.publish(stream.id, new Date());
+      expect((await event(`live/${stream.id}`, "online")).data).toEqual({ outcome: "connected" });
+    };
+
+    expect(await reconcile()).toEqual({ unchanged: 1 });
+
+    expect(await statusOf(stream.id)).toBe("connected");
+    expect(await sessionsOf(stream.id)).toHaveLength(1);
+    expect((await openSession(stream.id))?.connections).toBe(2);
+  });
+});
+
 describe("the end of a session reaches the live worker", () => {
   it("when the stream is disabled through the API while live", async () => {
     const session = await createSession({ role: "admin" });

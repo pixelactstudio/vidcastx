@@ -37,7 +37,42 @@ export type MoveResult =
       endedSession: LiveSession | null;
     }
   | { ok: false; reason: "not_found" }
-  | { ok: false; reason: "invalid_transition"; current: LiveStreamStatus };
+  | { ok: false; reason: "invalid_transition"; current: LiveStreamStatus }
+  /** The stream (or its open session) is no longer what the caller saw: someone moved it in between. */
+  | { ok: false; reason: "stale"; current: LiveStreamStatus };
+
+/**
+ * What the caller saw before asking for a move. The move happens only if the
+ * locked row still matches, so a decision taken on an older reading (a
+ * reconcile pass, a hook, a worker report) cannot undo a newer one.
+ */
+export interface MoveExpectation {
+  /** The status the caller read. */
+  status?: LiveStreamStatus;
+  /** The `updated_at` the caller read: any change to the row since then refuses the move. */
+  updatedAt?: Date;
+  /** The session the caller acts on: it must be the stream's open session. */
+  sessionId?: string;
+}
+
+/** Whether the locked row (and its open session) still match what the caller saw. */
+function matches(
+  current: { status: LiveStreamStatus; updatedAt: Date },
+  openSessionId: string | null,
+  expected: MoveExpectation,
+): boolean {
+  if (expected.status !== undefined && expected.status !== current.status) return false;
+  if (expected.updatedAt !== undefined && expected.updatedAt.getTime() !== current.updatedAt.getTime()) return false;
+  return expected.sessionId === undefined || expected.sessionId === openSessionId;
+}
+
+async function openSessionIdOf(tx: Transaction, liveStreamId: string): Promise<string | null> {
+  const [open] = await tx
+    .select({ id: liveSessions.id })
+    .from(liveSessions)
+    .where(and(eq(liveSessions.liveStreamId, liveStreamId), isNull(liveSessions.endedAt)));
+  return open?.id ?? null;
+}
 
 /** Count a reconnect on the stream's open session: the encoder came back within the window. */
 async function resumeOpenSession(tx: Transaction, liveStreamId: string): Promise<LiveSession | null> {
@@ -68,12 +103,14 @@ async function applyMove(
   to: LiveStreamStatus,
   endReason: LiveSessionEndReason,
   orgId: string | undefined,
+  expected: MoveExpectation,
 ): Promise<MoveResult> {
   return db.transaction(async (tx) => {
     // Lock the row: concurrent ingest events and API calls apply one at a time, in order.
     const [current] = await tx
       .select({
         status: liveStreams.status,
+        updatedAt: liveStreams.updatedAt,
         orgId: liveStreams.orgId,
         playbackId: liveStreams.playbackId,
         ingestServerId: liveStreams.ingestServerId,
@@ -88,6 +125,10 @@ async function applyMove(
       .where(and(eq(liveStreams.id, liveStreamId), orgId === undefined ? undefined : eq(liveStreams.orgId, orgId)))
       .for("update");
     if (!current) return { ok: false as const, reason: "not_found" as const };
+    const openSessionId = expected.sessionId === undefined ? null : await openSessionIdOf(tx, liveStreamId);
+    if (!matches(current, openSessionId, expected)) {
+      return { ok: false as const, reason: "stale" as const, current: current.status };
+    }
     if (!canTransition(current.status, to)) {
       return { ok: false as const, reason: "invalid_transition" as const, current: current.status };
     }
@@ -138,13 +179,21 @@ async function applyMove(
  * and `complete` use it, and so do ingest (L2) and the live worker (L3).
  * `endReason` is recorded when the move closes a session. Pass `orgId` to
  * scope the move to an organization (API routes); internal callers omit it.
+ * Pass `expected` (what the caller read) to make the move compare-and-set:
+ * it is refused as `stale` when the stream changed since.
  */
 export async function moveLiveStream(
   liveStreamId: string,
   to: LiveStreamStatus,
-  options: { endReason?: LiveSessionEndReason; orgId?: string } = {},
+  options: { endReason?: LiveSessionEndReason; orgId?: string; expected?: MoveExpectation } = {},
 ): Promise<MoveResult> {
-  const result = await applyMove(liveStreamId, to, options.endReason ?? "disconnected", options.orgId);
+  const result = await applyMove(
+    liveStreamId,
+    to,
+    options.endReason ?? "disconnected",
+    options.orgId,
+    options.expected ?? {},
+  );
   if (!result.ok) return result;
 
   // Viewers see the new status (and the playback URL appear or go) at once, not after the cache expires.

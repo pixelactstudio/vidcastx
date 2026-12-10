@@ -166,7 +166,7 @@ async function goOnline(stream: SyncedStream, server: IngestServer, path: Ingest
     }
     return "unchanged";
   }
-  const result = await moveLiveStream(stream.id, "connected");
+  const result = await moveLiveStream(stream.id, "connected", { expected: seen(stream) });
   if (!result.ok) return "unchanged";
   const session = result.openedSession ?? result.resumedSession ?? (await openSession(stream.id));
   if (session === null) return "connected";
@@ -175,6 +175,11 @@ async function goOnline(stream: SyncedStream, server: IngestServer, path: Ingest
   await queueSession(stream, server, session, path);
   await applyRecording(server, stream.id, session);
   return "connected";
+}
+
+/** What a move expects of the stream: exactly the row the caller read (LIVE-01). */
+function seen(stream: SyncedStream) {
+  return { status: stream.status, updatedAt: stream.updatedAt };
 }
 
 function windowIsOver(stream: SyncedStream, now: Date): boolean {
@@ -189,14 +194,14 @@ function windowIsOver(stream: SyncedStream, now: Date): boolean {
 async function goOffline(stream: SyncedStream, now: Date): Promise<SyncOutcome> {
   if (stream.status === "disconnected") {
     if (!windowIsOver(stream, now)) return "unchanged";
-    const result = await moveLiveStream(stream.id, "idle", { endReason: "disconnected" });
+    const result = await moveLiveStream(stream.id, "idle", { endReason: "disconnected", expected: seen(stream) });
     return result.ok ? "idle" : "unchanged";
   }
   if (stream.status !== "connected" && stream.status !== "active") return "unchanged";
 
   const to = stream.reconnectWindowSeconds > 0 ? "disconnected" : "idle";
   const sessionId = (await openSession(stream.id))?.id ?? null;
-  const result = await moveLiveStream(stream.id, to, { endReason: "disconnected" });
+  const result = await moveLiveStream(stream.id, to, { endReason: "disconnected", expected: seen(stream) });
   if (!result.ok) return "unchanged";
   // Going idle closes the session, and `moveLiveStream` signals it; the window keeps it open, so signal here.
   if (to === "disconnected" && sessionId !== null) await signalLiveEndedBestEffort(sessionId);
@@ -276,7 +281,31 @@ async function reconcileOnlinePath(
   if (ingestServerOf(stream).id !== server.id) return kick(client, path);
   if (stream.status === "connected" || stream.status === "active") return goOnline(stream, server, path);
   // Idle or disconnected while publishing: the `online` hook was lost, or the session was ended through the API.
-  return onlineLongEnough(path, now) ? kick(client, path) : "unchanged";
+  if (!onlineLongEnough(path, now)) return "unchanged";
+  // The pass's reading may be old: a hook may have brought the stream online since. Read it again.
+  const fresh = await loadStream(stream.id);
+  if (fresh && (fresh.status === "connected" || fresh.status === "active")) return "unchanged";
+  return kick(client, path);
+}
+
+/**
+ * The pass found no publisher for a live stream on its server: read the
+ * stream and its path again before moving it offline. The pass's readings may
+ * be seconds old (an encoder may have reconnected, and its hook run, since),
+ * and the move itself is compare-and-set against the fresh row (LIVE-01).
+ */
+async function confirmOffline(liveStreamId: string, server: IngestServer, now: Date): Promise<SyncOutcome> {
+  const stream = await loadStream(liveStreamId);
+  if (!stream) return "unchanged";
+  const [path, error] = await tryCatch(mediaMtxFor(server).getPath(livePath(liveStreamId)));
+  if (error) {
+    if (!(error instanceof MediaMtxError)) throw error;
+    console.error("[live] Could not read %s from MediaMTX %s", livePath(liveStreamId), server.id, error);
+    return "unchanged";
+  }
+  // Online now: the hook (or the next pass) takes it from here.
+  if (path?.online === true) return "unchanged";
+  return goOffline(stream, now);
 }
 
 /** The online live paths of every reachable server, and the servers that could not be read. */
@@ -350,8 +379,9 @@ export async function reconcileLiveStreams(
   for (const stream of streams) {
     if (onlineHome.has(stream.id)) continue;
     // Its server could not be read: nothing is known about the encoder, so nothing changes.
-    if (unreachable.has(ingestServerOf(stream).id)) continue;
-    count(await goOffline(stream, now));
+    const server = ingestServerOf(stream);
+    if (unreachable.has(server.id)) continue;
+    count(await confirmOffline(stream.id, server, now));
   }
 
   // Recording configurations, on every server that answered.
