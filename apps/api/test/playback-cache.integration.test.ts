@@ -239,7 +239,6 @@ function playable(title: string): VideoPlayable {
     captions: [],
     chapters: [],
     videoId: "vid_race",
-    orgId: "org_race",
     hasVideo: true,
     encrypted: false,
     audioTracks: [],

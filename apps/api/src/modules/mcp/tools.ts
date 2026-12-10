@@ -333,6 +333,7 @@ const createClip = defineTool({
     description: z.string().max(5000).optional().describe("Description"),
     folderId: FolderId.optional().describe("Folder to put the clip in (from list_folders); the root by default"),
   }),
+  scope: "videos:write",
   hints: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   run: async ({ videoId, start, end, ...settings }, { principal }) => {
     const created = await MediaService.createClip(principal.userId, principal.orgId, {

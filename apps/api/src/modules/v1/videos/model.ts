@@ -545,8 +545,6 @@ export const ReplaceVideoResponse = t.Object({
   status: t.Literal("draft"),
 });
 
-export const StaticRenditionsResponse = t.Object({ staticRenditions: t.Array(StaticRenditionResponse) });
-
 export const RetryVideoResponse = t.Object({
   status: t.Literal("queued"),
   videoId: t.String(),

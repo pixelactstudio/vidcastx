@@ -99,7 +99,6 @@ export interface VideoPlayable {
   captions: PlayableCaption[];
   chapters: PlaybackChapter[];
   videoId: string;
-  orgId: string;
   /** False for an audio-only video. */
   hasVideo: boolean;
   /** Whether the segments are AES-128 encrypted (MKT-04): the key route serves the key. */
@@ -317,7 +316,6 @@ async function loadPlayable(playbackId: string): Promise<VideoPlayable | null> {
     captions: video.captionTracks,
     chapters: video.chapters.map((c) => ({ start: c.timestamp, title: c.title })),
     videoId: video.id,
-    orgId: video.orgId,
     hasVideo: video.hasVideo,
     encrypted: video.encrypted,
     audioTracks: video.audioTracks,
@@ -403,9 +401,9 @@ function audioRenditions(playable: VideoPlayable, token: string | undefined): Au
 
 /** A file name from a video title: no path separators, quotes or control characters, at most 100 characters. */
 export function downloadTitle(title: string): string {
-  // oxlint-disable-next-line no-control-regex -- control characters are what this strips
   const safe = title
-    .replaceAll(/[\\/:*?"<>|\u0000-\u001f]/g, " ")
+    // oxlint-disable-next-line no-control-regex -- control characters are what this strips
+    .replaceAll(/[\\/:*?"<>|\u0000-\u001F]/g, " ")
     .trim()
     .slice(0, 100);
   return safe === "" ? "video" : safe;

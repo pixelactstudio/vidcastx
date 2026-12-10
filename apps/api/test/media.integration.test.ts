@@ -266,7 +266,7 @@ describe("a ready report with media (TX-30, MKT-04, MKT-09)", () => {
     const session = await createSession();
     const video = await insertVideo(session.orgId, { status: "processing", visibility: "public" });
     const dir = `processed/${session.orgId}/${video.id}`;
-    const key = "00112233445566778899aabbccddeeff";
+    const key = "0123456789abcdef".repeat(2);
 
     const { status } = await api.internal.videos({ id: video.id }).status.patch(
       {

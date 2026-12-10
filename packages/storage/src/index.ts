@@ -81,7 +81,7 @@ export async function getUploadUrl(key: string, contentType: string) {
 /** A `Content-Disposition` that saves the file as `name`; quotes and control characters are dropped. */
 function attachmentDisposition(name: string): string {
   // oxlint-disable-next-line no-control-regex -- control characters are what this strips
-  const safe = name.replaceAll(/["\\\u0000-\u001f]/g, "");
+  const safe = name.replaceAll(/["\\\u0000-\u001F]/g, "");
   return `attachment; filename="${safe}"; filename*=UTF-8''${encodeURIComponent(safe)}`;
 }
 

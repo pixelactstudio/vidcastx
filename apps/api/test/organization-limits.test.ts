@@ -34,9 +34,11 @@ function at(minutesAgo: number): Date {
   return new Date(Date.UTC(2026, 11, 11, 12) - minutesAgo * 60_000);
 }
 
-describe("planDispatch with a limit per organization", () => {
-  const queued = (id: string, orgId: string, minutesAgo: number) => ({ id, orgId, createdAt: at(minutesAgo) });
+function queued(id: string, orgId: string, minutesAgo: number) {
+  return { id, orgId, createdAt: at(minutesAgo) };
+}
 
+describe("planDispatch with a limit per organization", () => {
   it("gives an organization with a raised limit more slots than the others", () => {
     const videos = [
       queued("a1", "a", 50),

@@ -85,7 +85,6 @@ const CachedPlayable = z.object({
   ),
   chapters: z.array(z.object({ start: z.number(), title: z.string() })),
   videoId: z.string(),
-  orgId: z.string(),
   hasVideo: z.boolean(),
   encrypted: z.boolean(),
   audioTracks: z.array(

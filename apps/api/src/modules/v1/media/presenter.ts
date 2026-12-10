@@ -54,5 +54,3 @@ export async function presentAudioTracks(videoId: string) {
     .where(eq(audioTracks.videoId, videoId))
     .orderBy(asc(audioTracks.source), asc(audioTracks.position), asc(audioTracks.createdAt));
 }
-
-export type PublicAudioTrack = Awaited<ReturnType<typeof presentAudioTracks>>[number];

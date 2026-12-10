@@ -471,9 +471,9 @@ async function serveImage(
   request: ImageRequest,
 ) {
   const access = await PlaybackService.authorize(context.params.playbackId, context.token);
-  if (!access.ok) return { code: access.code, error: access.error } as const;
+  if (!access.ok) return { ok: false, code: access.code, error: access.error } as const;
   const playable = access.playable;
-  if (playable.kind === "live") return { code: 404, error: "A live stream has no images" } as const;
+  if (playable.kind === "live") return { ok: false, code: 404, error: "A live stream has no images" } as const;
   const plan = planImage(
     {
       orgId: playable.orgId,
@@ -487,15 +487,15 @@ async function serveImage(
     },
     request,
   );
-  if (!plan.ok) return { code: plan.code, error: plan.error } as const;
+  if (!plan.ok) return { ok: false, code: plan.code, error: plan.error } as const;
   const ip = requestClientIp(context.client);
   const rendered = await renderedImageUrl(plan, () => imageRateLimiter.isAllowed(ip));
   if (!rendered.ok) {
     if (rendered.code === 503) context.set.headers["retry-after"] = "5";
-    return { code: rendered.code, error: rendered.error } as const;
+    return { ok: false, code: rendered.code, error: rendered.error } as const;
   }
   context.set.headers["cache-control"] = cacheControl(playable, "presigned");
-  return { url: rendered.url } as const;
+  return { ok: true, url: rendered.url } as const;
 }
 
 /** The context the image routes read. */
@@ -520,7 +520,7 @@ async function stillImage(
     { params: context.params, token: query.token, client: context, set: context.set },
     { kind: "still", format, time: query.time ?? 0, width: query.width, height: query.height, fit: query.fit },
   );
-  return "url" in result ? context.redirect(result.url, 302) : context.status(result.code, { error: result.error });
+  return result.ok ? context.redirect(result.url, 302) : context.status(result.code, { error: result.error });
 }
 
 async function animatedImage(
@@ -546,7 +546,7 @@ async function animatedImage(
       fps: query.fps === undefined ? undefined : Math.round(query.fps),
     },
   );
-  return "url" in result ? context.redirect(result.url, 302) : context.status(result.code, { error: result.error });
+  return result.ok ? context.redirect(result.url, 302) : context.status(result.code, { error: result.error });
 }
 
 const IMAGE_RESPONSES = {
@@ -814,13 +814,13 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
   )
   .get(
     "/:playbackId/key",
-    async function getHlsKey({ params, query, set, status }) {
+    async function getHlsKey({ params, query, status }) {
       const access = await PlaybackService.authorize(params.playbackId, query.token);
       if (!access.ok) return status(access.code, { error: access.error });
       if (access.playable.kind === "live") return status(404, { error: "Key not found" });
       const key = await PlaybackService.hlsKey(access.playable);
       if (!key) return status(404, { error: "Key not found" });
-      return new Response(key, {
+      return new Response(new Uint8Array(key), {
         headers: {
           "content-type": "application/octet-stream",
           "cache-control": access.playable.policy === "signed" ? "private, no-store" : "private, max-age=3600",
