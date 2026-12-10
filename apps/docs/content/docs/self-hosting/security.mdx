@@ -21,6 +21,7 @@ Every secret lives in `prod.env`, which only the account that runs Docker should
 | `LIVE_READ_SECRET`         | Reading streams from MediaMTX. Only the live workers know it. At least 32 characters.                     | With live      |
 | `LIVE_TURN_SECRET`         | The bundled TURN server's credentials. At least 16 characters.                                            | With TURN      |
 | `SIMULCAST_ENCRYPTION_KEY` | Simulcast targets' stream keys, encrypted in the database. Exactly 64 hex characters.                     | With simulcast |
+| `DATA_ENCRYPTION_KEY`      | Webhook signing secrets, encrypted in the database (AES-256-GCM). Exactly 64 hex characters. Endpoints made before it was set are encrypted within a minute. | Recommended |
 
 `SMTP_PASS`, `GITHUB_CLIENT_SECRET`, `DISCORD_CLIENT_SECRET`, `PLAYBACK_CDN_BUNNY_TOKEN_KEY` and the `AI_*_API_KEY` settings are credentials for outside services. Treat them the same way.
 
@@ -36,6 +37,7 @@ Change the value in `prod.env` and recreate the stack with `up -d`. What else ha
 | `PLAYBACK_SIGNING_SECRET`  | Signed playback tokens and live publish tokens already handed out stop working. Update your CDN edge if it checks tokens. See [Signed playback](/docs/video/signed-playback). |
 | `LIVE_READ_SECRET`         | Set the same value on every live node and run `up -d` there too.                                                                                                              |
 | `SIMULCAST_ENCRYPTION_KEY` | The stored stream keys cannot be read any more. Enter every simulcast target's key again.                                                                                     |
+| `DATA_ENCRYPTION_KEY`      | Stored webhook secrets cannot be read any more, and deliveries fail. Rotate every endpoint's secret and give the new one to its receiver. Never remove the key once set.      |
 | `POSTGRES_PASSWORD`        | Postgres keeps the password it was created with. Change it in the database first, then in `prod.env`.                                                                         |
 
 To change the database password, open `psql` in the Postgres container:

@@ -41,9 +41,12 @@ Vidcastx stores each payload in PostgreSQL as `jsonb`, which reorders object key
 | `video.ready`          | Transcoding finished. The video can play.                                                                                                                                                                                                                                                                                                             |
 | `video.failed`         | The transcoder gave up after its retries, the API could not fetch a video created from a URL, or a live session's recording could not be saved. `failureReason` says which.                                                                                                                                                                           |
 | `video.trashed`        | The video was moved to the [trash](/docs/video/folders-and-trash) with `DELETE /api/v1/videos/{id}`.                                                                                                                                                                                                                                                  |
+| `video.restored`       | The video was restored from the trash with `POST /api/v1/videos/{id}/restore`.                                                                                                                                                                                                                                                                         |
 | `video.deleted`        | The video and its files were removed for good: deleted permanently, purged from the trash after 30 days, or the draft of a cancelled or expired direct upload, or an unsaved recording of a deleted live stream.                                                                                                                                      |
-| `video.ai.ready`       | Every stage of an [AI run](/docs/video/ai) completed: the transcript and its captions, plus chapters and summary, the search index and caption translations when their providers are set up. A run that ends with a failed stage sends nothing. Running the AI again with `POST /api/v1/videos/{id}/ai/rerun` sends it again when that run completes. |
+| `video.ai.ready`       | Every stage of an [AI run](/docs/video/ai) completed: the transcript and its captions, plus chapters and summary, the search index and caption translations when their providers are set up. A run that ends with a failed stage sends `video.ai.failed` instead. Running the AI again with `POST /api/v1/videos/{id}/ai/rerun` sends it again when that run completes. |
+| `video.ai.failed`      | An AI run failed after its last attempt, or failed at once on an error a retry cannot fix. The insights (`GET /api/v1/videos/{id}/insights`) say which stage failed and why. A translation run on its own sends no event.                                                                                                                              |
 | `video.captions.ready` | A [caption track](/docs/video/captions) was added or replaced: generated from the transcript, translated, or uploaded. Sent once per track. A translation run on its own (`POST /api/v1/videos/{id}/captions/translate`) sends this event and no `video.ai.ready`.                                                                                    |
+| `video.captions.deleted` | A caption track was deleted with `DELETE /api/v1/videos/{id}/captions/{language}`. `data` is `{ "video": { … }, "track": { "language", "label", "source" } }`.                                                                                                                                                                                     |
 
 ### The video object
 
@@ -72,8 +75,8 @@ Every video event except `video.captions.ready` has the video as `data`. It is t
 | `createdAt`      | string          | When the video was created.                                                                                                                                    |
 | `updatedAt`      | string          | When the video row last changed.                                                                                                                               |
 | `deletedAt`      | string or null  | When the video was moved to the trash.                                                                                                                         |
-| `thumbnailUrl`   | string or null  | Presigned URL of the poster image. It expires an hour after the event was created, and a retry carries the same URL, so fetch the video again for a fresh one. |
-| `previewUrl`     | string or null  | Presigned URL of the hover preview (WebM), with the same expiry.                                                                                               |
+| `thumbnailUrl`   | string or null  | The poster image, served by the playback API. Unlike the presigned link `GET /api/v1/videos/{id}` returns, it does not expire, so a retry a day later still works. A `signed` video needs `?token=` on it. |
+| `previewUrl`     | string or null  | The hover preview (WebM), served the same way.                                                                                                                 |
 | `playbackUrl`    | string or null  | The HLS master playlist, served by your API, once the video has one. A `signed` video needs `?token=` on it.                                                   |
 
 Times are ISO 8601 strings in UTC. `video.deleted` is sent after the files are gone, so its `thumbnailUrl`, `previewUrl` and `playbackUrl` are always null.
@@ -1298,7 +1301,7 @@ Some changes have no event. If you depend on one of these, read the state from t
 - Completing a multipart upload with `POST /api/v1/videos/{id}/multipart/complete`. (A direct upload sends `upload.completed`.)
 - Aborting a multipart upload. The video becomes `failed` with `Upload was cancelled`, without `video.failed`.
 - A video that the stale-job reaper fails after it stopped reporting progress, or that the dispatcher fails because its source file is missing. Both become `failed` without `video.failed`.
-- Restoring a video from the trash, deleting a caption track, and generating a storyboard.
+- Generating a storyboard.
 - Resetting a live stream's stream key.
-- Deleting a folder. Its videos and live streams move to the root of the library (`folderId` becomes null) without `video.updated` or `live_stream.updated`.
+- Deleting a folder moves its live streams to the root of the library without `live_stream.updated`. Its videos, and those of its subfolders, each send `video.updated` with `folderId` null.
 - Folders, API keys, members and webhook endpoints themselves.

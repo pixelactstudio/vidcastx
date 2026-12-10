@@ -1,9 +1,9 @@
 ---
 title: Search the library
-description: Search an organization's videos by what is said in them, with semantic search over transcripts or a plain text match.
+description: Search an organization's videos by what is said in them, with full-text and semantic matches merged.
 ---
 
-`GET /api/v1/search` finds moments in your organization's videos. With an embeddings provider configured, it ranks stretches of transcript by meaning, so `pricing changes` also finds a passage about "the new plans cost more". Each result says which second to jump to. Without embeddings, it matches the query as text against titles and transcripts. The dashboard's search page uses the same endpoint.
+`GET /api/v1/search` finds moments in your organization's videos. It matches the words of the query against titles, descriptions and transcripts. With an embeddings provider configured, it also ranks stretches of transcript by meaning, so `pricing changes` finds a passage about "the new plans cost more", and merges both lists into one ranking. Each result says which second to jump to. The dashboard's search page uses the same endpoint.
 
 ## Search the library
 
@@ -16,7 +16,7 @@ curl -G https://videos.example.com/api/v1/search \
 
 ```json
 {
-  "mode": "semantic",
+  "mode": "hybrid",
   "results": [
     {
       "videoId": "vid_4f9KqZ2xLm7Rt0WbN8cYe",
@@ -27,7 +27,8 @@ curl -G https://videos.example.com/api/v1/search \
       "snippet": "A customer can ask for a refund within 30 days. You open the order, choose Refund…",
       "score": 0.83
     }
-  ]
+  ],
+  "nextCursor": "NQ"
 }
 ```
 
@@ -35,8 +36,13 @@ curl -G https://videos.example.com/api/v1/search \
 | --------- | ------------------------------------------------------------------------ |
 | `q`       | What to look for: 1 to 500 characters. Spaces at either end are trimmed. |
 | `limit`   | How many results: 1 to 50, 10 by default.                                |
+| `folderId`      | Only videos in this folder (`fld_…`), not its subfolders.                            |
+| `createdAfter`  | Only videos created after this ISO 8601 time.                                        |
+| `createdBefore` | Only videos created before this ISO 8601 time.                                       |
+| `groupBy`       | `passage` (default) returns every matching moment; `video` only the best one per video. |
+| `cursor`        | The `nextCursor` of the previous page. `nextCursor` is null on the last page.        |
 
-Any member of the organization can search, and so can an API key. Results come only from that organization's videos, and never from the trash. Request details: [Search the library](/docs/api-reference/search/search-the-library).
+Any member of the organization can search, and so can an API key, up to 60 searches a minute each; over that the API answers 429 with `Retry-After`. Results come only from that organization's videos, and never from the trash. Paging goes up to 200 results deep. Request details: [Search the library](/docs/api-reference/search/search-the-library).
 
 ## Results
 
@@ -48,27 +54,25 @@ Any member of the organization can search, and so can an API key. Results come o
 | `startSeconds` | Where the matching passage starts. Seek the player here.                                          |
 | `endSeconds`   | Where it ends, or `null` for a title-only match.                                                  |
 | `snippet`      | The passage, up to 300 characters, or `null` for a title-only match.                              |
-| `score`        | Cosine similarity, from about 0 to 1 (higher is closer). Semantic mode only; `null` in text mode. |
+| `score`        | Cosine similarity, from about 0 to 1 (higher is closer), when the passage matched by meaning; `null` for a word match. |
 
 To open a result at its moment, use the `t` parameter of the watch page or the embed, for example `https://videos.example.com/v/pb_Xc3Lp9QzR2mT7vKw1nB5d?t=754`, or `seekTo(startSeconds)` on the [player](/docs/video/player).
 
-## Semantic mode
+## How results are ranked
 
-`mode` is `semantic` when the server has an embeddings provider. The [AI](/docs/video/ai) run's `embed` stage splits each transcript into windows of 30 to 60 seconds and stores one vector per window (1,536 dimensions, in Postgres with pgvector). A search embeds the query with the same model and returns the windows closest to it by cosine distance, with `score` = 1 − distance.
+Search runs up to three lists and merges them with reciprocal rank fusion: a match found by several lists, or high in one, comes first.
+
+- **Words in transcripts.** Postgres full-text search over each transcript. The result starts at the transcript segment that holds the most query words, with that segment as the `snippet`.
+- **Words in titles and descriptions.** Full-text search, plus a plain substring match on the title so a partial word still finds it. The result starts at 0 with no snippet.
+- **Meaning** (only with an embeddings provider). The [AI](/docs/video/ai) run's `embed` stage splits each transcript into windows of 30 to 60 seconds and stores one vector per window (up to 1,536 dimensions, in Postgres with pgvector). A search embeds the query with the same model and takes the windows closest to it by cosine distance, with `score` = 1 − distance.
+
+The query syntax is that of a web search: `"exact phrase"`, `-word` to exclude, `or` between alternatives. Words are matched as written, without stemming, so the search works the same in every language.
+
+`mode` is `hybrid` when the meaning list took part, and `text` when no embeddings provider is configured, or when embedding the query fails because the provider errors, times out or cannot be reached. In that case the API logs the failure and answers with the word matches instead of failing. A repeated query reuses its vector for a while instead of calling the provider again.
 
 Things to know:
 
-- Results are passages, not videos. One video can appear several times when several of its passages match.
-- Only videos whose AI run reached the `embed` stage are found. A video without sound, one uploaded before embeddings were configured, or one still in its AI run is invisible to semantic search. Run AI again on older videos to index them.
-- Titles are not searched in this mode.
-- Every query is sent to the embeddings provider.
-
-There is no minimum score: the closest passages always come back, even when none is a good match. Filter on `score` in your app if you need a cut-off; the right threshold depends on the embeddings model.
-
-## Text mode
-
-`mode` is `text` when no embeddings provider is configured, or when a semantic search fails because the provider errors, times out or cannot be reached. In that case the API logs the failure and answers in text mode instead of failing.
-
-Text mode matches the query as a case-insensitive substring of the title or of the full transcript. Videos whose title matches come first, then the newest. For a transcript match, `startSeconds` and `snippet` come from the first transcript segment that contains the query; a match that spans two segments starts at 0 with no snippet. There is no `score`.
-
-Without any AI provider there are no transcripts, so text mode matches titles only.
+- Results are passages, not videos, unless `groupBy=video`. One video can appear several times when several of its passages match.
+- Only videos whose AI run reached the `embed` stage are found by meaning. A video without sound, or one still in its AI run, is found by its words only. When the embeddings model changes, a background job indexes older videos again with the new model, 20 at a time.
+- There is no minimum score: the closest passages always come back, even when none is a good match. Filter on `score` in your app if you need a cut-off; the right threshold depends on the embeddings model.
+- Without any AI provider there are no transcripts, so search matches titles and descriptions only.

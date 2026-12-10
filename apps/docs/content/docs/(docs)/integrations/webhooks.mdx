@@ -19,7 +19,7 @@ sequenceDiagram
     V->>V: Delivery succeeded
   else Error, timeout or other status
     Y-->>V: 500
-    V->>V: Wait, then try again (8 attempts in all)
+    V->>V: Wait, then try again (31 attempts over about 24 hours)
   end
 `}
 />
@@ -96,6 +96,8 @@ The API reference has the full operations: [Create a webhook endpoint](/docs/api
 
 Subscribe to the events your code acts on. A typical app that uploads videos needs `video.ready` and `video.failed`. One that uses [direct uploads](/docs/video/uploads) adds the `upload.*` events, and one that runs [live streams](/docs/live) adds `live_stream.active`, `live_stream.idle` and `live_session.ended`.
 
+To receive every event under a prefix, subscribe to a wildcard such as `video.*` or `live_stream.*`. A wildcard also matches event types that later versions of Vidcastx add under that prefix. The prefix must match at least one event type today, so a typo such as `vdeo.*` is refused with a 400.
+
 An endpoint with no event filter also receives event types that later versions of Vidcastx add. If your handler rejects types it does not know, it will fail on those; answer 2xx and ignore them instead.
 
 `webhook.test` cannot be subscribed to. It is sent only when you ask for it ([Send a test event](#send-a-test-event)).
@@ -109,6 +111,9 @@ Each delivery is one `POST` to the endpoint's URL, with these headers:
 | `Content-Type`       | `application/json`                                                                                                  |
 | `User-Agent`         | `Vidcastx-Webhooks/1`                                                                                               |
 | `Vidcastx-Signature` | `t=<unix seconds>,v1=<hex HMAC-SHA256>`, described in [Verifying webhooks](/docs/api-reference/verifying-webhooks). |
+| `Vidcastx-Event-Id`    | The event's `evt_…` ID, the same on every attempt and every endpoint. Use it to skip events you already handled.      |
+| `Vidcastx-Delivery-Id` | The delivery's `whd_…` ID. A resend gets a new one.                                                                   |
+| `Vidcastx-Attempt`     | `1` for the first attempt, `2` for the first retry, and so on.                                                        |
 
 The body is the event envelope:
 
@@ -125,11 +130,11 @@ The body is the event envelope:
 }
 ```
 
-The `data` object is shortened here. It holds the whole object the event is about, in the shape the API returns: the video, the upload, the live stream, the session or the simulcast target. See the [event reference](/docs/integrations/webhook-events) for each one.
+The `data` object is shortened here. It holds the whole object the event is about, in the shape the API returns, with one difference for videos: `thumbnailUrl` and `previewUrl` point at the poster and preview routes of the playback API, which never expire, instead of presigned links that would expire before a retry: the video, the upload, the live stream, the session or the simulcast target. See the [event reference](/docs/integrations/webhook-events) for each one.
 
 ## Respond to a delivery
 
-Answer with any 2xx status within 10 seconds. Vidcastx ignores the response body.
+Answer with any 2xx status within 10 seconds. Vidcastx keeps the first 1,024 characters of the response body in the delivery log (`lastResponseBody`), so an error message your server returns is visible there.
 
 Everything else counts as a failure and is tried again: a 3xx (redirects are not followed), a 4xx, a 5xx, a refused connection, a TLS error, or no response within 10 seconds. The 10 seconds cover the whole attempt, including trying each address the host name resolves to.
 
@@ -137,7 +142,7 @@ Verify the signature before you trust the body, and answer quickly. If handling 
 
 ## Retries
 
-A delivery gets 8 attempts in all. After each failure Vidcastx waits twice as long as the time before:
+A delivery gets 31 attempts over about 24 hours, so an endpoint that is down for an afternoon or a night catches up on its own. After each failure Vidcastx waits twice as long as the time before, up to one hour:
 
 | Attempt | Sent after the previous attempt failed |
 | ------- | -------------------------------------- |
@@ -149,8 +154,11 @@ A delivery gets 8 attempts in all. After each failure Vidcastx waits twice as lo
 | 6       | 8 minutes                              |
 | 7       | 16 minutes                             |
 | 8       | 32 minutes                             |
+| 9 to 31 | 1 hour                                 |
 
-The last attempt comes about 64 minutes after the first. If it fails too, the delivery is marked `failed` and Vidcastx stops trying.
+If the last attempt fails too, the delivery is marked `failed` and Vidcastx stops trying. You can still [send it again](#recover-a-failed-delivery).
+
+Vidcastx sends at most 3 deliveries to one endpoint at a time (`WEBHOOK_ENDPOINT_CONCURRENCY`), so a burst of events or a slow endpoint does not hold up the deliveries to your other endpoints. Deliveries over that limit wait a few seconds; the wait does not count as an attempt.
 
 Some failures stop the retries at once, because trying again would not help or would not be safe:
 
@@ -173,7 +181,17 @@ In the dashboard, click **Deliveries** on an endpoint. The table shows each deli
 
 ![An expanded delivery showing the event ID, Delivered: Not yet, the next attempt time and the JSON payload with a Copy payload button.](/images/dashboard/webhook-delivery-payload.webp)
 
-With the API, `GET /api/v1/webhooks/{id}/deliveries` returns the newest deliveries first. `limit` takes 1 to 100 (50 by default); there are no further pages. See [List deliveries](/docs/api-reference/webhooks/list-deliveries).
+With the API, `GET /api/v1/webhooks/{id}/deliveries` returns the newest deliveries first. See [List deliveries](/docs/api-reference/webhooks/list-deliveries). It takes these query parameters:
+
+| Parameter   | Description                                                           |
+| ----------- | --------------------------------------------------------------------- |
+| `limit`     | 1 to 100, 50 by default.                                              |
+| `status`    | `pending`, `succeeded` or `failed`.                                   |
+| `eventType` | One event type, such as `video.ready`.                                |
+| `since`     | Only deliveries created at or after this ISO 8601 time.               |
+| `cursor`    | The `nextCursor` of the previous page. `nextCursor` is null at the end. |
+
+`GET /api/v1/webhooks/{id}/deliveries/{deliveryId}` returns one delivery.
 
 | Field              | Type            | Description                                                                                  |
 | ------------------ | --------------- | -------------------------------------------------------------------------------------------- |
@@ -184,16 +202,49 @@ With the API, `GET /api/v1/webhooks/{id}/deliveries` returns the newest deliveri
 | `attemptCount`     | integer         | Attempts made so far.                                                                        |
 | `lastResponseCode` | integer or null | The HTTP status of the last attempt. Null when no response came back.                        |
 | `lastError`        | string or null  | Why the last attempt failed, such as `Endpoint responded with HTTP 503`, or a network error. |
+| `lastResponseBody` | string or null  | The first 1,024 characters of the last response's body.                                      |
 | `nextAttemptAt`    | string or null  | When the next attempt is due. Null once the delivery succeeded or failed.                    |
 | `deliveredAt`      | string or null  | When your endpoint answered 2xx.                                                             |
 | `createdAt`        | string          | When the delivery was created, which is when the event happened.                             |
 | `payload`          | object          | The envelope that was, or will be, sent.                                                     |
 
-Deleting an endpoint deletes its delivery log.
+Deleting an endpoint deletes its delivery log. Settled deliveries are deleted after 30 days (`RETENTION_WEBHOOK_DELIVERY_DAYS` on a self-hosted server).
 
 ### Recover a failed delivery
 
-Vidcastx has no way to send a failed delivery again. To catch up after an outage, copy the payloads from the delivery log and feed them to your handler, or fetch the current state from the API (for example [Get a video](/docs/api-reference/videos/get-a-video)) for the objects the failed events were about.
+Send any delivery again: in the dashboard, click **Resend** on its row in **Deliveries**, or with the API:
+
+```bash
+curl -X POST https://videos.example.com/api/v1/webhooks/wh_Ab4Tn8Qz2LkV6pXr1WcYe/deliveries/whd_K2mQ8vTz5NcR1xLp7WbHa/retry \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+```json
+{ "deliveryId": "whd_P4nW1xKc8TzQ3vLm6RbYa" }
+```
+
+The resend is a new delivery with its own ID and a full set of attempts. It carries the same event, with the same event `id`, so a handler that skips repeats stays correct.
+
+To catch up after an outage, send every failed event again at once:
+
+```bash
+curl -X POST https://videos.example.com/api/v1/webhooks/wh_Ab4Tn8Qz2LkV6pXr1WcYe/deliveries/retry-failed \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "since": "2026-12-09T00:00:00Z" }'
+```
+
+```json
+{ "queued": 12 }
+```
+
+It resends each event whose delivery to this endpoint failed since `since` and that has not been delivered, or queued again, since. One call resends up to 1,000 events; call it again for more.
+
+## Endpoint health
+
+When deliveries to an endpoint start failing for good (a delivery ran out of attempts), Vidcastx emails the organization's owners and admins once, and the dashboard shows **Failing since** on the endpoint. The API returns the same as `consecutiveFailures` and `failingSince`. The first delivery that succeeds clears both.
+
+An endpoint that keeps failing for 5 days is turned off: `enabled` becomes false, `disabledReason` says why, and the owners and admins get a second email. Fix the endpoint, turn it on again (which clears the reason), and [resend what it missed](#recover-a-failed-delivery). A self-hosted server sets the number of days with `WEBHOOK_AUTO_DISABLE_DAYS`; `0` never turns an endpoint off.
 
 ## Send a test event
 
@@ -240,7 +291,18 @@ curl -X POST https://videos.example.com/api/v1/webhooks/wh_Ab4Tn8Qz2LkV6pXr1WcYe
 { "secret": "whsec_…" }
 ```
 
-The old secret stops working at once: every attempt from then on, retries of older events included, is signed with the new one. Deliveries that your server rejects before you deploy the new secret are retried on the schedule above, so they go through once the new secret is in place. To avoid failures in between, have your server accept both the old and the new secret for a few minutes.
+By default the old secret stops working at once: every attempt from then on, retries of older events included, is signed with the new one. To switch without dropping events, keep the old secret signing for a while:
+
+```bash
+curl -X POST https://videos.example.com/api/v1/webhooks/wh_Ab4Tn8Qz2LkV6pXr1WcYe/rotate-secret \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "expiresInSeconds": 86400 }'
+```
+
+Until then each delivery carries two signatures, `t=…,v1=<new>,v1=<old>`, and a receiver that checks any `v1=` against its secret accepts it with either. Deploy the new secret within that time. `expiresInSeconds` takes up to 7 days.
+
+Signing secrets are stored encrypted when the server sets `DATA_ENCRYPTION_KEY`.
 
 ## Ordering and duplicates
 
@@ -249,7 +311,7 @@ Deliveries run in parallel and retries come later, so events can reach you out o
 - Use the event's `createdAt` to tell which of two events about the same object is newer, or fetch the object from the API when you need its current state.
 - The same event can arrive more than once, for example when your server handled it but the answer was lost. Store the IDs of the events you handled and skip repeats. The event `id` stays the same on every retry, and across all your endpoints.
 
-Events are created right after the change they describe. If the API cannot record an event at that moment (for example the database is briefly unavailable), the event is lost and the error goes to the API's log. For state that must never be missed, check it against the API now and then.
+A video's status events (`video.processing`, `video.ready`, `video.failed`) are recorded in the same database transaction as the status change, so one is never lost when the change is saved. Every event is stored before it is queued; if the queue is briefly unavailable, a job that runs every minute sends what was left behind.
 
 ## Handle events in Node.js
 
