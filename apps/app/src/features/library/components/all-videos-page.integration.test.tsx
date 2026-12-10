@@ -58,7 +58,9 @@ function fakeListServer(count: number) {
       "GET",
       "/api/v1/folders/browse",
       reply({ folders: [], videos: [], pinnedVideos: [], nextCursor: null, videoCount: 0 }),
-    );
+    )
+    // The tag filter lists the organization's tags.
+    .on("GET", "/api/v1/videos/tags", reply({ tags: [] }));
 }
 
 describe("All videos page", () => {

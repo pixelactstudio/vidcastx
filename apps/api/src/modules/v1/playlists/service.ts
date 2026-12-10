@@ -79,10 +79,12 @@ export const PlaylistService = {
     const rows = await db
       .select({
         playlist: playlists,
-        videoCount: sql<number>`(SELECT count(*)::int FROM "playlist_item" pi WHERE pi."playlist_id" = ${playlists.id})`,
+        videoCount: count(playlistItems.id),
       })
       .from(playlists)
+      .leftJoin(playlistItems, eq(playlistItems.playlistId, playlists.id))
       .where(eq(playlists.orgId, orgId))
+      .groupBy(playlists.id)
       .orderBy(desc(playlists.createdAt))
       .limit(MAX_LISTED);
     const holding = videoId === undefined ? null : await playlistsHolding(videoId);
