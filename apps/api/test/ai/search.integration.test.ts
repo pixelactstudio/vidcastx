@@ -40,7 +40,10 @@ async function embeddedVideo(
   title: string,
   text: string,
   windows: number,
-  { model = "text-embedding-3-small", ...overrides }: { model?: string } & NonNullable<Parameters<typeof insertVideo>[1]> = {},
+  {
+    model = "text-embedding-3-small",
+    ...overrides
+  }: { model?: string } & NonNullable<Parameters<typeof insertVideo>[1]> = {},
 ) {
   const video = await insertVideo(orgId, { status: "ready", title, ...overrides });
   const [transcript] = await db

@@ -206,7 +206,10 @@ describe("re-running AI (AI-24)", () => {
 
     expect(await processVideoAi(video.id)).toEqual({ status: "completed" });
 
-    const [current] = await db.select({ id: transcripts.id }).from(transcripts).where(eq(transcripts.videoId, video.id));
+    const [current] = await db
+      .select({ id: transcripts.id })
+      .from(transcripts)
+      .where(eq(transcripts.videoId, video.id));
     const passages = await db
       .select({ transcriptId: transcriptEmbeddings.transcriptId })
       .from(transcriptEmbeddings)
