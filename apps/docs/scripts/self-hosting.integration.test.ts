@@ -462,3 +462,24 @@ describe("the bundled Postgres", () => {
     assert.deepEqual(postgres.command, ["postgres", "-c", "shared_buffers=1GB"]);
   });
 });
+
+const devConfig = (overrides?: Record<string, string>) => composeConfig("docker-compose.yml", ".env.example", overrides);
+
+/** The host addresses a service publishes its ports on. */
+function hostAddresses(definition: ComposeService): string[] {
+  const ports = definition.ports;
+  assert.ok(Array.isArray(ports), "no ports");
+  return ports.map((port: unknown) =>
+    typeof port === "object" && port !== null && "host_ip" in port ? String(port.host_ip) : "0.0.0.0",
+  );
+}
+
+describe("the development data stores", () => {
+  it("listen on 127.0.0.1 only, and Redis asks for the password from .env (OPS-31)", async () => {
+    const project = await devConfig({ REDIS_PASSWORD: "dev-secret" });
+    for (const name of ["postgres", "redis", "minio", "mailpit"]) {
+      assert.deepEqual([...new Set(hostAddresses(service(project, name)))], ["127.0.0.1"], name);
+    }
+    assert.match(JSON.stringify(service(project, "redis").command), /--requirepass[",\s]+dev-secret/);
+  });
+});
