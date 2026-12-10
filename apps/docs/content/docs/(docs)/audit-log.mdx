@@ -56,4 +56,4 @@ curl "https://videos.example.com/api/v1/audit-events?targetType=api_key&since=20
 
 ## How long events are kept
 
-`RETENTION_AUDIT_EVENT_DAYS` (365 by default) sets how many days events are kept. `0` keeps them forever. See [Configuration](/docs/self-hosting/configuration#retention).
+`RETENTION_AUDIT_EVENT_DAYS` (365 by default) sets how many days events are kept. `0` keeps them forever. An organization under a [legal hold](/docs/dashboard/data#legal-hold) keeps all of its events until the hold is lifted. See [Configuration](/docs/self-hosting/configuration#retention).

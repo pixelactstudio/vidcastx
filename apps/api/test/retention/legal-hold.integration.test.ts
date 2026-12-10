@@ -1,12 +1,14 @@
 import { runQueuedExports } from "@server/exports/service";
+import { applyRetention, DEFAULT_RETENTION } from "@server/modules/internal/retention";
 import { purgeDeletedOrganizations } from "@server/modules/internal/account-purge";
 import { applyVideoRetention } from "@server/modules/v1/retention/service";
 import { purgeExpiredTrash } from "@server/modules/v1/videos/trash";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { eq } from "@vidcastx/database";
+import { and, eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
+import { auditEvents } from "@vidcastx/database/schema/audit-schema";
 import { organization } from "@vidcastx/database/schema/auth-schema";
 import { dataExports } from "@vidcastx/database/schema/export-schema";
 import { transcripts } from "@vidcastx/database/schema/transcript-schema";
@@ -88,6 +90,36 @@ describe("legal hold on the organization (MKT-18)", () => {
 
     await api.v1.organization.retention.patch({ legalHold: false }, { headers: owner.headers });
     expect(await purgeDeletedOrganizations(new Date())).toBe(1);
+  });
+
+  it("records who put it on and keeps the audit log while it holds", async () => {
+    const owner = await createSession();
+    const other = await createSession();
+    await api.v1.organization.retention.patch({ legalHold: true }, { headers: owner.headers });
+
+    const [placed] = await db
+      .select({ details: auditEvents.details, actorUserId: auditEvents.actorUserId })
+      .from(auditEvents)
+      .where(and(eq(auditEvents.orgId, owner.orgId), eq(auditEvents.action, "organization.retention_changed")));
+    expect(placed).toEqual({ details: { legalHold: true }, actorUserId: owner.userId });
+
+    await db.insert(auditEvents).values(
+      [owner.orgId, other.orgId].map((orgId) => ({
+        orgId,
+        actorType: "system" as const,
+        actorLabel: "Vidcastx",
+        action: "video.deleted",
+        targetType: "video",
+        createdAt: daysAgo(400),
+      })),
+    );
+    await applyRetention(new Date(), { ...DEFAULT_RETENTION, auditEventDays: 365 });
+
+    const old = await db
+      .select({ orgId: auditEvents.orgId })
+      .from(auditEvents)
+      .where(eq(auditEvents.action, "video.deleted"));
+    expect(old).toEqual([{ orgId: owner.orgId }]);
   });
 });
 

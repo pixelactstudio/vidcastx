@@ -1,3 +1,5 @@
+import type { AuditDetail } from "@vidcastx/auth/audit";
+import { recordAudit } from "@server/audit/record";
 import { accessControl } from "@server/auth";
 import { DISCOVERY_MAX_VIDEOS, discoverVideos } from "@server/exports/discovery";
 import { presentExport, requestOrganizationExport } from "@server/exports/service";
@@ -58,6 +60,11 @@ const DiscoveryMatch = t.Object({
   held: t.Boolean({ description: "The video has a legal hold of its own." }),
 });
 
+/** One audit event for a change to the holds of many videos. */
+function holdChange(orgId: string, action: string, changed: number, details: Record<string, AuditDetail> = {}) {
+  return { orgId, action, targetType: "organization", targetId: orgId, details: { videos: changed, ...details } };
+}
+
 /** Matches shown by a search; an export or a hold covers up to `DISCOVERY_MAX_VIDEOS`. */
 const DISCOVERY_PAGE = 200;
 
@@ -88,9 +95,19 @@ export const retentionController = new Elysia({ prefix: "/organization", name: "
   )
   .patch(
     "/retention",
-    async function updateRetentionPolicy({ principal, body, status }) {
+    async function updateRetentionPolicy({ principal, body, request, status }) {
       const result = await updateRetention(principal.orgId, body, principal.role === "owner");
       if (!result.ok) return status(result.code, { error: result.error });
+      await recordAudit(principal, request, {
+        orgId: principal.orgId,
+        action: "organization.retention_changed",
+        targetType: "organization",
+        targetId: principal.orgId,
+        details: {
+          ...(body.videoRetentionDays === undefined ? {} : { videoRetentionDays: body.videoRetentionDays }),
+          ...(body.legalHold === undefined ? {} : { legalHold: body.legalHold }),
+        },
+      });
       return result.settings;
     },
     {
@@ -119,8 +136,10 @@ export const retentionController = new Elysia({ prefix: "/organization", name: "
   )
   .post(
     "/legal-holds",
-    async function placeLegalHolds({ principal, body }) {
-      return { changed: await setVideoHolds(principal.orgId, body.videoIds, true) };
+    async function placeLegalHolds({ principal, body, request }) {
+      const changed = await setVideoHolds(principal.orgId, body.videoIds, true);
+      await recordAudit(principal, request, holdChange(principal.orgId, "video.legal_hold_placed", changed));
+      return { changed };
     },
     {
       requireManager: true,
@@ -134,9 +153,11 @@ export const retentionController = new Elysia({ prefix: "/organization", name: "
   )
   .post(
     "/legal-holds/release",
-    async function releaseLegalHolds({ principal, body, status }) {
+    async function releaseLegalHolds({ principal, body, request, status }) {
       if (principal.role !== "owner") return status(403, { error: "Only an owner can lift a legal hold" });
-      return { changed: await setVideoHolds(principal.orgId, body.videoIds, false) };
+      const changed = await setVideoHolds(principal.orgId, body.videoIds, false);
+      await recordAudit(principal, request, holdChange(principal.orgId, "video.legal_hold_lifted", changed));
+      return { changed };
     },
     {
       requireManager: true,
@@ -167,15 +188,19 @@ export const retentionController = new Elysia({ prefix: "/organization", name: "
   )
   .post(
     "/discovery/holds",
-    async function holdDiscoveryMatches({ principal, body }) {
+    async function holdDiscoveryMatches({ principal, body, request }) {
       const matches = await discoverVideos(principal.orgId, body.query);
-      return {
-        changed: await setVideoHolds(
-          principal.orgId,
-          matches.map((match) => match.id),
-          true,
-        ),
-      };
+      const changed = await setVideoHolds(
+        principal.orgId,
+        matches.map((match) => match.id),
+        true,
+      );
+      await recordAudit(
+        principal,
+        request,
+        holdChange(principal.orgId, "video.legal_hold_placed", changed, { query: body.query }),
+      );
+      return { changed };
     },
     {
       requireManager: true,
@@ -188,9 +213,16 @@ export const retentionController = new Elysia({ prefix: "/organization", name: "
   )
   .post(
     "/discovery/exports",
-    async function exportDiscoveryMatches({ principal, body, status }) {
+    async function exportDiscoveryMatches({ principal, body, request, status }) {
       const result = await requestOrganizationExport(principal.orgId, principal.userId, body.query);
       if (!result.ok) return status(409, { error: result.error });
+      await recordAudit(principal, request, {
+        orgId: principal.orgId,
+        action: "organization.export_requested",
+        targetType: "organization",
+        targetId: principal.orgId,
+        details: { exportId: result.export.id, query: body.query },
+      });
       return status(202, presentExport(result.export));
     },
     {

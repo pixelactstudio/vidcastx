@@ -1,3 +1,4 @@
+import { recordAudit } from "@server/audit/record";
 import { accessControl } from "@server/auth";
 import {
   exportDownloadUrl,
@@ -45,9 +46,16 @@ export const organizationExportController = new Elysia({
   )
   .post(
     "/",
-    async function requestOrganizationDataExport({ principal, status }) {
+    async function requestOrganizationDataExport({ principal, request, status }) {
       const result = await requestOrganizationExport(principal.orgId, principal.userId);
       if (!result.ok) return status(409, { error: result.error });
+      await recordAudit(principal, request, {
+        orgId: principal.orgId,
+        action: "organization.export_requested",
+        targetType: "organization",
+        targetId: principal.orgId,
+        details: { exportId: result.export.id },
+      });
       return status(202, presentExport(result.export));
     },
     {

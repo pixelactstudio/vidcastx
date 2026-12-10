@@ -1,9 +1,10 @@
-import { and, inArray, isNotNull, isNull, lt, ne } from "@vidcastx/database";
+import { and, inArray, isNotNull, isNull, lt, ne, notInArray } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { aiJobs } from "@vidcastx/database/schema/ai-schema";
 import { auditEvents } from "@vidcastx/database/schema/audit-schema";
 import { invitation, session, verification } from "@vidcastx/database/schema/auth-schema";
 import { liveSessions } from "@vidcastx/database/schema/live-stream-schema";
+import { organizationSettings } from "@vidcastx/database/schema/organization-settings-schema";
 import { uploads } from "@vidcastx/database/schema/upload-schema";
 import { webhookDeliveries } from "@vidcastx/database/schema/webhook-schema";
 
@@ -124,7 +125,22 @@ export async function applyRetention(
         .returning({ id: aiJobs.id }),
     ),
     auditEvents: await prune(policy.auditEventDays, now, async (before) =>
-      db.delete(auditEvents).where(lt(auditEvents.createdAt, before)).returning({ id: auditEvents.id }),
+      db
+        .delete(auditEvents)
+        .where(
+          and(
+            lt(auditEvents.createdAt, before),
+            // An organization under a legal hold keeps its whole audit log (MKT-18).
+            notInArray(
+              auditEvents.orgId,
+              db
+                .select({ orgId: organizationSettings.orgId })
+                .from(organizationSettings)
+                .where(isNotNull(organizationSettings.legalHoldAt)),
+            ),
+          ),
+        )
+        .returning({ id: auditEvents.id }),
     ),
   };
 }
