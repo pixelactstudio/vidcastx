@@ -62,6 +62,7 @@ describe("MediaMTX control API client", () => {
       name: "live/ls_V1StGXR8Z5jdHi6BmyT2a",
       online: true,
       onlineSince: new Date("2026-12-09T10:00:00Z"),
+      readers: 0,
       source: { type: "rtmpConn", id: "a1b2" },
     });
   });
@@ -69,7 +70,7 @@ describe("MediaMTX control API client", () => {
   it("falls back to the older ready fields", async () => {
     stubFetch({ "GET /v3/paths/get/live/x": json({ name: "live/x", ready: false, readyTime: null, source: null }) });
 
-    expect(await client.getPath("live/x")).toEqual({ name: "live/x", online: false, onlineSince: null, source: null });
+    expect(await client.getPath("live/x")).toEqual({ name: "live/x", online: false, onlineSince: null, source: null, readers: 0 });
   });
 
   it("answers null for a path MediaMTX does not have", async () => {

@@ -17,8 +17,12 @@ import {
   readFinalPlaylist,
   readLivePlaylist,
 } from "@server/live/origin";
+import { webrtcPath } from "@server/live/ingest";
+import { mediaMtxFor } from "@server/live/mediamtx";
 import { ingestServerOf } from "@server/live/placement";
+import { liveSettings } from "@server/live/settings";
 import { endWhepSession, sendWhepOffer } from "@server/live/whep";
+import { tryCatch } from "@server/utils/try-catch";
 
 import { desc, eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -436,6 +440,25 @@ function webrtcBaseUrl(live: LivePlayable): string | null {
   return ingestServerOf(live).webrtcUrl;
 }
 
+const TOO_MANY_VIEWERS = {
+  ok: false as const,
+  code: 503 as const,
+  error: "This stream has as many WebRTC viewers as it may; play over HLS",
+};
+
+/**
+ * True when the stream already has `LIVE_WEBRTC_MAX_VIEWERS` WebRTC viewers (LIVE-16). When the
+ * control API cannot be asked, the offer goes on: MediaMTX answering it is the better test.
+ */
+async function webrtcIsFull(live: LivePlayable): Promise<boolean> {
+  const [path, error] = await tryCatch(mediaMtxFor(ingestServerOf(live)).getPath(webrtcPath(live.streamId)));
+  if (error) {
+    console.error(`[live] Could not count the WebRTC viewers of ${live.streamId}`, error);
+    return false;
+  }
+  return (path?.readers ?? 0) >= liveSettings.webrtcMaxViewers;
+}
+
 /** Why WebRTC playback is not offered, when it is not (`null` when it is). */
 function webrtcRefusal(live: LivePlayable): { ok: false; code: 404; error: string } | null {
   if (webrtcBaseUrl(live) === null || !live.webrtc) {
@@ -503,6 +526,7 @@ export const LivePlayback = {
     const refused = webrtcRefusal(live);
     const baseUrl = webrtcBaseUrl(live);
     if (refused !== null || baseUrl === null) return refused ?? UNAVAILABLE;
+    if (await webrtcIsFull(live)) return TOO_MANY_VIEWERS;
     const result = await sendWhepOffer({ baseUrl, streamId: live.streamId, playbackId: live.playbackId, token, sdp });
     if (!result.ok) return result;
     return { ok: true, value: { answer: result.answer, sessionId: result.sessionId } };

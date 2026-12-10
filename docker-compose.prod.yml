@@ -165,6 +165,7 @@ services:
       LIVE_ENABLED: ${LIVE_ENABLED:-false}
       LIVE_MAX_STREAMS_PER_ORG: ${LIVE_MAX_STREAMS_PER_ORG:-10}
       LIVE_START_TIMEOUT_SECONDS: ${LIVE_START_TIMEOUT_SECONDS:-120}
+      LIVE_WEBRTC_MAX_VIEWERS: ${LIVE_WEBRTC_MAX_VIEWERS:-100}
       # Longest DVR window a stream may set (seconds); the live worker keeps that much on live_hls
       LIVE_DVR_MAX_SECONDS: ${LIVE_DVR_MAX_SECONDS:-14400}
       # Live ingest: MediaMTX's control API, the live worker's read password, and the ingest addresses

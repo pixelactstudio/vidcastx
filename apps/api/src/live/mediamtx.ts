@@ -55,6 +55,8 @@ export interface IngestPath {
   /** When it came online; null when MediaMTX does not say. */
   onlineSince: Date | null;
   source: IngestSource | null;
+  /** How many readers the path has (for `webrtc/<id>`, the WebRTC viewers). */
+  readers: number;
 }
 
 export interface MediaMtxClient {
@@ -85,6 +87,7 @@ const PathSchema = z.object({
   ready: z.boolean().optional(),
   readyTime: z.string().nullable().optional(),
   source: z.object({ type: z.string(), id: z.string() }).nullable().optional(),
+  readers: z.array(z.object({ type: z.string() })).optional(),
 });
 
 const PathListSchema = z.object({ pageCount: z.number().int(), items: z.array(PathSchema) });
@@ -107,6 +110,7 @@ function toIngestPath(raw: z.infer<typeof PathSchema>): IngestPath {
     online: raw.online ?? raw.ready ?? false,
     onlineSince: Number.isNaN(parsed) ? null : new Date(parsed),
     source: raw.source ?? null,
+    readers: raw.readers?.length ?? 0,
   };
 }
 
