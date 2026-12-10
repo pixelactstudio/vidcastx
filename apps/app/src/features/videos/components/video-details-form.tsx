@@ -13,6 +13,10 @@ import { buildVideoPatch, detailsFromVideo } from "#app/features/videos/utils/vi
 import { VideoDetailsSchema } from "#app/features/videos/validator/video-schema";
 import { errorMessage } from "#app/lib/api-error";
 
+function audioDescriptionValue(value: string): "" | "included" | "not_needed" {
+  return value === "included" || value === "not_needed" ? value : "";
+}
+
 export function VideoDetailsForm({ video }: { video: VideoDetail }) {
   const update = useUpdateVideo(video.id);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -47,6 +51,15 @@ export function VideoDetailsForm({ video }: { video: VideoDetail }) {
       <form.AppField name="description">
         {(field) => <field.TextField label="Description" multiline placeholder="What is this video about?" />}
       </form.AppField>
+      <form.AppField name="tags">
+        {(field) => (
+          <field.TextField
+            label="Tags"
+            placeholder="onboarding, sales demo"
+            description="Separate tags with commas. Filter the library by them."
+          />
+        )}
+      </form.AppField>
       <form.Field name="visibility">
         {(field) => (
           <Field>
@@ -68,7 +81,48 @@ export function VideoDetailsForm({ video }: { video: VideoDetail }) {
           </Field>
         )}
       </form.Field>
-      <Collapsible defaultOpen={video.externalId !== null || video.passthrough !== null}>
+      <form.Subscribe selector={(state) => state.values.visibility}>
+        {(visibility) =>
+          visibility === "private" ? (
+            <form.AppField name="scheduledAt">
+              {(field) => (
+                <field.TextField
+                  label="Publish on"
+                  type="datetime-local"
+                  description="The video becomes public at this time, in your time zone. Leave empty to keep it private."
+                />
+              )}
+            </form.AppField>
+          ) : null
+        }
+      </form.Subscribe>
+      <form.Field name="audioDescription">
+        {(field) => (
+          <Field>
+            <FieldLabel htmlFor="audioDescription">Audio description</FieldLabel>
+            <NativeSelect
+              id="audioDescription"
+              className="w-full"
+              value={field.state.value}
+              onChange={(event) => {
+                field.handleChange(audioDescriptionValue(event.target.value));
+              }}
+            >
+              <NativeSelectOption value="">Not stated</NativeSelectOption>
+              <NativeSelectOption value="included">Included (the video is described)</NativeSelectOption>
+              <NativeSelectOption value="not_needed">Not needed (nothing visual to describe)</NativeSelectOption>
+            </NativeSelect>
+            <FieldDescription>
+              With reviewed captions, a stated audio description makes the video count as accessible.
+            </FieldDescription>
+          </Field>
+        )}
+      </form.Field>
+      <Collapsible
+        defaultOpen={
+          video.externalId !== null || video.passthrough !== null || Object.keys(video.metadata).length > 0
+        }
+      >
         <CollapsibleTrigger className="text-muted-foreground hover:text-foreground group/dev flex items-center gap-1 text-xs font-medium">
           <ChevronDown className="size-3.5 transition-transform group-data-panel-open/dev:rotate-180" />
           Developer fields
@@ -90,6 +144,16 @@ export function VideoDetailsForm({ video }: { video: VideoDetail }) {
                 multiline
                 placeholder='{"campaign":"launch"}'
                 description="Up to 1,000 characters of your own data, returned untouched in the API and webhooks."
+              />
+            )}
+          </form.AppField>
+          <form.AppField name="metadata">
+            {(field) => (
+              <field.TextField
+                label="Custom metadata"
+                multiline
+                placeholder={"customer_id=cus_42\ncourse=onboarding"}
+                description="One key=value per line, up to 50 keys. Filter the API list with metadata[key]=value."
               />
             )}
           </form.AppField>
