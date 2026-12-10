@@ -22,6 +22,7 @@ import {
   rewritePlaylistUris,
   subtitleMediaPlaylist,
 } from "./playlist";
+import { playbackSettings, presignSeconds } from "./settings";
 import { rewriteStoryboardSheets, storyboardSheetUris } from "./storyboard";
 import { playbackTokenExpiry, signPlaybackToken } from "./token";
 import {
@@ -35,12 +36,6 @@ import {
   tokenQuery,
 } from "./urls";
 
-/**
- * Lifetime of presigned segment URLs. A VOD player fetches a media playlist
- * once and then requests its segments for the whole viewing session, so the
- * URLs must outlive a typical watch (pauses included) but no more.
- */
-export const SEGMENT_URL_TTL_SECONDS = 2 * 60 * 60;
 
 /** Media segments the CDN origin serves from a video's HLS folder, by extension, with their type. */
 const SEGMENT_TYPES: Record<string, string> = {
@@ -64,9 +59,6 @@ const PLAIN_FILE = /^[\w-]+\.(\w+)$/;
 
 /** CDN URL versions of storyboard sheets start with this; HLS segment versions are plain numbers. */
 const STORYBOARD_VERSION_PREFIX = "sb-";
-
-/** A viewer is counted once per video within this window. */
-export const VIEW_DEDUPE_WINDOW_SECONDS = 30 * 60;
 
 /** A ready video, as playback sees it. */
 export interface VideoPlayable {
@@ -289,7 +281,7 @@ async function deliveredUrl(
 ): Promise<string> {
   const servable = file.version !== null && fileType(file.uri, file.types) !== undefined;
   const stable = servable && file.version !== null ? cdnFileUrl(playable, file.version, file.uri, grant) : null;
-  return stable ?? (await objectStorage().signedGetUrl(file.key, SEGMENT_URL_TTL_SECONDS));
+  return stable ?? (await objectStorage().signedGetUrl(file.key, presignSeconds(grant)));
 }
 
 function isSegmentAccess(value: string): value is SegmentAccess {
@@ -422,17 +414,22 @@ export const PlaybackService = {
    * Presigned URL of the caption file when `file` names one of the video's
    * caption tracks by language (`en.vtt` or, for HLS, `en.m3u8`), else null.
    */
-  async captionsFileUrl(playable: Playable, file: string, extension: "vtt" | "m3u8"): Promise<string | null> {
+  async captionsFileUrl(
+    playable: Playable,
+    file: string,
+    extension: "vtt" | "m3u8",
+    grant?: PlaybackGrant,
+  ): Promise<string | null> {
     if (playable.kind === "live") return null;
     const track = playable.captions.find(({ language }) => file === `${language}.${extension}`);
     if (!track) return null;
-    return objectStorage().signedGetUrl(track.storageKey, extension === "m3u8" ? SEGMENT_URL_TTL_SECONDS : undefined);
+    return objectStorage().signedGetUrl(track.storageKey, presignSeconds(grant));
   },
 
   /** The HLS subtitle media playlist for the caption track named by `file` (`en.m3u8`). */
-  async subtitlePlaylist(playable: Playable, file: string): Promise<string | null> {
+  async subtitlePlaylist(playable: Playable, file: string, grant?: PlaybackGrant): Promise<string | null> {
     if (playable.kind === "live") return null;
-    const url = await PlaybackService.captionsFileUrl(playable, file, "m3u8");
+    const url = await PlaybackService.captionsFileUrl(playable, file, "m3u8", grant);
     return url ? subtitleMediaPlaylist(url, playable.duration ?? 0) : null;
   },
 
@@ -446,7 +443,7 @@ export const PlaybackService = {
 
   /**
    * A variant playlist. Segments point at the CDN in CDN mode (see `cdnFileUrl`), else
-   * they are presigned for `SEGMENT_URL_TTL_SECONDS`. `grant` is the verified token of a signed video.
+   * they are presigned for `presignSeconds` (never past a signed video's token). `grant` is the verified token of a signed video.
    */
   async renditionPlaylist(playable: VideoPlayable, name: string, grant?: PlaybackGrant): Promise<string | null> {
     const masterKey = playable.storageKeys.get("hls_playlist");
@@ -510,7 +507,7 @@ export const PlaybackService = {
 
   /**
    * The storyboard WebVTT with every sprite sheet on the CDN in CDN mode (like segments, see
-   * `cdnFileUrl`), else presigned for `SEGMENT_URL_TTL_SECONDS` (a player keeps it for the whole
+   * `cdnFileUrl`), else presigned for `presignSeconds` (never past a signed video's token) (a player keeps it for the whole
    * session). Null when the video has no storyboard. Only sheets next to the VTT are rewritten;
    * anything else is left as written.
    */
@@ -543,15 +540,15 @@ export const PlaybackService = {
   },
 
   /**
-   * Count one view unless `viewerId` already counted for this video in the
-   * last 30 minutes. `SET NX EX` makes the claim atomic, so concurrent
+   * Count one view unless `viewerId` already counted for this video within
+   * the view window (`PLAYBACK_VIEW_DEDUPE_SECONDS`). `SET NX EX` makes the claim atomic, so concurrent
    * requests of one viewer count once. Returns whether it was counted.
    * Live streams have no view counts (per-viewer live analytics are out of scope).
    */
   async recordView(playable: Playable, viewerId: string): Promise<boolean> {
     if (playable.kind === "live") return false;
     const key = viewKey(playable.playbackId, viewerId);
-    const claimed = await redis.set(key, "1", "EX", VIEW_DEDUPE_WINDOW_SECONDS, "NX");
+    const claimed = await redis.set(key, "1", "EX", playbackSettings.viewDedupeSeconds, "NX");
     if (claimed === null) return false;
 
     try {

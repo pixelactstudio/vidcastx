@@ -6,6 +6,7 @@ import { startIngest } from "@server/ingest/enqueue";
 import { operation } from "@server/openapi/operation";
 import { Elysia } from "elysia";
 
+import { playbackTokenTtl } from "../playback/settings";
 import { signPlaybackToken } from "../playback/token";
 import { captionsController } from "./captions";
 import { emitVideoEvent } from "./events";
@@ -60,9 +61,6 @@ const STORYBOARD_REFUSALS = {
 function isOwnDraft(video: { status: string; uploaderId: string | null }, userId: string | null): boolean {
   return video.status === "draft" && userId !== null && video.uploaderId === userId;
 }
-
-/** Default playback-token lifetime: one hour. */
-const DEFAULT_TOKEN_TTL_SECONDS = 60 * 60;
 
 /**
  * Handles all operations on a single video (/:id and sub-routes).
@@ -189,17 +187,16 @@ const videoItemController = new Elysia({
   // Mint a playback token for `signed` playback (any org member)
   .post(
     "/playback-token",
-    async function createPlaybackToken({ video, body }) {
-      const { token, expiresAt } = await signPlaybackToken(
-        video.playbackId,
-        body?.ttlSeconds ?? DEFAULT_TOKEN_TTL_SECONDS,
-      );
+    async function createPlaybackToken({ video, body, status }) {
+      const lifetime = playbackTokenTtl(body?.ttlSeconds);
+      if (!lifetime.ok) return status(400, { error: lifetime.error });
+      const { token, expiresAt } = await signPlaybackToken(video.playbackId, lifetime.ttlSeconds);
       return { token, expiresAt: expiresAt.toISOString() };
     },
     {
       detail: operation("Videos", "Create a playback token", {
         description:
-          "Mint a short-lived JWT for playing a `signed` (private) video. Pass it as `?token=` on every playback URL. The lifetime defaults to one hour and is at most seven days.",
+          "Mint a short-lived JWT for playing a `signed` (private) video. Pass it as `?token=` on every playback URL. The lifetime defaults to one hour and is at most seven days; the server's operator can change both (`PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, `PLAYBACK_TOKEN_MAX_TTL_SECONDS`).",
       }),
       body: PlaybackTokenBody,
       response: { 200: PlaybackTokenResponse, 400: ErrorResponse, 404: ErrorResponse },

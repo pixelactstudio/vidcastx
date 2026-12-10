@@ -119,7 +119,14 @@ export const ListVideosQuery = t.Object({
 // Mint a playback token; TTL defaults to one hour, at most seven days
 export const PlaybackTokenBody = t.Optional(
   t.Object({
-    ttlSeconds: t.Optional(t.Integer({ minimum: 60, maximum: 7 * 24 * 60 * 60 })),
+    ttlSeconds: t.Optional(
+      t.Integer({
+        minimum: 60,
+        maximum: 365 * 24 * 60 * 60,
+        description:
+          "Lifetime in seconds. Defaults to `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS` (1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
+      }),
+    ),
   }),
 );
 

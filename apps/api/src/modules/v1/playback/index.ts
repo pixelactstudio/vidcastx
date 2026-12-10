@@ -633,7 +633,7 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
         return live.value;
       }
 
-      const body = await PlaybackService.subtitlePlaylist(access.playable, params.file);
+      const body = await PlaybackService.subtitlePlaylist(access.playable, params.file, access.grant);
       if (body === null) return status(404, { error: "Subtitles not found" });
       set.headers["content-type"] = HLS_CONTENT_TYPE;
       set.headers["cache-control"] = cacheControl(access.playable, "presigned");
@@ -656,7 +656,7 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
       const access = await PlaybackService.authorize(params.playbackId, query.token);
       if (!access.ok) return status(access.code, { error: access.error });
 
-      const url = await PlaybackService.captionsFileUrl(access.playable, params.file, "vtt");
+      const url = await PlaybackService.captionsFileUrl(access.playable, params.file, "vtt", access.grant);
       if (!url) return status(404, { error: "Captions not found" });
       set.headers["cache-control"] = cacheControl(access.playable, "presigned");
       return redirect(url, 302);

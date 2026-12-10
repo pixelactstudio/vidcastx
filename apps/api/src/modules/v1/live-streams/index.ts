@@ -13,6 +13,7 @@ import { liveSettings } from "@server/live/settings";
 import { signalLiveEndedBestEffort } from "@server/live/signals";
 import { isLive } from "@server/live/transitions";
 import { invalidatePlayable } from "@server/modules/v1/playback/cache";
+import { playbackTokenTtl } from "@server/modules/v1/playback/settings";
 import { signPlaybackToken } from "@server/modules/v1/playback/token";
 import { decodeListCursor } from "@server/modules/v1/videos/list-cursor";
 import { PlaybackTokenBody, PlaybackTokenResponse } from "@server/modules/v1/videos/model";
@@ -41,7 +42,6 @@ import { LiveStreamService } from "./service";
 import { simulcastTargetController } from "./simulcast-targets";
 
 /** Default playback-token lifetime: one hour, as for videos. */
-const DEFAULT_TOKEN_TTL_SECONDS = 60 * 60;
 
 /**
  * TURN credentials outlive the publish token: coturn checks them again on every allocation refresh,
@@ -167,17 +167,16 @@ const liveStreamItemController = new Elysia({
 
   .post(
     "/playback-token",
-    async function createLiveStreamPlaybackToken({ liveStream, body }) {
-      const { token, expiresAt } = await signPlaybackToken(
-        liveStream.playbackId,
-        body?.ttlSeconds ?? DEFAULT_TOKEN_TTL_SECONDS,
-      );
+    async function createLiveStreamPlaybackToken({ liveStream, body, status }) {
+      const lifetime = playbackTokenTtl(body?.ttlSeconds);
+      if (!lifetime.ok) return status(400, { error: lifetime.error });
+      const { token, expiresAt } = await signPlaybackToken(liveStream.playbackId, lifetime.ttlSeconds);
       return { token, expiresAt: expiresAt.toISOString() };
     },
     {
       detail: operation("Live Streams", "Create a playback token", {
         description:
-          "Mint a short-lived JWT for watching a `signed` (private) live stream. Pass it as `?token=` on every playback URL, exactly as for signed videos. The lifetime defaults to one hour and is at most seven days.",
+          "Mint a short-lived JWT for watching a `signed` (private) live stream. Pass it as `?token=` on every playback URL, exactly as for signed videos. The lifetime defaults to one hour and is at most seven days; the server's operator can change both (`PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, `PLAYBACK_TOKEN_MAX_TTL_SECONDS`).",
       }),
       body: PlaybackTokenBody,
       response: { 200: PlaybackTokenResponse, 400: ErrorResponse, 404: ErrorResponse },

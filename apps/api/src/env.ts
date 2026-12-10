@@ -38,6 +38,25 @@ export const env = createEnv({
     PLAYBACK_CDN_EDGE_AUTH: z.enum(["none", "token", "bunny"]).default("none"),
     // The pull zone's token authentication key (Bunny: Security → Token authentication).
     PLAYBACK_CDN_BUNNY_TOKEN_KEY: z.string().min(16).optional(),
+    // Lifetime of presigned segment, caption and storyboard URLs in seconds (default 2 h, at most 7 days, the SigV4
+    // limit). For a signed video they never outlive the viewer's playback token.
+    PLAYBACK_SEGMENT_URL_TTL_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(60)
+      .max(7 * 24 * 60 * 60)
+      .default(2 * 60 * 60),
+    // Playback tokens: lifetime when the request names none (default 1 h), and the longest one may ask for
+    // (default 7 days, at most 1 year). Share links in the dashboard are playback tokens too.
+    PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS: z.coerce.number().int().min(60).default(60 * 60),
+    PLAYBACK_TOKEN_MAX_TTL_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(60)
+      .max(365 * 24 * 60 * 60)
+      .default(7 * 24 * 60 * 60),
+    // A viewer counts as one view per video within this many seconds (default 30 min).
+    PLAYBACK_VIEW_DEDUPE_SECONDS: z.coerce.number().int().min(60).default(30 * 60),
     // Set to true only behind a reverse proxy you control: the rate limiter then
     // trusts the proxy's X-Forwarded-For instead of the socket address.
     TRUST_PROXY: z.stringbool().default(false),

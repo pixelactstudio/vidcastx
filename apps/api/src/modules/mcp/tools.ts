@@ -5,6 +5,7 @@ import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
 import { videoInsights, videoTranscript } from "@server/ai/read";
 import { searchLibrary } from "@server/ai/search";
 import { startIngest } from "@server/ingest/enqueue";
+import { playbackSettings } from "@server/modules/v1/playback/settings";
 import { signPlaybackToken } from "@server/modules/v1/playback/token";
 import { emitVideoEvent } from "@server/modules/v1/videos/events";
 import { decodeListCursor } from "@server/modules/v1/videos/list-cursor";
@@ -230,7 +231,7 @@ const getWatchLink = defineTool({
       return refuse(`atSeconds is past the end of the video (${String(found.duration)} seconds long)`);
     }
     const token =
-      found.playbackPolicy === "signed" ? await signPlaybackToken(found.playbackId, WATCH_LINK_TTL_SECONDS) : null;
+      found.playbackPolicy === "signed" ? await signPlaybackToken(found.playbackId, Math.min(WATCH_LINK_TTL_SECONDS, playbackSettings.tokenMaxTtlSeconds)) : null;
     return ok({
       videoId: found.id,
       url: watchUrl(appUrl(), found.playbackId, { atSeconds, token: token?.token }),

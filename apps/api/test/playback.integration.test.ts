@@ -1,4 +1,5 @@
 import { app } from "@server/app";
+import { playbackSettings } from "@server/modules/v1/playback/settings";
 import { signPlaybackToken } from "@server/modules/v1/playback/token";
 import { describe, expect, it } from "vitest";
 
@@ -164,7 +165,9 @@ describe("signed playback", () => {
     const media = await get(variants[0] ?? "");
     expect(media.status).toBe(200);
     expect(media.headers.get("cache-control")).toBe("private, no-store");
-    expect(uriLines(await media.text())[0]).toBe(`https://storage.test/${dir}/0_segment000.ts?signed=1&expires=7200`);
+    // API-08: segment URLs never outlive the token (600 s here, not the 2 h segment lifetime).
+    const segment = uriLines(await media.text())[0] ?? "";
+    expect(segment).toMatch(new RegExp(`^https://storage\\.test/${dir}/0_segment000\\.ts\\?signed=1&expires=(599|600)$`));
   });
 
   it("requires a token on every playback route", async () => {
@@ -236,6 +239,26 @@ describe("POST /api/v1/videos/:id/playback-token", () => {
     const expiresIn = new Date(data?.expiresAt ?? 0).getTime() - Date.now();
     expect(expiresIn).toBeGreaterThan(100 * 1000);
     expect(expiresIn).toBeLessThanOrEqual(121 * 1000);
+  });
+
+  it("follows the server's default and maximum token lifetimes", async () => {
+    const session = await createSession();
+    const video = await insertVideo(session.orgId);
+    const saved = { ...playbackSettings };
+    playbackSettings.tokenDefaultTtlSeconds = 300;
+    playbackSettings.tokenMaxTtlSeconds = 600;
+    try {
+      const token = api.v1.videos({ id: video.id })["playback-token"];
+      const { data } = await token.post({}, { headers: session.headers });
+      const expiresIn = new Date(data?.expiresAt ?? 0).getTime() - Date.now();
+      expect(expiresIn).toBeGreaterThan(290 * 1000);
+      expect(expiresIn).toBeLessThanOrEqual(301 * 1000);
+
+      const { status } = await token.post({ ttlSeconds: 601 }, { headers: session.headers });
+      expect(status).toBe(400);
+    } finally {
+      Object.assign(playbackSettings, saved);
+    }
   });
 
   it("rejects anonymous callers and other organizations", async () => {
