@@ -5,12 +5,13 @@ import { PageHeader } from "#app/components/page-header";
 import { accountsQueryOptions } from "#app/features/settings/api/account-queries";
 import { ConnectedAccountsSection } from "#app/features/settings/components/connected-accounts-section";
 import { DeleteAccountSection } from "#app/features/settings/components/delete-account-section";
+import { EmailSection } from "#app/features/settings/components/email-section";
 import { PasswordSection } from "#app/features/settings/components/password-section";
 import { ProfileSection } from "#app/features/settings/components/profile-section";
 import { SessionsSection } from "#app/features/settings/components/sessions-section";
 
 interface AccountSettingsPageProps {
-  user: { id: string; name: string; email: string };
+  user: { id: string; name: string; email: string; emailVerified: boolean };
   currentSessionId: string;
   socialProviders: readonly SocialProviderId[];
 }
@@ -24,6 +25,7 @@ export function AccountSettingsPage({ user, currentSessionId, socialProviders }:
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <PageHeader title="Account settings" description="Your own profile and sign-in, across every organization." />
       <ProfileSection name={user.name} email={user.email} />
+      <EmailSection email={user.email} emailVerified={user.emailVerified} />
       {hasPassword ? <PasswordSection userId={user.id} /> : null}
       <ConnectedAccountsSection userId={user.id} providers={socialProviders} />
       <SessionsSection userId={user.id} currentSessionId={currentSessionId} />

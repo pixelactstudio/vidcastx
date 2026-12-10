@@ -127,6 +127,22 @@ describe("trash purge", () => {
     }
   });
 
+  it("removes at most one batch per run, oldest first", async () => {
+    const session = await createSession();
+    const oldest = await insertVideo(session.orgId, { deletedAt: daysAgo(40) });
+    const older = await insertVideo(session.orgId, { deletedAt: daysAgo(35) });
+    const old = await insertVideo(session.orgId, { deletedAt: daysAgo(31) });
+
+    expect(await purgeExpiredTrash(new Date(), { limit: 2 })).toBe(2);
+
+    for (const id of [oldest.id, older.id]) {
+      const { status } = await api.v1.videos({ id }).get({ headers: session.headers });
+      expect(status).toBe(404);
+    }
+    const { status } = await api.v1.videos({ id: old.id }).get({ headers: session.headers });
+    expect(status).toBe(200);
+  });
+
   it("keeps each organization's trash for its own retention period", async () => {
     const short = await createSession();
     const standard = await createSession();
@@ -151,6 +167,6 @@ describe("trash retention setting (DATA-17)", () => {
   it("keeps every trashed video with a retention of 0 days (legal hold)", async () => {
     const orgId = await createOrganization();
     await insertVideo(orgId, { deletedAt: daysAgo(400) });
-    expect(await purgeExpiredTrash(new Date(), 0)).toBe(0);
+    expect(await purgeExpiredTrash(new Date(), { instanceDays: 0 })).toBe(0);
   });
 });

@@ -130,5 +130,8 @@ These paths lead to a permanent delete:
 | The `trash-purge` job, hourly                                                                   | Videos in the trash for more than 30 days. A video that fails is logged and skipped. |
 | [`DELETE /api/v1/videos/{id}/permanent`](/docs/api-reference/videos/permanently-delete-a-video) | An owner or admin, or the uploader of their own draft.                               |
 | A direct upload that is cancelled or times out                                                  | The API aborts the multipart upload and deletes the draft.                           |
+| The `account-purge` job, hourly                                                                 | Organizations deleted more than 30 days ago: see below.                              |
+
+The `account-purge` job erases an organization 30 days after it was deleted: everything under `raw/`, `processed/`, `thumbnails/`, `previews/`, `audio/`, `storyboards/` and `captions/` for its ID, then the `organization` row, which cascades to its videos, folders, live streams, API keys, webhooks, members and invitations. It sends no webhooks. The same job erases accounts 30 days after their deletion: the `user` row, which cascades to its sessions, sign-in methods and memberships; videos and keys the person made stay, without the reference. Each erasure is logged with its ID. A failure is logged and retried on the next run.
 
 Two narrower cleanups delete only the original. When a video is deleted while its source is still being fetched from a URL, the ingest worker deletes the file it fetched. When a live stream is deleted before its recording is saved, the API deletes the draft video and any recording file already uploaded.

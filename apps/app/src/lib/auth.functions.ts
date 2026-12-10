@@ -1,9 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import type { SocialProvider } from "#app/features/auth/utils/social-providers";
+import type { AuthConfig } from "#app/features/auth/utils/auth-config";
 import { env } from "#app/env";
-import { parseSocialProviders } from "#app/features/auth/utils/social-providers";
+import { DEFAULT_AUTH_CONFIG, parseAuthConfig } from "#app/features/auth/utils/auth-config";
 import { authApiGet } from "#app/lib/auth-fetch.server";
 
 const SessionPayloadSchema = z.object({
@@ -30,19 +30,19 @@ export const getSession = createServerFn({ method: "GET" }).handler(async (): Pr
 });
 
 /**
- * The social sign-in providers the API has credentials for. When the API cannot be asked, no provider is
- * offered: email and password still works, and a button that cannot succeed is worse than none.
+ * The social sign-in providers the API has credentials for, whether sign-up is open, the captcha to show
+ * and whether email is delivered. When the API cannot be asked, `DEFAULT_AUTH_CONFIG`.
  */
-export const getSocialProviders = createServerFn({ method: "GET" }).handler(async (): Promise<SocialProvider[]> => {
+export const getAuthConfig = createServerFn({ method: "GET" }).handler(async (): Promise<AuthConfig> => {
   try {
     const response = await fetch(`${env.API_URL}/api/auth-providers`);
     if (!response.ok) {
-      console.error(`social providers: the API answered ${String(response.status)}`);
-      return [];
+      console.error(`auth config: the API answered ${String(response.status)}`);
+      return DEFAULT_AUTH_CONFIG;
     }
-    return parseSocialProviders(await response.json());
+    return parseAuthConfig(await response.json());
   } catch (error) {
-    console.error("social providers: could not reach the API", error);
-    return [];
+    console.error("auth config: could not reach the API", error);
+    return DEFAULT_AUTH_CONFIG;
   }
 });

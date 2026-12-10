@@ -84,14 +84,14 @@ Owners and admins invite people from **Settings → Members → Invite**: enter 
 
 ![The Members page: one owner, and a pending invitation with its role, expiry date and a Cancel button](/images/dashboard/members.webp)
 
-Vidcastx emails a link to `/accept-invitation/…` on the web app. The person opens it, signs in or creates an account with the address the invitation was sent to, and chooses **Accept invitation** or **Decline**. Accepting makes the organization their active one. An account with a different email address cannot accept: the web app says "This invitation is for another email address".
+Vidcastx emails a link to `/accept-invitation/…` on the web app. The person opens it, signs in or creates an account with the address the invitation was sent to, and chooses **Accept invitation** or **Decline**. Accepting makes the organization their active one. An account with a different email address cannot accept: the web app says "This invitation is for another email address". When the install requires verified addresses ([with SMTP](/docs/self-hosting/email#address-verification)), the account must also have verified that address before it can accept or decline. Without verification, the link itself is the proof: its ID is random, and Vidcastx never lists an invitation to an unverified account.
 
-<Callout type="warn" title="Invitations need SMTP">
-  The link only reaches people by email. Without [SMTP](/docs/self-hosting/email), Vidcastx does not send the email, and
-  the link appears nowhere in the web app or in production logs. Set up SMTP before you invite anyone.
+<Callout title="Without SMTP">
+  Without [SMTP](/docs/self-hosting/email), Vidcastx sends no email. After you invite someone, the dialog shows the
+  invitation link with **Copy link**, and each pending invitation has one too: send it to them yourself.
 </Callout>
 
-Invitations wait under **Pending invitations** until they are accepted, declined or cancelled, or until they expire after 48 hours. **Cancel** withdraws one. An address that already has a pending invitation cannot be invited again until you cancel the first one, and someone who is already a member cannot be invited. An organization can have up to 100 pending invitations at once.
+Invitations wait under **Pending invitations** until they are accepted, declined or cancelled, or until they expire after 48 hours. **Resend** emails a pending invitation again with a new 48-hour window, **Re-invite** replaces an expired one, and **Cancel** withdraws one. An address has at most one pending invitation per organization, and someone who is already a member cannot be invited. An organization being deleted takes no invitations, new members, role changes or renames. An organization can have up to 100 pending invitations at once.
 
 ## Switch organizations
 
@@ -121,10 +121,11 @@ Under **Settings → Organization → Your membership**, choose **Leave organiza
 
 Only an owner can delete an organization: **Settings → Organization → Delete organization**, then type the organization's name to confirm.
 
-Deleting gives the organization a deletion date 30 days ahead, and it stops working at once:
+Deleting stops the organization at once, and erases it for good 30 days later:
 
 - every API call for it answers `403` with `This organization has been deleted`, from members and API keys alike
 - it disappears from everyone's organization switcher, and nobody can switch to it
 - it sends no more webhooks, and deliveries still queued are given up
+- its videos and live streams stop playing, on the watch page, in embeds and in every player, and its live streams cannot go live
 
-Neither the web app nor the API can undo a deletion.
+After 30 days, an hourly job erases the organization: every file in the bucket, then its videos, live streams, folders, keys, webhooks, members and invitations. Neither the web app nor the API can undo a deletion.

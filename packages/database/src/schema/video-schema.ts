@@ -134,6 +134,10 @@ export const videos = pgTable(
     index("video_pinned_idx")
       .on(table.orgId, table.pinned)
       .where(sql`${table.pinned} = true`),
+    // The trash purge looks for videos trashed before a cutoff.
+    index("video_deletedAt_idx")
+      .on(table.deletedAt)
+      .where(sql`${table.deletedAt} IS NOT NULL`),
   ],
 );
 
