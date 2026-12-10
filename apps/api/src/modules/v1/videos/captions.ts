@@ -24,6 +24,7 @@ import { VideoService } from "./service";
 const TRANSLATE_REFUSALS = {
   disabled: "AI translation is not configured on this server",
   not_ready: "The video is not ready",
+  opted_out: "AI is turned off for this video",
   no_captions: "The video has no captions to translate",
   running: "An AI run is already in progress",
   nothing_to_translate: "Every language asked for is the source's own or has uploaded captions",

@@ -132,9 +132,22 @@ describe("OpenAI-compatible embeddings", () => {
     expect(fake.requestsTo("/v1/embeddings")[0]?.body).not.toHaveProperty("dimensions");
   });
 
-  it("rejects vectors that do not fit the 1536-dimension column", async () => {
+  // DATA-29: local models with fewer dimensions fit the column, zero-padded.
+  it("pads shorter vectors to the 1536-dimension column", async () => {
     fake.overrides.embeddings = () =>
-      Response.json({ data: [{ index: 0, embedding: [0.1, 0.2] }], usage: { total_tokens: 1 } });
+      Response.json({ data: [{ index: 0, embedding: [0.6, 0.8] }], usage: { total_tokens: 1 } });
+
+    const { vectors } = await embeddings("nomic-embed-text").embed(["hi"]);
+    expect(vectors[0]).toHaveLength(1536);
+    expect(vectors[0]?.slice(0, 3)).toEqual([0.6, 0.8, 0]);
+  });
+
+  it("rejects vectors wider than the column", async () => {
+    fake.overrides.embeddings = () =>
+      Response.json({
+        data: [{ index: 0, embedding: Array.from({ length: 3072 }, () => 0.1) }],
+        usage: { total_tokens: 1 },
+      });
 
     expect(await rejectionOf(embeddings().embed(["hi"]))).toBeInstanceOf(AiProviderError);
   });

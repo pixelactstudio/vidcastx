@@ -7,7 +7,7 @@ export interface TranscriptSegment {
 
 /** What a speech-to-text provider returns for one audio file. */
 export interface TranscriptionResult {
-  /** ISO 639-1 code when known, otherwise `und`. */
+  /** BCP 47 language tag when known, otherwise `und`. */
   language: string;
   text: string;
   segments: TranscriptSegment[];
@@ -30,9 +30,16 @@ export interface VideoInsights {
   chapters: Chapter[];
 }
 
+export interface TranscribeOptions {
+  /** Spoken language (BCP 47) to tell the model; absent or null lets it detect the language. */
+  language?: string | null;
+  /** Length of the audio when known, for models that report none. */
+  durationSeconds?: number;
+}
+
 export interface TranscriptionProvider {
   readonly name: string;
-  transcribe: (audio: Uint8Array, filename: string) => Promise<TranscriptionResult>;
+  transcribe: (audio: Uint8Array, filename: string, options?: TranscribeOptions) => Promise<TranscriptionResult>;
 }
 
 /** What an insights provider works from. */
@@ -50,6 +57,8 @@ export interface InsightsProvider {
 
 export interface EmbeddingsProvider {
   readonly name: string;
+  /** The model behind the vectors, recorded on every stored one so models are never compared. */
+  readonly model: string;
   /** One vector per input, in order. */
   embed: (inputs: string[]) => Promise<{ vectors: number[][]; tokensUsed: number | null }>;
 }

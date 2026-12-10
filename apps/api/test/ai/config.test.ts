@@ -1,11 +1,19 @@
-import { AiConfigError, aiCapabilities, resolveAiConfig } from "@server/ai/config";
+import { AiConfigError, aiCapabilities, aiTuning, resolveAiConfig } from "@server/ai/config";
 import { describe, expect, it } from "vitest";
 
 describe("resolveAiConfig", () => {
   it("turns everything off when no keys or base URLs are set", () => {
     const config = resolveAiConfig({});
 
-    expect(config).toEqual({ stt: null, llm: null, embeddings: null, captionLanguages: [] });
+    expect(config).toEqual({
+      stt: null,
+      llm: null,
+      embeddings: null,
+      captionLanguages: [],
+      features: ["transcript", "insights", "embeddings", "translation"],
+      autoRun: true,
+      tuning: {},
+    });
     expect(aiCapabilities(config)).toEqual({
       transcription: false,
       insights: false,
@@ -210,5 +218,36 @@ describe("resolveAiConfig: AI_CAPTION_LANGUAGES", () => {
   it("refuses something that is not a language tag", () => {
     expect(() => resolveAiConfig({ AI_CAPTION_LANGUAGES: "es,Spanish" })).toThrow(AiConfigError);
     expect(() => resolveAiConfig({ AI_CAPTION_LANGUAGES: "es,Spanish" })).toThrow(/"Spanish"/);
+  });
+});
+
+describe("resolveAiConfig: features, auto-run and tuning (CFGM-06, CFGM-07)", () => {
+  const providers = { AI_STT_API_KEY: "sk", ANTHROPIC_API_KEY: "sk-ant", AI_EMBEDDINGS_API_KEY: "sk-emb" };
+
+  it("turns off the stages AI_FEATURES leaves out", () => {
+    const config = resolveAiConfig({ ...providers, AI_FEATURES: "transcript, translation", AI_CAPTION_LANGUAGES: "es" });
+    expect(config.features).toEqual(["transcript", "translation"]);
+    expect(aiCapabilities(config)).toEqual({
+      transcription: true,
+      insights: false,
+      embeddings: false,
+      translation: true,
+      autoTranslation: true,
+    });
+  });
+
+  it("rejects an unknown feature", () => {
+    expect(() => resolveAiConfig({ AI_FEATURES: "transcript,dubbing" })).toThrow(AiConfigError);
+  });
+
+  it("runs only on request with AI_AUTO_RUN=none", () => {
+    expect(resolveAiConfig({ AI_AUTO_RUN: "none" }).autoRun).toBe(false);
+    expect(resolveAiConfig({}).autoRun).toBe(true);
+  });
+
+  it("keeps the tuning variables that are set, in milliseconds where they are timeouts", () => {
+    const config = resolveAiConfig({ AI_STT_TIMEOUT_SECONDS: 1800, AI_LLM_MAX_TOKENS: 4000, AI_TRANSLATION_BATCH_SIZE: 20 });
+    expect(config.tuning).toEqual({ sttTimeoutMs: 1_800_000, llmMaxTokens: 4000, translationBatchSize: 20 });
+    expect(aiTuning(config)).toMatchObject({ sttTimeoutMs: 1_800_000, llmTimeoutMs: 600_000, sttChunkSeconds: 600 });
   });
 });

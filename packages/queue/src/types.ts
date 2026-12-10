@@ -36,6 +36,8 @@ export interface VideoAiJobData {
    * for, and sends no `video.ai.ready`. Absent means the whole run.
    */
   scope?: "translations";
+  /** Times the run was put back because a provider rate-limited it (`Retry-After`); capped. */
+  rateLimitedWaits?: number;
 }
 
 /** One webhook delivery to attempt; the row in `webhook_delivery` holds the rest. */

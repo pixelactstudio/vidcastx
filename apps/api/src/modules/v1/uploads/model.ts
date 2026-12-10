@@ -3,7 +3,7 @@ import { t } from "elysia";
 
 import { uploads, uploadStatusEnum } from "@vidcastx/database/schema/upload-schema";
 
-import { ExternalId, Passthrough } from "../videos/model";
+import { AiEnabled, AiLanguage, ExternalId, Passthrough } from "../videos/model";
 
 const _uploadSelect = createSelectSchema(uploads);
 
@@ -42,6 +42,8 @@ export const CreateUploadBody = t.Object({
         visibility: t.Optional(t.Union([t.Literal("private"), t.Literal("public")])),
         externalId: t.Optional(t.Nullable(ExternalId)),
         passthrough: t.Optional(t.Nullable(Passthrough)),
+        aiEnabled: t.Optional(t.Nullable(AiEnabled)),
+        aiLanguage: t.Optional(t.Nullable(AiLanguage)),
       },
       { description: "Settings of the video the upload creates." },
     ),

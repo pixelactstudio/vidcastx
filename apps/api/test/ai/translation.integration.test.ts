@@ -268,7 +268,7 @@ describe("POST /v1/videos/:id/captions/translate", () => {
     fake.translationReplies = [dropFirstCue, dropFirstCue];
 
     await translate(video.id, ["es"], session);
-    expect(await processVideoAi(video.id, { scope: "translations" })).toEqual({
+    expect(await processVideoAi(video.id, { scope: "translations" })).toMatchObject({
       status: "failed",
       failedStages: ["translate"],
     });
@@ -401,7 +401,7 @@ describe("AI_CAPTION_LANGUAGES", () => {
     const video = await transcodedVideo(session);
     fake.overrides.transcriptions = () => Response.json({ error: { message: "bad audio" } }, { status: 400 });
 
-    expect(await processVideoAi(video.id)).toEqual({
+    expect(await processVideoAi(video.id)).toMatchObject({
       status: "failed",
       failedStages: ["transcribe", "generate_metadata", "embed", "translate"],
     });

@@ -35,6 +35,42 @@ export type LlmConfig = AnthropicLlmConfig | OpenAiCompatibleLlmConfig;
 /** The APIs chapters and summaries can be generated with (`AI_LLM_PROVIDER`). */
 export type LlmProvider = LlmConfig["provider"];
 
+/** Pipeline outputs an operator can switch off one by one (`AI_FEATURES`). `insights` is chapters and summary. */
+export const AI_FEATURES = ["transcript", "insights", "embeddings", "translation"] as const;
+export type AiFeature = (typeof AI_FEATURES)[number];
+
+/** Provider limits an operator can tune; every field has today's value as its default. */
+export interface AiTuning {
+  /** Abort one speech-to-text request after this long (`AI_STT_TIMEOUT_SECONDS`). */
+  sttTimeoutMs: number;
+  /** Speech is sent in pieces of at most this many seconds (`AI_STT_CHUNK_SECONDS`). */
+  sttChunkSeconds: number;
+  /** Abort one LLM request after this long (`AI_LLM_TIMEOUT_SECONDS`). */
+  llmTimeoutMs: number;
+  /** Most tokens an LLM reply may use (`AI_LLM_MAX_TOKENS`). */
+  llmMaxTokens: number;
+  /**
+   * Transcript tokens one chapters-and-summary prompt may carry
+   * (`AI_LLM_CONTEXT_TOKENS`); longer transcripts are summarised in parts
+   * first. Null: by provider (Claude 150k, OpenAI-compatible 24k).
+   */
+  llmContextTokens: number | null;
+  /** Caption cues per translation request (`AI_TRANSLATION_BATCH_SIZE`). */
+  translationBatchSize: number;
+  /** Abort one embeddings request after this long (`AI_EMBEDDINGS_TIMEOUT_SECONDS`). */
+  embeddingsTimeoutMs: number;
+}
+
+export const DEFAULT_AI_TUNING: AiTuning = {
+  sttTimeoutMs: 10 * 60 * 1000,
+  sttChunkSeconds: 10 * 60,
+  llmTimeoutMs: 10 * 60 * 1000,
+  llmMaxTokens: 16_000,
+  llmContextTokens: null,
+  translationBatchSize: 50,
+  embeddingsTimeoutMs: 60 * 1000,
+};
+
 /** Which providers are configured. `null` means that provider is off. */
 export interface AiConfig {
   stt: OpenAiCompatibleConfig | null;
@@ -45,6 +81,24 @@ export interface AiConfig {
    * into (`AI_CAPTION_LANGUAGES`). Absent or empty means none.
    */
   captionLanguages?: string[];
+  /** Outputs the pipeline may produce (`AI_FEATURES`). Absent means all of them. */
+  features?: readonly AiFeature[];
+  /**
+   * `true` (`AI_AUTO_RUN=all`, the default): every ready video is processed.
+   * `false` (`none`): only on request (re-run, backfill). Absent means true.
+   */
+  autoRun?: boolean;
+  /** Provider limits; absent fields take `DEFAULT_AI_TUNING`. */
+  tuning?: Partial<AiTuning>;
+}
+
+/** The tuning in force: the configured values over the defaults. */
+export function aiTuning(config: AiConfig): AiTuning {
+  return { ...DEFAULT_AI_TUNING, ...config.tuning };
+}
+
+function featureOn(config: AiConfig, feature: AiFeature): boolean {
+  return config.features?.includes(feature) ?? true;
 }
 
 /** The AI settings contradict each other or miss a value; the API refuses to start. */
@@ -80,6 +134,15 @@ export interface AiEnv {
   AI_EMBEDDINGS_API_KEY?: string;
   AI_EMBEDDINGS_MODEL?: string;
   AI_CAPTION_LANGUAGES?: string;
+  AI_FEATURES?: string;
+  AI_AUTO_RUN?: "all" | "none";
+  AI_STT_TIMEOUT_SECONDS?: number;
+  AI_STT_CHUNK_SECONDS?: number;
+  AI_LLM_TIMEOUT_SECONDS?: number;
+  AI_LLM_MAX_TOKENS?: number;
+  AI_LLM_CONTEXT_TOKENS?: number;
+  AI_TRANSLATION_BATCH_SIZE?: number;
+  AI_EMBEDDINGS_TIMEOUT_SECONDS?: number;
 }
 
 function trimSlash(url: string): string {
@@ -167,6 +230,38 @@ function captionLanguages(value: string | undefined): string[] {
   return languages;
 }
 
+/** `AI_FEATURES` (`transcript,embeddings`) as features; unset means all of them. */
+function features(value: string | undefined): AiFeature[] {
+  if (value === undefined) return [...AI_FEATURES];
+  const names = value
+    .split(",")
+    .map((name) => name.trim())
+    .filter(Boolean);
+  const unknown = names.find((name) => !(AI_FEATURES as readonly string[]).includes(name));
+  if (unknown !== undefined) {
+    throw new AiConfigError(`AI_FEATURES: "${unknown}" is not one of ${AI_FEATURES.join(", ")}`);
+  }
+  return AI_FEATURES.filter((feature) => names.includes(feature));
+}
+
+function seconds(value: number | undefined): number | undefined {
+  return value === undefined ? undefined : value * 1000;
+}
+
+/** The tuning variables that are set; the others keep their defaults. */
+function tuning(source: AiEnv): Partial<AiTuning> {
+  const entries: [keyof AiTuning, number | undefined][] = [
+    ["sttTimeoutMs", seconds(source.AI_STT_TIMEOUT_SECONDS)],
+    ["sttChunkSeconds", source.AI_STT_CHUNK_SECONDS],
+    ["llmTimeoutMs", seconds(source.AI_LLM_TIMEOUT_SECONDS)],
+    ["llmMaxTokens", source.AI_LLM_MAX_TOKENS],
+    ["llmContextTokens", source.AI_LLM_CONTEXT_TOKENS],
+    ["translationBatchSize", source.AI_TRANSLATION_BATCH_SIZE],
+    ["embeddingsTimeoutMs", seconds(source.AI_EMBEDDINGS_TIMEOUT_SECONDS)],
+  ];
+  return Object.fromEntries(entries.filter(([, value]) => value !== undefined));
+}
+
 /** Turn the AI environment variables into provider configuration. */
 export function resolveAiConfig(source: AiEnv): AiConfig {
   return {
@@ -179,6 +274,9 @@ export function resolveAiConfig(source: AiEnv): AiConfig {
       DEFAULT_EMBEDDINGS_MODEL,
     ),
     captionLanguages: captionLanguages(source.AI_CAPTION_LANGUAGES),
+    features: features(source.AI_FEATURES),
+    autoRun: source.AI_AUTO_RUN !== "none",
+    tuning: tuning(source),
   };
 }
 
@@ -188,12 +286,13 @@ export function resolveAiConfig(source: AiEnv): AiConfig {
  * caption track (an uploaded one, say) needs only the LLM.
  */
 export function aiCapabilities(config: AiConfig): AiCapabilities {
-  const transcription = config.stt !== null;
-  const translation = config.llm !== null;
+  const transcription = config.stt !== null && featureOn(config, "transcript");
+  const llm = config.llm !== null;
+  const translation = llm && featureOn(config, "translation");
   return {
     transcription,
-    insights: transcription && translation,
-    embeddings: transcription && config.embeddings !== null,
+    insights: transcription && llm && featureOn(config, "insights"),
+    embeddings: transcription && config.embeddings !== null && featureOn(config, "embeddings"),
     translation,
     autoTranslation: transcription && translation && (config.captionLanguages?.length ?? 0) > 0,
   };

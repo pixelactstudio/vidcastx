@@ -41,7 +41,15 @@ beforeEach(() => {
 
 describe("with no AI provider configured", () => {
   it("starts with every provider off", () => {
-    expect(aiConfig()).toEqual({ stt: null, llm: null, embeddings: null, captionLanguages: [] });
+    expect(aiConfig()).toEqual({
+      stt: null,
+      llm: null,
+      embeddings: null,
+      captionLanguages: [],
+      features: ["transcript", "insights", "embeddings", "translation"],
+      autoRun: true,
+      tuning: {},
+    });
   });
 
   it("finishes processing, plays and notifies exactly as before", async () => {

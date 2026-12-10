@@ -75,6 +75,14 @@ export const videos = pgTable(
     externalId: text("external_id"),
     /** Opaque caller data (≤1,000 chars, validated by the API), stored and returned untouched. */
     passthrough: text("passthrough"),
+    /**
+     * Whether AI (transcript, captions, chapters, summary, search index) may
+     * process this video: false keeps its audio away from every provider.
+     * Null follows the organization's default (`apps/api/src/ai/policy.ts`).
+     */
+    aiEnabled: boolean("ai_enabled"),
+    /** Spoken language (BCP 47) given by the uploader, passed to speech-to-text; null lets the model detect it. */
+    aiLanguage: text("ai_language"),
     visibility: visibilityEnum("visibility").default("private").notNull(), // The visibility of the video
     pinned: boolean("pinned").notNull().default(false), // Whether the video is pinned to the top of its folder
     scheduledAt: timestamp("scheduled_at"), // The timestamp when the video is scheduled to be published
@@ -114,9 +122,15 @@ export const videos = pgTable(
     index("video_orgId_idx").on(table.orgId),
     index("video_status_idx").on(table.status),
     index("video_folderId_idx").on(table.folderId),
+    index("video_uploaderId_idx").on(table.uploaderId),
     index("video_orgId_externalId_idx").on(table.orgId, table.externalId),
     // Keyset pagination of the library: newest first, id breaks ties.
     index("video_orgId_createdAt_id_idx").on(table.orgId, table.createdAt.desc(), table.id.desc()),
+    // Full-text search of titles and descriptions; the search query repeats this exact expression.
+    index("video_text_search_idx").using(
+      "gin",
+      sql`to_tsvector('simple', coalesce(${table.title}, '') || ' ' || coalesce(${table.description}, ''))`,
+    ),
     index("video_pinned_idx")
       .on(table.orgId, table.pinned)
       .where(sql`${table.pinned} = true`),
