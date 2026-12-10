@@ -9,9 +9,6 @@ export const uploadSettings = {
   maxBytes: env.UPLOAD_MAX_BYTES,
 };
 
-/** The highest part number S3 accepts in a multipart upload. */
-const MAX_PART_NUMBER = 10_000;
-
 const UNITS = ["bytes", "KiB", "MiB", "GiB", "TiB"] as const;
 
 /** `1 MiB`, `20 GiB`, `1.5 GiB`: a byte count for people. */

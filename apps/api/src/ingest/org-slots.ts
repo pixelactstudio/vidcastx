@@ -35,7 +35,7 @@ export async function claimOrgSlot(orgId: string, jobId: string, now = Date.now(
     .pexpire(key, SLOT_TTL_MS)
     .exec();
   const rank = results?.[2]?.[1];
-  if (typeof rank !== "number") throw new Error(`Could not read ingest slot rank for ${orgId}`);
+  if (typeof rank !== "number") throw new TypeError(`Could not read ingest slot rank for ${orgId}`);
   if (rank < max) return true;
   await redis.zrem(key, jobId);
   return false;

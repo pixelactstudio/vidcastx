@@ -29,6 +29,6 @@ describe("X-Request-Id", () => {
 
   it("gives each request its own", async () => {
     const [a, b] = await Promise.all([get("/health"), get("/health")]);
-    expect(a?.headers.get("x-request-id")).not.toBe(b?.headers.get("x-request-id"));
+    expect(a.headers.get("x-request-id")).not.toBe(b.headers.get("x-request-id"));
   });
 });

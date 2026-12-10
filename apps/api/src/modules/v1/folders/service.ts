@@ -342,7 +342,7 @@ export const FolderService = {
     }>,
   ): Promise<FolderResult | null> {
     // Nothing to change (the route refuses an empty body; this keeps other callers off Drizzle's "No values to set").
-    if (Object.values(patch).every((value) => value === undefined)) {
+    if (Object.values(patch).every((value: unknown) => value === undefined)) {
       const current = await FolderService.getByIdIfOwner(folderId, orgId);
       return current ? { ok: true, folder: current } : null;
     }

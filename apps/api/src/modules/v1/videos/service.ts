@@ -335,7 +335,7 @@ export const VideoService = {
       return { ok: false as const, error: "Folder not found" };
     }
     // Nothing to change (the route refuses an empty body; this keeps other callers off Drizzle's "No values to set").
-    if (Object.values(patch).every((value) => value === undefined)) return { ok: true as const };
+    if (Object.values(patch).every((value: unknown) => value === undefined)) return { ok: true as const };
     const updated = await db
       .update(videos)
       .set({ ...patch, ...(await publishedAtChange(videoId, patch.visibility)) })

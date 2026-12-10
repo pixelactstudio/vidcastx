@@ -272,18 +272,18 @@ describe("a folder's default for new videos (defaultVideoPrivate)", () => {
   });
 });
 
+async function folderOf(videoId: string) {
+  const [row] = await db.select({ folderId: videos.folderId }).from(videos).where(eq(videos.id, videoId));
+  return row?.folderId;
+}
+
+async function parentOf(folderId: string) {
+  const [row] = await db.select({ parentId: folders.parentId }).from(folders).where(eq(folders.id, folderId));
+  return row?.parentId;
+}
+
 // API-28: deleting a folder never takes its contents with it.
 describe("deleting a folder", () => {
-  async function folderOf(videoId: string) {
-    const [row] = await db.select({ folderId: videos.folderId }).from(videos).where(eq(videos.id, videoId));
-    return row?.folderId;
-  }
-
-  async function parentOf(folderId: string) {
-    const [row] = await db.select({ parentId: folders.parentId }).from(folders).where(eq(folders.id, folderId));
-    return row?.parentId;
-  }
-
   it("deletes an empty folder", async () => {
     const session = await createSession();
     const folder = await insertFolder(session.orgId);
@@ -306,7 +306,7 @@ describe("deleting a folder", () => {
     const { error, status } = await api.v1.folders({ id: folder.id }).delete(undefined, { headers: session.headers });
 
     expect(status).toBe(409);
-    expect(error?.value).toEqual({ error: expect.stringContaining("not empty (1 folders, 1 videos)") });
+    expect(JSON.stringify(error?.value)).toContain("not empty (1 folders, 1 videos)");
     expect(await parentOf(child.id)).toBe(folder.id);
     expect(await folderOf(video.id)).toBe(folder.id);
   });

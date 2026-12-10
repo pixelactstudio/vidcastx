@@ -339,7 +339,7 @@ const updateVideo = defineTool({
   }),
   hints: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   run: async ({ videoId, ...patch }, context) => {
-    if (Object.values(patch).every((value) => value === undefined)) {
+    if (Object.values(patch).every((value: unknown) => value === undefined)) {
       return refuse("Pass at least one field to change");
     }
     return patchVideo(videoId, patch, context);
