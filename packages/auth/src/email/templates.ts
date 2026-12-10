@@ -195,6 +195,8 @@ export interface PasswordChangedEmailInput {
   userName?: string | null | undefined;
   /** The web app's forgot-password page. */
   resetUrl: string;
+  /** Whether the change signed out the account's other sessions (a reset always does). */
+  otherSessionsSignedOut?: boolean | undefined;
 }
 
 export function passwordChangedEmail({ brand, ...input }: PasswordChangedEmailInput): EmailContent {
@@ -202,7 +204,9 @@ export function passwordChangedEmail({ brand, ...input }: PasswordChangedEmailIn
     heading: "Your password was changed",
     paragraphs: [
       greeting(input.userName),
-      `The password of your ${brand.productName} account was just changed, and your other sessions were signed out.`,
+      input.otherSessionsSignedOut === false
+        ? `The password of your ${brand.productName} account was just changed.`
+        : `The password of your ${brand.productName} account was just changed, and your other sessions were signed out.`,
     ],
     action: { label: "Reset your password", url: input.resetUrl },
     footnote: `If you changed it, you can ignore this email. ${NOT_YOU}`,
