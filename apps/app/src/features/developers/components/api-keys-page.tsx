@@ -59,11 +59,7 @@ function KeysTable({ keys, onRename, onRevoke }: KeysTableProps) {
                 <code className="bg-muted px-1.5 py-0.5 font-mono text-xs">{key.prefix}…</code>
               </TableCell>
               <TableCell className="text-muted-foreground hidden md:table-cell">
-                {key.createdBy ? (
-                  <span title={key.createdBy.email}>{key.createdBy.name}</span>
-                ) : (
-                  "A former member"
-                )}
+                {key.createdBy ? <span title={key.createdBy.email}>{key.createdBy.name}</span> : "A former member"}
               </TableCell>
               <TableCell className="text-muted-foreground hidden sm:table-cell">{formatDate(key.createdAt)}</TableCell>
               <TableCell className="text-muted-foreground hidden sm:table-cell">
@@ -150,7 +146,9 @@ function ApiKeysContent() {
           description="Create a key to call the API from your own code."
         />
       ) : null}
-      {keys.data && keys.data.length > 0 ? <KeysTable keys={keys.data} onRename={setRenaming} onRevoke={setRevoking} /> : null}
+      {keys.data && keys.data.length > 0 ? (
+        <KeysTable keys={keys.data} onRename={setRenaming} onRevoke={setRevoking} />
+      ) : null}
 
       <CreateApiKeyDialog
         open={creating}

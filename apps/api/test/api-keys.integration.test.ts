@@ -170,7 +170,10 @@ describe("naming keys and their creators", () => {
     const owner = await createSession();
     const created = await createKey(owner.headers, "Production");
 
-    const [creator] = await db.select({ name: user.name, email: user.email }).from(user).where(eq(user.id, owner.userId));
+    const [creator] = await db
+      .select({ name: user.name, email: user.email })
+      .from(user)
+      .where(eq(user.id, owner.userId));
     expect(created.createdBy).toEqual(creator);
     const { data } = await api.v1["api-keys"].get({ headers: owner.headers });
     expect(data?.keys[0]?.createdBy).toEqual(creator);

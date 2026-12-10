@@ -89,7 +89,9 @@ const AUTH_ERRORS = {
 
 /** Errors every operation can answer. */
 const COMMON_ERRORS = {
-  "500": errorResponse("Something failed on the server. The response says nothing more; the server log has the detail."),
+  "500": errorResponse(
+    "Something failed on the server. The response says nothing more; the server log has the detail.",
+  ),
 };
 
 interface DocumentedOperation {

@@ -521,12 +521,14 @@ describe("MCP tools", () => {
       description: null,
       folderId: folder.id,
       externalId: "rec_1",
-      passthrough: "{\"a\":1}",
+      passthrough: '{"a":1}',
     });
     expect(VideoShape.parse(updated)).toEqual(
       expect.objectContaining({ id: video.id, title: "New", description: null, visibility: "private" }),
     );
-    expect(updated).toEqual(expect.objectContaining({ folderId: folder.id, externalId: "rec_1", passthrough: "{\"a\":1}" }));
+    expect(updated).toEqual(
+      expect.objectContaining({ folderId: folder.id, externalId: "rec_1", passthrough: '{"a":1}' }),
+    );
     expectNoInternalFields(updated, orgId);
 
     // API-17: visibility is not one of update_video's fields; it is dropped, so nothing is left to change.
@@ -571,14 +573,22 @@ describe("MCP tools", () => {
       externalId: "crm_42",
     });
     expect(created).toEqual(
-      expect.objectContaining({ folderId: child.id, description: "First call", externalId: "crm_42", visibility: "private" }),
+      expect.objectContaining({
+        folderId: child.id,
+        description: "First call",
+        externalId: "crm_42",
+        visibility: "private",
+      }),
     );
     expectNoInternalFields(created, orgId);
 
     const other = await tenant();
     expect(await callError(other.client, "list_folders", { parentId: parent.id })).toBe("Folder not found");
     expect(
-      await callError(other.client, "create_video_from_url", { url: "https://media.example.com/x.mp4", folderId: child.id }),
+      await callError(other.client, "create_video_from_url", {
+        url: "https://media.example.com/x.mp4",
+        folderId: child.id,
+      }),
     ).toBe("Folder not found");
   });
 

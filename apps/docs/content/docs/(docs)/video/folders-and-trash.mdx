@@ -42,7 +42,7 @@ Folders change how the library is arranged, and the starting visibility of video
 | `POST /api/v1/folders`        | Creates a folder. Only `name` is required.                                                        | Any member     |
 | `GET /api/v1/folders/{id}`    | Returns a folder.                                                                                 | Any member     |
 | `PATCH /api/v1/folders/{id}`  | Renames, moves (`parentId`), recolors or pins it. Send only what changes; an empty body is `400`. | Any member     |
-| `DELETE /api/v1/folders/{id}` | Deletes an empty folder. With `?moveContents=true`, moves what is inside up to its parent first. | Owner or admin |
+| `DELETE /api/v1/folders/{id}` | Deletes an empty folder. With `?moveContents=true`, moves what is inside up to its parent first.  | Owner or admin |
 
 ```bash
 curl -X POST https://videos.example.com/api/v1/folders \

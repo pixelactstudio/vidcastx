@@ -192,13 +192,13 @@ curl -X DELETE "$VIDCASTX_API_URL/api/v1/folders/fld_Hk4Zp8Rm2QxT7nLc9VwYa?moveC
 
 ## Common problems
 
-| Error                                            | Cause                                                               |
-| ------------------------------------------------ | ------------------------------------------------------------------- |
-| `400 Parent folder not found`                    | `parentId` names a folder that does not exist in this organization. |
-| `400 Folder cannot be its own parent`            | The `PATCH` sets a folder's `parentId` to its own ID.               |
-| `400 Cannot move folder into its own descendant` | The new parent is inside the folder being moved.                    |
-| `400` on create, about a missing property        | `name` is required.                                                 |
-| `403` on delete                                  | The caller is a member without the owner or admin role.             |
+| Error                                            | Cause                                                                       |
+| ------------------------------------------------ | --------------------------------------------------------------------------- |
+| `400 Parent folder not found`                    | `parentId` names a folder that does not exist in this organization.         |
+| `400 Folder cannot be its own parent`            | The `PATCH` sets a folder's `parentId` to its own ID.                       |
+| `400 Cannot move folder into its own descendant` | The new parent is inside the folder being moved.                            |
+| `400` on create, about a missing property        | `name` is required.                                                         |
+| `403` on delete                                  | The caller is a member without the owner or admin role.                     |
 | `409 The folder is not empty` on delete          | The folder holds folders or videos. Move them, or pass `moveContents=true`. |
 
 For the library, the trash and how they relate, see [Folders and trash](/docs/video/folders-and-trash).

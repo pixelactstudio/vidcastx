@@ -120,16 +120,16 @@ Without a bundler, load the script-tag bundle (`dist/cdn/vidcastx-player.js`) fr
 
 For a `signed` video, set the `token` attribute. When the token expires, set a new one (attribute or property) and the player loads the video again.
 
-| Attribute     | Description                                                                                        |
-| ------------- | -------------------------------------------------------------------------------------------------- |
-| `playback-id` | The playback ID (`pb_…`). Required.                                                                |
-| `api-url`     | Your Vidcastx API, such as `https://videos.example.com`. Required.                                 |
-| `token`       | The playback token of a `signed` video.                                                            |
-| `start-time`  | Where to start: seconds (`90`), a clock (`1:30`) or units (`1m30s`).                               |
-| `autoplay`    | Start once loaded. Browsers allow it only when `muted` is set too, or after the viewer interacted. |
-| `muted`       | Start muted.                                                                                       |
-| `loop`        | Start again at the end.                                                                            |
-| `poster`      | An image URL that replaces the video's poster.                                                     |
+| Attribute       | Description                                                                                              |
+| --------------- | -------------------------------------------------------------------------------------------------------- |
+| `playback-id`   | The playback ID (`pb_…`). Required.                                                                      |
+| `api-url`       | Your Vidcastx API, such as `https://videos.example.com`. Required.                                       |
+| `token`         | The playback token of a `signed` video.                                                                  |
+| `start-time`    | Where to start: seconds (`90`), a clock (`1:30`) or units (`1m30s`).                                     |
+| `autoplay`      | Start once loaded. Browsers allow it only when `muted` is set too, or after the viewer interacted.       |
+| `muted`         | Start muted.                                                                                             |
+| `loop`          | Start again at the end.                                                                                  |
+| `poster`        | An image URL that replaces the video's poster.                                                           |
 | `no-view-count` | Play without counting a [view](/docs/video/views), for previews by your own team. The dashboard sets it. |
 
 Every attribute has a property: `playbackId`, `apiUrl`, `token`, `startTime`, `autoplay`, `muted`, `loop`, `poster` and `noViewCount`. In React, `<VidcastxPlayer>` takes the same as props, with `noViewCount` for `no-view-count`.

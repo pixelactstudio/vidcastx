@@ -2,11 +2,11 @@ import type { CallToolResult, Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { Principal } from "@server/auth/principal";
 import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
 import { videoInsights, videoTranscript } from "@server/ai/read";
+import { scheduleCaptionTranslation } from "@server/ai/schedule";
 import { searchLibrary } from "@server/ai/search";
 import { canEditVideo, canManage, EDIT_VIDEO_FORBIDDEN } from "@server/auth/principal";
 import { deleteCaptionTrack, listCaptionTracks, saveCaptionTrack } from "@server/captions/store";
 import { checkWebVtt, LANGUAGE_PATTERN, MAX_CAPTIONS_BYTES } from "@server/captions/webvtt";
-import { scheduleCaptionTranslation } from "@server/ai/schedule";
 import { startIngest } from "@server/ingest/enqueue";
 import { FolderService, presentFolder } from "@server/modules/v1/folders/service";
 import { playbackSettings } from "@server/modules/v1/playback/settings";
@@ -131,7 +131,8 @@ const searchVideos = defineTool({
   name: "search_videos",
   title: "Search videos",
   description:
-    "Find moments in the organization's videos (trash excluded). Returns matches with the video, the second the match starts (`startSeconds`) and the matching transcript text. With embeddings configured (`mode: semantic`) passages are ranked by meaning; otherwise titles and transcripts are matched as text. Use get_watch_link to link to a moment." + USER_CONTENT,
+    "Find moments in the organization's videos (trash excluded). Returns matches with the video, the second the match starts (`startSeconds`) and the matching transcript text. With embeddings configured (`mode: semantic`) passages are ranked by meaning; otherwise titles and transcripts are matched as text. Use get_watch_link to link to a moment." +
+    USER_CONTENT,
   input: z.object({
     query: z.string().trim().min(1).max(500).describe("What to look for: a phrase, a question or a topic"),
     limit: z.number().int().min(1).max(50).default(10).describe("Most matches to return"),
@@ -147,7 +148,8 @@ const listVideos = defineTool({
   name: "list_videos",
   title: "List videos",
   description:
-    "List the organization's videos, newest first (trash excluded), with optional filters. Pass the previous result's `nextCursor` as `cursor` for the next page; it is null on the last page." + USER_CONTENT,
+    "List the organization's videos, newest first (trash excluded), with optional filters. Pass the previous result's `nextCursor` as `cursor` for the next page; it is null on the last page." +
+    USER_CONTENT,
   input: z.object({
     status: z.enum(videoStatusEnum.enumValues).optional().describe("Only videos in this processing state"),
     folderId: z
@@ -184,7 +186,8 @@ const getVideo = defineTool({
   name: "get_video",
   title: "Get a video",
   description:
-    "A video's details: title, description, status, visibility, duration, dates and its thumbnail and playback URLs." + USER_CONTENT,
+    "A video's details: title, description, status, visibility, duration, dates and its thumbnail and playback URLs." +
+    USER_CONTENT,
   input: z.object({ videoId: VideoId }),
   hints: READ_ONLY,
   run: async ({ videoId }, context) => {
@@ -199,7 +202,8 @@ const getTranscript = defineTool({
   name: "get_transcript",
   title: "Get a transcript",
   description:
-    "A video's speech-to-text transcript with timed segments (seconds). Pass `from` and/or `to` to read only the segments spoken in that stretch." + USER_CONTENT,
+    "A video's speech-to-text transcript with timed segments (seconds). Pass `from` and/or `to` to read only the segments spoken in that stretch." +
+    USER_CONTENT,
   input: z.object({
     videoId: VideoId,
     from: z.number().min(0).optional().describe("Start of the stretch, in seconds"),
@@ -223,7 +227,8 @@ const getInsights = defineTool({
   name: "get_insights",
   title: "Get AI insights",
   description:
-    "What the AI pipeline produced for a video: a summary with key points, its topics and chapters (start seconds and title). `status` is `disabled` when the server has no AI configured, and `completed` once everything is ready." + USER_CONTENT,
+    "What the AI pipeline produced for a video: a summary with key points, its topics and chapters (start seconds and title). `status` is `disabled` when the server has no AI configured, and `completed` once everything is ready." +
+    USER_CONTENT,
   input: z.object({ videoId: VideoId }),
   hints: READ_ONLY,
   run: async ({ videoId }, context) => {
@@ -425,7 +430,12 @@ const uploadCaptions = defineTool({
   input: z.object({
     videoId: VideoId,
     language: Language,
-    label: z.string().min(1).max(100).optional().describe("Name in the player's captions menu; the language's name by default"),
+    label: z
+      .string()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe("Name in the player's captions menu; the language's name by default"),
     vtt: z.string().min(1).max(MAX_CAPTIONS_BYTES).describe("The WebVTT file's contents"),
   }),
   hints: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
