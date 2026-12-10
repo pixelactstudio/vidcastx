@@ -5,6 +5,7 @@ import { unstorableTextState } from "@vidcastx/database/utils/errors";
 
 import { auth } from "./auth/server";
 import { env } from "./env";
+import { requestIdOf } from "./lib/request-id";
 import { authProvidersController } from "./modules/config";
 import { healthController } from "./modules/health";
 import { mcpController } from "./modules/mcp";
@@ -18,6 +19,10 @@ import { apiRouter } from "./router";
  * `index.ts` wraps it for production; tests drive it via `app.handle()`.
  */
 export const app = new Elysia({ name: "api-app" })
+  // Every response carries the request's ID, which the error log quotes, so a caller can point support at one request.
+  .onRequest(function tagRequest({ request, set }) {
+    set.headers["x-request-id"] = requestIdOf(request);
+  })
   // Before CORS: public view reporting and WebRTC playback answer their preflight for every origin.
   .onRequest(answerPlaybackPreflight)
   // Likewise, a direct upload answers its preflight for its own `corsOrigin` only.
@@ -36,7 +41,7 @@ export const app = new Elysia({ name: "api-app" })
     }),
   )
   // Centralized error handling — registered before routes so it catches all of them
-  .onError(({ code, error, status }) => {
+  .onError(({ code, error, request, status }) => {
     // Schema validation failed (body, query, params, headers)
     if (code === "VALIDATION") {
       const first =
@@ -62,7 +67,7 @@ export const app = new Elysia({ name: "api-app" })
     }
 
     // Anything else is unexpected — log it and return a generic 500
-    console.error("[API Error]", code, error);
+    console.error(`[API Error] request ${requestIdOf(request)}`, code, error);
     return status(500, { error: "Internal server error" });
   })
   .use(healthController)

@@ -77,6 +77,8 @@ An error is a JSON object with one `error` string, and the HTTP status tells you
 
 Every authenticated operation can answer 401, 403 and 429, and every operation 500; each operation's page lists them. Two more 400 answers can come from any operation: `No active organization. Please select an organization first.` for a session with no organization selected, and `Request contains characters that cannot be stored, such as a null byte`.
 
+Every response carries an `X-Request-Id` header. Send your own (up to 128 letters, digits, `.`, `_` or `-`) and the API uses it; otherwise it makes one. The server's log quotes it next to any `500`, so give it to whoever runs your Vidcastx server when you report a problem.
+
 When validation fails, `error` holds the message of the first check that failed, for example on a string that is too long or a value outside the allowed list. Compare your request with the schema on the operation's page to find the field.
 
 ## Pagination
