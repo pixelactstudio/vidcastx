@@ -1,6 +1,6 @@
+import { progressRateLimiter } from "@server/modules/v1/playback/rate-limit";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { progressRateLimiter } from "@server/modules/v1/playback/rate-limit";
 import { insertAsset, insertVideo } from "@vidcastx/testing/fixtures";
 
 import type { TestSession } from "./helpers/auth";
@@ -72,7 +72,11 @@ describe("viewer progress", () => {
     expect(events.filter((type) => type === "video.viewer.completed")).toHaveLength(1);
 
     const viewers = await call("GET", `/videos/${video.id}/viewers`, { headers: owner.headers });
-    expect(await viewers.json()).toMatchObject({ viewers: 1, completed: 1, items: [{ viewerId: "learner@example.com" }] });
+    expect(await viewers.json()).toMatchObject({
+      viewers: 1,
+      completed: 1,
+      items: [{ viewerId: "learner@example.com" }],
+    });
     const one = await call("GET", `/videos/${video.id}/viewers/learner@example.com/progress`, {
       headers: owner.headers,
     });

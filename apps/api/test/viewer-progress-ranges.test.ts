@@ -3,7 +3,15 @@ import { describe, expect, it } from "vitest";
 
 describe("watched ranges", () => {
   it("join overlapping and nearly touching ranges and sum their length", () => {
-    const merged = mergeRanges([[0, 10]], [[9, 20], [20.5, 30], [50, 60]], 100);
+    const merged = mergeRanges(
+      [[0, 10]],
+      [
+        [9, 20],
+        [20.5, 30],
+        [50, 60],
+      ],
+      100,
+    );
     expect(merged.ranges).toEqual([
       [0, 30],
       [50, 60],
@@ -12,7 +20,16 @@ describe("watched ranges", () => {
   });
 
   it("clamp to the video and drop empty, reversed or broken ranges", () => {
-    const merged = mergeRanges([], [[-5, 5], [90, 120], [30, 20], [Number.NaN, 4]], 100);
+    const merged = mergeRanges(
+      [],
+      [
+        [-5, 5],
+        [90, 120],
+        [30, 20],
+        [Number.NaN, 4],
+      ],
+      100,
+    );
     expect(merged.ranges).toEqual([
       [0, 5],
       [90, 100],

@@ -1,11 +1,9 @@
-
 import { eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { videos } from "@vidcastx/database/schema/video-schema";
 
 import { accessibilityCompleteSql } from "./accessibility-sql";
 import { emitVideoEvent } from "./events";
-
 
 /** Whether the video's accessibility is complete now; null when it is gone. */
 async function isComplete(videoId: string): Promise<boolean | null> {
@@ -32,4 +30,3 @@ export async function trackAccessibility<T>(videoId: string, change: () => Promi
   }
   return result;
 }
-

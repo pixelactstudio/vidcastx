@@ -42,7 +42,9 @@ export interface AccessibilityCounts {
 }
 
 /** Counts from the report's rows. Pure, so the arithmetic is testable without a database. */
-export function countRows(rows: readonly Pick<AccessibilityRow, "captions" | "transcript" | "audioDescription" | "complete">[]): AccessibilityCounts {
+export function countRows(
+  rows: readonly Pick<AccessibilityRow, "captions" | "transcript" | "audioDescription" | "complete">[],
+): AccessibilityCounts {
   const counts: AccessibilityCounts = {
     total: rows.length,
     complete: 0,

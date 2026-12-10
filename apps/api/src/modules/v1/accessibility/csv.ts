@@ -13,6 +13,9 @@ export function csvCell(value: string | number | boolean | null): string {
 }
 
 /** A CSV file: a header row, then one row per record, CRLF line endings. */
-export function toCsv(header: readonly string[], rows: readonly (readonly (string | number | boolean | null)[])[]): string {
+export function toCsv(
+  header: readonly string[],
+  rows: readonly (readonly (string | number | boolean | null)[])[],
+): string {
   return [header, ...rows].map((row) => row.map((cell) => csvCell(cell)).join(",")).join("\r\n") + "\r\n";
 }

@@ -62,7 +62,8 @@ export async function presentTrack(track: CaptionTrack) {
 
 /** An upload's file as checked WebVTT: `vtt` as sent, or `srt` converted. Exactly one of them. */
 function uploadedCaptions(body: { vtt?: string | undefined; srt?: string | undefined }) {
-  if (body.vtt !== undefined && body.srt !== undefined) return { ok: false as const, error: "Send vtt or srt, not both" };
+  if (body.vtt !== undefined && body.srt !== undefined)
+    return { ok: false as const, error: "Send vtt or srt, not both" };
   if (body.srt !== undefined) return webVttFromSrt(body.srt);
   if (body.vtt === undefined) return { ok: false as const, error: "Send the captions as vtt or srt" };
   return checkWebVtt(body.vtt);

@@ -175,20 +175,20 @@ export const publicPlaylistController = new Elysia({
     delete set.headers.vary;
   })
   .get(
-  "/:playbackId",
-  async function getPublicPlaylist({ params, set, status }) {
-    const playlist = await PlaylistService.publicPlaylist(params.playbackId);
-    if (!playlist) return status(404, { error: "Playlist not found" });
-    set.headers["cache-control"] = "public, max-age=60";
-    return playlist;
-  },
-  {
-    params: PublicPlaylistParams,
-    detail: operation("Playlists", "Get a public playlist", {
-      auth: "public",
-      description:
-        "What a playlist's page and embed show: its title and its public, ready videos in order, each with the `playbackId` to play it (`GET /v1/playback/:playbackId`). Private playlists answer 404.",
-    }),
-    response: { 200: PublicPlaylistResponse, 404: ErrorResponse },
-  },
-);
+    "/:playbackId",
+    async function getPublicPlaylist({ params, set, status }) {
+      const playlist = await PlaylistService.publicPlaylist(params.playbackId);
+      if (!playlist) return status(404, { error: "Playlist not found" });
+      set.headers["cache-control"] = "public, max-age=60";
+      return playlist;
+    },
+    {
+      params: PublicPlaylistParams,
+      detail: operation("Playlists", "Get a public playlist", {
+        auth: "public",
+        description:
+          "What a playlist's page and embed show: its title and its public, ready videos in order, each with the `playbackId` to play it (`GET /v1/playback/:playbackId`). Private playlists answer 404.",
+      }),
+      response: { 200: PublicPlaylistResponse, 404: ErrorResponse },
+    },
+  );

@@ -11,7 +11,11 @@ export const FileReportBody = t.Object({
   reason: AbuseReason,
   details: t.Optional(t.String({ maxLength: 2000, description: "What is wrong, in the viewer's words" })),
   email: t.Optional(
-    t.String({ format: "email", maxLength: 254, description: "How to reach the reporter (a copyright notice needs it)" }),
+    t.String({
+      format: "email",
+      maxLength: 254,
+      description: "How to reach the reporter (a copyright notice needs it)",
+    }),
   ),
 });
 

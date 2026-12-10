@@ -1,10 +1,10 @@
+import type { WatchedRange } from "@vidcastx/database/schema/viewer-progress-schema";
 import { emitViewerCompleted } from "@server/modules/v1/videos/events";
 
 import { and, desc, eq, lt, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
-import type { WatchedRange } from "@vidcastx/database/schema/viewer-progress-schema";
-import { viewerProgress } from "@vidcastx/database/schema/viewer-progress-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
+import { viewerProgress } from "@vidcastx/database/schema/viewer-progress-schema";
 
 import { isCompleted, mergeRanges } from "./ranges";
 
@@ -66,7 +66,10 @@ export const ViewerProgressService = {
       if (!current) throw new Error(`viewer progress row vanished for ${video.id}`);
       const merged = mergeRanges(current.watchedRanges, report.ranges, video.duration);
       const completes = current.completedAt === null && isCompleted(merged.watchedSeconds, video.duration);
-      const position = Math.max(0, video.duration === null ? report.position : Math.min(report.position, video.duration));
+      const position = Math.max(
+        0,
+        video.duration === null ? report.position : Math.min(report.position, video.duration),
+      );
       const [updated] = await tx
         .update(viewerProgress)
         .set({

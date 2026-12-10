@@ -43,7 +43,8 @@ export const moderationController = new Elysia({ prefix: "/:id", name: "video-mo
     },
     {
       detail: operation("Videos", "Reinstate a taken-down video", {
-        description: "The video plays again. Sends `video.reinstated`. Needs an owner or admin role (API keys qualify).",
+        description:
+          "The video plays again. Sends `video.reinstated`. Needs an owner or admin role (API keys qualify).",
       }),
       response: { 200: SuccessResponse, 403: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse },
     },

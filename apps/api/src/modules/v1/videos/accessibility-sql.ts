@@ -20,4 +20,3 @@ export function captionStatusSql(): SQL<"none" | "auto" | "reviewed"> {
 export function accessibilityCompleteSql(): SQL {
   return sql`(${captionStatusSql()} = 'reviewed' AND ${videos.audioDescription} IS NOT NULL)`;
 }
-

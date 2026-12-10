@@ -125,7 +125,8 @@ export function webVttFromSrt(srt: string): SrtConversion {
     const lines = block.split("\n").filter((line, index) => index > 0 || line.trim() !== "");
     const timingIndex = lines.findIndex((line) => line.includes("-->"));
     if (timingIndex === -1) {
-      if (lines.some((line) => line.trim() !== "")) return { ok: false, error: "Not an SRT file: a block has no timing line" };
+      if (lines.some((line) => line.trim() !== ""))
+        return { ok: false, error: "Not an SRT file: a block has no timing line" };
       continue;
     }
     const timing = splitTiming(lines[timingIndex] ?? "");

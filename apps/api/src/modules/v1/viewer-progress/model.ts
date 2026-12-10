@@ -19,7 +19,9 @@ export const ProgressResponse = t.Object({
   position: t.Number({ description: "Where the viewer last was, in seconds: where playback resumes" }),
   watchedSeconds: t.Number({ description: "Seconds watched at least once" }),
   watchedRanges: t.Array(Range, { description: "Watched ranges, sorted and merged" }),
-  percentWatched: t.Nullable(t.Number({ description: "Share of the video watched, 0 to 100; null without a duration" })),
+  percentWatched: t.Nullable(
+    t.Number({ description: "Share of the video watched, 0 to 100; null without a duration" }),
+  ),
   completedAt: t.Nullable(t.Date({ description: "When the viewer first watched 90% of the video" })),
   updatedAt: t.Date(),
 });
@@ -29,7 +31,9 @@ export const PlaybackProgressResponse = t.Object({
 });
 
 export const ViewerListQuery = t.Object({
-  before: t.Optional(t.Date({ description: "Viewers active before this time: pass the last `updatedAt` for the next page" })),
+  before: t.Optional(
+    t.Date({ description: "Viewers active before this time: pass the last `updatedAt` for the next page" }),
+  ),
 });
 
 export const ViewerListResponse = t.Object({

@@ -1,4 +1,5 @@
 import type { ProcessingAssetKeys } from "@server/modules/internal/asset-keys";
+import type { SQL } from "@vidcastx/database";
 import { features } from "@server/lib/features";
 import { objectStorage } from "@server/lib/object-storage";
 import { misplacedAssetKey } from "@server/modules/internal/asset-keys";
@@ -6,7 +7,6 @@ import { invalidatePlayable } from "@server/modules/v1/playback/cache";
 import { tryCatch } from "@server/utils/try-catch";
 import { enqueueDeliveries } from "@server/webhooks/emit";
 
-import type { SQL } from "@vidcastx/database";
 import { and, arrayContains, desc, eq, gt, inArray, isNotNull, isNull, lt, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { folders } from "@vidcastx/database/schema/folder-schema";
@@ -16,11 +16,11 @@ import { videoFileExtension } from "@vidcastx/media-formats";
 import { cancelPendingTranscodeJob, removeFinishedTranscodeJobs, transcodeProgress } from "@vidcastx/queue";
 
 import type { OrgDefaults } from "../organization-settings/service";
+import type { CaptionStatus } from "./accessibility";
 import type { ListCursor } from "./list-cursor";
 import { resolveOrgDefaults } from "../organization-settings/service";
-import { failVideo, stageVideoEvent } from "./events";
-import type { CaptionStatus } from "./accessibility";
 import { accessibilityCompleteSql, captionStatusSql } from "./accessibility-sql";
+import { failVideo, stageVideoEvent } from "./events";
 import { checkMetadata, normalizeTags } from "./labels";
 import { encodeListCursor } from "./list-cursor";
 import { PRESENTED_RELATIONS, presentVideo, UPLOAD_ABORTED_REASON } from "./presenter";
@@ -106,7 +106,10 @@ export interface DraftSettings {
 type Labels = { ok: true; tags?: string[]; metadata?: Record<string, string> } | { ok: false; error: string };
 
 /** Normalize and check the tags and metadata of a create or update; absent ones stay absent. */
-export function checkLabels(input: { tags?: string[] | undefined; metadata?: Record<string, string> | undefined }): Labels {
+export function checkLabels(input: {
+  tags?: string[] | undefined;
+  metadata?: Record<string, string> | undefined;
+}): Labels {
   const result: Labels = { ok: true };
   if (input.tags !== undefined) {
     const tags = normalizeTags(input.tags);

@@ -1,13 +1,12 @@
 import { createHmac } from "node:crypto";
-
 import type { Principal } from "@server/auth/principal";
+import type { AbuseReason, AbuseReportStatus } from "@vidcastx/database/schema/abuse-report-schema";
 import { env } from "@server/env";
 import { invalidatePlayable } from "@server/modules/v1/playback/cache";
 import { emitAbuseReported, emitVideoEvent } from "@server/modules/v1/videos/events";
 
 import { and, count, desc, eq, gt, isNotNull, isNull } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
-import type { AbuseReason, AbuseReportStatus } from "@vidcastx/database/schema/abuse-report-schema";
 import { abuseReports } from "@vidcastx/database/schema/abuse-report-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
 
@@ -141,7 +140,11 @@ export const ReportService = {
   async resolve(
     principal: Principal,
     report: ReportRow,
-    input: { status: "dismissed" | "actioned" | "open"; resolution?: string | undefined; takeDown?: boolean | undefined },
+    input: {
+      status: "dismissed" | "actioned" | "open";
+      resolution?: string | undefined;
+      takeDown?: boolean | undefined;
+    },
   ) {
     const reopening = input.status === "open";
     await db

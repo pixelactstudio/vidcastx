@@ -52,7 +52,8 @@ export async function publishRefusal(
       return { code: 400, error: "scheduledAt must be in the future" };
     }
     const visibility = change.visibility ?? video.visibility;
-    if (visibility === "public") return { code: 400, error: "Only a private video can be scheduled; it is already public" };
+    if (visibility === "public")
+      return { code: 400, error: "Only a private video can be scheduled; it is already public" };
   }
   if (!publishes(video, change) || canManage(principal.role)) return null;
   if (video.reviewStatus === "approved") return null;

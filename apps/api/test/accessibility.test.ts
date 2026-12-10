@@ -7,9 +7,12 @@ describe("caption status", () => {
   it("is none without tracks, auto for unreviewed ones and reviewed once one is", () => {
     expect(captionStatus([])).toBe("none");
     expect(captionStatus([{ forced: false, reviewedAt: null }])).toBe("auto");
-    expect(captionStatus([{ forced: false, reviewedAt: null }, { forced: false, reviewedAt: new Date() }])).toBe(
-      "reviewed",
-    );
+    expect(
+      captionStatus([
+        { forced: false, reviewedAt: null },
+        { forced: false, reviewedAt: new Date() },
+      ]),
+    ).toBe("reviewed");
   });
 
   it("ignores forced-narrative tracks", () => {
@@ -23,9 +26,9 @@ describe("accessibility summary", () => {
     expect(
       accessibilitySummary({ captionTracks: reviewed, hasTranscript: true, audioDescription: "not_needed" }).complete,
     ).toBe(true);
-    expect(accessibilitySummary({ captionTracks: reviewed, hasTranscript: true, audioDescription: null }).complete).toBe(
-      false,
-    );
+    expect(
+      accessibilitySummary({ captionTracks: reviewed, hasTranscript: true, audioDescription: null }).complete,
+    ).toBe(false);
   });
 
   it("counts report rows", () => {

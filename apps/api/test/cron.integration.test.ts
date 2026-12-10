@@ -375,7 +375,11 @@ describe("the scheduled-publish job", () => {
     const processing = await insertVideo(orgId, { status: "processing", scheduledAt: past });
     const trashed = await insertVideo(orgId, { status: "ready", scheduledAt: past, deletedAt: new Date() });
     const takenDown = await insertVideo(orgId, { status: "ready", scheduledAt: past, takenDownAt: new Date() });
-    const sentBack = await insertVideo(orgId, { status: "ready", scheduledAt: past, reviewStatus: "changes_requested" });
+    const sentBack = await insertVideo(orgId, {
+      status: "ready",
+      scheduledAt: past,
+      reviewStatus: "changes_requested",
+    });
 
     await jobs["scheduled-publish"].trigger();
 

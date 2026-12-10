@@ -12,13 +12,7 @@ import {
 } from "@vidcastx/database/schema/video-schema";
 
 import { CAPTION_STATUSES } from "./accessibility";
-import {
-  MAX_METADATA_KEYS,
-  MAX_METADATA_VALUE_LENGTH,
-  MAX_TAG_LENGTH,
-  MAX_TAGS,
-  METADATA_KEY_PATTERN,
-} from "./labels";
+import { MAX_METADATA_KEYS, MAX_METADATA_VALUE_LENGTH, MAX_TAG_LENGTH, MAX_TAGS, METADATA_KEY_PATTERN } from "./labels";
 
 /**
  * Schemas derived from Drizzle table using drizzle-typebox
@@ -93,8 +87,7 @@ export const VideoResponse = t.Composite([
     accessibility: AccessibilitySchema,
     reviewStatus: t.Nullable(
       t.UnionEnum(REVIEW_STATUSES, {
-        description:
-          "Review before publishing: `pending`, `approved` or `changes_requested`; null when never reviewed",
+        description: "Review before publishing: `pending`, `approved` or `changes_requested`; null when never reviewed",
       }),
     ),
     takenDownAt: t.Nullable(
@@ -243,7 +236,8 @@ export const ListVideosQuery = t.Object({
   ),
   accessibility: t.Optional(
     t.Union([t.Literal("complete"), t.Literal("incomplete")], {
-      description: "Only videos whose accessibility is `complete` (reviewed captions and a stated audio description) or not.",
+      description:
+        "Only videos whose accessibility is `complete` (reviewed captions and a stated audio description) or not.",
     }),
   ),
   review: t.Optional(
@@ -601,9 +595,7 @@ const EditableCueSchema = t.Object({
   start: t.Number({ minimum: 0, description: "Seconds from the start" }),
   end: t.Number({ minimum: 0, description: "Seconds from the start; after `start`" }),
   text: t.String({ minLength: 1, maxLength: MAX_CUE_TEXT, description: "The cue's text; line breaks allowed" }),
-  settings: t.Optional(
-    t.String({ maxLength: 200, description: "WebVTT cue settings such as `line:90% align:start`" }),
-  ),
+  settings: t.Optional(t.String({ maxLength: 200, description: "WebVTT cue settings such as `line:90% align:start`" })),
 });
 
 export const CaptionCuesResponse = t.Object({
@@ -621,9 +613,7 @@ export const SaveCaptionCuesBody = t.Object({
   label: t.Optional(
     t.String({ minLength: 1, maxLength: 100, description: "New label; the track keeps its own when left out" }),
   ),
-  reviewed: t.Optional(
-    t.Boolean({ description: "Whether the edit counts as a review. Default `true`." }),
-  ),
+  reviewed: t.Optional(t.Boolean({ description: "Whether the edit counts as a review. Default `true`." })),
 });
 
 export const CaptionFileQuery = t.Object({

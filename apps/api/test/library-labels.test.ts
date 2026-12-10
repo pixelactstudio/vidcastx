@@ -1,4 +1,10 @@
-import { normalizeTags, checkMetadata, parseMetadataFilter, parseTagFilter, MAX_TAGS } from "@server/modules/v1/videos/labels";
+import {
+  normalizeTags,
+  checkMetadata,
+  parseMetadataFilter,
+  parseTagFilter,
+  MAX_TAGS,
+} from "@server/modules/v1/videos/labels";
 import { describe, expect, it } from "vitest";
 
 describe("video tags", () => {

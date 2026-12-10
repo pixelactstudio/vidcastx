@@ -1,6 +1,6 @@
+import { reportRateLimiter } from "@server/modules/v1/playback/rate-limit";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { reportRateLimiter } from "@server/modules/v1/playback/rate-limit";
 import { insertAsset, insertVideo } from "@vidcastx/testing/fixtures";
 
 import type { TestSession } from "./helpers/auth";
@@ -45,7 +45,11 @@ describe("abuse reports", () => {
     const listed = await call("GET", "/reports", { headers: owner.headers });
     const body = (await listed.json()) as ReportList;
     expect(body.open).toBe(1);
-    expect(body.reports[0]).toMatchObject({ reason: "spam", status: "open", video: { id: video.id, takenDown: false } });
+    expect(body.reports[0]).toMatchObject({
+      reason: "spam",
+      status: "open",
+      video: { id: video.id, takenDown: false },
+    });
     expect(JSON.stringify(body)).not.toContain("reporterHash");
     expect(await deliveredEventTypes(endpoint)).toContain("abuse_report.created");
   });

@@ -163,7 +163,9 @@ export interface CaptionTrackSettings {
 function settingsColumns(settings: CaptionTrackSettings, reviewer: string | null) {
   const { reviewed, ...rest } = settings;
   if (reviewed === undefined) return rest;
-  return reviewed ? { ...rest, reviewedAt: new Date(), reviewedBy: reviewer } : { ...rest, reviewedAt: null, reviewedBy: null };
+  return reviewed
+    ? { ...rest, reviewedAt: new Date(), reviewedBy: reviewer }
+    : { ...rest, reviewedAt: null, reviewedBy: null };
 }
 
 /**

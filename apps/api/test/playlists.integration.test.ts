@@ -129,9 +129,10 @@ describe("playlists", () => {
     });
     expect(page.status).toBe(200);
     expect(page.headers.get("access-control-allow-origin")).toBe("*");
-    const body = await json<{ title: string; videos: { playbackId: string; title: string; posterUrl: string | null }[] }>(
-      page,
-    );
+    const body = await json<{
+      title: string;
+      videos: { playbackId: string; title: string; posterUrl: string | null }[];
+    }>(page);
     expect(body.title).toBe("Showcase");
     expect(body.videos).toHaveLength(1);
     expect(body.videos[0]).toMatchObject({ playbackId: shown.playbackId, title: "Lesson 1" });

@@ -1,6 +1,6 @@
+import { setWebhookEnqueuer } from "@server/webhooks/emit";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { setWebhookEnqueuer } from "@server/webhooks/emit";
 import { insertVideo } from "@vidcastx/testing/fixtures";
 
 import type { TestSession } from "../helpers/auth";
@@ -40,7 +40,12 @@ describe("caption editing", () => {
 
     const saved = await call("PUT", `${path}/en/cues`, {
       headers: owner.headers,
-      body: { cues: [{ start: 3, end: 4.5, text: "Everyone" }, { start: 1, end: 2, text: "Hello" }] },
+      body: {
+        cues: [
+          { start: 3, end: 4.5, text: "Everyone" },
+          { start: 1, end: 2, text: "Hello" },
+        ],
+      },
     });
     expect(saved.status).toBe(200);
 

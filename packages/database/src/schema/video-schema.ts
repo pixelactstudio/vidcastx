@@ -136,7 +136,10 @@ export const videos = pgTable(
      */
     metadata: jsonb("metadata").$type<Record<string, string>>().default({}),
     /** Labels for organizing the library (CFGO-15): at most 20, each at most 50 characters, lowercase. */
-    tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
+    tags: text("tags")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     /** Audio description (WCAG 1.2.5), as the owners state it; null: not stated. */
     audioDescription: text("audio_description", { enum: AUDIO_DESCRIPTION_STATES }),
     /** Review before publishing (MKT-19); null: never reviewed. */
