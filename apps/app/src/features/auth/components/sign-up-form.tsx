@@ -75,8 +75,7 @@ export function SignUpForm({
     >
       {signUpMode === "invite-only" && (
         <p className="bg-muted text-muted-foreground rounded-md p-3 text-sm">
-          This server only takes new accounts by invitation. Sign up with the email address your invitation was sent
-          to.
+          This server only takes new accounts by invitation. Sign up with the email address your invitation was sent to.
         </p>
       )}
       {socialProviders.length > 0 && (

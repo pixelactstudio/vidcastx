@@ -4,9 +4,9 @@ import { createMemoryHistory, createRouter } from "@tanstack/react-router";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import type { AppSession } from "#app/lib/auth.functions";
+import { DEFAULT_AUTH_CONFIG } from "#app/features/auth/utils/auth-config";
 import { getOrganizationContext } from "#app/features/organizations/api/organization.functions";
 import { loadPlayback } from "#app/features/watch/api/playback.functions";
-import { DEFAULT_AUTH_CONFIG } from "#app/features/auth/utils/auth-config";
 import { getAuthConfig, getSession } from "#app/lib/auth.functions";
 import { routeTree } from "#app/routeTree.gen";
 

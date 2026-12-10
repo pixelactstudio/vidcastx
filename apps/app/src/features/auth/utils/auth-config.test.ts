@@ -13,7 +13,8 @@ describe("parseAuthConfig", () => {
       }),
     ).toEqual({
       providers: ["github"],
-      signUp: "invite-only", captcha: { provider: "turnstile", siteKey: "0x4AAA" },
+      signUp: "invite-only",
+      captcha: { provider: "turnstile", siteKey: "0x4AAA" },
       emailDelivery: "log",
     });
   });

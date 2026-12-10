@@ -161,7 +161,9 @@ describe("Members page", () => {
 
   test("changes a member's role", async () => {
     const api = fakeOrganizationServer([OWNER, MEMBER]);
-    const { user } = await renderInApp(<MembersPage currentUserId={OWNER.userId} emailDelivery="smtp" />, { role: "owner" });
+    const { user } = await renderInApp(<MembersPage currentUserId={OWNER.userId} emailDelivery="smtp" />, {
+      role: "owner",
+    });
 
     await user.selectOptions(await screen.findByRole("combobox", { name: "Role of Maya Member" }), "Admin");
 
@@ -177,7 +179,9 @@ describe("Members page", () => {
 
   test("removes a member after confirmation", async () => {
     const api = fakeOrganizationServer([OWNER, MEMBER]);
-    const { user } = await renderInApp(<MembersPage currentUserId={OWNER.userId} emailDelivery="smtp" />, { role: "owner" });
+    const { user } = await renderInApp(<MembersPage currentUserId={OWNER.userId} emailDelivery="smtp" />, {
+      role: "owner",
+    });
 
     await user.click(
       within(await screen.findByRole("row", { name: /Maya Member/ })).getByRole("button", { name: "Remove" }),
@@ -196,7 +200,9 @@ describe("Members page", () => {
 
   test("invites someone by email with a role and lists the pending invitation", async () => {
     const api = fakeOrganizationServer([OWNER]);
-    const { user } = await renderInApp(<MembersPage currentUserId={OWNER.userId} emailDelivery="smtp" />, { role: "owner" });
+    const { user } = await renderInApp(<MembersPage currentUserId={OWNER.userId} emailDelivery="smtp" />, {
+      role: "owner",
+    });
     await screen.findByRole("row", { name: /Olivia Owner/ });
 
     await user.click(screen.getByRole("button", { name: "Invite" }));
@@ -222,7 +228,9 @@ describe("Members page", () => {
 
   test("rejects an invitation without a valid email before asking the API", async () => {
     const api = fakeOrganizationServer([OWNER]);
-    const { user } = await renderInApp(<MembersPage currentUserId={OWNER.userId} emailDelivery="smtp" />, { role: "owner" });
+    const { user } = await renderInApp(<MembersPage currentUserId={OWNER.userId} emailDelivery="smtp" />, {
+      role: "owner",
+    });
     await screen.findByRole("row", { name: /Olivia Owner/ });
 
     await user.click(screen.getByRole("button", { name: "Invite" }));
@@ -238,7 +246,9 @@ describe("Members page", () => {
 
   test("cancels a pending invitation", async () => {
     const api = fakeOrganizationServer([OWNER], [{ id: "inv_1", email: "pending@acme.test", role: "member" }]);
-    const { user } = await renderInApp(<MembersPage currentUserId={OWNER.userId} emailDelivery="smtp" />, { role: "owner" });
+    const { user } = await renderInApp(<MembersPage currentUserId={OWNER.userId} emailDelivery="smtp" />, {
+      role: "owner",
+    });
 
     const pending = within(await screen.findByRole("region", { name: "Pending invitations" }));
     expect(pending.getByText("Dec 15, 2099")).toBeVisible();
