@@ -1,0 +1,37 @@
+---
+title: Sub-processors
+description: The outside services a Vidcastx install can send personal data to, what each receives and the setting that turns it on. A template for your own sub-processor list.
+---
+
+A default install sends nothing outside the machine. Each row below starts only when you set the setting in its last column. Copy the rows you use into your own list, with the provider's name, location and the agreement you signed.
+
+| Service                          | Receives                                                                    | Turned on by                                            |
+| -------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------- |
+| Object storage (S3, R2, B2, …)   | Every video file, caption and export                                        | `S3_ENDPOINT` pointing away from the bundled MinIO      |
+| Managed Postgres or Redis        | Everything in the [Data map](/docs/self-hosting/data-map)                   | `DATABASE_URL`, `REDIS_URL`                             |
+| Email provider (SMTP, Resend, …) | Recipients' email addresses and names, the email's text                     | `EMAIL_PROVIDER`, `SMTP_HOST`                           |
+| Speech-to-text provider          | The speech track of every video                                             | `AI_STT_BASE_URL`, `AI_STT_API_KEY`                     |
+| LLM provider                     | Transcripts and titles, for chapters, summaries and translations            | `AI_LLM_PROVIDER`, `AI_LLM_API_KEY`                     |
+| Embeddings provider              | Transcript passages, and search queries                                     | `AI_EMBEDDINGS_BASE_URL`, `AI_EMBEDDINGS_API_KEY`       |
+| CDN (Cloudflare, Bunny, …)       | Viewers' IP addresses and the segments they watch                           | `PLAYBACK_DELIVERY`, `PLAYBACK_CDN_*`                   |
+| GitHub, Discord sign-in          | That someone signs in, and their profile from that site                     | `GITHUB_CLIENT_ID`, `DISCORD_CLIENT_ID`                 |
+| Captcha (Turnstile, hCaptcha)    | The visitor's IP address and browser signals on sign-up and sign-in pages   | `CAPTCHA_PROVIDER`                                      |
+| Error reporting                  | Error messages and stack traces, with request paths                         | `ERROR_REPORTING_DSN`                                   |
+| Tracing (OpenTelemetry)          | Request paths, timings and IDs                                              | `OTEL_EXPORTER_OTLP_ENDPOINT`                           |
+| Webhook endpoints                | Video and live events, to the URLs your organizations register              | An organization adds an endpoint                        |
+| Learning record store (xAPI)     | Viewers' progress statements, with the identity the LMS passed in           | An organization sets an LRS                             |
+| Simulcast targets                | The live stream itself                                                      | A live stream with a simulcast target                   |
+
+Run the AI providers on your own machines to keep transcripts at home: [Local and self-hosted models](/docs/self-hosting/ai#local-and-self-hosted-models).
+
+## Template
+
+```md title="sub-processors.md"
+| Sub-processor | Purpose            | Data                         | Location | Agreement       |
+| ------------- | ------------------ | ---------------------------- | -------- | --------------- |
+| <provider>    | Object storage     | Video files, captions        | <region> | DPA, <date>     |
+| <provider>    | Transactional mail | Email addresses, names       | <region> | DPA, <date>     |
+| <provider>    | Speech-to-text     | Audio of uploaded videos     | <region> | DPA, <date>     |
+```
+
+Tell your customers before you add a sub-processor, if your agreement with them says so.

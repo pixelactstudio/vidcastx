@@ -1,0 +1,37 @@
+---
+title: Security policy
+description: How to report a vulnerability in Vidcastx, which versions get fixes, and a template for the security policy of your own install.
+---
+
+## Report a vulnerability in Vidcastx
+
+Report vulnerabilities in the Vidcastx code privately, through **Security → Report a vulnerability** on the project's GitHub repository. Do not open a public issue. Include the version, what an attacker can do, and the steps to reproduce.
+
+| Step                 | When                                                   |
+| -------------------- | ------------------------------------------------------ |
+| Acknowledgement      | Within 3 working days                                  |
+| First assessment     | Within 10 working days                                 |
+| Fix and advisory     | As fast as the severity needs; critical issues first   |
+| Credit               | In the advisory, unless you ask not to be named        |
+
+Only the latest release gets security fixes. Keep up with [Upgrading](/docs/self-hosting/upgrading).
+
+## In scope
+
+- The API, the web app, the docs site, the workers and the images the project publishes.
+- The default `docker-compose.prod.yml` and its documented settings.
+
+Out of scope: problems that need a compromised machine or `prod.env`, missing rate limits on your own proxy, findings from automated scanners without a working attack, and services you connected yourself.
+
+## Your install's policy
+
+People who find a problem in your install should know where to write. Publish a short policy, and a `security.txt` at `https://<your domain>/.well-known/security.txt`:
+
+```txt title="security.txt"
+Contact: mailto:security@example.com
+Expires: 2027-12-31T23:59:59Z
+Preferred-Languages: en
+Policy: https://example.com/security
+```
+
+Serve it from the proxy in front of Vidcastx. Forward reports about the Vidcastx code itself to the project, as above.
