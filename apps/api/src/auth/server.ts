@@ -24,8 +24,10 @@ export const auth = initAuth({
   clientIpHeader: AUTH_CLIENT_IP_HEADER,
   signUpMode: env.SIGN_UP_MODE,
   signInPolicy: {
-    passwordEnabled: env.PASSWORD_SIGN_IN_ENABLED,
-    allowedDomains: normalizeDomains(env.SIGN_UP_ALLOWED_DOMAINS),
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- undefined when env validation is skipped (OpenAPI export)
+    passwordEnabled: env.PASSWORD_SIGN_IN_ENABLED ?? true,
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- undefined when env validation is skipped (OpenAPI export)
+    allowedDomains: normalizeDomains(env.SIGN_UP_ALLOWED_DOMAINS ?? []),
   },
   captcha: captchaSettings ?? undefined,
   passwordBreachCheck: env.PASSWORD_BREACH_CHECK,
