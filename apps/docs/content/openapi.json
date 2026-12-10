@@ -3754,11 +3754,12 @@
           }
         ],
         "requestBody": {
+          "description": "Only the fields sent change; an empty body changes nothing",
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "minProperties": 1,
+                "description": "Only the fields sent change; an empty body changes nothing",
                 "type": "object",
                 "properties": {
                   "label": {
@@ -3789,7 +3790,7 @@
             },
             "application/x-www-form-urlencoded": {
               "schema": {
-                "minProperties": 1,
+                "description": "Only the fields sent change; an empty body changes nothing",
                 "type": "object",
                 "properties": {
                   "label": {
@@ -3820,7 +3821,7 @@
             },
             "multipart/form-data": {
               "schema": {
-                "minProperties": 1,
+                "description": "Only the fields sent change; an empty body changes nothing",
                 "type": "object",
                 "properties": {
                   "label": {
