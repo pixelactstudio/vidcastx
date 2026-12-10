@@ -102,3 +102,56 @@ describe("redelivering webhook events (AI-03)", () => {
     expect(enqueued).toEqual([]);
   });
 });
+
+describe("the delivery log (AI-15)", () => {
+  it("filters by status, event type and time, and pages with nextCursor", async () => {
+    const owner = await createSession();
+    const endpointId = await endpointOf(owner);
+    const old = await failedDelivery(endpointId, new Date("2026-01-01T00:00:00Z"));
+    const recent = await Promise.all([1, 2, 3].map(async () => failedDelivery(endpointId)));
+    await db.insert(webhookDeliveries).values({
+      endpointId,
+      eventId: generateId("evt"),
+      eventType: "webhook.test",
+      payload: {},
+      status: "succeeded",
+    });
+    const log = api.v1.webhooks({ id: endpointId }).deliveries;
+
+    const failed = await log.get({ query: { status: "failed" }, headers: owner.headers });
+    expect(failed.data?.deliveries).toHaveLength(4);
+    const tests = await log.get({ query: { eventType: "webhook.test" }, headers: owner.headers });
+    expect(tests.data?.deliveries.map((d) => d.status)).toEqual(["succeeded"]);
+    const since = await log.get({
+      query: { status: "failed", since: "2026-06-01T00:00:00Z" },
+      headers: owner.headers,
+    });
+    expect(since.data?.deliveries.map((d) => d.id).toSorted()).toEqual(recent.map((d) => d.id).toSorted());
+
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < 5; page++) {
+      const { data } = await log.get({ query: { limit: 2, ...(cursor ? { cursor } : {}) }, headers: owner.headers });
+      seen.push(...(data?.deliveries.map((d) => d.id) ?? []));
+      cursor = data?.nextCursor ?? undefined;
+      if (!cursor) break;
+    }
+    expect(seen).toHaveLength(5);
+    expect(new Set(seen).size).toBe(5);
+    expect(seen.at(-1)).toBe(old.id);
+  });
+
+  it("returns one delivery by id", async () => {
+    const owner = await createSession();
+    const endpointId = await endpointOf(owner);
+    const failed = await failedDelivery(endpointId);
+
+    const { status, data } = await api.v1
+      .webhooks({ id: endpointId })
+      .deliveries({ deliveryId: failed.id })
+      .get({ headers: owner.headers });
+
+    expect(status).toBe(200);
+    expect(data).toMatchObject({ id: failed.id, status: "failed", lastError: "Endpoint responded with HTTP 503" });
+  });
+});
