@@ -29,34 +29,12 @@ import { redis } from "@vidcastx/redis";
 
 import type { Mailer } from "./email";
 import { createAuthEmails, EMAIL_LINK_TTL_SECONDS } from "./email";
+import { isPastGracePeriod, SOFT_DELETE_GRACE_DAYS } from "./soft-delete";
 import { organizationsOnlyOwnedBy } from "./sole-owner";
 
 // -----------------------------------------------------------------------------
 // Constants
 // -----------------------------------------------------------------------------
-
-/**
- * Grace period (in days) before a soft-deleted user or organization is
- * eligible for hard deletion. Using a shared constant keeps the user and
- * organization soft-delete hooks in lock-step — don't let them drift.
- */
-const SOFT_DELETE_GRACE_DAYS = 30;
-
-/**
- * Compute the wall-clock timestamp at which a soft-deleted record becomes
- * eligible for hard deletion. Called lazily inside hooks (not at module load)
- * so the returned date always reflects the time the deletion was requested.
- */
-function computeSoftDeleteScheduledAt(): Date {
-  const date = new Date();
-  date.setDate(date.getDate() + SOFT_DELETE_GRACE_DAYS);
-  return date;
-}
-
-/** Whether a soft-deleted record's grace period is over (its purge is due). */
-function isPastGracePeriod(scheduledAt: Date): boolean {
-  return scheduledAt.getTime() <= Date.now();
-}
 
 function authNotInitialised(): Promise<void> {
   return Promise.reject(new Error("Better Auth is not initialised yet"));
@@ -281,7 +259,7 @@ export function initAuth(options: InitAuthOptions) {
       },
 
       // We don't actually hard-delete the row. Instead, schedule a purge
-      // SOFT_DELETE_GRACE_DAYS ahead and abort the delete by throwing an
+      // SOFT_DELETE_GRACE_DAYS later (the API's purge job) and abort the delete by throwing an
       // APIError with an "OK" status — Better Auth propagates the message to
       // the caller without treating it as a server error.
       deleteUser: {
@@ -300,7 +278,7 @@ export function initAuth(options: InitAuthOptions) {
           // 1. Mark the user as deleted (but keep the row).
           await db
             .update(userTable)
-            .set({ deletedAt: computeSoftDeleteScheduledAt() })
+            .set({ deletedAt: new Date() })
             .where(eq(userTable.id, user.id));
 
           // 2. Invalidate every active session for this user immediately so
@@ -350,7 +328,7 @@ export function initAuth(options: InitAuthOptions) {
 
             if (userData.deletedAt) {
               // Signing in during the grace period cancels the deletion.
-              if (!isPastGracePeriod(userData.deletedAt)) {
+              if (!isPastGracePeriod(userData.deletedAt, new Date())) {
                 await db.update(userTable).set({ deletedAt: null }).where(eq(userTable.id, userData.id));
               } else {
                 throw new APIError("FORBIDDEN", {
@@ -574,7 +552,7 @@ export function initAuth(options: InitAuthOptions) {
           beforeDeleteOrganization: async ({ organization: org }) => {
             await db
               .update(organizationTable)
-              .set({ deletedAt: computeSoftDeleteScheduledAt() })
+              .set({ deletedAt: new Date() })
               .where(eq(organizationTable.id, org.id));
             await options.onOrganizationDeleted?.(org.id);
 
@@ -651,6 +629,8 @@ export function initAuth(options: InitAuthOptions) {
 // -----------------------------------------------------------------------------
 // Types
 // -----------------------------------------------------------------------------
+
+export { softDeletePurgeCutoff } from "./soft-delete";
 //
 // Derived from the factory return type so they always reflect the real
 // plugin set. Frontend code imports these (with `import type`) to talk to the

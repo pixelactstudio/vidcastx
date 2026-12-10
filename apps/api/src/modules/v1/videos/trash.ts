@@ -1,7 +1,7 @@
 import { objectStorage } from "@server/lib/object-storage";
 import { invalidatePlayable } from "@server/modules/v1/playback/cache";
 
-import { and, eq, isNotNull, lt } from "@vidcastx/database";
+import { and, asc, eq, isNotNull, lt } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { videos } from "@vidcastx/database/schema/video-schema";
 
@@ -11,6 +11,8 @@ import { storyboardPrefix } from "./service";
 /** How long a trashed video is kept before the purge job removes it. */
 export const TRASH_RETENTION_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** Videos removed per purge run, oldest first; the hourly job works through a backlog. */
+export const TRASH_PURGE_BATCH = 500;
 
 type DeletableVideo = typeof videos.$inferSelect & { assets: { storageKey: string }[] };
 
@@ -55,14 +57,16 @@ export async function deleteVideoPermanently(video: DeletableVideo): Promise<voi
 }
 
 /**
- * Permanently delete every video trashed longer than the retention period.
- * One failing video is logged and skipped so it cannot block the rest.
- * Returns how many videos were removed.
+ * Permanently delete the videos trashed longer than the retention period,
+ * at most `limit` of them, oldest first. One failing video is logged and
+ * skipped so it cannot block the rest. Returns how many videos were removed.
  */
-export async function purgeExpiredTrash(now: Date): Promise<number> {
+export async function purgeExpiredTrash(now: Date, limit = TRASH_PURGE_BATCH): Promise<number> {
   const expired = await db.query.videos.findMany({
     where: and(isNotNull(videos.deletedAt), lt(videos.deletedAt, trashCutoff(now))),
     with: { assets: { columns: { storageKey: true } } },
+    orderBy: [asc(videos.deletedAt), asc(videos.id)],
+    limit,
   });
 
   let purged = 0;
