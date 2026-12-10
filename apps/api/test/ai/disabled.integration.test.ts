@@ -112,6 +112,8 @@ describe("with no AI provider configured", () => {
       summary: null,
       chapters: [],
       captions: [],
+      aiTags: [],
+      extraction: null,
     });
 
     const transcript = await api.v1.videos({ id: video.id }).transcript.get({ headers: session.headers });

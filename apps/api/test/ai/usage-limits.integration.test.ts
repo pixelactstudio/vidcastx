@@ -262,7 +262,7 @@ describe("AI tags and structured extraction (MKT-43)", () => {
     expect(JSON.stringify(tagsRequest?.body)).toContain("Write for photographers.");
     const [extractRequest] = fake.structuredRequests("extraction");
     expect(JSON.stringify(extractRequest?.body)).toContain("Who presents");
-    expect(JSON.stringify(extractRequest?.body)).toContain("A camera tour.");
+    expect(JSON.stringify(extractRequest?.body)).toContain("Ada shows a camera.");
   });
 
   it("asks again once when the reply has the wrong shape, then fails the stage", async () => {
