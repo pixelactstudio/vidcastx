@@ -11,6 +11,31 @@ export interface CaptionTrackEvent {
   source: CaptionSource;
 }
 
+/** The review step a `video.review.updated` event is about (MKT-19). */
+export interface ReviewEvent {
+  action: "requested" | "approved" | "changes_requested" | "comment";
+  comment: string | null;
+  /** The user who acted; null for an API key. */
+  actorId: string | null;
+}
+
+/** An identified viewer's progress, as `video.viewer.completed` carries it (MKT-27). */
+export interface ViewerProgressEvent {
+  viewerId: string;
+  position: number;
+  watchedSeconds: number;
+  completedAt: string;
+}
+
+/** A viewer's abuse report, as `abuse_report.created` carries it (MKT-36). */
+export interface AbuseReportEvent {
+  id: string;
+  videoId: string;
+  reason: string;
+  details: string | null;
+  createdAt: string;
+}
+
 /**
  * Every event Vidcastx sends, mapped to its `data`. Video, upload and live
  * stream events carry the same public shapes the API returns.
@@ -36,6 +61,22 @@ export interface WebhookEventData {
   "video.captions.ready": { video: PublicVideo; track: CaptionTrackEvent };
   /** A caption track was deleted. */
   "video.captions.deleted": { video: PublicVideo; track: CaptionTrackEvent };
+  /** The video became public: its visibility changed, or its scheduled time came. */
+  "video.published": PublicVideo;
+  /** A review step: requested, approved, changes requested, or a comment. */
+  "video.review.updated": { video: PublicVideo; review: ReviewEvent };
+  /** The video's accessibility became complete (reviewed captions and a stated audio description). */
+  "video.accessibility.complete": PublicVideo;
+  /** A complete video fell out of compliance: its reviewed captions went, or the audio description statement was cleared. */
+  "video.accessibility.incomplete": PublicVideo;
+  /** An identified viewer watched 90% of the video, the first time. */
+  "video.viewer.completed": { video: PublicVideo; viewer: ViewerProgressEvent };
+  /** An owner or admin took the video down; it no longer plays. */
+  "video.taken_down": PublicVideo;
+  /** A taken-down video was reinstated and plays again. */
+  "video.reinstated": PublicVideo;
+  /** A viewer reported a video from its watch page or embed. */
+  "abuse_report.created": { video: PublicVideo; report: AbuseReportEvent };
   /** A direct upload was created; its draft video exists and the URL is live. */
   "upload.created": PublicUpload;
   /** The browser finished a direct upload; its video is queued for processing. */
@@ -98,6 +139,14 @@ export const SUBSCRIBABLE_EVENT_TYPES = [
   "video.ai.failed",
   "video.captions.ready",
   "video.captions.deleted",
+  "video.published",
+  "video.review.updated",
+  "video.accessibility.complete",
+  "video.accessibility.incomplete",
+  "video.viewer.completed",
+  "video.taken_down",
+  "video.reinstated",
+  "abuse_report.created",
   "upload.created",
   "upload.completed",
   "upload.cancelled",
