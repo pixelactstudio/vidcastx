@@ -104,7 +104,9 @@ function createUppy(videoId: string, file: File, title: string): UploadSession {
     retryDelays: PART_RETRY_DELAYS,
     createMultipartUpload: async (uppyFile) => {
       multipartStarted = true;
-      const init = unwrap(await video.multipart.init.post({ contentType: resolveContentType(uppyFile), size: file.size }));
+      const init = unwrap(
+        await video.multipart.init.post({ contentType: resolveContentType(uppyFile), size: file.size }),
+      );
       // Uppy wants a key; the API never needs one (it finds the file from the video), so the upload ID stands in.
       const key = init.uploadId;
       resumableStore.save({
