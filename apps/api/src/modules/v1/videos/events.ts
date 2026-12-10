@@ -1,6 +1,6 @@
+import type { Executor } from "@server/webhooks/emit";
 import type { CaptionTrackEvent } from "@server/webhooks/events";
 import { tryCatch } from "@server/utils/try-catch";
-import type { Executor } from "@server/webhooks/emit";
 import { emitEvent, stageEvent } from "@server/webhooks/emit";
 
 import { eq } from "@vidcastx/database";

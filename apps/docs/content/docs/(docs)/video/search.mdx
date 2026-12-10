@@ -32,28 +32,28 @@ curl -G https://videos.example.com/api/v1/search \
 }
 ```
 
-| Parameter | Value                                                                    |
-| --------- | ------------------------------------------------------------------------ |
-| `q`       | What to look for: 1 to 500 characters. Spaces at either end are trimmed. |
-| `limit`   | How many results: 1 to 50, 10 by default.                                |
-| `folderId`      | Only videos in this folder (`fld_…`), not its subfolders.                            |
-| `createdAfter`  | Only videos created after this ISO 8601 time.                                        |
-| `createdBefore` | Only videos created before this ISO 8601 time.                                       |
+| Parameter       | Value                                                                                   |
+| --------------- | --------------------------------------------------------------------------------------- |
+| `q`             | What to look for: 1 to 500 characters. Spaces at either end are trimmed.                |
+| `limit`         | How many results: 1 to 50, 10 by default.                                               |
+| `folderId`      | Only videos in this folder (`fld_…`), not its subfolders.                               |
+| `createdAfter`  | Only videos created after this ISO 8601 time.                                           |
+| `createdBefore` | Only videos created before this ISO 8601 time.                                          |
 | `groupBy`       | `passage` (default) returns every matching moment; `video` only the best one per video. |
-| `cursor`        | The `nextCursor` of the previous page. `nextCursor` is null on the last page.        |
+| `cursor`        | The `nextCursor` of the previous page. `nextCursor` is null on the last page.           |
 
 Any member of the organization can search, and so can an API key, up to 60 searches a minute each; over that the API answers 429 with `Retry-After`. Results come only from that organization's videos, and never from the trash. Paging goes up to 200 results deep. Request details: [Search the library](/docs/api-reference/search/search-the-library).
 
 ## Results
 
-| Field          | Meaning                                                                                           |
-| -------------- | ------------------------------------------------------------------------------------------------- |
-| `videoId`      | The video (`vid_…`).                                                                              |
-| `title`        | Its title.                                                                                        |
-| `playbackId`   | Its playback ID, to build a player or watch link.                                                 |
-| `startSeconds` | Where the matching passage starts. Seek the player here.                                          |
-| `endSeconds`   | Where it ends, or `null` for a title-only match.                                                  |
-| `snippet`      | The passage, up to 300 characters, or `null` for a title-only match.                              |
+| Field          | Meaning                                                                                                                |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `videoId`      | The video (`vid_…`).                                                                                                   |
+| `title`        | Its title.                                                                                                             |
+| `playbackId`   | Its playback ID, to build a player or watch link.                                                                      |
+| `startSeconds` | Where the matching passage starts. Seek the player here.                                                               |
+| `endSeconds`   | Where it ends, or `null` for a title-only match.                                                                       |
+| `snippet`      | The passage, up to 300 characters, or `null` for a title-only match.                                                   |
 | `score`        | Cosine similarity, from about 0 to 1 (higher is closer), when the passage matched by meaning; `null` for a word match. |
 
 To open a result at its moment, use the `t` parameter of the watch page or the embed, for example `https://videos.example.com/v/pb_Xc3Lp9QzR2mT7vKw1nB5d?t=754`, or `seekTo(startSeconds)` on the [player](/docs/video/player).

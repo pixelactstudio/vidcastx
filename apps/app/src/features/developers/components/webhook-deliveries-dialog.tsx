@@ -195,7 +195,9 @@ function DeliveryLog({ webhookId }: { webhookId: string }) {
           Nothing has been sent to this endpoint yet. Send a test event to see how it responds.
         </p>
       ) : null}
-      {deliveries.data && deliveries.data.length > 0 ? <DeliveryTable webhookId={webhookId} deliveries={deliveries.data} /> : null}
+      {deliveries.data && deliveries.data.length > 0 ? (
+        <DeliveryTable webhookId={webhookId} deliveries={deliveries.data} />
+      ) : null}
       {full && limit < DELIVERY_MAX ? (
         <Button
           variant="outline"

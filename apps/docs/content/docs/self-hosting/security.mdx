@@ -9,19 +9,19 @@ A Vidcastx install holds its users' videos and the keys their servers use. This 
 
 Every secret lives in `prod.env`, which only the account that runs Docker should read (`chmod 600 prod.env`). Generate each one with `openssl rand -hex 32`, and never reuse one value for two secrets.
 
-| Secret                     | Protects                                                                                                  | Required       |
-| -------------------------- | --------------------------------------------------------------------------------------------------------- | -------------- |
-| `BETTER_AUTH_SECRET`       | Sessions and sign-in: Better Auth signs its cookies and tokens with it.                                   | Yes            |
-| `JWT_SECRET`               | The tokens the transcoder and live workers use on the API's internal endpoints. Each token lasts an hour. | Yes            |
-| `TRANSCODER_SECRET`        | How the workers get those tokens. Shared with every transcoder and live worker.                           | Yes            |
-| `PLAYBACK_SIGNING_SECRET`  | Signed playback tokens and live publish tokens. At least 32 characters.                                   | Yes            |
-| `POSTGRES_PASSWORD`        | The database.                                                                                             | Yes            |
-| `REDIS_PASSWORD`           | Redis: the queues and sessions.                                                                           | Yes            |
-| `MINIO_ROOT_PASSWORD`      | The bundled MinIO, and with it every video file.                                                          | Yes            |
-| `LIVE_READ_SECRET`         | Reading streams from MediaMTX. Only the live workers know it. At least 32 characters.                     | With live      |
-| `LIVE_TURN_SECRET`         | The bundled TURN server's credentials. At least 16 characters.                                            | With TURN      |
-| `SIMULCAST_ENCRYPTION_KEY` | Simulcast targets' stream keys, encrypted in the database. Exactly 64 hex characters.                     | With simulcast |
-| `DATA_ENCRYPTION_KEY`      | Webhook signing secrets, encrypted in the database (AES-256-GCM). Exactly 64 hex characters. Endpoints made before it was set are encrypted within a minute. | Recommended |
+| Secret                     | Protects                                                                                                                                                     | Required       |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
+| `BETTER_AUTH_SECRET`       | Sessions and sign-in: Better Auth signs its cookies and tokens with it.                                                                                      | Yes            |
+| `JWT_SECRET`               | The tokens the transcoder and live workers use on the API's internal endpoints. Each token lasts an hour.                                                    | Yes            |
+| `TRANSCODER_SECRET`        | How the workers get those tokens. Shared with every transcoder and live worker.                                                                              | Yes            |
+| `PLAYBACK_SIGNING_SECRET`  | Signed playback tokens and live publish tokens. At least 32 characters.                                                                                      | Yes            |
+| `POSTGRES_PASSWORD`        | The database.                                                                                                                                                | Yes            |
+| `REDIS_PASSWORD`           | Redis: the queues and sessions.                                                                                                                              | Yes            |
+| `MINIO_ROOT_PASSWORD`      | The bundled MinIO, and with it every video file.                                                                                                             | Yes            |
+| `LIVE_READ_SECRET`         | Reading streams from MediaMTX. Only the live workers know it. At least 32 characters.                                                                        | With live      |
+| `LIVE_TURN_SECRET`         | The bundled TURN server's credentials. At least 16 characters.                                                                                               | With TURN      |
+| `SIMULCAST_ENCRYPTION_KEY` | Simulcast targets' stream keys, encrypted in the database. Exactly 64 hex characters.                                                                        | With simulcast |
+| `DATA_ENCRYPTION_KEY`      | Webhook signing secrets, encrypted in the database (AES-256-GCM). Exactly 64 hex characters. Endpoints made before it was set are encrypted within a minute. | Recommended    |
 
 `SMTP_PASS`, `GITHUB_CLIENT_SECRET`, `DISCORD_CLIENT_SECRET`, `PLAYBACK_CDN_BUNNY_TOKEN_KEY` and the `AI_*_API_KEY` settings are credentials for outside services. Treat them the same way.
 

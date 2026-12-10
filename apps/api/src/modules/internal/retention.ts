@@ -63,17 +63,16 @@ function cutoff(now: Date, days: number): Date | null {
 }
 
 /** Delete with `where` when the window applies; returns how many rows went. */
-async function prune(
-  days: number,
-  now: Date,
-  remove: (before: Date) => Promise<{ length: number }>,
-): Promise<number> {
+async function prune(days: number, now: Date, remove: (before: Date) => Promise<{ length: number }>): Promise<number> {
   const before = cutoff(now, days);
   return before ? (await remove(before)).length : 0;
 }
 
 /** Delete every row past its window. Bounded by each table's `where`, never a whole table. */
-export async function applyRetention(now: Date, policy: RetentionPolicy = retentionFromEnv()): Promise<RetentionReport> {
+export async function applyRetention(
+  now: Date,
+  policy: RetentionPolicy = retentionFromEnv(),
+): Promise<RetentionReport> {
   return {
     webhookDeliveries: await prune(policy.webhookDeliveryDays, now, async (before) =>
       db

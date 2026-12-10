@@ -125,7 +125,8 @@ export async function scheduleVideoAi(videoId: string, options: ScheduleOptions 
     if (!(await aiAllowedFor(video))) return { ok: false, reason: "opted_out" };
     if (!video.hasAudio) return { ok: false, reason: "no_audio" };
     if (await isRunning(tx, videoId)) return { ok: false, reason: "running" };
-    if (!stages.includes("transcribe") && !(await findTranscript(videoId))) return { ok: false, reason: "no_transcript" };
+    if (!stages.includes("transcribe") && !(await findTranscript(videoId)))
+      return { ok: false, reason: "no_transcript" };
     if (options.language !== undefined) {
       await tx.update(videos).set({ aiLanguage: options.language }).where(eq(videos.id, videoId));
     }
@@ -196,43 +197,41 @@ export async function scheduleCaptionTranslation(
   const targets = [...new Set(languages)].filter((language) => !needsNoTranslation(trackSet, language));
   const provider = stageProvider("translate", config);
 
-  const planned = await db.transaction(
-    async (tx): Promise<Planned<TranslationRefusal>> => {
-      const video = await lockVideo(tx, videoId);
-      if (!video) return { ok: false, reason: "not_found" };
-      if (video.status !== "ready" || video.deletedAt) return { ok: false, reason: "not_ready" };
-      if (!(await aiAllowedFor(video))) return { ok: false, reason: "opted_out" };
-      if (!translationSource(tracks, trackSet.transcriptLanguage)) return { ok: false, reason: "no_captions" };
-      if (await isRunning(tx, videoId)) return { ok: false, reason: "running" };
-      if (targets.length === 0) return { ok: false, reason: "nothing_to_translate" };
+  const planned = await db.transaction(async (tx): Promise<Planned<TranslationRefusal>> => {
+    const video = await lockVideo(tx, videoId);
+    if (!video) return { ok: false, reason: "not_found" };
+    if (video.status !== "ready" || video.deletedAt) return { ok: false, reason: "not_ready" };
+    if (!(await aiAllowedFor(video))) return { ok: false, reason: "opted_out" };
+    if (!translationSource(tracks, trackSet.transcriptLanguage)) return { ok: false, reason: "no_captions" };
+    if (await isRunning(tx, videoId)) return { ok: false, reason: "running" };
+    if (targets.length === 0) return { ok: false, reason: "nothing_to_translate" };
 
-      const previous = await tx
-        .select({ id: aiJobs.id, params: aiJobs.params })
-        .from(aiJobs)
-        .where(and(eq(aiJobs.videoId, videoId), eq(aiJobs.type, "translate")));
-      const replaced = previous.filter((job) => targets.some((language) => isTranslationInto(job.params, language)));
-      if (replaced.length > 0)
-        await tx.delete(aiJobs).where(
-          inArray(
-            aiJobs.id,
-            replaced.map((job) => job.id),
-          ),
-        );
-      const inserted = await tx
-        .insert(aiJobs)
-        .values(
-          targets.map((language) => ({
-            orgId: video.orgId,
-            videoId,
-            type: "translate" as const,
-            params: { language },
-            provider,
-          })),
-        )
-        .returning({ id: aiJobs.id });
-      return { ok: true, ids: inserted.map((r) => r.id), orgId: video.orgId };
-    },
-  );
+    const previous = await tx
+      .select({ id: aiJobs.id, params: aiJobs.params })
+      .from(aiJobs)
+      .where(and(eq(aiJobs.videoId, videoId), eq(aiJobs.type, "translate")));
+    const replaced = previous.filter((job) => targets.some((language) => isTranslationInto(job.params, language)));
+    if (replaced.length > 0)
+      await tx.delete(aiJobs).where(
+        inArray(
+          aiJobs.id,
+          replaced.map((job) => job.id),
+        ),
+      );
+    const inserted = await tx
+      .insert(aiJobs)
+      .values(
+        targets.map((language) => ({
+          orgId: video.orgId,
+          videoId,
+          type: "translate" as const,
+          params: { language },
+          provider,
+        })),
+      )
+      .returning({ id: aiJobs.id });
+    return { ok: true, ids: inserted.map((r) => r.id), orgId: video.orgId };
+  });
   if (!planned.ok) return planned;
 
   await enqueueOrFail({ videoId, orgId: planned.orgId, scope: "translations" }, planned.ids);

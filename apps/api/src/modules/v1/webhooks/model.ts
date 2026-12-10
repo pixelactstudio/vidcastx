@@ -10,7 +10,10 @@ const _deliverySelect = createSelectSchema(webhookDeliveries);
 /** An event type, or every event under a prefix (`video.*`, `video.ai.*`). */
 const EventType = t.Union([
   t.UnionEnum(SUBSCRIBABLE_EVENT_TYPES),
-  t.String({ pattern: String.raw`^[a-z_]+(\.[a-z_]+)*\.\*$`, description: "Every event under a prefix, e.g. `video.*`" }),
+  t.String({
+    pattern: String.raw`^[a-z_]+(\.[a-z_]+)*\.\*$`,
+    description: "Every event under a prefix, e.g. `video.*`",
+  }),
 ]);
 
 /** Public endpoint shape: allowlist. The secret is only in the create/rotate responses. */
@@ -41,7 +44,8 @@ export const CreateWebhookBody = t.Object({
   events: t.Optional(
     t.Array(EventType, {
       uniqueItems: true,
-      description: "Event types to receive (`video.*` for every event under a prefix). Empty or omitted means every event.",
+      description:
+        "Event types to receive (`video.*` for every event under a prefix). Empty or omitted means every event.",
     }),
   ),
 });
@@ -79,7 +83,10 @@ export const DeliveryListQuery = t.Object({
   cursor: t.Optional(t.String({ maxLength: 200, description: "`nextCursor` of the previous page" })),
 });
 
-export const DeliveryIdParam = t.Object({ id: t.String({ pattern: "^wh_" }), deliveryId: t.String({ pattern: "^whd_" }) });
+export const DeliveryIdParam = t.Object({
+  id: t.String({ pattern: "^wh_" }),
+  deliveryId: t.String({ pattern: "^whd_" }),
+});
 
 export const RetryFailedBody = t.Object({
   /** Resend failed deliveries created at or after this time. */

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { AiTuning, AnthropicConfig } from "../config";
 import type { InsightsProvider, TranslationProvider } from "../types";
+import { DEFAULT_AI_TUNING } from "../config";
 import {
   INSIGHTS_JSON_SCHEMA,
   INSIGHTS_SYSTEM_PROMPT,
@@ -10,7 +11,6 @@ import {
   parseInsights,
 } from "../insights";
 import { TRANSLATION_JSON_SCHEMA, TRANSLATION_SYSTEM_PROMPT, translationUserPrompt } from "../translation";
-import { DEFAULT_AI_TUNING } from "../config";
 import { AiProviderError, AiRefusedError, providerErrorFrom } from "./errors";
 
 const PROVIDER = "anthropic";

@@ -156,9 +156,9 @@ describe("secret rotation with an overlap window (AI-13)", () => {
     await attemptDelivery(deliveryId, { attempt: 1, maxAttempts: 8 });
     const header = received[0]?.headers.get("vidcastx-signature") ?? "";
     expect(header.match(/v1=/g)).toHaveLength(1);
-    expect(
-      verifyWebhookSignature({ secret: created.data?.secret ?? "", body: received[0]?.body ?? "", header }),
-    ).toBe(false);
+    expect(verifyWebhookSignature({ secret: created.data?.secret ?? "", body: received[0]?.body ?? "", header })).toBe(
+      false,
+    );
   });
 });
 
@@ -178,7 +178,9 @@ describe("endpoint health (AI-10)", () => {
   async function ownerOf(orgId: string) {
     const userId = generateId("usr");
     await db.insert(user).values({ id: userId, name: "Owner", email: `${userId}@example.com`, emailVerified: true });
-    await db.insert(member).values({ id: generateId("mem"), organizationId: orgId, userId, role: "owner", createdAt: new Date() });
+    await db
+      .insert(member)
+      .values({ id: generateId("mem"), organizationId: orgId, userId, role: "owner", createdAt: new Date() });
     return `${userId}@example.com`;
   }
 
@@ -259,8 +261,8 @@ describe("signing secrets at rest (DATA-11)", () => {
     const deliveryId = await sendTestEvent(id);
     await attemptDelivery(deliveryId, { attempt: 1, maxAttempts: 8 });
     const header = received[0]?.headers.get("vidcastx-signature") ?? "";
-    expect(
-      verifyWebhookSignature({ secret: created.data?.secret ?? "", body: received[0]?.body ?? "", header }),
-    ).toBe(true);
+    expect(verifyWebhookSignature({ secret: created.data?.secret ?? "", body: received[0]?.body ?? "", header })).toBe(
+      true,
+    );
   });
 });

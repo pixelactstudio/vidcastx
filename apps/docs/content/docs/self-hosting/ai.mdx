@@ -35,25 +35,25 @@ The `video.ai.ready` [webhook](/docs/integrations/webhook-events) fires when eve
 
 All of these are API settings in `prod.env`. The live worker also reads the three speech-to-text settings for [live captions](/docs/live/live-captions), and the compose file passes them to it.
 
-| Variable                 | Default                     | Notes                                                                                                     |
-| ------------------------ | --------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `AI_STT_BASE_URL`        | `https://api.openai.com/v1` | Where `/audio/transcriptions` lives. Speech-to-text is on when this or the key is set.                    |
-| `AI_STT_API_KEY`         | none                        | Bearer key for speech-to-text.                                                                            |
-| `AI_STT_MODEL`           | `whisper-1`                 |                                                                                                           |
-| `ANTHROPIC_API_KEY`      | none                        | Claude for chapters, summaries and translation.                                                           |
-| `ANTHROPIC_BASE_URL`     | `https://api.anthropic.com` | Where Claude requests go, for a gateway or proxy.                                                         |
-| `AI_LLM_PROVIDER`        | inferred                    | `anthropic` or `openai-compatible`. See [Choosing the LLM](#choosing-the-llm).                            |
-| `AI_LLM_BASE_URL`        | `https://api.openai.com/v1` | An OpenAI-compatible `/chat/completions` server, such as `http://ollama:11434/v1`. Never used for Claude. |
-| `AI_LLM_API_KEY`         | none                        | Bearer key for that server. Local servers usually need none.                                              |
-| `AI_LLM_MODEL`           | `claude-sonnet-5-5`         | The model name. Required for an OpenAI-compatible server, which has no default.                           |
-| `AI_EMBEDDINGS_BASE_URL` | `https://api.openai.com/v1` | Where `/embeddings` lives. Embeddings are on when this or the key is set.                                 |
-| `AI_EMBEDDINGS_API_KEY`  | none                        | Bearer key for embeddings.                                                                                |
+| Variable                 | Default                     | Notes                                                                                                                      |
+| ------------------------ | --------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `AI_STT_BASE_URL`        | `https://api.openai.com/v1` | Where `/audio/transcriptions` lives. Speech-to-text is on when this or the key is set.                                     |
+| `AI_STT_API_KEY`         | none                        | Bearer key for speech-to-text.                                                                                             |
+| `AI_STT_MODEL`           | `whisper-1`                 |                                                                                                                            |
+| `ANTHROPIC_API_KEY`      | none                        | Claude for chapters, summaries and translation.                                                                            |
+| `ANTHROPIC_BASE_URL`     | `https://api.anthropic.com` | Where Claude requests go, for a gateway or proxy.                                                                          |
+| `AI_LLM_PROVIDER`        | inferred                    | `anthropic` or `openai-compatible`. See [Choosing the LLM](#choosing-the-llm).                                             |
+| `AI_LLM_BASE_URL`        | `https://api.openai.com/v1` | An OpenAI-compatible `/chat/completions` server, such as `http://ollama:11434/v1`. Never used for Claude.                  |
+| `AI_LLM_API_KEY`         | none                        | Bearer key for that server. Local servers usually need none.                                                               |
+| `AI_LLM_MODEL`           | `claude-sonnet-5-5`         | The model name. Required for an OpenAI-compatible server, which has no default.                                            |
+| `AI_EMBEDDINGS_BASE_URL` | `https://api.openai.com/v1` | Where `/embeddings` lives. Embeddings are on when this or the key is set.                                                  |
+| `AI_EMBEDDINGS_API_KEY`  | none                        | Bearer key for embeddings.                                                                                                 |
 | `AI_EMBEDDINGS_MODEL`    | `text-embedding-3-small`    | Up to 1536 dimensions; shorter vectors are padded. After a model change, older videos are indexed again in the background. |
-| `AI_CAPTION_LANGUAGES`   | none                        | Languages every transcript's captions are translated into, as comma-separated BCP 47 tags: `es,fr,pt-BR`. |
-| `AI_WORKER_ENABLED`      | `true`                      | Run the AI worker in this API process. Set `false` on API replicas that should only serve HTTP.           |
-| `AI_WORKER_CONCURRENCY`  | `2`                         | AI runs one API process works on at once.                                                                 |
-| `AI_FEATURES`            | all                         | The outputs to make: `transcript`, `insights`, `embeddings`, `translation`, comma-separated.              |
-| `AI_AUTO_RUN`            | `all`                       | `none` runs AI only on request: a re-run or `POST /api/v1/ai/backfill`.                                   |
+| `AI_CAPTION_LANGUAGES`   | none                        | Languages every transcript's captions are translated into, as comma-separated BCP 47 tags: `es,fr,pt-BR`.                  |
+| `AI_WORKER_ENABLED`      | `true`                      | Run the AI worker in this API process. Set `false` on API replicas that should only serve HTTP.                            |
+| `AI_WORKER_CONCURRENCY`  | `2`                         | AI runs one API process works on at once.                                                                                  |
+| `AI_FEATURES`            | all                         | The outputs to make: `transcript`, `insights`, `embeddings`, `translation`, comma-separated.                               |
+| `AI_AUTO_RUN`            | `all`                       | `none` runs AI only on request: a re-run or `POST /api/v1/ai/backfill`.                                                    |
 
 Provider limits, all optional: `AI_STT_TIMEOUT_SECONDS` and `AI_LLM_TIMEOUT_SECONDS` (600; raise them for a slow local model), `AI_STT_CHUNK_SECONDS` (600, the length of each piece of speech sent), `AI_LLM_MAX_TOKENS` (16000), `AI_LLM_CONTEXT_TOKENS` (150000 for Claude, 24000 for an OpenAI-compatible server; a longer transcript is summarised in parts), `AI_TRANSLATION_BATCH_SIZE` (50) and `AI_EMBEDDINGS_TIMEOUT_SECONDS` (60). See [Configuration](/docs/self-hosting/configuration).
 

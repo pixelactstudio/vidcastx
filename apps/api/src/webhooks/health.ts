@@ -1,6 +1,6 @@
 import type { Mailer } from "@vidcastx/auth/email";
-import { createMailer, resolveEmailSettings } from "@vidcastx/auth/email";
 
+import { createMailer, resolveEmailSettings } from "@vidcastx/auth/email";
 import { and, eq, inArray, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { member, user } from "@vidcastx/database/schema/auth-schema";
@@ -39,9 +39,12 @@ async function managerEmails(orgId: string): Promise<string[]> {
 async function notifyManagers(orgId: string, subject: string, text: string): Promise<void> {
   const recipients = await managerEmails(orgId);
   const html = `<p>${text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll("\n", "<br>")}</p>`;
-  const results = await Promise.allSettled(recipients.map(async (to) => healthMailer().send({ to, subject, text, html })));
+  const results = await Promise.allSettled(
+    recipients.map(async (to) => healthMailer().send({ to, subject, text, html })),
+  );
   for (const result of results) {
-    if (result.status === "rejected") console.error("[webhooks] Could not email an endpoint health notice", result.reason);
+    if (result.status === "rejected")
+      console.error("[webhooks] Could not email an endpoint health notice", result.reason);
   }
 }
 
@@ -50,7 +53,12 @@ export async function recordEndpointSuccess(endpointId: string): Promise<void> {
   await db
     .update(webhooks)
     .set({ consecutiveFailures: 0, failingSince: null })
-    .where(and(eq(webhooks.id, endpointId), sql`(${webhooks.consecutiveFailures} > 0 OR ${webhooks.failingSince} IS NOT NULL)`));
+    .where(
+      and(
+        eq(webhooks.id, endpointId),
+        sql`(${webhooks.consecutiveFailures} > 0 OR ${webhooks.failingSince} IS NOT NULL)`,
+      ),
+    );
 }
 
 /**
@@ -71,7 +79,12 @@ export async function recordEndpointFailure(endpointId: string, now: Date = new 
       failingSince: sql`coalesce(${webhooks.failingSince}, ${now.toISOString()}::timestamp)`,
     })
     .where(eq(webhooks.id, endpointId))
-    .returning({ orgId: webhooks.orgId, url: webhooks.url, failingSince: webhooks.failingSince, enabled: webhooks.enabled });
+    .returning({
+      orgId: webhooks.orgId,
+      url: webhooks.url,
+      failingSince: webhooks.failingSince,
+      enabled: webhooks.enabled,
+    });
   if (!endpoint?.failingSince) return;
 
   if (before.failingSince === null) {

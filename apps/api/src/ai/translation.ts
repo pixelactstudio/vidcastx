@@ -163,7 +163,8 @@ export async function translateCues(
   batchSize = TRANSLATION_BATCH_SIZE,
   checkpoint?: TranslationCheckpoint,
 ): Promise<{ texts: string[]; tokensUsed: number | null }> {
-  const resumable = checkpoint && checkpoint.done.length % batchSize === 0 && checkpoint.done.length <= input.texts.length;
+  const resumable =
+    checkpoint && checkpoint.done.length % batchSize === 0 && checkpoint.done.length <= input.texts.length;
   const texts: string[] = resumable ? [...checkpoint.done] : [];
   let tokensUsed: number | null = null;
   for (let offset = texts.length; offset < input.texts.length; offset += batchSize) {

@@ -98,7 +98,9 @@ function Results({ q }: { q: string }) {
   return (
     <section className="flex max-w-3xl flex-col gap-1" aria-label="Results">
       <p className="text-muted-foreground mb-1 text-xs">
-        {search.data.mode === "hybrid" ? "Matched by words and meaning" : "Matching titles, descriptions and transcripts"}
+        {search.data.mode === "hybrid"
+          ? "Matched by words and meaning"
+          : "Matching titles, descriptions and transcripts"}
       </p>
       {search.data.results.map((hit, index) => (
         <SearchResultCard key={`${hit.videoId}-${String(hit.startSeconds)}-${String(index)}`} hit={hit} />

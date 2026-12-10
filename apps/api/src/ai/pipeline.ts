@@ -7,6 +7,7 @@ import { z } from "zod";
 import { and, eq, ne } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { aiJobs } from "@vidcastx/database/schema/ai-schema";
+import { organization } from "@vidcastx/database/schema/auth-schema";
 import {
   transcriptEmbeddings,
   transcripts,
@@ -14,11 +15,11 @@ import {
   videoSummaries,
 } from "@vidcastx/database/schema/transcript-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
-import { organization } from "@vidcastx/database/schema/auth-schema";
 
 import type { AiConfig, AiTuning, LlmConfig } from "./config";
 import type { AiStage } from "./stages";
 import type { StoredTranscript } from "./transcript-store";
+import type { TranslationCheckpoint } from "./translation";
 import type {
   EmbeddingsProvider,
   InsightsProvider,
@@ -26,7 +27,6 @@ import type {
   TranscriptionResult,
   TranslationProvider,
 } from "./types";
-import type { TranslationCheckpoint } from "./translation";
 import { translateCaptionTrack } from "./caption-translation";
 import { chunkTranscript } from "./chunking";
 import { aiConfig, aiTuning } from "./config";
@@ -34,13 +34,13 @@ import { generateInsights } from "./insights-parts";
 import { splitMp3 } from "./mp3";
 import { aiAllowedFor } from "./policy";
 import { createClaudeInsights, createClaudeTranslation } from "./providers/anthropic";
+import { AiProviderError, isPermanentAiFailure } from "./providers/errors";
 import {
   createOpenAiEmbeddings,
   createOpenAiInsights,
   createOpenAiTranscription,
   createOpenAiTranslation,
 } from "./providers/openai-compatible";
-import { AiProviderError, isPermanentAiFailure } from "./providers/errors";
 import { AI_STAGES, isAiStage } from "./stages";
 import { findTranscript } from "./transcript-store";
 import { buildWebVtt } from "./vtt";
@@ -214,13 +214,13 @@ async function runTranscribe(video: Video, provider: TranscriptionProvider, tuni
     const [inserted] = await tx
       .insert(transcripts)
       .values({
-      videoId: video.id,
-      language: result.language,
-      content: result.text,
-      segments: result.segments,
-      status: "completed",
-      provider: provider.name,
-      durationProcessed: result.durationSeconds === null ? null : Math.round(result.durationSeconds),
+        videoId: video.id,
+        language: result.language,
+        content: result.text,
+        segments: result.segments,
+        status: "completed",
+        provider: provider.name,
+        durationProcessed: result.durationSeconds === null ? null : Math.round(result.durationSeconds),
       })
       .returning({ id: transcripts.id });
     if (!inserted) throw new Error(`Insert of the transcript of ${video.id} returned no row`);
@@ -417,7 +417,8 @@ async function runJob(
     case "embed": {
       const transcript = await findTranscript(video.id);
       if (!transcript) throw new Error("No completed transcript");
-      if (job.stage === "embed") return runEmbeddings(video, transcript, requireProvider(providers.embeddings, job.stage));
+      if (job.stage === "embed")
+        return runEmbeddings(video, transcript, requireProvider(providers.embeddings, job.stage));
       const insights = requireProvider(providers.insights, job.stage);
       return runInsights(video, transcript, insights, contextTokens(config, insights));
     }
@@ -498,7 +499,9 @@ export async function processVideoAi(
     }
   }
   if (failed.size > 0) {
-    const waits = errors.flatMap((error) => (error instanceof AiProviderError && error.retryAfterMs !== null ? [error.retryAfterMs] : []));
+    const waits = errors.flatMap((error) =>
+      error instanceof AiProviderError && error.retryAfterMs !== null ? [error.retryAfterMs] : [],
+    );
     return {
       status: "failed",
       failedStages: [...failed],

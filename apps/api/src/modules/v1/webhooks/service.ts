@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import type { WebhookDeliveryStatus } from "@vidcastx/database/schema/webhook-schema";
 import { resendDeliveries } from "@server/webhooks/emit";
 import { SUBSCRIBABLE_EVENT_TYPES } from "@server/webhooks/events";
 import { sealSecret } from "@server/webhooks/secret-store";
@@ -6,7 +7,6 @@ import { webhookSettings } from "@server/webhooks/settings";
 import { checkWebhookUrl } from "@server/webhooks/url-guard";
 import { z } from "zod";
 
-import type { WebhookDeliveryStatus } from "@vidcastx/database/schema/webhook-schema";
 import { and, count, desc, eq, gte, lt, notExists, or, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { webhookDeliveries, webhooks } from "@vidcastx/database/schema/webhook-schema";
@@ -66,8 +66,7 @@ async function guardUrl(url: string): Promise<Failure | null> {
 /** A `prefix.*` filter must cover at least one event, or it would silently receive nothing. */
 function guardEvents(events: string[] | undefined): Failure | null {
   const unknown = (events ?? []).find(
-    (filter) =>
-      filter.endsWith(".*") && !SUBSCRIBABLE_EVENT_TYPES.some((type) => type.startsWith(filter.slice(0, -1))),
+    (filter) => filter.endsWith(".*") && !SUBSCRIBABLE_EVENT_TYPES.some((type) => type.startsWith(filter.slice(0, -1))),
   );
   return unknown ? { ok: false, code: 400, error: `No event matches ${unknown}` } : null;
 }

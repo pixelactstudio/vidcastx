@@ -34,7 +34,8 @@ export function sealSecret(secret: string, webhookId: string): string {
 export function openSecret(stored: string, webhookId: string): string {
   if (!stored.startsWith(ENCRYPTED_PREFIX)) return stored;
   const encryption = key();
-  if (!encryption) throw new Error(`The signing secret of ${webhookId} is encrypted but DATA_ENCRYPTION_KEY is not set`);
+  if (!encryption)
+    throw new Error(`The signing secret of ${webhookId} is encrypted but DATA_ENCRYPTION_KEY is not set`);
   return decryptStreamKey(stored, encryption, webhookId);
 }
 

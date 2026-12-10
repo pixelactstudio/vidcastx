@@ -106,14 +106,14 @@ An endpoint with no event filter also receives event types that later versions o
 
 Each delivery is one `POST` to the endpoint's URL, with these headers:
 
-| Header               | Value                                                                                                               |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `Content-Type`       | `application/json`                                                                                                  |
-| `User-Agent`         | `Vidcastx-Webhooks/1`                                                                                               |
-| `Vidcastx-Signature` | `t=<unix seconds>,v1=<hex HMAC-SHA256>`, described in [Verifying webhooks](/docs/api-reference/verifying-webhooks). |
-| `Vidcastx-Event-Id`    | The event's `evt_…` ID, the same on every attempt and every endpoint. Use it to skip events you already handled.      |
-| `Vidcastx-Delivery-Id` | The delivery's `whd_…` ID. A resend gets a new one.                                                                   |
-| `Vidcastx-Attempt`     | `1` for the first attempt, `2` for the first retry, and so on.                                                        |
+| Header                 | Value                                                                                                               |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `Content-Type`         | `application/json`                                                                                                  |
+| `User-Agent`           | `Vidcastx-Webhooks/1`                                                                                               |
+| `Vidcastx-Signature`   | `t=<unix seconds>,v1=<hex HMAC-SHA256>`, described in [Verifying webhooks](/docs/api-reference/verifying-webhooks). |
+| `Vidcastx-Event-Id`    | The event's `evt_…` ID, the same on every attempt and every endpoint. Use it to skip events you already handled.    |
+| `Vidcastx-Delivery-Id` | The delivery's `whd_…` ID. A resend gets a new one.                                                                 |
+| `Vidcastx-Attempt`     | `1` for the first attempt, `2` for the first retry, and so on.                                                      |
 
 The body is the event envelope:
 
@@ -183,12 +183,12 @@ In the dashboard, click **Deliveries** on an endpoint. The table shows each deli
 
 With the API, `GET /api/v1/webhooks/{id}/deliveries` returns the newest deliveries first. See [List deliveries](/docs/api-reference/webhooks/list-deliveries). It takes these query parameters:
 
-| Parameter   | Description                                                           |
-| ----------- | --------------------------------------------------------------------- |
-| `limit`     | 1 to 100, 50 by default.                                              |
-| `status`    | `pending`, `succeeded` or `failed`.                                   |
-| `eventType` | One event type, such as `video.ready`.                                |
-| `since`     | Only deliveries created at or after this ISO 8601 time.               |
+| Parameter   | Description                                                             |
+| ----------- | ----------------------------------------------------------------------- |
+| `limit`     | 1 to 100, 50 by default.                                                |
+| `status`    | `pending`, `succeeded` or `failed`.                                     |
+| `eventType` | One event type, such as `video.ready`.                                  |
+| `since`     | Only deliveries created at or after this ISO 8601 time.                 |
 | `cursor`    | The `nextCursor` of the previous page. `nextCursor` is null at the end. |
 
 `GET /api/v1/webhooks/{id}/deliveries/{deliveryId}` returns one delivery.

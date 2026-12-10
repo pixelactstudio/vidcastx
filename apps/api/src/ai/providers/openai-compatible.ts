@@ -10,6 +10,7 @@ import type {
   TranslationProvider,
   VideoInsights,
 } from "../types";
+import { DEFAULT_AI_TUNING } from "../config";
 import {
   INSIGHTS_JSON_SCHEMA,
   INSIGHTS_SYSTEM_PROMPT,
@@ -17,7 +18,6 @@ import {
   insightsUserPrompt,
   parseInsights,
 } from "../insights";
-import { DEFAULT_AI_TUNING } from "../config";
 import { normalizeLanguage, sttLanguageHint } from "../languages";
 import { TRANSLATION_JSON_SCHEMA, TRANSLATION_SYSTEM_PROMPT, translationUserPrompt } from "../translation";
 import { AiProviderError, providerErrorFrom } from "./errors";
@@ -58,7 +58,8 @@ export function returnsSegments(model: string): boolean {
 export function segmentsFromText(text: string, durationSeconds: number): TranscriptSegment[] {
   const sentences = (text.match(/[^.!?。！？]+[.!?。！？]*/g) ?? []).map((s) => s.trim()).filter(Boolean);
   const total = sentences.reduce((sum, sentence) => sum + sentence.length, 0);
-  if (total === 0 || durationSeconds <= 0) return text.trim() ? [{ start: 0, end: durationSeconds, text: text.trim() }] : [];
+  if (total === 0 || durationSeconds <= 0)
+    return text.trim() ? [{ start: 0, end: durationSeconds, text: text.trim() }] : [];
   let start = 0;
   return sentences.map((sentence) => {
     const end = start + (durationSeconds * sentence.length) / total;
@@ -148,7 +149,9 @@ export function createOpenAiTranscription(
       const segments: TranscriptSegment[] = body.segments
         ? body.segments
             // Whisper's own hallucination filter: "Thanks for watching" over music or silence.
-            .filter((s) => !((s.no_speech_prob ?? 0) > NO_SPEECH_THRESHOLD && (s.avg_logprob ?? 0) < LOW_LOGPROB_THRESHOLD))
+            .filter(
+              (s) => !((s.no_speech_prob ?? 0) > NO_SPEECH_THRESHOLD && (s.avg_logprob ?? 0) < LOW_LOGPROB_THRESHOLD),
+            )
             .map((s) => ({ start: s.start, end: s.end, text: s.text.trim() }))
         : segmentsFromText(body.text, duration ?? 0);
       const kept = segments.filter((s) => s.text !== "");

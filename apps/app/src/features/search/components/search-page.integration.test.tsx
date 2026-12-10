@@ -22,7 +22,11 @@ function hit(overrides: Partial<{ videoId: string; title: string; startSeconds: 
   };
 }
 
-function fakeSearchServer(response: { mode: "hybrid" | "text"; results: ReturnType<typeof hit>[]; nextCursor?: string | null }) {
+function fakeSearchServer(response: {
+  mode: "hybrid" | "text";
+  results: ReturnType<typeof hit>[];
+  nextCursor?: string | null;
+}) {
   return installFakeApi()
     .on("GET", "/api/v1/search", reply(response))
     .on("GET", "/api/v1/videos/:id", (_request, { id }) =>

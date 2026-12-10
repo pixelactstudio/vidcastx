@@ -1,5 +1,10 @@
 import type { InsightsInput, InsightsProvider, VideoInsights } from "@server/ai/types";
-import { MAX_CHAPTER_TITLE_CHARS, INSIGHTS_SYSTEM_PROMPT, insightsUserPrompt, parseInsights } from "@server/ai/insights";
+import {
+  MAX_CHAPTER_TITLE_CHARS,
+  INSIGHTS_SYSTEM_PROMPT,
+  insightsUserPrompt,
+  parseInsights,
+} from "@server/ai/insights";
 import { generateInsights, splitByTokens } from "@server/ai/insights-parts";
 import { describe, expect, it } from "vitest";
 

@@ -1,6 +1,6 @@
 import { accessControl } from "@server/auth";
-import { operation } from "@server/openapi/operation";
 import { emitVideoEvent } from "@server/modules/v1/videos/events";
+import { operation } from "@server/openapi/operation";
 import { Elysia } from "elysia";
 
 import {

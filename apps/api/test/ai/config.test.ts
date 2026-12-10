@@ -225,7 +225,11 @@ describe("resolveAiConfig: features, auto-run and tuning (CFGM-06, CFGM-07)", ()
   const providers = { AI_STT_API_KEY: "sk", ANTHROPIC_API_KEY: "sk-ant", AI_EMBEDDINGS_API_KEY: "sk-emb" };
 
   it("turns off the stages AI_FEATURES leaves out", () => {
-    const config = resolveAiConfig({ ...providers, AI_FEATURES: "transcript, translation", AI_CAPTION_LANGUAGES: "es" });
+    const config = resolveAiConfig({
+      ...providers,
+      AI_FEATURES: "transcript, translation",
+      AI_CAPTION_LANGUAGES: "es",
+    });
     expect(config.features).toEqual(["transcript", "translation"]);
     expect(aiCapabilities(config)).toEqual({
       transcription: true,
@@ -246,7 +250,11 @@ describe("resolveAiConfig: features, auto-run and tuning (CFGM-06, CFGM-07)", ()
   });
 
   it("keeps the tuning variables that are set, in milliseconds where they are timeouts", () => {
-    const config = resolveAiConfig({ AI_STT_TIMEOUT_SECONDS: 1800, AI_LLM_MAX_TOKENS: 4000, AI_TRANSLATION_BATCH_SIZE: 20 });
+    const config = resolveAiConfig({
+      AI_STT_TIMEOUT_SECONDS: 1800,
+      AI_LLM_MAX_TOKENS: 4000,
+      AI_TRANSLATION_BATCH_SIZE: 20,
+    });
     expect(config.tuning).toEqual({ sttTimeoutMs: 1_800_000, llmMaxTokens: 4000, translationBatchSize: 20 });
     expect(aiTuning(config)).toMatchObject({ sttTimeoutMs: 1_800_000, llmTimeoutMs: 600_000, sttChunkSeconds: 600 });
   });
