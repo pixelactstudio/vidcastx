@@ -54,10 +54,9 @@ describe("PATCH /api/internal/videos/:id/status asset keys (TX-05)", () => {
       const video = await insertVideo(session.orgId, { status: "processing" });
       const report = { ...ownKeys(session.orgId, video.id), [field]: ownKeys(otherOrg, victim.id)[field] };
 
-      const { status } = await api.internal.videos({ id: video.id }).status.patch(
-        { status: "ready", ...report },
-        await auth(),
-      );
+      const { status } = await api.internal
+        .videos({ id: video.id })
+        .status.patch({ status: "ready", ...report }, await auth());
 
       expect(status).toBe(400);
       expect(await statusOf(video.id)).toBe("processing");
