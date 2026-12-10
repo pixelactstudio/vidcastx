@@ -251,9 +251,7 @@ describe("a folder's default for new videos (defaultVideoPrivate)", () => {
       { corsOrigin: "https://customer.example", video: { folderId: folder.id } },
       { headers: session.headers },
     );
-    const { data: video } = await api.v1
-      .videos({ id: upload.data?.videoId ?? "" })
-      .get({ headers: session.headers });
+    const { data: video } = await api.v1.videos({ id: upload.data?.videoId ?? "" }).get({ headers: session.headers });
     expect(video?.visibility).toBe("public");
   });
 

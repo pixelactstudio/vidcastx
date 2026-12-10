@@ -47,15 +47,15 @@ curl -X POST "$VIDCASTX_API_URL/api/v1/folders" \
 }
 ```
 
-| Field                 | Required | Description                                                                 |
-| --------------------- | -------- | --------------------------------------------------------------------------- |
-| `name`                | Yes      | 1 to 60 characters.                                                         |
-| `color`               | No       | A hex color such as `#2563eb`, shown in the web app. `#64748b` by default.  |
+| Field                 | Required | Description                                                                     |
+| --------------------- | -------- | ------------------------------------------------------------------------------- |
+| `name`                | Yes      | 1 to 60 characters.                                                             |
+| `color`               | No       | A hex color such as `#2563eb`, shown in the web app. `#64748b` by default.      |
 | `pinned`              | No       | Pinned folders are listed apart, at the top of the library. `false` by default. |
 | `defaultVideoPrivate` | No       | Whether new videos in the folder start private (`true`, the default) or public. |
-| `parentId`            | No       | The folder to create this one in (`fld_…`). Leave it out for the top level. |
-| `description`         | No       | Up to 280 characters.                                                       |
-| `coverImageUrl`       | No       | An image URL for the folder.                                                |
+| `parentId`            | No       | The folder to create this one in (`fld_…`). Leave it out for the top level.     |
+| `description`         | No       | Up to 280 characters.                                                           |
+| `coverImageUrl`       | No       | An image URL for the folder.                                                    |
 
 A video created in a folder without a `visibility` of its own takes the folder's default: private when `defaultVideoPrivate` is `true`, public when it is `false`. This holds for uploads, direct uploads, uploads from a URL and the MCP server; live recordings take their stream's visibility. After that, each video has its own `visibility`, and changing the folder's default does not change the videos already in it. The folder's own `visibility` field is deprecated and does nothing.
 
@@ -184,12 +184,12 @@ Deleting a folder also deletes every folder inside it. The videos are kept: ever
 
 ## Common problems
 
-| Error                                            | Cause                                                                               |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| `400 Parent folder not found`                    | `parentId` names a folder that does not exist in this organization.                 |
-| `400 Folder cannot be its own parent`            | The `PATCH` sets a folder's `parentId` to its own ID.                               |
-| `400 Cannot move folder into its own descendant` | The new parent is inside the folder being moved.                                    |
-| `400` on create, about a missing property        | `name` is required.                                                                |
-| `403` on delete                                  | The caller is a member without the owner or admin role.                             |
+| Error                                            | Cause                                                               |
+| ------------------------------------------------ | ------------------------------------------------------------------- |
+| `400 Parent folder not found`                    | `parentId` names a folder that does not exist in this organization. |
+| `400 Folder cannot be its own parent`            | The `PATCH` sets a folder's `parentId` to its own ID.               |
+| `400 Cannot move folder into its own descendant` | The new parent is inside the folder being moved.                    |
+| `400` on create, about a missing property        | `name` is required.                                                 |
+| `403` on delete                                  | The caller is a member without the owner or admin role.             |
 
 For the library, the trash and how they relate, see [Folders and trash](/docs/video/folders-and-trash).

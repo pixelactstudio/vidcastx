@@ -90,10 +90,9 @@ export const BrowseQuery = t.Object({
     ),
   ),
   status: t.Optional(
-    t.Union(
-      [t.Literal("all"), t.Literal("ready"), t.Literal("processing"), t.Literal("failed")],
-      { description: "`processing` is every status still being worked on (uploaded, queued, dispatched, processing)" },
-    ),
+    t.Union([t.Literal("all"), t.Literal("ready"), t.Literal("processing"), t.Literal("failed")], {
+      description: "`processing` is every status still being worked on (uploaded, queued, dispatched, processing)",
+    }),
   ),
   q: t.Optional(t.String({ minLength: 1, maxLength: 200, description: "Only videos whose title contains this text" })),
 });
@@ -122,7 +121,8 @@ const CoverImageUrl = t.String({ pattern: String.raw`^https://\S+$`, maxLength: 
 /** Kept for compatibility; it changes nothing and will be removed. Every video has its own visibility. */
 const FolderVisibility = t.Union([t.Literal("private"), t.Literal("public")], {
   deprecated: true,
-  description: "Deprecated: stored and returned, with no effect. Each video's own `visibility` decides who can play it.",
+  description:
+    "Deprecated: stored and returned, with no effect. Each video's own `visibility` decides who can play it.",
 });
 
 const DefaultVideoPrivate = t.Boolean({
@@ -144,14 +144,14 @@ export const CreateFolderBody = t.Object({
 export const UpdateFolderBody = t.Partial(
   t.Object(
     {
-    name: t.String({ minLength: 1, maxLength: 60 }),
-    parentId: t.Nullable(t.String({ pattern: "^fld_" })),
-    visibility: FolderVisibility,
-    color: t.String({ pattern: "^#[0-9a-fA-F]{6}$" }),
-    coverImageUrl: t.Nullable(CoverImageUrl),
-    description: t.Nullable(t.String({ maxLength: 280 })),
-    pinned: t.Boolean(),
-    defaultVideoPrivate: DefaultVideoPrivate,
+      name: t.String({ minLength: 1, maxLength: 60 }),
+      parentId: t.Nullable(t.String({ pattern: "^fld_" })),
+      visibility: FolderVisibility,
+      color: t.String({ pattern: "^#[0-9a-fA-F]{6}$" }),
+      coverImageUrl: t.Nullable(CoverImageUrl),
+      description: t.Nullable(t.String({ maxLength: 280 })),
+      pinned: t.Boolean(),
+      defaultVideoPrivate: DefaultVideoPrivate,
     },
     { minProperties: 1, description: "Send at least one field; only those change." },
   ),

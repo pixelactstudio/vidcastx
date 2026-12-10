@@ -18,7 +18,9 @@ function page(titles: string[], nextCursor: string | null) {
     folders: [],
     pinnedFolders: [],
     pinnedVideos: [],
-    videos: titles.map((title, index) => videoDetail({ id: `vid_${title.replaceAll(" ", "")}${String(index)}`, title })),
+    videos: titles.map((title, index) =>
+      videoDetail({ id: `vid_${title.replaceAll(" ", "")}${String(index)}`, title }),
+    ),
     nextCursor,
     videoCount: 3,
   });
