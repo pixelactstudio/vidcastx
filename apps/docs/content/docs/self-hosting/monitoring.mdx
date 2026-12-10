@@ -7,15 +7,15 @@ Vidcastx has no metrics endpoint or admin dashboard of its own. You watch it thr
 
 ## Health endpoints
 
-| Service     | Endpoint                       | Healthy answer                                                           | Reachable from                         |
-| ----------- | ------------------------------ | ------------------------------------------------------------------------ | -------------------------------------- |
-| API         | `GET /health` on port `4001`   | `{"status":"ok","version":"1.2.3","revision":"…","maintenance":"off"}`   | The host, or the proxy if you route it |
-| API         | `GET /ready` on port `4001`    | `{"status":"ok","checks":{"postgres":"up","redis":"up","storage":"up"}}` | The host, or the proxy if you route it |
-| API         | `GET /version` on port `4001`  | `{"version":"1.2.3","revision":"…"}`                                     | The host, or the proxy if you route it |
-| Web app     | `GET /healthz` on port `4000`  | `ok`                                                                     | The host                               |
+| Service     | Endpoint                       | Healthy answer                                                                                                                                          | Reachable from                         |
+| ----------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| API         | `GET /health` on port `4001`   | `{"status":"ok","version":"1.2.3","revision":"…","maintenance":"off"}`                                                                                  | The host, or the proxy if you route it |
+| API         | `GET /ready` on port `4001`    | `{"status":"ok","checks":{"postgres":"up","redis":"up","storage":"up"}}`                                                                                | The host, or the proxy if you route it |
+| API         | `GET /version` on port `4001`  | `{"version":"1.2.3","revision":"…"}`                                                                                                                    | The host, or the proxy if you route it |
+| Web app     | `GET /healthz` on port `4000`  | `ok`                                                                                                                                                    | The host                               |
 | Transcoder  | `GET /health` on port `4100`   | `200` while the worker runs, Redis answers, FFmpeg runs and the scratch volume has `TRANSCODE_MIN_FREE_MB` free; `503` with the failing check otherwise | The Compose network                    |
-| Live worker | `GET /health` on port `4200`   | `200`                                                                    | The Compose network                    |
-| MediaMTX    | `GET /v3/paths/list` on `9997` | `200`                                                                    | The Compose network                    |
+| Live worker | `GET /health` on port `4200`   | `200`                                                                                                                                                   | The Compose network                    |
+| MediaMTX    | `GET /v3/paths/list` on `9997` | `200`                                                                                                                                                   | The Compose network                    |
 
 `/ready` answers `503` with `"status":"unavailable"` and the failing dependency marked `"down"`, and the API logs `[ready] <name> check failed` with the cause. The storage check sends a HEAD for a key that never exists, so it proves the bucket answers and the credentials work. `/health` only shows that the process answers, and which release it runs: compare `version` across machines after an upgrade.
 
