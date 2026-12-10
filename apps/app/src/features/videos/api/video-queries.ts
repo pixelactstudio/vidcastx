@@ -116,3 +116,22 @@ export function captionsQueryOptions(orgId: string, videoId: string, poll = fals
     refetchInterval: poll ? AI_POLL_INTERVAL_MS : false,
   });
 }
+
+/** A caption track's cues, for the editor. */
+export function captionCuesQueryOptions(orgId: string, videoId: string, language: string) {
+  return queryOptions({
+    queryKey: [...queryKeys.videos(orgId), videoId, "captions", language, "cues"] as const,
+    queryFn: async () => unwrap(await api.api.v1.videos({ id: videoId }).captions({ language }).cues.get()),
+    // The editor owns the cues while it is open; never refetch under the person typing.
+    staleTime: Number.POSITIVE_INFINITY,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** A video's review status and history. */
+export function reviewQueryOptions(orgId: string, videoId: string) {
+  return queryOptions({
+    queryKey: [...queryKeys.videos(orgId), videoId, "review"] as const,
+    queryFn: async () => unwrap(await api.api.v1.videos({ id: videoId }).review.get()),
+  });
+}
