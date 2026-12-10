@@ -203,6 +203,7 @@ The owner asked for documentation that covers everything Vidcastx does, looks go
 - [x] Dashboard guide (with screenshots), Self-hosting and operations (#170)
 - [x] Guides, Architecture, Contributing, FAQ and troubleshooting (#170)
 - [x] Tests: the site build test covers the sitemap, the search index, every operation page and every page's title, description, canonical URL and social image
+- [x] Brand pass (owner's review): the name is spelled Vidcastx everywhere (the webhook header is now `Vidcastx-Signature`; header names are case-insensitive); the original mark from the first sign-in screen (an orange squircle with a ring and a dot) is the favicon, the app icons and the docs logo; the app and the docs take its orange (`#ff4d00`) as the primary colour; the docs sidebar folds its sections; the quickstart shows every API call in cURL, Node.js and Python, one step at a time; a new home hero and a footer naming Damn Labs and Pixelact Studio; the dashboard screenshots retaken
 
 **Dependencies (owner-approved 2026-12-10):** `fumadocs-openapi`, Fumadocs 16.20 (`fumadocs-core`, `fumadocs-ui`, `fumadocs-mdx` 15.6), `@tanstack/start-static-server-functions` (static page data), `@fontsource-variable/geist` and `geist-mono`, `takumi-js` (page images), `mermaid` (diagrams).
 
