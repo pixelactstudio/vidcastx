@@ -132,7 +132,9 @@ describe("Postmark", () => {
   });
 
   it("rejects an inactive recipient for good", async () => {
-    const fake = fakeFetch(json(422, { ErrorCode: 406, Message: "You tried to send to a recipient that has been marked as inactive." }));
+    const fake = fakeFetch(
+      json(422, { ErrorCode: 406, Message: "You tried to send to a recipient that has been marked as inactive." }),
+    );
     const failure = await failureOf(mailerFor(transport, fake.fetch).send(MESSAGE));
 
     expect(String(failure)).toContain("marked as inactive");
