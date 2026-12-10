@@ -1,0 +1,120 @@
+---
+title: Securing an install
+description: The secrets a Vidcastx install depends on, how to rotate them, which ports to expose, and the guards and limits that protect a public install.
+---
+
+A Vidcastx install holds its users' videos and the keys their servers use. This page covers what protects them: the secrets in `prod.env`, the ports the machine exposes, the private bucket, accounts and API keys, and the guards on requests. [Security model](/docs/architecture/security-model) explains how the pieces fit together in the code.
+
+## Secrets
+
+Every secret lives in `prod.env`, which only the account that runs Docker should read (`chmod 600 prod.env`). Generate each one with `openssl rand -hex 32`, and never reuse one value for two secrets.
+
+| Secret                     | Protects                                                                                                  | Required       |
+| -------------------------- | --------------------------------------------------------------------------------------------------------- | -------------- |
+| `BETTER_AUTH_SECRET`       | Sessions and sign-in: Better Auth signs its cookies and tokens with it.                                   | Yes            |
+| `JWT_SECRET`               | The tokens the transcoder and live workers use on the API's internal endpoints. Each token lasts an hour. | Yes            |
+| `TRANSCODER_SECRET`        | How the workers get those tokens. Shared with every transcoder and live worker.                           | Yes            |
+| `PLAYBACK_SIGNING_SECRET`  | Signed playback tokens and live publish tokens. At least 32 characters.                                   | Yes            |
+| `POSTGRES_PASSWORD`        | The database.                                                                                             | Yes            |
+| `REDIS_PASSWORD`           | Redis: the queues and sessions.                                                                           | Yes            |
+| `MINIO_ROOT_PASSWORD`      | The bundled MinIO, and with it every video file.                                                          | Yes            |
+| `LIVE_READ_SECRET`         | Reading streams from MediaMTX. Only the live workers know it. At least 32 characters.                     | With live      |
+| `LIVE_TURN_SECRET`         | The bundled TURN server's credentials. At least 16 characters.                                            | With TURN      |
+| `SIMULCAST_ENCRYPTION_KEY` | Simulcast targets' stream keys, encrypted in the database. Exactly 64 hex characters.                     | With simulcast |
+
+`SMTP_PASS`, `GITHUB_CLIENT_SECRET`, `DISCORD_CLIENT_SECRET`, `PLAYBACK_CDN_BUNNY_TOKEN_KEY` and the `AI_*_API_KEY` settings are credentials for outside services. Treat them the same way.
+
+### Rotate a secret
+
+Change the value in `prod.env` and recreate the stack with `up -d`. What else happens depends on the secret:
+
+| Secret                     | After the change                                                                                                                                                              |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BETTER_AUTH_SECRET`       | Everyone signs in again.                                                                                                                                                      |
+| `JWT_SECRET`               | Workers keep their old token until it fails. Restart every worker, including those on other machines, after the API.                                                          |
+| `TRANSCODER_SECRET`        | Set the same value on every transcoder and live node, then restart them.                                                                                                      |
+| `PLAYBACK_SIGNING_SECRET`  | Signed playback tokens and live publish tokens already handed out stop working. Update your CDN edge if it checks tokens. See [Signed playback](/docs/video/signed-playback). |
+| `LIVE_READ_SECRET`         | Set the same value on every live node and run `up -d` there too.                                                                                                              |
+| `SIMULCAST_ENCRYPTION_KEY` | The stored stream keys cannot be read any more. Enter every simulcast target's key again.                                                                                     |
+| `POSTGRES_PASSWORD`        | Postgres keeps the password it was created with. Change it in the database first, then in `prod.env`.                                                                         |
+
+To change the database password, open `psql` in the Postgres container:
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file prod.env exec postgres \
+  sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+```sql
+ALTER USER vidcastx PASSWORD 'the-new-password';
+```
+
+`vidcastx` is the default `POSTGRES_USER`. Then put the same value in `POSTGRES_PASSWORD` and run `up -d`.
+
+## Exposed ports
+
+| Port                                   | Service       | Who needs it                                                                       |
+| -------------------------------------- | ------------- | ---------------------------------------------------------------------------------- |
+| `4000`                                 | Web app       | Browsers, or only your proxy.                                                      |
+| `4001`                                 | API           | Browsers and your servers, or only your proxy. Workers on other machines.          |
+| `9000`                                 | MinIO         | Browsers, for uploads and segments, or only your proxy. Workers on other machines. |
+| `9001`                                 | MinIO console | Published on `127.0.0.1` only. Reach it through an SSH tunnel.                     |
+| `1935`, `1936`, `8890/udp`, `8189/udp` | MediaMTX      | Encoders and WebRTC viewers. Only with `--profile live`.                           |
+| `3478` and `49160` to `49200/udp`      | coturn        | Browsers behind strict networks. Only with `--profile turn`, on the host network.  |
+
+Postgres and Redis are not published. Keep it that way, or publish them on a private address only, as in [Live on several servers](/docs/self-hosting/live-servers#network).
+
+Docker writes its own firewall rules for published ports, so `ufw` and similar host firewalls do not block them. Behind a proxy, publish the app, the API and MinIO on `127.0.0.1`, as in [Close the direct ports](/docs/self-hosting/domains-and-tls#close-the-direct-ports). The workers and MediaMTX call `/api/internal/*`, always inside the Compose network or your private network, so your proxy can refuse that path.
+
+## The bucket stays private
+
+Nothing in the bucket is public. Players get each segment through a presigned URL that the API hands out, or through your CDN, and the API checks the playback policy first. Do not add a public-read policy to the bucket: it would bypass signed playback. [Storage](/docs/self-hosting/storage#keep-the-bucket-private) has the details.
+
+## Accounts and organizations
+
+Sign-up is open: anyone who reaches the web app can create an account and their own organization. There is no setting to turn it off. Each account sees only the organizations it belongs to, and joins another one only by invitation. Require a verified email address with SMTP set up, as in [Email](/docs/self-hosting/email#address-verification), so accounts belong to real addresses.
+
+Roles inside an organization are Owner, Admin and Member. [Organizations](/docs/organizations) lists what each can do.
+
+## API keys and webhook secrets
+
+API keys belong to an organization and act with the admin role, but they cannot create or revoke keys. Vidcastx stores only a SHA-256 hash of each key and shows the key once, when it is created. Keep keys on your servers, never in a browser or an app.
+
+Webhook signing secrets are stored in clear, because Vidcastx needs them to sign each delivery. They are shown when an endpoint is created or its secret is rotated. Anyone with a database dump can read them, so protect your [backups](/docs/self-hosting/backups) like `prod.env`.
+
+## Allowed origins
+
+Compose sets the API's `TRUSTED_ORIGINS` to `APP_URL`. Only that origin may call the API with cookies (CORS) and start sign-in flows. View counting, WebRTC playback and going live from a browser (WHIP) accept requests from any origin, because players and embeds run on other sites.
+
+## Client addresses and TRUST_PROXY
+
+The API's rate limits key on the client's address. By default it is the address of the TCP connection. Behind a proxy, that is the proxy's address for everyone, so set `TRUST_PROXY=true` and have the proxy replace `X-Forwarded-For` with the client's address. Leave it `false` when nothing sits in front of the API: anyone could then send their own `X-Forwarded-For` and dodge the limits.
+
+## Rate limits
+
+| What                                   | Limit                                 |
+| -------------------------------------- | ------------------------------------- |
+| View counting                          | 30 per minute per client address      |
+| MCP requests                           | 120 per minute per client address     |
+| Worker tokens (`/api/internal/token`)  | 10 per minute per client address      |
+| Refused stream keys                    | 10 per minute per encoder address     |
+| Upload part signing                    | 100 per 5 seconds per upload          |
+| Sign-up, sign-in and other auth routes | Better Auth's defaults, in production |
+
+The first five are counted in each API process's memory. Better Auth counts in Redis. Other API routes have no rate limit: put one in your proxy if you need it.
+
+## Outgoing requests
+
+Webhook URLs, uploads from a URL and simulcast targets make the API connect to addresses your users choose. By default it refuses loopback and private addresses, so a user cannot point it at Postgres, Redis or your internal network. Three settings turn that guard off for local development. Keep them `false` in production:
+
+| Setting                        | Default |
+| ------------------------------ | ------- |
+| `WEBHOOKS_ALLOW_PRIVATE_URLS`  | `false` |
+| `INGEST_ALLOW_PRIVATE_URLS`    | `false` |
+| `SIMULCAST_ALLOW_PRIVATE_URLS` | `false` |
+
+## Updates
+
+Security fixes ship as new releases. Watch the repository's releases on GitHub and [upgrade](/docs/self-hosting/upgrading) when one comes out. Update the base images too: `pull` fetches new builds of Postgres, Redis and MinIO when their tags move.
+
+To report a vulnerability, use GitHub's private vulnerability reporting on the repository. Do not open a public issue.

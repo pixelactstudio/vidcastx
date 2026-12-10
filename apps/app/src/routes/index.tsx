@@ -5,7 +5,6 @@ import { getSession } from "#app/lib/auth.functions";
 export const Route = createFileRoute("/")({
   beforeLoad: async () => {
     const session = await getSession();
-
-    throw redirect({ to: session ? "/dashboard" : "/auth/login" });
+    throw redirect({ to: session ? "/home" : "/sign-in" });
   },
 });

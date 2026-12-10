@@ -14,7 +14,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U admin -d vidcastx"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-admin} -d ${DB_NAME:-vidcastx}"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -25,7 +25,7 @@ services:
   # 2. QUEUE & CACHE (Redis)
   # -----------------------------------------------------------------
   redis:
-    image: redis:alpine
+    image: redis:7-alpine
     container_name: vidcastx_redis
     ports:
       - "6380:6379"
@@ -44,7 +44,7 @@ services:
   # 3. OBJECT STORAGE (MinIO)
   # -----------------------------------------------------------------
   minio:
-    image: minio/minio
+    image: cgr.dev/chainguard/minio:latest
     container_name: vidcastx_minio
     ports:
       - "9000:9000" # API
@@ -59,19 +59,79 @@ services:
       - vidcastx_net
 
   # -----------------------------------------------------------------
-  # 4. MINIO SETUP (Sidecar)
+  # 4. MINIO SETUP (one-shot sidecar)
+  # Creates the bucket. It stays private: players stream through the API,
+  # which hands out short-lived presigned URLs (no anonymous access).
+  # The Chainguard image is distroless (no /bin/sh), so mc runs directly and
+  # reads the alias from MC_HOST_<alias>, so no `alias set`.
   # -----------------------------------------------------------------
   createbuckets:
-    image: minio/mc
+    image: cgr.dev/chainguard/minio-client:latest
     depends_on:
       - minio
-    entrypoint: >
-      /bin/sh -c "
-      /usr/bin/mc alias set myminio http://minio:9000 admin password;
-      /usr/bin/mc mb myminio/vidcastx-bucket;
-      /usr/bin/mc anonymous set public myminio/vidcastx-bucket;
-      exit 0;
-      "
+    restart: on-failure
+    environment:
+      MC_HOST_myminio: http://${MINIO_USER:-admin}:${MINIO_PASSWORD:-password}@minio:9000
+    command: ["mb", "--ignore-existing", "myminio/${S3_BUCKET_NAME:-vidcastx-bucket}"]
+    networks:
+      - vidcastx_net
+
+  # -----------------------------------------------------------------
+  # 5. MAIL CATCHER (Mailpit) - dev only
+  # Accepts any SMTP mail without delivering it. Web UI: http://localhost:8025
+  # Point the app at it with SMTP_HOST=localhost SMTP_PORT=1025 (no login, no TLS).
+  # -----------------------------------------------------------------
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: vidcastx_mailpit
+    ports:
+      - "1025:1025" # SMTP
+      - "8025:8025" # Web UI
+    networks:
+      - vidcastx_net
+
+  # -----------------------------------------------------------------
+  # 6. LIVE INGEST (MediaMTX) - only with `--profile live`
+  # The API runs on the host in development, so MediaMTX calls it through
+  # host.docker.internal. RTSP and the control API are published on
+  # 127.0.0.1 only, for the live worker and the API running on the host
+  # (MEDIAMTX_API_URL=http://localhost:9997, MEDIAMTX_HOST=localhost).
+  # It records into ./.live-recordings, which the live worker reads (LIVE_RECORDINGS_DIR).
+  # WebRTC playback: the API reaches WHEP on 127.0.0.1:8889
+  # (MEDIAMTX_WEBRTC_URL=http://localhost:8889) and browsers get the media
+  # over UDP 8189.
+  # -----------------------------------------------------------------
+  mediamtx:
+    image: bluenviron/mediamtx:1.21.4-ffmpeg@sha256:1fa0abbefb6f181bf0da075c65a75505ee43bb9996e4a4b5fd30a4ab7dea01e6
+    container_name: vidcastx_mediamtx
+    profiles: ["live"]
+    # Records into ./.live-recordings as your user (1000 on most Linux machines), so the live worker
+    # running on the host can delete the segments it uploaded (see LIVE_RECORDINGS_DIR in the example env file).
+    user: "${LIVE_RECORDINGS_UID:-1000}:${LIVE_RECORDINGS_GID:-1000}"
+    environment:
+      VIDCASTX_API_URL: http://host.docker.internal:4001
+      MTX_AUTHHTTPADDRESS: http://host.docker.internal:4001/api/internal/live/auth
+      # Low-Latency HLS (L9): the API and the live worker read it with LIVE_READ_SECRET from .env.
+      MTX_HLSCDNSECRET: ${LIVE_READ_SECRET:-}
+      # --- WebRTC playback (WHEP) ---
+      # The WebRTC relay (mediamtx.yml) reads and publishes with the live read secret.
+      LIVE_READ_SECRET: ${LIVE_READ_SECRET:-}
+      # Addresses browsers reach MediaMTX on, besides its own interfaces (e.g. your LAN IP).
+      MTX_WEBRTCADDITIONALHOSTS: ${LIVE_WEBRTC_HOSTS:-}
+      # --- end of WebRTC ---
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./mediamtx.yml:/mediamtx.yml:ro
+      - ./.live-recordings:/recordings
+    ports:
+      - "1935:1935" # RTMP
+      - "8890:8890/udp" # SRT
+      - "127.0.0.1:8554:8554" # RTSP, for the live worker
+      - "127.0.0.1:9997:9997" # control API, for the API
+      - "127.0.0.1:8888:8888" # Low-Latency HLS, for the API and the live worker
+      - "127.0.0.1:8889:8889" # WebRTC (WHEP), for the API
+      - "8189:8189/udp" # WebRTC media, for viewers
     networks:
       - vidcastx_net
 
@@ -83,4 +143,3 @@ volumes:
   postgres_data:
   redis_data:
   minio_data:
-

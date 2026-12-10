@@ -1,0 +1,157 @@
+---
+title: Testing
+description: How unit, integration and system tests are organized, what each workspace covers, and how CI runs them on every pull request.
+---
+
+Vidcastx has three levels of tests. Each answers a different question.
+
+| Level       | Question                                                       | Script                  | Needs                      |
+| ----------- | -------------------------------------------------------------- | ----------------------- | -------------------------- |
+| Unit        | Does this pure logic behave?                                   | `pnpm test:unit`        | Node                       |
+| Integration | Does this service work against real Postgres, Redis and MinIO? | `pnpm test:integration` | Docker, FFmpeg for workers |
+| System      | Does a stack built from the production images work end to end? | `pnpm test:system`      | Docker                     |
+
+`pnpm test` runs unit and integration tests together. None of them reads `.env` or needs `docker compose up`.
+
+<Callout title="Tests run in CI">
+  All three levels run in GitHub Actions on every pull request, and that is the only place they run: nobody runs them
+  locally, not even one file. Write the test, push, and read the result (`gh pr checks <number>`, `gh run view
+  <run-id> --log-failed`). To fix a bug test-first, push the failing test alone, see it fail in CI for the right
+  reason, then push the fix.
+</Callout>
+
+## Unit and integration tests
+
+Every workspace with tests runs [Vitest](https://vitest.dev) with two projects, chosen by file name. Each workspace's `vitest.config` comes from `defineWorkspaceTestConfig` in `@vidcastx/testing/vitest-config`.
+
+| Project       | Files                                             | Rules                                                                                                                                                      |
+| ------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `unit`        | `*.test.ts`, `*.test.tsx`                         | Pure logic on Node: no network, database or containers.                                                                                                    |
+| `integration` | `*.integration.test.ts`, `*.integration.test.tsx` | One service or package through its public interface, with real services. A fresh process per file, a 30 second test timeout and a 120 second hook timeout. |
+
+### What each workspace covers
+
+| Workspace             | Unit                                                                                                                                              | Integration                                                                                                              |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `apps/api`            | Playlist rewriting, playback tokens, the dispatcher's plan, webhook signatures and URL guard, live placement and stream keys, response stripping. | Every route through the app, the crons, the webhook worker, live ingest and recording, MCP, playback through a CDN.      |
+| `apps/app`            | Helpers, validators and stores: uploads, permissions, share links, the WHIP broadcast, live status.                                               | Route loaders, and page and form components rendered in jsdom. They need no containers.                                  |
+| `apps/docs`           | Link extraction, page URLs, social images.                                                                                                        | A real build of the site, and every internal link and anchor. See [Writing docs](/docs/contributing/writing-docs#tests). |
+| `workers/transcoder`  | FFmpeg arguments, offsets, the storyboard, progress, failure reporting, shutdown.                                                                 | The job handler on generated clips with real FFmpeg and MinIO, the storyboard, the health endpoint.                      |
+| `workers/live`        | FFmpeg arguments, playlists, segments, captions, health, restart and retry policies, disk checks.                                                 | A live session, low-latency archiving, the segment pruner, recordings, simulcast, Redis state.                           |
+| `packages/worker-kit` | Encode arguments, variants, probe output parsing, the heartbeat.                                                                                  | `ffprobe` on real media, the health server.                                                                              |
+| `packages/player`     | DVR, WHEP, tracks, metadata, view counting, HLS errors.                                                                                           | None.                                                                                                                    |
+| `packages/auth`       | Email templates, the mailer, settings from the environment.                                                                                       | SMTP delivery.                                                                                                           |
+| `packages/storage`    | None.                                                                                                                                             | Multipart uploads, objects, folders, the public endpoint, against MinIO.                                                 |
+| `packages/queue`      | Queue options and shutdown.                                                                                                                       | The queues and shutdown against Redis.                                                                                   |
+| `packages/m2m`        | None.                                                                                                                                             | The machine client against a fake API that issues tokens.                                                                |
+| `packages/testing`    | The test infrastructure itself: config, environment, media, the fake AI server, migrations journal.                                               | The services and the migrations.                                                                                         |
+
+The API's tests run on Node under Vitest; the API itself runs on Bun. The worker tests start `ffmpeg` and `ffprobe` from the `PATH`, and CI's Tests jobs install FFmpeg first.
+
+### How integration tests get their services
+
+`packages/testing` (`@vidcastx/testing`) holds the shared setup.
+
+| Piece             | What it does                                                                                                                                                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Global setup      | Starts Postgres with pgvector (`pgvector/pgvector:pg16`), Redis (`redis:7-alpine`) and, where a workspace asks for it, MinIO, with [Testcontainers](https://testcontainers.com), once per run.                                 |
+| Template database | The migrations run once into a template database, named after a hash of the migration files.                                                                                                                                   |
+| `file-setup`      | Before each test file, clones the template into a fresh database and claims a Redis database and a bucket, then points `DATABASE_URL`, `REDIS_*` and the S3 settings at them. Files run in parallel without seeing each other. |
+| `fixtures`        | Row helpers such as `insertVideo`, `insertAsset` and `insertFolder`, and `resetDatabase`.                                                                                                                                      |
+| `fake-ai`         | A fake AI provider server.                                                                                                                                                                                                     |
+| `http-server`     | A local HTTP server for fake upstreams.                                                                                                                                                                                        |
+| `media`           | Media rendered by FFmpeg from `lavfi` test sources, so no media files are committed. It uses `ffmpeg` from the `PATH`, or an FFmpeg image in Docker when there is none.                                                        |
+
+The API's test environment (`apps/api/test/setup/env.ts`) turns AI off and refuses private webhook and ingest URLs, so no test calls a real provider. Suites that need an AI provider or a webhook receiver start a fake one.
+
+### How CI runs them
+
+The Plan job picks the scope. On most pull requests Turbo runs only the affected workspaces; a change to CI, Turbo, the lockfile, a runtime version, the test setup or a pull request to `main` runs everything. The Tests jobs run the integration tests in two shards when `apps/api` is affected or everything runs, and in one otherwise; shard 1 also runs the unit tests. Each workspace's scripts are `vitest run --project unit` and `vitest run --project integration`.
+
+The Test report job merges the shards' reports and fails when a workspace drops below its coverage floor (`coverageFloor` in its `vitest.config`). Its summary shows coverage and the slowest files per workspace. Floors only go up: raise one when the tests improve, never lower it.
+
+### Writing tests
+
+Write the test first and see it fail in CI, then make it pass. Cover pure logic with unit tests and routes with integration tests against the real services. Fake an external system only when it does not matter to what you test, such as storage for a route that never reads a file.
+
+## System tests
+
+`apps/system` (`@vidcastx/system`) drives the whole product from the outside, the way a developer calls the API and a person uses the web app, against stacks built from the production images with `docker-compose.prod.yml`. It is not part of `pnpm test`.
+
+| Suite      | Runner     | Files                                                                                                                                                                                                        |
+| ---------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `api`      | Vitest     | `api/`: accounts, upload and playback, direct upload, signed playback, webhooks, AI and search, trash and delete, API keys, MCP, live ingest, low latency, recordings, the live worker, live on two servers. |
+| `browser`  | Playwright | `browser/`, in Chromium: account, upload, the video page, the watch page, members, the developer pages, the live dashboard, the live player, going live from the browser with WHIP.                          |
+| `selfhost` | Vitest     | `selfhost/`: a fresh install from the shipped compose file on empty volumes, and an upgrade from the previous release with its data kept.                                                                    |
+
+`apps/system/src/run.ts` drives a run:
+
+<Steps>
+<Step>
+
+### Build the images
+
+The images are built once and tagged `ghcr.io/pixelactstudio/vidcastx-*:system`.
+
+</Step>
+<Step>
+
+### Start the shared stack
+
+The API and browser suites share one stack on empty volumes: `docker-compose.prod.yml` plus `apps/system/compose/system.yml` and `apps/system/compose/live-servers.yml`, with the live profile. The overlays add a container of fakes (`apps/system/src/fakes`) that receives webhooks and plays the AI providers with a fixed transcript and chapters, Mailpit to catch emails, private webhook URLs allowed, and a second ingest server with its own live worker. Each test file signs up its own user and organization, so files run in parallel.
+
+</Step>
+<Step>
+
+### Run the self-host suite
+
+It starts its own stacks. The fresh install uses the compose file as shipped. The upgrade checks out the previous release in a temporary git worktree, starts its images (pulled when the release published them, built from the checkout otherwise), uploads a video, then starts the current images on the same volumes and checks that the migrations ran and the video still plays.
+
+</Step>
+</Steps>
+
+The stacks listen on host ports clear of the dev servers. Every setting is optional and lives in `apps/system/src/env.ts`.
+
+| Variable                                                                         | Default                            | Effect                                                                                                                               |
+| -------------------------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `SYSTEM_APP_PORT`, `SYSTEM_API_PORT`                                             | `14000`, `14001`                   | The web app and the API.                                                                                                             |
+| `SYSTEM_MINIO_PORT`, `SYSTEM_MINIO_CONSOLE_PORT`                                 | `19000`, `19001`                   | Storage.                                                                                                                             |
+| `SYSTEM_MAILPIT_PORT`, `SYSTEM_FAKES_PORT`                                       | `18025`, `18080`                   | Mailpit and the fakes.                                                                                                               |
+| `SYSTEM_RTMP_PORT`, `SYSTEM_RTMPS_PORT`, `SYSTEM_SRT_PORT`, `SYSTEM_WEBRTC_PORT` | `11935`, `11936`, `18890`, `18189` | Live ingest and WebRTC media on the first server.                                                                                    |
+| `SYSTEM_RTMP_B_PORT`, `SYSTEM_SRT_B_PORT`, `SYSTEM_WEBRTC_B_PORT`                | `12935`, `18891`, `18190`          | The second ingest server.                                                                                                            |
+| `SYSTEM_PREVIOUS_REF`                                                            | the newest tag, else `origin/main` | The release the upgrade starts from.                                                                                                 |
+| `SYSTEM_SKIP_BUILD`                                                              | `false`                            | Reuse images already built instead of building them again.                                                                           |
+| `SYSTEM_IMAGE_TAG`                                                               | `system`                           | The tag of the images the stacks run. With `SYSTEM_SKIP_BUILD`, a release's version runs the suites against the images it published. |
+| `SYSTEM_KEEP_STACK`                                                              | `false`                            | Leave the API and browser stack running afterwards.                                                                                  |
+
+### In CI
+
+The Images job builds every image whose inputs changed with Buildx from the GitHub Actions cache, then smoke-tests them on `docker-compose.prod.yml` as shipped (`scripts/ci-smoke-images.sh`).
+
+| Image         | Smoke test                                                                                          |
+| ------------- | --------------------------------------------------------------------------------------------------- |
+| `api`         | The migrate step brings an empty database to the current schema; `/health` and `/ready` answer 200. |
+| `app`         | The server renders the sign-in page.                                                                |
+| `worker`      | The transcoder's health endpoint answers 200.                                                       |
+| `live-worker` | The live worker's health endpoint answers 200.                                                      |
+
+The System jobs build the same images from that cache and run the suites in two shards: the API and browser suites, and the self-host suite. They are part of the required `CI` check. Run CI by hand with a `previous_ref` input to upgrade from a chosen release.
+
+When a suite fails, CI uploads `apps/system/artifacts/` as an artifact: `logs/` holds every service's log, `playwright/` the traces, screenshots and videos of failed browser tests, and `playwright-report/` the HTML report.
+
+## Nightly
+
+`.github/workflows/nightly.yml` runs what a pull request's CI leaves out, on `dev`, every night. It skips the night when `dev` has not moved since the last green nightly.
+
+| Job       | What it does                                                                                                                                                                                  |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tests`   | Every unit and integration suite in shards, without the affected filter.                                                                                                                      |
+| `system`  | Every system suite against the production images.                                                                                                                                             |
+| `dast`    | [OWASP ZAP](https://www.zaproxy.org) against a stack of the tested commit: the baseline scan on the web app, and the API scan driven by the OpenAPI document exported from the tested commit. |
+| `load`    | [k6](https://k6.io) against a stack of the tested commit: playback (metadata, master playlist, a rendition, segments) and the upload API, with thresholds in `apps/system/load/`.             |
+| `semgrep` | The full Semgrep scan. Pull request CI fails only on the findings a change adds.                                                                                                              |
+| `nightly` | Lists every job's result in the summary and turns the run red when one failed.                                                                                                                |
+
+A failed job says why in its summary. ZAP's reports and k6's summaries are kept for 30 days as the `dast-reports` and `load-reports` artifacts. The DAST job fails when a scan does not finish or reports a high-risk alert; it lists every other alert in the summary. The load job fails when a scenario breaches one of its thresholds. `LOAD_PLAYBACK_VUS` (default 20) and `LOAD_UPLOAD_VUS` (default 5) set each scenario's peak number of virtual users.
+
+GitHub starts scheduled workflows from the default branch and gives them that branch's caches. So the schedule's only job checks out nothing and runs `gh workflow run nightly.yml --ref dev -f skip_if_passed=true`, and the dispatched run does the work with `dev`'s own code and caches. To run it by hand, use Run workflow on the Actions page or `gh workflow run nightly.yml --ref <branch>`. It tests that branch's head, and runs even when that commit already passed unless you set `skip_if_passed`.

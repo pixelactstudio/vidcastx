@@ -1,0 +1,148 @@
+# @vidcastx/player
+
+The video player of [Vidcastx](https://github.com/pixelactstudio/vidcastx), the self-hostable video platform. Give it a playback ID and your API's URL; it loads the video's playback metadata and plays the HLS stream.
+
+- A web component, `<vidcastx-player>`, and a React wrapper, `@vidcastx/player/react`
+- HLS through hls.js wherever Media Source Extensions work, the browser's own HLS elsewhere (iOS)
+- Chapters marked on the timeline and listed in a menu
+- Storyboard thumbnails while scrubbing
+- Settings menu with captions (every track of the stream), quality and playback speed
+- Keyboard shortcuts, picture-in-picture, fullscreen
+- Theming with CSS variables
+- Live streams: a live badge, a DVR seek bar, waiting and ended screens, reconnection after a drop, then the recording
+- Counts one view per page load when playback starts
+- Built on [Video.js v10](https://videojs.org) (Apache-2.0); every control is reachable by keyboard and labelled
+
+## Install
+
+```sh
+npm install @vidcastx/player
+```
+
+```js
+import "@vidcastx/player";
+```
+
+```html
+<vidcastx-player playback-id="pb_abc123" api-url="https://api.example.com"></vidcastx-player>
+```
+
+Or without a bundler, from one script tag (pin the version you tested):
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/@vidcastx/player@0.1.0/dist/cdn/vidcastx-player.js"></script>
+<vidcastx-player playback-id="pb_abc123" api-url="https://api.example.com"></vidcastx-player>
+```
+
+The CDN file registers the element and exposes the module as the global `VidcastxPlayer`.
+
+## Attributes
+
+| Attribute     | Description                                                                                         |
+| ------------- | --------------------------------------------------------------------------------------------------- |
+| `playback-id` | The video's playback ID (`pb_…`). Required.                                                         |
+| `api-url`     | Your Vidcastx API, such as `https://api.example.com`. Required.                                     |
+| `token`       | The playback token of a signed (private) video, from `POST /api/v1/videos/{id}/playback-token`.     |
+| `start-time`  | Where to start: seconds (`90`), a clock (`1:30`) or units (`1m30s`).                                |
+| `autoplay`    | Start playing once loaded. Browsers allow it only when `muted` is set too, or after an interaction. |
+| `muted`       | Start muted.                                                                                        |
+| `loop`        | Play again from the start at the end.                                                               |
+| `poster`      | An image URL that replaces the video's poster.                                                      |
+
+Each attribute has a matching property (`playbackId`, `apiUrl`, `token`, `startTime`, `autoplay`, `muted`, `loop`, `poster`). Changing `playback-id`, `api-url` or `token` loads the video again.
+
+## Properties and methods
+
+| Member                      | Description                                                     |
+| --------------------------- | --------------------------------------------------------------- |
+| `play()`, `pause()`         | Start and pause playback.                                       |
+| `seekTo(seconds, { play })` | Jump to a time; starts playing unless `play: false`.            |
+| `currentTime`               | The playhead in seconds. Setting it seeks.                      |
+| `duration`, `paused`        | Read-only playback state (`duration` is `Infinity` for live).   |
+| `metadata`                  | The loaded playback metadata, or `null`.                        |
+| `chapters`                  | The chapters, in order: `{ index, startTime, endTime, title }`. |
+| `reload()`                  | Load the video again, for example after its token was renewed.  |
+| `liveState`                 | A live stream's state (see Live streams), or `null` for videos. |
+| `transport`                 | How a live stream plays: `webrtc`, `hls`, or `null`.            |
+
+## Events
+
+| Event             | Description                                                                                                                                                                                   |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `play`            | Playback started.                                                                                                                                                                             |
+| `pause`           | Playback paused.                                                                                                                                                                              |
+| `ended`           | Playback reached the end.                                                                                                                                                                     |
+| `timeupdate`      | The playhead moved. `event.currentTime` and `event.duration` (seconds).                                                                                                                       |
+| `chapterchange`   | Playback entered another chapter. `event.chapter` is the chapter, or `null` before the first one.                                                                                             |
+| `livestatechange` | A live stream changed state: `event.state`.                                                                                                                                                   |
+| `error`           | Nothing can be played. `event.code` (`not-found`, `needs-token`, `bad-token`, `not-ready`, `unavailable`, `invalid-attributes`, `playback`) and `event.message`, which the player also shows. |
+
+The events are `VidcastxTimeUpdateEvent`, `VidcastxChapterChangeEvent`, `VidcastxLiveStateEvent` and `VidcastxErrorEvent`, all exported.
+
+## Live streams
+
+A live stream's playback ID plays in live mode: a **Live** badge that jumps back to the live edge and no duration; a waiting screen until the stream starts, after which it plays by itself (muted players, because of browsers' autoplay rules); reconnection after a short drop, with growing waits (1, 2, 4, 8, then 15 seconds); an ended screen that switches to the recording once it is ready; and a disabled screen. The `liveState` property and `data-live-state` attribute (`waiting`, `live`, `reconnecting`, `ended`, `disabled`, `recording`) follow it, and `livestatechange` fires on each change. When the stream offers WebRTC (`webrtcUrl` in its metadata), the player plays over WebRTC (WHEP, native `RTCPeerConnection`), under a second behind live, and falls back to HLS when the request fails or no connection forms within 10 seconds; `transport` and `data-transport` say which.
+
+A stream with a DVR window (`dvrWindowSeconds` on the live stream) also shows a seek bar above the controls. It covers the part of the stream the viewer can go back to (its start moves forward as the window slides) and shows how far behind live the viewer is (`-1:05`, or `LIVE`). The **Live** badge goes back to live. The bar is `<vidcastx-dvr-bar>`, with `data-behind-live` (whole seconds) and `data-at-live` attributes; its `slider` and `label` parts can be styled with `::part()`, and `--vidcastx-dvr-bottom` moves it up or down.
+
+## React
+
+```tsx
+import { useRef } from "react";
+
+import { VidcastxPlayer, type VidcastxPlayerHandle } from "@vidcastx/player/react";
+
+export function Watch({ token }: { token?: string }) {
+  const player = useRef<VidcastxPlayerHandle>(null);
+  return (
+    <VidcastxPlayer
+      ref={player}
+      playbackId="pb_abc123"
+      apiUrl="https://api.example.com"
+      token={token}
+      onChapterChange={(chapter) => console.log(chapter?.title)}
+    />
+  );
+}
+```
+
+The component is safe to render on the server: it loads the player code on the client, after hydration. Its `ref` gives `seekTo`, `play`, `pause` and the `element`.
+
+## Theming
+
+Set the Video.js skin variables on the element or any ancestor. The chapters menu and the player's messages use them too.
+
+| Variable                    | Changes                                                                |
+| --------------------------- | ---------------------------------------------------------------------- |
+| `--media-accent-color`      | Slider fills, highlighted controls and menu items, the current chapter |
+| `--media-accent-text-color` | Text on the accent color                                               |
+| `--media-border-radius`     | The player's corners                                                   |
+| `--media-font-family`       | The interface font                                                     |
+| `--media-focus-ring-color`  | The keyboard focus ring                                                |
+| `--media-object-fit`        | How the video fills the player (`contain`, `cover`)                    |
+| `--vidcastx-aspect-ratio`   | The player's aspect ratio; the video's own ratio by default            |
+| `--vidcastx-background`     | Behind the video and messages; black by default                        |
+
+The player is as wide as its container and as tall as the aspect ratio makes it. Give it a height to fill a box instead.
+
+## Keyboard
+
+With the player focused: Space or `k` play and pause, `m` mutes, `f` fullscreen, `c` captions, `i` picture-in-picture, Left and Right (or `j` and `l`) seek 10 seconds, Up and Down change the volume, `0`–`9` jump to a tenth of the video, `<` and `>` change the speed.
+
+## Content Security Policy
+
+Allow your API in `connect-src` and `media-src`, your storage (where segments, posters and storyboards are presigned) in `connect-src`, `media-src` and `img-src`, plus `media-src blob:` and `worker-src blob:` for hls.js.
+
+## Develop
+
+```sh
+pnpm --filter @vidcastx/player dev    # the test page on http://localhost:4003
+pnpm --filter @vidcastx/player build  # dist/ (npm) and dist/cdn/ (script tag)
+pnpm --filter @vidcastx/player test
+```
+
+The test page plays a public and a signed video and a live stream from a running API: fill in the API URL, the playback IDs and a token, or pass them in the query string (`?api=…&public=pb_…&signed=pb_…&token=…&live=pb_…`).
+
+## License
+
+MIT

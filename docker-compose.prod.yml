@@ -1,0 +1,490 @@
+# Vidcastx, self-hosted. Everything runs from this one file:
+#
+#   cp prod.env.example prod.env        # then fill in the secrets (see the comments in it)
+#   docker compose -f docker-compose.prod.yml --env-file prod.env up -d
+#
+# The Vidcastx images are pulled from the registry (ghcr.io/pixelactstudio, multi-arch: amd64 and arm64):
+# VIDCASTX_TAG in prod.env picks the release, and `latest` is the newest one. To build them from this
+# checkout instead, set VIDCASTX_TAG=local and add --build to the command above. VIDCASTX_REGISTRY points
+# the images at a mirror or a fork.
+#
+# Published ports: the web app, the API and MinIO (browsers upload parts and load video
+# segments straight from the bucket via presigned URLs). The MinIO console stays on 127.0.0.1.
+# Postgres, Redis and the worker are only reachable inside the compose network.
+#
+# Live streaming is off by default. To turn it on, set LIVE_ENABLED=true and LIVE_READ_SECRET in
+# prod.env and start the `live` profile, which adds MediaMTX (ingest) and opens RTMP 1935/tcp,
+# SRT 8890/udp, WebRTC media 8189/udp (used only with MEDIAMTX_WEBRTC_URL set) and, with a
+# certificate, RTMPS 1936/tcp:
+#
+#   docker compose -f docker-compose.prod.yml --env-file prod.env --profile live up -d --build
+#
+# Browsers going live from behind a strict NAT need a TURN server: add `--profile turn` (coturn) and set
+# the LIVE_TURN_* settings in prod.env.
+#
+# Start order: postgres/redis healthy -> migrate + bucket init finish -> api healthy -> app + worker.
+
+name: vidcastx
+
+x-api-build: &api-build
+  context: .
+  dockerfile: apps/api/Dockerfile
+
+x-restart: &restart
+  restart: unless-stopped
+
+x-api-env: &api-env
+  NODE_ENV: production
+  PORT: "4001"
+  DATABASE_URL: postgresql://${POSTGRES_USER:-vidcastx}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-vidcastx}
+
+services:
+  # ----------------------------------------------------------------------------------------
+  # Data stores
+  # ----------------------------------------------------------------------------------------
+  postgres:
+    <<: *restart
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-vidcastx}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-vidcastx}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    <<: *restart
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD}"]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  minio:
+    <<: *restart
+    # Docker Hub no longer serves minio/minio; this image is distroless (no shell, no curl).
+    image: cgr.dev/chainguard/minio:latest
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-vidcastx}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
+    volumes:
+      - minio_data:/data
+    ports:
+      - "${MINIO_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
+
+  # One-shot: creates the bucket. It stays private: playback goes through the API, which hands
+  # out short-lived presigned URLs. The client image has no shell, so `mc` runs directly and
+  # reads its alias from MC_HOST_<alias>.
+  minio-init:
+    image: cgr.dev/chainguard/minio-client:latest
+    depends_on:
+      - minio
+    environment:
+      MC_HOST_vidcastx: http://${MINIO_ROOT_USER:-vidcastx}:${MINIO_ROOT_PASSWORD}@minio:9000
+    command: ["mb", "--ignore-existing", "vidcastx/${S3_BUCKET_NAME:-vidcastx}"]
+    restart: on-failure
+
+  # ----------------------------------------------------------------------------------------
+  # Vidcastx
+  # ----------------------------------------------------------------------------------------
+
+  # One-shot: applies pending database migrations, then exits. The API waits for it.
+  migrate:
+    image: ${VIDCASTX_REGISTRY:-ghcr.io/pixelactstudio}/vidcastx-api:${VIDCASTX_TAG:-latest}
+    # `missing` pulls an image that is not on this machine even though a build is defined, instead of building it.
+    pull_policy: missing
+    build: *api-build
+    command: ["/app/migrate"]
+    environment: *api-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    <<: *restart
+    image: ${VIDCASTX_REGISTRY:-ghcr.io/pixelactstudio}/vidcastx-api:${VIDCASTX_TAG:-latest}
+    # `missing` pulls an image that is not on this machine even though a build is defined, instead of building it.
+    pull_policy: missing
+    build: *api-build
+    environment:
+      <<: *api-env
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      # Storage. The API talks to the bucket on the internal address; presigned URLs handed to
+      # browsers are signed for S3_PUBLIC_ENDPOINT, the address browsers reach MinIO at.
+      S3_ENDPOINT: http://minio:9000
+      S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:?set S3_PUBLIC_ENDPOINT}
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-vidcastx}
+      S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
+      S3_BUCKET_NAME: ${S3_BUCKET_NAME:-vidcastx}
+      S3_FORCE_PATH_STYLE: "true"
+      # Public addresses
+      API_PUBLIC_URL: ${API_PUBLIC_URL:?set API_PUBLIC_URL}
+      BETTER_AUTH_URL: ${API_PUBLIC_URL}
+      TRUSTED_ORIGINS: ${APP_URL:?set APP_URL}
+      APP_URL: ${APP_URL}
+      # Secrets
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}
+      PLAYBACK_SIGNING_SECRET: ${PLAYBACK_SIGNING_SECRET:?set PLAYBACK_SIGNING_SECRET}
+      TRANSCODER_SECRET: ${TRANSCODER_SECRET:?set TRANSCODER_SECRET}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      # Segment delivery: presigned (default) or cdn, with this API as the CDN's origin
+      PLAYBACK_DELIVERY: ${PLAYBACK_DELIVERY:-presigned}
+      PLAYBACK_CDN_URL: ${PLAYBACK_CDN_URL:-}
+      PLAYBACK_CDN_EDGE_AUTH: ${PLAYBACK_CDN_EDGE_AUTH:-none}
+      PLAYBACK_CDN_BUNNY_TOKEN_KEY: ${PLAYBACK_CDN_BUNNY_TOKEN_KEY:-}
+      WEBHOOKS_ALLOW_PRIVATE_URLS: ${WEBHOOKS_ALLOW_PRIVATE_URLS:-false}
+      # Upload from a URL: size limit (bytes), timeouts (seconds) and the SSRF guard off-switch
+      INGEST_MAX_BYTES: ${INGEST_MAX_BYTES:-10737418240}
+      INGEST_CONNECT_TIMEOUT_SECONDS: ${INGEST_CONNECT_TIMEOUT_SECONDS:-30}
+      INGEST_TIMEOUT_SECONDS: ${INGEST_TIMEOUT_SECONDS:-3600}
+      INGEST_ALLOW_PRIVATE_URLS: ${INGEST_ALLOW_PRIVATE_URLS:-false}
+      # Stuck-job reaper: re-queue a video idle this long, at most this many times, then fail it
+      STALE_JOB_TIMEOUT_MINUTES: ${STALE_JOB_TIMEOUT_MINUTES:-180}
+      STALE_JOB_MAX_REQUEUES: ${STALE_JOB_MAX_REQUEUES:-2}
+      # Transcodes one organization may have running at once; workers still cap the total (CONCURRENT_JOBS)
+      MAX_TRANSCODES_PER_ORG: ${MAX_TRANSCODES_PER_ORG:-2}
+      # Live streaming (off by default) and the live streams one organization may have
+      LIVE_ENABLED: ${LIVE_ENABLED:-false}
+      LIVE_MAX_STREAMS_PER_ORG: ${LIVE_MAX_STREAMS_PER_ORG:-10}
+      # Longest DVR window a stream may set (seconds); the live worker keeps that much on live_hls
+      LIVE_DVR_MAX_SECONDS: ${LIVE_DVR_MAX_SECONDS:-14400}
+      # Live ingest: MediaMTX's control API, the live worker's read password, and the ingest addresses
+      # shown to encoders (default: the API's host on 1935 and 8890; RTMPS only when a certificate is set)
+      MEDIAMTX_API_URL: http://mediamtx:9997
+      LIVE_READ_SECRET: ${LIVE_READ_SECRET:-}
+      LIVE_RTMP_URL: ${LIVE_RTMP_URL:-}
+      LIVE_RTMPS_URL: ${LIVE_RTMPS_URL:-}
+      LIVE_SRT_URL: ${LIVE_SRT_URL:-}
+      # WebRTC playback (WHEP) for streams that opt in: MediaMTX's WebRTC listener, http://mediamtx:8889.
+      # Empty: every stream plays over HLS only.
+      MEDIAMTX_WEBRTC_URL: ${MEDIAMTX_WEBRTC_URL:-}
+      # Optional TURN servers handed to browsers going live (WHIP), with coturn's shared secret.
+      LIVE_TURN_URLS: ${LIVE_TURN_URLS:-}
+      LIVE_TURN_SECRET: ${LIVE_TURN_SECRET:-}
+      # More than one ingest server (JSON, see prod.env.example). Empty: the one `mediamtx` below.
+      LIVE_INGEST_SERVERS: ${LIVE_INGEST_SERVERS:-}
+      # Encrypts simulcast targets' stream keys at rest (64 hex characters); empty: simulcast is unavailable
+      SIMULCAST_ENCRYPTION_KEY: ${SIMULCAST_ENCRYPTION_KEY:-}
+      # Email (all optional; empty SMTP_HOST means emails are only logged and sign-up needs no verification)
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      EMAIL_VERIFICATION_REQUIRED: ${EMAIL_VERIFICATION_REQUIRED:-}
+      # Social sign-in (optional: a provider is on only when both its id and secret are set)
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
+      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}
+      # AI features (optional: leave empty and AI stays off)
+      AI_STT_BASE_URL: ${AI_STT_BASE_URL:-}
+      AI_STT_API_KEY: ${AI_STT_API_KEY:-}
+      AI_STT_MODEL: ${AI_STT_MODEL:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_BASE_URL: ${ANTHROPIC_BASE_URL:-}
+      AI_LLM_PROVIDER: ${AI_LLM_PROVIDER:-}
+      AI_LLM_BASE_URL: ${AI_LLM_BASE_URL:-}
+      AI_LLM_API_KEY: ${AI_LLM_API_KEY:-}
+      AI_LLM_MODEL: ${AI_LLM_MODEL:-}
+      AI_EMBEDDINGS_BASE_URL: ${AI_EMBEDDINGS_BASE_URL:-}
+      AI_EMBEDDINGS_API_KEY: ${AI_EMBEDDINGS_API_KEY:-}
+      AI_EMBEDDINGS_MODEL: ${AI_EMBEDDINGS_MODEL:-}
+      AI_CAPTION_LANGUAGES: ${AI_CAPTION_LANGUAGES:-}
+      AI_WORKER_ENABLED: ${AI_WORKER_ENABLED:-true}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      minio-init:
+        condition: service_completed_successfully
+    ports:
+      - "${API_PORT:-4001}:4001"
+    healthcheck:
+      # The image has bash but no curl: speak HTTP over /dev/tcp. /ready checks Postgres and Redis.
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/4001 &&
+          printf 'GET /ready HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 &&
+          head -n1 <&3 | grep -q ' 200 '
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  app:
+    <<: *restart
+    image: ${VIDCASTX_REGISTRY:-ghcr.io/pixelactstudio}/vidcastx-app:${VIDCASTX_TAG:-latest}
+    pull_policy: missing
+    build:
+      context: .
+      dockerfile: apps/app/Dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+      # Public addresses, read when the container starts and handed to the browser in each page.
+      VITE_APP_URL: ${APP_URL:?set APP_URL}
+      VITE_API_URL: ${API_PUBLIC_URL:?set API_PUBLIC_URL}
+      VITE_DOCS_URL: ${DOCS_URL:-}
+      # Server-side rendering calls the API on the internal address.
+      API_URL: http://api:4001
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-4000}:4000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4000/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 5s
+
+  worker:
+    <<: *restart
+    image: ${VIDCASTX_REGISTRY:-ghcr.io/pixelactstudio}/vidcastx-transcoder:${VIDCASTX_TAG:-latest}
+    pull_policy: missing
+    build:
+      context: .
+      dockerfile: workers/transcoder/Dockerfile
+    environment:
+      NODE_ENV: production
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      S3_ENDPOINT: http://minio:9000
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-vidcastx}
+      S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
+      S3_BUCKET_NAME: ${S3_BUCKET_NAME:-vidcastx}
+      S3_FORCE_PATH_STYLE: "true"
+      API_URL: http://api:4001
+      TRANSCODER_SECRET: ${TRANSCODER_SECRET}
+      # The only client ID the API accepts (apps/api/src/modules/internal); the secret is TRANSCODER_SECRET.
+      TRANSCODER_ID: worker-transcoder
+      HW_ENCODER: ${HW_ENCODER:-libx264}
+      CONCURRENT_JOBS: ${CONCURRENT_JOBS:-2}
+      SHUTDOWN_GRACE_SECONDS: ${SHUTDOWN_GRACE_SECONDS:-30}
+      HEALTH_PORT: "4100"
+    depends_on:
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    # Transcodes work in the temp dir; a volume keeps large videos off the container layer.
+    volumes:
+      - transcoder_tmp:/tmp
+    stop_grace_period: 60s
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4100/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 5s
+
+  # ----------------------------------------------------------------------------------------
+  # Live streaming: the `live` profile, off by default (`--profile live` or COMPOSE_PROFILES=live)
+  # ----------------------------------------------------------------------------------------
+
+  # Ingest: encoders publish here; every publish and read is checked by the API, and MediaMTX tells
+  # the API when a stream goes online or offline (mediamtx.yml). RTSP (8554, for the live worker),
+  # the control API (9997, for the API) and WebRTC's HTTP listener (8889, for the API's WHEP route)
+  # stay inside the compose network; WebRTC media goes to viewers over LIVE_WEBRTC_UDP_PORT. It records
+  # every stream to the live_recordings volume, which the live worker turns into videos.
+  mediamtx:
+    <<: *restart
+    profiles: ["live"]
+    # The live worker's user (node, 1000): it deletes the recordings once they are uploaded.
+    user: "1000:1000"
+    # The -ffmpeg variant is Alpine-based: its wget runs the online/offline hooks (the plain image has no tools).
+    image: bluenviron/mediamtx:1.21.4-ffmpeg@sha256:1fa0abbefb6f181bf0da075c65a75505ee43bb9996e4a4b5fd30a4ab7dea01e6
+    environment:
+      VIDCASTX_API_URL: http://api:4001
+      # This server's ID in LIVE_INGEST_SERVERS, when there are several (empty: the only one). The API
+      # refuses an encoder here whose stream is placed on another server.
+      VIDCASTX_INGEST_SERVER: ${LIVE_INGEST_SERVER_ID:-}
+      MTX_AUTHHTTPADDRESS: http://api:4001/api/internal/live/auth?server=${LIVE_INGEST_SERVER_ID:-}
+      # RTMPS: set LIVE_RTMP_ENCRYPTION=optional and put server.key and server.crt in LIVE_CERTS_DIRECTORY.
+      MTX_RTMPENCRYPTION: ${LIVE_RTMP_ENCRYPTION:-no}
+      MTX_RTMPSERVERKEY: /certs/server.key
+      MTX_RTMPSERVERCERT: /certs/server.crt
+      # Low-Latency HLS (L9): the API and the live worker read MediaMTX's HLS (8888, internal) with it.
+      MTX_HLSCDNSECRET: ${LIVE_READ_SECRET:-}
+      # --- WebRTC playback (WHEP) ---
+      # The WebRTC relay (mediamtx.yml) reads and publishes with the live read secret.
+      LIVE_READ_SECRET: ${LIVE_READ_SECRET:-}
+      # The UDP port viewers get media on (the same inside and out), and the public IP addresses or
+      # host names they reach this server on (comma-separated; empty: the container's own addresses).
+      MTX_WEBRTCLOCALUDPADDRESS: :${LIVE_WEBRTC_UDP_PORT:-8189}
+      MTX_WEBRTCADDITIONALHOSTS: ${LIVE_WEBRTC_HOSTS:-}
+      # --- end of WebRTC ---
+    volumes:
+      - ./mediamtx.yml:/mediamtx.yml:ro
+      - ${LIVE_CERTS_DIRECTORY:-./mediamtx-certs}:/certs:ro
+      - live_recordings:/recordings
+    ports:
+      - "${LIVE_RTMP_PORT:-1935}:1935"
+      - "${LIVE_RTMPS_PORT:-1936}:1936"
+      - "${LIVE_SRT_PORT:-8890}:8890/udp"
+      - "${LIVE_WEBRTC_UDP_PORT:-8189}:${LIVE_WEBRTC_UDP_PORT:-8189}/udp" # WebRTC media
+    depends_on:
+      api:
+        condition: service_healthy
+      # Started first, the live worker creates live_recordings owned by its user (see its Dockerfile).
+      live-worker:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9997/v3/paths/list"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 5s
+
+  # Optional TURN server (`--profile turn`) for browsers going live from behind a strict NAT or a
+  # UDP-blocking firewall. Host networking: it relays on a range of UDP ports, and publishing that
+  # range through Docker is slow. Each browser gets its own expiring credentials from the API
+  # (LIVE_TURN_SECRET is coturn's static-auth-secret). Relaying to private addresses is refused, so it
+  # reaches MediaMTX only on the public address in LIVE_WEBRTC_HOSTS.
+  coturn:
+    <<: *restart
+    profiles: ["turn"]
+    image: coturn/coturn:4.19.2@sha256:ccdbc51e6f072130b0fc9eebda21f8d026d0a25581746c52557e887818011a3f
+    network_mode: host
+    command:
+      - -n
+      - --log-file=stdout
+      - --no-cli
+      - --fingerprint
+      - --listening-port=${LIVE_TURN_PORT:-3478}
+      - --min-port=${LIVE_TURN_MIN_PORT:-49160}
+      - --max-port=${LIVE_TURN_MAX_PORT:-49200}
+      - --realm=${LIVE_TURN_REALM:-vidcastx}
+      - --use-auth-secret
+      - --static-auth-secret=${LIVE_TURN_SECRET:-}
+      # The image's entrypoint runs this helper: it looks up the server's public IP (needed behind 1:1 NAT,
+      # as on most cloud VMs).
+      - --external-ip=$$(detect-external-ip)
+      - --no-multicast-peers
+      - --denied-peer-ip=0.0.0.0-0.255.255.255
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=100.64.0.0-100.127.255.255
+      - --denied-peer-ip=127.0.0.0-127.255.255.255
+      - --denied-peer-ip=169.254.0.0-169.254.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+      - --denied-peer-ip=::1
+      - --denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+      - --denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+
+  # Pulls each live stream from MediaMTX over RTSP and turns it into HLS with FFmpeg (the quality
+  # ladder, or a copy in passthrough mode). Serves the playlists and segments to the API on the
+  # internal network only: port 4200 is not published.
+  live-worker:
+    <<: *restart
+    profiles: [live]
+    image: ${VIDCASTX_REGISTRY:-ghcr.io/pixelactstudio}/vidcastx-live-worker:${VIDCASTX_TAG:-latest}
+    pull_policy: missing
+    build:
+      context: .
+      dockerfile: workers/live/Dockerfile
+    environment:
+      NODE_ENV: production
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      API_URL: http://api:4001
+      # The API accepts this client ID with the internal worker secret (TRANSCODER_SECRET).
+      LIVE_WORKER_ID: worker-live
+      LIVE_WORKER_SECRET: ${TRANSCODER_SECRET}
+      # MediaMTX lets the user `live-worker` read streams with this secret.
+      LIVE_READ_SECRET: ${LIVE_READ_SECRET:-}
+      MEDIAMTX_HOST: ${MEDIAMTX_HOST:-mediamtx}
+      LIVE_MAX_STREAMS_PER_WORKER: ${LIVE_MAX_STREAMS_PER_WORKER:-4}
+      HW_ENCODER: ${HW_ENCODER:-libx264}
+      LIVE_HTTP_PORT: "4200"
+      # Registered in Redis as the owner of the streams it runs; the API proxies playback to it.
+      LIVE_INTERNAL_URL: http://live-worker:4200
+      SHUTDOWN_GRACE_SECONDS: ${LIVE_SHUTDOWN_GRACE_SECONDS:-10}
+      # Recordings: MediaMTX's segments on the shared volume, joined and uploaded to raw/ like an upload.
+      LIVE_RECORDINGS_DIR: /var/lib/vidcastx-recordings
+      # The ingest server whose recordings this worker saves: the MediaMTX above, sharing live_recordings.
+      LIVE_INGEST_SERVER_ID: ${LIVE_INGEST_SERVER_ID:-}
+      # Ingest refuses new live sessions while the recordings volume has less free space than this.
+      LIVE_RECORDING_MIN_FREE_MB: ${LIVE_RECORDING_MIN_FREE_MB:-2048}
+      S3_ENDPOINT: http://minio:9000
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-vidcastx}
+      S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
+      S3_BUCKET_NAME: ${S3_BUCKET_NAME:-vidcastx}
+      S3_FORCE_PATH_STYLE: "true"
+      # Live captions (opt-in per stream) use the same speech-to-text provider as the API's AI.
+      AI_STT_BASE_URL: ${AI_STT_BASE_URL:-}
+      AI_STT_API_KEY: ${AI_STT_API_KEY:-}
+      AI_STT_MODEL: ${AI_STT_MODEL:-}
+    depends_on:
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    # The sliding HLS windows (a few MB per stream), and MediaMTX's recordings (the whole session,
+    # until it is uploaded: size this volume for your longest streams).
+    volumes:
+      - live_hls:/var/lib/vidcastx-live
+      - live_recordings:/var/lib/vidcastx-recordings
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4200/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 5s
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:
+  transcoder_tmp:
+  live_hls:
+  live_recordings:

@@ -1,0 +1,142 @@
+---
+title: How Vidcastx works
+description: The services a Vidcastx install runs, and the path a video, a live stream, an AI run and a webhook take through them.
+---
+
+A Vidcastx install is a few containers on one Docker network. Your code and the web app talk to the API, and the API is the only service that writes to the database. Workers do the media work and report back to the API. This page follows a video, a live stream, an AI run and a webhook through them. The [architecture pages](/docs/architecture/overview) go deeper into each part.
+
+## The services
+
+These are the services in `docker-compose.prod.yml`. The live streaming services start only with the `live` profile, and the TURN relay only with the `turn` profile.
+
+| Service                 | Runs                        | What it does                                                                                                                                                                                                              | Port                            |
+| ----------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| `api`                   | Bun                         | The REST API under `/api/v1`, sign-in and organizations under `/api/auth`, public playback, and the [MCP server](/docs/integrations/mcp). The same process runs the scheduled jobs, the webhook worker and the AI worker. | 4001                            |
+| `app`                   | Node                        | The web app: library, video pages, live streams, developer pages, settings, and the public watch page and embed. Everything it does is an API call.                                                                       | 4000                            |
+| `worker`                | Node and FFmpeg             | The transcoder. Turns an upload into HLS renditions, a poster, a hover preview, a storyboard and a speech track.                                                                                                          | None                            |
+| `live-worker` (`live`)  | Node and FFmpeg             | Turns each live stream into HLS, saves recordings, sends simulcast copies and writes live captions.                                                                                                                       | 4200, internal network only     |
+| `mediamtx` (`live`)     | MediaMTX                    | Takes encoders over RTMP, RTMPS, SRT and WebRTC, records sessions to disk and packages Low-Latency HLS.                                                                                                                   | 1935, 1936, 8890/udp, 8189/udp  |
+| `coturn` (`turn`)       | coturn                      | A TURN relay for browsers that go live from networks that block UDP.                                                                                                                                                      | 3478, host network              |
+| `postgres`              | PostgreSQL 16 with pgvector | Users, organizations, videos, live streams, keys, webhooks, transcripts and search embeddings.                                                                                                                            | Internal                        |
+| `redis`                 | Redis 7                     | The job queues (BullMQ), sessions, locks for scheduled jobs and live stream state.                                                                                                                                        | Internal                        |
+| `minio`                 | MinIO                       | The S3 bucket for originals and every produced file. Nothing in it is public.                                                                                                                                             | 9000, console on 127.0.0.1:9001 |
+| `migrate`, `minio-init` | One-shot jobs               | Apply the database migrations and create the bucket before the API starts.                                                                                                                                                | None                            |
+
+Three rules hold this layout together.
+
+Uploads do not pass through the API. A browser or a server sends the file in parts straight to the bucket, with URLs the API presigns. For playback, the API serves the playlists and gives the player presigned URLs for the segments, so on-demand video comes straight from storage, and only for a video the API agreed to play. With `PLAYBACK_DELIVERY=cdn`, the API serves the segments as the origin of [your CDN](/docs/self-hosting/cdn) instead. Live segments always come through the API, from the live worker.
+
+The workers never connect to PostgreSQL. A job carries what a worker needs, and the worker reports progress and results to the API's internal endpoints under `/api/internal`, with a token it gets in exchange for `TRANSCODER_SECRET`.
+
+Background work runs from queues and schedules. Finishing an upload only marks the video `queued`, and a scheduler in the API moves it on from there. Every scheduled job takes a lock in Redis first, so several API instances do not repeat the work.
+
+## The life of a video
+
+<Mermaid
+  chart={`
+sequenceDiagram
+  participant C as Your server or browser
+  participant A as API
+  participant S as Bucket
+  participant Q as Redis
+  participant T as Transcoder
+  participant P as Player
+  C->>A: Create the video
+  A-->>C: draft, with vid_ and pb_ IDs
+  C->>A: Start the multipart upload, sign each part
+  A-->>C: Presigned part URLs
+  C->>S: PUT each part
+  C->>A: Complete the upload
+  Note over A: queued
+  A->>Q: Dispatcher adds a transcode job
+  Q->>T: Job
+  T->>S: Read the original, write HLS and images
+  T->>A: processing, then ready or failed
+  A-->>C: Webhook video.ready
+  P->>A: GET the master playlist
+  A-->>P: Playlists with presigned segment URLs
+  P->>S: GET the segments
+`}
+/>
+
+1. You create the video with `POST /api/v1/videos`. It starts as a `draft`, with an ID (`vid_…`) and a playback ID (`pb_…`). It is `private` unless you set `visibility` to `public`, and a private video plays only with a [signed playback token](/docs/video/signed-playback).
+2. You upload the file. The [multipart upload](/docs/video/uploads#multipart-upload) sends parts straight to the bucket. A [direct upload](/docs/video/uploads#direct-uploads-from-a-browser) does the same from a visitor's browser without your API key. With an [input URL](/docs/video/uploads#upload-from-a-url), the API fetches the file itself.
+3. Completing the upload makes the video `queued` (it is `uploaded` for a moment on the way).
+4. Every 5 seconds the dispatcher moves `queued` videos onto the `video-transcode` queue, at most `MAX_TRANSCODES_PER_ORG` (2 by default) per organization at a time, so one organization's backlog does not hold up the others. The video is `dispatched`.
+5. The transcoder takes the job and reports `processing`. FFmpeg makes an H.264 HLS ladder of up to 1080p that never goes above the source, plus the poster, the hover preview, the storyboard and a speech track for transcription. [Transcoding](/docs/architecture/transcoding) explains each step.
+6. The transcoder uploads the results and reports `ready`, or `failed` with a reason. A job gets 3 attempts. If a worker disappears mid-job, the stale-job reaper queues the video again after 180 minutes, up to twice, and then fails it.
+7. On `ready` the API sends `video.ready` to your [webhooks](/docs/integrations/webhooks) and, when AI is configured, queues an AI run.
+8. Players load `GET /api/v1/playback/{playbackId}/master.m3u8` from the API. The API rewrites the playlists so that every segment is a presigned storage URL, and checks the token first on a signed video. See [Playback IDs and policies](/docs/video/playback).
+
+[Video pipeline](/docs/architecture/video-pipeline) traces the same upload with the internal calls, and [Videos and statuses](/docs/video/videos) describes each status.
+
+## The life of a live stream
+
+Live streaming is off until you start the `live` profile and set `LIVE_ENABLED`. See [Live streaming setup](/docs/self-hosting/live).
+
+<Mermaid
+  chart={`
+flowchart LR
+  E["Encoder: RTMP, RTMPS or SRT"] -- stream key --> M[MediaMTX]
+  B["Browser: WebRTC"] -- publish token --> A
+  A[API] -- forwards the offer --> M
+  M -- may it publish? online, offline --> A
+  A -- live job --> R[(Redis)]
+  R --> W[Live worker]
+  M -- RTSP --> W
+  W -- HLS on request --> A
+  M -- LL-HLS, WebRTC --> A
+  A -- playlists and segments --> V[Viewers]
+  W -- recording --> S[(Bucket)]
+`}
+/>
+
+1. You create a live stream (`ls_…`). It has a stream key for encoders and a playback ID for viewers, and starts `idle`.
+2. An encoder connects to MediaMTX over RTMP, RTMPS or SRT with the stream key. A browser can [go live over WebRTC](/docs/live/going-live-from-the-browser) instead: it sends its offer to the API with a short-lived publish token, and the API forwards it to MediaMTX.
+3. MediaMTX asks the API (`POST /api/internal/live/auth`) before it accepts any publisher or reader. When the stream starts arriving, MediaMTX tells the API, which checks the stream's state with MediaMTX, opens a session, moves the stream to `connected` and puts a job on the `live` queue.
+4. A live worker takes the job and pulls the stream from MediaMTX over RTSP. In `standard` mode FFmpeg encodes the same ladder as on-demand video; in `passthrough` mode it copies the encoder's stream as it is. Both write 2-second HLS segments to the worker's disk.
+5. The worker registers itself in Redis as the stream's owner and reports the first segments. The stream turns `active` and the API sends `live_stream.active`.
+6. Viewers load the playback ID from the API, the same routes as a video. The API fetches the playlists and segments from the worker that owns the stream, so the worker's port stays internal. [Low-Latency HLS](/docs/live/low-latency) is packaged by MediaMTX, and [WebRTC playback](/docs/self-hosting/live#webrtc-playback) goes through the API to MediaMTX. In every case viewers only talk to the API.
+7. When the encoder drops, the stream is `disconnected` for the reconnect window, and an encoder that comes back continues the same session. After the window, or when you end the session, the stream goes back to `idle` and the API sends `live_session.ended`.
+8. With recording on, the live worker joins the MP4 segments MediaMTX recorded, uploads the file to the bucket like an upload, and the API queues it for the transcoder. The [recording](/docs/live/recordings) becomes an ordinary video.
+
+During a session the live worker can also send a copy to [simulcast targets](/docs/live/simulcast) over RTMP or RTMPS, and write [live captions](/docs/live/live-captions) from speech-to-text. [Live worker](/docs/architecture/live-worker) covers crashes, restarts and the owner registry, and [Live streams](/docs/live) covers statuses, sessions and limits.
+
+## Where AI fits
+
+AI is optional and off until you configure a provider. When a video turns `ready` and has a speech track, the API queues a run on the `video-ai` queue. The AI worker runs inside the API process (turn it off on an instance with `AI_WORKER_ENABLED=false`) and works through the stages it has a provider for:
+
+| Stage               | Provider                                             | Produces                                     |
+| ------------------- | ---------------------------------------------------- | -------------------------------------------- |
+| `transcribe`        | Speech-to-text, any OpenAI-compatible endpoint       | The transcript and a generated caption track |
+| `generate_metadata` | An LLM: Anthropic, or any OpenAI-compatible endpoint | Chapters and a summary                       |
+| `embed`             | Embeddings, any OpenAI-compatible endpoint           | The vectors behind semantic search           |
+| `translate`         | The LLM                                              | Caption tracks in other languages            |
+
+Each stage records its own status, so a retry repeats only the stages that did not finish. When every stage is done the API sends `video.ai.ready`, and each new caption track sends `video.captions.ready`. Without embeddings, search still matches titles and transcripts as text. Local servers such as Ollama or vLLM work as providers. [AI features](/docs/video/ai) describes what viewers and your code get, and [AI setup](/docs/self-hosting/ai) how to configure it.
+
+## How webhooks are sent
+
+<Mermaid
+  chart={`
+flowchart LR
+  X[A change in the API] --> F[Find the organization's enabled endpoints for this event]
+  F --> D[(One delivery row per endpoint)]
+  D --> Q[webhook-delivery queue]
+  Q --> W[Webhook worker in the API]
+  W -- signed POST --> Y[Your endpoint]
+  W -- non-2xx or timeout --> Q
+`}
+/>
+
+1. When something changes, such as a video turning `ready`, the API builds one event (`evt_…`) with its `type`, `createdAt` and `data`.
+2. It finds the organization's enabled endpoints that subscribe to that event type (an endpoint with no event filter gets every event), records one delivery per endpoint and queues it on `webhook-delivery`.
+3. The webhook worker in the API sends the event as a `POST` with a `Vidcastx-Signature` header, an HMAC-SHA256 of the timestamp and the body made with the endpoint's secret.
+4. Any 2xx response is a success. Anything else, a timeout after 10 seconds or a network error is a failed attempt. A delivery gets 8 attempts, starting 30 seconds apart and doubling each time. Redirects are not followed.
+5. Before every attempt the worker checks that the endpoint's address is not private, unless `WEBHOOKS_ALLOW_PRIVATE_URLS` is on.
+
+Every attempt shows in the delivery log. [Webhooks](/docs/integrations/webhooks) lists the events, and [Verifying webhooks](/docs/api-reference/verifying-webhooks) shows how to check the signature.
+
+## Running more than one instance
+
+The API, the transcoder and the live worker can each run as several containers against the same PostgreSQL, Redis and bucket. Scheduled jobs take a Redis lock, so only one API instance runs each of them at a time. Each transcoder runs up to `CONCURRENT_JOBS` videos at once (2 by default), and each live worker up to `LIVE_MAX_STREAMS_PER_WORKER` streams (4 by default). [Scaling](/docs/self-hosting/scaling) covers this in more depth, and [Live on several servers](/docs/self-hosting/live-servers) covers ingest across machines.

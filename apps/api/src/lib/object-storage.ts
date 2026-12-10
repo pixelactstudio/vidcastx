@@ -1,0 +1,102 @@
+import type { Readable } from "node:stream";
+import type { ObjectInfo, ObjectStreamResult } from "@vidcastx/storage";
+
+import {
+  abortMultipartUpload,
+  completeMultipartUpload,
+  deleteFile,
+  deleteFolder,
+  getDownloadUrl,
+  getObjectBytes,
+  getObjectStream,
+  getObjectText,
+  headObject,
+  initMultipartUpload,
+  listParts,
+  objectExists,
+  putObject,
+  signMultipartPart,
+  uploadFile,
+} from "@vidcastx/storage";
+
+export interface UploadedPart {
+  PartNumber?: number;
+  ETag?: string;
+  Size?: number;
+}
+
+/**
+ * The object-storage operations the API needs. Services depend on this
+ * interface (via `objectStorage()`) instead of `@vidcastx/storage` directly,
+ * so tests can swap in an in-memory fake where S3 itself is not under test.
+ */
+export interface ObjectStorage {
+  /** Presigned GET URL; `expiresInSeconds` defaults to 1 hour. */
+  signedGetUrl: (key: string, expiresInSeconds?: number) => Promise<string>;
+  /** A small text object's body (playlists), or `null` when it does not exist. */
+  readText: (key: string) => Promise<string | null>;
+  /** An object's bytes (speech tracks), or `null` when it does not exist. */
+  readBytes: (key: string) => Promise<Uint8Array | null>;
+  /**
+   * Stream an object, or one byte range of it (`range` is an HTTP `Range` value with a single
+   * range), without holding it in memory: video segments served as a CDN's origin.
+   */
+  readStream: (key: string, range?: string) => Promise<ObjectStreamResult>;
+  /** Size, type and validators of an object (HEAD), or `null` when it does not exist. */
+  stat: (key: string) => Promise<ObjectInfo | null>;
+  /** Store a small object (captions). */
+  writeObject: (key: string, body: string | Uint8Array, contentType: string) => Promise<void>;
+  /** Stream a body of unknown length into an object (a fetched source file); rejects if the stream errors. */
+  writeStream: (key: string, body: Readable, contentType: string) => Promise<void>;
+  initMultipartUpload: (key: string, contentType: string) => Promise<string>;
+  /** Presigned PUT URL for one part; the client must send `Content-Type: <contentType>`. */
+  signMultipartPart: (key: string, uploadId: string, partNumber: number, contentType: string) => Promise<string>;
+  completeMultipartUpload: (
+    key: string,
+    uploadId: string,
+    parts: { ETag: string; PartNumber: number }[],
+  ) => Promise<void>;
+  listParts: (key: string, uploadId: string) => Promise<UploadedPart[]>;
+  abortMultipartUpload: (key: string, uploadId: string) => Promise<void>;
+  objectExists: (key: string) => Promise<boolean>;
+  deleteObject: (key: string) => Promise<void>;
+  /** Delete every object whose key starts with `prefix`. */
+  deletePrefix: (prefix: string) => Promise<void>;
+}
+
+export const s3ObjectStorage: ObjectStorage = {
+  signedGetUrl: getDownloadUrl,
+  readText: getObjectText,
+  readBytes: getObjectBytes,
+  readStream: getObjectStream,
+  stat: headObject,
+  writeObject: putObject,
+  async writeStream(key, body, contentType) {
+    await uploadFile(key, body, contentType);
+  },
+  initMultipartUpload,
+  signMultipartPart,
+  async completeMultipartUpload(key, uploadId, parts) {
+    await completeMultipartUpload(key, uploadId, parts);
+  },
+  listParts,
+  async abortMultipartUpload(key, uploadId) {
+    await abortMultipartUpload(key, uploadId);
+  },
+  objectExists,
+  async deleteObject(key) {
+    await deleteFile(key);
+  },
+  deletePrefix: deleteFolder,
+};
+
+let active: ObjectStorage = s3ObjectStorage;
+
+export function objectStorage(): ObjectStorage {
+  return active;
+}
+
+/** Test seam: replace the storage backend. Pass `s3ObjectStorage` to restore. */
+export function setObjectStorage(storage: ObjectStorage): void {
+  active = storage;
+}

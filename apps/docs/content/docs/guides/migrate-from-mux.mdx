@@ -1,0 +1,242 @@
+---
+title: Migrate from Mux
+description: Map Mux assets, playback IDs, signed URLs, webhooks and live streams to Vidcastx, then move a video library over with a script.
+---
+
+Vidcastx follows the same model as Mux Video: you upload or import a file, it becomes a video with a playback ID, players stream HLS from that ID, and webhooks report each step. Most of an integration carries over with new URLs and field names. This guide maps the concepts, then moves a library: it asks Mux for each asset's original file and has Vidcastx import it from that URL.
+
+## How the concepts map
+
+| Mux                                                                                  | Vidcastx                                                                                                                                                                                                                                               |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Asset                                                                                | Video (`vid_…`), `/api/v1/videos`                                                                                                                                                                                                                      |
+| Asset created from an input URL                                                      | `POST /api/v1/videos` with `input.url`, see [Import from a URL](/docs/guides/import-from-a-url)                                                                                                                                                        |
+| Direct upload (`POST /video/v1/uploads`, `cors_origin`, `timeout`)                   | Direct upload (`POST /api/v1/uploads`, `corsOrigin`, `timeoutSeconds`), see [Upload from the browser](/docs/guides/upload-from-the-browser)                                                                                                            |
+| Playback IDs, each `public` or `signed`                                              | One playback ID per video (`pb_…`). `visibility: "public"` gives the `public` policy, `"private"` the `signed` one.                                                                                                                                    |
+| `passthrough` (up to 255 characters)                                                 | `passthrough` (up to 1,000 characters)                                                                                                                                                                                                                 |
+| `meta.external_id`                                                                   | `externalId` (up to 128 characters), filterable with `GET /api/v1/videos?externalId=`                                                                                                                                                                  |
+| `meta.title`                                                                         | `title` (up to 200 characters)                                                                                                                                                                                                                         |
+| `https://stream.mux.com/{PLAYBACK_ID}.m3u8`                                          | `https://videos.example.com/api/v1/playback/{PLAYBACK_ID}/master.m3u8`, or the `playbackUrl` field                                                                                                                                                     |
+| `https://image.mux.com/{PLAYBACK_ID}/thumbnail.jpg`                                  | `https://videos.example.com/api/v1/playback/{PLAYBACK_ID}/thumbnail.jpg`                                                                                                                                                                               |
+| Signed URLs: an RS256 JWT you sign with a signing key, one per `aud` (`v`, `t`, `s`) | A token from `POST /api/v1/videos/{id}/playback-token`, signed by the API; one token covers the playlists, captions, poster and storyboard of that video. See [Protect videos with signed playback](/docs/guides/protect-videos-with-signed-playback). |
+| `Mux-Signature: t=…,v1=…` on webhooks                                                | `Vidcastx-Signature: t=…,v1=…`, the same scheme: HMAC-SHA256 of the timestamp, a dot and the raw body                                                                                                                                                  |
+| Text tracks                                                                          | Caption tracks: uploaded WebVTT, AI-generated or AI-translated, see [Add captions](/docs/guides/add-captions)                                                                                                                                          |
+| Live stream, `stream_key`, `rtmp://global-live.mux.com:5222/app`                     | Live stream (`ls_…`), `ingest.rtmpUrl` and `publish.obsStreamKey`, see [Go live with OBS](/docs/guides/go-live-with-obs)                                                                                                                               |
+| `reconnect_window` (default 60, 0 to 1,800)                                          | `reconnectWindowSeconds` (default 60, 0 to 1,800)                                                                                                                                                                                                      |
+| `latency_mode`: `standard`, `reduced`, `low`                                         | `latency`: `standard` (about 6 to 10 seconds) or `low` (about 2 to 4 seconds)                                                                                                                                                                          |
+| `new_asset_settings` on a live stream                                                | `recordingEnabled`, plus the stream's `folderId` and `visibility`, which its recordings take                                                                                                                                                           |
+| Simulcast targets (`url`, `stream_key`)                                              | Simulcast targets (`name`, `url`, `streamKey`), up to 5 per stream, see [Simulcast to YouTube and Twitch](/docs/guides/simulcast-to-youtube-and-twitch)                                                                                                |
+
+Mux's `drm` playback policy has no counterpart: a Vidcastx video is either `public` or `signed`.
+
+### Webhook events
+
+The signature scheme is the same, so a Mux verification function works with a new header name and secret. The event names change:
+
+| Mux event                        | Vidcastx event             |
+| -------------------------------- | -------------------------- |
+| `video.asset.created`            | `video.created`            |
+| `video.asset.ready`              | `video.ready`              |
+| `video.asset.errored`            | `video.failed`             |
+| `video.asset.deleted`            | `video.deleted`            |
+| `video.upload.created`           | `upload.created`           |
+| `video.upload.asset_created`     | `upload.completed`         |
+| `video.upload.cancelled`         | `upload.cancelled`         |
+| `video.live_stream.connected`    | `live_stream.connected`    |
+| `video.live_stream.active`       | `live_stream.active`       |
+| `video.live_stream.disconnected` | `live_stream.disconnected` |
+| `video.live_stream.idle`         | `live_stream.idle`         |
+
+A Vidcastx direct upload creates its video at once, so `upload.created` already carries the `videoId`. Vidcastx also sends `upload.timed_out`, `video.processing`, `video.trashed`, `video.captions.ready` and `video.ai.ready`, among others; see the [webhook event reference](/docs/integrations/webhook-events). [React to webhooks](/docs/guides/react-to-webhooks) has a complete receiver.
+
+## Move the library
+
+The plan: list the Mux assets, have Mux prepare each original file, import each file into Vidcastx by URL, and record which Vidcastx video replaces which Mux asset. Mux keeps serving your players until you switch them over.
+
+### Before you start
+
+You need:
+
+- A Mux access token (ID and secret) with read and write access to Mux Video, in `MUX_TOKEN_ID` and `MUX_TOKEN_SECRET`.
+- A Vidcastx install and an organization API key (`vcx_live_…`), in `VIDCASTX_API_URL` and `VIDCASTX_API_KEY`.
+- Node 22.18 or later, in a project whose `package.json` has `"type": "module"`. The script uses only `fetch` and Node's built-in modules.
+- Room in Vidcastx's storage for the original files plus their HLS renditions.
+
+<Steps>
+<Step>
+
+### Ask Mux for the original files
+
+Mux makes an asset's original file downloadable when its master access is `temporary`. You can turn it on for any asset with `PUT /video/v1/assets/{ASSET_ID}/master-access` and the body `{ "master_access": "temporary" }`. The asset's `master.status` then goes from `preparing` to `ready`, and `master.url` holds a download link that expires after 24 hours. Mux also sends `video.asset.master.ready`.
+
+The `prepare` command of the script below does this for every ready asset.
+
+</Step>
+<Step>
+
+### Import the files into Vidcastx
+
+The `import` command takes each asset whose master file is ready and creates a Vidcastx video from `master.url`. It keeps the Mux asset ID in `externalId`, so running it again skips what is already imported, and it carries over the title, the `passthrough` and the visibility (public when the asset has a public playback ID). It writes one line per asset to `mapping.jsonl`: the Mux asset and playback IDs next to the Vidcastx video and playback IDs.
+
+Since the master URLs expire after 24 hours, run `import` soon after `prepare`, and for a large library work in batches with `--limit`. Vidcastx downloads two files at a time per API process, and each download must finish within `INGEST_TIMEOUT_SECONDS` (an hour by default).
+
+</Step>
+<Step>
+
+### Wait for the videos
+
+Each imported video goes `draft` (downloading), `queued`, `processing`, `ready`. Follow them with webhooks, or list the failures with `GET /api/v1/videos?status=failed`. For a video that failed with `Could not fetch the source URL`, run `prepare` and `import` again: the script skips only assets that already have a video that did not fail. Delete the failed video with `DELETE /api/v1/videos/{id}/permanent`.
+
+</Step>
+<Step>
+
+### Switch your app over
+
+Using `mapping.jsonl`:
+
+1. Replace stored Mux playback IDs with Vidcastx ones, and the `stream.mux.com` and `image.mux.com` URLs with the [playback routes](/docs/video/playback), or use the [embed](/docs/guides/embed-the-player).
+2. Mint playback tokens with `POST /api/v1/videos/{id}/playback-token` where you signed Mux JWTs.
+3. Point your webhook handler at the Vidcastx event names and the `Vidcastx-Signature` header.
+4. Send new uploads to Vidcastx.
+5. Create new live streams and give your encoders the new server and stream key. Add simulcast targets again; their stream keys cannot be read back from Mux or Vidcastx.
+6. Upload caption files you kept as WebVTT with `POST /api/v1/videos/{id}/captions`, or let AI generate them.
+
+Delete the Mux assets once the Vidcastx videos play everywhere.
+
+</Step>
+</Steps>
+
+### The migration script
+
+```ts title="migrate.ts"
+import { appendFile } from "node:fs/promises";
+import { setTimeout as sleep } from "node:timers/promises";
+
+const MUX_AUTH = `Basic ${Buffer.from(`${process.env.MUX_TOKEN_ID}:${process.env.MUX_TOKEN_SECRET}`).toString("base64")}`;
+const VIDCASTX_URL = process.env.VIDCASTX_API_URL ?? "https://videos.example.com";
+const VIDCASTX_KEY = process.env.VIDCASTX_API_KEY ?? "";
+const PAGE_SIZE = 25;
+
+interface MuxAsset {
+  id: string;
+  status: string;
+  passthrough?: string;
+  meta?: { title?: string; external_id?: string };
+  playback_ids?: { id: string; policy: string }[];
+  master_access?: string;
+  master?: { status: string; url?: string };
+}
+
+interface Video {
+  id: string;
+  playbackId: string;
+  status: string;
+}
+
+async function call<T>(url: string, init: RequestInit & { auth: string }): Promise<T> {
+  const { auth, ...rest } = init;
+  const response = await fetch(url, {
+    ...rest,
+    headers: { Authorization: auth, "Content-Type": "application/json" },
+  });
+  const body = await response.json();
+  if (!response.ok) throw new Error(`${rest.method ?? "GET"} ${url}: ${response.status} ${JSON.stringify(body)}`);
+  return body as T;
+}
+
+const mux = <T>(path: string, method = "GET", body?: unknown) =>
+  call<T>(`https://api.mux.com${path}`, { method, auth: MUX_AUTH, body: body && JSON.stringify(body) });
+
+const vidcastx = <T>(path: string, method = "GET", body?: unknown) =>
+  call<T>(`${VIDCASTX_URL}/api/v1${path}`, {
+    method,
+    auth: `Bearer ${VIDCASTX_KEY}`,
+    body: body && JSON.stringify(body),
+  });
+
+/** Every Mux asset, page by page. */
+async function* muxAssets(): AsyncGenerator<MuxAsset> {
+  for (let page = 1; ; page++) {
+    const { data } = await mux<{ data: MuxAsset[] }>(`/video/v1/assets?limit=${PAGE_SIZE}&page=${page}`);
+    yield* data;
+    if (data.length < PAGE_SIZE) return;
+  }
+}
+
+async function prepare(): Promise<void> {
+  for await (const asset of muxAssets()) {
+    if (asset.status !== "ready" || asset.master_access === "temporary") continue;
+    await mux(`/video/v1/assets/${asset.id}/master-access`, "PUT", { master_access: "temporary" });
+    console.log(`${asset.id}: master access requested`);
+    await sleep(200); // A short pause between requests, so a large library does not hit Mux's rate limits.
+  }
+}
+
+async function alreadyImported(assetId: string): Promise<boolean> {
+  const { videos } = await vidcastx<{ videos: Video[] }>(`/videos?${new URLSearchParams({ externalId: assetId })}`);
+  return videos.some((video) => video.status !== "failed");
+}
+
+async function importOne(asset: MuxAsset, url: string): Promise<void> {
+  const isPublic = asset.playback_ids?.some((playback) => playback.policy === "public") ?? false;
+  const { data: video } = await vidcastx<{ data: Video }>("/videos", "POST", {
+    input: { url },
+    title: (asset.meta?.title ?? asset.id).slice(0, 200),
+    visibility: isPublic ? "public" : "private",
+    externalId: asset.id,
+    passthrough: asset.passthrough ?? null,
+  });
+  const line = {
+    muxAssetId: asset.id,
+    muxPlaybackIds: asset.playback_ids?.map((playback) => playback.id) ?? [],
+    muxExternalId: asset.meta?.external_id ?? null,
+    videoId: video.id,
+    playbackId: video.playbackId,
+  };
+  await appendFile("mapping.jsonl", `${JSON.stringify(line)}\n`);
+  console.log(`${asset.id}: importing as ${video.id}`);
+}
+
+async function importAll(limit: number): Promise<void> {
+  let started = 0;
+  for await (const asset of muxAssets()) {
+    if (started >= limit) return;
+    const url = asset.master?.status === "ready" ? asset.master.url : undefined;
+    if (!url) {
+      console.log(`${asset.id}: master file not ready (${asset.master?.status ?? "not requested"}), skipped`);
+      continue;
+    }
+    if (await alreadyImported(asset.id)) continue;
+    await importOne(asset, url);
+    started += 1;
+  }
+}
+
+const [command, flag, value] = process.argv.slice(2);
+if (command === "prepare") await prepare();
+else if (command === "import") await importAll(flag === "--limit" ? Number(value) : Number.POSITIVE_INFINITY);
+else console.error("usage: node migrate.ts prepare | node migrate.ts import [--limit 100]");
+```
+
+```bash
+node migrate.ts prepare
+# Wait until Mux has prepared the files (video.asset.master.ready), then:
+node migrate.ts import --limit 100
+```
+
+## Check that it worked
+
+- `mapping.jsonl` has a line per imported asset.
+- `GET /api/v1/videos?externalId=<Mux asset ID>` finds each video, and it reaches `ready`.
+- The new playback ID plays in the [embed](/docs/guides/embed-the-player), with a token for private videos.
+- The video's `duration` matches the Mux asset's.
+
+## Common problems
+
+| Symptom                                                | Cause and fix                                                                                                                                                                                                                                               |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Imports fail with `Could not fetch the source URL`     | The master URL expired before Vidcastx fetched it, the file is over `INGEST_MAX_BYTES`, or the download took longer than `INGEST_TIMEOUT_SECONDS`. The API log has the reason. Request master access again, import in smaller batches, or raise the limits. |
+| The log says the source `Content-Type` is not accepted | Vidcastx imports only `video/*` and `application/octet-stream` responses. Download the file yourself and send it with the [multipart upload](/docs/guides/upload-from-your-server).                                                                         |
+| `import` skips assets as not ready                     | Mux is still preparing their master files. Run `import` again later.                                                                                                                                                                                        |
+| Titles are cut short                                   | Vidcastx titles hold 200 characters; Mux allows more. Put the full title in your own records.                                                                                                                                                               |
+| A signed video plays on Mux but not in Vidcastx        | Mux tokens do not work here. Mint a Vidcastx playback token for the new video.                                                                                                                                                                              |

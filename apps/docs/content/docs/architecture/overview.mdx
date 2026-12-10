@@ -1,85 +1,219 @@
 ---
 title: Architecture overview
-description: The components of VidcastX and how they talk to each other.
+description: The services that make up Vidcastx, how they talk over HTTP, Redis queues and internal endpoints, and where their code lives.
 ---
 
-## The pieces
+Vidcastx runs as an API, a web app and a transcoding worker on top of PostgreSQL, Redis and an S3-compatible bucket. Live streaming adds MediaMTX and a live worker. This page is for people who run or change Vidcastx and want to know what each part does and how the parts reach each other. The [video pipeline](/docs/architecture/video-pipeline) and the [live worker](/docs/architecture/live-worker) follow one video and one live session through the same parts.
 
-| Component            | Runtime         | Responsibility                                                                                                                  |
-| -------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/app`           | Node (Vite SSR) | Dashboard UI. Holds no business logic: reads and writes go to the API.                                                          |
-| `apps/api`           | Bun             | Auth, organizations, video and folder CRUD, presigned upload URLs, the dispatcher cron, and the internal endpoints for workers. |
-| `workers/transcoder` | Node + FFmpeg   | Pulls transcode jobs from Redis, runs FFmpeg, writes HLS output to storage, and reports status to the API.                      |
-| PostgreSQL           | Docker          | System of record: users, organizations, videos, assets, folders. Accessed through Drizzle.                                      |
-| Redis                | Docker          | BullMQ job queue, Better Auth secondary storage, and the dispatcher lock.                                                       |
-| S3 / MinIO           | Docker          | Raw uploads and every processed output (playlists, segments, posters, previews).                                                |
+## Services
 
-## How they connect
+`docker-compose.prod.yml` defines the services of a self-hosted install. The live services start only with the `live` profile, and the TURN server only with the `turn` profile.
 
-```text
-                 ┌──────────────────────────────┐
-  Browser ──────►│ apps/app   TanStack Start    │ :4000
-     │           └──────────────┬───────────────┘
-     │                          │ HTTP, Eden Treaty (typed)
-     │                          ▼
-     │           ┌──────────────────────────────┐        ┌──────────────┐
-     │           │ apps/api   Elysia on Bun     │◄──────►│ PostgreSQL   │
-     │           │  /api/v1/*        (users)    │        └──────────────┘
-     │           │  /api/internal/*  (workers)  │        ┌──────────────┐
-     │           │  dispatcher cron (every 5 s) │◄──────►│ Redis        │
-     │           └───────┬──────────────▲───────┘        │ BullMQ queue │
-     │                   │ presigned    │ status         └──────▲───────┘
-     │                   │ part URLs    │ callbacks             │ video-transcode
-     │                   ▼              │ (M2M JWT)             │ jobs
-     │  PUT parts  ┌────────────┐       │            ┌──────────┴─────────┐
-     └────────────►│ S3 / MinIO │◄──────┼────────────┤ workers/transcoder │
-                   └────────────┘ download source,   │ Node + FFmpeg CLI  │
-                                  upload HLS output  └────────────────────┘
-```
+| Service       | Image                               | What it does                                                                                                                                                       |
+| ------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `postgres`    | `pgvector/pgvector:pg16`            | The system of record, with pgvector for search embeddings.                                                                                                         |
+| `redis`       | `redis:7-alpine`                    | BullMQ queues, Better Auth session storage, cron locks, view dedupe and the live worker registry.                                                                  |
+| `minio`       | `cgr.dev/chainguard/minio`          | The S3-compatible bucket. Any S3-compatible store can replace it.                                                                                                  |
+| `minio-init`  | `cgr.dev/chainguard/minio-client`   | One-shot: creates the private bucket.                                                                                                                              |
+| `migrate`     | `vidcastx-api`                      | One-shot: applies pending database migrations (`/app/migrate`), then exits. The API waits for it.                                                                  |
+| `api`         | `vidcastx-api`                      | The REST API on port 4001, the cron jobs, and the webhook, URL ingest and AI workers.                                                                              |
+| `app`         | `vidcastx-app`                      | The web app on port 4000: library, video pages, developer pages, members, live streams, and the public watch and embed pages.                                      |
+| `worker`      | `vidcastx-transcoder`               | Takes jobs from `video-transcode`, runs FFmpeg, uploads the output and reports to the API.                                                                         |
+| `mediamtx`    | `bluenviron/mediamtx:1.21.4-ffmpeg` | Live profile. Receives RTMP, RTMPS, SRT and WebRTC (WHIP) from encoders, asks the API whether each one may publish, packages low-latency HLS and records sessions. |
+| `live-worker` | `vidcastx-live-worker`              | Live profile. Pulls each live session from MediaMTX, writes HLS, serves it to the API, forwards simulcast targets and saves recordings.                            |
+| `coturn`      | `coturn/coturn:4.19.2`              | TURN profile. Relays WebRTC media for browsers that go live from behind a strict NAT or a firewall that blocks UDP.                                                |
 
-Three properties of this layout:
+The Vidcastx images are published as `ghcr.io/pixelactstudio/vidcastx-{api,app,transcoder,live-worker}`. The documentation site (`apps/docs`) is a static build and is not part of the stack. See [Install with Docker Compose](/docs/self-hosting/install) to run it.
 
-- **Upload bytes never pass through the API.** The API signs one URL per upload part, and the browser `PUT`s each part directly to S3. The API only coordinates the upload.
-- **The worker never touches the database.** It gets everything it needs from the job payload. It writes results back through the API's internal endpoints, so the API stays the only writer to PostgreSQL.
-- **The queue is fed by a scheduler, not by request handlers.** Finishing an upload only marks the video `queued`. A cron in the API decides when each video enters BullMQ. See [Video pipeline](/docs/architecture/video-pipeline).
+## How the parts connect
 
-## API surface
+<Mermaid
+  chart={`
+flowchart LR
+  Browser["Browser or player"] -->|HTTPS| App["app"]
+  Browser -->|HTTPS| API["api"]
+  Server["Your server"] -->|API key| API
+  App -->|API_URL| API
+  Browser -->|presigned URLs| S3[("Bucket")]
+  API --> PG[("PostgreSQL")]
+  API <--> Redis[("Redis")]
+  Redis -->|video-transcode| Worker["worker"]
+  Worker -->|M2M token| API
+  Worker --> S3
+  Encoder["Encoder"] -->|RTMP, SRT, WHIP| MTX["mediamtx"]
+  MTX -->|auth hook| API
+  MTX -->|RTSP| Live["live-worker"]
+  Redis -->|live, live-recording| Live
+  Live -->|M2M token| API
+  Live --> S3
+  API -->|signed POST| Hooks["Your webhook endpoints"]
+`}
+/>
 
-Every route is mounted under `/api` and described by OpenAPI at `/openapi`.
+Three rules shape this layout.
 
-- **`/api/v1/*`** is the user-facing API. It is guarded by the Better Auth session and scoped to the session's active organization. Requests without an active organization get `400`.
-- **`/api/internal/*`** is for workers only. It never sees a Better Auth session.
-- **Better Auth** is mounted on the same server, at its default `/api/auth` base path.
+The workers never open the database. The transcoder and the live worker depend on `@vidcastx/queue`, `@vidcastx/redis`, `@vidcastx/storage` and `@vidcastx/m2m`, never on `@vidcastx/database`. They get what they need from the job payload and report through the API's internal endpoints, so the API is the only process that writes to PostgreSQL.
 
-Request and response bodies are TypeBox schemas. Many are derived from the Drizzle tables with `drizzle-typebox`. Errors share one shape, `{ "error": string }`.
+Upload bytes never pass through the API. The browser sends each part straight to the bucket with a presigned URL. On playback the API serves the playlists. With the default `PLAYBACK_DELIVERY=presigned`, every segment link in them is a presigned URL to the bucket. With `PLAYBACK_DELIVERY=cdn`, segment links point at the API on the CDN's host, and the CDN fetches each segment from the API once. Live segments always go through the API, which streams them from the live worker that runs the stream.
 
-## Authentication
+Finishing an upload does not start a transcode. It marks the video `queued`. A cron job in the API moves queued videos onto the transcode queue a few at a time per organization, so one organization's backlog cannot hold up the others. [Video pipeline](/docs/architecture/video-pipeline) covers it.
 
-**Users** sign in through Better Auth with email/password, GitHub or Discord. Sessions are stored in PostgreSQL and cached in Redis. The organization plugin adds organizations, members, invitations and roles, and every video and folder belongs to an organization.
+## The API
 
-**Workers** use an OAuth2-style client-credentials exchange implemented in `apps/api/src/modules/internal`:
+The API (`apps/api`) is an Elysia server on Bun. Almost every route is under `/api`:
 
-1. The worker `POST`s `{ clientId, clientSecret }` to `/api/internal/token`. The API checks the secret against `TRANSCODER_SECRET` and signs a JWT with `JWT_SECRET`. The JWT carries `role: "internal-worker"` and expires after 1 hour.
-2. The worker sends that JWT as a bearer token on `/api/internal/*` calls. `MachineClient` in `packages/m2m` caches the token and refreshes it 60 seconds before it expires.
+| Path                            | Called by                        | Purpose                                                                                             |
+| ------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `/api/v1/videos`                | The web app, API keys            | Videos, multipart upload, captions, AI insights, playback tokens, trash and permanent delete.       |
+| `/api/v1/uploads`               | The web app, API keys            | Direct uploads: create one, list them, cancel one.                                                  |
+| `/api/v1/direct-uploads/:token` | A browser holding the upload URL | The multipart calls of a direct upload, authorized by the token in the URL.                         |
+| `/api/v1/folders`               | The web app, API keys            | Folders and the library tree.                                                                       |
+| `/api/v1/search`                | The web app, API keys            | Search across the library, with semantic search when AI embeddings are configured.                  |
+| `/api/v1/live-streams`          | The web app, API keys            | Live streams, their sessions, health and simulcast targets.                                         |
+| `/api/v1/whip`                  | Browsers going live              | WebRTC ingest (WHIP).                                                                               |
+| `/api/v1/playback`              | Players, watch and embed pages   | Public playback: metadata, playlists, segments, poster, preview, storyboard, captions, views, WHEP. |
+| `/api/v1/api-keys`              | The web app, with a session only | Create, list and revoke API keys. API keys cannot call these routes.                                |
+| `/api/v1/webhooks`              | The web app, API keys            | Webhook endpoints and their delivery log.                                                           |
+| `/api/auth`                     | The web app                      | Better Auth: sign-in, sessions, organizations, members and invitations.                             |
+| `/api/auth-providers`           | The web app                      | Which social sign-in providers are configured.                                                      |
+| `/api/internal`                 | Workers and MediaMTX             | Token exchange, status reports and live hooks. Not in the OpenAPI document.                         |
+| `/mcp`                          | MCP clients                      | The [MCP server](/docs/integrations/mcp), authenticated with an API key or a session.               |
+| `/health`, `/ready`             | Orchestrators                    | Liveness, and readiness (PostgreSQL and Redis answer within 2 seconds).                             |
 
-The token endpoint is rate limited to 10 requests per minute per client IP. The limiter is in-memory, so each API process counts separately.
+The OpenAPI document is built from the TypeBox schemas of the routes and served at `/openapi`. The [API reference](/docs/api-reference) is rendered from the same document. Response schemas are explicit allowlists, so storage keys and internal columns stay inside the API.
 
-## Data model
+### Who can call what
 
-The two tables that matter for media are in `packages/database/src/schema/video-schema.ts`:
+| Caller          | Credential                                                                                | Scope                                                           |
+| --------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| A person        | A Better Auth session cookie                                                              | The active organization, with the member's role.                |
+| A server        | `Authorization: Bearer vcx_live_...`                                                      | One organization, as an `admin`. Cannot manage API keys.        |
+| A viewer        | Nothing for a public video, a playback token for a private one                            | One playback ID.                                                |
+| The transcoder  | A one-hour JWT from `POST /api/internal/token`, client ID `worker-transcoder`             | The internal video endpoints.                                   |
+| The live worker | The same token exchange, client ID `worker-live`                                          | The internal live session endpoints.                            |
+| MediaMTX        | None. The API checks the stream key, publish token or read secret that MediaMTX passes on | `POST /api/internal/live/auth` and `/api/internal/live/events`. |
 
-- **`video`**: one row per upload. Holds `org_id`, `uploader_id`, `folder_id`, `title`, `visibility`, `status`, `error_reason`, `duration`, `resolution`, soft-delete `deleted_at`, and `master_access_url`. That last column holds the storage key of the raw upload, not a URL.
-- **`asset`**: one row per produced file. `type` is one of `hls_playlist`, `thumbnail`, `preview_gif`, `audio_track`, `subtitle_track`, `storyboard` or `source_file`, and `storage_key` points into the bucket. The transcoder currently produces the first three.
+[Security model](/docs/architecture/security-model) covers each boundary in detail, and [Authentication](/docs/authentication) covers keys and roles for API users.
 
-Application tables use 21-character nanoids with a type prefix, generated by `generateId()` in the database package: `vid_…` for videos, `ast_…` for assets, `fld_…` for folders. Users and organizations come from Better Auth and use its IDs.
+## Queues
 
-## Storage layout
+The queues are BullMQ queues in Redis, defined in `packages/queue`.
 
-All objects live in one bucket (`S3_BUCKET_NAME`), namespaced by organization:
+| Queue              | Producer                                              | Consumer                 | Attempts | Notes                                                                                   |
+| ------------------ | ----------------------------------------------------- | ------------------------ | -------- | --------------------------------------------------------------------------------------- |
+| `video-transcode`  | The dispatcher, and `POST /videos/{id}/storyboard`    | The transcoder           | 3        | Exponential backoff from 1 second. Failed jobs stay in Redis.                           |
+| `video-ai`         | The API, when a video becomes `ready`, and on re-runs | The API's AI worker      | 3        | Exponential backoff from 30 seconds. Failed jobs are removed after 7 days.              |
+| `webhook-delivery` | The API, one job per delivery                         | The API's webhook worker | 8        | Exponential backoff from 30 seconds.                                                    |
+| `video-ingest`     | `POST /api/v1/videos` with an `input.url`             | The API's ingest worker  | 1        | Downloads the source from the URL into the bucket. Failed jobs are removed after 1 day. |
+| `live`             | The API, for each connection of a live session        | The live worker          | 1        | Job ID `<session id>-<connection>`. The job runs as long as the connection.             |
+| `live-recording`   | The API, when a recorded session ends                 | The live worker          | 5        | One queue per ingest server (`live-recording-<id>`). Backoff from 30 seconds.           |
 
-| Key                                | Written by | Contents                                                |
-| ---------------------------------- | ---------- | ------------------------------------------------------- |
-| `raw/{orgId}/{videoId}.{ext}`      | Browser    | The original upload (multipart).                        |
-| `processed/{orgId}/{videoId}/*`    | Transcoder | `master.m3u8`, per-rendition playlists, `.ts` segments. |
-| `thumbnails/{orgId}/{videoId}.jpg` | Transcoder | Poster frame.                                           |
-| `previews/{orgId}/{videoId}.webm`  | Transcoder | Six-second muted hover preview.                         |
+The API also uses Redis outside BullMQ: the live worker registers itself under `live:owner:<stream id>`, and the API tells it a session ended with the key `live:ended:<session id>` and the channel `live:ended`.
+
+## Internal endpoints
+
+Workers never talk to each other. Each one reports to the API:
+
+| Endpoint                                                                    | Caller       | Purpose                                                                                              |
+| --------------------------------------------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------- |
+| `POST /api/internal/token`                                                  | Both workers | Exchanges a client ID and secret for a JWT. 10 requests a minute per IP.                             |
+| `PATCH /api/internal/videos/{id}/status`                                    | Transcoder   | `processing` (also a heartbeat), `ready` with the output keys, or `failed`.                          |
+| `PUT /api/internal/videos/{id}/storyboard`                                  | Transcoder   | Records a storyboard made for an older video.                                                        |
+| `POST /api/internal/live/sessions/{id}/active`                              | Live worker  | The session's HLS has its first segments.                                                            |
+| `POST /api/internal/live/sessions/{id}/errored`                             | Live worker  | FFmpeg cannot be kept running.                                                                       |
+| `GET /api/internal/live/sessions/{id}/simulcast-targets`                    | Live worker  | The targets to forward to, with their stream keys decrypted.                                         |
+| `POST /api/internal/live/sessions/{id}/simulcast-targets/{targetId}/status` | Live worker  | A target's forwarding status.                                                                        |
+| `POST /api/internal/live/sessions/{id}/recording`                           | Live worker  | The recording is uploaded, or it failed.                                                             |
+| `POST /api/internal/live/auth`                                              | MediaMTX     | May this connection publish or read this path.                                                       |
+| `POST /api/internal/live/events`                                            | MediaMTX     | A hint that a path went online or offline. The API reads the real state from MediaMTX's control API. |
+
+Both workers share `TRANSCODER_SECRET` as their client secret. The token is an HS256 JWT signed with `JWT_SECRET`, valid for an hour, and `packages/m2m` caches it until a minute before it expires.
+
+## Scheduled jobs
+
+`apps/api/src/modules/internal/cron.ts` runs these jobs inside the API. Each one takes a Redis lock (`SET NX EX`) first, so several API instances never run the same pass at once.
+
+| Job                      | Schedule             | What it does                                                                                     |
+| ------------------------ | -------------------- | ------------------------------------------------------------------------------------------------ |
+| `fairness-dispatcher`    | Every 5 seconds      | Moves `queued` videos onto `video-transcode`, up to `MAX_TRANSCODES_PER_ORG` per organization.   |
+| `stale-job-reaper`       | Every minute         | Re-queues, then fails, videos whose worker stopped reporting.                                    |
+| `trash-purge`            | Hourly, at minute 17 | Permanently deletes videos that have been in the trash for 30 days.                              |
+| `upload-timeout`         | Every minute         | Times out direct uploads past their expiry and deletes their draft video.                        |
+| `live-reconciler`        | Every 5 seconds      | With live on: repairs live statuses from MediaMTX and places streams that have no ingest server. |
+| `live-recording-sweeper` | Every minute         | With live on: queues again recordings still a draft 2 minutes after their session ended.         |
+
+## The web app
+
+`apps/app` is a TanStack Start app with React 19, rendered on the server. Reads go through route loaders and server functions; mutations go from the browser straight to the API through a typed Eden Treaty client. The app server calls the API at `API_URL`, the browser at `VITE_API_URL`. Features live in `apps/app/src/features/`: `auth`, `developers`, `invitations`, `library`, `live-streams`, `members`, `organizations`, `search`, `shell`, `uploads`, `videos` and `watch`. The app holds no business logic, and lint stops it from importing backend packages. Production serves it with `src/node-server.ts`, which also answers `GET /healthz`.
+
+## Repository layout
+
+The repository is a Turbo monorepo with pnpm workspaces.
+
+<Files>
+  <Folder name="apps" defaultOpen>
+    <Folder name="api" />
+    <Folder name="app" />
+    <Folder name="docs" />
+    <Folder name="studio" />
+    <Folder name="system" />
+  </Folder>
+  <Folder name="workers" defaultOpen>
+    <Folder name="transcoder" />
+    <Folder name="live" />
+  </Folder>
+  <Folder name="packages" defaultOpen>
+    <Folder name="auth" />
+    <Folder name="database" />
+    <Folder name="m2m" />
+    <Folder name="player" />
+    <Folder name="queue" />
+    <Folder name="redis" />
+    <Folder name="storage" />
+    <Folder name="testing" />
+    <Folder name="ui" />
+    <Folder name="worker-kit" />
+  </Folder>
+  <Folder name="tooling">
+    <Folder name="typescript-config" />
+  </Folder>
+  <Folder name="scripts" />
+  <Folder name="deploy">
+    <Folder name="cdn" />
+  </Folder>
+  <File name="docker-compose.yml" />
+  <File name="docker-compose.prod.yml" />
+  <File name="docker-compose.live-node.yml" />
+  <File name="mediamtx.yml" />
+  <File name="vite.config.ts" />
+  <File name="turbo.json" />
+</Files>
+
+| Path                           | What it holds                                                                                              |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `apps/api`                     | The REST API, the cron jobs and the in-process workers (webhooks, URL ingest, AI). Runs on Bun.            |
+| `apps/app`                     | The web app (TanStack Start).                                                                              |
+| `apps/docs`                    | This documentation site (Fumadocs on TanStack Start). See [Writing docs](/docs/contributing/writing-docs). |
+| `apps/studio`                  | No source code: runs `drizzle-kit` and Drizzle Studio against `packages/database`.                         |
+| `apps/system`                  | The system test suites, run against the production images.                                                 |
+| `workers/transcoder`           | The FFmpeg transcoding worker.                                                                             |
+| `workers/live`                 | The live worker.                                                                                           |
+| `packages/auth`                | Better Auth configuration, social providers and the SMTP email layer.                                      |
+| `packages/database`            | Drizzle schema, migrations (`drizzle/`), the client and the `migrate` entry point.                         |
+| `packages/m2m`                 | The client the workers use to get and refresh their API token.                                             |
+| `packages/player`              | The video player: a web component and a React wrapper on Video.js.                                         |
+| `packages/queue`               | The BullMQ queues, job payload types and graceful worker shutdown.                                         |
+| `packages/redis`               | The shared ioredis client.                                                                                 |
+| `packages/storage`             | S3 helpers: presigned URLs, multipart uploads, upload, download and delete.                                |
+| `packages/testing`             | Test setup shared by every workspace: Testcontainers, fixtures, fakes and generated media.                 |
+| `packages/ui`                  | shadcn components and the theme tokens.                                                                    |
+| `packages/worker-kit`          | Code both workers share: the encoding ladder, encoder arguments, the probe, health and heartbeat.          |
+| `tooling`                      | Shared TypeScript configuration. Lint and format live in the root `vite.config.ts`.                        |
+| `scripts`                      | `worktree.sh` and the scripts CI runs, such as `ci-autofix.sh` and `check-migrations.sh`.                  |
+| `deploy/cdn`                   | An nginx template that caches playback in front of the API, for `PLAYBACK_DELIVERY=cdn`.                   |
+| `docker-compose.yml`           | The development infrastructure: PostgreSQL, Redis, MinIO, Mailpit, and MediaMTX with the `live` profile.   |
+| `docker-compose.prod.yml`      | The self-hosted stack described above.                                                                     |
+| `docker-compose.live-node.yml` | One more live node (MediaMTX and a live worker) on a machine of its own.                                   |
+| `mediamtx.yml`                 | MediaMTX's configuration, mounted by all three compose files.                                              |
+
+The database schema and its tables are described in [Data model](/docs/architecture/data-model), and the bucket's keys in [Storage layout](/docs/architecture/storage-layout).

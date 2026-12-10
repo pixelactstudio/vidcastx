@@ -1,0 +1,196 @@
+---
+title: Build video search
+description: Add search over what is said in your videos to your own app, with results that jump straight to the matching moment.
+---
+
+`GET /api/v1/search` finds moments in your organization's videos. With AI configured, it ranks passages of the transcripts by meaning, so a search for "how do refunds work" finds the minute where someone explains the return policy, even if they never say "refund". Each result says where in the video the passage starts. This guide puts that search behind your own route and links each result to that moment.
+
+## Before you start
+
+You need:
+
+- A Vidcastx install and an organization API key (`vcx_live_…`), on your server. Search covers every video of the organization, private ones included, so it never runs in the browser.
+- AI configured by the operator: speech-to-text (`AI_STT_*`) for transcripts and an embeddings endpoint (`AI_EMBEDDINGS_*`, 1536 dimensions) for semantic search. See [AI providers](/docs/self-hosting/ai). Without embeddings, search still works, as a plain text match on titles and transcripts.
+- A Node 22 server. The example uses [Express](https://expressjs.com) 5: `npm install express`.
+
+<Steps>
+<Step>
+
+### Make sure the videos are indexed
+
+When a video becomes `ready`, the AI run transcribes it and, with embeddings configured, splits the transcript into passages and indexes them (the `embed` stage). `GET /api/v1/videos/{id}/insights` shows the stages; `video.ai.ready` fires when the run is done.
+
+Videos that were ready before the operator configured AI have no transcript or index. Run AI on them again, one at a time:
+
+```bash
+curl -X POST "$VIDCASTX_API_URL/api/v1/videos/vid_V1StGXR8Z5jdHi6BmyT2a/ai/rerun" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+</Step>
+<Step>
+
+### Try a search
+
+```bash
+curl -G "$VIDCASTX_API_URL/api/v1/search" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  --data-urlencode "q=how do refunds work" \
+  --data-urlencode "limit=5"
+```
+
+```json
+{
+  "mode": "semantic",
+  "results": [
+    {
+      "videoId": "vid_V1StGXR8Z5jdHi6BmyT2a",
+      "title": "Support onboarding, part 2",
+      "playbackId": "pb_3kTMd92jFhLq0ZxYw8NcR",
+      "startSeconds": 754.2,
+      "endSeconds": 801.9,
+      "snippet": "If a customer wants their money back, they open the order and pick return. We pay it out within five days…",
+      "score": 0.82
+    }
+  ]
+}
+```
+
+| Parameter | Description                                |
+| --------- | ------------------------------------------ |
+| `q`       | What to look for, 1 to 500 characters.     |
+| `limit`   | How many results, 1 to 50. Defaults to 10. |
+
+| Field          | Description                                                                                              |
+| -------------- | -------------------------------------------------------------------------------------------------------- |
+| `mode`         | `semantic` (ranked by meaning) or `text` (a text match, when embeddings are off or the provider failed). |
+| `startSeconds` | Where the passage starts. Seek the player here.                                                          |
+| `endSeconds`   | Where it ends, or `null`.                                                                                |
+| `snippet`      | The matching transcript text, up to 300 characters; `null` when only the title matched.                  |
+| `score`        | Cosine similarity, higher is closer. `null` in `text` mode.                                              |
+
+One video can appear several times, once per matching passage. Videos in the trash never appear.
+
+</Step>
+<Step>
+
+### Put it behind your own route
+
+Your route calls the search with the API key, keeps only the videos the user may see, and turns each hit into a link that starts at the right second. Private videos get a playback token in the link.
+
+```ts title="server.ts"
+import express from "express";
+import type { Request } from "express";
+
+const API_URL = process.env.VIDCASTX_API_URL ?? "https://videos.example.com";
+const API_KEY = process.env.VIDCASTX_API_KEY ?? "";
+const APP_URL = "https://videos.example.com";
+
+interface SearchHit {
+  videoId: string;
+  title: string;
+  playbackId: string;
+  startSeconds: number;
+  endSeconds: number | null;
+  snippet: string | null;
+  score: number | null;
+}
+
+interface Lesson {
+  videoId: string;
+  courseId: string;
+  isPublic: boolean;
+}
+
+// Your own records, keyed by the Vidcastx video ID you stored when you created each video.
+const lessonsByVideo = new Map<string, Lesson>([
+  ["vid_V1StGXR8Z5jdHi6BmyT2a", { videoId: "vid_V1StGXR8Z5jdHi6BmyT2a", courseId: "support-101", isPublic: false }],
+]);
+
+function coursesOf(_req: Request): Set<string> {
+  // Read your own session here: the courses this user may watch.
+  return new Set(["support-101"]);
+}
+
+async function vidcastx<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const response = await fetch(`${API_URL}/api/v1${path}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${API_KEY}`,
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const payload = await response.json();
+  if (!response.ok) throw new Error(`Vidcastx ${method} ${path}: ${response.status} ${payload.error}`);
+  return payload as T;
+}
+
+async function watchLink(hit: SearchHit, lesson: Lesson): Promise<string> {
+  const query = new URLSearchParams({ t: String(Math.floor(hit.startSeconds)) });
+  if (!lesson.isPublic) {
+    const { token } = await vidcastx<{ token: string }>("POST", `/videos/${hit.videoId}/playback-token`, {
+      ttlSeconds: 3 * 3600,
+    });
+    query.set("token", token);
+  }
+  return `${APP_URL}/v/${hit.playbackId}?${query}`;
+}
+
+const app = express();
+
+app.get("/api/search", async (req, res) => {
+  const q = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 500) : "";
+  if (q === "") {
+    res.json({ results: [] });
+    return;
+  }
+
+  const search = await vidcastx<{ mode: string; results: SearchHit[] }>(
+    "GET",
+    `/search?${new URLSearchParams({ q, limit: "20" })}`,
+  );
+  const allowed = coursesOf(req);
+  const visible = search.results.flatMap((hit) => {
+    const lesson = lessonsByVideo.get(hit.videoId);
+    return lesson && allowed.has(lesson.courseId) ? [{ hit, lesson }] : [];
+  });
+
+  const results = await Promise.all(
+    visible.map(async ({ hit, lesson }) => ({
+      title: hit.title,
+      snippet: hit.snippet,
+      startSeconds: hit.startSeconds,
+      url: await watchLink(hit, lesson),
+    })),
+  );
+  res.json({ mode: search.mode, results });
+});
+
+app.listen(3000);
+```
+
+The links open the web app's watch page at the moment of the match. To play inside your own page instead, return the `playbackId`, `startSeconds` and token, and seek your player there (for example `video.currentTime = startSeconds` with [hls.js](/docs/guides/play-with-hls-js), or `?t=` on the [embed](/docs/guides/embed-the-player)).
+
+</Step>
+</Steps>
+
+## Check that it worked
+
+```bash
+curl "http://localhost:3000/api/search?q=how%20do%20refunds%20work"
+```
+
+The answer lists your lessons only, each with a `url` that ends in `?t=754` (plus `&token=…` for a private video). Opening it starts the video at that second. If `mode` is `text` while you expected `semantic`, the embeddings provider is not configured or failed; the API log has a line starting with `[search] Semantic search failed`.
+
+## Common problems
+
+| Symptom                                            | Cause and fix                                                                                                                                   |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| No results for words you know are spoken           | The video has no transcript yet. Check `GET /api/v1/videos/{id}/insights`; for older videos, call `ai/rerun`.                                   |
+| `mode` is always `text`                            | No embeddings endpoint is configured, or it does not answer. Semantic search needs `AI_EMBEDDINGS_*` with a model that returns 1536 dimensions. |
+| Results include videos the user must not see       | Search covers the whole organization. Filter every hit against your own records before returning it, as the route above does.                   |
+| Text mode returns drafts or failed videos by title | The text match does not look at the video's status. Drop hits whose video is not in your records as ready.                                      |
+| `400` from the search                              | `q` is empty or longer than 500 characters, or `limit` is outside 1 to 50.                                                                      |
+
+For how indexing works, see [Search](/docs/video/search) and [AI](/docs/video/ai). The web app has the same search under **Search**: see [Search in the dashboard](/docs/dashboard/search).

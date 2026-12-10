@@ -36,7 +36,14 @@ export const InternalModel = {
     thumbnailKey: t.Optional(t.String()),
     previewKey: t.Optional(t.String()),
     playbackKey: t.Optional(t.String()),
+    audioKey: t.Optional(t.String()),
+    storyboardKey: t.Optional(t.String()),
     duration: t.Optional(t.Number()),
     resolution: t.Optional(t.String()),
+  }),
+
+  // Storyboard of a ready video, from a storyboard-only job
+  recordStoryboard: t.Object({
+    storyboardKey: t.String({ minLength: 1 }),
   }),
 };

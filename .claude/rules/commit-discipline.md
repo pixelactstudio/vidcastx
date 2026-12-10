@@ -37,22 +37,19 @@ Use Conventional Commits:
 
 ## Before every commit
 
-Run (or confirm CI runs) locally:
+Nothing. No check runs locally: no format, lint, type check, test, build or migration generation. CI is the gate. Commit, push, and read the pull request's checks (`gh pr checks <n>`, `gh run view <id> --log-failed`).
 
-- `pnpm check-types` — no TypeScript errors
-- `pnpm lint` — no new lint errors
-- `pnpm format` — formatting is clean
+CI's Autofix job commits on your branch when it fixes something (`build: update lockfile`, `build(db): generate migration`, `docs: regenerate the API reference`, `style: format`) and starts CI on the new head. **Pull (`git pull --ff-only`) before your next commit**, or your push is rejected.
 
-If you touched a DB schema:
-
-- `pnpm run db:migrate -- --name="descriptive_name"` was executed
-- The generated migration file is staged in the same commit as the schema change
+Don't make formatting-only commits by hand, and don't hand-align code to please the formatter: Autofix formats.
 
 ## Migration + commit ordering
 
-**Migrations are part of the change that needs them.** Commit the schema update, the generated migration file, and any code that depends on the new schema **together** — not across separate commits. A future `git bisect` must always find a buildable, runnable tree.
+**CI generates the migration.** Commit the schema change and the code that depends on it together, without a migration, and push. Autofix runs drizzle-kit generate, named after the branch (`feat/live-streams` gives `NNNN_live_streams.sql`), and commits it on the branch as `build(db): generate migration`. Never write or generate a migration locally.
 
-See `git-workflow.md` for when to regenerate migrations around pulls/merges.
+If drizzle-kit has a question (is this a rename, or a drop and an add?), Autofix fails and says so. Split the change so there is nothing to ask: add the new column or table, copy the data, and drop the old one in a later pull request.
+
+See `git-workflow.md` and `database.md`.
 
 ## Hooks
 

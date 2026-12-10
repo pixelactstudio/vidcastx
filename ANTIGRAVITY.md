@@ -1,6 +1,6 @@
 # Antigravity Instructions
 
-This file serves as the core instruction set and context for **Antigravity**, derived from project skills and repository structure, ensuring AI-assisted development adheres strictly to VidcastX's architectural standards.
+This file serves as the core instruction set and context for **Antigravity**, derived from project skills and repository structure, ensuring AI-assisted development adheres strictly to Vidcastx's architectural standards.
 
 ## 1. Monorepo & Build System (Turborepo)
 

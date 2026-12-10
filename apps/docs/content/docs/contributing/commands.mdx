@@ -1,0 +1,95 @@
+---
+title: Commands
+description: Every script in the root package.json, what it runs, and which ones you run locally versus the ones only CI runs.
+---
+
+These are the scripts in the root `package.json`. Most hand off to Turbo, which runs the script of the same name in every workspace that defines one, in dependency order.
+
+<Callout title="Only the app runs locally">
+  Locally you run the app: `pnpm dev` and its variants, `pnpm db:migrate` and `pnpm db:studio` against your local
+  database, and the worktree scripts. Everything under [Build and verify](#build-and-verify), `pnpm db:generate` and the
+  API reference export run in CI on the pull request. See [Nothing runs
+  locally](/docs/contributing#nothing-runs-locally).
+</Callout>
+
+## Develop
+
+| Command         | What it runs                 | Notes                                                                                                                                                         |
+| --------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`      | `turbo dev`                  | Every workspace's `dev` script: the API (Bun `--watch`), the web app (Vite), the transcoder (`tsx watch`), Drizzle Studio, the docs and the player test page. |
+| `pnpm dev:app`  | `turbo watch dev -F app...`  | The web app and the workspaces it depends on.                                                                                                                 |
+| `pnpm dev:api`  | `turbo watch dev -F api...`  | The API and the workspaces it depends on.                                                                                                                     |
+| `pnpm dev:docs` | `turbo watch dev -F docs...` | This documentation site on port 4002.                                                                                                                         |
+| `pnpm start`    | `turbo start`                | Each workspace's production `start` script. Turbo builds the dependencies first.                                                                              |
+
+The `...` suffix in `-F app...` selects the workspace and everything it depends on. To target one workspace, use pnpm's filter:
+
+| Command                              | What it starts                                                              |
+| ------------------------------------ | --------------------------------------------------------------------------- |
+| `pnpm --filter transcoder dev`       | The transcoder alone.                                                       |
+| `pnpm --filter live-worker dev:live` | The live worker. `pnpm dev` leaves it out because its script is `dev:live`. |
+| `pnpm --filter @vidcastx/player dev` | The player's test page on port 4003.                                        |
+
+See [Local development](/docs/contributing/local-development) for the services these need.
+
+## Build and verify
+
+CI runs all of these. Run none of them locally.
+
+| Command                 | What it runs                                             | Notes                                                                                                           |
+| ----------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `pnpm build`            | `turbo build`                                            | Builds every workspace with a `build` script.                                                                   |
+| `pnpm check-types`      | `turbo check-types`                                      | `tsc --noEmit` in every workspace.                                                                              |
+| `pnpm lint`             | `vp lint . --deny-warnings`                              | Oxlint through Vite+, with type-aware rules, over the whole repository. Zero warnings allowed.                  |
+| `pnpm lint:fix`         | the same, with `--fix`                                   | Applies autofixes, such as removing unused imports.                                                             |
+| `pnpm format`           | `vp fmt . --check`                                       | Oxfmt through Vite+: formatting, import order and Tailwind class order.                                         |
+| `pnpm format:fix`       | `vp fmt . --write`                                       | Rewrites files in place. Autofix runs it and commits the result as `style: format`.                             |
+| `pnpm knip`             | `knip --cache --cache-location node_modules/.cache/knip` | Unused files, exports and dependencies across every workspace.                                                  |
+| `pnpm lint:ws`          | `pnpm dlx sherif@1.13.0`                                 | Consistency across workspaces, such as mismatched dependency versions. Also runs after `pnpm install`.          |
+| `pnpm test`             | `turbo run test`                                         | Unit and integration tests in every workspace. CI adds coverage and holds each workspace to its floor.          |
+| `pnpm test:unit`        | `turbo run test:unit`                                    | Unit tests only. They need nothing but Node.                                                                    |
+| `pnpm test:integration` | `turbo run test:integration`                             | Integration tests only. They need Docker for Testcontainers, and no `.env` or running compose stack.            |
+| `pnpm test:system`      | `turbo run test:system`                                  | The API, browser and self-host suites against the production images. See [Testing](/docs/contributing/testing). |
+
+Lint, format and knip run once at the repository root, configured by the root `vite.config.ts` and `knip.jsonc`; workspaces have no `lint` or `format` scripts. CI runs the checks as cached Turbo root tasks: `pnpm exec turbo run //#lint //#knip //#lint:ws`.
+
+## Database
+
+These scripts go through `apps/studio`, which runs `drizzle-kit` inside `packages/database` with the root `.env` loaded.
+
+| Command            | What it runs           | Notes                                                                   |
+| ------------------ | ---------------------- | ----------------------------------------------------------------------- |
+| `pnpm db:migrate`  | `drizzle-kit migrate`  | Applies the committed migrations to `DATABASE_URL`.                     |
+| `pnpm db:studio`   | `drizzle-kit studio`   | Opens Drizzle Studio to browse the database. `pnpm dev` also starts it. |
+| `pnpm db:generate` | `drizzle-kit generate` | CI only. Autofix generates the migration and names it after the branch. |
+| `pnpm db:push`     | `drizzle-kit push`     | Never used.                                                             |
+
+<Callout type="warn" title="Don't use db:push">
+  `db:push` changes the database without a migration file, so environments drift apart. The repository rules forbid it.
+  Change the schema, commit and push: CI's Autofix job generates the migration and commits it on your branch as
+  `build(db): generate migration`.
+</Callout>
+
+## API reference
+
+The [API reference](/docs/api-reference) comes from the API's routes. When a route's schema, summary or tags change, CI's Autofix job runs `pnpm --filter api openapi:export` and commits the new `apps/docs/content/openapi.json` as `docs: regenerate the API reference`. The export builds the API in-process and opens no database, Redis or storage connection.
+
+The docs site renders one page per operation from that file at build time, so nothing else is generated. Never edit `openapi.json` by hand. See [Writing docs](/docs/contributing/writing-docs#api-reference).
+
+## Worktrees
+
+| Command                      | What it does                                                                             |
+| ---------------------------- | ---------------------------------------------------------------------------------------- |
+| `pnpm worktree:new <branch>` | Creates a worktree on a new branch from `origin/dev`, copies the env files and installs. |
+| `pnpm worktree:setup`        | Prepares a worktree another tool created. See [Worktrees](/docs/contributing/worktrees). |
+
+## Housekeeping
+
+| Command                 | What it runs                                             | Notes                                                  |
+| ----------------------- | -------------------------------------------------------- | ------------------------------------------------------ |
+| `pnpm clean`            | `git clean -xdf node_modules .turbo`                     | Deletes the root `node_modules` and the Turbo cache.   |
+| `pnpm clean:workspaces` | `turbo run clean`                                        | Runs each workspace's `clean` script.                  |
+| `pnpm bump-deps`        | `npx npm-check-updates --deep -i`                        | Interactive dependency upgrades across all workspaces. |
+| `pnpm bump-ui`          | `npx shadcn@canary add --all --overwrite -c packages/ui` | Pulls every shadcn component into `packages/ui` again. |
+
+Dependency changes need the maintainer's approval first, and CI updates the lockfile. `postinstall` runs `pnpm lint:ws`, and `prepare` installs the Vite+ git hooks (`vp config`), which run the scripts in `.vite-hooks/`.

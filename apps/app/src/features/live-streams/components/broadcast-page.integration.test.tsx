@@ -1,0 +1,136 @@
+// @vitest-environment jsdom
+import { screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+
+import { BroadcastPage } from "#app/features/live-streams/components/broadcast-page";
+import { failure, installFakeApi, reply } from "#app/test/fake-api";
+import { liveStream } from "#app/test/fixtures";
+import { renderInApp } from "#app/test/render";
+
+/**
+ * WebRTC is not in jsdom: the WHIP client is replaced by a fake that records what it was asked to
+ * publish, and the camera by a fake stream. The real client is covered by `whip.test.ts` and, end to
+ * end with Chromium's fake camera, by the system suite.
+ */
+const whip = vi.hoisted(() => ({
+  publish: vi.fn(),
+  stop: vi.fn(),
+}));
+
+vi.mock("#app/features/live-streams/lib/whip", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  publishWhip: whip.publish,
+}));
+
+const ID = "ls_V1StGXR8Z5jdHi6BmyT2a";
+const ITEM = `/api/v1/live-streams/${ID}`;
+const PATHS = ["/live/$liveStreamId"];
+const TARGET = {
+  token: "jwt.publish",
+  expiresAt: "2026-12-09T14:05:00.000Z",
+  whipUrl: `http://live.example.test:8889/live/${ID}/whip`,
+  iceServers: [{ urls: ["turn:turn.example.test:3478"], username: "1:ls", credential: "secret" }],
+};
+
+function fakeMediaStream() {
+  const track = { kind: "video", stop: vi.fn() };
+  return { getTracks: () => [track], getVideoTracks: () => [track], getAudioTracks: () => [], track };
+}
+
+function fakePeerConnection() {
+  const target = new EventTarget();
+  return Object.assign(target, { connectionState: "connected", getSenders: () => [] });
+}
+
+const getUserMedia = vi.fn();
+
+beforeEach(() => {
+  whip.publish.mockReset();
+  whip.stop.mockReset();
+  getUserMedia.mockReset();
+  Object.defineProperty(navigator, "mediaDevices", {
+    configurable: true,
+    value: { getUserMedia, getDisplayMedia: vi.fn() },
+  });
+});
+
+afterEach(() => {
+  Reflect.deleteProperty(navigator, "mediaDevices");
+});
+
+describe("Broadcast page", () => {
+  test("previews the camera, goes live with a fresh publish token, and stops", async () => {
+    const media = fakeMediaStream();
+    getUserMedia.mockResolvedValue(media);
+    whip.publish.mockResolvedValue({ peerConnection: fakePeerConnection(), sessionUrl: "x", stop: whip.stop });
+    const api = installFakeApi()
+      .on("GET", ITEM, reply(liveStream()))
+      .on("POST", `${ITEM}/publish-token`, reply(TARGET));
+    const { user } = await renderInApp(<BroadcastPage liveStreamId={ID} />, { paths: PATHS });
+
+    expect(await screen.findByRole("heading", { name: "Broadcast · Town hall" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Go live" })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Use camera" }));
+    expect(await screen.findByLabelText("Your camera or screen")).toBeInTheDocument();
+    expect(screen.getByText(/Nothing is sent until you go live/)).toBeVisible();
+    expect(api.requestsTo("POST", `${ITEM}/publish-token`)).toHaveLength(0);
+
+    await user.click(screen.getByRole("button", { name: "Go live" }));
+    expect(await screen.findByText("You are broadcasting.")).toBeVisible();
+    expect(api.requestsTo("POST", `${ITEM}/publish-token`)).toHaveLength(1);
+    expect(whip.publish).toHaveBeenCalledWith(media, {
+      whipUrl: TARGET.whipUrl,
+      token: TARGET.token,
+      iceServers: TARGET.iceServers,
+    });
+
+    await user.click(screen.getByRole("button", { name: "Stop broadcasting" }));
+    expect(whip.stop).toHaveBeenCalledTimes(1);
+    expect(await screen.findByRole("button", { name: "Go live" })).toBeEnabled();
+  });
+
+  test("explains a refused camera", async () => {
+    getUserMedia.mockRejectedValue(new DOMException("Permission denied", "NotAllowedError"));
+    installFakeApi().on("GET", ITEM, reply(liveStream()));
+    const { user } = await renderInApp(<BroadcastPage liveStreamId={ID} />, { paths: PATHS });
+
+    await user.click(await screen.findByRole("button", { name: "Use camera" }));
+
+    expect(await screen.findByText(/not allowed to use the camera/)).toBeVisible();
+    expect(whip.publish).not.toHaveBeenCalled();
+  });
+
+  test("shows why the API refused the token", async () => {
+    getUserMedia.mockResolvedValue(fakeMediaStream());
+    installFakeApi()
+      .on("GET", ITEM, reply(liveStream()))
+      .on("POST", `${ITEM}/publish-token`, failure(409, "The live stream is disabled"));
+    const { user } = await renderInApp(<BroadcastPage liveStreamId={ID} />, { paths: PATHS });
+
+    await user.click(await screen.findByRole("button", { name: "Use camera" }));
+    await user.click(await screen.findByRole("button", { name: "Go live" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveAttribute("data-broadcast-phase", "failed");
+    });
+    expect(screen.getAllByText("The live stream is disabled").length).toBeGreaterThan(0);
+    expect(whip.publish).not.toHaveBeenCalled();
+  });
+
+  test("is not offered for a passthrough stream", async () => {
+    installFakeApi().on("GET", ITEM, reply(liveStream({ mode: "passthrough" })));
+    await renderInApp(<BroadcastPage liveStreamId={ID} />, { paths: PATHS });
+
+    expect(await screen.findByText(/passthrough cannot copy into HLS/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Go live" })).not.toBeInTheDocument();
+  });
+
+  test("is for owners and admins only", async () => {
+    installFakeApi().on("GET", ITEM, reply(liveStream()));
+    await renderInApp(<BroadcastPage liveStreamId={ID} />, { role: "member", paths: PATHS });
+
+    expect(await screen.findByText("Owners and admins only")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Use camera" })).not.toBeInTheDocument();
+  });
+});

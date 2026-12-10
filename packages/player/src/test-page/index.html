@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@vidcastx/player test page</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: system-ui, sans-serif;
+      }
+      body {
+        max-width: 64rem;
+        margin: 0 auto;
+        padding: 1.5rem 1rem 4rem;
+      }
+      form {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+        gap: 0.75rem;
+        align-items: end;
+        margin-bottom: 2rem;
+      }
+      label {
+        display: grid;
+        gap: 0.25rem;
+        font-size: 0.875rem;
+      }
+      input {
+        font: inherit;
+        padding: 0.375rem 0.5rem;
+      }
+      section {
+        margin-bottom: 2.5rem;
+      }
+      .themed {
+        --media-accent-color: #e11d48;
+        --media-border-radius: 1rem;
+      }
+      ol.log {
+        max-height: 10rem;
+        overflow-y: auto;
+        font:
+          0.75rem/1.4 ui-monospace,
+          monospace;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>@vidcastx/player</h1>
+    <p>
+      Plays a public and a signed video, and a public live stream, from a running Vidcastx API. The fields fill from the
+      query string (<code>?api=…&amp;public=pb_…&amp;signed=pb_…&amp;token=…&amp;live=pb_…</code>) and are kept there,
+      so a filled-in page can be reloaded or shared.
+    </p>
+
+    <form id="settings">
+      <label>API URL <input name="api" type="url" placeholder="http://localhost:4001" required /></label>
+      <label>Public playback ID <input name="public" placeholder="pb_…" /></label>
+      <label>Signed playback ID <input name="signed" placeholder="pb_…" /></label>
+      <label>Playback token <input name="token" placeholder="eyJ…" /></label>
+      <label>Live stream playback ID <input name="live" placeholder="pb_…" /></label>
+      <button type="submit">Load</button>
+    </form>
+
+    <section>
+      <h2>Public video</h2>
+      <vidcastx-player id="public-player"></vidcastx-player>
+      <ol class="log" id="public-log"></ol>
+    </section>
+
+    <section>
+      <h2>Signed video, themed, starting at 0:05</h2>
+      <vidcastx-player id="signed-player" class="themed" start-time="0:05" muted></vidcastx-player>
+      <ol class="log" id="signed-log"></ol>
+    </section>
+
+    <section>
+      <h2>Live stream, muted so it starts by itself when the stream does</h2>
+      <vidcastx-player id="live-player" muted></vidcastx-player>
+      <ol class="log" id="live-log"></ol>
+    </section>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

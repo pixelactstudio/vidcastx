@@ -1,0 +1,241 @@
+---
+title: AI providers
+description: Configure speech-to-text, an LLM and embeddings for transcripts, captions, chapters, summaries, translation and semantic search, hosted or local.
+---
+
+AI is optional. Vidcastx ships no models: it calls hosted APIs such as OpenAI and Anthropic, or servers you run yourself, such as Ollama or vLLM, and the whole pipeline can run without leaving your network. With no provider configured, uploads, transcoding, playback, webhooks and search by title work the same, and the video page shows the AI status as disabled. What the features do for your users is in [AI](/docs/video/ai); this page is about switching them on.
+
+## What each provider enables
+
+When a video finishes transcoding, the API runs up to four stages, depending on what you configured:
+
+| Stage                | Needs                          | Produces                                                                                    |
+| -------------------- | ------------------------------ | ------------------------------------------------------------------------------------------- |
+| Transcribe           | Speech-to-text                 | A timed transcript, and a `generated` [caption track](/docs/video/captions) in its language |
+| Chapters and summary | An LLM, and the transcript     | A chapter list with start times, and a short summary                                        |
+| Embed                | Embeddings, and the transcript | Vectors for [semantic search](/docs/video/search)                                           |
+| Translate            | An LLM, and the transcript     | A `translated` caption track per language in `AI_CAPTION_LANGUAGES`                         |
+
+Every stage starts from the transcript, so speech-to-text is what turns the pipeline on. A run only starts for a video with a speech track, which the transcoder extracts from any source that has audio.
+
+| Configured                     | Result                                                                                                  |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| Nothing                        | No AI. A video's AI status is `disabled`.                                                               |
+| Only an LLM or only embeddings | No run, since both start from a transcript. An LLM alone can still translate caption tracks you upload. |
+| Speech-to-text                 | Transcript and captions.                                                                                |
+| Speech-to-text and an LLM      | Plus chapters and summary, and translations when `AI_CAPTION_LANGUAGES` is set.                         |
+| Speech-to-text and embeddings  | Plus semantic search.                                                                                   |
+| All three                      | Everything.                                                                                             |
+
+Search works in every case. With embeddings it ranks transcript passages by meaning and returns the second to jump to; without them it matches titles and transcripts as text. The response's `mode` says which one ran.
+
+The `video.ai.ready` [webhook](/docs/integrations/webhook-events) fires when every stage of a run has finished, and `video.captions.ready` when a caption track is stored. A caption track you uploaded in the transcript's language is never replaced by a generated one.
+
+## Settings
+
+All of these are API settings in `prod.env`. The live worker also reads the three speech-to-text settings for [live captions](/docs/live/live-captions), and the compose file passes them to it.
+
+| Variable                 | Default                     | Notes                                                                                                     |
+| ------------------------ | --------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `AI_STT_BASE_URL`        | `https://api.openai.com/v1` | Where `/audio/transcriptions` lives. Speech-to-text is on when this or the key is set.                    |
+| `AI_STT_API_KEY`         | none                        | Bearer key for speech-to-text.                                                                            |
+| `AI_STT_MODEL`           | `whisper-1`                 |                                                                                                           |
+| `ANTHROPIC_API_KEY`      | none                        | Claude for chapters, summaries and translation.                                                           |
+| `ANTHROPIC_BASE_URL`     | `https://api.anthropic.com` | Where Claude requests go, for a gateway or proxy.                                                         |
+| `AI_LLM_PROVIDER`        | inferred                    | `anthropic` or `openai-compatible`. See [Choosing the LLM](#choosing-the-llm).                            |
+| `AI_LLM_BASE_URL`        | `https://api.openai.com/v1` | An OpenAI-compatible `/chat/completions` server, such as `http://ollama:11434/v1`. Never used for Claude. |
+| `AI_LLM_API_KEY`         | none                        | Bearer key for that server. Local servers usually need none.                                              |
+| `AI_LLM_MODEL`           | `claude-sonnet-5-5`         | The model name. Required for an OpenAI-compatible server, which has no default.                           |
+| `AI_EMBEDDINGS_BASE_URL` | `https://api.openai.com/v1` | Where `/embeddings` lives. Embeddings are on when this or the key is set.                                 |
+| `AI_EMBEDDINGS_API_KEY`  | none                        | Bearer key for embeddings.                                                                                |
+| `AI_EMBEDDINGS_MODEL`    | `text-embedding-3-small`    | Must return 1536-dimension vectors, the size the search index stores.                                     |
+| `AI_CAPTION_LANGUAGES`   | none                        | Languages every transcript's captions are translated into, as comma-separated BCP 47 tags: `es,fr,pt-BR`. |
+| `AI_WORKER_ENABLED`      | `true`                      | Run the AI worker in this API process. Set `false` on API replicas that should only serve HTTP.           |
+
+The smallest setup is an OpenAI key for speech-to-text and embeddings, and an Anthropic key for the LLM:
+
+```bash title="prod.env"
+AI_STT_API_KEY=sk-...
+AI_EMBEDDINGS_API_KEY=sk-...
+ANTHROPIC_API_KEY=sk-ant-...
+```
+
+Apply it with `docker compose -f docker-compose.prod.yml --env-file prod.env up -d`. The API runs the AI worker in its own process; it starts when speech-to-text or an LLM is configured and logs `[ai] AI worker started`.
+
+### Choosing the LLM
+
+Chapters, summaries and caption translation use one LLM. `AI_LLM_PROVIDER` names it. When it is empty, Vidcastx picks the first match:
+
+1. `AI_LLM_BASE_URL` is set: the OpenAI-compatible server at that URL.
+2. `ANTHROPIC_API_KEY` is set: Claude.
+3. `AI_LLM_API_KEY` is set: OpenAI's own API.
+4. None of them: no LLM, so no chapters, summary or translation.
+
+The two base URLs do different jobs. Setting `AI_LLM_BASE_URL` selects an OpenAI-compatible server. `ANTHROPIC_BASE_URL` only moves where Claude requests go and never selects a provider.
+
+The API refuses to start, with a message naming the problem, when the chosen provider is missing what it needs: `AI_LLM_PROVIDER=anthropic` without `ANTHROPIC_API_KEY`, an OpenAI-compatible server without `AI_LLM_MODEL`, or a tag in `AI_CAPTION_LANGUAGES` that is not a language tag.
+
+Claude replies through structured outputs, so its JSON always fits the schema. An OpenAI-compatible server is asked for a JSON object (`response_format: json_object`), with the schema in the prompt. Vidcastx validates every reply. An invalid one is sent back to the model with the error, once; a second invalid reply fails the stage with an error naming the model, and the job's retries apply. The AI job records which provider ran it.
+
+## Caption translation
+
+The LLM translates a video's captions into other languages, in two ways:
+
+| Trigger    | How                                                                                                                                                                                          | Needs                                                    |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Every run  | `AI_CAPTION_LANGUAGES=es,fr,de` adds a translate stage per language after the transcript. The transcript's own language is skipped.                                                          | Speech-to-text and the LLM                               |
+| On request | `POST /api/v1/videos/{id}/captions/translate` with `{ "languages": ["es", "fr"] }`, or the captions card on the video page. Runs only the translations and sends no second `video.ai.ready`. | The LLM only, so uploaded captions can be translated too |
+
+The source is the track in the transcript's language, or else the oldest track that is not itself a translation. Cues go to the model in batches of 50, numbered, and the reply must hold the same numbers in the same order. A bad reply is asked for once more; a second one fails that language. Every cue keeps its timing line and cue settings, so the translation lines up exactly as the source does.
+
+Each finished language is saved as a `translated` track, replacing an earlier translation in that language, and sends `video.captions.ready`. A track you uploaded in that language is never replaced: that language is skipped. Each language is its own job, listed by `GET /api/v1/videos/{id}/insights` as a `translate` stage with its `language`, status and `tokensUsed`. A new transcript only translates the languages in `AI_CAPTION_LANGUAGES` again; translations asked for by hand keep their text until you ask again.
+
+## Failures and re-runs
+
+If a stage fails, the video still plays. A run gets up to three attempts, 30 seconds and then 60 seconds apart, and a retry repeats only the stages that did not finish. A failure shows on the video's AI status, and the API logs `[ai] Stage <stage> (<job id>) failed` with the cause.
+
+To run the whole pipeline again, for example after you add a provider to an instance that already has videos, call `POST /api/v1/videos/{id}/ai/rerun` (owner or admin, and API keys) or use the re-run action on the video page. It replaces the earlier outputs.
+
+## Local and self-hosted models
+
+Each provider speaks an OpenAI-compatible HTTP API, so each can be a server you run. Set its base URL and model; a key is only needed if your server asks for one.
+
+The API runs in a container, where `localhost` is the container itself. Run the model servers as services on the same Compose network and use their service names, as below, or reach the host as `host.docker.internal` (on Linux, add `extra_hosts: ["host.docker.internal:host-gateway"]` to the `api` service). Add the services in a `docker-compose.override.yml` next to `docker-compose.prod.yml`, and pass both files on every command:
+
+```bash
+docker compose -f docker-compose.prod.yml -f docker-compose.override.yml --env-file prod.env up -d
+```
+
+### Ollama
+
+[Ollama](https://ollama.com) serves an OpenAI-compatible API under `/v1` and honors JSON mode.
+
+```yaml title="docker-compose.override.yml"
+services:
+  ollama:
+    image: ollama/ollama
+    environment:
+      OLLAMA_CONTEXT_LENGTH: "32768"
+    volumes:
+      - ollama:/root/.ollama
+    restart: unless-stopped
+
+volumes:
+  ollama:
+```
+
+Pull a model once, then point Vidcastx at it:
+
+```bash
+docker compose -f docker-compose.prod.yml -f docker-compose.override.yml --env-file prod.env exec ollama ollama pull qwen3:8b
+```
+
+```bash title="prod.env"
+AI_LLM_BASE_URL=http://ollama:11434/v1
+AI_LLM_MODEL=qwen3:8b
+```
+
+Ollama's default context window is small and silently cuts long prompts, which loses the end of long transcripts. `OLLAMA_CONTEXT_LENGTH` raises it.
+
+### vLLM
+
+[vLLM](https://docs.vllm.ai) serves Hugging Face models behind an OpenAI-compatible API and needs a GPU. `--api-key` is optional; when you set it, give Vidcastx the same value.
+
+```yaml title="docker-compose.override.yml"
+services:
+  vllm:
+    image: vllm/vllm-openai
+    command: ["--model", "Qwen/Qwen3-8B", "--max-model-len", "32768", "--api-key", "change-me"]
+    volumes:
+      - hf-cache:/root/.cache/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+
+volumes:
+  hf-cache:
+```
+
+```bash title="prod.env"
+AI_LLM_BASE_URL=http://vllm:8000/v1
+AI_LLM_API_KEY=change-me
+AI_LLM_MODEL=Qwen/Qwen3-8B
+```
+
+### Fully offline
+
+With three local servers, no audio or text leaves your network:
+
+| Job            | Server                                                                                      | Endpoint used              |
+| -------------- | ------------------------------------------------------------------------------------------- | -------------------------- |
+| Speech-to-text | [Speaches](https://speaches.ai), faster-whisper behind an OpenAI-compatible API             | `/v1/audio/transcriptions` |
+| LLM            | Ollama or vLLM, as above                                                                    | `/v1/chat/completions`     |
+| Embeddings     | [Text Embeddings Inference](https://github.com/huggingface/text-embeddings-inference) (TEI) | `/v1/embeddings`           |
+
+```yaml title="docker-compose.override.yml"
+services:
+  speaches:
+    image: ghcr.io/speaches-ai/speaches:latest-cpu
+    volumes:
+      - hf-cache:/home/ubuntu/.cache/huggingface/hub
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama
+    environment:
+      OLLAMA_CONTEXT_LENGTH: "32768"
+    volumes:
+      - ollama:/root/.ollama
+    restart: unless-stopped
+
+  embeddings:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-latest
+    command: ["--model-id", "Alibaba-NLP/gte-Qwen2-1.5B-instruct"]
+    volumes:
+      - tei-data:/data
+    restart: unless-stopped
+
+volumes:
+  hf-cache:
+  ollama:
+  tei-data:
+```
+
+```bash title="prod.env"
+AI_STT_BASE_URL=http://speaches:8000/v1
+AI_STT_MODEL=Systran/faster-whisper-small
+
+AI_LLM_BASE_URL=http://ollama:11434/v1
+AI_LLM_MODEL=qwen3:8b
+
+AI_EMBEDDINGS_BASE_URL=http://embeddings:80/v1
+AI_EMBEDDINGS_MODEL=Alibaba-NLP/gte-Qwen2-1.5B-instruct
+```
+
+Each server downloads its model the first time, and after that nothing needs the internet. Download the Whisper model into Speaches before the first video (see the Speaches docs), and pull the Ollama model as above. With [live captions](/docs/live/live-captions), the live worker uses the same speech-to-text server.
+
+Check these when you choose models:
+
+| Requirement                       | Why                                                                                                                                                                                                      |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Embeddings have 1536 dimensions   | The search index stores 1536. `gte-Qwen2-1.5B-instruct` returns 1536; many small models do not (`nomic-embed-text` returns 768, `bge-m3` 1024), and the embed stage then fails with a message saying so. |
+| Speech-to-text returns segments   | Vidcastx asks for `verbose_json` with segment timestamps, which Speaches and the OpenAI API both return.                                                                                                 |
+| The LLM follows JSON instructions | Replies are validated against a schema, as described in [Choosing the LLM](#choosing-the-llm).                                                                                                           |
+
+## Costs
+
+Hosted providers bill you directly; Vidcastx computes no price. Local servers cost only their hardware.
+
+| Job                  | Billed by the provider per                                                                                                                       |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Speech-to-text       | Minute of audio. The worker sends a compressed mono speech track, not the video. Live captions bill every minute a stream with captions is live. |
+| Chapters and summary | Token of transcript sent and text returned.                                                                                                      |
+| Caption translation  | Token, once per language: every cue goes out and comes back translated.                                                                          |
+| Embeddings           | Token of transcript.                                                                                                                             |
+
+Vidcastx records the tokens each chapters, translation and embeddings stage used on its job, including the tokens of a translation that failed. Check spend on your provider's side. To limit it, leave out the providers you do not need. Because a retry repeats only unfinished stages, a failed stage does not bill the ones that succeeded again.

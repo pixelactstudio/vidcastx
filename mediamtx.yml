@@ -1,0 +1,166 @@
+# MediaMTX (https://github.com/bluenviron/mediamtx, MIT): live ingest for Vidcastx.
+#
+# Runs as the `mediamtx` service of the `live` compose profile. Settings left out keep MediaMTX's
+# defaults; any setting can be overridden with an MTX_<NAME> environment variable (the compose
+# files do that for the API address and RTMPS).
+#
+# - Encoders publish over RTMP (1935/tcp), SRT (8890/udp) or, with a certificate, RTMPS (1936/tcp),
+#   to the path live/<live stream id>, with the stream key as the connection's password.
+# - Every publish and read is checked by the API (POST /api/internal/live/auth).
+# - RTSP (8554) is for the live worker only: it stays on the internal network, never published.
+# - The control API (9997) is how the API checks hook events and reconciles; internal only.
+# - HLS (8888) is Low-Latency HLS for `latency: low` streams (L9), read by the API and the live workers (internal).
+# - WebRTC playback (WHEP): see the WebRTC block below.
+# - With several ingest servers, each MediaMTX names itself: VIDCASTX_INGEST_SERVER (its ID in the API's
+#   LIVE_INGEST_SERVERS) goes into the hooks below, and MTX_AUTHHTTPADDRESS ends in `?server=<id>`, so the
+#   API refuses an encoder on a server its stream is not placed on. Unset on a single-server install.
+# - The hooks tell the API when a stream goes online and offline. They run wget, which is why the
+#   image is the `-ffmpeg` variant (Alpine): the plain image has no shell tools at all.
+# - Live streams whose session records are recorded to fMP4 segments under /recordings, a volume
+#   shared with the live workers next to it. Recording is off here; when a recording session's encoder comes
+#   online the API gives its path a configuration of its own with `record: true` (control API,
+#   config/paths/replace), which MediaMTX applies without dropping the publisher, and drops it once
+#   the session is over. When a session ends the worker joins its segments (without re-encoding),
+#   uploads the file as the session's recording video and deletes them.
+
+logLevel: info
+logDestinations: [stdout]
+
+readTimeout: 10s
+writeTimeout: 10s
+
+###############################################
+# Authentication: the API decides.
+
+authMethod: http
+# Overridden by MTX_AUTHHTTPADDRESS where the API lives elsewhere (local development).
+authHTTPAddress: http://api:4001/api/internal/live/auth
+# The control API and metrics are only reachable inside the compose network.
+authHTTPExclude:
+  - action: api
+  - action: metrics
+  - action: pprof
+
+###############################################
+# Control API (internal network only)
+
+api: true
+apiAddress: :9997
+
+metrics: false
+pprof: false
+playback: false
+
+###############################################
+# Protocols: RTMP and SRT for encoders, RTSP for the live worker, WebRTC for viewers. Everything
+# else is off.
+
+rtsp: true
+rtspTransports: [tcp]
+rtspEncryption: "no"
+rtspAddress: :8554
+# External authentication only works with basic credentials.
+rtspAuthMethods: [basic]
+
+rtmp: true
+# "optional" turns on RTMPS on :1936 next to RTMP; it needs MTX_RTMPSERVERKEY and MTX_RTMPSERVERCERT.
+rtmpEncryption: "no"
+rtmpAddress: :1935
+rtmpsAddress: :1936
+
+srt: true
+srtAddress: :8890
+
+# Low-Latency HLS (L9): packages `latency: low` sessions, the live worker's renditions
+# (live/<id>/<rendition>) or a passthrough stream's own path. Only the API and the live worker read it,
+# as MediaMTX's "CDN": MTX_HLSCDNSECRET (the live read secret) in `Authorization: Bearer`, which skips
+# per-viewer sessions. Viewers reach it through the API's playback routes, never directly.
+hls: true
+hlsAddress: :8888
+hlsVariant: lowLatency
+# Muxers start when the worker first asks (before the stream turns active), not for every stream.
+hlsAlwaysRemux: false
+# Parts of ~200 ms; a segment closes on the first keyframe after 1 s, so every 2 s with our GOP.
+hlsPartDuration: 200ms
+hlsSegmentDuration: 1s
+hlsSegmentCount: 7
+hlsMuxerCloseAfter: 60s
+moq: false
+
+###############################################
+# WebRTC (WHEP playback for live streams that opt in). Viewers' offers reach MediaMTX through the
+# API (POST /api/v1/playback/<playback id>/whep), so the HTTP listener (8889) stays on the internal
+# network; only the media leaves it, over the UDP port (8189), which viewers must reach. The compose
+# files set MTX_WEBRTCLOCALUDPADDRESS and MTX_WEBRTCADDITIONALHOSTS (the public address viewers
+# reach this server on) from LIVE_WEBRTC_UDP_PORT and LIVE_WEBRTC_HOSTS.
+
+webrtc: true
+webrtcAddress: :8889
+webrtcEncryption: false
+webrtcLocalUDPAddress: :8189
+webrtcLocalTCPAddress: ""
+webrtcIPsFromInterfaces: true
+webrtcAdditionalHosts: []
+webrtcICEServers2: []
+# --- end of WebRTC ---
+
+###############################################
+# Paths: only live/<live stream id> (encoders), live/<live stream id>/<rendition> (the live
+# worker, low latency) and webrtc/<live stream id> (the WebRTC relay). Any other path is refused.
+
+# Everything a live path needs is here, so the recording configuration the API adds for one path
+# (`live/<id>` with `record: true`) differs from the pattern below only in `record`: MediaMTX then
+# switches an online path over without dropping its publisher or readers.
+pathDefaults:
+  source: publisher
+  # A second encoder on a live stream is refused instead of replacing the first.
+  overridePublisher: false
+  # Recording, when the API turns it on for a path: /recordings/live/<id>/<start, UTC>.mp4. A new
+  # file starts on every (re)connect and every hour. The live worker deletes a session's files once
+  # its recording is uploaded; what is left behind (a recording that could not be saved) is deleted
+  # after a week.
+  record: false
+  recordPath: /recordings/%path/%Y-%m-%d_%H-%M-%S-%f
+  recordFormat: fmp4
+  recordPartDuration: 1s
+  recordSegmentDuration: 1h
+  recordDeleteAfter: 7d
+  # $MTX_PATH is live/<id>, never the key. $VIDCASTX_API_URL and $VIDCASTX_INGEST_SERVER (empty when unset)
+  # come from the container's environment.
+  runOnOnline: >-
+    wget -q -O /dev/null -T 10 --header "Content-Type: application/json"
+    --post-data '{"event":"online","path":"$MTX_PATH","server":"$VIDCASTX_INGEST_SERVER"}' $VIDCASTX_API_URL/api/internal/live/events
+  runOnOffline: >-
+    wget -q -O /dev/null -T 10 --header "Content-Type: application/json"
+    --post-data '{"event":"offline","path":"$MTX_PATH","server":"$VIDCASTX_INGEST_SERVER"}' $VIDCASTX_API_URL/api/internal/live/events
+
+paths:
+  # live/<live stream id>, and its renditions and webrtc/<live stream id> below: any other path is refused. Recording off (pathDefaults).
+  "~^live/ls_[0-9A-Za-z]{21}$":
+
+  # L9: the renditions the live worker publishes back for Low-Latency HLS (`latency: low`, standard
+  # mode). Only the worker may publish here (the API checks). No hooks and no recording: the stream's
+  # status and recording follow the encoder's path above. A restarted worker FFmpeg takes its
+  # rendition back.
+  "~^live/ls_[0-9A-Za-z]{21}/[0-9a-z]{1,16}$":
+    overridePublisher: true
+    runOnOnline: ""
+    runOnOffline: ""
+
+  # WebRTC playback of live/<id>. WebRTC cannot carry AAC, the audio of RTMP and most encoders, so
+  # while at least one viewer watches, FFmpeg relays the stream here with the video copied (the
+  # encoder's one quality) and the audio as Opus. It reads and publishes as `live-relay` with
+  # LIVE_READ_SECRET; viewers read with their playback ID and token, both checked by the API.
+  # Not a stream of its own: no online and offline events, and never recorded.
+  "~^webrtc/(ls_[0-9A-Za-z]{21})$":
+    runOnOnline: ""
+    runOnOffline: ""
+    record: false
+    runOnDemand: >-
+      ffmpeg -hide_banner -loglevel warning -fflags nobuffer -rtsp_transport tcp
+      -i rtsp://live-relay:$LIVE_READ_SECRET@localhost:$RTSP_PORT/live/$G1
+      -map 0:v -map 0:a? -c:v copy -c:a libopus -ar 48000 -ac 2 -b:a 128k
+      -f rtsp -rtsp_transport tcp rtsp://live-relay:$LIVE_READ_SECRET@localhost:$RTSP_PORT/$MTX_PATH
+    runOnDemandRestart: true
+    runOnDemandStartTimeout: 10s
+    runOnDemandCloseAfter: 10s

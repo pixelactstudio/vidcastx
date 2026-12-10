@@ -1,0 +1,451 @@
+# ─── Vidcastx nightly ─────────────────────────────────
+# Everything CI leaves out, on the integration branch (dev), once a night, and skipped when dev has not moved since the
+# last green nightly:
+#
+#   dispatch  the schedule's only job: starts this workflow on dev, with skip_if_passed (see below)
+#   plan      the commit to test, and whether an earlier nightly already passed on it
+#   tests     every unit and integration suite, with no affected filter, in shards (Docker, Testcontainers, FFmpeg)
+#   system    every system suite (API, browser, self-host) against the production images
+#   dast      OWASP ZAP against the running stack: the baseline scan on the web app, the API scan driven by the
+#             exported OpenAPI document (apps/system/src/nightly-dast.ts)
+#   load      k6 against the running stack: playback and the upload API, with thresholds (apps/system/src/nightly-load.ts)
+#   semgrep   the full Semgrep scan; CI only fails on findings a change introduces (CodeQL stays weekly)
+#   images    builds the three images and writes the build cache the system, DAST and load jobs read
+#   nightly   the result: a table in the summary, and a red run when any job failed
+#
+# A failed job says why in its summary (scripts/ci-failure-summary.sh), and its logs, traces and reports are artifacts.
+#
+# GitHub starts scheduled workflows from the default branch (main), and gives them that branch's caches. A job that
+# checked out and ran another branch there could write to those caches, so the schedule never does: its one job calls
+# `gh workflow run nightly.yml --ref dev -f skip_if_passed=true`, and the run that does the work is a
+# `workflow_dispatch` on dev, with dev's own code and caches. Every job but the dispatch runs only on
+# `workflow_dispatch` and checks out the ref it was started on, tests that commit and never another ref. By hand
+# (`gh workflow run nightly.yml --ref <branch>`, or Run workflow in the Actions tab) it tests that branch and always
+# runs; tick `skip_if_passed` to skip a commit that already passed. The tool images are pinned below and kept current by
+# Renovate (.github/renovate.json).
+name: Nightly
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+    inputs:
+      skip_if_passed:
+        description: Skip when a nightly already passed on this commit (what the schedule sets).
+        type: boolean
+        required: false
+        default: false
+
+concurrency:
+  group: nightly-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TURBO_TELEMETRY_DISABLED: 1
+  DO_NOT_TRACK: 1
+  # A fully static FFmpeg build (ffmpeg and ffprobe), copied out of the image and cached. As in ci.yml.
+  # renovate: datasource=docker depName=mwader/static-ffmpeg
+  FFMPEG_IMAGE: mwader/static-ffmpeg:7.1.1@sha256:11a44711684c0b9f754c047dcd64235b8b52deab251bd0e0a86f22faa160749c
+  # renovate: datasource=docker depName=semgrep/semgrep
+  SEMGREP_IMAGE: semgrep/semgrep:1.186.0
+  # renovate: datasource=docker depName=ghcr.io/zaproxy/zaproxy
+  ZAP_IMAGE: ghcr.io/zaproxy/zaproxy:2.17.0
+  # renovate: datasource=docker depName=grafana/k6
+  K6_IMAGE: grafana/k6:1.8.3
+
+jobs:
+  # The schedule's only job. It checks out nothing and runs no repository code: it asks GitHub to start the nightly
+  # on dev. The token may dispatch (actions: write); a push made with it starts no run, a dispatch does.
+  dispatch:
+    name: Start the nightly on dev
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch the nightly on dev
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh workflow run nightly.yml --ref dev -f skip_if_passed=true
+          echo "Started the nightly on dev; it skips the night when dev already passed." >> "$GITHUB_STEP_SUMMARY"
+
+  plan:
+    name: Plan
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      sha: ${{ steps.target.outputs.sha }}
+      run: ${{ steps.target.outputs.run }}
+    steps:
+      # The ref this run was started on, and nothing else: its scripts run here.
+      - name: Check out the branch to test
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Skip when the branch has not moved since the last green nightly
+        id: target
+        env:
+          SKIP_IF_PASSED: ${{ inputs.skip_if_passed }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha="$(git rev-parse HEAD)"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          if [ "$SKIP_IF_PASSED" = true ] && passed_run="$(scripts/ci-find-passed-run.sh "nightly-tested-$sha" Nightly workflow_dispatch)"; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "Nightly run [$passed_run](https://github.com/$GITHUB_REPOSITORY/actions/runs/$passed_run) already passed on $GITHUB_REF_NAME at ${sha:0:8}, so this run tests nothing." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
+          printf '%s\n' "$sha" > tested-commit.txt
+          echo "Testing $GITHUB_REF_NAME at ${sha:0:8}." >> "$GITHUB_STEP_SUMMARY"
+
+      # The next nightly finds this artifact and, if this run ends green, skips the same commit.
+      - name: Record the tested commit
+        if: steps.target.outputs.run == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-tested-${{ steps.target.outputs.sha }}
+          path: tested-commit.txt
+          retention-days: 30
+          overwrite: true
+
+  # Every workspace's unit tests (shard 1) and integration tests, in two shards like CI's widest run, without --affected
+  # and without coverage (CI holds the floors).
+  tests:
+    name: Tests (${{ matrix.shard }}/2)
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    env:
+      SHARD: ${{ matrix.shard }}/2
+    steps:
+      - name: Check out the tested commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Restore FFmpeg
+        id: ffmpeg-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/ffmpeg
+          key: ffmpeg-${{ runner.os }}-${{ runner.arch }}-${{ env.FFMPEG_IMAGE }}
+
+      # Not apt: an apt-get install of ffmpeg once hung for 20 minutes. A pinned static build instead.
+      - name: Install FFmpeg
+        if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 5
+        run: |
+          mkdir -p ~/.local/ffmpeg
+          timeout 240 docker pull --quiet "$FFMPEG_IMAGE"
+          container="$(docker create "$FFMPEG_IMAGE")"
+          docker cp "$container:/ffmpeg" ~/.local/ffmpeg/ffmpeg
+          docker cp "$container:/ffprobe" ~/.local/ffmpeg/ffprobe
+          docker rm "$container"
+          docker image rm "$FFMPEG_IMAGE"
+
+      - name: Put FFmpeg on the PATH
+        run: |
+          echo "$HOME/.local/ffmpeg" >> "$GITHUB_PATH"
+          "$HOME/.local/ffmpeg/ffmpeg" -hide_banner -version | head -n 1
+
+      - name: Set up the workspace
+        id: setup
+        uses: ./.github/actions/setup
+
+      - name: Unit tests
+        if: matrix.shard == 1
+        shell: bash
+        run: pnpm exec turbo run test:unit --continue 2>&1 | tee "$RUNNER_TEMP/unit-tests.log"
+
+      - name: Integration tests
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        shell: bash
+        run: pnpm exec turbo run test:integration --continue --concurrency=1 -- --shard="$SHARD" 2>&1 | tee "$RUNNER_TEMP/integration-tests.log"
+
+      - name: Say why it failed
+        if: failure()
+        run: scripts/ci-failure-summary.sh "Tests ($SHARD)" "$RUNNER_TEMP/unit-tests.log" "$RUNNER_TEMP/integration-tests.log"
+
+      - name: Upload the logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-tests-${{ matrix.shard }}
+          path: ${{ runner.temp }}/*.log
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Free the runner's disk
+        if: always()
+        run: docker image prune --all --force > /dev/null
+
+  # The images docker-compose.prod.yml runs. This job builds them and writes the cache (dev's, on the nightly) the
+  # next jobs, and the next night, start from.
+  images:
+    name: Images
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # The tag, and the public addresses the app image bakes in: the system suites' defaults
+      # (apps/system/src/config.ts), as in ci.yml, so CI and the nightly build the same images from one cache.
+      VIDCASTX_TAG: system
+      APP_URL: http://localhost:14000
+      API_PUBLIC_URL: http://localhost:14001
+      BUILDX_NO_DEFAULT_ATTESTATIONS: 1
+    steps:
+      - name: Check out the tested commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the images and write the cache
+        uses: ./.github/actions/system-images
+        with:
+          write-cache: "true"
+
+  # Every system suite against the production images, as in CI, in the same two shards.
+  system:
+    name: System (${{ matrix.name }})
+    needs: [plan, images]
+    if: ${{ !cancelled() && needs.plan.outputs.run == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: api, browser
+            artifact: api-browser
+            suites: api browser
+          - name: selfhost
+            artifact: selfhost
+            suites: selfhost
+    env:
+      VIDCASTX_TAG: system
+      APP_URL: http://localhost:14000
+      API_PUBLIC_URL: http://localhost:14001
+      BUILDX_NO_DEFAULT_ATTESTATIONS: 1
+      SUITES: ${{ matrix.suites }}
+      SYSTEM_SKIP_BUILD: true
+    steps:
+      - name: Check out the tested commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The upgrade suite checks out the previous release: it needs the tags and origin/main.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Build the images from the cache
+        uses: ./.github/actions/system-images
+
+      - name: Set up the workspace
+        id: setup
+        uses: ./.github/actions/setup
+
+      - name: Install Chromium for Playwright
+        if: contains(matrix.suites, 'browser')
+        run: pnpm --filter @vidcastx/system exec playwright install --with-deps chromium
+
+      - name: Run the ${{ matrix.name }} suites
+        shell: bash
+        run: |
+          read -ra suites <<<"$SUITES"
+          pnpm --filter @vidcastx/system exec node src/run.ts "${suites[@]}" 2>&1 | tee "$RUNNER_TEMP/system.log"
+
+      - name: Say why it failed
+        if: failure()
+        run: scripts/ci-failure-summary.sh "System (${{ matrix.name }})" "$RUNNER_TEMP/system.log"
+
+      - name: Upload traces, screenshots, service logs and the log
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-system-${{ matrix.artifact }}
+          path: |
+            apps/system/artifacts
+            ${{ runner.temp }}/system.log
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Free the runner's disk
+        if: always()
+        run: docker image prune --all --force > /dev/null
+
+  # ZAP against a fresh stack. The scans and the pass/fail rule are in apps/system/src/nightly-dast.ts.
+  dast:
+    name: DAST (OWASP ZAP)
+    needs: [plan, images]
+    if: ${{ !cancelled() && needs.plan.outputs.run == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      VIDCASTX_TAG: system
+      APP_URL: http://localhost:14000
+      API_PUBLIC_URL: http://localhost:14001
+      BUILDX_NO_DEFAULT_ATTESTATIONS: 1
+      SYSTEM_SKIP_BUILD: true
+    steps:
+      - name: Check out the tested commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the images from the cache
+        uses: ./.github/actions/system-images
+
+      - name: Set up the workspace
+        uses: ./.github/actions/setup
+
+      - name: Scan the running stack
+        shell: bash
+        run: pnpm --filter @vidcastx/system run nightly:dast 2>&1 | tee "$RUNNER_TEMP/dast.log"
+
+      - name: Say why it failed
+        if: failure()
+        run: scripts/ci-failure-summary.sh "DAST" "$RUNNER_TEMP/dast.log"
+
+      - name: Upload the reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dast-reports
+          path: |
+            apps/system/artifacts/dast
+            apps/system/artifacts/logs
+            ${{ runner.temp }}/dast.log
+          retention-days: 30
+          if-no-files-found: ignore
+
+      - name: Free the runner's disk
+        if: always()
+        run: docker image prune --all --force > /dev/null
+
+  # k6 against a fresh stack. The scenarios are in apps/system/load, the driver in apps/system/src/nightly-load.ts.
+  load:
+    name: Load (k6)
+    needs: [plan, images]
+    if: ${{ !cancelled() && needs.plan.outputs.run == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      VIDCASTX_TAG: system
+      APP_URL: http://localhost:14000
+      API_PUBLIC_URL: http://localhost:14001
+      BUILDX_NO_DEFAULT_ATTESTATIONS: 1
+      SYSTEM_SKIP_BUILD: true
+    steps:
+      - name: Check out the tested commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the images from the cache
+        uses: ./.github/actions/system-images
+
+      - name: Set up the workspace
+        uses: ./.github/actions/setup
+
+      - name: Run the load scenarios
+        shell: bash
+        run: pnpm --filter @vidcastx/system run nightly:load 2>&1 | tee "$RUNNER_TEMP/load.log"
+
+      - name: Say why it failed
+        if: failure()
+        run: scripts/ci-failure-summary.sh "Load" "$RUNNER_TEMP/load.log"
+
+      - name: Upload the reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: load-reports
+          path: |
+            apps/system/artifacts/load
+            apps/system/artifacts/logs
+            ${{ runner.temp }}/load.log
+          retention-days: 30
+          if-no-files-found: ignore
+
+      - name: Free the runner's disk
+        if: always()
+        run: docker image prune --all --force > /dev/null
+
+  # Docker only, no install. Every file, unlike CI's scan of what a change adds. The four excluded rules are the
+  # supply-chain hardening checks the registry's rule packs run on pnpm-workspace.yaml and .github/renovate.json: the
+  # install policies they ask for (blockExoticSubdeps, minimumReleaseAge, trustPolicy) are the owner's call, not a CI
+  # change. Remove an exclusion when its setting lands.
+  semgrep:
+    name: SAST (Semgrep, full)
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the tested commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Scan every file
+        shell: bash
+        run: >-
+          docker run --rm -v "$PWD:/src" -w /src
+          -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/src
+          "$SEMGREP_IMAGE"
+          semgrep scan --config p/typescript --config p/owasp-top-ten --error --metrics off
+          --exclude-rule package_managers.renovate.renovate-missing-minimum-release-age.renovate-missing-minimum-release-age
+          --exclude-rule package_managers.pnpm.pnpm-block-exotic-sub-dependencies.pnpm-block-exotic-sub-dependencies
+          --exclude-rule package_managers.pnpm.pnpm-missing-minimum-release-age.pnpm-minimum-release-age
+          --exclude-rule package_managers.pnpm.pnpm-trust-policy.pnpm-trust-policy
+          2>&1 | tee "$RUNNER_TEMP/semgrep.log"
+
+      - name: Say why it failed
+        if: failure()
+        run: scripts/ci-failure-summary.sh "Semgrep" "$RUNNER_TEMP/semgrep.log"
+
+  nightly:
+    name: Nightly result
+    if: ${{ always() && github.event_name == 'workflow_dispatch' }}
+    needs: [plan, tests, images, system, dast, load, semgrep]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Skipped jobs pass: when the plan finds the commit already green, nothing else runs.
+      - name: Summarize the jobs and fail if any failed or was cancelled
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo "### Nightly result"
+            echo
+            echo "| Job | Result |"
+            echo "| --- | --- |"
+            echo "$NEEDS" | jq -r 'to_entries[] | "| \(.key) | \(.value.result) |"'
+            echo
+            echo "[Artifacts and logs]($RUN_URL)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          bad="$(echo "$NEEDS" | jq -r '[to_entries[] | select(.value.result == "failure" or .value.result == "cancelled") | .key] | join(", ")')"
+          if [ -n "$bad" ]; then
+            echo "::error::Nightly failed: $bad. The job summaries say why."
+            exit 1
+          fi

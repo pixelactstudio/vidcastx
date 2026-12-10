@@ -1,0 +1,362 @@
+---
+title: Verifying webhooks
+description: Check the Vidcastx-Signature header on every webhook delivery, with examples in TypeScript, Python and Go and the raw-body traps to avoid.
+---
+
+Vidcastx signs every [webhook](/docs/integrations/webhooks) delivery with the endpoint's signing secret. Anyone who learns your endpoint's URL can send it requests, so check the signature before you act on a request, and reject it when the check fails.
+
+## The signature header
+
+Each delivery carries a `Vidcastx-Signature` header:
+
+```text
+Vidcastx-Signature: t=1796892903,v1=5f2b8c0e4d1a9f7c3b6e8d2a1f4c7b9e0d3a6c8f1b4e7d0a2c5f8b1e4d7a0c3f
+```
+
+| Part | Meaning                                                                                                                      |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `t`  | When Vidcastx signed this attempt, in Unix seconds.                                                                          |
+| `v1` | Lowercase hex of `HMAC-SHA256(secret, "<t>.<raw body>")`: the timestamp, a literal `.`, then the request body byte for byte. |
+
+The key is the endpoint's whole signing secret, `whsec_` prefix included. You get it once when you [create the endpoint](/docs/api-reference/webhooks/create-a-webhook-endpoint) or [rotate its secret](/docs/api-reference/webhooks/rotate-the-signing-secret). It is not your API key, and each endpoint has its own.
+
+Parse the header by splitting on `,` and then on the first `=`. Accept any `v1` that matches, so that your code keeps working if a header ever carries more than one.
+
+## Verify a request
+
+1. Read the raw request body as bytes, before any JSON parsing.
+2. Read `t` and every `v1` from the header. Reject the request if either is missing.
+3. Reject the request if `t` is more than 5 minutes away from your clock.
+4. Compute `HMAC-SHA256(secret, t + "." + body)` and compare it with each `v1` in constant time.
+5. Only then parse the body as JSON.
+
+The timestamp check stops someone who captured a request from sending it again later. The constant-time comparison stops an attacker from guessing the signature byte by byte from your response times.
+
+## Examples
+
+<Tabs items={["TypeScript", "Python", "Go"]}>
+<Tab value="TypeScript">
+
+```ts title="verify-vidcastx-signature.ts"
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+export function verifyVidcastxSignature(options: {
+  secret: string;
+  body: string | Buffer;
+  header: string | null | undefined;
+  toleranceSeconds?: number;
+}): boolean {
+  const { secret, body, header, toleranceSeconds = 300 } = options;
+  if (!header) return false;
+
+  let timestamp: number | null = null;
+  const signatures: Buffer[] = [];
+  for (const part of header.split(",")) {
+    const [key, value = ""] = part.trim().split("=");
+    if (key === "t" && /^\d+$/.test(value)) timestamp = Number(value);
+    if (key === "v1" && /^[0-9a-f]{64}$/.test(value)) signatures.push(Buffer.from(value, "hex"));
+  }
+  if (timestamp === null || signatures.length === 0) return false;
+
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  if (Math.abs(nowSeconds - timestamp) > toleranceSeconds) return false;
+
+  const expected = createHmac("sha256", secret).update(`${timestamp}.`).update(body).digest();
+  return signatures.some((signature) => timingSafeEqual(signature, expected));
+}
+```
+
+Call it with the body as it arrived:
+
+```ts
+const valid = verifyVidcastxSignature({
+  secret: process.env.VIDCASTX_WEBHOOK_SECRET ?? "",
+  body: rawBody,
+  header: signatureHeader,
+});
+```
+
+</Tab>
+<Tab value="Python">
+
+```python title="vidcastx_signature.py"
+import hashlib
+import hmac
+import re
+import time
+
+
+def verify_vidcastx_signature(secret: str, raw_body: bytes, header: str, tolerance_seconds: int = 300) -> bool:
+    timestamp = None
+    signatures = []
+    for part in header.split(","):
+        key, _, value = part.strip().partition("=")
+        if key == "t" and value.isdigit():
+            timestamp = int(value)
+        elif key == "v1" and re.fullmatch(r"[0-9a-f]{64}", value):
+            signatures.append(value)
+    if timestamp is None or not signatures:
+        return False
+
+    if abs(int(time.time()) - timestamp) > tolerance_seconds:
+        return False
+
+    signed = f"{timestamp}.".encode() + raw_body
+    expected = hmac.new(secret.encode(), signed, hashlib.sha256).hexdigest()
+    return any(hmac.compare_digest(expected, signature) for signature in signatures)
+```
+
+</Tab>
+<Tab value="Go">
+
+```go title="vidcastx/signature.go"
+package vidcastx
+
+import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"strconv"
+	"strings"
+	"time"
+)
+
+const Tolerance = 5 * time.Minute
+
+// VerifySignature reports whether header is a valid Vidcastx-Signature for body.
+func VerifySignature(secret string, body []byte, header string, now time.Time) bool {
+	var timestamp int64
+	haveTimestamp := false
+	var signatures [][]byte
+	for _, part := range strings.Split(header, ",") {
+		key, value, ok := strings.Cut(strings.TrimSpace(part), "=")
+		if !ok {
+			continue
+		}
+		switch key {
+		case "t":
+			if t, err := strconv.ParseInt(value, 10, 64); err == nil {
+				timestamp, haveTimestamp = t, true
+			}
+		case "v1":
+			if signature, err := hex.DecodeString(value); err == nil && len(signature) == sha256.Size {
+				signatures = append(signatures, signature)
+			}
+		}
+	}
+	if !haveTimestamp || len(signatures) == 0 {
+		return false
+	}
+
+	age := now.Sub(time.Unix(timestamp, 0))
+	if age > Tolerance || age < -Tolerance {
+		return false
+	}
+
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte(strconv.FormatInt(timestamp, 10) + "."))
+	mac.Write(body)
+	expected := mac.Sum(nil)
+	for _, signature := range signatures {
+		if hmac.Equal(signature, expected) {
+			return true
+		}
+	}
+	return false
+}
+```
+
+</Tab>
+</Tabs>
+
+## Keep the raw body
+
+Most signature failures come from checking a body that is no longer the one Vidcastx sent. A JSON parser that runs before your check, followed by `JSON.stringify` or `json.dumps`, changes whitespace, key order or number formatting, and the HMAC no longer matches. Vidcastx stores payloads as PostgreSQL `jsonb`, so the key order you receive is not the order in the examples, and you cannot rebuild the body from the parsed object.
+
+Get the bytes before anything parses them:
+
+<Tabs items={["Express", "Next.js", "Flask", "FastAPI", "Go"]}>
+<Tab value="Express">
+
+```ts title="app.ts"
+import express from "express";
+
+import { verifyVidcastxSignature } from "./verify-vidcastx-signature";
+
+const app = express();
+
+// Register the webhook route before app.use(express.json()), or the JSON parser reads the body first.
+app.post("/webhooks/vidcastx", express.raw({ type: "application/json" }), (req, res) => {
+  const valid = verifyVidcastxSignature({
+    secret: process.env.VIDCASTX_WEBHOOK_SECRET ?? "",
+    body: req.body, // a Buffer, thanks to express.raw
+    header: req.get("Vidcastx-Signature"),
+  });
+  if (!valid) {
+    res.status(400).send("Invalid signature");
+    return;
+  }
+  const event = JSON.parse(req.body.toString("utf8"));
+  // Handle the event.
+  res.sendStatus(204);
+});
+
+app.use(express.json());
+```
+
+</Tab>
+<Tab value="Next.js">
+
+```ts title="app/webhooks/vidcastx/route.ts"
+import { verifyVidcastxSignature } from "@/lib/verify-vidcastx-signature";
+
+export async function POST(request: Request): Promise<Response> {
+  const body = await request.text();
+  const valid = verifyVidcastxSignature({
+    secret: process.env.VIDCASTX_WEBHOOK_SECRET ?? "",
+    body,
+    header: request.headers.get("Vidcastx-Signature"),
+  });
+  if (!valid) return new Response("Invalid signature", { status: 400 });
+
+  const event = JSON.parse(body);
+  // Handle the event.
+  return new Response(null, { status: 204 });
+}
+```
+
+The same works in any handler built on the Fetch API `Request`: read `await request.text()` once and use that string for both the check and `JSON.parse`.
+
+</Tab>
+<Tab value="Flask">
+
+```python title="app.py"
+import os
+
+from flask import Flask, abort, request
+
+from vidcastx_signature import verify_vidcastx_signature
+
+app = Flask(__name__)
+SECRET = os.environ["VIDCASTX_WEBHOOK_SECRET"]
+
+
+@app.post("/webhooks/vidcastx")
+def vidcastx_webhook():
+    raw_body = request.get_data()
+    if not verify_vidcastx_signature(SECRET, raw_body, request.headers.get("Vidcastx-Signature", "")):
+        abort(400)
+    event = request.get_json()
+    # Handle the event.
+    return "", 204
+```
+
+</Tab>
+<Tab value="FastAPI">
+
+```python title="main.py"
+import json
+import os
+
+from fastapi import FastAPI, HTTPException, Request, Response
+
+from vidcastx_signature import verify_vidcastx_signature
+
+app = FastAPI()
+SECRET = os.environ["VIDCASTX_WEBHOOK_SECRET"]
+
+
+@app.post("/webhooks/vidcastx")
+async def vidcastx_webhook(request: Request) -> Response:
+    raw_body = await request.body()
+    if not verify_vidcastx_signature(SECRET, raw_body, request.headers.get("vidcastx-signature", "")):
+        raise HTTPException(status_code=400, detail="Invalid signature")
+    event = json.loads(raw_body)
+    # Handle the event.
+    return Response(status_code=204)
+```
+
+</Tab>
+<Tab value="Go">
+
+```go title="main.go"
+package main
+
+import (
+	"encoding/json"
+	"io"
+	"log"
+	"net/http"
+	"os"
+	"time"
+
+	"example.com/app/vidcastx"
+)
+
+type event struct {
+	ID        string          `json:"id"`
+	Type      string          `json:"type"`
+	CreatedAt time.Time       `json:"createdAt"`
+	Data      json.RawMessage `json:"data"`
+}
+
+func vidcastxWebhook(w http.ResponseWriter, r *http.Request) {
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
+	if err != nil {
+		http.Error(w, "body too large", http.StatusRequestEntityTooLarge)
+		return
+	}
+	secret := os.Getenv("VIDCASTX_WEBHOOK_SECRET")
+	if !vidcastx.VerifySignature(secret, body, r.Header.Get("Vidcastx-Signature"), time.Now()) {
+		http.Error(w, "invalid signature", http.StatusBadRequest)
+		return
+	}
+	var e event
+	if err := json.Unmarshal(body, &e); err != nil {
+		http.Error(w, "invalid JSON", http.StatusBadRequest)
+		return
+	}
+	// Handle the event.
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func main() {
+	http.HandleFunc("POST /webhooks/vidcastx", vidcastxWebhook)
+	log.Fatal(http.ListenAndServe(":3000", nil))
+}
+```
+
+</Tab>
+</Tabs>
+
+Other things that break the check:
+
+- Reading the header with the wrong case. HTTP header names are case-insensitive, and Node.js stores them lowercased: `request.headers["vidcastx-signature"]`.
+- A proxy or middleware in front of your app that re-encodes or decompresses the body. Exclude the webhook path from it.
+- Comparing with `===` or `==`. Use `timingSafeEqual`, `hmac.compare_digest` or `hmac.Equal`.
+- The secret of another endpoint, or an old secret after a rotation.
+
+## Timestamp tolerance
+
+Reject requests whose `t` is more than 300 seconds (5 minutes) away from your clock, in either direction. Vidcastx signs each attempt again when it sends it, so retries carry a fresh timestamp and pass this check even an hour after the event happened. The event's own time is the envelope's `createdAt`.
+
+The check relies on both clocks being right. Keep the clocks of your server and of the Vidcastx API host synchronized with NTP. If you see valid deliveries rejected for their age, compare the two clocks first.
+
+## After a secret rotation
+
+Rotating the secret replaces it at once: from then on every attempt is signed with the new secret only, including retries of older events. Deliveries your server rejects in the meantime are retried later and go through once you deploy the new secret. To bridge the gap, check each request against both the new and the old secret for a few minutes, then drop the old one.
+
+## Test your check
+
+Send a `webhook.test` event with [Send a test event](/docs/api-reference/webhooks/send-a-test-event) or **Send test event** in the dashboard, and look at the [delivery log](/docs/integrations/webhooks#the-delivery-log): it should show the status your endpoint answered. Then make sure a request with a changed body or signature is rejected:
+
+```bash
+curl -i https://www.example.com/webhooks/vidcastx \
+  -H "Content-Type: application/json" \
+  -H "Vidcastx-Signature: t=$(date +%s),v1=0000000000000000000000000000000000000000000000000000000000000000" \
+  -d '{"id":"evt_test","type":"webhook.test","createdAt":"2026-12-10T08:55:03.219Z","data":{}}'
+```
+
+Your endpoint should answer 400 (or another non-2xx status) and do nothing with the body.
+
+The API's own implementation of the scheme is `verifyWebhookSignature` in `apps/api/src/webhooks/signature.ts` in the Vidcastx repository, if you want to compare against it.

@@ -5,31 +5,33 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./env": "./src/env.ts"
+    "./env": "./src/env.ts",
+    "./email": "./src/email/index.ts"
   },
   "scripts": {
     "clean": "git clean -xdf .cache .turbo dist node_modules",
     "check-types": "tsc --noEmit --emitDeclarationOnly false",
-    "lint": "eslint . --max-warnings 0",
-    "format": "prettier --check . --ignore-path ../../.gitignore",
+    "test": "vitest run --coverage",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
     "with-env": "dotenv -e ../../.env --",
     "generate": "bun run with-env -- pnpm dlx @better-auth/cli generate --config script/auth-cli.ts --output ../database/src/schema/auth-schema.ts"
   },
-  "prettier": "@vidcastx/prettier",
   "devDependencies": {
     "@types/node": "^25.3.3",
-    "@vidcastx/eslint-config": "workspace:*",
-    "@vidcastx/prettier": "workspace:*",
+    "@vidcastx/testing": "workspace:*",
     "@vidcastx/typescript-config": "workspace:*",
+    "@vitest/coverage-v8": "^5.1.2",
     "dotenv-cli": "^11.0.0",
-    "eslint": "^9.39.4"
+    "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@better-auth/drizzle-adapter": "~1.6.23",
+    "@better-auth/drizzle-adapter": "~1.7.0",
     "@t3-oss/env-core": "^0.13.10",
     "@vidcastx/database": "workspace:^",
     "@vidcastx/redis": "workspace:^",
-    "better-auth": "~1.6.23",
+    "better-auth": "~1.7.0",
+    "nodemailer": "10.6.1",
     "zod": "^4.3.6"
   }
 }

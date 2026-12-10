@@ -1,0 +1,31 @@
+# Findings gitleaks reports that are not secrets, one fingerprint per line (commit:file:rule:line).
+# A line of scripts/ci-plan.sh that picks the shard count, read as a generic API key; rewritten since.
+c20611a91d158bd1baa54a602f690c9830d63c44:scripts/ci-plan.sh:generic-api-key:96
+# The previous comment of this file, which quoted that line.
+42f33f64013d47f76ac3cc08117acf996960bc49:.gitleaksignore:generic-api-key:2
+# A deliberately forged playback token in the system suite (not signed by any key); built at runtime since.
+267a275534f6e50af742a78a939b42e420602a20:apps/system/api/signed-playback.system.test.ts:jwt:35
+# The expected Bunny token of a unit test's worked example (a made-up key), read as a generic API key.
+dc480ce3b650eefa90bd702865d0eede77c915b7:apps/api/test/bunny-token.test.ts:generic-api-key:10
+# A made-up stream key secret in a unit test (no stream has it); built at runtime since.
+0bc447b35e085e629b49497a4d77f4762e76754d:apps/api/test/live/stream-key.test.ts:generic-api-key:11
+# A made-up stream key in the going-live guide's example response; a placeholder since.
+e117293153f0d813dce7e8f982959647936df4c7:apps/docs/content/docs/concepts/going-live.mdx:generic-api-key:11
+# Made-up stream keys in the dashboard's test fixtures (no stream has them); built at runtime since.
+cf872d1d582649bcf331daa3f58d2c9e163e420f:apps/app/src/test/fixtures.ts:generic-api-key:62
+cf872d1d582649bcf331daa3f58d2c9e163e420f:apps/app/src/features/live-streams/components/live-stream-page.integration.test.tsx:generic-api-key:21
+# A made-up API key and webhook signing secret in the developer pages' test fixtures (no key or endpoint has them).
+5e3121f518c7aa01e935c01e8169a3c0b428a516:apps/app/src/features/developers/components/api-keys-page.integration.test.tsx:generic-api-key:11
+5e3121f518c7aa01e935c01e8169a3c0b428a516:apps/app/src/features/developers/components/webhooks-page.integration.test.tsx:generic-api-key:13
+# Made-up stream keys, playback and publish tokens, a TURN credential, webhook signing secrets and a Discord client ID
+# in the documentation's example requests and responses; placeholders since.
+7237b5ccac3991627da1a0709b9820a2344a08a3:apps/docs/content/docs/guides/go-live-with-obs.mdx:generic-api-key:53
+7237b5ccac3991627da1a0709b9820a2344a08a3:apps/docs/content/docs/guides/simulcast-to-youtube-and-twitch.mdx:generic-api-key:33
+7237b5ccac3991627da1a0709b9820a2344a08a3:apps/docs/content/docs/guides/protect-videos-with-signed-playback.mdx:generic-api-key:51
+7237b5ccac3991627da1a0709b9820a2344a08a3:apps/docs/content/docs/guides/stream-from-the-browser.mdx:generic-api-key:33
+790f6db39031e5c4df6c1c637c6afc2db6d6aaff:apps/docs/content/docs/self-hosting/sign-in-providers.mdx:discord-client-id:42
+868a9604c5fa7ca02feceb824137b6aeb0676094:apps/docs/content/docs/(docs)/live/going-live-from-the-browser.mdx:generic-api-key:75
+868a9604c5fa7ca02feceb824137b6aeb0676094:apps/docs/content/docs/(docs)/live/going-live-from-the-browser.mdx:generic-api-key:82
+868a9604c5fa7ca02feceb824137b6aeb0676094:apps/docs/content/docs/(docs)/integrations/webhooks.mdx:generic-api-key:78
+868a9604c5fa7ca02feceb824137b6aeb0676094:apps/docs/content/docs/(docs)/integrations/webhooks.mdx:generic-api-key:238
+868a9604c5fa7ca02feceb824137b6aeb0676094:apps/docs/content/docs/(docs)/live/going-live.mdx:generic-api-key:17

@@ -1,0 +1,161 @@
+---
+title: Upgrading to a new release
+description: Move an install to a new Vidcastx release, see what runs while it starts, pick an image tag and roll back from a backup when you need to.
+---
+
+An upgrade swaps the images for a newer release and runs that release's database migrations. Each release is a `vX.Y.Z` tag in the repository with images of the same version on `ghcr.io/pixelactstudio`. Upgrade on purpose, one release at a time or straight to the newest, with a fresh backup in hand.
+
+## Before you upgrade
+
+Read the release notes of every version between yours and the new one, on the repository's GitHub releases page or in `CHANGELOG.md`. They list new settings, removed ones and breaking changes.
+
+While the version is below 1.0, a breaking change raises the minor version, such as `0.4.0` to `0.5.0`. Read those notes with care.
+
+Take a [backup of the database](/docs/self-hosting/backups#back-up-the-database) right before you start. Migrations only go forward, so the backup is how you go back. Upgrade when no stream is live: the live worker restarts with the rest.
+
+## Upgrade to a new release
+
+Run every command from the root of the checkout. Add the same `--profile` flags you start the stack with, such as `--profile live`, to the `pull` and `up` commands.
+
+<Steps>
+<Step>
+
+### Check out the new release
+
+```bash
+git fetch --tags
+git checkout v1.2.3
+```
+
+`docker-compose.prod.yml`, `prod.env.example` and `mediamtx.yml` change between releases, and the new images expect the new files. Git leaves `prod.env` alone: it is ignored.
+
+</Step>
+<Step>
+
+### Compare the settings
+
+```bash
+diff <(grep -o '^[A-Z_0-9]*=' prod.env.example | sort) <(grep -o '^[A-Z_0-9]*=' prod.env | sort)
+```
+
+Lines starting with `<` are settings the new `prod.env.example` has and your `prod.env` lacks. Copy the ones you need, with the values the release notes give. Lines starting with `>` are in your file only: settings that were removed, or optional ones you added. [Configuration](/docs/self-hosting/configuration) describes each one.
+
+</Step>
+<Step>
+
+### Point at the new images
+
+```bash
+sed -i "s/^VIDCASTX_TAG=.*/VIDCASTX_TAG=1.2.3/" prod.env
+```
+
+</Step>
+<Step>
+
+### Pull and start
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file prod.env pull
+docker compose -f docker-compose.prod.yml --env-file prod.env up -d
+```
+
+Compose recreates every container whose image or settings changed. The migrate job runs first, and the API starts only after it succeeds.
+
+</Step>
+<Step>
+
+### Check the result
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file prod.env ps -a
+docker compose -f docker-compose.prod.yml --env-file prod.env logs migrate
+curl -fsS http://127.0.0.1:4001/ready
+```
+
+The migrate container shows `Exited (0)` and its log ends with `[migrate] database is up to date`. `/ready` answers `{"status":"ok","checks":{"postgres":"up","redis":"up"}}`.
+
+</Step>
+</Steps>
+
+## What happens while it starts
+
+The migrate job applies every pending migration in one transaction. When one fails, it logs `[migrate] failed` with the error and exits with code 1, nothing of that upgrade is applied, and the new API does not start. Fix the cause, usually shown in that log, and run `up -d` again.
+
+Running work is handed over:
+
+| Service           | On stop                                                                                                                                                                     |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Transcoder worker | Stops taking jobs and waits up to `SHUTDOWN_GRACE_SECONDS` (default `30`) for running transcodes. A transcode still running then is retried once its lock in Redis expires. |
+| API               | Lets running webhook deliveries, AI stages and fetches of uploads from a URL finish. A fetch that does not finish in time is abandoned, and its video stays a draft.        |
+| Live worker       | Waits up to `LIVE_SHUTDOWN_GRACE_SECONDS` (default `10`). Its running sessions then move to another worker.                                                                 |
+
+## Choosing a tag
+
+`VIDCASTX_TAG` picks the images. Each release is published for amd64 and arm64 under its own version, and moves a floating tag when it is the newest release that tag covers:
+
+| Tag      | Follows                          |
+| -------- | -------------------------------- |
+| `1.2.3`  | That release only. Recommended.  |
+| `1.2`    | The newest patch release of 1.2. |
+| `1`      | The newest release of 1.x.       |
+| `latest` | The newest stable release.       |
+
+A pre-release, such as `1.3.0-rc.1`, gets only its own tag and never moves `1.2`, `1` or `latest`.
+
+The Vidcastx services use `pull_policy: missing`: Compose pulls an image only when it is not on the machine yet. A floating tag such as `latest` stays at the release you first pulled until you run `pull`. Pin an exact version, so an install changes only when you change `VIDCASTX_TAG`, and keep the checkout on the matching tag.
+
+`VIDCASTX_REGISTRY` replaces `ghcr.io/pixelactstudio` when you pull from a mirror or a fork. The image names (`vidcastx-api`, `vidcastx-app`, `vidcastx-transcoder` and `vidcastx-live-worker`) and tags stay the same.
+
+## Live nodes
+
+Every machine runs the same release. On each [live node](/docs/self-hosting/live-servers), after the main machine:
+
+```bash
+git fetch --tags
+git checkout v1.2.3
+sed -i "s/^VIDCASTX_TAG=.*/VIDCASTX_TAG=1.2.3/" live-node.env
+docker compose -f docker-compose.live-node.yml --env-file live-node.env pull
+docker compose -f docker-compose.live-node.yml --env-file live-node.env up -d
+```
+
+Compare `live-node.env` with the new `live-node.env.example` the same way as `prod.env`.
+
+## Roll back
+
+There are no down migrations. An older release running against a newer database schema is not supported, so a rollback restores the database as it was before the upgrade:
+
+<Steps>
+<Step>
+
+### Stop the stack
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file prod.env stop api app worker
+```
+
+</Step>
+<Step>
+
+### Restore the backup
+
+Restore the dump you took before the upgrade, as in [Restore the database](/docs/self-hosting/backups#restore-the-database).
+
+</Step>
+<Step>
+
+### Start the old release
+
+```bash
+git checkout v1.2.2
+sed -i "s/^VIDCASTX_TAG=.*/VIDCASTX_TAG=1.2.2/" prod.env
+docker compose -f docker-compose.prod.yml --env-file prod.env up -d
+```
+
+</Step>
+</Steps>
+
+Everything written to the database after the backup is lost: videos uploaded since then keep their files in the bucket, but the install no longer knows about them.
+
+## Images built from source
+
+An install built from its own checkout (`VIDCASTX_TAG=local`) upgrades by checking out the new tag and running `up -d --build`, as in [Build the images from source](/docs/self-hosting/install#build-the-images-from-source). The migrate job runs the same way.

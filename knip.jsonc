@@ -1,0 +1,47 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+  // An export the module itself also uses is a deliberate seam (tests, docs), not dead code.
+  "ignoreExportsUsedInFile": true,
+  // file-conventions.md: every Zod schema file exports `type Xxx = z.infer<typeof XxxSchema>` next to the schema.
+  "ignoreIssues": {
+    "apps/app/src/features/*/validator/*-schema.ts": ["types"],
+  },
+  // Vendored agent skills, installed and updated by `npx skills`.
+  "ignore": [".agents/**"],
+  // System binaries the transcoder image installs with apt, not npm packages.
+  "ignoreBinaries": ["ffmpeg", "ffprobe"],
+  "workspaces": {
+    "apps/api": {
+      // Run by hand with Bun, and by the playback load job (apps/system/src/load.ts).
+      "entry": ["scripts/playback-load.ts"],
+    },
+    "apps/system": {
+      // The fakes: a container runs them with plain Node (compose/system.yml); the playback load job, run by
+      // .github/workflows/playback-load.yml.
+      "entry": ["src/fakes/fake-services.ts", "src/load.ts"],
+      // The k6 scenarios run in k6's own JavaScript runtime (a container, src/nightly-load.ts), not in Node: their
+      // imports are k6 modules, which knip cannot resolve.
+      "ignore": ["load/**"],
+    },
+    "packages/auth": {
+      // Read by `pnpm --filter @vidcastx/auth generate` (`@better-auth/cli --config script/auth-cli.ts`).
+      "entry": ["script/auth-cli.ts"],
+      // better-auth/adapters/drizzle loads it; listed directly to keep it on better-auth's minor.
+      "ignoreDependencies": ["@better-auth/drizzle-adapter"],
+    },
+    "packages/database": {
+      // Compiled into the API image as its migration step (apps/api/Dockerfile).
+      "entry": ["src/migrate.ts"],
+      // CI lints new migrations with its `squawk` binary from this folder (.github/workflows/ci.yml).
+      "ignoreDependencies": ["squawk-cli"],
+    },
+    "packages/player": {
+      // The test page's script, loaded by src/test-page/index.html under `vite` (dev).
+      "entry": ["src/test-page/main.ts"],
+    },
+    "packages/ui": {
+      // Only named in a JSDoc type annotation in postcss.config.mjs.
+      "ignoreDependencies": ["postcss-load-config"],
+    },
+  },
+}

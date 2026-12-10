@@ -9,17 +9,16 @@
   "scripts": {
     "clean": "git clean -xdf .cache .turbo dist node_modules",
     "check-types": "tsc --noEmit --emitDeclarationOnly false",
-    "lint": "eslint . --max-warnings 0",
-    "format": "prettier --check . --ignore-path ../../.gitignore",
-    "with-env": "dotenv -e ../../.env --"
+    "test": "vitest run --coverage",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration"
   },
   "devDependencies": {
     "@types/node": "^25.3.3",
-    "@vidcastx/eslint-config": "workspace:*",
-    "@vidcastx/prettier": "workspace:*",
+    "@vidcastx/testing": "workspace:*",
     "@vidcastx/typescript-config": "workspace:*",
-    "eslint": "^9.39.4",
-    "typescript": "^6.0.2"
-  },
-  "prettier": "@vidcastx/prettier"
+    "@vitest/coverage-v8": "^5.1.2",
+    "typescript": "^6.0.2",
+    "vitest": "^5.1.2"
+  }
 }

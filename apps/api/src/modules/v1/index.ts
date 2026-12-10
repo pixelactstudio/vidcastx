@@ -1,8 +1,14 @@
 import { Elysia } from "elysia";
 
+import { apiKeyController } from "./api-keys";
 import { folderController } from "./folders";
-import { userController } from "./user";
+import { liveStreamController } from "./live-streams";
+import { playbackController } from "./playback";
+import { searchController } from "./search";
+import { directUploadController, uploadController } from "./uploads";
 import { videoController } from "./videos";
+import { webhookController } from "./webhooks";
+import { whipController } from "./whip";
 
 /**
  * V1 Router: Groups all v1 routes under /v1 prefix.
@@ -13,8 +19,15 @@ const v1Router = new Elysia({
   prefix: "/v1",
   name: "v1-router",
 })
-  .use(userController)
   .use(videoController)
-  .use(folderController);
+  .use(uploadController)
+  .use(directUploadController)
+  .use(folderController)
+  .use(playbackController)
+  .use(searchController)
+  .use(liveStreamController)
+  .use(apiKeyController)
+  .use(webhookController)
+  .use(whipController);
 
 export default v1Router;

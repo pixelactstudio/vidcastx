@@ -1,0 +1,198 @@
+// @vitest-environment jsdom
+import { QueryClient } from "@tanstack/react-query";
+import { createMemoryHistory, createRouter } from "@tanstack/react-router";
+import { beforeEach, describe, expect, test, vi } from "vitest";
+
+import type { AppSession } from "#app/lib/auth.functions";
+import { getOrganizationContext } from "#app/features/organizations/api/organization.functions";
+import { loadPlayback } from "#app/features/watch/api/playback.functions";
+import { getSession, getSocialProviders } from "#app/lib/auth.functions";
+import { routeTree } from "#app/routeTree.gen";
+
+// Server functions are the app's RPC boundary: they run on the server, with the request's cookie.
+// The routes are real; these are the only seams faked.
+vi.mock("#app/lib/auth.functions", () => ({ getSession: vi.fn(), getSocialProviders: vi.fn() }));
+vi.mock("#app/features/organizations/api/organization.functions", () => ({
+  getOrganizationContext: vi.fn(),
+  listOrganizations: vi.fn(),
+}));
+vi.mock("#app/features/watch/api/playback.functions", () => ({ loadPlayback: vi.fn() }));
+
+const ORGANIZATIONS = [
+  { id: "org_acme", name: "Acme", slug: "acme" },
+  { id: "org_side", name: "Side project", slug: "side-project" },
+];
+
+function session(overrides: { hasOrganization?: boolean; activeOrganizationId?: string | null } = {}): AppSession {
+  return {
+    user: {
+      id: "usr_1",
+      name: "Ada",
+      email: "ada@example.test",
+      image: null,
+      emailVerified: true,
+      hasOrganization: overrides.hasOrganization ?? true,
+    },
+    session: { id: "ses_1", activeOrganizationId: overrides.activeOrganizationId ?? "org_acme" },
+  };
+}
+
+/** The search parameters the destination route settled on after validating the URL's. */
+function searchOf(router: Awaited<ReturnType<typeof visit>>) {
+  return router.state.matches.at(-1)?.search;
+}
+
+/** Opens a URL in the real app router and waits until its guards and loaders are done. */
+async function visit(url: string) {
+  const router = createRouter({
+    routeTree,
+    history: createMemoryHistory({ initialEntries: [url] }),
+    context: { queryClient: new QueryClient() },
+  });
+  await router.load();
+  return router;
+}
+
+beforeEach(() => {
+  vi.mocked(getSession).mockResolvedValue(null);
+  vi.mocked(getSocialProviders).mockResolvedValue([]);
+  vi.mocked(getOrganizationContext).mockResolvedValue({ organizations: ORGANIZATIONS, role: "admin" });
+});
+
+describe("signed-in screens", () => {
+  test("send a signed-out visitor to sign in and remember where they were going", async () => {
+    const router = await visit("/library?folder=fld_marketing");
+
+    expect(router.state.location.pathname).toBe("/sign-in");
+    expect(router.state.location.search).toEqual({ redirect: "/library?folder=fld_marketing" });
+  });
+
+  test("open for a signed-in member of the active organization, with their role", async () => {
+    vi.mocked(getSession).mockResolvedValue(session());
+    vi.mocked(getOrganizationContext).mockResolvedValue({ organizations: ORGANIZATIONS, role: "member" });
+
+    const router = await visit("/library");
+
+    expect(router.state.location.pathname).toBe("/library");
+    const app = router.state.matches.find((match) => match.routeId === "/_authenticated/_app");
+    expect(app?.context.activeOrg).toEqual({
+      id: "org_acme",
+      name: "Acme",
+      role: "member",
+      organizations: ORGANIZATIONS,
+    });
+  });
+
+  test("ask a user with no organization to create one", async () => {
+    vi.mocked(getSession).mockResolvedValue(session({ hasOrganization: false, activeOrganizationId: null }));
+
+    const router = await visit("/members");
+
+    expect(router.state.location.pathname).toBe("/create-organization");
+  });
+
+  test("ask for an organization when the session's active one is not among the user's", async () => {
+    vi.mocked(getSession).mockResolvedValue(session({ activeOrganizationId: "org_removed" }));
+
+    const router = await visit("/developers/api-keys");
+
+    expect(router.state.location.pathname).toBe("/create-organization");
+  });
+});
+
+describe("signed-out screens", () => {
+  test("show the sign-in page to a visitor, with the social providers the API offers", async () => {
+    vi.mocked(getSocialProviders).mockResolvedValue(["github"]);
+
+    const router = await visit("/sign-in");
+
+    expect(router.state.location.pathname).toBe("/sign-in");
+    expect(router.state.matches.find((match) => match.routeId === "/_guest/sign-in")?.loaderData).toEqual(["github"]);
+  });
+
+  test("send someone who is already signed in home", async () => {
+    vi.mocked(getSession).mockResolvedValue(session());
+
+    expect((await visit("/sign-in")).state.location.pathname).toBe("/home");
+    expect((await visit("/sign-up")).state.location.pathname).toBe("/home");
+  });
+
+  test("lead the front door home or to sign in", async () => {
+    expect((await visit("/")).state.location.pathname).toBe("/sign-in");
+
+    vi.mocked(getSession).mockResolvedValue(session());
+    expect((await visit("/")).state.location.pathname).toBe("/home");
+  });
+
+  test("keep invitation links open to visitors without a session", async () => {
+    const router = await visit("/accept-invitation/inv_123");
+
+    expect(router.state.location.pathname).toBe("/accept-invitation/inv_123");
+    expect(
+      router.state.matches.find((match) => match.routeId === "/accept-invitation/$invitationId")?.context.session,
+    ).toBeNull();
+  });
+});
+
+describe("links with search parameters", () => {
+  test("start a video at the second named by ?t=, in any of the accepted spellings", async () => {
+    vi.mocked(getSession).mockResolvedValue(session());
+
+    expect(searchOf(await visit("/videos/vid_1?t=90"))).toEqual({ t: 90 });
+    expect(searchOf(await visit("/videos/vid_1?t=1:30"))).toEqual({ t: 90 });
+    expect(searchOf(await visit("/videos/vid_1?t=1m30s"))).toEqual({ t: 90 });
+  });
+
+  test("open a video from the top when ?t= is mangled", async () => {
+    vi.mocked(getSession).mockResolvedValue(session());
+
+    const router = await visit("/videos/vid_1?t=soon");
+
+    expect(router.state.location.pathname).toBe("/videos/vid_1");
+    expect(searchOf(router)).toEqual({});
+  });
+
+  test("show the library root when the folder parameter is not a folder id", async () => {
+    vi.mocked(getSession).mockResolvedValue(session());
+
+    expect(searchOf(await visit("/library?folder=fld_marketing"))).toEqual({ folder: "fld_marketing" });
+    expect(searchOf(await visit("/library?folder=../etc"))).toEqual({});
+  });
+
+  test("show the search page without a query when q is blank", async () => {
+    vi.mocked(getSession).mockResolvedValue(session());
+
+    expect(searchOf(await visit("/search?q=launch%20plan"))).toEqual({ q: "launch plan" });
+    expect(searchOf(await visit("/search?q=%20%20"))).toEqual({});
+  });
+});
+
+describe("public watch page", () => {
+  test("loads the playback for the link's id and token, with no sign-in", async () => {
+    const found = { ok: false, failure: "needs-token" } as const;
+    vi.mocked(loadPlayback).mockResolvedValue(found);
+
+    const router = await visit("/v/pb_abc123?token=eyJ.signed.jwt&t=45");
+
+    expect(loadPlayback).toHaveBeenCalledWith({ data: { playbackId: "pb_abc123", token: "eyJ.signed.jwt" } });
+    expect(router.state.matches.find((match) => match.routeId === "/v/$playbackId")?.loaderData).toEqual(found);
+    expect(searchOf(router)).toEqual({ token: "eyJ.signed.jwt", t: 45 });
+  });
+
+  test("loads it again when the token changes, and ignores an unusable token", async () => {
+    vi.mocked(loadPlayback).mockResolvedValue({ ok: false, failure: "bad-token" });
+
+    await visit("/v/pb_abc123?token=");
+
+    expect(loadPlayback).toHaveBeenCalledWith({ data: { playbackId: "pb_abc123", token: undefined } });
+  });
+
+  test("keeps an embed out of search results", async () => {
+    vi.mocked(loadPlayback).mockResolvedValue({ ok: false, failure: "not-found" });
+
+    const router = await visit("/embed/pb_abc123");
+
+    const embed = router.state.matches.find((match) => match.routeId === "/embed/$playbackId");
+    expect(embed?.meta).toContainEqual({ name: "robots", content: "noindex" });
+  });
+});

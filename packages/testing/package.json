@@ -1,0 +1,44 @@
+{
+  "name": "@vidcastx/testing",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    "./database": "./src/database.ts",
+    "./fake-ai": "./src/fake-ai.ts",
+    "./file-setup": "./src/file-setup.ts",
+    "./fixtures": "./src/fixtures.ts",
+    "./http-server": "./src/http-server.ts",
+    "./media": "./src/media.ts",
+    "./object-storage": "./src/object-storage.ts",
+    "./redis": "./src/redis.ts",
+    "./services": "./src/services.ts",
+    "./test-env": "./src/test-env.ts",
+    "./vitest-config": "./src/vitest-config.ts"
+  },
+  "scripts": {
+    "clean": "git clean -xdf .cache .turbo coverage node_modules",
+    "check-types": "tsc --noEmit --emitDeclarationOnly false",
+    "test": "vitest run",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1001.0",
+    "@testcontainers/postgresql": "^12.2.2",
+    "@vidcastx/database": "workspace:*",
+    "drizzle-orm": "^0.45.2",
+    "ioredis": "5.10.0",
+    "pg": "^8.19.0",
+    "testcontainers": "^12.2.2",
+    "vitest": "^5.1.2",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/node": "^25.3.3",
+    "@types/pg": "^8.18.0",
+    "@vidcastx/typescript-config": "workspace:*",
+    "@vitest/coverage-v8": "^5.1.2",
+    "drizzle-kit": "^0.31.9"
+  }
+}

@@ -1,23 +1,190 @@
 export const QUEUES = {
   VIDEO_TRANSCODE: "video-transcode",
-  VIDEO_THUMBNAIL: "video-thumbnail",
-  AI_TRANSCRIPTION: "ai-transcription",
-  AI_METADATA: "ai-metadata",
-  NOTIFICATIONS: "notifications",
+  VIDEO_AI: "video-ai",
+  WEBHOOK_DELIVERY: "webhook-delivery",
+  VIDEO_INGEST: "video-ingest",
+  LIVE: "live",
+  LIVE_RECORDING: "live-recording",
 } as const;
 
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
+
+/**
+ * What a transcode job does: `transcode` (the default when absent) runs the
+ * whole pipeline and moves the video to ready; `storyboard` only renders the
+ * scrub-preview storyboard of an already ready video from its kept source.
+ */
+export type TranscodeJobKind = "transcode" | "storyboard";
 
 // Define specific job payloads
 export interface TranscodeJobData {
   videoId: string;
   orgId: string;
   s3InputKey: string;
-  userId: string;
+  /** Who uploaded it; null when an API key created the video. */
+  userId: string | null;
+  /** Absent on jobs queued before storyboards existed, which are full transcodes. */
+  kind?: TranscodeJobKind;
 }
 
-export interface TranscriptionJobData {
+/** Run the AI stages (transcript, captions, chapters, summary, embeddings, translations) planned for a video. */
+export interface VideoAiJobData {
   videoId: string;
   orgId: string;
-  audioAssetId: string;
+  /**
+   * `translations` runs only the pending caption translations someone asked
+   * for, and sends no `video.ai.ready`. Absent means the whole run.
+   */
+  scope?: "translations";
+}
+
+/** One webhook delivery to attempt; the row in `webhook_delivery` holds the rest. */
+export interface WebhookDeliveryJobData {
+  deliveryId: string;
+}
+
+/** Fetch a video's source file from a URL into storage, then queue it like a finished upload. */
+export interface VideoIngestJobData {
+  videoId: string;
+  orgId: string;
+  /** The http(s) URL the caller gave; checked against the SSRF guard before every request. */
+  url: string;
+}
+
+/**
+ * Turn one live session's input into HLS (the live worker): the worker pulls
+ * the stream from MediaMTX and runs FFmpeg until the session ends. The API
+ * enqueues it when MediaMTX reports the stream online, once per connection of
+ * the session: the job ID is `liveJobId(sessionId, connection)`, so a
+ * reconnect within the window starts a new job even while the previous
+ * connection's job is still finishing.
+ */
+export interface LiveJobData {
+  streamId: string;
+  sessionId: string;
+  /** The session's connection this job serves: 1, then one more per reconnect within the window. */
+  connection: number;
+  orgId: string;
+  mode: "standard" | "passthrough";
+  /**
+   * How the encoder publishes, from MediaMTX's source type. Absent when the
+   * API cannot tell (and on jobs queued before it was added).
+   */
+  protocol?: LiveIngestProtocol;
+  /** Live captions (L12): the spoken language to transcribe, when the stream has them on. Absent: off. */
+  captions?: { language: string };
+  /** The ingest server the stream publishes to. Absent on jobs queued before an install had placement. */
+  ingest?: LiveJobIngest;
+  /**
+   * The session's latency. `low`: the worker publishes its renditions back into MediaMTX, which
+   * packages Low-Latency HLS (a passthrough session needs nothing more: MediaMTX packages the
+   * encoder's own stream). Absent on jobs queued before it existed: `standard`.
+   */
+  latency?: "standard" | "low";
+  /**
+   * Seconds of the stream the playlists keep for viewers to seek back to (DVR); 0 for the short
+   * default window. Absent on jobs queued before DVR existed: treated as 0.
+   */
+  dvrWindowSeconds?: number;
+}
+
+/**
+ * Where the live worker pulls a session's stream from. Without `host` (an
+ * install with one, unnamed, ingest server) the worker reads from its own
+ * `MEDIAMTX_HOST` and `MEDIAMTX_RTSP_PORT`.
+ */
+export interface LiveJobIngest {
+  serverId: string;
+  /** The MediaMTX's host on the internal network. */
+  host?: string;
+  rtspPort?: number;
+  /** Its Low-Latency HLS port (L9), on `host`. */
+  hlsPort?: number;
+}
+
+/** The ingest protocols MediaMTX takes a live stream over. */
+export type LiveIngestProtocol = "rtmp" | "srt" | "webrtc" | "rtsp";
+
+/**
+ * When a session's encoder goes away, the API sets `live:ended:<sessionId>`
+ * (for an hour) and publishes the session ID on this channel, so the live
+ * worker can tell a finished stream from an FFmpeg crash.
+ */
+export const LIVE_ENDED_CHANNEL = "live:ended";
+
+export function liveEndedKey(sessionId: string): string {
+  return `live:ended:${sessionId}`;
+}
+
+/** `live:owner:<streamId>` → the internal base URL of the live worker serving the stream's HLS. */
+export function liveOwnerKey(streamId: string): string {
+  return `live:owner:${streamId}`;
+}
+
+/** The `live` job of one connection of a session (BullMQ job IDs may not contain `:`). */
+export function liveJobId(sessionId: string, connection: number): string {
+  return `${sessionId}-${String(connection)}`;
+}
+
+/**
+ * Turn an ended live session's recording into a video's source file. MediaMTX
+ * records the live streams whose session records to fMP4 segments on a volume the live worker
+ * shares; the worker joins the session's segments without re-encoding,
+ * uploads the file to `uploadKey` and reports back, then deletes the segments.
+ * The API enqueues it when a session ends; the job ID is the `sessionId`.
+ *
+ * `videoId` and `uploadKey` are null when the session's recording does not
+ * become a video (recording off, or the stream was deleted): the worker only
+ * deletes the segments.
+ */
+export interface LiveRecordingJobData {
+  sessionId: string;
+  streamId: string;
+  orgId: string;
+  videoId: string | null;
+  /** The video's `raw/` key. */
+  uploadKey: string | null;
+  /** ISO 8601: the session's segments are the ones MediaMTX started between these two times. */
+  startedAt: string;
+  endedAt: string;
+}
+
+/**
+ * The ingest server (MediaMTX) of an install that configures none: the API's
+ * own MediaMTX. Its recordings queue and disk report keep the plain names.
+ */
+export const DEFAULT_INGEST_SERVER_ID = "default";
+
+/**
+ * The recordings of one ingest server are on the volume its MediaMTX shares
+ * with the live workers next to it, so each server has its own
+ * `live-recording` queue, consumed only by those workers
+ * (`LIVE_INGEST_SERVER_ID`): `live-recording` for the default server,
+ * `live-recording-<id>` for the others.
+ */
+export function liveRecordingQueueName(serverId: string): string {
+  return serverId === DEFAULT_INGEST_SERVER_ID ? QUEUES.LIVE_RECORDING : `${QUEUES.LIVE_RECORDING}-${serverId}`;
+}
+
+/**
+ * Redis key under which the live worker reports how full the recordings
+ * volume is (JSON `RecordingDiskReport`, refreshed every few seconds, with a
+ * short TTL). Ingest refuses new live sessions while it says `full`. This is
+ * the default ingest server's key; `liveRecordingDiskKey` gives each server's.
+ */
+export const LIVE_RECORDING_DISK_KEY = "live:recordings:disk";
+
+/** The disk report key of one ingest server's recordings volume. */
+export function liveRecordingDiskKey(serverId: string): string {
+  return serverId === DEFAULT_INGEST_SERVER_ID ? LIVE_RECORDING_DISK_KEY : `${LIVE_RECORDING_DISK_KEY}:${serverId}`;
+}
+
+export interface RecordingDiskReport {
+  freeBytes: number;
+  totalBytes: number;
+  /** The free space under which the volume counts as full. */
+  minFreeBytes: number;
+  full: boolean;
+  /** ISO 8601. */
+  checkedAt: string;
 }

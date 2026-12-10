@@ -1,0 +1,26 @@
+import { queryOptions } from "@tanstack/react-query";
+
+import { unwrapAuth } from "#app/lib/api-error";
+import { auth } from "#app/lib/auth";
+import { queryKeys } from "#app/lib/query-keys";
+
+const MEMBER_LIMIT = 200;
+
+export function membersQueryOptions(orgId: string) {
+  return queryOptions({
+    queryKey: [...queryKeys.members(orgId), "list"] as const,
+    queryFn: async () =>
+      unwrapAuth(await auth.organization.listMembers({ query: { organizationId: orgId, limit: MEMBER_LIMIT } }))
+        .members,
+  });
+}
+
+export function invitationsQueryOptions(orgId: string) {
+  return queryOptions({
+    queryKey: [...queryKeys.members(orgId), "invitations"] as const,
+    queryFn: async () => {
+      const invitations = unwrapAuth(await auth.organization.listInvitations({ query: { organizationId: orgId } }));
+      return invitations.filter((invitation) => invitation.status === "pending");
+    },
+  });
+}

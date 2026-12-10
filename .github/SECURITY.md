@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-VidcastX is pre-1.0. Security fixes target the `main` branch; downstream users are expected to pull the latest release. Once we tag `v1.0.0` this policy will be revised with a formal support window per major version.
+Vidcastx is pre-1.0. Security fixes target the `main` branch; downstream users are expected to pull the latest release. Once we tag `v1.0.0` this policy will be revised with a formal support window per major version.
 
 ## Reporting a Vulnerability
 

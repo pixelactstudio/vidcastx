@@ -1,0 +1,134 @@
+---
+title: Stream health
+description: Check what an encoder actually sends to a live stream (resolution, frame rate, bitrate and keyframe interval) and fix the usual problems.
+---
+
+Stream health tells you what the encoder is actually sending while a stream is live: its resolution, frame rate, video bitrate and keyframe interval. Use it to confirm that the encoder is set up as you meant, and as the first check when viewers report stalls or a blurry picture. It measures the input, before Vidcastx encodes anything, so it shows the encoder's side of a problem.
+
+## Read the health
+
+Call [Get a live stream's health](/docs/api-reference/live-streams/get-a-live-stream-s-health). Any member of the organization can read it.
+
+<Tabs items={["curl", "TypeScript"]}>
+  <Tab value="curl">
+
+```bash
+curl https://videos.example.com/api/v1/live-streams/ls_V1StGXR8Z5jdHi6BmyT2a/health \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+  </Tab>
+  <Tab value="TypeScript">
+
+```ts title="stream-health.ts"
+const response = await fetch("https://videos.example.com/api/v1/live-streams/ls_V1StGXR8Z5jdHi6BmyT2a/health", {
+  headers: { Authorization: `Bearer ${process.env.VIDCASTX_API_KEY}` },
+});
+const { status, health } = await response.json();
+if (health === null) console.log(`No sample yet (stream is ${status})`);
+else console.log(`${health.width}x${health.height} at ${health.frameRate} fps, ${health.videoBitrateKbps} kbps`);
+```
+
+  </Tab>
+</Tabs>
+
+```json
+{
+  "status": "active",
+  "health": {
+    "measuredAt": "2026-12-09T14:10:32.000Z",
+    "sampleSeconds": 6,
+    "width": 1920,
+    "height": 1080,
+    "frameRate": 30,
+    "videoBitrateKbps": 5870,
+    "keyframeIntervalSeconds": 2
+  }
+}
+```
+
+| Field                     | Meaning                                                                                                                                                       |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `status`                  | The stream's status.                                                                                                                                          |
+| `health`                  | The latest sample, or `null` (see below).                                                                                                                     |
+| `measuredAt`              | When the sample ended.                                                                                                                                        |
+| `sampleSeconds`           | How many seconds of video the sample read: 6.                                                                                                                 |
+| `width`, `height`         | The resolution of the encoder's video, in pixels.                                                                                                             |
+| `frameRate`               | Frames per second, to two decimals, worked out from the packets' timestamps.                                                                                  |
+| `videoBitrateKbps`        | The video's bitrate in kbit/s over the sample, as a whole number. Audio is not included.                                                                      |
+| `keyframeIntervalSeconds` | The average time between keyframes, to two decimals. `null` when the sample held fewer than two keyframes, which means the interval is longer than 3 seconds. |
+
+Any of the measured fields is `null` when the sample could not tell.
+
+### When health is null
+
+`health` is `null` when:
+
+- the stream is not live (`idle` or `disabled`);
+- no live worker runs the stream yet, or the worker could not be reached;
+- no sample exists yet, which is always the case on the first request of a session.
+
+## How it is measured
+
+The live worker that runs the stream reads 6 seconds of the encoder's video from the ingest server with ffprobe. It does not decode the video: it reads the packets' sizes, timestamps and keyframe flags, so measuring costs very little.
+
+A sample runs only when someone asks, at most once every 10 seconds per stream. Each request returns the latest finished sample and starts a new one when the last is older than 10 seconds. So the first request returns `null`, and a client that polls every few seconds sees a new sample about every 10 seconds. The dashboard polls every 5 seconds.
+
+## What healthy looks like
+
+| Measure           | Healthy                                                             | Why                                                                                                       |
+| ----------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Keyframe interval | 2 s, give or take 0.25 s                                            | Segments are cut on keyframes. Other intervals add delay and make players stall.                          |
+| Video bitrate     | Close to what the encoder is set to, and steady. At least 500 kbps. | A bitrate far below the setting means the encoder or its upload cannot keep up.                           |
+| Frame rate        | What the encoder is set to: 30 or 60, for example.                  | A lower number means the encoder is dropping frames.                                                      |
+| Resolution        | What the encoder is set to.                                         | In `standard` mode the quality ladder stops at the input's height, so a small input means a small ladder. |
+
+For a `passthrough` stream at [low latency](/docs/live/low-latency), a 1-second keyframe interval is fine too.
+
+## In the dashboard
+
+The **Status** card on a stream's page shows the four numbers while an encoder is streaming: **Bitrate**, **Frame rate**, **Resolution** and **Keyframe interval**, with how long ago they were measured. A keyframe interval of `null` shows as **Over 3 s**. While the first sample runs it says "Measuring the encoder's stream…".
+
+It warns in two cases:
+
+| Warning                                                                                                             | When                                                         |
+| ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Set the encoder's keyframe interval to 2 s: segments are cut on keyframes, so other intervals add delay and stalls. | The interval is more than 0.25 s away from 2 s, or over 3 s. |
+| The bitrate is very low: viewers will see a blurry picture. Check the encoder's bitrate setting.                    | The video bitrate is under 500 kbps.                         |
+
+## Troubleshooting
+
+### Keyframe interval warnings
+
+Set the encoder's keyframe interval to 2 seconds. In OBS it is **Keyframe Interval** in the output settings; with FFmpeg, use `-g` at twice the frame rate with `-keyint_min` at the same value and `-sc_threshold 0` ([Going live](/docs/live/going-live#encoder-settings)). An interval longer than 3 seconds shows as **Over 3 s**, because the 6-second sample then holds fewer than two keyframes.
+
+### Low or falling bitrate
+
+Compare `videoBitrateKbps` with the encoder's setting. If it is well below and keeps changing, the encoder's upload connection cannot carry the stream: lower the bitrate or the resolution. If the bitrate is low but steady, the encoder is set too low; use the values in [Encoder settings](/docs/live/going-live#encoder-settings).
+
+### Low frame rate
+
+A frame rate under the encoder's setting means the encoder's computer cannot keep up. Use your GPU's H.264 encoder instead of x264, or lower the resolution or the frame rate.
+
+### Reconnects
+
+Watch for `live_stream.disconnected` followed by `live_stream.connected` webhooks: each pair is a drop and a reconnect within the reconnect window. Frequent pairs point at the encoder's network. Raise `reconnectWindowSeconds` so that drops do not end the session, and check the encoder's upload.
+
+### A stream that stays connected
+
+The stream turns `active` once the live worker has written the first segments. If it stays `connected`:
+
+- No live worker is running, or every worker already runs its maximum number of sessions (`LIVE_MAX_STREAMS_PER_WORKER`, 4 by default). The session waits for a free worker. The server's owner checks the live worker or adds one ([Scaling](/docs/self-hosting/scaling)).
+- The worker cannot read or encode the input, and keeps restarting FFmpeg. Its log says why. Send H.264 video and AAC audio.
+
+### Sessions that end with error
+
+The live worker restarts FFmpeg when it exits while the session is still on: after 1 second, then 2, 4 and so on, up to 15 seconds. After 5 failures in a row it gives up: the session ends with `endReason: "error"` and the stream goes back to `idle`. A run of 30 seconds resets the count, so an occasional crash does not end a broadcast. Repeated failures usually mean the input is something FFmpeg cannot handle; the live worker's log has FFmpeg's error.
+
+### Viewers get 503
+
+While the live worker restarts FFmpeg or moves the stream, playlists answer `503` with `Retry-After: 1`, and players retry. Short bursts are normal. If they last, check the live worker's log and the server's [monitoring](/docs/self-hosting/monitoring).
+
+### Health is always null while live
+
+The API reaches the live worker over the internal network to read health. If health stays `null` for more than a few requests while the stream is `active`, the API cannot reach the worker; its log says `Could not reach the live worker`. Viewers are affected the same way, since playlists come from the same worker. See [Live streaming setup](/docs/self-hosting/live).

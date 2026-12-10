@@ -1,0 +1,6 @@
+{
+  "title": "Contributing",
+  "description": "Work on Vidcastx itself",
+  "root": true,
+  "pages": ["index", "local-development", "commands", "testing", "worktrees", "writing-docs"]
+}

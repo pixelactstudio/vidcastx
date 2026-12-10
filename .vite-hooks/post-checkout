@@ -1,0 +1,30 @@
+# ─── Post-checkout: flag dependency changes + migrations on branch switch ─
+# Args: $1 = prev HEAD, $2 = new HEAD, $3 = 1 for branch checkout, 0 for file.
+# Skip file-level checkouts. Runs under `sh -e` through the Vite+ hook dispatcher.
+
+prev_head=$1
+new_head=$2
+is_branch=$3
+
+[ "$is_branch" = "1" ] || exit 0
+[ "$prev_head" = "$new_head" ] && exit 0
+
+# A new worktree or clone has no previous HEAD (all-zero SHA), so there is
+# nothing to diff against. `pnpm worktree:setup` handles the first install.
+case "$prev_head" in *[!0]*) ;; *) exit 0 ;; esac
+
+changed=$(git diff --name-only "$prev_head" "$new_head")
+
+if echo "$changed" | grep -qE '(^|/)(package\.json|pnpm-lock\.yaml)$'; then
+  echo ""
+  echo "⚠  Lockfile/package.json differ on this branch."
+  echo "   Run: pnpm install   (not run automatically, to keep hooks light)"
+  echo ""
+fi
+
+if echo "$changed" | grep -qE '^packages/database/src/schema/'; then
+  echo ""
+  echo "⚠  Database schema differs on this branch."
+  echo "   Run: pnpm db:migrate   (see .claude/rules/git-workflow.md)"
+  echo ""
+fi

@@ -61,6 +61,8 @@ export const transcriptEmbeddings = pgTable(
   (table) => [
     index("embedding_transcriptId_idx").on(table.transcriptId),
     index("embedding_videoId_idx").on(table.videoId),
+    // Approximate nearest-neighbour search by cosine distance (`<=>`).
+    index("embedding_hnsw_cosine_idx").using("hnsw", table.embedding.op("vector_cosine_ops")),
   ],
 );
 

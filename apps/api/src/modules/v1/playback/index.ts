@@ -1,0 +1,779 @@
+import type { ObjectInfo } from "@vidcastx/storage";
+import { env } from "@server/env";
+import { WHEP_SESSION_ID } from "@server/live/whep";
+import { resolveClientIp } from "@server/modules/internal/client-ip";
+import { operation } from "@server/openapi/operation";
+import { Elysia, t } from "elysia";
+
+import type { LivePlayable, LiveSegment } from "./live";
+import type { Playable, ServableSegment } from "./service";
+import { LivePlayback } from "./live";
+import { viewRateLimiter } from "./rate-limit";
+import { PlaybackService } from "./service";
+import { whepSessionUrl } from "./urls";
+
+const HLS_CONTENT_TYPE = "application/vnd.apple.mpegurl";
+const VTT_CONTENT_TYPE = "text/vtt; charset=utf-8";
+
+const PlaybackParams = t.Object({ playbackId: t.String({ pattern: "^pb_[A-Za-z0-9]+$" }) });
+const RenditionParams = t.Object({ playbackId: t.String({ pattern: "^pb_[A-Za-z0-9]+$" }), rendition: t.String() });
+const CaptionFileParams = t.Object({ playbackId: t.String({ pattern: "^pb_[A-Za-z0-9]+$" }), file: t.String() });
+const PlaybackQuery = t.Object({ token: t.Optional(t.String()) });
+const LowLatencyParams = t.Object({
+  playbackId: t.String({ pattern: "^pb_[A-Za-z0-9]+$" }),
+  rendition: t.String({ description: "A rendition of the session, e.g. `720p`, or `source` in passthrough mode" }),
+  file: t.String({ description: "A media playlist of the rendition, e.g. `video1_stream.m3u8`" }),
+});
+// LL-HLS blocking reloads and delta updates (RFC 8216bis 6.2.5), passed through to MediaMTX.
+const LowLatencyQuery = t.Object({
+  token: t.Optional(t.String()),
+  _HLS_msn: t.Optional(t.String({ description: "Answer once this media sequence number exists" })),
+  _HLS_part: t.Optional(t.String({ description: "…and this part of it (with `_HLS_msn`)" })),
+  _HLS_skip: t.Optional(t.String({ description: "`YES` or `v2`: a delta update that skips old segments" })),
+});
+
+const WhepSessionParams = t.Object({
+  playbackId: t.String({ pattern: "^pb_[A-Za-z0-9]+$" }),
+  sessionId: t.String({ pattern: WHEP_SESSION_ID.source }),
+});
+// An SDP offer with every ICE candidate gathered is a few kilobytes; MediaMTX takes up to 64 KiB.
+const WhepOfferBody = t.String({ minLength: 1, maxLength: 65_536, description: "The SDP offer (`application/sdp`)" });
+// access: `public` or `signed`; version: the playlist version (`sb-…` for storyboard sheets) or a live
+// stream's session ID; file: e.g. `0_segment000.ts`, or `lss_…_720p_00001.ts` for a live segment.
+const SegmentParams = t.Object({
+  playbackId: t.String({ pattern: "^pb_[A-Za-z0-9]+$" }),
+  access: t.String(),
+  version: t.String(),
+  file: t.String(),
+});
+// `token` is the playback token, or Bunny's token (with `expires` and `token_path`) in Bunny mode.
+const SegmentQuery = t.Object({
+  token: t.Optional(t.String()),
+  expires: t.Optional(t.String()),
+  token_path: t.Optional(t.String()),
+});
+const ErrorResponse = t.Object({ error: t.String() });
+
+// The player makes this up once and keeps it (e.g. in localStorage).
+const ViewBody = t.Object({
+  viewerId: t.String({
+    pattern: "^[A-Za-z0-9_-]{8,64}$",
+    description: "Random ID the player generates and stores; dedupes views per viewer for 30 minutes",
+  }),
+});
+const ViewResponse = t.Object({ counted: t.Boolean() });
+
+// Explicit allowlist: nothing from the video row reaches a public page by default.
+const PlaybackMetadataResponse = t.Object({
+  playbackId: t.String(),
+  title: t.String(),
+  description: t.Nullable(t.String()),
+  status: t.Literal("ready"),
+  duration: t.Nullable(t.Number({ description: "Duration in seconds" })),
+  resolution: t.Nullable(t.String()),
+  aspectRatio: t.Nullable(t.String()),
+  posterUrl: t.Nullable(t.String({ description: "Poster image URL (carries the token for signed videos)" })),
+  previewUrl: t.Nullable(t.String({ description: "Hover preview URL (carries the token for signed videos)" })),
+  playbackUrl: t.Nullable(t.String({ description: "HLS master playlist URL (carries the token for signed videos)" })),
+  storyboardUrl: t.Nullable(
+    t.String({ description: "Storyboard WebVTT URL for scrub previews (carries the token for signed videos)" }),
+  ),
+  createdAt: t.Date(),
+  chapters: t.Optional(t.Array(t.Object({ start: t.Number(), title: t.String() }))),
+  captions: t.Optional(t.Array(t.Object({ language: t.String(), label: t.String(), url: t.String() }))),
+  live: t.Boolean({ description: "True for a live stream" }),
+  liveStatus: t.Nullable(
+    t.Union(
+      [
+        t.Literal("idle"),
+        t.Literal("connected"),
+        t.Literal("active"),
+        t.Literal("disconnected"),
+        t.Literal("disabled"),
+      ],
+      {
+        description:
+          "The live stream's status; null for a video. `playbackUrl` is set while `active` or `disconnected`.",
+      },
+    ),
+  ),
+  liveLatency: t.Nullable(
+    t.Union([t.Literal("standard"), t.Literal("low")], {
+      description:
+        "The live session's latency while it plays: `low` is Low-Latency HLS (partial segments and blocking playlist reloads), and players should tune for it. Null for a video, or while the stream is not live.",
+    }),
+  ),
+  dvrWindowSeconds: t.Nullable(
+    t.Integer({
+      minimum: 0,
+      description:
+        "Seconds a viewer can seek back while the stream is live (DVR); 0 when the stream has no DVR window. Null for a video.",
+    }),
+  ),
+  lastSessionEndedAt: t.Nullable(
+    t.String({
+      format: "date-time",
+      description:
+        "When the stream's most recent session ended; null if never, while a session is open, or for a video",
+    }),
+  ),
+  recordingPlaybackId: t.Nullable(
+    t.String({ description: "Playback ID of the most recent ended session's recording, once it is ready" }),
+  ),
+  recordingToken: t.Nullable(
+    t.String({
+      description:
+        "Playback token for a signed recording, pass it as `?token=`. Set only when this request carried a valid token for the signed stream, and expires no later than that token; null otherwise (public recordings need none)",
+    }),
+  ),
+  webrtcUrl: t.Nullable(
+    t.String({
+      description:
+        "WHEP endpoint for sub-second WebRTC playback (carries the token for signed streams). Set only while the live stream plays, when it has `webrtcPlayback` on and the install offers WebRTC; null otherwise. Players that cannot connect over WebRTC use `playbackUrl` (HLS).",
+    }),
+  ),
+});
+
+type HeaderMap = Record<string, string | number>;
+
+/**
+ * Cache rules: anything for a `signed` video is never stored (it is only
+ * valid as long as the token). Public masters hold no secrets and may be
+ * shared-cached briefly; responses carrying presigned URLs stay private.
+ */
+function cacheControl(playable: Playable, kind: "shared" | "presigned"): string {
+  if (playable.policy === "signed") return "private, no-store";
+  return kind === "shared" ? "public, max-age=60" : "private, max-age=60";
+}
+
+/** One byte range (`bytes=0-99`, `bytes=100-`, `bytes=-100`); anything else is ignored (whole file). */
+const SINGLE_RANGE = /^bytes=(\d+-\d*|-\d+)$/;
+
+/** Headers every segment response carries; the body-specific ones are added by the caller. */
+function segmentHeaders(segment: ServableSegment, info: ObjectInfo): Headers {
+  const headers = new Headers({
+    "content-type": segment.contentType,
+    "cache-control": segment.cacheControl,
+    "accept-ranges": "bytes",
+    "access-control-allow-origin": "*",
+  });
+  if (segment.cdnCacheControl) headers.set("cdn-cache-control", segment.cdnCacheControl);
+  if (info.etag) headers.set("etag", info.etag);
+  if (info.lastModified) headers.set("last-modified", info.lastModified.toUTCString());
+  return headers;
+}
+
+/** The path parameters of a segment URL. */
+interface SegmentPathParams {
+  playbackId: string;
+  access: string;
+  version: string;
+  file: string;
+}
+
+/** The query of a segment URL. */
+interface SegmentQueryParams {
+  token?: string | undefined;
+  expires?: string | undefined;
+  token_path?: string | undefined;
+}
+
+function segmentRequest(params: SegmentPathParams, query: SegmentQueryParams) {
+  return {
+    ...params,
+    credentials: { token: query.token, expires: query.expires, tokenPath: query.token_path },
+  };
+}
+
+function errorResponse(code: number, error: string, headers: Record<string, string> = {}): Response {
+  return Response.json({ error }, { status: code, headers: { "access-control-allow-origin": "*", ...headers } });
+}
+
+/** Streams a segment from storage: 200, 206 for a range, 416 for a range past the end. */
+async function serveSegment(segment: ServableSegment, rangeHeader: string | null): Promise<Response> {
+  const range = rangeHeader && SINGLE_RANGE.test(rangeHeader) ? rangeHeader : undefined;
+  const result = await PlaybackService.readSegment(segment, range);
+  if (result.kind === "missing") return errorResponse(404, "Segment not found");
+  if (result.kind === "unsatisfiable") {
+    return new Response(null, {
+      status: 416,
+      headers: { "content-range": `bytes */${String(result.size)}`, "access-control-allow-origin": "*" },
+    });
+  }
+  const { object } = result;
+  const headers = segmentHeaders(segment, object);
+  headers.set("content-length", String(object.contentLength));
+  if (object.contentRange) headers.set("content-range", object.contentRange);
+  return new Response(object.body, { status: object.contentRange ? 206 : 200, headers });
+}
+
+async function segmentHead(segment: ServableSegment): Promise<Response> {
+  const info = await PlaybackService.statSegment(segment);
+  if (!info) return errorResponse(404, "Segment not found");
+  const headers = segmentHeaders(segment, info);
+  headers.set("content-length", String(info.size));
+  return new Response(null, { status: 200, headers });
+}
+
+const SEGMENT_RESPONSES = {
+  200: { description: "The segment's bytes" },
+  206: { description: "One byte range of a video segment" },
+  401: { description: "Signed video or stream and no token" },
+  403: { description: "Invalid or expired token" },
+  404: {
+    description:
+      "Unknown video or stream, CDN delivery off (videos), outdated version, another session's segment, the stream not live, or not a segment file",
+  },
+  416: { description: "The range starts past the end of the segment" },
+  503: { description: "The live worker is unavailable for a moment; retry" },
+};
+
+/**
+ * A live stream's playlists and metadata change every couple of seconds:
+ * public ones may be cached for a second, signed ones never.
+ */
+function liveCacheControl(live: LivePlayable): string {
+  return live.policy === "signed" ? "private, no-store" : "public, max-age=1";
+}
+
+/**
+ * A low-latency media playlist: a blocking reload's answer depends only on its URL (the part it
+ * waited for, which never stops existing in a later playlist), so a shared cache may keep it a
+ * few seconds; a plain reload must reach the origin every time. Signed streams are never stored.
+ */
+function lowLatencyCacheControl(live: LivePlayable, blocking: boolean): string {
+  if (live.policy === "signed") return "private, no-store";
+  return blocking ? "public, max-age=6" : "no-cache";
+}
+
+/** While a live stream's worker is away (a restart, a move), players should retry shortly. */
+const RETRY_AFTER_SECONDS = "1";
+
+/** A live segment streamed through from the worker. */
+function liveSegmentResponse(segment: LiveSegment): Response {
+  const headers = new Headers({
+    "content-type": segment.contentType,
+    "cache-control": segment.cacheControl,
+    "access-control-allow-origin": "*",
+  });
+  if (segment.cdnCacheControl) headers.set("cdn-cache-control", segment.cdnCacheControl);
+  if (segment.contentLength !== null) headers.set("content-length", segment.contentLength);
+  return new Response(segment.body, { status: 200, headers });
+}
+
+/** Serves a live segment from the worker that runs the stream, under the same URL rules as video segments. */
+async function serveLiveSegment(
+  live: LivePlayable,
+  params: SegmentPathParams,
+  query: SegmentQueryParams,
+  method: string,
+): Promise<Response> {
+  const { credentials, access, version, file } = segmentRequest(params, query);
+  const result = await LivePlayback.segment(live, {
+    access,
+    version,
+    file,
+    credentials,
+    method: method === "HEAD" ? "HEAD" : "GET",
+  });
+  if (result.ok) return liveSegmentResponse(result.value);
+  const headers: Record<string, string> = result.code === 503 ? { "retry-after": RETRY_AFTER_SECONDS } : {};
+  return errorResponse(result.code, result.error, headers);
+}
+
+/**
+ * Players on any site may load playback, so these routes answer with
+ * `Access-Control-Allow-Origin: *` (and therefore never with credentials),
+ * overriding the app-wide CORS policy.
+ */
+function allowAnyOrigin(headers: HeaderMap): void {
+  headers["access-control-allow-origin"] = "*";
+  delete headers["access-control-allow-credentials"];
+  delete headers.vary;
+}
+
+const VIEWS_PATH = /^\/api\/v1\/playback\/pb_[A-Za-z0-9]+\/views$/;
+const WHEP_PATH = /^\/api\/v1\/playback\/pb_[A-Za-z0-9]+\/whep$/;
+const WHEP_SESSION_PATH = /^\/api\/v1\/playback\/pb_[A-Za-z0-9]+\/whep\/[0-9a-f-]+$/;
+
+const SEGMENT_PATH = /^\/api\/v1\/playback\/(pb_[A-Za-z0-9]+)\/segments\/([^/]+)\/([^/]+)\/([^/]+)$/;
+
+function decodedSegment(pathname: string): SegmentPathParams | null {
+  const match = SEGMENT_PATH.exec(pathname);
+  if (!match) return null;
+  const [, playbackId = "", access = "", version = "", file = ""] = match;
+  try {
+    return {
+      playbackId,
+      access: decodeURIComponent(access),
+      version: decodeURIComponent(version),
+      file: decodeURIComponent(file),
+    };
+  } catch (error) {
+    // A malformed escape cannot name a segment.
+    if (error instanceof URIError) return { playbackId, access: "", version: "", file: "" };
+    throw error;
+  }
+}
+
+/**
+ * Answers `HEAD` of a segment (CDNs check files with it). Elysia answers HEAD on a route with path
+ * parameters by running the GET handler and reading the whole body to count it, which would stream
+ * the file from storage; this reads only its headers. Runs as an `onRequest` hook (see `app.ts`).
+ */
+export async function answerSegmentHead({ request }: { request: Request }): Promise<Response | undefined> {
+  if (request.method !== "HEAD") return undefined;
+  const url = new URL(request.url);
+  const params = decodedSegment(url.pathname);
+  if (!params) return undefined;
+  const query: SegmentQueryParams = {
+    token: url.searchParams.get("token") ?? undefined,
+    expires: url.searchParams.get("expires") ?? undefined,
+    token_path: url.searchParams.get("token_path") ?? undefined,
+  };
+  const target = await PlaybackService.lookup(params.playbackId);
+  // A live segment's headers come from the worker without its body.
+  if (target?.kind === "live") return serveLiveSegment(target, params, query, "HEAD");
+  const access = await PlaybackService.authorizeSegment(segmentRequest(params, query));
+  if (!access.ok) return errorResponse(access.code, access.error);
+  return segmentHead(access.segment);
+}
+
+/** The methods a browser may send cross-origin to a public playback path that needs a preflight. */
+function preflightMethods(pathname: string): string | null {
+  if (VIEWS_PATH.test(pathname) || WHEP_PATH.test(pathname)) return "POST, OPTIONS";
+  if (WHEP_SESSION_PATH.test(pathname)) return "DELETE, OPTIONS";
+  return null;
+}
+
+/**
+ * Answers the browser preflight of `POST …/views`, `POST …/whep` and `DELETE …/whep/:sessionId`
+ * for any origin. Players on any site report views with a JSON body and post WebRTC offers as
+ * `application/sdp`, which makes the browser ask first, and the app-wide CORS policy would refuse
+ * every origin it does not trust. Runs as an `onRequest` hook ahead of that policy (see `app.ts`).
+ */
+export function answerPlaybackPreflight({ request }: { request: Request }): Response | undefined {
+  if (request.method !== "OPTIONS") return undefined;
+  const methods = preflightMethods(new URL(request.url).pathname);
+  if (methods === null) return undefined;
+  return new Response(null, {
+    status: 204,
+    headers: {
+      "access-control-allow-origin": "*",
+      "access-control-allow-methods": methods,
+      "access-control-allow-headers": "Content-Type",
+      "access-control-max-age": "86400",
+    },
+  });
+}
+
+/** A WebRTC answer: the session's URL (`Location`, readable cross-origin) ends it with `DELETE`. */
+function whepAnswerResponse(playbackId: string, answer: string, sessionId: string): Response {
+  return new Response(answer, {
+    status: 201,
+    headers: {
+      "content-type": "application/sdp",
+      location: whepSessionUrl(playbackId, sessionId),
+      "cache-control": "no-store",
+      "access-control-allow-origin": "*",
+      "access-control-expose-headers": "Location",
+    },
+  });
+}
+
+/**
+ * Public playback (no session): HLS playlists rewritten to API and presigned
+ * storage URLs, plus redirects to the poster and hover preview.
+ * `signed` videos require `?token=` (see `POST /v1/videos/:id/playback-token`).
+ */
+export const playbackController = new Elysia({ prefix: "/playback", name: "playback-controller" })
+  .onTransform(function playbackCors({ set }) {
+    allowAnyOrigin(set.headers);
+  })
+  .get(
+    "/:playbackId",
+    async function getPlaybackMetadata({ params, query, set, status }) {
+      const access = await PlaybackService.authorize(params.playbackId, query.token);
+      if (!access.ok) return status(access.code, { error: access.error });
+
+      set.headers["cache-control"] =
+        access.playable.kind === "live"
+          ? liveCacheControl(access.playable)
+          : cacheControl(access.playable, "presigned");
+      return PlaybackService.metadata(access.playable, access.grant);
+    },
+    {
+      params: PlaybackParams,
+      query: PlaybackQuery,
+      detail: operation("Playback", "Get playback metadata", {
+        auth: "public",
+        description:
+          "What a watch or embed page needs, for a video or a live stream (`live: true`). Signed videos and streams need `?token=`; every URL in the response carries it. A live stream's `playbackUrl` is set while it is `active` or reconnecting (`disconnected`); poll this to follow its status.",
+      }),
+      response: { 200: PlaybackMetadataResponse, 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse },
+    },
+  )
+  .post(
+    "/:playbackId/views",
+    async function recordPlaybackView({ params, query, body, request, server, status }) {
+      const clientIp = resolveClientIp({
+        socketIp: server?.requestIP(request)?.address,
+        forwardedFor: request.headers.get("x-forwarded-for"),
+        realIp: request.headers.get("x-real-ip"),
+        trustProxy: env.TRUST_PROXY,
+      });
+      if (!viewRateLimiter.isAllowed(clientIp)) return status(429, { error: "Too many requests. Try again later." });
+
+      const access = await PlaybackService.authorize(params.playbackId, query.token);
+      if (!access.ok) return status(access.code, { error: access.error });
+
+      return { counted: await PlaybackService.recordView(access.playable, body.viewerId) };
+    },
+    {
+      params: PlaybackParams,
+      query: PlaybackQuery,
+      detail: operation("Playback", "Count a view", {
+        auth: "public",
+        description:
+          "Call once when playback starts. A `viewerId` counts once per video per 30 minutes. Signed videos need `?token=`.",
+      }),
+      body: ViewBody,
+      response: {
+        200: ViewResponse,
+        401: ErrorResponse,
+        403: ErrorResponse,
+        404: ErrorResponse,
+        429: ErrorResponse,
+      },
+    },
+  )
+  .post(
+    "/:playbackId/whep",
+    async function offerWebrtcPlayback({ params, query, body }) {
+      const access = await PlaybackService.authorize(params.playbackId, query.token);
+      if (!access.ok) return errorResponse(access.code, access.error);
+      if (access.playable.kind !== "live") return errorResponse(404, "WebRTC playback is only for live streams");
+
+      const result = await LivePlayback.whepOffer(access.playable, body, access.token);
+      if (!result.ok) {
+        const headers: Record<string, string> = result.code === 503 ? { "retry-after": RETRY_AFTER_SECONDS } : {};
+        return errorResponse(result.code, result.error, headers);
+      }
+      return whepAnswerResponse(params.playbackId, result.value.answer, result.value.sessionId);
+    },
+    {
+      params: PlaybackParams,
+      query: PlaybackQuery,
+      // The offer is `application/sdp`: read it as text whatever the label.
+      parse: "text",
+      body: WhepOfferBody,
+      detail: operation("Playback", "Start WebRTC playback (WHEP)", {
+        auth: "public",
+        description:
+          "Sub-second playback of a live stream over WebRTC (WHEP, RFC 9725), for streams with `webrtcPlayback` on while they play: post an SDP offer (`Content-Type: application/sdp`) with its ICE candidates gathered, get the SDP answer and, in `Location`, the session URL to `DELETE` when done. Use `webrtcUrl` from the playback metadata, which carries the token of a signed stream. Trickle ICE (`PATCH`) is not supported. Media flows over UDP straight from the live server, never through a CDN, in the encoder's one quality; fall back to `playbackUrl` (HLS) when WebRTC cannot connect.",
+        responses: {
+          201: { description: "The SDP answer (`application/sdp`); `Location` names the session" },
+          400: { description: "Invalid SDP offer" },
+          401: { description: "Signed stream and no token" },
+          403: { description: "Invalid or expired token" },
+          404: { description: "Unknown stream, not live, or WebRTC playback not enabled for it (or the install)" },
+          503: { description: "The live server could not be reached; retry, or play over HLS" },
+        },
+      }),
+    },
+  )
+  .delete(
+    "/:playbackId/whep/:sessionId",
+    async function endWebrtcPlayback({ params }) {
+      // The session ID is the secret MediaMTX named the session with: it alone may end it.
+      const playable = await PlaybackService.lookup(params.playbackId);
+      const ended = playable?.kind === "live" && (await LivePlayback.endWhep(playable, params.sessionId));
+      if (!ended) return errorResponse(404, "WebRTC session not found");
+      return new Response(null, { status: 204, headers: { "access-control-allow-origin": "*" } });
+    },
+    {
+      params: WhepSessionParams,
+      detail: operation("Playback", "End WebRTC playback", {
+        auth: "public",
+        description:
+          "Ends a WebRTC session started with `POST /api/v1/playback/{playbackId}/whep`: the URL is that response's `Location`. Sessions also end by themselves when the viewer's connection goes away.",
+        responses: {
+          204: { description: "The session ended" },
+          404: { description: "Unknown or already ended session" },
+        },
+      }),
+    },
+  )
+  .get(
+    "/:playbackId/master.m3u8",
+    async function getMasterPlaylist({ params, query, set, status }) {
+      const access = await PlaybackService.authorize(params.playbackId, query.token);
+      if (!access.ok) return status(access.code, { error: access.error });
+
+      if (access.playable.kind === "live") {
+        const live = await LivePlayback.masterPlaylist(access.playable, access.token);
+        if (!live.ok && live.code === 503) {
+          set.headers["retry-after"] = RETRY_AFTER_SECONDS;
+          return status(503, { error: live.error });
+        }
+        if (!live.ok) return status(404, { error: live.error });
+        set.headers["content-type"] = HLS_CONTENT_TYPE;
+        set.headers["cache-control"] = liveCacheControl(access.playable);
+        return live.value;
+      }
+
+      const body = await PlaybackService.masterPlaylist(access.playable, access.token);
+      if (body === null) return status(404, { error: "Playback not found" });
+      set.headers["content-type"] = HLS_CONTENT_TYPE;
+      set.headers["cache-control"] = cacheControl(access.playable, "shared");
+      return body;
+    },
+    {
+      detail: operation("Playback", "Get the HLS master playlist", {
+        auth: "public",
+        description:
+          "Variant playlists point back at this API; signed videos and streams need `?token=`. For a live stream it is proxied from the live worker and cached for a second; 404 while the stream is not live, 503 (with `Retry-After`) while its worker is briefly unavailable.",
+      }),
+      params: PlaybackParams,
+      query: PlaybackQuery,
+      response: { 200: t.String(), 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse, 503: ErrorResponse },
+    },
+  )
+  .get(
+    "/:playbackId/thumbnail.jpg",
+    async function getThumbnail({ params, query, set, status, redirect }) {
+      const access = await PlaybackService.authorize(params.playbackId, query.token);
+      if (!access.ok) return status(access.code, { error: access.error });
+
+      const url = await PlaybackService.assetUrl(access.playable, "thumbnail");
+      if (!url) return status(404, { error: "Thumbnail not found" });
+      set.headers["cache-control"] = cacheControl(access.playable, "presigned");
+      return redirect(url, 302);
+    },
+    {
+      detail: operation("Playback", "Get the poster image", {
+        auth: "public",
+        description: "Redirects to the thumbnail.",
+        responses: {
+          302: { description: "Redirect to a presigned URL of the file" },
+          401: { description: "Signed video and no token" },
+          403: { description: "Invalid or expired token" },
+          404: { description: "Unknown, trashed or not-ready video, or the file does not exist" },
+        },
+      }),
+      params: PlaybackParams,
+      query: PlaybackQuery,
+    },
+  )
+  .get(
+    "/:playbackId/preview.webm",
+    async function getPreview({ params, query, set, status, redirect }) {
+      const access = await PlaybackService.authorize(params.playbackId, query.token);
+      if (!access.ok) return status(access.code, { error: access.error });
+
+      const url = await PlaybackService.assetUrl(access.playable, "preview_gif");
+      if (!url) return status(404, { error: "Preview not found" });
+      set.headers["cache-control"] = cacheControl(access.playable, "presigned");
+      return redirect(url, 302);
+    },
+    {
+      detail: operation("Playback", "Get the hover preview", {
+        auth: "public",
+        description: "Redirects to the short preview clip.",
+        responses: {
+          302: { description: "Redirect to a presigned URL of the file" },
+          401: { description: "Signed video and no token" },
+          403: { description: "Invalid or expired token" },
+          404: { description: "Unknown, trashed or not-ready video, or the file does not exist" },
+        },
+      }),
+      params: PlaybackParams,
+      query: PlaybackQuery,
+    },
+  )
+  .get(
+    "/:playbackId/storyboard.vtt",
+    async function getStoryboard({ params, query, set, status }) {
+      const access = await PlaybackService.authorize(params.playbackId, query.token);
+      if (!access.ok) return status(access.code, { error: access.error });
+
+      const body = await PlaybackService.storyboard(access.playable, access.grant);
+      if (body === null) return status(404, { error: "Storyboard not found" });
+      set.headers["content-type"] = VTT_CONTENT_TYPE;
+      const shareable = PlaybackService.hasShareablePlaylists(access.playable);
+      set.headers["cache-control"] = cacheControl(access.playable, shareable ? "shared" : "presigned");
+      return body;
+    },
+    {
+      detail: operation("Playback", "Get the storyboard", {
+        auth: "public",
+        description:
+          "WebVTT scrub previews: each cue points at a region of a presigned sprite sheet (`…sheet-0.jpg?…#xywh=x,y,w,h`). Signed videos need `?token=`.",
+      }),
+      params: PlaybackParams,
+      query: PlaybackQuery,
+      response: { 200: t.String(), 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse },
+    },
+  )
+  .get(
+    "/:playbackId/subtitles/:file",
+    async function getSubtitlePlaylist({ params, query, set, status }) {
+      const access = await PlaybackService.authorize(params.playbackId, query.token);
+      if (!access.ok) return status(access.code, { error: access.error });
+
+      if (access.playable.kind === "live") {
+        const live = await LivePlayback.subtitlePlaylist(access.playable, params.file, access.grant);
+        if (!live.ok && live.code === 503) {
+          set.headers["retry-after"] = RETRY_AFTER_SECONDS;
+          return status(503, { error: live.error });
+        }
+        if (!live.ok) return status(404, { error: live.error });
+        set.headers["content-type"] = HLS_CONTENT_TYPE;
+        set.headers["cache-control"] = liveCacheControl(access.playable);
+        return live.value;
+      }
+
+      const body = await PlaybackService.subtitlePlaylist(access.playable, params.file);
+      if (body === null) return status(404, { error: "Subtitles not found" });
+      set.headers["content-type"] = HLS_CONTENT_TYPE;
+      set.headers["cache-control"] = cacheControl(access.playable, "presigned");
+      return body;
+    },
+    {
+      detail: operation("Playback", "Get a subtitle playlist", {
+        auth: "public",
+        description:
+          "The HLS subtitles rendition of a caption track (e.g. `en.m3u8`), pointing at its presigned WebVTT file. For a live stream with live captions: the worker's sliding window of WebVTT segments, cached for a second, each served through the segment route (or the CDN); 404 while the stream is not live, 503 (with `Retry-After`) while its worker is briefly unavailable.",
+      }),
+      params: CaptionFileParams,
+      query: PlaybackQuery,
+      response: { 200: t.String(), 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse, 503: ErrorResponse },
+    },
+  )
+  .get(
+    "/:playbackId/captions/:file",
+    async function getCaptions({ params, query, set, status, redirect }) {
+      const access = await PlaybackService.authorize(params.playbackId, query.token);
+      if (!access.ok) return status(access.code, { error: access.error });
+
+      const url = await PlaybackService.captionsFileUrl(access.playable, params.file, "vtt");
+      if (!url) return status(404, { error: "Captions not found" });
+      set.headers["cache-control"] = cacheControl(access.playable, "presigned");
+      return redirect(url, 302);
+    },
+    {
+      detail: operation("Playback", "Get a captions file", {
+        auth: "public",
+        description: "Redirects to the WebVTT captions of the track (e.g. `en.vtt`).",
+        responses: {
+          302: { description: "Redirect to a presigned URL of the file" },
+          401: { description: "Signed video and no token" },
+          403: { description: "Invalid or expired token" },
+          404: { description: "Unknown, trashed or not-ready video, or no captions in that language" },
+        },
+      }),
+      params: CaptionFileParams,
+      query: PlaybackQuery,
+    },
+  )
+  .get(
+    "/:playbackId/segments/:access/:version/:file",
+    async function getSegment({ params, query, request }) {
+      const target = await PlaybackService.lookup(params.playbackId);
+      if (target?.kind === "live") return serveLiveSegment(target, params, query, request.method);
+
+      const access = await PlaybackService.authorizeSegment(segmentRequest(params, query));
+      if (!access.ok) return errorResponse(access.code, access.error);
+      return serveSegment(access.segment, request.headers.get("range"));
+    },
+    {
+      detail: operation("Playback", "Get a segment", {
+        auth: "public",
+        description:
+          "Live streams: their rendition playlists always point here (on the CDN when `PLAYBACK_DELIVERY=cdn`), and the segment is streamed from the live worker that runs the stream; the version is the session ID. Videos: with `PLAYBACK_DELIVERY=cdn`, rendition playlists (media segments) and storyboards (sprite sheets, version `sb-…`) point at these URLs on the CDN, and the CDN fetches them here. Public files are cached for a year (`immutable`), signed ones only behind the edge's token check (`?token=`, or Bunny's `token`, `expires` and `token_path`); without a CDN, a signed live stream's segments take `?token=`. Videos support `Range`; both support `HEAD`.",
+        responses: SEGMENT_RESPONSES,
+      }),
+      params: SegmentParams,
+      query: SegmentQuery,
+    },
+  )
+  .get(
+    "/:playbackId/ll/:rendition/:file",
+    async function getLowLatencyPlaylist({ params, query, set, status }) {
+      const access = await PlaybackService.authorize(params.playbackId, query.token);
+      if (!access.ok) return status(access.code, { error: access.error });
+      if (access.playable.kind !== "live") return status(404, { error: "Rendition not found" });
+
+      const live = await LivePlayback.lowLatencyPlaylist(
+        access.playable,
+        {
+          rendition: params.rendition,
+          file: params.file,
+          reload: { msn: query._HLS_msn, part: query._HLS_part, skip: query._HLS_skip },
+        },
+        access.grant,
+      );
+      if (!live.ok && live.code === 503) {
+        set.headers["retry-after"] = RETRY_AFTER_SECONDS;
+        return status(503, { error: live.error });
+      }
+      if (!live.ok && live.code === 400) return status(400, { error: live.error });
+      if (!live.ok) return status(404, { error: live.error });
+      set.headers["content-type"] = HLS_CONTENT_TYPE;
+      set.headers["cache-control"] = lowLatencyCacheControl(access.playable, live.value.blocking);
+      return live.value.body;
+    },
+    {
+      detail: operation("Playback", "Get a low-latency media playlist", {
+        auth: "public",
+        description:
+          "A media playlist of a live stream with `latency: low` (Low-Latency HLS, packaged by MediaMTX). Supports blocking reloads (`_HLS_msn`, `_HLS_part`: the answer waits until that part exists) and delta updates (`_HLS_skip`). Init sections, segments, parts and preload hints point at the segment route (or the CDN). 400 when a blocking reload asks for a part too far ahead; 503 (with `Retry-After`) while the stream's packager is briefly unavailable.",
+      }),
+      params: LowLatencyParams,
+      query: LowLatencyQuery,
+      response: {
+        200: t.String(),
+        400: ErrorResponse,
+        401: ErrorResponse,
+        403: ErrorResponse,
+        404: ErrorResponse,
+        503: ErrorResponse,
+      },
+    },
+  )
+  .get(
+    "/:playbackId/:rendition",
+    async function getRenditionPlaylist({ params, query, set, status }) {
+      const access = await PlaybackService.authorize(params.playbackId, query.token);
+      if (!access.ok) return status(access.code, { error: access.error });
+
+      if (access.playable.kind === "live") {
+        const live = await LivePlayback.renditionPlaylist(access.playable, params.rendition, access.grant);
+        if (!live.ok && live.code === 503) {
+          set.headers["retry-after"] = RETRY_AFTER_SECONDS;
+          return status(503, { error: live.error });
+        }
+        if (!live.ok) return status(404, { error: live.error });
+        set.headers["content-type"] = HLS_CONTENT_TYPE;
+        set.headers["cache-control"] = liveCacheControl(access.playable);
+        return live.value;
+      }
+
+      const body = await PlaybackService.renditionPlaylist(access.playable, params.rendition, access.grant);
+      if (body === null) return status(404, { error: "Rendition not found" });
+      set.headers["content-type"] = HLS_CONTENT_TYPE;
+      const shareable = PlaybackService.hasShareablePlaylists(access.playable);
+      set.headers["cache-control"] = cacheControl(access.playable, shareable ? "shared" : "presigned");
+      return body;
+    },
+    {
+      detail: operation("Playback", "Get a rendition playlist", {
+        auth: "public",
+        description:
+          "A variant playlist. Segment URLs are presigned for two hours, or point at the CDN when `PLAYBACK_DELIVERY=cdn`. For a live stream: the worker's sliding window, cached for a second, with segments served through this API (or the CDN).",
+      }),
+      params: RenditionParams,
+      query: PlaybackQuery,
+      response: { 200: t.String(), 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse, 503: ErrorResponse },
+    },
+  );

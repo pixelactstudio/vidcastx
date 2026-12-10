@@ -22,6 +22,153 @@
       "when": 1776192335936,
       "tag": "0002_folders_metadata_and_visibility",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796656557793,
+      "tag": "0003_drop_unused_domains",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796663069134,
+      "tag": "0004_add_video_playback_id",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796665728100,
+      "tag": "0005_unique_asset_per_video_type",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796665979264,
+      "tag": "0006_video_requeue_count",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796666613653,
+      "tag": "0007_add_api_key_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796666856807,
+      "tag": "0008_drop_legacy_webhook_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796667382159,
+      "tag": "0009_add_webhook_endpoints_and_deliveries",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796668129710,
+      "tag": "0010_add_video_views",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796669496264,
+      "tag": "0011_ai_assets_and_embedding_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796761105457,
+      "tag": "0012_add_video_external_id_and_passthrough",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796763705985,
+      "tag": "0013_add_video_source_content_type",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796763707182,
+      "tag": "0014_add_direct_uploads",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796776212146,
+      "tag": "0015_live_streams",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796802322164,
+      "tag": "0016_caption_tracks",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796807595352,
+      "tag": "0017_live_recording",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796819134382,
+      "tag": "0018_live_simulcast",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796821200773,
+      "tag": "0019_live_dvr",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796822117437,
+      "tag": "0020_live_multi_server",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796823384414,
+      "tag": "0021_live_webrtc",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796827081001,
+      "tag": "0022_live_captions",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796829409814,
+      "tag": "0023_live_low_latency",
+      "breakpoints": true
     }
   ]
 }

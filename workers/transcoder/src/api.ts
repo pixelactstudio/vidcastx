@@ -16,6 +16,8 @@ export async function notifyApiStatus(
     thumbnailKey?: string;
     previewKey?: string;
     playbackKey?: string;
+    audioKey?: string;
+    storyboardKey?: string;
     duration?: number;
     resolution?: string;
   },
@@ -30,5 +32,19 @@ export async function notifyApiStatus(
   } catch (error) {
     console.error(`[Worker API] Network error notifying API for video ${videoId}:`, error);
     throw error; // Throw so BullMQ knows the job ultimately failed to report back
+  }
+}
+
+/** Record the storyboard of a ready video (a storyboard-only job); the video's status is left alone. */
+export async function notifyApiStoryboard(videoId: string, storyboardKey: string) {
+  try {
+    await m2mClient.request(`/api/internal/videos/${videoId}/storyboard`, {
+      method: "PUT",
+      body: JSON.stringify({ storyboardKey }),
+    });
+    console.log(`[Worker API] Recorded the storyboard of video ${videoId}`);
+  } catch (error) {
+    console.error(`[Worker API] Could not record the storyboard of video ${videoId}:`, error);
+    throw error;
   }
 }

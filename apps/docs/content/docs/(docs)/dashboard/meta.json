@@ -1,0 +1,16 @@
+{
+  "title": "Dashboard",
+  "defaultOpen": false,
+  "pages": [
+    "index",
+    "library",
+    "uploading",
+    "video-page",
+    "search",
+    "live",
+    "developers",
+    "members",
+    "account",
+    "sharing"
+  ]
+}

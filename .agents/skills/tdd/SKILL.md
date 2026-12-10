@@ -35,4 +35,5 @@ When the shape of that interface is itself in question (how deep the module is, 
 
 - **Red before green.** Write the failing test first, then only enough code to pass it. Don't anticipate future tests or add speculative features.
 - **One slice at a time.** One seam, one test, one minimal implementation per cycle.
+- **Red and green happen in CI, through pushes (this repository).** Nothing runs on the local machine, not even one test file. Red: commit the failing test alone, push, and read it failing in the Tests job for the expected reason (`gh pr checks <n>`, `gh run view <id> --log-failed`). Green: commit the minimal implementation, push, and read it passing. A test that never failed in CI hasn't proved anything. Pull CI's Autofix commits before the next cycle.
 - **Refactoring is not part of the loop.** It belongs to the review stage (see the `code-review` skill), not the red → green implementation cycle.

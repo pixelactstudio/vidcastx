@@ -5,23 +5,24 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./env": "./src/env.ts"
+    "./env": "./src/env.ts",
+    "./clients": "./src/clients.ts"
   },
   "scripts": {
     "clean": "git clean -xdf .cache .turbo dist node_modules",
     "check-types": "tsc --noEmit --emitDeclarationOnly false",
-    "lint": "eslint . --max-warnings 0",
-    "format": "prettier --check . --ignore-path ../../.gitignore",
+    "test": "vitest run --coverage",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
     "with-env": "dotenv -e ../../.env --"
   },
-  "prettier": "@vidcastx/prettier",
   "devDependencies": {
     "@types/node": "^25.3.3",
-    "@vidcastx/eslint-config": "workspace:*",
-    "@vidcastx/prettier": "workspace:*",
+    "@vidcastx/testing": "workspace:*",
     "@vidcastx/typescript-config": "workspace:*",
+    "@vitest/coverage-v8": "^5.1.2",
     "dotenv-cli": "^11.0.0",
-    "eslint": "^9.39.4"
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1001.0",

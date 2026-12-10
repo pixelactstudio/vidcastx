@@ -1,0 +1,53 @@
+import { Field, FieldDescription, FieldError, FieldLabel } from "@vidcastx/ui/components/field";
+import { Input } from "@vidcastx/ui/components/input";
+import { Textarea } from "@vidcastx/ui/components/textarea";
+
+import { useFieldContext } from "#app/components/form/form-context";
+
+interface TextFieldProps {
+  label: string;
+  type?: "text" | "email" | "password";
+  placeholder?: string;
+  description?: string;
+  autoComplete?: string;
+  multiline?: boolean;
+  autoFocus?: boolean;
+}
+
+/** A labelled text input (or textarea) bound to the surrounding TanStack Form field. */
+export function TextField({ label, type = "text", description, multiline = false, ...inputProps }: TextFieldProps) {
+  const field = useFieldContext<string>();
+  const invalid = field.state.meta.isTouched && !field.state.meta.isValid;
+  const common = {
+    id: field.name,
+    name: field.name,
+    value: field.state.value,
+    "aria-invalid": invalid,
+    onBlur: field.handleBlur,
+    ...inputProps,
+  };
+
+  return (
+    <Field data-invalid={invalid}>
+      <FieldLabel htmlFor={field.name}>{label}</FieldLabel>
+      {multiline ? (
+        <Textarea
+          {...common}
+          onChange={(event) => {
+            field.handleChange(event.target.value);
+          }}
+        />
+      ) : (
+        <Input
+          {...common}
+          type={type}
+          onChange={(event) => {
+            field.handleChange(event.target.value);
+          }}
+        />
+      )}
+      {description ? <FieldDescription>{description}</FieldDescription> : null}
+      {invalid ? <FieldError errors={field.state.meta.errors} /> : null}
+    </Field>
+  );
+}

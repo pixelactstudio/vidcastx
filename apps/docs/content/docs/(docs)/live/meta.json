@@ -1,0 +1,14 @@
+{
+  "title": "Live streaming",
+  "defaultOpen": false,
+  "pages": [
+    "index",
+    "going-live",
+    "going-live-from-the-browser",
+    "low-latency",
+    "live-captions",
+    "recordings",
+    "simulcast",
+    "health"
+  ]
+}

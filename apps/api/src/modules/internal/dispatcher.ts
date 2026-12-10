@@ -1,66 +1,119 @@
-import { asc, eq, inArray } from "@vidcastx/database";
+import type { TranscodeJobData } from "@vidcastx/queue/types";
+import { env } from "@server/env";
+import { tryCatch } from "@server/utils/try-catch";
+
+import { and, count, eq, inArray, isNull } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { videos } from "@vidcastx/database/schema/video-schema";
 import { transcodeQueue } from "@vidcastx/queue";
 import { redis } from "@vidcastx/redis";
 
+const DISPATCHER_LOCK = "dispatcher:lock";
+
+/** Puts one transcode job on the queue. Injected so the dispatch rules can be tested without BullMQ. */
+export type EnqueueTranscode = (job: TranscodeJobData) => Promise<unknown>;
+
+const enqueueOnBullMq: EnqueueTranscode = (job) => transcodeQueue.add("process-video", job);
+
 /**
- * Runs every few seconds to safely move videos from the DB into BullMQ
- * ensuring strictly 1 active transcode per organization.
+ * Fairness rule: each organization may have `maxPerOrg` transcodes active
+ * (dispatched or processing) at once. Organizations fill their free slots in
+ * turns: every organization's oldest queued video goes first, then every
+ * organization's second oldest, and so on. Inside a turn the oldest video goes
+ * first, so one organization with a long line cannot starve the others.
+ */
+export function planDispatch<T extends { orgId: string; createdAt: Date }>(
+  queued: readonly T[],
+  runningByOrg: ReadonlyMap<string, number>,
+  maxPerOrg: number,
+): T[] {
+  const oldestFirst = queued.toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  const turnsTaken = new Map<string, number>();
+  const picks: { video: T; turn: number }[] = [];
+  for (const video of oldestFirst) {
+    const turn = turnsTaken.get(video.orgId) ?? 0;
+    if ((runningByOrg.get(video.orgId) ?? 0) + turn >= maxPerOrg) continue;
+    turnsTaken.set(video.orgId, turn + 1);
+    picks.push({ video, turn });
+  }
+  // The sort is stable, so videos in the same turn stay oldest first.
+  return picks.toSorted((a, b) => a.turn - b.turn).map((pick) => pick.video);
+}
+
+type QueuedVideo = typeof videos.$inferSelect;
+
+/** Source is unusable: fail it so it cannot sit at the head of its organization's line forever. */
+async function failUnprocessable(video: QueuedVideo): Promise<void> {
+  console.error(`[Dispatcher] Failing video ${video.id} — missing its source file key`);
+  await db
+    .update(videos)
+    .set({ status: "failed", errorReason: "Source file is missing" })
+    .where(and(eq(videos.id, video.id), eq(videos.status, "queued")));
+}
+
+/** queued → dispatched → BullMQ. A failed enqueue puts the video back so the next tick retries it. */
+async function dispatchOne(video: QueuedVideo, enqueue: EnqueueTranscode): Promise<void> {
+  if (!video.masterAccessUrl) return failUnprocessable(video);
+
+  const [claimed] = await db
+    .update(videos)
+    .set({ status: "dispatched" })
+    .where(and(eq(videos.id, video.id), eq(videos.status, "queued")))
+    .returning({ id: videos.id });
+  if (!claimed) return;
+
+  const [, enqueueError] = await tryCatch(
+    enqueue({ videoId: video.id, orgId: video.orgId, userId: video.uploaderId, s3InputKey: video.masterAccessUrl }),
+  );
+  if (enqueueError) {
+    console.error(`[Dispatcher] Could not queue video ${video.id}, returning it to the queue:`, enqueueError);
+    await db
+      .update(videos)
+      .set({ status: "queued" })
+      .where(and(eq(videos.id, video.id), eq(videos.status, "dispatched")));
+    return;
+  }
+
+  console.warn(`[Dispatcher] Queued video ${video.id} for Org ${video.orgId}`);
+}
+
+/** One dispatch pass (no locking). Exported for tests; production goes through `dispatchFairly`. */
+export async function dispatchQueuedVideos(
+  enqueue: EnqueueTranscode,
+  maxPerOrg: number = env.MAX_TRANSCODES_PER_ORG,
+): Promise<void> {
+  const active = await db
+    .select({ orgId: videos.orgId, running: count() })
+    .from(videos)
+    .where(inArray(videos.status, ["dispatched", "processing"]))
+    .groupBy(videos.orgId);
+
+  const queued = await db
+    .select()
+    .from(videos)
+    .where(and(eq(videos.status, "queued"), isNull(videos.deletedAt)));
+
+  const plan = planDispatch(queued, new Map(active.map((row) => [row.orgId, row.running])), maxPerOrg);
+  if (plan.length === 0) return;
+
+  console.warn(`[Dispatcher] Found ${String(plan.length)} fair jobs to dispatch...`);
+  await Promise.all(plan.map((video) => dispatchOne(video, enqueue)));
+}
+
+/**
+ * Runs every few seconds to safely move videos from the DB into BullMQ,
+ * keeping each organization within MAX_TRANSCODES_PER_ORG active transcodes.
+ * A Redis lock keeps multiple API instances from dispatching at once.
  */
 export async function dispatchFairly(): Promise<void> {
-  const acquiredLock = await redis.set("dispatcher:lock", "locked", "EX", 10, "NX");
-
+  const acquiredLock = await redis.set(DISPATCHER_LOCK, "locked", "EX", 10, "NX");
   if (!acquiredLock) return;
 
   try {
-    const activeVideos = await db
-      .select({ orgId: videos.orgId })
-      .from(videos)
-      .where(inArray(videos.status, ["dispatched", "processing"]));
-
-    const busyOrgIds = new Set(activeVideos.map((v) => v.orgId));
-
-    const queuedVideos = await db
-      .select()
-      .from(videos)
-      .where(eq(videos.status, "queued"))
-      .orderBy(asc(videos.createdAt));
-
-    const videosToDispatch = [];
-    const freshlyDispatchedOrgs = new Set<string>();
-
-    for (const video of queuedVideos) {
-      if (!busyOrgIds.has(video.orgId) && !freshlyDispatchedOrgs.has(video.orgId)) {
-        videosToDispatch.push(video);
-        freshlyDispatchedOrgs.add(video.orgId);
-      }
-    }
-
-    if (videosToDispatch.length === 0) return;
-
-    console.warn(`[Dispatcher] Found ${videosToDispatch.length} fair jobs to dispatch...`);
-
-    await Promise.all(
-      videosToDispatch.map(async (video) => {
-        if (!video.uploaderId || !video.masterAccessUrl) {
-          console.error(`[Dispatcher] Skipping video ${video.id} — missing uploader or master key`);
-          return;
-        }
-        await db.update(videos).set({ status: "dispatched" }).where(eq(videos.id, video.id));
-        await transcodeQueue.add("process-video", {
-          videoId: video.id,
-          orgId: video.orgId,
-          userId: video.uploaderId,
-          s3InputKey: video.masterAccessUrl,
-        });
-
-        console.warn(`[Dispatcher] Queued video ${video.id} for Org ${video.orgId}`);
-      }),
-    );
+    await dispatchQueuedVideos(enqueueOnBullMq);
   } catch (error) {
     console.error("[Dispatcher] Error during fair dispatch routing:", error);
   } finally {
-    await redis.del("dispatcher:lock");
+    await redis.del(DISPATCHER_LOCK);
   }
 }

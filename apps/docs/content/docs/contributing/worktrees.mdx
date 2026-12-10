@@ -1,0 +1,68 @@
+---
+title: Working with worktrees
+description: Work on several branches side by side, each in its own git worktree with its own env files and dependencies.
+---
+
+A git worktree is a second checkout of the same repository in another directory. Each worktree has its own branch and working files, and all of them share one `.git` store. You can review a pull request or let a long task run on one branch while you edit another.
+
+Each worktree needs its own `.env` files and its own `node_modules`. `scripts/worktree.sh` handles both, through two root scripts.
+
+## Create a worktree
+
+```bash
+pnpm worktree:new <branch>
+```
+
+| Option         | Default                              | Effect                              |
+| -------------- | ------------------------------------ | ----------------------------------- |
+| `--base <ref>` | `origin/dev`                         | The ref the new branch starts from. |
+| `--dir <path>` | `<main checkout>.worktrees/<branch>` | Where the worktree goes.            |
+
+The script refuses a branch that already exists and a directory that already exists. Then it:
+
+<Steps>
+<Step>
+
+### Creates the branch
+
+It fetches `origin` and adds the worktree on a new branch from the base. In the default directory, a `/` in the branch name becomes `-`, so `feat/live-captions` lands in `vidcastx.worktrees/feat-live-captions` next to the main checkout.
+
+</Step>
+<Step>
+
+### Unsets the upstream
+
+Branching from `origin/dev` would make `dev` the upstream, so a bare `git push` could target it. The script unsets it. Push the first time with `git push -u origin <branch>`.
+
+</Step>
+<Step>
+
+### Sets it up
+
+It runs the setup below inside the new worktree.
+
+</Step>
+</Steps>
+
+## Set up an existing worktree
+
+If another tool created the worktree, or you ran `git worktree add` yourself, run this inside it:
+
+```bash
+pnpm worktree:setup
+```
+
+It copies the git-ignored local files from the main checkout: every `.env` and `.env.*` file outside `node_modules`, `.git`, `.turbo`, `dist` and `.cache`, except `*.example`, `*.sample` and `*.template`, plus `.claude/settings.local.json`. It never prints their contents. Then it runs `pnpm install --frozen-lockfile`, through a temporary corepack shim when `pnpm` is not on the `PATH`.
+
+| Option           | Effect                                                                         |
+| ---------------- | ------------------------------------------------------------------------------ |
+| `--force`        | Overwrites files that already exist in the worktree. Without it they are kept. |
+| `--skip-install` | Copies the files and skips the install.                                        |
+
+If the main checkout has no `.env` yet, the script warns you. Create one first with `cp .env.example .env` (see [Local development](/docs/contributing/local-development)).
+
+## What the worktrees share
+
+Every worktree talks to the same Docker services: one PostgreSQL, one Redis, one MinIO and one Mailpit. Start them once from any checkout with `docker compose up -d`.
+
+The dev servers use fixed ports (app 4000, API 4001, docs 4002), so run `pnpm dev` in one worktree at a time. The database is shared as well: `pnpm db:migrate` in a worktree whose branch adds a migration changes the database every other worktree uses.

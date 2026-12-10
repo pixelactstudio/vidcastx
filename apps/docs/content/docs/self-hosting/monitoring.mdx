@@ -1,0 +1,149 @@
+---
+title: Monitoring an install
+description: Health endpoints, logs, queues and database queries that show whether a Vidcastx install is working, and what is worth an alert.
+---
+
+Vidcastx has no metrics endpoint or admin dashboard of its own. You watch it through health endpoints, container logs, the job queues in Redis and the video statuses in Postgres. The commands below run on the machine, from the root of the checkout.
+
+## Health endpoints
+
+| Service     | Endpoint                       | Healthy answer                                            | Reachable from                         |
+| ----------- | ------------------------------ | --------------------------------------------------------- | -------------------------------------- |
+| API         | `GET /health` on port `4001`   | `{"status":"ok"}`                                         | The host, or the proxy if you route it |
+| API         | `GET /ready` on port `4001`    | `{"status":"ok","checks":{"postgres":"up","redis":"up"}}` | The host, or the proxy if you route it |
+| Web app     | `GET /healthz` on port `4000`  | `ok`                                                      | The host                               |
+| Transcoder  | `GET /health` on port `4100`   | `200` while the worker runs, `503` otherwise              | The Compose network                    |
+| Live worker | `GET /health` on port `4200`   | `200`                                                     | The Compose network                    |
+| MediaMTX    | `GET /v3/paths/list` on `9997` | `200`                                                     | The Compose network                    |
+
+`/ready` answers `503` with `"status":"unavailable"` and the failing dependency marked `"down"`, and the API logs `[ready] <name> check failed` with the cause. `/health` only shows that the process answers.
+
+Compose runs these checks itself. `ps` shows each container as `healthy` or `unhealthy`:
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file prod.env ps
+```
+
+Docker restarts a container when it exits. It does nothing when a container turns unhealthy, so point an outside uptime monitor at `/ready` and `/healthz` as well. [Domains and TLS](/docs/self-hosting/domains-and-tls) explains how to route `/ready` through the proxy when the monitor runs elsewhere.
+
+## Logs
+
+Every service logs to standard output:
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file prod.env logs -f --since 1h api worker
+```
+
+The API writes one JSON line per request, plus prefixed lines for its background work. Search for these prefixes:
+
+| Prefix         | Service          | What it reports                                                                              |
+| -------------- | ---------------- | -------------------------------------------------------------------------------------------- |
+| `[API Error]`  | API              | An unhandled error in a request, with its stack.                                             |
+| `[Dispatcher]` | API              | Videos moved to the transcode queue, and videos failed because their source file is missing. |
+| `[Reaper]`     | API              | `Re-queued stale video <id>` and `Failed stale video <id> after <n> re-queues`.              |
+| `[CRON ERROR]` | API              | A scheduled job that threw.                                                                  |
+| `[M2M]`        | API              | Worker tokens granted, refused (`Invalid credentials for client`) and rate limited.          |
+| `[webhooks]`   | API              | Deliveries that could not be queued or crashed.                                              |
+| `[ingest]`     | API              | Fetches of uploads from a URL.                                                               |
+| `[ai]`         | API              | `AI worker started` and `Stage <stage> (<jobId>) failed`.                                    |
+| `[email]`      | API              | Emails not sent, because SMTP is not set or the server refused them.                         |
+| `[Redis]`      | All              | Lost connections to Redis.                                                                   |
+| `[Job <id>]`   | Transcoder       | Each step of a transcode, and `Failed:` with the error.                                      |
+| `[Worker API]` | Transcoder       | Status reports to the API, and network errors while sending them.                            |
+| `[live]`       | API, live worker | Ingest servers that become unreachable, reconciliation, and each live session.               |
+| `[migrate]`    | Migrate job      | `database is up to date` or `failed`.                                                        |
+
+### Log rotation
+
+Docker keeps container logs in files that grow without limit by default. Cap them in `/etc/docker/daemon.json`:
+
+```json title="/etc/docker/daemon.json"
+{
+  "log-driver": "json-file",
+  "log-opts": {
+    "max-size": "50m",
+    "max-file": "5"
+  }
+}
+```
+
+Restart Docker, then recreate the containers with `up -d --force-recreate`: the setting applies to new containers only. To keep logs longer or search them across machines, ship them to a log service with a Docker logging driver or an agent.
+
+## Traces
+
+The API starts the OpenTelemetry Node SDK and records a span per request, with the service name `Elysia`. It exports over OTLP (HTTP and protobuf) to `http://localhost:4318` unless told otherwise, which inside the container goes nowhere. To send traces to a collector, set the standard OpenTelemetry variables on the API with an override file:
+
+```yaml title="docker-compose.override.yml"
+services:
+  api:
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+```
+
+Start the stack with `-f docker-compose.prod.yml -f docker-compose.override.yml`. `OTEL_SDK_DISABLED=true` turns the SDK off. The web app and the workers do not export traces.
+
+## Queues
+
+The job queues live in Redis under `bull:<queue>:`. The queues are `video-transcode`, `video-ai`, `webhook-delivery`, `video-ingest`, `live` and `live-recording`. Count the jobs of one:
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file prod.env exec redis redis-cli LLEN bull:video-transcode:wait
+docker compose -f docker-compose.prod.yml --env-file prod.env exec redis redis-cli LLEN bull:video-transcode:active
+docker compose -f docker-compose.prod.yml --env-file prod.env exec redis redis-cli ZCARD bull:video-transcode:failed
+```
+
+Add `-n <REDIS_DB>` after `redis-cli` when `REDIS_DB` is not `0`. Failed transcode jobs stay in Redis; failed AI jobs and recordings are kept for 7 days, failed fetches from a URL for a day.
+
+The dispatcher feeds the transcode queue, so it holds at most `MAX_TRANSCODES_PER_ORG` jobs per organization. Videos wait in Postgres with the status `queued` until their organization has a free slot, so the real line of work is in the database.
+
+## Video statuses
+
+`psql` in the Postgres container shows where videos are:
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file prod.env exec postgres \
+  sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+```sql
+-- How many videos are in each status
+SELECT status, count(*) FROM video WHERE deleted_at IS NULL GROUP BY status;
+
+-- The oldest videos still waiting or running
+SELECT id, org_id, status, requeue_count, updated_at
+FROM video
+WHERE status IN ('queued', 'dispatched', 'processing') AND deleted_at IS NULL
+ORDER BY updated_at
+LIMIT 20;
+
+-- Recent failures and why
+SELECT id, org_id, error_reason, updated_at
+FROM video
+WHERE status = 'failed'
+ORDER BY updated_at DESC
+LIMIT 20;
+
+-- AI jobs that failed
+SELECT id, video_id, type, error_log, created_at
+FROM ai_job
+WHERE status = 'failed'
+ORDER BY created_at DESC
+LIMIT 20;
+```
+
+The API shows a failed video only as `Processing failed`. The reason is in `error_reason`.
+
+## What to alert on
+
+| Signal                                              | Likely cause                                                                                     |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `/ready` fails                                      | Postgres or Redis is down or unreachable from the API.                                           |
+| `/healthz` fails                                    | The web app is down.                                                                             |
+| A container is `unhealthy` or restarts in a loop    | Read its logs. For a worker, look for `Failed to authenticate` and `[Worker API]` errors.        |
+| Videos in `queued` grow and none reach `processing` | No transcoder is running, or every one is stuck. Check the `worker` logs.                        |
+| `[Reaper] Failed stale video` lines                 | Transcodes that ran longer than `STALE_JOB_TIMEOUT_MINUTES` or workers that died.                |
+| More `failed` videos than usual                     | Bad sources, a full disk on the worker, or a bucket the worker cannot reach. See `error_reason`. |
+| `[email]` errors                                    | The SMTP server refuses the mail. Sign-up verification and password resets stop working.         |
+| Disk usage on the volumes                           | `postgres_data`, `minio_data`, `transcoder_tmp` and, with live, `live_recordings` all grow.      |
+
+[Troubleshooting](/docs/self-hosting/troubleshooting) goes through each of these.

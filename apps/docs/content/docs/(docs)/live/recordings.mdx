@@ -1,0 +1,150 @@
+---
+title: Recordings
+description: Every live session is recorded and becomes a normal video in your library when it ends, with the stream's folder and visibility.
+---
+
+Vidcastx records every live session while it runs. When the session ends, the recording becomes a normal video in your library: it is transcoded like an upload, gets a poster, a hover preview and, with AI configured, a transcript, captions and chapters, and plays through its own playback ID. Recording is on by default; turn it off per stream with `recordingEnabled: false`.
+
+## What gets recorded
+
+The ingest server (MediaMTX) writes what the encoder sends to the server's recordings disk as it arrives, in fragmented MP4 files. It does not re-encode, so the recording has the quality the encoder sent, whatever the stream's mode. A new file starts on every connection and every hour.
+
+A session that drops and reconnects within its [reconnect window](/docs/live/going-live#drops-and-reconnects) stays one session, and its recording is one video. The time the encoder was away is not in it: the files are joined end to end.
+
+Whether a session records is decided when it opens, from the stream's `recordingEnabled`. Changing the setting during a broadcast applies to the next session.
+
+## From session to video
+
+<Mermaid
+  chart={`
+sequenceDiagram
+  participant A as API
+  participant W as Live worker
+  participant S as Storage
+  participant T as Transcoder
+  A->>A: session ends, draft video created
+  A->>W: live-recording job
+  W->>W: wait for the files to settle, join them
+  W->>S: upload to raw/
+  W->>A: uploaded
+  A->>T: video queued
+  T->>A: video ready
+`}
+/>
+
+<Steps>
+<Step>
+
+When the session ends, the API creates the recording's video in the same database transaction and links it to the session as `recordingVideoId`. The video starts as a `draft`. You get `video.created`, and `live_session.ended` already carries the video ID.
+
+</Step>
+<Step>
+
+The live worker picks up the recording job. It takes the session's files, from 10 seconds before the session started to when it ended, and waits until none of them has been written for 5 seconds (at most 2 minutes), so MediaMTX has finished the last one.
+
+</Step>
+<Step>
+
+It joins the files without re-encoding and uploads the result to the video's place in storage, as if it had been uploaded.
+
+</Step>
+<Step>
+
+The API marks the video `queued`, and the [transcoder](/docs/video/transcoding) processes it like any upload. When it is `ready` you get `video.ready`, and AI processing runs if the server has it.
+
+</Step>
+</Steps>
+
+The recording video gets these from its stream:
+
+| Video field  | Value                                                                                                                                |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `title`      | The stream's name and the session's start, in UTC: `Weekly town hall · 2026-12-09 14:03 UTC`.                                        |
+| `folderId`   | The stream's `folderId`, the folder its recordings go to. `null` puts them at the library root.                                      |
+| `visibility` | The stream's `visibility`. A `private` stream's recordings are `private` videos with [signed playback](/docs/video/signed-playback). |
+| Uploader     | The member who created the stream.                                                                                                   |
+
+Change any of them afterwards like any video ([Videos](/docs/video/videos)). The video is not tied to the stream: renaming, moving or deleting it does not affect the stream, and the other way around.
+
+## How long it takes
+
+Joining copies data and does not re-encode, so it is quick. Most of the time goes to uploading the file and transcoding it, which takes as long as for an upload of the same length. If a job stalls, a sweeper in the API looks every minute for recordings still in `draft` more than 2 minutes after their session ended and queues them again.
+
+## Finding a session's recording
+
+| Where                                                                                           | What you get                                                                |
+| ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| The `live_session.ended` webhook                                                                | `recordingVideoId`, as soon as the session ends.                            |
+| [List a live stream's sessions](/docs/api-reference/live-streams/list-a-live-stream-s-sessions) | `recordingVideoId` on every session; `null` when it was not recorded.       |
+| `video.ready` for that ID                                                                       | The moment the recording plays.                                             |
+| The stream's [playback metadata](/docs/live#playback-metadata)                                  | `recordingPlaybackId` of the last ended session, once that video is ready.  |
+| The dashboard                                                                                   | The **Sessions** card on the stream's page links each session to its video. |
+
+```bash
+curl "https://videos.example.com/api/v1/live-streams/ls_V1StGXR8Z5jdHi6BmyT2a/sessions?limit=5" \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY"
+```
+
+```json
+{
+  "sessions": [
+    {
+      "id": "lss_9fJ2kQ7xLm4Rt8Vb1Nc3D",
+      "liveStreamId": "ls_V1StGXR8Z5jdHi6BmyT2a",
+      "startedAt": "2026-12-09T14:03:11.000Z",
+      "endedAt": "2026-12-09T15:01:47.000Z",
+      "endReason": "disconnected",
+      "latency": "standard",
+      "recordingVideoId": "vid_K3m9Qx2Lp7Rt4Wv8Yb1Zc"
+    }
+  ],
+  "nextCursor": null
+}
+```
+
+Then read the video with [`GET /api/v1/videos/{id}`](/docs/api-reference/videos/get-a-video) for its status and playback ID.
+
+## Playing the recording after the broadcast
+
+The recording has its own playback ID, separate from the stream's. Once the session's video is `ready` and not in the trash, the stream's playback metadata names it in `recordingPlaybackId`. The [Vidcastx player](/docs/video/player) and the watch page use this: when a broadcast ends, they say the stream has ended and switch to the recording as soon as it is ready, so a page that embedded the live stream turns into a replay on its own.
+
+For a signed stream, the recording is a signed video, and a stream's playback token does not play it. When the metadata request carries a valid stream token, the API adds `recordingToken`, a playback token for the recording that expires no later than the stream token. Players pass it with `recordingPlaybackId`.
+
+## When a recording fails
+
+The video ends up `failed`, with `failureReason` set to `Could not save the live recording`, and you get `video.failed`. This happens when MediaMTX wrote no files for the session, or when the worker could not join or upload them after its retries. The live worker's log has the cause. The session itself is unaffected.
+
+## Turning recording off
+
+```bash
+curl -X PATCH https://videos.example.com/api/v1/live-streams/ls_V1StGXR8Z5jdHi6BmyT2a \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"recordingEnabled": false}'
+```
+
+Sessions that open after this are not recorded: their `recordingVideoId` stays `null` and no video is created. In the dashboard, the setting is **Record each session as a video**.
+
+## Deleting recordings
+
+A recording is a video: move it to the trash or delete it like any other ([Folders and trash](/docs/video/folders-and-trash)). A trashed recording stops appearing as `recordingPlaybackId`.
+
+[Deleting a live stream](/docs/api-reference/live-streams/delete-a-live-stream) keeps its saved recordings as videos. It discards recordings that are still being saved: their draft videos are deleted with `video.deleted`. Deleting a stream while it is live discards the recording of the running session.
+
+## Disk space
+
+MediaMTX writes recordings to a volume it shares with the live worker next to it, and the worker deletes a session's files once its recording is uploaded. Files left behind, such as those of a recording that could not be saved, are deleted after 7 days.
+
+The live worker reports the free space on that volume every 10 seconds. When it falls below `LIVE_RECORDING_MIN_FREE_MB` (2,048 MB by default), the ingest server refuses new sessions with `Recording storage is nearly full`. A stream that is `disconnected` can still reconnect, so a running broadcast is never cut off by this. Each worker joins and uploads up to `LIVE_RECORDING_CONCURRENCY` recordings at once (2 by default). See [Live streaming setup](/docs/self-hosting/live) for sizing the volume.
+
+## Webhooks
+
+| Event                | When                                                                            |
+| -------------------- | ------------------------------------------------------------------------------- |
+| `live_session.ended` | The session ended. `recordingVideoId` is set when it was recorded.              |
+| `video.created`      | The recording's draft video was created, at the same moment.                    |
+| `video.ready`        | The recording was transcoded and plays.                                         |
+| `video.failed`       | The recording could not be saved, or failed to transcode.                       |
+| `video.deleted`      | A recording still being saved was discarded with its stream, or you deleted it. |
+
+The payloads are in the [webhook event reference](/docs/integrations/webhook-events).

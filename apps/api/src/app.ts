@@ -1,0 +1,72 @@
+import { cors } from "@elysiajs/cors";
+import { Elysia } from "elysia";
+
+import { unstorableTextState } from "@vidcastx/database/utils/errors";
+
+import { auth } from "./auth/server";
+import { env } from "./env";
+import { authProvidersController } from "./modules/config";
+import { healthController } from "./modules/health";
+import { mcpController } from "./modules/mcp";
+import { answerPlaybackPreflight, answerSegmentHead } from "./modules/v1/playback";
+import { answerDirectUploadPreflight } from "./modules/v1/uploads";
+import { answerWhipPreflight } from "./modules/v1/whip";
+import { apiRouter } from "./router";
+
+/**
+ * The HTTP application without process concerns (listening, cron, tracing).
+ * `index.ts` wraps it for production; tests drive it via `app.handle()`.
+ */
+export const app = new Elysia({ name: "api-app" })
+  // Before CORS: public view reporting and WebRTC playback answer their preflight for every origin.
+  .onRequest(answerPlaybackPreflight)
+  // Likewise, a direct upload answers its preflight for its own `corsOrigin` only.
+  .onRequest(answerDirectUploadPreflight)
+  // WHIP clients on any site post offers with a bearer publish token.
+  .onRequest(answerWhipPreflight)
+  // Segment HEAD reads only the file's headers (Elysia would run the GET and read the whole body).
+  .onRequest(answerSegmentHead)
+  .use(
+    cors({
+      origin: env.TRUSTED_ORIGINS,
+      methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"],
+      allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
+      credentials: true,
+      maxAge: 300,
+    }),
+  )
+  // Centralized error handling — registered before routes so it catches all of them
+  .onError(({ code, error, status }) => {
+    // Schema validation failed (body, query, params, headers)
+    if (code === "VALIDATION") {
+      const first =
+        "all" in error && Array.isArray(error.all) ? (error.all[0] as { message?: string } | undefined) : undefined;
+      return status(400, { error: first?.message ?? "Validation failed" });
+    }
+
+    // Body could not be parsed (malformed JSON, wrong content-type, etc.)
+    if (code === "PARSE") {
+      return status(400, { error: "Could not parse request body" });
+    }
+
+    // No route matched
+    if (code === "NOT_FOUND") {
+      return status(404, { error: "Endpoint not found" });
+    }
+
+    // Text the database cannot store (a NUL byte in any string field): the client's input is at fault, not the server
+    const unstorable = unstorableTextState(error);
+    if (unstorable) {
+      console.warn(`[API] Rejected text the database cannot store (SQLSTATE ${unstorable})`);
+      return status(400, { error: "Request contains characters that cannot be stored, such as a null byte" });
+    }
+
+    // Anything else is unexpected — log it and return a generic 500
+    console.error("[API Error]", code, error);
+    return status(500, { error: "Internal server error" });
+  })
+  .use(healthController)
+  .use(authProvidersController)
+  .use(mcpController)
+  .use(apiRouter)
+  .mount(auth.handler);

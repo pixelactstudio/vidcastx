@@ -1,0 +1,30 @@
+# Build context for apps/*/Dockerfile and workers/*/Dockerfile (context = repo root).
+# Keep it small and never ship local secrets into an image layer.
+.git
+.github
+.vite-hooks
+.claude
+.cache
+.turbo
+**/node_modules
+**/dist
+**/.output
+**/.vinxi
+**/.turbo
+**/*.tsbuildinfo
+
+# Secrets and local config (".env.example" files carry placeholders only)
+.env
+.env.*
+!.env.example
+!.env.prod.example
+
+# Not part of any image
+reports
+research_notes
+tasks
+docs
+**/*.md
+!LICENSE
+tests
+apps/docs

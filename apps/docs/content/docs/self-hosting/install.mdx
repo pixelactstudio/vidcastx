@@ -1,0 +1,176 @@
+---
+title: Install with Docker Compose
+description: Install Vidcastx from a release with docker-compose.prod.yml and prod.env, create the first account and check that every service is healthy.
+---
+
+These steps install a release of Vidcastx on one machine with Docker Compose. They take about ten minutes, most of it pulling images. Read [Self-hosting](/docs/self-hosting) first for what runs and what the machine needs. Run every command from the root of the checkout.
+
+<Steps>
+<Step>
+
+### Get the release
+
+```bash
+git clone https://github.com/pixelactstudio/vidcastx.git
+cd vidcastx
+git checkout "$(git tag --list 'v[0-9]*' --sort=-v:refname | grep -v -- - | head -n 1)"
+```
+
+The last command checks out the newest stable release (`vX.Y.Z`, without a pre-release suffix). You need the checkout for `docker-compose.prod.yml`, `prod.env.example` and `mediamtx.yml`, which change between releases. The images themselves are pulled, never built.
+
+</Step>
+<Step>
+
+### Create prod.env
+
+```bash
+cp prod.env.example prod.env
+chmod 600 prod.env
+```
+
+`prod.env` holds every setting and secret of the install. Git ignores it; keep it out of version control and [back it up](/docs/self-hosting/backups).
+
+</Step>
+<Step>
+
+### Generate the secrets
+
+Seven values have no default and must all be different. This fills them in place (GNU `sed`, as on Linux):
+
+```bash
+for name in POSTGRES_PASSWORD REDIS_PASSWORD MINIO_ROOT_PASSWORD; do
+  sed -i "s/^$name=.*/$name=$(openssl rand -hex 24)/" prod.env
+done
+for name in BETTER_AUTH_SECRET JWT_SECRET PLAYBACK_SIGNING_SECRET TRANSCODER_SECRET; do
+  sed -i "s/^$name=.*/$name=$(openssl rand -hex 32)/" prod.env
+done
+```
+
+Use hex for the three passwords: they end up inside connection URLs, where characters such as `@` or `/` would break them. `PLAYBACK_SIGNING_SECRET` must be at least 32 characters. Compose refuses to start while a required value is empty. [Security](/docs/self-hosting/security#secrets) explains what each secret protects.
+
+</Step>
+<Step>
+
+### Pin the release
+
+Set `VIDCASTX_TAG` to the version you checked out, so the images match the compose file:
+
+```bash
+sed -i "s/^VIDCASTX_TAG=.*/VIDCASTX_TAG=$(git describe --tags --abbrev=0 --match 'v[0-9]*' | sed 's/^v//')/" prod.env
+```
+
+With `VIDCASTX_TAG=latest` an install changes whenever you pull. [Upgrading](/docs/self-hosting/upgrading) covers moving to a new version on purpose.
+
+</Step>
+<Step>
+
+### Set the public addresses
+
+Three addresses must be what a browser reaches. For a trial on the machine you are sitting at, the defaults work and you can skip this step:
+
+```bash title="prod.env"
+APP_URL=http://localhost:4000
+API_PUBLIC_URL=http://localhost:4001
+S3_PUBLIC_ENDPOINT=http://localhost:9000
+```
+
+For a trial on a remote server without a domain, use its IP address on the same three ports (open `4000`, `4001` and `9000` in its firewall):
+
+```bash title="prod.env"
+APP_URL=http://203.0.113.10:4000
+API_PUBLIC_URL=http://203.0.113.10:4001
+S3_PUBLIC_ENDPOINT=http://203.0.113.10:9000
+```
+
+For production, put a reverse proxy with TLS in front. The web app and the API share one host name, and storage gets its own:
+
+```bash title="prod.env"
+APP_URL=https://videos.example.com
+API_PUBLIC_URL=https://videos.example.com
+S3_PUBLIC_ENDPOINT=https://media.example.com
+TRUST_PROXY=true
+```
+
+`APP_URL` and `API_PUBLIC_URL` must have the same host name, or signing in loops back to the sign-in page. [Domains and TLS](/docs/self-hosting/domains-and-tls) explains why and has Caddy, nginx and Traefik configurations. To use AWS S3, R2 or another provider instead of the bundled MinIO, follow [Storage](/docs/self-hosting/storage) before you start the stack.
+
+</Step>
+<Step>
+
+### Start the stack
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file prod.env up -d
+```
+
+The first start pulls the images. The services then start in order: Postgres and Redis become healthy, the `migrate` job applies the database schema and `minio-init` creates the bucket, the API becomes healthy, then the web app and the worker start.
+
+Check the result:
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file prod.env ps -a
+```
+
+`postgres`, `redis`, `api`, `app` and `worker` should be `healthy`, `minio` `running`, and `migrate` and `minio-init` `Exited (0)`. If one is not, read its log, for example `docker compose -f docker-compose.prod.yml --env-file prod.env logs migrate`, and see [Troubleshooting](/docs/self-hosting/troubleshooting).
+
+</Step>
+</Steps>
+
+## Check that it is healthy
+
+On the server:
+
+```bash
+curl -fsS http://127.0.0.1:4001/health
+curl -fsS http://127.0.0.1:4001/ready
+curl -fsS http://127.0.0.1:4000/healthz
+```
+
+| Request                   | Healthy answer                                            | What it checks                                                    |
+| ------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------- |
+| `GET /health` on the API  | `{"status":"ok"}`                                         | The API process answers.                                          |
+| `GET /ready` on the API   | `{"status":"ok","checks":{"postgres":"up","redis":"up"}}` | The API reaches Postgres and Redis. `503` and `"down"` otherwise. |
+| `GET /healthz` on the app | `ok`                                                      | The web app server answers.                                       |
+
+The worker has its own health check on port `4100` inside the Compose network, which `docker compose ps` reports as `healthy`. [Monitoring](/docs/self-hosting/monitoring) covers all of them.
+
+## Create the first account
+
+1. Open `APP_URL` in a browser. You land on **Sign in**.
+2. Choose **Sign up**, then enter a name, an email address and a password of 8 to 32 characters.
+3. With SMTP configured, Vidcastx emails a verification link and shows **Check your email**: open the link to continue. Without SMTP there is no verification step. See [Email](/docs/self-hosting/email).
+4. On **Create your organization**, enter a name. You become the organization's owner and land in the library.
+
+Upload a short video from the library. It should go from `queued` to `ready` and play on its video page. That one upload exercises the whole pipeline: the presigned upload to the bucket, the dispatcher, the worker, the worker's callbacks to the API and playback through the API.
+
+Sign-up stays open after the first account: anyone who can reach the web app can create an account and an organization of their own. Organizations are isolated from each other. To keep an instance private, restrict who can reach it at the network or proxy level.
+
+## What to do next
+
+| Task                                               | Page                                                      |
+| -------------------------------------------------- | --------------------------------------------------------- |
+| Put it behind a domain with TLS                    | [Domains and TLS](/docs/self-hosting/domains-and-tls)     |
+| Use AWS S3, R2, B2 or Wasabi instead of MinIO      | [Storage](/docs/self-hosting/storage)                     |
+| Send verification, reset and invitation emails     | [Email](/docs/self-hosting/email)                         |
+| Add GitHub or Discord sign-in                      | [Sign-in providers](/docs/self-hosting/sign-in-providers) |
+| Turn on transcripts, captions, chapters and search | [AI providers](/docs/self-hosting/ai)                     |
+| Turn on live streaming                             | [Live streaming](/docs/self-hosting/live)                 |
+| Schedule backups                                   | [Backups](/docs/self-hosting/backups)                     |
+| Go through the hardening checklist                 | [Security](/docs/self-hosting/security)                   |
+| Upload and play a video through the API            | [Quickstart](/docs/quickstart)                            |
+| Learn the dashboard                                | [Dashboard](/docs/dashboard)                              |
+
+## Build the images from source
+
+To run a commit that is not released, or a change of your own, build the images from the checkout instead of pulling them:
+
+```bash title="prod.env"
+VIDCASTX_TAG=local
+```
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file prod.env up -d --build
+```
+
+The `local` tag keeps a local build from being mistaken for a release. Each image builds from the repository root with its own Dockerfile (`apps/api/Dockerfile`, `apps/app/Dockerfile`, `workers/transcoder/Dockerfile`, `workers/live/Dockerfile`). No address is built into an image: the web app reads `APP_URL`, `API_PUBLIC_URL` and `DOCS_URL` when its container starts. Do not add `--build` when you run a release: it rebuilds the images from your checkout instead of using the published ones.
+
+The repository also has a system test suite that drives a running stack the way a user and a developer would (sign up, create an API key, upload, transcode, play, receive webhooks). See [Testing](/docs/contributing/testing).

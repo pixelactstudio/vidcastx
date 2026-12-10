@@ -1,0 +1,27 @@
+{
+  "title": "Self-hosting",
+  "description": "Install, configure and run Vidcastx",
+  "root": true,
+  "pages": [
+    "index",
+    "install",
+    "configuration",
+    "---Services---",
+    "storage",
+    "domains-and-tls",
+    "email",
+    "sign-in-providers",
+    "ai",
+    "cdn",
+    "---Live streaming---",
+    "live",
+    "live-servers",
+    "---Operations---",
+    "upgrading",
+    "backups",
+    "scaling",
+    "monitoring",
+    "security",
+    "troubleshooting"
+  ]
+}

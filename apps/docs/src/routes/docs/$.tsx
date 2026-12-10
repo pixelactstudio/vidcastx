@@ -1,33 +1,71 @@
 import { Suspense, use } from "react";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
-import { useFumadocsLoader } from "fumadocs-core/source/client";
-import { DocsLayout } from "fumadocs-ui/layouts/docs";
-import { DocsBody, DocsDescription, DocsPage, DocsTitle, MarkdownCopyButton } from "fumadocs-ui/layouts/docs/page";
+import { staticFunctionMiddleware } from "@tanstack/start-static-server-functions";
+import { getBreadcrumbItems } from "fumadocs-core/breadcrumb";
+import {
+  DocsBody,
+  DocsDescription,
+  DocsPage,
+  DocsTitle,
+  MarkdownCopyButton,
+  ViewOptionsPopover,
+} from "fumadocs-ui/layouts/docs/page";
 
+import { OpenAPIPage } from "#docs/components/api-page";
 import { getMDXComponents } from "#docs/components/mdx";
-import { baseOptions } from "#docs/lib/layout";
-import { APP_NAME, getPageMarkdownUrl } from "#docs/lib/shared";
-import { docs, source } from "#docs/lib/source";
+import { docs } from "#docs/lib/collections";
+import { docsHead } from "#docs/lib/seo";
+import { GITHUB_URL, getPageImageUrl, getPageMarkdownUrl } from "#docs/lib/shared";
+import { source } from "#docs/lib/source";
 
 function parseSplat(input: unknown): string {
   if (typeof input !== "string") throw new TypeError("Expected the docs path as a string");
   return input;
 }
 
+/** The page's place in the navigation, for the breadcrumb in search results. */
+function breadcrumbOf(url: string): { name: string; url: string }[] {
+  return getBreadcrumbItems(url, source.getPageTree(), { includePage: true }).flatMap((item) =>
+    typeof item.name === "string" && item.url ? [{ name: item.name, url: item.url }] : [],
+  );
+}
+
+// The static middleware writes each result to a JSON file while the site is prerendered, and the browser reads that
+// file on client-side navigation: the published site needs no server.
 const loadPage = createServerFn({ method: "GET" })
+  .middleware([staticFunctionMiddleware])
   .validator(parseSplat)
-  .handler(async ({ data: splat }) => {
+  .handler(({ data: splat }) => {
     const slugs = splat.split("/").filter((segment) => segment.length > 0);
     const page = source.getPage(slugs);
     if (!page) return null;
 
-    return {
-      path: page.path,
+    const shared = {
+      url: page.url,
       title: page.data.title,
-      description: page.data.description,
+      description: page.data.description ?? "",
+      breadcrumb: breadcrumbOf(page.url),
+    };
+    if (page.type === "openapi") {
+      const props = page.data.getOpenAPIPageProps();
+      return {
+        ...shared,
+        type: "openapi" as const,
+        // API pages share the image of the API reference.
+        imageUrl: getPageImageUrl(["api-reference"]),
+        // The page names its operations; the document itself loads in the browser (`components/api-page.tsx`).
+        document: props.document,
+        operations: props.operations ?? [],
+      };
+    }
+    return {
+      ...shared,
+      type: "docs" as const,
+      path: page.path,
+      imageUrl: getPageImageUrl(page.slugs),
       markdownUrl: getPageMarkdownUrl(page.slugs),
-      pageTree: await source.serializePageTree(source.getPageTree()),
+      githubUrl: `${GITHUB_URL}/blob/dev/apps/docs/content/docs/${page.path}`,
     };
   });
 
@@ -36,31 +74,50 @@ export const Route = createFileRoute("/docs/$")({
     const data = await loadPage({ data: params._splat ?? "" });
     if (!data) throw notFound();
 
-    await docs.getPage(data.path)?.preload();
+    if (data.type === "docs") await docs.getPage(data.path)?.preload();
     return data;
   },
-  head: ({ loaderData }) => ({
-    meta: [
-      { title: loaderData ? `${loaderData.title} | ${APP_NAME}` : APP_NAME },
-      { name: "description", content: loaderData?.description ?? "" },
-    ],
-  }),
+  head: ({ loaderData }) => (loaderData ? docsHead(loaderData) : {}),
   component: Page,
 });
 
 function Page() {
-  const { path, markdownUrl, pageTree } = useFumadocsLoader(Route.useLoaderData());
+  const data = Route.useLoaderData();
+
+  if (data.type === "openapi") {
+    return (
+      <DocsPage full>
+        <DocsTitle>{data.title}</DocsTitle>
+        {/* The operation renders its own description, as Markdown. */}
+        <DocsBody>
+          <OpenAPIPage document={data.document} operations={data.operations} showDescription payload={{}} />
+        </DocsBody>
+      </DocsPage>
+    );
+  }
 
   return (
-    <DocsLayout {...baseOptions()} tree={pageTree}>
-      <Suspense>
-        <Content path={path} markdownUrl={markdownUrl} />
-      </Suspense>
-    </DocsLayout>
+    <Suspense>
+      <Content
+        path={data.path}
+        title={data.title}
+        description={data.description}
+        markdownUrl={data.markdownUrl}
+        githubUrl={data.githubUrl}
+      />
+    </Suspense>
   );
 }
 
-function Content({ path, markdownUrl }: { path: string; markdownUrl: string }) {
+interface ContentProps {
+  path: string;
+  title: string;
+  description: string;
+  markdownUrl: string;
+  githubUrl: string;
+}
+
+function Content({ path, title, description, markdownUrl, githubUrl }: ContentProps) {
   const page = docs.getPage(path);
   if (!page) throw new Error(`Unknown docs page: ${path}`);
 
@@ -68,11 +125,12 @@ function Content({ path, markdownUrl }: { path: string; markdownUrl: string }) {
   const MDX = page.body;
 
   return (
-    <DocsPage toc={toc}>
-      <DocsTitle>{page.title}</DocsTitle>
-      <DocsDescription>{page.description}</DocsDescription>
-      <div className="-mt-4 flex flex-row items-center gap-2 border-b pb-6">
+    <DocsPage toc={toc} tableOfContent={{ style: "clerk" }}>
+      <DocsTitle>{title}</DocsTitle>
+      <DocsDescription>{description}</DocsDescription>
+      <div className="-mt-4 flex flex-row flex-wrap items-center gap-2 border-b pb-6">
         <MarkdownCopyButton markdownUrl={markdownUrl} />
+        <ViewOptionsPopover markdownUrl={markdownUrl} githubUrl={githubUrl} />
       </div>
       <DocsBody>
         <MDX components={getMDXComponents()} />
