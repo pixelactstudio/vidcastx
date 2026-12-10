@@ -29,8 +29,6 @@ export const getSession = createServerFn({ method: "GET" }).handler(async (): Pr
   return authApiGet("/api/auth/get-session", SessionPayloadSchema);
 });
 
-export type { AuthConfig } from "#app/features/auth/utils/auth-config";
-
 /**
  * The social sign-in providers the API has credentials for, whether sign-up is open, the captcha to show
  * and whether email is delivered. When the API cannot be asked, `DEFAULT_AUTH_CONFIG`.

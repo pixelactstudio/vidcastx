@@ -10,7 +10,7 @@ export const CAPTCHA_SCRIPTS: Record<CaptchaConfig["provider"], string> = {
 export const CAPTCHA_MISSING = "Complete the anti-bot check first.";
 
 /** The header the API's captcha check reads the answer from. */
-export const CAPTCHA_HEADER = "x-captcha-response";
+const CAPTCHA_HEADER = "x-captcha-response";
 
 /** Fetch options that carry the captcha answer, or none when the server has no captcha. */
 export function captchaFetchOptions(token: string | null): { headers: Record<string, string> } | undefined {
