@@ -1167,21 +1167,15 @@
           }
         ],
         "requestBody": {
+          "description": "Send at least one field; only those change.",
           "required": true,
           "content": {
             "application/json": {
               "schema": {
+                "minProperties": 1,
+                "description": "Send at least one field; only those change.",
                 "type": "object",
                 "properties": {
-                  "title": {
-                    "type": "string"
-                  },
-                  "description": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
                   "visibility": {
                     "type": "string",
                     "enum": [
@@ -1204,6 +1198,19 @@
                   },
                   "pinned": {
                     "type": "boolean"
+                  },
+                  "title": {
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "description": {
+                    "nullable": true,
+                    "maxLength": 5000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "externalId": {
                     "nullable": true,
@@ -1229,17 +1236,10 @@
             },
             "application/x-www-form-urlencoded": {
               "schema": {
+                "minProperties": 1,
+                "description": "Send at least one field; only those change.",
                 "type": "object",
                 "properties": {
-                  "title": {
-                    "type": "string"
-                  },
-                  "description": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
                   "visibility": {
                     "type": "string",
                     "enum": [
@@ -1262,6 +1262,19 @@
                   },
                   "pinned": {
                     "type": "boolean"
+                  },
+                  "title": {
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "description": {
+                    "nullable": true,
+                    "maxLength": 5000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "externalId": {
                     "nullable": true,
@@ -1287,17 +1300,10 @@
             },
             "multipart/form-data": {
               "schema": {
+                "minProperties": 1,
+                "description": "Send at least one field; only those change.",
                 "type": "object",
                 "properties": {
-                  "title": {
-                    "type": "string"
-                  },
-                  "description": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
                   "visibility": {
                     "type": "string",
                     "enum": [
@@ -1320,6 +1326,19 @@
                   },
                   "pinned": {
                     "type": "boolean"
+                  },
+                  "title": {
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "description": {
+                    "nullable": true,
+                    "maxLength": 5000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "externalId": {
                     "nullable": true,
@@ -3910,7 +3929,7 @@
           "Uploads"
         ],
         "summary": "Create a direct upload",
-        "description": "Creates the draft video at once and returns a `url` the browser uploads to without any key, from `corsOrigin` only, until `expiresAt`. `timeoutSeconds` sets how long the URL stays valid: one hour by default, from 60 seconds to a week. The `url` carries a secret token and is returned only here. Sends `upload.created`.",
+        "description": "Creates the draft video at once and returns a `url` the browser uploads to without any key, from `corsOrigin` only, until `expiresAt`. `timeoutSeconds` sets how long the browser has to start uploading: one hour by default, from 60 seconds to a week. Once it starts (`multipart/init`), `expiresAt` moves to give it the server's transfer window (`DIRECT_UPLOAD_TRANSFER_SECONDS`, 24 hours by default) to finish. The `url` carries a secret token and is returned only here. Sends `upload.created`.",
         "security": [
           {
             "apiKey": []
@@ -6300,11 +6319,7 @@
               "schema": {
                 "type": "object",
                 "required": [
-                  "name",
-                  "visibility",
-                  "color",
-                  "pinned",
-                  "defaultVideoPrivate"
+                  "name"
                 ],
                 "properties": {
                   "name": {
@@ -6329,10 +6344,13 @@
                   },
                   "color": {
                     "pattern": "^#[0-9a-fA-F]{6}$",
+                    "description": "`#64748b` (slate) by default",
                     "type": "string"
                   },
                   "coverImageUrl": {
                     "nullable": true,
+                    "pattern": "^https://\\S+$",
+                    "maxLength": 2048,
                     "type": [
                       "string",
                       "null"
@@ -6347,9 +6365,11 @@
                     ]
                   },
                   "pinned": {
+                    "description": "`false` by default",
                     "type": "boolean"
                   },
                   "defaultVideoPrivate": {
+                    "description": "Whether videos created in this folder without a `visibility` start private (`true`, the default) or public. Applies to uploads, direct uploads, uploads from a URL and MCP; live recordings take their stream's visibility.",
                     "type": "boolean"
                   }
                 }
@@ -6359,11 +6379,7 @@
               "schema": {
                 "type": "object",
                 "required": [
-                  "name",
-                  "visibility",
-                  "color",
-                  "pinned",
-                  "defaultVideoPrivate"
+                  "name"
                 ],
                 "properties": {
                   "name": {
@@ -6388,10 +6404,13 @@
                   },
                   "color": {
                     "pattern": "^#[0-9a-fA-F]{6}$",
+                    "description": "`#64748b` (slate) by default",
                     "type": "string"
                   },
                   "coverImageUrl": {
                     "nullable": true,
+                    "pattern": "^https://\\S+$",
+                    "maxLength": 2048,
                     "type": [
                       "string",
                       "null"
@@ -6406,9 +6425,11 @@
                     ]
                   },
                   "pinned": {
+                    "description": "`false` by default",
                     "type": "boolean"
                   },
                   "defaultVideoPrivate": {
+                    "description": "Whether videos created in this folder without a `visibility` start private (`true`, the default) or public. Applies to uploads, direct uploads, uploads from a URL and MCP; live recordings take their stream's visibility.",
                     "type": "boolean"
                   }
                 }
@@ -6418,11 +6439,7 @@
               "schema": {
                 "type": "object",
                 "required": [
-                  "name",
-                  "visibility",
-                  "color",
-                  "pinned",
-                  "defaultVideoPrivate"
+                  "name"
                 ],
                 "properties": {
                   "name": {
@@ -6447,10 +6464,13 @@
                   },
                   "color": {
                     "pattern": "^#[0-9a-fA-F]{6}$",
+                    "description": "`#64748b` (slate) by default",
                     "type": "string"
                   },
                   "coverImageUrl": {
                     "nullable": true,
+                    "pattern": "^https://\\S+$",
+                    "maxLength": 2048,
                     "type": [
                       "string",
                       "null"
@@ -6465,9 +6485,11 @@
                     ]
                   },
                   "pinned": {
+                    "description": "`false` by default",
                     "type": "boolean"
                   },
                   "defaultVideoPrivate": {
+                    "description": "Whether videos created in this folder without a `visibility` start private (`true`, the default) or public. Applies to uploads, direct uploads, uploads from a URL and MCP; live recordings take their stream's visibility.",
                     "type": "boolean"
                   }
                 }
@@ -6714,10 +6736,13 @@
           }
         ],
         "requestBody": {
+          "description": "Send at least one field; only those change.",
           "required": true,
           "content": {
             "application/json": {
               "schema": {
+                "minProperties": 1,
+                "description": "Send at least one field; only those change.",
                 "type": "object",
                 "properties": {
                   "name": {
@@ -6746,6 +6771,8 @@
                   },
                   "coverImageUrl": {
                     "nullable": true,
+                    "pattern": "^https://\\S+$",
+                    "maxLength": 2048,
                     "type": [
                       "string",
                       "null"
@@ -6763,6 +6790,7 @@
                     "type": "boolean"
                   },
                   "defaultVideoPrivate": {
+                    "description": "Whether videos created in this folder without a `visibility` start private (`true`, the default) or public. Applies to uploads, direct uploads, uploads from a URL and MCP; live recordings take their stream's visibility.",
                     "type": "boolean"
                   }
                 }
@@ -6770,6 +6798,8 @@
             },
             "application/x-www-form-urlencoded": {
               "schema": {
+                "minProperties": 1,
+                "description": "Send at least one field; only those change.",
                 "type": "object",
                 "properties": {
                   "name": {
@@ -6798,6 +6828,8 @@
                   },
                   "coverImageUrl": {
                     "nullable": true,
+                    "pattern": "^https://\\S+$",
+                    "maxLength": 2048,
                     "type": [
                       "string",
                       "null"
@@ -6815,6 +6847,7 @@
                     "type": "boolean"
                   },
                   "defaultVideoPrivate": {
+                    "description": "Whether videos created in this folder without a `visibility` start private (`true`, the default) or public. Applies to uploads, direct uploads, uploads from a URL and MCP; live recordings take their stream's visibility.",
                     "type": "boolean"
                   }
                 }
@@ -6822,6 +6855,8 @@
             },
             "multipart/form-data": {
               "schema": {
+                "minProperties": 1,
+                "description": "Send at least one field; only those change.",
                 "type": "object",
                 "properties": {
                   "name": {
@@ -6850,6 +6885,8 @@
                   },
                   "coverImageUrl": {
                     "nullable": true,
+                    "pattern": "^https://\\S+$",
+                    "maxLength": 2048,
                     "type": [
                       "string",
                       "null"
@@ -6867,6 +6904,7 @@
                     "type": "boolean"
                   },
                   "defaultVideoPrivate": {
+                    "description": "Whether videos created in this folder without a `visibility` start private (`true`, the default) or public. Applies to uploads, direct uploads, uploads from a URL and MCP; live recordings take their stream's visibility.",
                     "type": "boolean"
                   }
                 }
