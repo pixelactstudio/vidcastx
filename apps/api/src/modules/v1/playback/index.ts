@@ -162,7 +162,7 @@ const PlaybackMetadataResponse = t.Object({
   callsToAction: t.Optional(
     t.Array(PlaybackCallToAction, {
       description:
-        "The video's calls to action, for the player to show: `overlay` ones over the video between `startSeconds` and `endSeconds`, the `end` one on the end screen. Empty for a live stream.",
+        "The video's calls to action, for the player to show: `overlay` ones over the video between `startSeconds` and `endSeconds`, the `end` one on the end screen. Absent for a live stream.",
     }),
   ),
 });
@@ -464,12 +464,12 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
         access.playable.kind === "live"
           ? liveCacheControl(access.playable)
           : cacheControl(access.playable, "presigned");
+      if (access.playable.kind !== "video") return PlaybackService.metadata(access.playable, access.grant);
       const [metadata, settings] = await Promise.all([
         PlaybackService.metadata(access.playable, access.grant),
         viewerSettings(params.playbackId),
       ]);
-      const callsToAction = access.playable.kind === "video" ? (settings?.callsToAction ?? []) : [];
-      return { ...metadata, callsToAction };
+      return { ...metadata, callsToAction: settings?.callsToAction ?? [] };
     },
     {
       params: PlaybackParams,
