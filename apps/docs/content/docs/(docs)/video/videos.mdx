@@ -68,8 +68,15 @@ A video's ID and its playback ID are different on purpose. The video ID is for y
 | `playbackPolicy` | string          | `public` for a public video, `signed` for a private one. The database derives it from `visibility`, so the two always agree.                                                                                                   |
 | `failureReason`  | string or null  | Set only when `status` is `failed`. See [Failures and retries](#failures-and-retries).                                                                                                                                         |
 | `duration`       | integer or null | Length in whole seconds, once the transcoder has probed the file.                                                                                                                                                              |
-| `resolution`     | string or null  | The source's height as a viewer sees it (rotation applied), such as `1080p` or `2160p`. The renditions stop at 1080p; see [Renditions and transcoding](/docs/video/transcoding).                                               |
+| `resolution`     | string or null  | The source's height as a viewer sees it (rotation applied), such as `1080p` or `2160p`. The renditions stop at 1080p unless `maxResolution` or the server allows more; see [Renditions and transcoding](/docs/video/transcoding). `null` for an audio-only video.                                               |
 | `aspectRatio`    | string or null  | Not filled in yet: always `null`.                                                                                                                                                                                              |
+| `hasVideo`     | boolean         | `false` for an [audio-only video](/docs/video/audio). |
+| `mp4Support`   | string or null  | [Downloads](/docs/video/downloads): `none`, `capped-1080p` or `audio-only`. `null` follows the organization. |
+| `maxResolution` | integer or null | Top rendition for the next transcode (`720` to `2160`). `null` follows the organization. |
+| `posterTime`   | number or null  | Seconds into the video the next transcode takes the poster from. `null`: picked by the transcoder. |
+| `codecs`       | array           | Extra codecs of the ladder, such as `["hevc"]`; empty for H.264 only. |
+| `encrypted`    | boolean         | Whether the segments are [AES-128 encrypted](/docs/video/transcoding#encryption). |
+| `clipOf`       | string or null  | For a [clip](/docs/video/clips-and-replacing), the video it was cut from, with `clipStart` and `clipEnd` in seconds. |
 | `views`          | integer         | Counted plays. See [View counts](/docs/video/views).                                                                                                                                                                           |
 | `scheduledAt`    | string or null  | A time you can store with `PATCH`. Vidcastx keeps it and returns it, and does nothing else with it.                                                                                                                            |
 | `publishedAt`    | string or null  | When the video was last made public; `null` while it is private.                                                                                                                                                               |
@@ -251,7 +258,7 @@ An invalid cursor answers `400`. Request details: [List videos](/docs/api-refere
 
 ## Updating a video
 
-`PATCH /api/v1/videos/{id}` changes any of `title`, `description`, `visibility`, `folderId`, `pinned`, `scheduledAt`, `externalId` and `passthrough`. Send only the fields you change, at least one (an empty body answers `400`); `title` takes 1 to 200 characters and `description` up to 5000, as on create. It answers `{ "status": "updated", "videoId": "vid_…" }` and sends `video.updated`.
+`PATCH /api/v1/videos/{id}` changes any of `title`, `description`, `visibility`, `folderId`, `pinned`, `scheduledAt`, `externalId`, `passthrough`, and the media settings `mp4Support`, `maxResolution` and `posterTime`. Send only the fields you change, at least one (an empty body answers `400`); `title` takes 1 to 200 characters and `description` up to 5000, as on create. It answers `{ "status": "updated", "videoId": "vid_…" }` and sends `video.updated`.
 
 ```bash
 curl -X PATCH https://videos.example.com/api/v1/videos/vid_4f9KqZ2xLm7Rt0WbN8cYe \
@@ -260,7 +267,7 @@ curl -X PATCH https://videos.example.com/api/v1/videos/vid_4f9KqZ2xLm7Rt0WbN8cYe
   -d '{"title":"All-hands, December","visibility":"public"}'
 ```
 
-Changing `visibility` changes who can play the video on the next request: a public video plays with its playback ID alone, and making it private again refuses every request without a token at once. A `folderId` must be a folder of the same organization, or the API answers `400`. Owners, admins and API keys can update any video; a member only the videos they uploaded (`403` otherwise).
+Changing `visibility` changes who can play the video on the next request: a public video plays with its playback ID alone, and making it private again refuses every request without a token at once. A `folderId` must be a folder of the same organization, or the API answers `400`. Owners, admins and API keys can update any video; a member only the videos they uploaded (`403` otherwise). Changing `mp4Support` on a ready video makes or deletes its [downloads](/docs/video/downloads) at once; `maxResolution` and `posterTime` apply to the next transcode, such as a [replaced file](/docs/video/clips-and-replacing#replace-a-videos-file).
 
 ## Trash and permanent delete
 

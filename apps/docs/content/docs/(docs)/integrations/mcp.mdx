@@ -54,7 +54,7 @@ Transcripts, summaries and chapters come from the [AI features](/docs/video/ai),
 
 `get_watch_link` links to the public watch page, `/v/{playbackId}`, on the web app, with `?t=` for the start second. The web app's address is `APP_URL`, or the first entry of `TRUSTED_ORIGINS` when `APP_URL` is not set. The video must be ready and not in the trash, and `atSeconds` cannot be past its end. A public video's link never expires. A private video's link carries a [playback token](/docs/video/signed-playback) valid for 24 hours, so anyone with the link can watch until then.
 
-`create_clip` works like `POST /api/v1/videos` with `input: { videoId, start, end }` ([clips](/docs/video/clips-and-replacing)). It refuses a video that is not ready, or whose source file the [retention policy](/docs/self-hosting/storage) deleted.
+`create_clip` works like `POST /api/v1/videos` with `input: { videoId, start, end }` ([clips](/docs/video/clips-and-replacing)). It refuses a video that is not ready, or whose source file the [source retention](/docs/self-hosting/configuration#source-retention) deleted.
 
 `create_video_from_url` works like `POST /api/v1/videos` with `input.url`: the API fetches the file and the video goes on to `ready` or `failed` like an upload. The video starts private unless its folder makes new videos public ([folders](/docs/video/folders-and-trash)). It sends the `video.created` [webhook](/docs/integrations/webhooks), and `update_video` and `set_video_visibility` send `video.updated`.
 

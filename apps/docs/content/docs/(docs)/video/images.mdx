@@ -1,0 +1,55 @@
+---
+title: Images
+description: Stills at any time, resized, in JPEG, PNG or WebP, and animated GIF or WebP of a range, rendered on request by the transcoder.
+---
+
+Besides the poster, the playback API renders images of any moment of a video. The first request for an image waits while a transcoder worker renders it with FFmpeg; later requests get the stored file at once.
+
+| Route                                      | Returns                                         |
+| ------------------------------------------ | ----------------------------------------------- |
+| `GET /api/v1/playback/{id}/thumbnail.jpg`  | The poster, or a JPEG still with the options below. |
+| `GET /api/v1/playback/{id}/thumbnail.png`  | A PNG still.                                    |
+| `GET /api/v1/playback/{id}/thumbnail.webp` | A WebP still.                                   |
+| `GET /api/v1/playback/{id}/animated.gif`   | An animated GIF of a range.                     |
+| `GET /api/v1/playback/{id}/animated.webp`  | An animated WebP of a range, smaller than a GIF. |
+
+Each answers a `302` redirect to the image in the bucket. `thumbnail.jpg` without a query is the poster, as before.
+
+## Stills
+
+| Query    | Default   | What it does                                                                                       |
+| -------- | --------- | -------------------------------------------------------------------------------------------------- |
+| `time`   | `0`       | Seconds into the video, to a tenth. A time past the end takes the last frame.                      |
+| `width`  | the video | 16 to 1920 pixels.                                                                                 |
+| `height` | the video | 16 to 1920 pixels.                                                                                 |
+| `fit`    | `contain` | With both `width` and `height`: `contain` fits inside the box, `crop` fills it, `pad` letterboxes. |
+
+```
+https://videos.example.com/api/v1/playback/pb_Xc3…/thumbnail.webp?time=42.5&width=640
+```
+
+## Animated images
+
+| Query    | Default        | What it does                              |
+| -------- | -------------- | ----------------------------------------- |
+| `start`  | `0`            | Seconds into the video.                   |
+| `end`    | `start` + 5    | At most 10 seconds after `start`.         |
+| `width`  | `320`          | 16 to 640 pixels.                         |
+| `height` | follows width  | 16 to 640 pixels.                         |
+| `fps`    | `15`           | 1 to 30 frames per second.                |
+
+## Caching and limits
+
+The same request always names the same file, so an image is rendered once per transcode. Replacing the video's file renders new ones. Images are deleted with the video.
+
+New renders are rate-limited per client address: `RATE_LIMIT_IMAGES_PER_MINUTE` (default 30). A stored image is never limited. Each transcoder renders `IMAGE_CONCURRENT_JOBS` images at once (default 2), on a queue of their own, so images never wait behind a long transcode.
+
+| Status | When                                                                                         |
+| ------ | -------------------------------------------------------------------------------------------- |
+| `404`  | The video is audio only (it has only its waveform poster), or has no renditions.             |
+| `409`  | The video is encrypted and its source file was deleted: its frames come from the source.     |
+| `429`  | Too many new images from this address this minute.                                          |
+| `502`  | The render failed.                                                                           |
+| `503`  | The render took longer than 30 seconds. Ask again shortly: the image will be there.          |
+
+Signed videos need `?token=` as on every playback route.
