@@ -44,5 +44,5 @@ async function pageText(page: DocsPage): Promise<string> {
 }
 
 export const docsLlms = llms(source, {
-  renderPage: async (page) => `# ${page.data.title ?? ""} (${page.url})\n\n${await pageText(page)}`,
+  renderPage: async (page) => `# ${page.data.title} (${page.url})\n\n${await pageText(page)}`,
 });

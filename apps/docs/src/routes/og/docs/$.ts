@@ -14,7 +14,7 @@ export const Route = createFileRoute("/og/docs/$")({
         if (!page) return new Response("Not found", { status: 404 });
 
         return renderSocialCard({
-          title: page.data.title ?? "",
+          title: page.data.title,
           description: page.data.description ?? "",
           path: page.url,
         });

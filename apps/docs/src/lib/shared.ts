@@ -1,6 +1,5 @@
 import { createGetUrl } from "fumadocs-core/source";
 
-export const APP_NAME = "VidcastX";
 export const SITE_NAME = "VidcastX Docs";
 /** Where the documentation is published. Canonical URLs, the sitemap and social images use it. */
 export const SITE_URL = "https://vidcastx.damnlabs.com";

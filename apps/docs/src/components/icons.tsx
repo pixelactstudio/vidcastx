@@ -106,22 +106,6 @@ export const ShieldIcon = icon(
   </>,
 );
 
-export const TerminalIcon = icon(
-  <>
-    <path d="m4 17 6-6-6-6" />
-    <path d="M12 19h8" />
-  </>,
-);
-
-export const DashboardIcon = icon(
-  <>
-    <rect width="7" height="9" x="3" y="3" rx="1" />
-    <rect width="7" height="5" x="14" y="3" rx="1" />
-    <rect width="7" height="9" x="14" y="12" rx="1" />
-    <rect width="7" height="5" x="3" y="16" rx="1" />
-  </>,
-);
-
 export const ArrowRightIcon = icon(
   <>
     <path d="M5 12h14" />

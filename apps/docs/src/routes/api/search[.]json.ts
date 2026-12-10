@@ -10,7 +10,7 @@ import { endpointsOf, source } from "#docs/lib/source";
  * make up most of the index the browser downloads, and nobody searches for them.
  */
 async function indexOf(page: DocsPage): Promise<AdvancedIndex> {
-  const base = { id: page.url, url: page.url, title: page.data.title ?? "", description: page.data.description };
+  const base = { id: page.url, url: page.url, title: page.data.title, description: page.data.description };
   if (page.type === "openapi") {
     const contents = endpointsOf(page).map((content) => ({ heading: undefined, content }));
     return { ...base, structuredData: { headings: [], contents } };

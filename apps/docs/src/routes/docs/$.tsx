@@ -43,7 +43,7 @@ const loadPage = createServerFn({ method: "GET" })
 
     const shared = {
       url: page.url,
-      title: page.data.title ?? "",
+      title: page.data.title,
       description: page.data.description ?? "",
       breadcrumb: breadcrumbOf(page.url),
     };
