@@ -14,7 +14,16 @@ const ROUTES = ["/videos/$videoId", "/library"];
 const VIDEO = "/api/v1/videos/vid_new";
 
 function emptyFolder(ancestors: BrowseResult["ancestors"] = []): BrowseResult {
-  return { folder: null, folders: [], pinnedFolders: [], videos: [], pinnedVideos: [], ancestors };
+  return {
+    folder: null,
+    folders: [],
+    pinnedFolders: [],
+    videos: [],
+    pinnedVideos: [],
+    ancestors,
+    nextCursor: null,
+    videoCount: 0,
+  };
 }
 
 function clip(name = "Team sync.final.mp4") {

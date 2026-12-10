@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { Film, FolderPlus, Settings2, Upload } from "lucide-react";
 import { toast } from "sonner";
 
@@ -22,13 +22,17 @@ import { LibraryToolbar } from "#app/features/library/components/library-toolbar
 import { NewFolderDialog } from "#app/features/library/components/new-folder-dialog";
 import { UploadDialog } from "#app/features/library/components/upload-dialog";
 import { VideoActionsMenu } from "#app/features/library/components/video-actions-menu";
+import { useDebouncedValue } from "#app/features/library/hooks/use-debounced-value";
 import { useSelection } from "#app/features/library/hooks/use-selection";
 import { countLabel, ROOT_LABEL } from "#app/features/library/utils/browse";
-import { matchesQuery, matchesStatus, sortFolders, sortVideos } from "#app/features/library/utils/library-view";
+import { matchesQuery, sortFolders } from "#app/features/library/utils/library-view";
 import { useActiveOrg, useCanManage } from "#app/features/organizations";
 import { ACCEPT_ATTRIBUTE, startUpload, titleFromFilename, validateUploadFile } from "#app/features/uploads";
 import { VideoCard } from "#app/features/videos";
 import { queryKeys } from "#app/lib/query-keys";
+
+/** How long the search box waits for typing to stop before asking the API. */
+const SEARCH_DEBOUNCE_MS = 300;
 
 const GRID = "grid gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
 const FOLDER_GRID = "grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
@@ -59,28 +63,31 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
   const { id: orgId } = useActiveOrg();
   const canManage = useCanManage();
   const queryClient = useQueryClient();
-  const browse = useQuery(browseQueryOptions(orgId, folderId));
   const [creating, setCreating] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [editingFolder, setEditingFolder] = useState(false);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
+  const searched = useDebouncedValue(query, SEARCH_DEBOUNCE_MS);
+  // The API sorts, filters and pages the videos; the next filter's first page replaces the list once it arrives.
+  const browse = useInfiniteQuery({
+    ...browseQueryOptions(orgId, folderId, { sort, status, query: searched }),
+    placeholderData: keepPreviousData,
+  });
 
-  const folder = browse.data?.folder ?? null;
-  const allFolders = browse.data ? [...browse.data.pinnedFolders, ...browse.data.folders] : [];
-  const allVideos = browse.data ? [...browse.data.pinnedVideos, ...browse.data.videos] : [];
+  const firstPage = browse.data?.pages[0];
+  const folder = firstPage?.folder ?? null;
+  const allFolders = firstPage ? [...firstPage.pinnedFolders, ...firstPage.folders] : [];
   // Folders have no status: a status filter shows videos only.
   const folders = sortFolders(
     status === "all" ? allFolders.filter((item) => matchesQuery(item.name, query)) : [],
     sort,
   );
-  const videos = sortVideos(
-    allVideos.filter((video) => matchesStatus(video.status, status) && matchesQuery(video.title, query)),
-    sort,
-  );
+  const videos = browse.data?.pages.flatMap((page) => [...page.pinnedVideos, ...page.videos]) ?? [];
+  const videoCount = firstPage?.videoCount ?? 0;
   const selection = useSelection(videos.map((video) => video.id));
   const filtering = query.trim() !== "" || status !== "all";
-  const isEmpty = browse.data !== undefined && allFolders.length === 0 && allVideos.length === 0;
+  const isEmpty = firstPage !== undefined && !filtering && allFolders.length === 0 && videoCount === 0;
   const visibility = folder?.defaultVideoPrivate === false ? "public" : "private";
 
   function uploadDropped(files: File[]) {
@@ -106,7 +113,7 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3">
-        <FolderBreadcrumbs ancestors={browse.data?.ancestors ?? []} />
+        <FolderBreadcrumbs ancestors={firstPage?.ancestors ?? []} />
         <PageHeader
           title={folder?.name ?? ROOT_LABEL}
           description={
@@ -189,7 +196,7 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
         </EmptyState>
       ) : null}
 
-      {browse.data && !isEmpty && filtering && folders.length === 0 && videos.length === 0 ? (
+      {firstPage && !isEmpty && filtering && folders.length === 0 && videos.length === 0 ? (
         <p className="text-muted-foreground border border-dashed px-4 py-10 text-center text-xs">
           Nothing here matches the filter.
         </p>
@@ -222,7 +229,7 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
               }}
             />
             <h2 className="text-muted-foreground text-xs font-medium">
-              Videos <span className="tabular-nums">({videos.length})</span>
+              Videos <span className="tabular-nums">({videoCount})</span>
             </h2>
           </div>
           <div className={GRID}>
@@ -242,6 +249,23 @@ export function LibraryPage({ folderId, view, onViewChange, sort, onSortChange }
             ))}
           </div>
         </section>
+      ) : null}
+
+      {browse.hasNextPage ? (
+        <div className="flex flex-col items-center gap-2">
+          <p className="text-muted-foreground text-xs tabular-nums">
+            Showing {videos.length.toLocaleString("en-US")} of {videoCount.toLocaleString("en-US")} videos
+          </p>
+          <Button
+            variant="outline"
+            disabled={browse.isFetchingNextPage}
+            onClick={() => {
+              void browse.fetchNextPage();
+            }}
+          >
+            {browse.isFetchingNextPage ? "Loading…" : "Load more videos"}
+          </Button>
+        </div>
       ) : null}
 
       <BulkActionBar selection={selection} canManage={canManage} folderId={folderId} />

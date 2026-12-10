@@ -4,6 +4,8 @@ import { t } from "elysia";
 import { folders } from "@vidcastx/database/schema/folder-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
 
+import { BROWSE_SORTS, BROWSE_STATUS_FILTERS } from "./browse-cursor";
+
 const _folderSelect = createSelectSchema(folders);
 const _videoSelect = createSelectSchema(videos);
 
@@ -66,6 +68,30 @@ export const VideoSummary = t.Composite([
 
 export const BrowseQuery = t.Object({
   parentId: t.Optional(t.String({ pattern: "^fld_" })),
+  limit: t.Optional(
+    t.Numeric({
+      minimum: 0,
+      maximum: 100,
+      default: 50,
+      description: "Videos per page, 50 by default. 0 lists the folders and the video count only.",
+    }),
+  ),
+  cursor: t.Optional(
+    t.String({
+      minLength: 1,
+      description:
+        "`nextCursor` from the previous page, with the same `sort`, `status` and `q`. Later pages carry videos only.",
+    }),
+  ),
+  // Not t.UnionEnum: it defaults to its first value and would hide the parameter's absence.
+  sort: t.Optional(t.Union(BROWSE_SORTS.map((value) => t.Literal(value)), { description: "`newest` by default" })),
+  status: t.Optional(
+    t.Union(
+      BROWSE_STATUS_FILTERS.map((value) => t.Literal(value)),
+      { description: "`processing` is every status still being worked on (uploaded, queued, dispatched, processing)" },
+    ),
+  ),
+  q: t.Optional(t.String({ minLength: 1, maxLength: 200, description: "Only videos whose title contains this text" })),
 });
 
 export const BrowseResponse = t.Object({
@@ -78,6 +104,8 @@ export const BrowseResponse = t.Object({
   videos: t.Array(VideoSummary),
   pinnedFolders: t.Array(FolderSummary),
   pinnedVideos: t.Array(VideoSummary),
+  nextCursor: t.Nullable(t.String({ description: "Pass as `cursor` for the next page of videos; null on the last." })),
+  videoCount: t.Number({ description: "How many videos in this folder match the filters, across every page" }),
 });
 
 export const FolderIdParam = t.Object({

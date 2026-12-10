@@ -1,12 +1,56 @@
 import { objectStorage } from "@server/lib/object-storage";
 import { masterPlaylistUrl } from "@server/modules/v1/playback/urls";
 
-import { and, desc, eq, isNull, sql } from "@vidcastx/database";
+import type { SQL } from "@vidcastx/database";
+import { and, asc, desc, eq, ilike, inArray, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { folders } from "@vidcastx/database/schema/folder-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
 
+import type { BrowseCursor, BrowseSort, BrowseStatusFilter } from "./browse-cursor";
+import { encodeBrowseCursor } from "./browse-cursor";
+
 type Folder = typeof folders.$inferSelect;
+type VideoStatus = typeof videos.$inferSelect.status;
+
+
+const STATUS_GROUPS: Record<Exclude<BrowseStatusFilter, "all">, VideoStatus[]> = {
+  ready: ["ready"],
+  processing: ["uploaded", "queued", "dispatched", "processing"],
+  failed: ["failed"],
+};
+
+/** What to list of a folder's videos: a page size (0 lists none), sort, filters and the cursor. */
+export interface BrowseVideosQuery {
+  limit: number;
+  sort: BrowseSort;
+  status: BrowseStatusFilter;
+  q?: string;
+  cursor?: BrowseCursor;
+}
+
+/** The column each sort orders by (after pinned first), and its direction. */
+const SORT_ORDER: Record<BrowseSort, { key: SQL; ascending: boolean; cast: (value: string) => SQL }> = {
+  newest: { key: sql`${videos.createdAt}`, ascending: false, cast: (value) => sql`${value}::timestamp` },
+  oldest: { key: sql`${videos.createdAt}`, ascending: true, cast: (value) => sql`${value}::timestamp` },
+  name: { key: sql`lower(${videos.title})`, ascending: true, cast: (value) => sql`${value}` },
+  views: { key: sql`${videos.views}`, ascending: false, cast: (value) => sql`${value}::int` },
+  // Videos without a duration yet (still processing) sort last.
+  duration: { key: sql`coalesce(${videos.duration}, -1)`, ascending: false, cast: (value) => sql`${value}::int` },
+};
+
+/** Rows after the cursor in the order `listChildVideos` uses (pinned desc, key, id). */
+function afterCursor(cursor: BrowseCursor): SQL {
+  const order = SORT_ORDER[cursor.sort];
+  const beyond = sql.raw(order.ascending ? ">" : "<");
+  const value = order.cast(cursor.value);
+  return sql`(${videos.pinned} < ${cursor.pinned} OR (${videos.pinned} = ${cursor.pinned} AND (${order.key} ${beyond} ${value} OR (${order.key} = ${value} AND ${videos.id} ${beyond} ${cursor.id}))))`;
+}
+
+/** Escape LIKE wildcards so a search for `50%` matches the text, not a pattern. */
+function escapeLike(text: string): string {
+  return text.replaceAll(/[\\%_]/g, (match) => `\\${match}`);
+}
 
 /**
  * Expected rule violations come back as `{ ok: false }` with a message that
@@ -39,23 +83,6 @@ export function presentFolder(folder: Folder) {
 
 type FolderSummaryRow = FolderRow & { videoCount: number; subfolderCount: number };
 
-interface VideoSummaryRow {
-  id: string;
-  title: string;
-  folderId: string | null;
-  visibility: "private" | "public";
-  pinned: boolean;
-  duration: number | null;
-  views: number;
-  status: typeof videos.$inferSelect.status;
-  playbackId: string;
-  playbackPolicy: typeof videos.$inferSelect.playbackPolicy;
-  createdAt: Date;
-  updatedAt: Date;
-  thumbnailUrl: string | null;
-  previewUrl: string | null;
-  playbackUrl: string | null;
-}
 
 const folderSummaryCols = {
   id: folders.id,
@@ -148,71 +175,104 @@ export const FolderService = {
     return rows;
   },
 
-  async listChildVideos(orgId: string, parentId: string | null): Promise<VideoSummaryRow[]> {
-    const rows = await db.query.videos.findMany({
-      columns: {
-        id: true,
-        title: true,
-        folderId: true,
-        visibility: true,
-        pinned: true,
-        duration: true,
-        views: true,
-        status: true,
-        playbackId: true,
-        playbackPolicy: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-      where: and(
-        eq(videos.orgId, orgId),
-        isNull(videos.deletedAt),
-        parentId === null ? isNull(videos.folderId) : eq(videos.folderId, parentId),
-      ),
-      orderBy: [desc(videos.createdAt)],
-      with: {
-        assets: {
-          columns: { type: true, storageKey: true },
-        },
-      },
-    });
+  /**
+   * One page of the videos directly in a folder (the root when `parentId` is
+   * null): pinned first, then the chosen sort, then id, so a keyset cursor
+   * walks it without repeats. Also the number of videos the filters match.
+   */
+  async listChildVideos(orgId: string, parentId: string | null, query: BrowseVideosQuery) {
+    const order = SORT_ORDER[query.sort];
+    const filters = and(
+      eq(videos.orgId, orgId),
+      isNull(videos.deletedAt),
+      parentId === null ? isNull(videos.folderId) : eq(videos.folderId, parentId),
+      query.status === "all" ? undefined : inArray(videos.status, STATUS_GROUPS[query.status]),
+      query.q ? ilike(videos.title, `%${escapeLike(query.q)}%`) : undefined,
+    );
+    const countRows = db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(videos)
+      .where(filters);
+    if (query.limit === 0) {
+      const [counted] = await countRows;
+      return { videos: [], nextCursor: null, total: counted?.count ?? 0 };
+    }
 
-    return Promise.all(
-      rows.map(async (v) => {
-        const assetMap = new Map(v.assets.map((a) => [a.type, a]));
+    const [rows, [counted]] = await Promise.all([
+      db.query.videos.findMany({
+        columns: {
+          id: true,
+          title: true,
+          folderId: true,
+          visibility: true,
+          pinned: true,
+          duration: true,
+          views: true,
+          status: true,
+          playbackId: true,
+          playbackPolicy: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+        where: and(filters, query.cursor ? afterCursor(query.cursor) : undefined),
+        orderBy: [
+          desc(videos.pinned),
+          order.ascending ? asc(order.key) : desc(order.key),
+          order.ascending ? asc(videos.id) : desc(videos.id),
+        ],
+        // One extra row tells whether another page follows.
+        limit: query.limit + 1,
+        extras: { sortValue: sql<string>`(${order.key})::text`.as("sort_value") },
+        with: { assets: { columns: { type: true, storageKey: true } } },
+      }),
+      countRows,
+    ]);
+
+    const pageRows = rows.slice(0, query.limit);
+    const last = pageRows.at(-1);
+    const nextCursor =
+      rows.length > query.limit && last
+        ? encodeBrowseCursor({ sort: query.sort, pinned: last.pinned, value: last.sortValue, id: last.id })
+        : null;
+
+    const page = await Promise.all(
+      pageRows.map(async ({ assets: refs, sortValue: _sortValue, ...video }) => {
+        const assetMap = new Map(refs.map((a) => [a.type, a]));
         const thumb = assetMap.get("thumbnail");
         const preview = assetMap.get("preview_gif");
         const [thumbnailUrl, previewUrl] = await Promise.all([
           thumb ? objectStorage().signedGetUrl(thumb.storageKey) : Promise.resolve(null),
           preview ? objectStorage().signedGetUrl(preview.storageKey) : Promise.resolve(null),
         ]);
-        const playbackUrl = assetMap.has("hls_playlist") ? masterPlaylistUrl(v.playbackId) : null;
-        const { assets: _assets, ...rest } = v;
-        return { ...rest, thumbnailUrl, previewUrl, playbackUrl };
+        const playbackUrl = assetMap.has("hls_playlist") ? masterPlaylistUrl(video.playbackId) : null;
+        return { ...video, thumbnailUrl, previewUrl, playbackUrl };
       }),
     );
+    return { videos: page, nextCursor, total: counted?.count ?? 0 };
   },
 
-  async browse(orgId: string, parentId: string | null) {
+  /**
+   * A folder's contents: every child folder, and one page of its videos
+   * (see `listChildVideos`), split into pinned and the rest.
+   */
+  async browse(orgId: string, parentId: string | null, query: BrowseVideosQuery) {
     const [folder, ancestors, children, childVideos] = await Promise.all([
       parentId ? FolderService.getByIdIfOwner(parentId, orgId) : Promise.resolve(null),
       FolderService.getAncestors(parentId, orgId),
-      FolderService.listChildFolders(orgId, parentId),
-      FolderService.listChildVideos(orgId, parentId),
+      // Later pages carry videos only: the folders came with the first.
+      query.cursor ? Promise.resolve([]) : FolderService.listChildFolders(orgId, parentId),
+      FolderService.listChildVideos(orgId, parentId, query),
     ]);
-
-    const pinnedFolders = children.filter((f) => f.pinned);
-    const unpinnedFolders = children.filter((f) => !f.pinned);
-    const pinnedVideos = childVideos.filter((v) => v.pinned);
-    const unpinnedVideos = childVideos.filter((v) => !v.pinned);
 
     return {
       folder: folder ? presentFolder(folder) : null,
       ancestors,
-      folders: unpinnedFolders,
-      videos: unpinnedVideos,
-      pinnedFolders,
-      pinnedVideos,
+      folders: children.filter((f) => !f.pinned),
+      videos: childVideos.videos.filter((v) => !v.pinned),
+      pinnedFolders: children.filter((f) => f.pinned),
+      pinnedVideos: childVideos.videos.filter((v) => v.pinned),
+      nextCursor: childVideos.nextCursor,
+      videoCount: childVideos.total,
     };
   },
 

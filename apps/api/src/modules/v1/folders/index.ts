@@ -12,6 +12,7 @@ import {
   FolderIdParam,
   UpdateFolderBody,
 } from "./model";
+import { decodeBrowseCursor } from "./browse-cursor";
 import { FolderService, presentFolder } from "./service";
 
 const folderItemController = new Elysia({
@@ -71,14 +72,22 @@ export const folderController = new Elysia({
 
   .get(
     "/browse",
-    async ({ query, principal }) => {
-      const parentId = query.parentId ?? null;
-      return await FolderService.browse(principal.orgId, parentId);
+    async ({ query, principal, status }) => {
+      const sort = query.sort ?? "newest";
+      const cursor = query.cursor === undefined ? undefined : decodeBrowseCursor(query.cursor, sort);
+      if (cursor === null) return status(400, { error: "Invalid cursor" });
+      return await FolderService.browse(principal.orgId, query.parentId ?? null, {
+        limit: query.limit ?? 50,
+        sort,
+        status: query.status ?? "all",
+        q: query.q,
+        cursor,
+      });
     },
     {
       detail: operation("Folders", "Browse the library", {
         description:
-          "The folders and videos directly inside a folder (the root when `parentId` is omitted), with the folder's ancestors.",
+          "The folders and videos directly inside a folder (the root when `parentId` is omitted), with the folder's ancestors. Videos come a page at a time (`limit`, 50 by default), pinned first and then by `sort`; pass `nextCursor` as `cursor` for the next page. `videoCount` counts every video the filters match.",
       }),
       query: BrowseQuery,
       response: { 200: BrowseResponse, 400: ErrorResponse },
