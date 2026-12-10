@@ -2,6 +2,8 @@ import { initAuth } from "@vidcastx/auth";
 import { createMailer, resolveEmailSettings } from "@vidcastx/auth/email";
 
 import { env } from "../env";
+import { invalidatePlayable } from "../modules/v1/playback/cache";
+import { organizationPlaybackIds } from "../modules/v1/playback/live-organization";
 import { AUTH_CLIENT_IP_HEADER } from "./client-ip";
 
 const emailSettings = resolveEmailSettings(env);
@@ -24,6 +26,11 @@ export const auth = initAuth({
   secret: env.BETTER_AUTH_SECRET,
   trustedOrigins: env.TRUSTED_ORIGINS,
   clientIpHeader: AUTH_CLIENT_IP_HEADER,
+  // Its videos and live streams stop playing at once, not when a cached lookup expires.
+  onOrganizationDeleted: async (organizationId) => {
+    const playbackIds = await organizationPlaybackIds(organizationId);
+    await Promise.all(playbackIds.map(async (playbackId) => invalidatePlayable(playbackId)));
+  },
   githubClientId: env.GITHUB_CLIENT_ID,
   githubClientSecret: env.GITHUB_CLIENT_SECRET,
   discordClientId: env.DISCORD_CLIENT_ID,

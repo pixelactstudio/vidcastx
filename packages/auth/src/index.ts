@@ -96,6 +96,11 @@ export interface InitAuthOptions {
   clientIpHeader?: string | undefined;
   /** Rate limit the auth routes. Defaults to on in production only (Better Auth's default). */
   rateLimitEnabled?: boolean | undefined;
+  /**
+   * Runs once an organization is scheduled for deletion, after the database
+   * change: the consumer drops what it caches about the organization's content.
+   */
+  onOrganizationDeleted?: ((organizationId: string) => Promise<void>) | undefined;
   /** Transactional email: how it is delivered and whether sign-in waits for verification. */
   email: {
     mailer: Mailer;
@@ -571,6 +576,7 @@ export function initAuth(options: InitAuthOptions) {
               .update(organizationTable)
               .set({ deletedAt: computeSoftDeleteScheduledAt() })
               .where(eq(organizationTable.id, org.id));
+            await options.onOrganizationDeleted?.(org.id);
 
             throw new APIError("OK", {
               message: `Organization scheduled for deletion in ${SOFT_DELETE_GRACE_DAYS} days.`,

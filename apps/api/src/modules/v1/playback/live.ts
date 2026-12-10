@@ -14,7 +14,7 @@ import { LIVE_CAPTIONS_PLAYLIST, LIVE_MASTER_PLAYLIST, openLiveSegment, readLive
 import { ingestServerOf } from "@server/live/placement";
 import { endWhepSession, sendWhepOffer } from "@server/live/whep";
 
-import { desc, eq } from "@vidcastx/database";
+import { and, desc, eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { liveStreams } from "@vidcastx/database/schema/live-stream-schema";
 
@@ -22,6 +22,7 @@ import type { CredentialCheck, PlaybackGrant, SegmentCredentials } from "./deliv
 import type { LowLatencyRendition } from "./low-latency-playlist";
 import type { SegmentAccess } from "./urls";
 import { cdnFileUrl, checkFileCredentials, deliversThroughCdn, IMMUTABLE, signedCacheControl } from "./delivery";
+import { inLiveOrganization } from "./live-organization";
 import {
   ARCHIVE_INDEX_PREFIX,
   archiveIndexName,
@@ -136,7 +137,7 @@ export async function loadLivePlayable(playbackId: string): Promise<LivePlayable
       webrtcPlayback: true,
       ingestServerId: true,
     },
-    where: eq(liveStreams.playbackId, playbackId),
+    where: and(eq(liveStreams.playbackId, playbackId), inLiveOrganization(liveStreams.orgId)),
     with: {
       // At most one session is open, and it is the newest: two rows hold the open one and the last ended one.
       sessions: {

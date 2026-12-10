@@ -1,8 +1,9 @@
-import { eq } from "@vidcastx/database";
+import { and, eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { liveStreams } from "@vidcastx/database/schema/live-stream-schema";
 
 import { safeEqual } from "../modules/internal/credentials";
+import { inLiveOrganization } from "../modules/v1/playback/live-organization";
 import { verifyPlaybackToken } from "../modules/v1/playback/token";
 import { livePath, liveStreamIdFromPath, liveStreamIdFromRenditionPath, liveStreamIdFromWebrtcPath } from "./ingest";
 import { ingestServerOf } from "./placement";
@@ -63,7 +64,8 @@ async function findStream(liveStreamId: string) {
       ingestServerId: liveStreams.ingestServerId,
     })
     .from(liveStreams)
-    .where(eq(liveStreams.id, liveStreamId));
+    // A deleted organization's streams cannot go live again.
+    .where(and(eq(liveStreams.id, liveStreamId), inLiveOrganization(liveStreams.orgId)));
   return stream;
 }
 
