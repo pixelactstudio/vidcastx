@@ -23,9 +23,8 @@ import { promisify } from "node:util";
 import { brotliCompress, constants as zlib, gzip } from "node:zlib";
 
 import type { ContentEncoding } from "./static-assets.ts";
-import { etagFor, isCompressible, isFresh, negotiateEncoding } from "./static-assets.ts";
-
 import { securityHeaders } from "./security-headers.ts";
+import { etagFor, isCompressible, isFresh, negotiateEncoding } from "./static-assets.ts";
 
 interface StartServerEntry {
   fetch: (request: Request) => Promise<Response>;
