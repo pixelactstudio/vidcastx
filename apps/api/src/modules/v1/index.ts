@@ -8,6 +8,7 @@ import { liveStreamController } from "./live-streams";
 import { notificationPreferencesController } from "./notification-preferences";
 import { organizationSettingsController } from "./organization-settings";
 import { playbackController } from "./playback";
+import { retentionController } from "./retention";
 import { searchController } from "./search";
 import { signingKeyController } from "./signing-keys";
 import { systemController } from "./system";
@@ -44,6 +45,7 @@ const v1Router = new Elysia({
   .use(systemController)
   .use(notificationPreferencesController)
   .use(organizationExportController)
-  .use(accountExportController);
+  .use(accountExportController)
+  .use(retentionController);
 
 export default v1Router;

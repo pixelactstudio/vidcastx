@@ -15,6 +15,7 @@ import { liveSettings } from "../../live/settings";
 import { relayPendingDeliveries } from "../../webhooks/emit";
 import { sealPlainSecrets } from "../../webhooks/secret-store";
 import { UploadService } from "../v1/uploads/service";
+import { applyVideoRetention } from "../v1/retention/service";
 import { purgeAbandonedDrafts, purgeExpiredTrash } from "../v1/videos/trash";
 import { purgeDeletedOrganizations, purgeDeletedUsers } from "./account-purge";
 import { dispatchFairly } from "./dispatcher";
@@ -132,6 +133,8 @@ async function applyRetentionOnce(): Promise<void> {
     const report = await applyRetention(new Date());
     const pruned = Object.entries(report).filter(([, rows]) => rows > 0);
     if (pruned.length > 0) console.warn("[Retention] Pruned", Object.fromEntries(pruned));
+    const trashed = await applyVideoRetention(new Date());
+    if (trashed > 0) console.warn(`[Retention] Moved ${String(trashed)} video(s) past their retention to the trash`);
     const exports = await purgeExpiredExports(new Date());
     if (exports > 0) console.warn(`[Exports] Deleted ${String(exports)} expired export(s)`);
   });

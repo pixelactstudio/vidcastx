@@ -1,0 +1,202 @@
+import { accessControl } from "@server/auth";
+import { DISCOVERY_MAX_VIDEOS, discoverVideos } from "@server/exports/discovery";
+import { presentExport, requestOrganizationExport } from "@server/exports/service";
+import { operation } from "@server/openapi/operation";
+import { Elysia, t } from "elysia";
+
+import { ExportResponse } from "../exports/model";
+import {
+  heldVideos,
+  MAX_HOLD_VIDEOS,
+  MAX_VIDEO_RETENTION_DAYS,
+  retentionSettings,
+  setVideoHolds,
+  updateRetention,
+} from "./service";
+
+const ErrorResponse = t.Object({ error: t.String() });
+const errors = { 401: ErrorResponse, 403: ErrorResponse };
+/** Routes that read a body or query: a value out of range is a 400. */
+const inputErrors = { 400: ErrorResponse, ...errors };
+
+const RetentionResponse = t.Object({
+  videoRetentionDays: t.Nullable(
+    t.Integer({ description: "Videos older than this many days move to the trash. Null: kept until deleted." }),
+  ),
+  legalHold: t.Boolean({ description: "Nothing of the organization is deleted for good while on." }),
+  legalHoldSince: t.Nullable(t.Date()),
+});
+
+const RetentionBody = t.Partial(
+  t.Object({
+    videoRetentionDays: t.Nullable(t.Integer({ minimum: 1, maximum: MAX_VIDEO_RETENTION_DAYS })),
+    legalHold: t.Boolean({ description: "Owners and admins may put it on; only an owner may lift it." }),
+  }),
+);
+
+const HeldVideo = t.Object({
+  id: t.String(),
+  title: t.String(),
+  status: t.String(),
+  deletedAt: t.Nullable(t.Date()),
+  legalHoldSince: t.Nullable(t.Date()),
+});
+
+const VideoIdsBody = t.Object({ videoIds: t.Array(t.String(), { minItems: 1, maxItems: MAX_HOLD_VIDEOS }) });
+const ChangedResponse = t.Object({ changed: t.Integer({ description: "Videos whose hold changed." }) });
+
+const Query = t.String({ minLength: 1, maxLength: 200, description: "Words as in a web search, or part of a title." });
+
+const DiscoveryMatch = t.Object({
+  id: t.String(),
+  title: t.String(),
+  status: t.String(),
+  createdAt: t.Date(),
+  deletedAt: t.Nullable(t.Date({ description: "Trashed videos are searched too." })),
+  inMetadata: t.Boolean({ description: "The title or description matched." }),
+  inTranscript: t.Boolean({ description: "A transcript matched." }),
+});
+
+/** Matches shown by a search; an export or a hold covers up to `DISCOVERY_MAX_VIDEOS`. */
+const DISCOVERY_PAGE = 200;
+
+/**
+ * Retention and legal holds (MKT-18): a policy that moves old videos to the
+ * trash, a hold on the whole organization or on single videos that stops
+ * every permanent deletion, and discovery: finding every video whose title,
+ * description or transcript mentions something, trash included, to hold or
+ * export them. Owners and admins (and API keys); lifting a hold needs an owner.
+ */
+export const retentionController = new Elysia({ prefix: "/organization", name: "retention-controller" })
+  .use(accessControl)
+  .guard({ principal: true })
+  .get(
+    "/retention",
+    async function getRetention({ principal }) {
+      return retentionSettings(principal.orgId);
+    },
+    {
+      requireManager: true,
+      detail: operation("Organization", "Get the retention policy and legal hold", {
+        description:
+          "How long videos are kept before they move to the trash, and whether the organization is under a legal hold. The trash's own retention is in the organization's settings.",
+      }),
+      response: { 200: RetentionResponse, ...errors },
+    },
+  )
+  .patch(
+    "/retention",
+    async function updateRetentionPolicy({ principal, body, status }) {
+      const result = await updateRetention(principal.orgId, body, principal.role === "owner");
+      if (!result.ok) return status(result.code, { error: result.error });
+      return result.settings;
+    },
+    {
+      requireManager: true,
+      detail: operation("Organization", "Change the retention policy or legal hold", {
+        description:
+          "`videoRetentionDays` moves videos older than that to the trash, hourly; `null` keeps them. `legalHold: true` stops every permanent deletion in the organization (trash purge, retention, **Delete permanently**, deleting the organization) until an owner sets it to `false`. An admin or API key lifting it gets 403.",
+      }),
+      body: RetentionBody,
+      response: { 200: RetentionResponse, ...inputErrors },
+    },
+  )
+  .get(
+    "/legal-holds",
+    async function listLegalHolds({ principal }) {
+      return { data: await heldVideos(principal.orgId) };
+    },
+    {
+      requireManager: true,
+      detail: operation("Organization", "List the videos under a legal hold", {
+        description: "Videos with a hold of their own, oldest hold first. An organization-wide hold is in `/retention`.",
+      }),
+      response: { 200: t.Object({ data: t.Array(HeldVideo) }), ...errors },
+    },
+  )
+  .post(
+    "/legal-holds",
+    async function placeLegalHolds({ principal, body }) {
+      return { changed: await setVideoHolds(principal.orgId, body.videoIds, true) };
+    },
+    {
+      requireManager: true,
+      detail: operation("Organization", "Put videos under a legal hold", {
+        description:
+          "A held video stays in the trash and cannot be deleted for good until an owner lifts the hold. Ids of other organizations' videos are ignored.",
+      }),
+      body: VideoIdsBody,
+      response: { 200: ChangedResponse, ...inputErrors },
+    },
+  )
+  .post(
+    "/legal-holds/release",
+    async function releaseLegalHolds({ principal, body, status }) {
+      if (principal.role !== "owner") return status(403, { error: "Only an owner can lift a legal hold" });
+      return { changed: await setVideoHolds(principal.orgId, body.videoIds, false) };
+    },
+    {
+      requireManager: true,
+      detail: operation("Organization", "Lift the legal hold from videos", {
+        description: "Needs an owner. The videos follow the trash and retention rules again.",
+      }),
+      body: VideoIdsBody,
+      response: { 200: ChangedResponse, ...inputErrors },
+    },
+  )
+  .get(
+    "/discovery",
+    async function searchForDiscovery({ principal, query }) {
+      const matches = await discoverVideos(principal.orgId, query.q, DISCOVERY_PAGE + 1);
+      return { data: matches.slice(0, DISCOVERY_PAGE), more: matches.length > DISCOVERY_PAGE };
+    },
+    {
+      requireManager: true,
+      detail: operation("Organization", "Search every video for discovery", {
+        description: `Every video whose title, description or transcript matches \`q\`, trashed ones included, newest first. Shows up to ${String(DISCOVERY_PAGE)}; \`more\` says there are others. Holds and exports by query cover up to ${String(DISCOVERY_MAX_VIDEOS)}.`,
+      }),
+      query: t.Object({ q: Query }),
+      response: {
+        200: t.Object({ data: t.Array(DiscoveryMatch), more: t.Boolean() }),
+        ...inputErrors,
+      },
+    },
+  )
+  .post(
+    "/discovery/holds",
+    async function holdDiscoveryMatches({ principal, body }) {
+      const matches = await discoverVideos(principal.orgId, body.query);
+      return {
+        changed: await setVideoHolds(
+          principal.orgId,
+          matches.map((match) => match.id),
+          true,
+        ),
+      };
+    },
+    {
+      requireManager: true,
+      detail: operation("Organization", "Put every match of a search under a legal hold", {
+        description: "Holds every video `GET /discovery` would match for `query`.",
+      }),
+      body: t.Object({ query: Query }),
+      response: { 200: ChangedResponse, ...inputErrors },
+    },
+  )
+  .post(
+    "/discovery/exports",
+    async function exportDiscoveryMatches({ principal, body, status }) {
+      const result = await requestOrganizationExport(principal.orgId, principal.userId, body.query);
+      if (!result.ok) return status(409, { error: result.error });
+      return status(202, presentExport(result.export));
+    },
+    {
+      requireManager: true,
+      detail: operation("Organization", "Export every match of a search", {
+        description:
+          "Queues a JSON export of the videos the search matches, with their transcripts, captions, chapters, summaries and links to the original files. It lists with the organization's exports.",
+      }),
+      body: t.Object({ query: Query }),
+      response: { 202: ExportResponse, 409: ErrorResponse, ...inputErrors },
+    },
+  );

@@ -44,6 +44,7 @@ import { presentVideo } from "./presenter";
 import { VideoService } from "./service";
 import { shareLinksController } from "./share-links";
 import { scheduleStoryboard } from "./storyboard";
+import { isUnderHold } from "../retention/service";
 import { deleteVideoPermanently } from "./trash";
 import { refuseDeclaredSize } from "./upload-limits";
 
@@ -297,21 +298,24 @@ const videoItemController = new Elysia({
   // Permanently delete: removes the row and every stored object
   .delete(
     "/permanent",
-    async ({ video }) => {
+    async ({ video, status }) => {
+      if (await isUnderHold(video)) {
+        return status(409, { error: "This video is under a legal hold and cannot be deleted for good" });
+      }
       await deleteVideoPermanently(video);
       return { status: "deleted_permanently", videoId: video.id };
     },
     {
       detail: operation("Videos", "Permanently delete a video", {
         description:
-          "Removes the video and every stored file. Cannot be undone. Needs an owner or admin role (API keys qualify); anyone may discard their own draft, an upload they started and never finished.",
+          "Removes the video and every stored file. Cannot be undone. Needs an owner or admin role (API keys qualify); anyone may discard their own draft, an upload they started and never finished. A video under a legal hold, its own or its organization's, is refused with 409.",
       }),
       beforeHandle: function requireManagerOrOwnDraft({ video, principal, status }) {
         return canManage(principal.role) || isOwnDraft(video, principal.userId)
           ? undefined
           : status(403, { error: "This action requires an owner or admin role" });
       },
-      response: { 200: SuccessResponse, 403: ErrorResponse, 404: ErrorResponse },
+      response: { 200: SuccessResponse, 403: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse },
     },
   )
 

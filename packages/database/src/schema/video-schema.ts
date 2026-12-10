@@ -117,6 +117,8 @@ export const videos = pgTable(
       .$onUpdate(() => new Date())
       .notNull(), // The timestamp when the video was last updated
     deletedAt: timestamp("deleted_at"), // The timestamp when the video was deleted
+    /** When a legal hold was put on this video (MKT-18): it cannot be deleted for good while set. */
+    legalHoldAt: timestamp("legal_hold_at"),
   },
   (table) => [
     index("video_orgId_idx").on(table.orgId),

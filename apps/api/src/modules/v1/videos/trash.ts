@@ -1,7 +1,7 @@
 import { objectStorage } from "@server/lib/object-storage";
 import { invalidatePlayable } from "@server/modules/v1/playback/cache";
 
-import { and, eq, inArray, isNotNull, lt, notExists, sql } from "@vidcastx/database";
+import { and, eq, inArray, isNotNull, isNull, lt, notExists, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { organizationSettings } from "@vidcastx/database/schema/organization-settings-schema";
 import { uploads } from "@vidcastx/database/schema/upload-schema";
@@ -32,6 +32,9 @@ async function expiredTrashIds(now: Date, instanceDays: number, limit: number): 
     .where(
       and(
         isNotNull(videos.deletedAt),
+        // A legal hold, on the video or its whole organization, keeps it in the trash (MKT-18).
+        isNull(videos.legalHoldAt),
+        isNull(organizationSettings.legalHoldAt),
         sql`${retentionDays} > 0`,
         lt(videos.deletedAt, sql`${now.toISOString()}::timestamp - make_interval(days => ${retentionDays}::int)`),
       ),

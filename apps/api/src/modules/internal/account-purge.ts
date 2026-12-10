@@ -1,9 +1,11 @@
 import { objectStorage } from "@server/lib/object-storage";
 
 import { softDeletePurgeCutoff } from "@vidcastx/auth";
-import { and, asc, eq, isNotNull, lt } from "@vidcastx/database";
+import { and, asc, eq, isNotNull, lt, notExists } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { organization, user, verification } from "@vidcastx/database/schema/auth-schema";
+import { organizationSettings } from "@vidcastx/database/schema/organization-settings-schema";
+import { videos } from "@vidcastx/database/schema/video-schema";
 
 /** Users or organizations removed per purge run, oldest deletion first. */
 export const ACCOUNT_PURGE_BATCH = 100;
@@ -60,7 +62,25 @@ export async function purgeDeletedOrganizations(now: Date, limit = ACCOUNT_PURGE
   const due = await db
     .select({ id: organization.id })
     .from(organization)
-    .where(and(isNotNull(organization.deletedAt), lt(organization.deletedAt, softDeletePurgeCutoff(now))))
+    .where(
+      and(
+        isNotNull(organization.deletedAt),
+        lt(organization.deletedAt, softDeletePurgeCutoff(now)),
+        // A legal hold (MKT-18) on the organization, or on any of its videos, keeps it until lifted.
+        notExists(
+          db
+            .select({ orgId: organizationSettings.orgId })
+            .from(organizationSettings)
+            .where(and(eq(organizationSettings.orgId, organization.id), isNotNull(organizationSettings.legalHoldAt))),
+        ),
+        notExists(
+          db
+            .select({ id: videos.id })
+            .from(videos)
+            .where(and(eq(videos.orgId, organization.id), isNotNull(videos.legalHoldAt))),
+        ),
+      ),
+    )
     .orderBy(asc(organization.deletedAt))
     .limit(limit);
   return purgeEach(
