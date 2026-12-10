@@ -166,49 +166,49 @@ function PendingInvitations({ canManage }: { canManage: boolean }) {
               const expired = isInvitationExpired(invitation.expiresAt);
               const role = parseOrgRole(invitation.role) ?? "member";
               return (
-              <TableRow key={invitation.id}>
-                <TableCell>
-                  <div className="flex items-center gap-3">
-                    <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full">
-                      <Mail className="size-3.5" aria-hidden />
-                    </span>
-                    <span className="truncate">{invitation.email}</span>
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <Badge variant="secondary">{ROLE_LABELS[role]}</Badge>
-                </TableCell>
-                <TableCell className="text-muted-foreground hidden sm:table-cell">
-                  {expired ? <Badge variant="outline">Expired</Badge> : formatDate(invitation.expiresAt)}
-                </TableCell>
-                <TableCell>
-                  <div className="flex justify-end gap-1">
-                  {expired ? null : (
-                    <CopyButton value={invitationLink(env.VITE_APP_URL, invitation.id)} label="Copy link" />
-                  )}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={resend.isPending}
-                    onClick={() => {
-                      resend.mutate({ email: invitation.email, role });
-                    }}
-                  >
-                    {expired ? "Re-invite" : "Resend"}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={cancel.isPending}
-                    onClick={() => {
-                      cancel.mutate(invitation.id);
-                    }}
-                  >
-                    Cancel
-                  </Button>
-                  </div>
-                </TableCell>
-              </TableRow>
+                <TableRow key={invitation.id}>
+                  <TableCell>
+                    <div className="flex items-center gap-3">
+                      <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full">
+                        <Mail className="size-3.5" aria-hidden />
+                      </span>
+                      <span className="truncate">{invitation.email}</span>
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant="secondary">{ROLE_LABELS[role]}</Badge>
+                  </TableCell>
+                  <TableCell className="text-muted-foreground hidden sm:table-cell">
+                    {expired ? <Badge variant="outline">Expired</Badge> : formatDate(invitation.expiresAt)}
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex justify-end gap-1">
+                      {expired ? null : (
+                        <CopyButton value={invitationLink(env.VITE_APP_URL, invitation.id)} label="Copy link" />
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={resend.isPending}
+                        onClick={() => {
+                          resend.mutate({ email: invitation.email, role });
+                        }}
+                      >
+                        {expired ? "Re-invite" : "Resend"}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={cancel.isPending}
+                        onClick={() => {
+                          cancel.mutate(invitation.id);
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
               );
             })}
           </TableBody>

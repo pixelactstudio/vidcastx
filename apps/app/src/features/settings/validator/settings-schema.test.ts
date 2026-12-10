@@ -23,9 +23,9 @@ describe("ChangePasswordSchema", () => {
 
   it("takes a passphrase of up to 128 characters", () => {
     const passphrase = "x".repeat(128);
-    expect(ChangePasswordSchema.safeParse({ ...valid, newPassword: passphrase, confirmPassword: passphrase }).success).toBe(
-      true,
-    );
+    expect(
+      ChangePasswordSchema.safeParse({ ...valid, newPassword: passphrase, confirmPassword: passphrase }).success,
+    ).toBe(true);
     const long = "x".repeat(129);
     expect(ChangePasswordSchema.safeParse({ ...valid, newPassword: long, confirmPassword: long }).success).toBe(false);
   });

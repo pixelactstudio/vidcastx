@@ -88,7 +88,10 @@ describe("an organization being deleted", () => {
     await markDeleted(orgId);
 
     const error = await failureOf(
-      auth.api.updateOrganization({ body: { organizationId: orgId, data: { name: "Renamed" } }, headers: owner.headers }),
+      auth.api.updateOrganization({
+        body: { organizationId: orgId, data: { name: "Renamed" } },
+        headers: owner.headers,
+      }),
     );
 
     expect(error).toMatchObject({ statusCode: 403 });
@@ -99,7 +102,10 @@ describe("invitation and member uniqueness", () => {
   it("re-invites an address whose invitation expired, cancelling the expired one", async () => {
     const { owner, orgId } = await ownerWithOrganization();
     const expired = await invite(owner.headers, orgId, "late@example.com");
-    await db.update(invitation).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(invitation.id, expired.id));
+    await db
+      .update(invitation)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(invitation.id, expired.id));
 
     const fresh = await invite(owner.headers, orgId, "late@example.com");
 

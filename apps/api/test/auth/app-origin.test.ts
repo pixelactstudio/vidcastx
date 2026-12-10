@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 
 describe("webAppOrigin", () => {
   it("prefers APP_URL over the trusted origins", () => {
-    expect(
-      webAppOrigin({ APP_URL: "https://videos.example.com", TRUSTED_ORIGINS: ["https://docs.example.com"] }),
-    ).toBe("https://videos.example.com");
+    expect(webAppOrigin({ APP_URL: "https://videos.example.com", TRUSTED_ORIGINS: ["https://docs.example.com"] })).toBe(
+      "https://videos.example.com",
+    );
   });
 
   it("falls back to the first trusted origin, without a trailing slash", () => {

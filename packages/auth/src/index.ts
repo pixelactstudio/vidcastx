@@ -30,9 +30,9 @@ import { redis } from "@vidcastx/redis";
 import type { Mailer } from "./email";
 import type { SignUpMode } from "./sign-up-policy";
 import { createAuthEmails, EMAIL_LINK_TTL_SECONDS } from "./email";
+import { assertOrganizationLive, cancelExpiredInvitations } from "./organization-guards";
 import { mayCreateOrganization, maySignUp } from "./sign-up-policy";
 import { isPastGracePeriod, SOFT_DELETE_GRACE_DAYS } from "./soft-delete";
-import { assertOrganizationLive, cancelExpiredInvitations } from "./organization-guards";
 import { organizationsOnlyOwnedBy } from "./sole-owner";
 
 // -----------------------------------------------------------------------------

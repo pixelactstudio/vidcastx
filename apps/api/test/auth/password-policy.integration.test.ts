@@ -1,11 +1,10 @@
+import { createHash } from "node:crypto";
 import type { Mailer } from "@vidcastx/auth/email";
 import { auth as apiAuth } from "@server/auth/server";
-import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { initAuth } from "@vidcastx/auth";
 import { resetDatabase } from "@vidcastx/testing/fixtures";
-
 
 const silentMailer: Mailer = { mode: "log", send: () => Promise.resolve() };
 
