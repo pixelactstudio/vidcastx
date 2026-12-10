@@ -388,27 +388,20 @@ export async function abortMultipartUpload(key: string, uploadId: string) {
  * @param pageSize - Sessions listed per request (S3's maximum is 1000).
  */
 export async function abortOpenMultipartUploads(key: string, pageSize = 1000): Promise<number> {
+  // Aborted sessions leave the listing, so each pass lists from the start again instead of paging with
+  // markers (which not every S3-compatible server pages the same way within one key). `key` sorts before
+  // every longer key it prefixes, so its sessions always come first.
   let aborted = 0;
-  let keyMarker: string | undefined;
-  let uploadIdMarker: string | undefined;
   for (;;) {
     const page = await s3Client.send(
-      new ListMultipartUploadsCommand({
-        Bucket: BUCKET_NAME,
-        Prefix: key,
-        MaxUploads: pageSize,
-        KeyMarker: keyMarker,
-        UploadIdMarker: uploadIdMarker,
-      }),
+      new ListMultipartUploadsCommand({ Bucket: BUCKET_NAME, Prefix: key, MaxUploads: pageSize }),
     );
-    for (const upload of page.Uploads ?? []) {
-      if (upload.Key !== key || !upload.UploadId) continue;
-      await abortMultipartUpload(key, upload.UploadId);
-      aborted += 1;
-    }
-    if (!page.IsTruncated) return aborted;
-    keyMarker = page.NextKeyMarker;
-    uploadIdMarker = page.NextUploadIdMarker;
+    const open = (page.Uploads ?? []).flatMap((upload) =>
+      upload.Key === key && upload.UploadId ? [upload.UploadId] : [],
+    );
+    if (open.length === 0) return aborted;
+    for (const uploadId of open) await abortMultipartUpload(key, uploadId);
+    aborted += open.length;
   }
 }
 
