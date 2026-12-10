@@ -7,6 +7,8 @@ import { folderController } from "./folders";
 import { liveStreamController } from "./live-streams";
 import { organizationSettingsController } from "./organization-settings";
 import { playbackController } from "./playback";
+import { playlistController, publicPlaylistController } from "./playlists";
+import { reportController } from "./reports";
 import { searchController } from "./search";
 import { systemController } from "./system";
 import { directUploadController, uploadController } from "./uploads";
@@ -28,6 +30,8 @@ const v1Router = new Elysia({
   .use(directUploadController)
   .use(folderController)
   .use(playbackController)
+  .use(publicPlaylistController)
+  .use(playlistController)
   .use(searchController)
   .use(aiController)
   .use(liveStreamController)
@@ -35,6 +39,7 @@ const v1Router = new Elysia({
   .use(webhookController)
   .use(organizationSettingsController)
   .use(accessibilityController)
+  .use(reportController)
   .use(whipController)
   .use(systemController);
 

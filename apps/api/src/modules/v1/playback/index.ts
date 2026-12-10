@@ -7,7 +7,12 @@ import { Elysia, t } from "elysia";
 import type { LivePlayable, LiveSegment } from "./live";
 import type { Playable, PlaybackClient, ServableSegment } from "./service";
 import { LivePlayback } from "./live";
-import { viewRateLimiter, whepRateLimiter } from "./rate-limit";
+import { PlaybackProgressResponse, ProgressReportBody, ProgressResponse } from "../viewer-progress/model";
+import { ViewerProgressService } from "../viewer-progress/service";
+import { FileReportBody, FileReportResponse } from "../reports/model";
+import { ReportService } from "../reports/service";
+import { progressRateLimiter, reportRateLimiter, viewRateLimiter, whepRateLimiter } from "./rate-limit";
+import { playbackTokenViewer } from "./token";
 import { PlaybackService } from "./service";
 import { whepSessionUrl } from "./urls";
 
@@ -167,6 +172,22 @@ function playbackClient(incoming: Parameters<typeof requestClientIp>[0]): Playba
   };
 }
 
+type TokenViewer = { ok: true; viewerId: string } | { ok: false; code: 400 | 401 | 403 | 404; error: string };
+
+/**
+ * The viewer a playback token names, for progress (MKT-27). The video must play (and a signed one
+ * needs the token anyway); a token without a viewer is a client error.
+ */
+async function tokenViewer(playbackId: string, token: string | undefined): Promise<TokenViewer> {
+  const access = await PlaybackService.authorize(playbackId, token);
+  if (!access.ok) return access;
+  if (access.playable.kind === "live") return { ok: false, code: 404, error: "Live streams have no progress" };
+  if (!token) return { ok: false, code: 400, error: "Progress needs a playback token that names a viewer" };
+  const viewerId = await playbackTokenViewer(token, playbackId);
+  if (viewerId === null) return { ok: false, code: 400, error: "Progress needs a playback token that names a viewer" };
+  return { ok: true, viewerId };
+}
+
 function cacheControl(playable: Playable, kind: "shared" | "presigned"): string {
   if (playable.policy === "signed") return "private, no-store";
   return kind === "shared" ? "public, max-age=60" : "private, max-age=60";
@@ -318,7 +339,7 @@ function allowAnyOrigin(headers: HeaderMap): void {
   delete headers.vary;
 }
 
-const VIEWS_PATH = /^\/api\/v1\/playback\/pb_[A-Za-z0-9]+\/views$/;
+const VIEWS_PATH = /^\/api\/v1\/playback\/pb_[A-Za-z0-9]+\/(views|progress|reports)$/;
 const WHEP_PATH = /^\/api\/v1\/playback\/pb_[A-Za-z0-9]+\/whep$/;
 const WHEP_SESSION_PATH = /^\/api\/v1\/playback\/pb_[A-Za-z0-9]+\/whep\/[0-9a-f-]+$/;
 
@@ -373,7 +394,7 @@ function preflightMethods(pathname: string): string | null {
 }
 
 /**
- * Answers the browser preflight of `POST …/views`, `POST …/whep` and `DELETE …/whep/:sessionId`
+ * Answers the browser preflight of `POST …/views` (and `…/progress`, `…/reports`), `POST …/whep` and `DELETE …/whep/:sessionId`
  * for any origin. Players on any site report views with a JSON body and post WebRTC offers as
  * `application/sdp`, which makes the browser ask first, and the app-wide CORS policy would refuse
  * every origin it does not trust. Runs as an `onRequest` hook ahead of that policy (see `app.ts`).
@@ -463,6 +484,93 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
       body: ViewBody,
       response: {
         200: ViewResponse,
+        401: ErrorResponse,
+        403: ErrorResponse,
+        404: ErrorResponse,
+        429: ErrorResponse,
+      },
+    },
+  )
+  .get(
+    "/:playbackId/progress",
+    async function getPlaybackProgress({ params, query, set, status }) {
+      const viewer = await tokenViewer(params.playbackId, query.token);
+      if (!viewer.ok) return status(viewer.code, { error: viewer.error });
+      set.headers["cache-control"] = "private, no-store";
+      return { progress: await ViewerProgressService.forPlayback(params.playbackId, viewer.viewerId) };
+    },
+    {
+      params: PlaybackParams,
+      query: PlaybackQuery,
+      detail: operation("Playback", "Get the viewer's progress", {
+        auth: "public",
+        description:
+          "Where the viewer named in `?token=` stopped, to resume there. The token comes from `POST /v1/videos/:id/playback-token` with `viewerId`; works for public videos too. Without a viewer in the token: 400.",
+      }),
+      response: {
+        200: PlaybackProgressResponse,
+        400: ErrorResponse,
+        401: ErrorResponse,
+        403: ErrorResponse,
+        404: ErrorResponse,
+      },
+    },
+  )
+  .post(
+    "/:playbackId/progress",
+    async function reportPlaybackProgress({ params, query, body, request, server, status }) {
+      const client = playbackClient({ request, server });
+      if (!(await progressRateLimiter.isAllowed(client.ip)))
+        return status(429, { error: "Too many requests. Try again later." });
+      const viewer = await tokenViewer(params.playbackId, query.token);
+      if (!viewer.ok) return status(viewer.code, { error: viewer.error });
+      const progress = await ViewerProgressService.record(params.playbackId, viewer.viewerId, body);
+      if (!progress) return status(404, { error: "Playback not found" });
+      return progress;
+    },
+    {
+      params: PlaybackParams,
+      query: PlaybackQuery,
+      detail: operation("Playback", "Report the viewer's progress", {
+        auth: "public",
+        description:
+          "The player reports where the viewer is and what they played since the last report, every 10 seconds or so and when playback pauses or ends. Only for a viewer named in `?token=`. Watching 90% of the video completes it and sends `video.viewer.completed`.",
+      }),
+      body: ProgressReportBody,
+      response: {
+        200: ProgressResponse,
+        400: ErrorResponse,
+        401: ErrorResponse,
+        403: ErrorResponse,
+        404: ErrorResponse,
+        429: ErrorResponse,
+      },
+    },
+  )
+  .post(
+    "/:playbackId/reports",
+    async function reportPlaybackAbuse({ params, query, body, request, server, status }) {
+      const client = playbackClient({ request, server });
+      if (!(await reportRateLimiter.isAllowed(client.ip)))
+        return status(429, { error: "Too many reports. Try again later." });
+      const access = await PlaybackService.authorize(params.playbackId, query.token);
+      if (!access.ok) return status(access.code, { error: access.error });
+      if (access.playable.kind === "live") return status(404, { error: "Live streams cannot be reported here" });
+      const result = await ReportService.file(params.playbackId, body, client.ip);
+      if (!result) return status(404, { error: "Playback not found" });
+      return { received: true as const };
+    },
+    {
+      params: PlaybackParams,
+      query: PlaybackQuery,
+      detail: operation("Playback", "Report a video", {
+        auth: "public",
+        description:
+          "A viewer reports the video from its watch page or embed. The organization's owners and admins see it (`GET /v1/reports`) and get `abuse_report.created`. Signed videos need `?token=`. At most 5 reports per 10 minutes per address.",
+      }),
+      body: FileReportBody,
+      response: {
+        200: FileReportResponse,
         401: ErrorResponse,
         403: ErrorResponse,
         404: ErrorResponse,

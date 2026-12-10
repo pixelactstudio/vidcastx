@@ -30,7 +30,7 @@ import {
   MultipartPartsResponse,
   MultipartSignQuery,
   MultipartSignResponse,
-  PlaybackTokenBody,
+  VideoPlaybackTokenBody,
   PlaybackTokenResponse,
   RetryVideoResponse,
   StoryboardBackfillResponse,
@@ -45,7 +45,9 @@ import {
 import { presentVideo } from "./presenter";
 import { VideoService } from "./service";
 import { mustStartPrivate, publishRefusal, REVIEW_REQUIRED } from "./publishing";
+import { moderationController } from "./moderation";
 import { reviewController } from "./review";
+import { viewersController } from "./viewers";
 import { scheduleStoryboard } from "./storyboard";
 import { deleteVideoPermanently } from "./trash";
 import { refuseDeclaredSize } from "./upload-limits";
@@ -247,15 +249,20 @@ const videoItemController = new Elysia({
         (await resolveOrgDefaults(video.orgId)).playbackTokenTtlSeconds,
       );
       if (!lifetime.ok) return status(400, { error: lifetime.error });
-      const { token, expiresAt } = await signPlaybackToken(video.playbackId, lifetime.ttlSeconds);
+      const { token, expiresAt } = await signPlaybackToken(
+        video.playbackId,
+        lifetime.ttlSeconds,
+        new Date(),
+        body?.viewerId,
+      );
       return { token, expiresAt: expiresAt.toISOString() };
     },
     {
       detail: operation("Videos", "Create a playback token", {
         description:
-          "Mint a short-lived JWT for playing a `signed` (private) video. Pass it as `?token=` on every playback URL. The lifetime defaults to the organization's `playbackTokenTtlSeconds` setting (else the server's `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, one hour) and is at most the server's `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (seven days unless changed).",
+          "Mint a short-lived JWT for playing a `signed` (private) video. Pass it as `?token=` on every playback URL. The lifetime defaults to the organization's `playbackTokenTtlSeconds` setting (else the server's `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, one hour) and is at most the server's `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (seven days unless changed). With `viewerId` the token names the viewer: the player records their progress and resumes it (see `GET /v1/videos/:id/viewers`).",
       }),
-      body: PlaybackTokenBody,
+      body: VideoPlaybackTokenBody,
       response: { 200: PlaybackTokenResponse, 400: ErrorResponse, 404: ErrorResponse },
     },
   )
@@ -508,4 +515,6 @@ export const videoController = new Elysia({
   .use(captionsController)
 
   // Review before publishing: /:id/review
-  .use(reviewController);
+  .use(reviewController)
+  .use(viewersController)
+  .use(moderationController);

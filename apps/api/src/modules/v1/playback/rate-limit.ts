@@ -18,3 +18,12 @@ export const viewRateLimiter: Limiter = new RedisRateLimiter("views", {
  * makes one per watch, and falls back to HLS when refused.
  */
 export const whepRateLimiter: Limiter = new RedisRateLimiter("whep", { limit: 10, windowMs: 60_000 });
+
+/**
+ * `POST /v1/playback/:playbackId/progress`: 120 reports per minute per client address. A player
+ * reports every 10 seconds or so; an office behind one address still has room.
+ */
+export const progressRateLimiter: Limiter = new RedisRateLimiter("progress", { limit: 120, windowMs: 60_000 });
+
+/** `POST /v1/playback/:playbackId/reports`: 5 abuse reports per 10 minutes per client address. */
+export const reportRateLimiter: Limiter = new RedisRateLimiter("abuse-reports", { limit: 5, windowMs: 600_000 });
