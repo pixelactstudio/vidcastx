@@ -24,7 +24,7 @@ import { CaptionsCard } from "#app/features/videos/components/captions-card";
 import { InsightsTabs } from "#app/features/videos/components/insights-tabs";
 import { PlaybackIdsCard } from "#app/features/videos/components/playback-ids-card";
 import { ProcessingCard } from "#app/features/videos/components/processing-card";
-import { REVIEW_STATUS_LABELS, ReviewCard } from "#app/features/videos/components/review-card";
+import { ReviewCard } from "#app/features/videos/components/review-card";
 import { ShareCard } from "#app/features/videos/components/share-card";
 import { TakedownButton, TakenDownBanner } from "#app/features/videos/components/takedown";
 import { TrashVideoButton } from "#app/features/videos/components/trash-video-button";
@@ -33,6 +33,7 @@ import { VideoDetailsForm } from "#app/features/videos/components/video-details-
 import { VideoInfoCard } from "#app/features/videos/components/video-info-card";
 import { VideoPlayerPanel } from "#app/features/videos/components/video-player-panel";
 import { VideoStatusBadge } from "#app/features/videos/components/video-status-badge";
+import { REVIEW_STATUS_LABELS } from "#app/features/videos/utils/review";
 import { ApiError } from "#app/lib/api-error";
 import { formatDuration, formatViews } from "#app/lib/format";
 

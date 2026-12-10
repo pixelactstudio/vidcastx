@@ -61,9 +61,12 @@ export function metadataToText(metadata: Readonly<Record<string, string>>): stri
     .join("\n");
 }
 
+function pad(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
 /** A date as a `datetime-local` input value, in the browser's time zone. */
 export function toLocalInputValue(date: Date | null): string {
   if (date === null) return "";
-  const pad = (value: number) => String(value).padStart(2, "0");
   return `${String(date.getFullYear())}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }

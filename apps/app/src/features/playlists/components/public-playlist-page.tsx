@@ -71,7 +71,7 @@ function RailItem({
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="truncate text-xs font-medium">{video.title}</span>
           <span className={cn("text-[11px]", embed ? "text-white/60" : "text-muted-foreground")}>
-            {playing ? "Now playing" : index === current + 1 ? "Up next" : `${String(index + 1)}`}
+            {playing ? "Now playing" : index === current + 1 ? "Up next" : String(index + 1)}
           </span>
         </span>
       </button>

@@ -6,7 +6,7 @@ import { useFieldContext } from "#app/components/form/form-context";
 
 interface TextFieldProps {
   label: string;
-  type?: "text" | "email" | "password";
+  type?: "text" | "email" | "password" | "datetime-local";
   placeholder?: string;
   description?: string;
   autoComplete?: string;

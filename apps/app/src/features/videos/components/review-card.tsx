@@ -8,15 +8,10 @@ import { Textarea } from "@vidcastx/ui/components/textarea";
 
 import { LocalDate } from "#app/components/local-date";
 import { useReviewStep } from "#app/features/videos/api/video-mutations";
+import type { ReviewStatus } from "#app/features/videos/utils/review";
 import { reviewQueryOptions } from "#app/features/videos/api/video-queries";
+import { REVIEW_STATUS_LABELS } from "#app/features/videos/utils/review";
 
-type ReviewStatus = "pending" | "approved" | "changes_requested";
-
-export const REVIEW_STATUS_LABELS: Record<ReviewStatus, string> = {
-  pending: "Waiting for review",
-  approved: "Approved",
-  changes_requested: "Changes requested",
-};
 
 const ACTION_LABELS = {
   requested: "asked for review",

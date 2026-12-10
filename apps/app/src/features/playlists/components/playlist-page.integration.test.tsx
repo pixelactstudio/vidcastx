@@ -86,8 +86,8 @@ describe("Playlist page", () => {
     await renderInApp(<PlaylistPage playlistId="pls_course" />, { paths: PATHS });
 
     const link = await screen.findByLabelText("Link");
-    expect(link).toHaveValue(expect.stringContaining("/p/plb_course"));
-    expect(screen.getByLabelText("Embed")).toHaveValue(expect.stringContaining("/embed/p/plb_course"));
+    expect(screen.getByDisplayValue(/^https?:\/\/[^/]+\/p\/plb_course$/)).toBe(link);
+    expect(screen.getByDisplayValue(/\/embed\/p\/plb_course/)).toBe(screen.getByLabelText("Embed"));
   });
 
   test("adds the videos picked in the dialog to the end", async () => {

@@ -10,8 +10,6 @@ const playlists = api.api.v1.playlists;
 export type PlaylistSummary = Treaty.Data<(typeof playlists)["get"]>["playlists"][number];
 export type PlaylistDetail = Treaty.Data<ReturnType<typeof playlists>["get"]>;
 export type PlaylistVideo = PlaylistDetail["videos"][number];
-type VideoList = Treaty.Data<typeof api.api.v1.videos.get>;
-export type PickableVideo = VideoList["videos"][number];
 
 /** How many of the latest ready videos the "Add videos" dialog offers. */
 const PICKER_LIMIT = 100;
