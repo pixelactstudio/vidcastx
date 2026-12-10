@@ -484,6 +484,7 @@ function startSimulcast(session: LiveSession): SessionSimulcast {
     api: deps.api,
     sessionId: data.sessionId,
     inputUrl: deps.inputUrl(data),
+    browserSource: data.protocol === "webrtc",
     redact: session.redact,
     policy: deps.simulcast?.policy ?? SIMULCAST_RETRY_POLICY,
     refreshMs: deps.simulcast?.refreshMs,

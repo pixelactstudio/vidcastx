@@ -89,7 +89,7 @@ export function liveWindowSegments(dvrWindowSeconds = 0): number {
 }
 
 /** Stamp input packets with the wall clock (see `LiveArgsOptions.arrivalTimestamps`). */
-const ARRIVAL_TIMESTAMP_OPTIONS = ["-use_wallclock_as_timestamps", "1"] as const;
+export const ARRIVAL_TIMESTAMP_OPTIONS = ["-use_wallclock_as_timestamps", "1"] as const;
 
 /** The live input's frame rate as the ladder uses it: whole, at least 1, at most 60. */
 export function liveSourceFps(fps: number): number {

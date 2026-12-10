@@ -29,6 +29,8 @@ export interface ForwarderOptions {
   sessionId: string;
   /** `rtsp://…` of the stream on MediaMTX, with the read credentials. */
   inputUrl: string;
+  /** The session comes from a browser (WHIP): its VP8/Opus is re-encoded for RTMP. */
+  browserSource?: boolean;
   /** Scrubs the read secret; the forwarder adds the target's key and publish URL. */
   redact: (text: string) => string;
   policy: RestartPolicy;
@@ -126,7 +128,9 @@ export class SimulcastForwarder {
 
   /** One FFmpeg run, until it exits; says `live` at its first progress report. */
   private async runOnce(): Promise<{ ranMs: number; reason: string }> {
-    const args = buildSimulcastArgs(this.options.inputUrl, this.target.publishUrl);
+    const args = buildSimulcastArgs(this.options.inputUrl, this.target.publishUrl, {
+      browserSource: this.options.browserSource,
+    });
     const ffmpeg = startFfmpeg(args, { spawn: this.options.spawn ?? spawnForwarder, redact: this.redact });
     this.ffmpeg = ffmpeg;
     let live = false;
