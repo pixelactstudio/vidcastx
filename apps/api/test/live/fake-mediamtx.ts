@@ -12,6 +12,13 @@ export class FakeMediaMtx implements MediaMtxClient {
   down = false;
   /** When true, MediaMTX refuses to turn recording on (a configuration write that fails). */
   refuseRecording = false;
+  /**
+   * Runs once, after the next `listPaths` has taken its answer and before the
+   * caller gets it: what happens between MediaMTX answering and the caller acting.
+   */
+  afterNextList: (() => Promise<void>) | null = null;
+  /** The same for the next `getPath`. */
+  afterNextGetPath: (() => Promise<void>) | null = null;
 
   /** An encoder publishes to the stream's path (over RTMP unless `type` says otherwise), online since `since`. */
   publish(liveStreamId: string, since: Date = new Date(0), type = "rtmpConn"): IngestSource {
@@ -32,12 +39,20 @@ export class FakeMediaMtx implements MediaMtxClient {
     return Promise.resolve(answer());
   }
 
-  getPath(name: string): Promise<IngestPath | null> {
-    return this.respond(() => this.paths.get(name) ?? null);
+  async getPath(name: string): Promise<IngestPath | null> {
+    const answer = await this.respond(() => this.paths.get(name) ?? null);
+    const after = this.afterNextGetPath;
+    this.afterNextGetPath = null;
+    if (after) await after();
+    return answer;
   }
 
-  listPaths(): Promise<IngestPath[]> {
-    return this.respond(() => [...this.paths.values()]);
+  async listPaths(): Promise<IngestPath[]> {
+    const answer = await this.respond(() => [...this.paths.values()]);
+    const after = this.afterNextList;
+    this.afterNextList = null;
+    if (after) await after();
+    return answer;
   }
 
   /** Whether MediaMTX records the stream's path. */
