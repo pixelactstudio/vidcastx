@@ -7,6 +7,7 @@ import { operation } from "@server/openapi/operation";
 import { Elysia } from "elysia";
 
 import { signPlaybackToken } from "../playback/token";
+import { resolveOrgDefaults } from "../organization-settings/service";
 import { captionsController } from "./captions";
 import { emitVideoEvent } from "./events";
 import { decodeListCursor } from "./list-cursor";
@@ -43,6 +44,7 @@ import { deleteVideoPermanently } from "./trash";
 /** Why an AI re-run was refused, as the client sees it. */
 const RERUN_REFUSALS = {
   disabled: "AI is not configured on this server",
+  org_disabled: "AI is turned off in this organization's settings",
   not_ready: "The video is not ready",
   no_audio: "The video has no audio track",
   running: "An AI run is already in progress",
@@ -60,8 +62,6 @@ function isOwnDraft(video: { status: string; uploaderId: string | null }, userId
   return video.status === "draft" && userId !== null && video.uploaderId === userId;
 }
 
-/** Default playback-token lifetime: one hour. */
-const DEFAULT_TOKEN_TTL_SECONDS = 60 * 60;
 
 /**
  * Handles all operations on a single video (/:id and sub-routes).
@@ -188,14 +188,14 @@ const videoItemController = new Elysia({
     async function createPlaybackToken({ video, body }) {
       const { token, expiresAt } = await signPlaybackToken(
         video.playbackId,
-        body?.ttlSeconds ?? DEFAULT_TOKEN_TTL_SECONDS,
+        body?.ttlSeconds ?? (await resolveOrgDefaults(video.orgId)).playbackTokenTtlSeconds,
       );
       return { token, expiresAt: expiresAt.toISOString() };
     },
     {
       detail: operation("Videos", "Create a playback token", {
         description:
-          "Mint a short-lived JWT for playing a `signed` (private) video. Pass it as `?token=` on every playback URL. The lifetime defaults to one hour and is at most seven days.",
+          "Mint a short-lived JWT for playing a `signed` (private) video. Pass it as `?token=` on every playback URL. The lifetime defaults to the organization's `playbackTokenTtlSeconds` setting (one hour unless changed) and is at most seven days.",
       }),
       body: PlaybackTokenBody,
       response: { 200: PlaybackTokenResponse, 400: ErrorResponse, 404: ErrorResponse },
