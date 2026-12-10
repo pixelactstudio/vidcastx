@@ -4,18 +4,14 @@ import { createMailer, resolveEmailSettings } from "@vidcastx/auth/email";
 import { env } from "../env";
 import { invalidatePlayable } from "../modules/v1/playback/cache";
 import { organizationPlaybackIds } from "../modules/v1/playback/live-organization";
+import { webAppOrigin } from "./app-origin";
 import { captchaSettings } from "./captcha";
 import { AUTH_CLIENT_IP_HEADER } from "./client-ip";
 
 export const emailSettings = resolveEmailSettings(env);
 
-/**
- * The web app's origin: the first trusted origin, which is where invitation links lead.
- * Env validation guarantees one; the fallback only applies when it is skipped
- * (SKIP_ENV_VALIDATION, as in the OpenAPI export), where env values are undefined.
- */
-// oxlint-disable-next-line typescript/no-unnecessary-condition -- undefined when env validation is skipped
-const appOrigin = env.TRUSTED_ORIGINS?.[0] ?? "http://localhost:4000";
+/** Where invitation, verification and reset links lead: `APP_URL`, else the first trusted origin. */
+const appOrigin = webAppOrigin(env);
 
 /**
  * The concrete Better Auth server instance for the API. All env-dependent
@@ -48,7 +44,7 @@ export const auth = initAuth({
       // Log mode prints the one-time links, so only while developing locally.
       logMessageBodies: env.NODE_ENV === "development",
     }),
-    appUrl: appOrigin.replace(/\/+$/, ""),
+    appUrl: appOrigin,
     verificationRequired: emailSettings.verificationRequired,
   },
 });
