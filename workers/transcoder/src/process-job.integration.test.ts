@@ -269,6 +269,9 @@ const MediaInfoSchema = z.object({
       width: z.number().optional(),
       height: z.number().optional(),
       r_frame_rate: z.string().optional(),
+      pix_fmt: z.string().optional(),
+      color_transfer: z.string().optional(),
+      color_primaries: z.string().optional(),
       sample_rate: z.string().optional(),
       channels: z.number().optional(),
     }),
@@ -277,7 +280,17 @@ const MediaInfoSchema = z.object({
 });
 
 interface MediaInfo {
-  video: { codec: string | undefined; width: number; height: number; frameRate: string | undefined } | undefined;
+  video:
+    | {
+        codec: string | undefined;
+        width: number;
+        height: number;
+        frameRate: string | undefined;
+        pixelFormat: string | undefined;
+        colorTransfer: string | undefined;
+        colorPrimaries: string | undefined;
+      }
+    | undefined;
   audio: { codec: string | undefined; sampleRate: number; channels: number } | undefined;
   duration: number;
 }
@@ -298,6 +311,9 @@ async function inspectMedia(bytes: Uint8Array, extension: string): Promise<Media
         width: video.width ?? 0,
         height: video.height ?? 0,
         frameRate: video.r_frame_rate,
+        pixelFormat: video.pix_fmt,
+        colorTransfer: video.color_transfer,
+        colorPrimaries: video.color_primaries,
       },
       audio: audio && {
         codec: audio.codec_name,
@@ -538,20 +554,21 @@ describe("a 360p clip without an audio track", () => {
 });
 
 describe("a landscape clip recorded with a quarter-turn display rotation", () => {
-  it("is laid out as the portrait video a viewer sees", async () => {
+  it("is laid out as the portrait video a viewer sees, sized by its short side", async () => {
     const clip = await renderClip({ durationSeconds: 3, width: 640, height: 360, rotationDegrees: 90 });
     const upload = await uploadSource(await readFile(clip));
 
     await runJob(upload);
 
-    // The viewer sees 360 x 640, so the ladder is chosen by the 640 high picture, not the 360 coded rows.
+    // The viewer sees 360 x 640. A portrait picture is sized by its short side, as a landscape one is by its
+    // height, so the 360-wide picture keeps all 360 columns instead of shrinking to fit 480 rows.
     const ready = api.reportsFor(upload.videoId).at(-1)?.body;
-    expect(ready).toMatchObject({ status: "ready", resolution: "640p" });
-    expect(await storedFiles(upload)).toEqual(["480p_playlist.m3u8", "480p_segment000.ts", "master.m3u8"]);
+    expect(ready).toMatchObject({ status: "ready", resolution: "360p" });
+    expect(await storedFiles(upload)).toEqual(["360p_playlist.m3u8", "360p_segment000.ts", "master.m3u8"]);
     const variants = parseMasterPlaylist(await storedText(processedKey(upload, "master.m3u8")));
-    expect(variants.map(({ width, height }) => ({ width, height }))).toEqual([{ width: 270, height: 480 }]);
-    const segment = await inspectMedia((await storedBytes(processedKey(upload, "480p_segment000.ts"))).body, "ts");
-    expect(segment.video).toMatchObject({ width: 270, height: 480 });
+    expect(variants.map(({ width, height }) => ({ width, height }))).toEqual([{ width: 360, height: 640 }]);
+    const segment = await inspectMedia((await storedBytes(processedKey(upload, "360p_segment000.ts"))).body, "ts");
+    expect(segment.video).toMatchObject({ width: 360, height: 640 });
 
     const poster = await inspectMedia((await storedBytes(`thumbnails/${ORG_ID}/${upload.videoId}.jpg`)).body, "jpg");
     expect(poster.video?.height).toBeGreaterThan(poster.video?.width ?? Infinity);
@@ -561,6 +578,43 @@ describe("a landscape clip recorded with a quarter-turn display rotation", () =>
     const [firstCue] = parseStoryboard(await storedText(storyboardKey(upload)));
     expect(firstCue?.target).toMatch(/^sheet-0\.jpg#xywh=0,0,160,(\d+)$/);
     expect(Number(/,(\d+)$/.exec(firstCue?.target ?? "")?.[1])).toBeGreaterThan(160);
+  });
+});
+
+describe("a 10-bit HLG clip, the way phones record HDR", () => {
+  it("is tone-mapped to 8-bit SDR BT.709 in every rendition and in the poster", async () => {
+    const clip = await renderClip({ durationSeconds: 2, width: 1280, height: 720, hdr: "hlg" });
+    const source = await inspectMedia(await readFile(clip), "mp4");
+    expect(source.video).toMatchObject({ colorTransfer: "arib-std-b67", pixelFormat: "yuv420p10le" });
+    const upload = await uploadSource(await readFile(clip));
+
+    await runJob(upload);
+
+    expect(api.statusesFor(upload.videoId)).toEqual(["processing", "ready"]);
+    const variants = parseMasterPlaylist(await storedText(processedKey(upload, "master.m3u8")));
+    expect(variants.length).toBeGreaterThan(1);
+    for (const variant of variants) {
+      const segmentName = variant.uri.replace("_playlist.m3u8", "_segment000.ts");
+      const segment = await inspectMedia((await storedBytes(processedKey(upload, segmentName))).body, "ts");
+      expect(segment.video).toMatchObject({ pixelFormat: "yuv420p", colorTransfer: "bt709", colorPrimaries: "bt709" });
+    }
+  });
+});
+
+describe("a 50 fps clip, the broadcast rate in PAL regions", () => {
+  it("keeps 25 fps renditions and adds a 50 fps one at 720p, instead of resampling to 30", async () => {
+    const clip = await renderClip({ durationSeconds: 2, width: 1280, height: 720, frameRate: 50 });
+    const upload = await uploadSource(await readFile(clip));
+
+    await runJob(upload);
+
+    expect(api.statusesFor(upload.videoId)).toEqual(["processing", "ready"]);
+    const frameRates: Record<string, string | undefined> = {};
+    for (const rendition of ["720p50", "720p", "480p"]) {
+      const segment = await storedBytes(processedKey(upload, `${rendition}_segment000.ts`));
+      frameRates[rendition] = (await inspectMedia(segment.body, "ts")).video?.frameRate;
+    }
+    expect(frameRates).toEqual({ "720p50": "50/1", "720p": "25/1", "480p": "25/1" });
   });
 });
 

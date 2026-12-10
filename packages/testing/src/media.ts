@@ -24,13 +24,31 @@ export interface MediaFixtureOptions {
    * keeps its width and height; a player shows it with them swapped.
    */
   rotationDegrees?: 90 | 180 | 270;
+  /**
+   * Encode 10-bit BT.2020 and tag it as HDR the way phones record it: `hlg`
+   * (transfer `arib-std-b67`) or `pq` (`smpte2084`). The pixels are the usual
+   * test pattern; only the depth and the colour tags change.
+   */
+  hdr?: "hlg" | "pq";
+}
+
+const HDR_TRANSFER = { hlg: "arib-std-b67", pq: "smpte2084" } as const;
+
+function hdrArgs(hdr: MediaFixtureOptions["hdr"]): string[] {
+  if (hdr === undefined) return [];
+  return ["-color_primaries", "bt2020", "-color_trc", HDR_TRANSFER[hdr], "-colorspace", "bt2020nc"];
+}
+
+function pixelFormat(oddFrame: boolean, hdr: MediaFixtureOptions["hdr"]): string {
+  const chroma = oddFrame ? "yuv444p" : "yuv420p";
+  return hdr === undefined ? chroma : `${chroma}10le`;
 }
 
 const isOdd = (value: number): boolean => value % 2 !== 0;
 
 /** FFmpeg arguments that render `lavfi` test sources into an H.264/AAC MP4 at `output`. */
 export function mediaFixtureArgs(output: string, options: MediaFixtureOptions = {}): string[] {
-  const { durationSeconds = 2, width = 320, height = 240, frameRate = 25, audio = true } = options;
+  const { durationSeconds = 2, width = 320, height = 240, frameRate = 25, audio = true, hdr } = options;
   const duration = String(durationSeconds);
   // H.264 4:2:0 cannot be odd-sized, so an odd frame is cropped from an even one and kept in 4:4:4.
   const oddFrame = isOdd(width) || isOdd(height);
@@ -57,7 +75,8 @@ export function mediaFixtureArgs(output: string, options: MediaFixtureOptions = 
     "-preset",
     "ultrafast",
     "-pix_fmt",
-    oddFrame ? "yuv444p" : "yuv420p",
+    pixelFormat(oddFrame, hdr),
+    ...hdrArgs(hdr),
     ...audioCodec,
     "-shortest",
     "-movflags",

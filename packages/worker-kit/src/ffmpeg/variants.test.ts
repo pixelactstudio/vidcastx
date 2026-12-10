@@ -49,6 +49,25 @@ describe("buildStreamVariants", () => {
     expect(variants.find((v) => v.name === "480p")?.fps).toBe(30);
   });
 
+  it("halves a 50 fps source to 25 and adds a 50 fps rung, instead of resampling it to 30", () => {
+    const variants = buildStreamVariants(1080, 50);
+    expect(variants.map((v) => [v.name, v.fps])).toEqual([
+      ["1080p", 25],
+      ["1080p50", 50],
+      ["720p", 25],
+      ["720p50", 50],
+      ["480p", 25],
+    ]);
+  });
+
+  it("halves a 48 fps source to 24", () => {
+    expect(buildStreamVariants(720, 48).map((v) => [v.name, v.fps])).toEqual([
+      ["720p", 24],
+      ["720p48", 48],
+      ["480p", 24],
+    ]);
+  });
+
   it("does not interpolate frame rate above the source", () => {
     expect(buildStreamVariants(1080, 24).every((v) => v.fps === 24)).toBe(true);
   });

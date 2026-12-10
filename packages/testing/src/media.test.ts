@@ -38,6 +38,27 @@ describe("mediaFixtureArgs for odd frame sizes", () => {
   });
 });
 
+describe("mediaFixtureArgs for HDR", () => {
+  it("encodes 10-bit BT.2020 tagged with the HLG transfer", () => {
+    const args = mediaFixtureArgs("/tmp/out.mp4", { hdr: "hlg" });
+
+    expect(args[args.indexOf("-pix_fmt") + 1]).toBe("yuv420p10le");
+    expect(args[args.indexOf("-color_primaries") + 1]).toBe("bt2020");
+    expect(args[args.indexOf("-color_trc") + 1]).toBe("arib-std-b67");
+    expect(args[args.indexOf("-colorspace") + 1]).toBe("bt2020nc");
+  });
+
+  it("tags PQ as smpte2084", () => {
+    const args = mediaFixtureArgs("/tmp/out.mp4", { hdr: "pq" });
+
+    expect(args[args.indexOf("-color_trc") + 1]).toBe("smpte2084");
+  });
+
+  it("adds no colour tags to an SDR clip", () => {
+    expect(mediaFixtureArgs("/tmp/out.mp4")).not.toContain("-color_trc");
+  });
+});
+
 describe("rotateFixtureArgs", () => {
   it("copies the streams and sets the display rotation as an input option", () => {
     const args = rotateFixtureArgs("/tmp/in.mp4", "/tmp/out.mp4", 90);
