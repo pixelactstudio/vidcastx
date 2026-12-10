@@ -87,6 +87,8 @@ The last rule keeps a target from being used to reach services on the server's o
 
 The live worker reads the encoder's original stream from the ingest server and copies its first video track and first audio track (if any) to each target over RTMP, without re-encoding. That holds in both modes: a `standard` stream's quality ladder is for Vidcastx viewers only. Each target gets exactly what the encoder sends, so its resolution, bitrate and keyframe interval must suit the platform.
 
+A session published from a browser ([WHIP](/docs/live/going-live-from-the-browser)) is the exception: browsers send Opus audio and often VP8 video, which RTMP platforms do not take, so the worker re-encodes it for each target to H.264 at 4.5 Mb/s with a keyframe every 2 seconds, and AAC audio. That costs CPU on the live worker per target.
+
 Forwarding does not encode, so it adds little CPU work on the live worker, but each target takes the stream's full bitrate in upload bandwidth from the server. Each target has its own FFmpeg process.
 
 Simulcast runs only during a session. A target gets nothing between sessions.

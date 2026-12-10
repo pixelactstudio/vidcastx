@@ -144,7 +144,7 @@ These endpoints answer only to the live worker's token, and only while live stre
 
 Once a session runs, the worker asks `GET /api/internal/live/sessions/{sessionId}/simulcast-targets` for the stream's enabled [simulcast targets](/docs/live/simulcast), and again every 10 seconds to pick up changes. The API decrypts each stream key and checks the URL against the SSRF guard again before it hands out the publish URL.
 
-For each target the worker runs one more FFmpeg that reads the stream from MediaMTX over RTSP and copies it (`-c copy`, first video and first audio track) to the target as FLV over RTMP or RTMPS. Nothing is re-encoded, so a target costs little CPU.
+For each target the worker runs one more FFmpeg that reads the stream from MediaMTX over RTSP and copies it (`-c copy`, first video and first audio track) to the target as FLV over RTMP or RTMPS. Nothing is re-encoded, so a target costs little CPU. The exception is a browser session (`protocol: "webrtc"`): a browser sends Opus audio and often VP8 video, which FLV cannot carry, so its targets get H.264 (libx264, `veryfast`, 4.5 Mb/s, a keyframe every 2 s) and AAC, with packets stamped as they arrive. That costs one x264 encode per target.
 
 It reports every change with `POST /api/internal/live/sessions/{sessionId}/simulcast-targets/{targetId}/status`:
 
