@@ -1,3 +1,4 @@
+import { env } from "@server/env";
 import { objectStorage } from "@server/lib/object-storage";
 import { tryCatch } from "@server/utils/try-catch";
 import { emitEvent } from "@server/webhooks/emit";
@@ -43,7 +44,7 @@ async function emitUploadEvent(
 /** Set the upload's status (and more) if it is still waiting; the updated row, or null when it no longer was. */
 async function transition(
   uploadId: string,
-  patch: Partial<Pick<Upload, "status" | "multipartUploadId">>,
+  patch: Partial<Pick<Upload, "status" | "multipartUploadId" | "expiresAt">>,
 ): Promise<Upload | null> {
   const [row] = await db
     .update(uploads)
@@ -207,7 +208,10 @@ export const UploadService = {
       if (error) console.error(`[Uploads] Could not abort the previous session of upload ${upload.id}`, error);
     }
     const started = await VideoService.initMultipart(video, contentType);
-    if (!(await transition(upload.id, { multipartUploadId: started.uploadId }))) {
+    // The URL's expiry is the deadline to start: a started transfer gets the transfer window to finish.
+    const transferEnds = new Date(Date.now() + env.DIRECT_UPLOAD_TRANSFER_SECONDS * 1000);
+    const expiresAt = upload.expiresAt > transferEnds ? upload.expiresAt : transferEnds;
+    if (!(await transition(upload.id, { multipartUploadId: started.uploadId, expiresAt }))) {
       return { ok: false as const, code: 409 as const, error: "This upload is no longer waiting" };
     }
     return { ok: true as const, ...started };

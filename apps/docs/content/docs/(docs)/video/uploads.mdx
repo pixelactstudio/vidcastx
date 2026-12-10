@@ -200,7 +200,7 @@ curl -X POST https://videos.example.com/api/v1/uploads \
 | Field            | Required | Meaning                                                                                                                                            |
 | ---------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `corsOrigin`     | yes      | The origin of the page that uploads, such as `https://app.example.com`: scheme, host and port, no path.                                            |
-| `timeoutSeconds` | no       | How long the `url` works: 60 seconds to 604,800 (one week). One hour by default.                                                                   |
+| `timeoutSeconds` | no       | How long the browser has to start the upload: 60 seconds to 604,800 (one week). One hour by default. Once it starts, `expiresAt` moves out by the transfer window (24 hours by default), so a slow upload is not cut off.                                                                   |
 | `video`          | no       | The new video's `title`, `description`, `folderId`, `visibility`, `externalId` and `passthrough`. Without a `title` it is called `Untitled video`. |
 
 The draft video exists as soon as this call returns. The `url` appears only in this response: Vidcastx stores only a SHA-256 hash of its token, and `GET /api/v1/uploads/{id}` never returns it. Hand it to the one browser that uploads and keep it out of logs. Keep `videoId`, or set an `externalId`, to match the video to your record when its webhooks arrive.
@@ -269,7 +269,7 @@ Requests from a browser must carry `Origin: {corsOrigin}`. Any other origin gets
 | `waiting`   | The `url` works. The draft video waits for its file.                                           |
 | `completed` | The browser completed the upload. The video is `queued`.                                       |
 | `cancelled` | Your server cancelled it. The `url` stopped working and the draft video was deleted.           |
-| `timed_out` | It was not completed before `expiresAt`. The parts were discarded and the draft video deleted. |
+| `timed_out` | It was not started, or not completed, before `expiresAt`. The parts were discarded and the draft video deleted. |
 | `errored`   | The browser aborted it. The video is `failed` with `Upload was cancelled`.                     |
 
 Only `waiting` changes; every other status is final. A closed `url` answers `409` when the upload is `completed` or `errored`, and `410` when it is `cancelled` or `timed_out`. It answers `410` as soon as `expiresAt` passes, even before the job that times uploads out has run (every minute).

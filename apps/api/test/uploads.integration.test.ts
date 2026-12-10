@@ -1,4 +1,5 @@
 import { app } from "@server/app";
+import { UploadService } from "@server/modules/v1/uploads/service";
 import { describe, expect, it } from "vitest";
 
 import { eq } from "@vidcastx/database";
@@ -401,6 +402,19 @@ describe("the browser's upload, authorized by the token alone", () => {
     });
 
     expect(response.status).toBe(403);
+  });
+
+  it("gives a started upload the transfer window to finish, past the URL's own expiry", async () => {
+    const session = await createSession();
+    const created = await createUpload(session, { corsOrigin: ORIGIN, timeoutSeconds: 60 });
+    const uploadId = await startUpload(created.url);
+
+    const { data: started } = await api.v1.uploads({ id: created.id }).get({ headers: session.headers });
+    expect(new Date(started?.expiresAt ?? 0).getTime()).toBeGreaterThan(Date.now() + 23 * HOUR_MS);
+    // Two minutes later the start deadline has passed, but the transfer goes on.
+    expect(await UploadService.timeOutExpired(new Date(Date.now() + 2 * 60 * 1000))).toBe(0);
+    const response = await browser(created.url, `/multipart/sign-part?uploadId=${uploadId}&partNumber=2`);
+    expect(response.status).toBe(200);
   });
 
   it("refuses a multipart session the upload did not start", async () => {
