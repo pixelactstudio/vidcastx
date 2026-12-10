@@ -82,7 +82,19 @@ Postgres reads `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` only when 
 | ------------------- | -------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `VIDCASTX_TAG`      | No       | `latest`                 | The release to run: `1.2.3`, `1.2`, `1` or `latest`. `local` for images built from the checkout (`up -d --build`), which `prod.env.example` sets until the first release is published. See [Upgrading](/docs/self-hosting/upgrading). |
 | `VIDCASTX_REGISTRY` | No       | `ghcr.io/pixelactstudio` | Where the four Vidcastx images are pulled from: a mirror or a fork.                                                                                                                                                                   |
-| `COMPOSE_PROFILES`  | No       | empty                    | Profiles to start without `--profile`: `live`, or `live,turn`.                                                                                                                                                                        |
+| `COMPOSE_PROFILES`  | No       | empty                    | Profiles to start without `--profile`: `live`, `turn` and `backup`, comma-separated. |
+
+### Backups
+
+Used by the `backup` profile. See [Backups](/docs/self-hosting/backups#scheduled-backups).
+
+| Variable                | Required | Default     | Description                                                                                     |
+| ----------------------- | -------- | ----------- | ----------------------------------------------------------------------------------------------- |
+| `BACKUP_DIRECTORY`      | No       | `./backups` | Host folder for the database dumps (`db/`) and the bucket copy (`bucket/`).                      |
+| `BACKUP_INTERVAL_HOURS` | No       | `24`        | Hours between backups.                                                                          |
+| `BACKUP_KEEP_DAYS`      | No       | `14`        | Days a database dump is kept in `BACKUP_DIRECTORY`.                                             |
+| `BACKUP_S3_URL`         | No       | empty       | An S3 server to copy `BACKUP_DIRECTORY` to, with its keys: `https://ACCESS_KEY:SECRET_KEY@host`. |
+| `BACKUP_S3_PATH`        | No       | empty       | Bucket and prefix there, such as `my-backups/vidcastx`. Empty: nothing leaves the machine.      |
 
 ### Logs and resources
 
