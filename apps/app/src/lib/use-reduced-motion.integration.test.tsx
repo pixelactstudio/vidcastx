@@ -12,7 +12,9 @@ function stubReducedMotion(reduce: boolean) {
     onchange: null,
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
+    // oxlint-disable-next-line typescript/no-deprecated -- MediaQueryList still declares it, so the stub must have it
     addListener: vi.fn(),
+    // oxlint-disable-next-line typescript/no-deprecated -- MediaQueryList still declares it, so the stub must have it
     removeListener: vi.fn(),
     dispatchEvent: vi.fn(() => false),
   }));

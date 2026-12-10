@@ -42,6 +42,10 @@ export function etagFor(size: number, modifiedMs: number): string {
   return `W/"${size.toString(16)}-${Math.floor(modifiedMs).toString(16)}"`;
 }
 
+function stripWeak(tag: string): string {
+  return tag.trim().replace(/^W\//, "");
+}
+
 /** Whether the request's validators match, so a 304 can be sent. If-None-Match wins over If-Modified-Since. */
 export function isFresh(
   headers: { "if-none-match"?: string | undefined; "if-modified-since"?: string | undefined },
@@ -50,8 +54,7 @@ export function isFresh(
 ): boolean {
   const ifNoneMatch = headers["if-none-match"];
   if (ifNoneMatch !== undefined) {
-    const strip = (tag: string) => tag.trim().replace(/^W\//, "");
-    return ifNoneMatch.split(",").some((tag) => tag.trim() === "*" || strip(tag) === strip(etag));
+    return ifNoneMatch.split(",").some((tag) => tag.trim() === "*" || stripWeak(tag) === stripWeak(etag));
   }
   const ifModifiedSince = headers["if-modified-since"];
   if (ifModifiedSince === undefined) return false;
