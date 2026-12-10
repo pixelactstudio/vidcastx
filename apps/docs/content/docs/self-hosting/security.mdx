@@ -112,17 +112,17 @@ Leave all three unset when nothing sits in front of the API: anyone could then s
 
 ## Rate limits
 
-| What                                   | Limit                                 | Setting                                    |
-| -------------------------------------- | ------------------------------------- | ------------------------------------------ |
-| View counting                          | 30 per minute per client address      | `RATE_LIMIT_VIEWS_PER_MINUTE`              |
-| MCP requests                           | 120 per minute per client address     | `RATE_LIMIT_MCP_PER_MINUTE`                |
-| Worker tokens (`/api/internal/token`)  | 10 per minute per client address      | `RATE_LIMIT_WORKER_TOKENS_PER_MINUTE`      |
-| Refused stream keys                    | 10 per minute per encoder address     | `RATE_LIMIT_LIVE_AUTH_FAILURES_PER_MINUTE` |
-| Refused stream keys, any encoder | 120 per minute per caller (MediaMTX) | |
-| Ingest events (`/api/internal/live/events`) | 600 per minute per caller | |
-| WebRTC playback offers | 10 per minute per client address | |
-| Upload part signing                    | 100 per 5 seconds per upload          | `RATE_LIMIT_UPLOAD_PARTS_PER_5_SECONDS`    |
-| Sign-up, sign-in and other auth routes | Better Auth's defaults, in production |                                            |
+| What                                        | Limit                                 | Setting                                    |
+| ------------------------------------------- | ------------------------------------- | ------------------------------------------ |
+| View counting                               | 30 per minute per client address      | `RATE_LIMIT_VIEWS_PER_MINUTE`              |
+| MCP requests                                | 120 per minute per client address     | `RATE_LIMIT_MCP_PER_MINUTE`                |
+| Worker tokens (`/api/internal/token`)       | 10 per minute per client address      | `RATE_LIMIT_WORKER_TOKENS_PER_MINUTE`      |
+| Refused stream keys                         | 10 per minute per encoder address     | `RATE_LIMIT_LIVE_AUTH_FAILURES_PER_MINUTE` |
+| Refused stream keys, any encoder            | 120 per minute per caller (MediaMTX)  |                                            |
+| Ingest events (`/api/internal/live/events`) | 600 per minute per caller             |                                            |
+| WebRTC playback offers                      | 10 per minute per client address      |                                            |
+| Upload part signing                         | 100 per 5 seconds per upload          | `RATE_LIMIT_UPLOAD_PARTS_PER_5_SECONDS`    |
+| Sign-up, sign-in and other auth routes      | Better Auth's defaults, in production |                                            |
 
 All of them are counted in Redis, so every API process shares one count per client and a restart resets nothing. If Redis does not answer, the request is let through and the error is logged. Other API routes have no rate limit: put one in your proxy if you need it.
 

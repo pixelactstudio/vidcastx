@@ -3,9 +3,9 @@ import { tryCatch } from "@server/utils/try-catch";
 import Elysia from "elysia";
 
 import { env } from "../../env";
-import { emitLiveStreamEvent } from "../../live/events";
 import { isReadOnly } from "../../lib/maintenance";
 import { runExclusive } from "../../lib/redis-lock";
+import { emitLiveStreamEvent } from "../../live/events";
 import { reconcileLiveStreams } from "../../live/ingest-sync";
 import { MediaMtxError } from "../../live/mediamtx";
 import { replaceStrandedStreams } from "../../live/placement";
