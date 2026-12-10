@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { authEnv, signingSecret } from "@vidcastx/auth/env";
 import { env as databaseEnv } from "@vidcastx/database/env";
+import { withFileSecrets } from "@vidcastx/env-files";
 import { env as redisEnv } from "@vidcastx/redis/env";
 import { env as storageEnv } from "@vidcastx/storage/env";
 
@@ -240,7 +241,7 @@ export const env = createEnv({
   clientPrefix: "PUBLIC_",
   client: {},
 
-  runtimeEnv: process.env,
+  runtimeEnv: withFileSecrets(process.env),
   emptyStringAsUndefined: true,
   skipValidation: !!process.env.SKIP_ENV_VALIDATION,
 });

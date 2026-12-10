@@ -23,7 +23,7 @@ ENV TURBO_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 CI=true
 RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
 WORKDIR /repo
 COPY --from=pruner /repo/out/json/ .
-RUN npm pkg delete scripts.postinstall scripts.prepare
+RUN npm pkg delete scripts.prepare
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --frozen-lockfile --store-dir=/pnpm/store
 COPY --from=pruner /repo/out/full/ .
 RUN pnpm exec turbo run build --filter=live-worker

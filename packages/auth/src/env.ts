@@ -1,6 +1,8 @@
 import { createEnv } from "@t3-oss/env-core";
 import { z } from "zod";
 
+import { withFileSecrets } from "@vidcastx/env-files";
+
 import { signingSecret } from "./secret";
 
 /** Production refuses short and example signing secrets; development and tests take any value. */
@@ -65,7 +67,7 @@ export function authEnv() {
     clientPrefix: "PUBLIC_",
     client: {},
 
-    runtimeEnv: process.env,
+    runtimeEnv: withFileSecrets(process.env),
     emptyStringAsUndefined: true,
     skipValidation: !!process.env.SKIP_ENV_VALIDATION,
   });

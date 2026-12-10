@@ -3,6 +3,7 @@ import path from "node:path";
 import { createEnv } from "@t3-oss/env-core";
 import { z } from "zod";
 
+import { withFileSecrets } from "@vidcastx/env-files";
 import { DEFAULT_INGEST_SERVER_ID } from "@vidcastx/queue/types";
 import { H264_ENCODERS } from "@vidcastx/worker-kit/ffmpeg/encode-args";
 
@@ -65,7 +66,7 @@ export const env = createEnv({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   },
 
-  runtimeEnv: process.env,
+  runtimeEnv: withFileSecrets(process.env),
   emptyStringAsUndefined: true,
   skipValidation: !!process.env.SKIP_ENV_VALIDATION,
 });
