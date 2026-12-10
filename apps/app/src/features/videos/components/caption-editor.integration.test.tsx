@@ -32,7 +32,11 @@ function renderEditor(onClose = vi.fn()) {
 describe("Caption editor", () => {
   test("saves the edited cues and closes", async () => {
     const api = installFakeApi()
-      .on("GET", CUES, reply({ language: "en", label: "English", cues: [{ start: 1.2, end: 3.8, text: "Welcom back" }] }))
+      .on(
+        "GET",
+        CUES,
+        reply({ language: "en", label: "English", cues: [{ start: 1.2, end: 3.8, text: "Welcom back" }] }),
+      )
       .on("PUT", CUES, reply(TRACK));
     const onClose = vi.fn();
     const { user } = await renderEditor(onClose);

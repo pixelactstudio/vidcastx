@@ -22,10 +22,10 @@ Pass the token as `?token=` to the watch page, the embed or the playback routes.
 
 ## What the player does
 
-| When                                 | Request                                                   |
-| ------------------------------------ | --------------------------------------------------------- |
-| The page loads                       | `GET /api/v1/playback/{playbackId}/progress?token=…`      |
-| Every 10 seconds, on pause and end   | `POST /api/v1/playback/{playbackId}/progress?token=…`     |
+| When                               | Request                                               |
+| ---------------------------------- | ----------------------------------------------------- |
+| The page loads                     | `GET /api/v1/playback/{playbackId}/progress?token=…`  |
+| Every 10 seconds, on pause and end | `POST /api/v1/playback/{playbackId}/progress?token=…` |
 
 The report body is `{ "position": 312.4, "ranges": [[300, 312.4]] }`: where the viewer is, in seconds, and what they played since the last report. The watch page offers **Resume** at the saved position; the embed starts there. A `?t=` start time wins over the saved position.
 
@@ -33,23 +33,23 @@ Without a viewer in the token, both routes answer `400 Progress needs a playback
 
 ## The progress object
 
-| Field            | Type           | Description                                                  |
-| ---------------- | -------------- | ------------------------------------------------------------ |
-| `viewerId`       | string         | The ID from the token.                                       |
-| `position`       | number         | Where the viewer last was, in seconds.                       |
-| `watchedSeconds` | number         | Seconds watched at least once.                               |
-| `watchedRanges`  | array          | Watched ranges as `[start, end]`, sorted and merged.         |
-| `percentWatched` | number or null | 0 to 100; null when the video has no duration.               |
-| `completedAt`    | string or null | When the viewer first watched 90% of the video.              |
-| `updatedAt`      | string         | The last report.                                             |
+| Field            | Type           | Description                                          |
+| ---------------- | -------------- | ---------------------------------------------------- |
+| `viewerId`       | string         | The ID from the token.                               |
+| `position`       | number         | Where the viewer last was, in seconds.               |
+| `watchedSeconds` | number         | Seconds watched at least once.                       |
+| `watchedRanges`  | array          | Watched ranges as `[start, end]`, sorted and merged. |
+| `percentWatched` | number or null | 0 to 100; null when the video has no duration.       |
+| `completedAt`    | string or null | When the viewer first watched 90% of the video.      |
+| `updatedAt`      | string         | The last report.                                     |
 
 ## Read progress from your server
 
-| Request                                                   | Returns                                                              |
-| --------------------------------------------------------- | -------------------------------------------------------------------- |
-| `GET /api/v1/videos/{id}/viewers`                         | `viewers`, `completed` and up to 100 `items`, most recent first.    |
-| `GET /api/v1/videos/{id}/viewers?before={updatedAt}`      | The next page.                                                       |
-| `GET /api/v1/videos/{id}/viewers/{viewerId}/progress`     | One viewer's progress, or `404`.                                     |
+| Request                                               | Returns                                                          |
+| ----------------------------------------------------- | ---------------------------------------------------------------- |
+| `GET /api/v1/videos/{id}/viewers`                     | `viewers`, `completed` and up to 100 `items`, most recent first. |
+| `GET /api/v1/videos/{id}/viewers?before={updatedAt}`  | The next page.                                                   |
+| `GET /api/v1/videos/{id}/viewers/{viewerId}/progress` | One viewer's progress, or `404`.                                 |
 
 Any member can read them. API keys need `videos:read`.
 

@@ -59,11 +59,11 @@ An upload counts as reviewed unless you send `"reviewed": false`. A video in the
 
 Machine-made tracks start unreviewed. A person reviews a track in one of three ways:
 
-| Request                                                          | Does                                                                                                   |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `PATCH /api/v1/videos/{id}/captions/{language}`                  | With `{"reviewed": true}` marks the track reviewed; `false` clears it.                                 |
-| `PUT /api/v1/videos/{id}/captions/{language}/cues`               | Saves edited cues. The track becomes `uploaded` and counts as reviewed unless you send `"reviewed": false`. |
-| `POST /api/v1/videos/{id}/captions`                              | Uploads a file, reviewed by default.                                                                   |
+| Request                                            | Does                                                                                                        |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `PATCH /api/v1/videos/{id}/captions/{language}`    | With `{"reviewed": true}` marks the track reviewed; `false` clears it.                                      |
+| `PUT /api/v1/videos/{id}/captions/{language}/cues` | Saves edited cues. The track becomes `uploaded` and counts as reviewed unless you send `"reviewed": false`. |
+| `POST /api/v1/videos/{id}/captions`                | Uploads a file, reviewed by default.                                                                        |
 
 `reviewedAt` and `reviewedBy` say when and who; `reviewedBy` is null for an API key. A machine-made replacement clears them. Reviewed captions count toward [accessibility](/docs/video/accessibility).
 

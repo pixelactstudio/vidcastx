@@ -47,15 +47,15 @@ A key acts as an admin of its organization, within its scopes. With full access 
 
 Give a key only what it needs. A scope names a resource and `read` (GET requests) or `write` (everything, reads included):
 
-| Resource       | Routes                                                                                      |
-| -------------- | ------------------------------------------------------------------------------------------- |
+| Resource       | Routes                                                                                                                                  |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `videos`       | `/videos` and everything under it, `/folders`, `/search`, `/ai`, `/playlists`, `/accessibility`, `/reports`, and the MCP server's tools |
-| `uploads`      | `/uploads` (direct uploads)                                                                 |
-| `playback`     | `/videos/{id}/playback-token` and `/videos/{id}/share-links`                                |
-| `live`         | `/live-streams`                                                                             |
-| `webhooks`     | `/webhooks`                                                                                 |
-| `organization` | `/organization`, `/system`                                                                  |
-| `admin`        | Everything above, plus the routes no other scope names, such as `/signing-keys`             |
+| `uploads`      | `/uploads` (direct uploads)                                                                                                             |
+| `playback`     | `/videos/{id}/playback-token` and `/videos/{id}/share-links`                                                                            |
+| `live`         | `/live-streams`                                                                                                                         |
+| `webhooks`     | `/webhooks`                                                                                                                             |
+| `organization` | `/organization`, `/system`                                                                                                              |
+| `admin`        | Everything above, plus the routes no other scope names, such as `/signing-keys`                                                         |
 
 For example, `["videos:read", "uploads:write"]` lets a key upload and read videos, but not delete them or mint playback tokens. A route outside the key's scopes answers `403` with `This API key lacks the videos:write scope` (naming the scope it needs). The MCP tools that only read (search, list, get) need `videos:read`; the others need `videos:write`, and `get_watch_link` also needs `playback:write` for a private video.
 

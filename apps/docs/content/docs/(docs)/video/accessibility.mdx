@@ -25,22 +25,22 @@ Every video carries `accessibility`:
 }
 ```
 
-| Field              | Values                                 | Meaning                                                                                       |
-| ------------------ | -------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `captions`         | `none`, `auto`, `reviewed`             | No track, only machine-made tracks nobody checked, or at least one reviewed track.            |
-| `transcript`       | `true`, `false`                        | A finished transcript exists.                                                                 |
-| `audioDescription` | `included`, `not_needed` or null       | What the team stated. Null: not stated yet.                                                   |
-| `complete`         | `true`, `false`                        | Reviewed captions and a stated audio description.                                             |
+| Field              | Values                           | Meaning                                                                            |
+| ------------------ | -------------------------------- | ---------------------------------------------------------------------------------- |
+| `captions`         | `none`, `auto`, `reviewed`       | No track, only machine-made tracks nobody checked, or at least one reviewed track. |
+| `transcript`       | `true`, `false`                  | A finished transcript exists.                                                      |
+| `audioDescription` | `included`, `not_needed` or null | What the team stated. Null: not stated yet.                                        |
+| `complete`         | `true`, `false`                  | Reviewed captions and a stated audio description.                                  |
 
 A track counts as reviewed when someone uploads it, edits its cues, or marks it reviewed. See [Caption tracks](/docs/video/captions#review-and-edit-captions). State the audio description with `PATCH /api/v1/videos/{id}` and `{"audioDescription": "included"}` (or `"not_needed"`, or `null` to clear it).
 
 ## Filter the library
 
-| Query parameter on `GET /api/v1/videos` | Keeps                                    |
-| --------------------------------------- | ---------------------------------------- |
-| `accessibility=complete`                | Complete videos.                         |
-| `accessibility=incomplete`              | Every other video.                       |
-| `captions=none`, `auto` or `reviewed`   | Videos with that caption status.         |
+| Query parameter on `GET /api/v1/videos` | Keeps                            |
+| --------------------------------------- | -------------------------------- |
+| `accessibility=complete`                | Complete videos.                 |
+| `accessibility=incomplete`              | Every other video.               |
+| `captions=none`, `auto` or `reviewed`   | Videos with that caption status. |
 
 ## The report
 
@@ -66,9 +66,9 @@ Any member can read the report. API keys need `videos:read`.
 
 ## Webhooks
 
-| Event                            | Sent when                                                                                      |
-| -------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `video.accessibility.complete`   | A video became complete.                                                                       |
+| Event                            | Sent when                                                                                          |
+| -------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `video.accessibility.complete`   | A video became complete.                                                                           |
 | `video.accessibility.incomplete` | A complete video stopped being complete: its reviewed captions went, or the statement was cleared. |
 
 Both carry the video object. See the [webhook event reference](/docs/integrations/webhook-events).
