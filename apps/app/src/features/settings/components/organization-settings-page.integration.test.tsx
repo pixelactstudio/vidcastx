@@ -154,7 +154,11 @@ describe("Organization settings page", () => {
     fakeOrganizationServer();
     await renderInApp(<OrganizationSettingsPage twoFactorEnabled={false} />, { role: "admin" });
 
-    expect(await screen.findByRole("switch", { name: /Require two-factor sign-in/ })).toBeDisabled();
+    // Base UI renders the switch as a span, so it is disabled through aria-disabled.
+    expect(await screen.findByRole("switch", { name: /Require two-factor sign-in/ })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     expect(screen.getByText(/Turn on two-factor sign-in for your own account first/)).toBeVisible();
   });
 

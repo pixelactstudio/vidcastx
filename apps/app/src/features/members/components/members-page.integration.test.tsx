@@ -356,7 +356,6 @@ describe("Members page", () => {
         name: MEMBER.name,
         email: MEMBER.email,
         role: "member",
-        restricted: true,
         folders: [{ id: "fld_launch", name: "Launch" }],
         ...z.object({ restricted: z.boolean() }).parse(body),
       }),
@@ -365,7 +364,9 @@ describe("Members page", () => {
       role: "owner",
     });
 
-    await user.click(await screen.findByRole("button", { name: "Folder access of Maya Member" }));
+    // The button needs both the member list and the folder access, two requests.
+    const row = within(await screen.findByRole("row", { name: /Maya Member/ }));
+    await user.click(await row.findByRole("button", { name: "Folder access of Maya Member" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Folder access for Maya Member" }));
     await user.click(dialog.getByRole("switch", { name: "Limit to chosen folders" }));
     await user.click(dialog.getByRole("checkbox", { name: "Launch" }));

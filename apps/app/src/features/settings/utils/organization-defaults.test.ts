@@ -33,6 +33,7 @@ const settings: OrganizationSettings = {
   brandName: null,
   brandAccentColor: "#112233",
   brandLogoUrl: null,
+  requireTwoFactor: false,
   updatedAt: new Date("2026-12-10T00:00:00Z"),
   instanceDefaults: {
     captionLanguages: ["es", "fr"],

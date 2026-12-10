@@ -31,6 +31,7 @@ const row = (overrides: Partial<OrganizationSettingsRow> = {}): OrganizationSett
   brandName: null,
   brandAccentColor: null,
   brandLogoUrl: null,
+  requireTwoFactor: false,
   createdAt: new Date("2026-12-10T00:00:00Z"),
   updatedAt: new Date("2026-12-10T00:00:00Z"),
   ...overrides,
