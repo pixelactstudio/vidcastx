@@ -9,6 +9,9 @@ import { registerWorkerShutdown } from "@vidcastx/queue/shutdown";
 import { aiCapabilities, aiConfig } from "./ai/config";
 import { createAiWorker } from "./ai/worker";
 import { app } from "./app";
+import { mailer } from "./email/mailer";
+import { verifyEmailTransport } from "./email/verify";
+import { createEmailWorker } from "./email/worker";
 import { env } from "./env";
 import { createIngestWorker } from "./ingest/worker";
 import { checkConfig, reportConfigCheck } from "./lib/config-check";
@@ -67,10 +70,12 @@ console.warn(
   `🦊 Vidcastx API ${runningVersion.version}${runningVersion.revision ? ` (${runningVersion.revision})` : ""} is running at ${server.server?.hostname}:${server.server?.port} (roles: ${[...roles].join(", ")})`,
 );
 
-// Webhook deliveries, uploads from a URL (and AI runs, when configured) are processed in-process.
+// Webhook deliveries, uploads from a URL, emails (and AI runs, when configured) are processed in-process.
 const workers: Pick<Worker, "close">[] = [];
 if (roles.has("webhooks")) workers.push(createWebhookWorker());
 if (roles.has("ingest")) workers.push(createIngestWorker());
+if (roles.has("email")) workers.push(createEmailWorker());
+void verifyEmailTransport(mailer());
 const ai = aiCapabilities(aiConfig());
 // An LLM alone can still translate uploaded caption tracks.
 if (roles.has("ai") && env.AI_WORKER_ENABLED && (ai.transcription || ai.translation)) {
@@ -78,7 +83,7 @@ if (roles.has("ai") && env.AI_WORKER_ENABLED && (ai.transcription || ai.translat
   console.warn("[ai] AI worker started");
 }
 
-// On SIGTERM every worker drains together: in-flight webhook POSTs (10s timeout), source fetches and AI stages
+// On SIGTERM every worker drains together: in-flight webhook POSTs (10s timeout), emails, source fetches and AI stages
 // finish first; a fetch still running after the grace period is abandoned and its video stays a draft.
 registerWorkerShutdown(
   {

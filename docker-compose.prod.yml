@@ -258,13 +258,24 @@ services:
       # Encrypts simulcast targets' stream keys at rest (64 hex characters); empty: simulcast is unavailable
       SIMULCAST_ENCRYPTION_KEY: ${SIMULCAST_ENCRYPTION_KEY:-}
       SIMULCAST_PREVIOUS_ENCRYPTION_KEYS: ${SIMULCAST_PREVIOUS_ENCRYPTION_KEYS:-}
-      # Email (all optional; empty SMTP_HOST means emails are only logged and sign-up needs no verification)
+      # Email (all optional; no EMAIL_PROVIDER and no SMTP_HOST means emails are only logged and sign-up needs no verification)
+      EMAIL_PROVIDER: ${EMAIL_PROVIDER:-}
+      EMAIL_API_KEY: ${EMAIL_API_KEY:-}
+      EMAIL_API_BASE_URL: ${EMAIL_API_BASE_URL:-}
+      MAILGUN_DOMAIN: ${MAILGUN_DOMAIN:-}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_REQUIRE_TLS: ${SMTP_REQUIRE_TLS:-}
+      SMTP_TLS_REJECT_UNAUTHORIZED: ${SMTP_TLS_REJECT_UNAUTHORIZED:-true}
+      SMTP_CA_FILE: ${SMTP_CA_FILE:-}
       EMAIL_FROM: ${EMAIL_FROM:-}
+      EMAIL_REPLY_TO: ${EMAIL_REPLY_TO:-}
+      EMAIL_PRODUCT_NAME: ${EMAIL_PRODUCT_NAME:-}
+      EMAIL_LOGO_URL: ${EMAIL_LOGO_URL:-}
+      EMAIL_FOOTER_TEXT: ${EMAIL_FOOTER_TEXT:-}
       EMAIL_VERIFICATION_REQUIRED: ${EMAIL_VERIFICATION_REQUIRED:-}
       # Social sign-in (optional: a provider is on only when both its id and secret are set)
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}

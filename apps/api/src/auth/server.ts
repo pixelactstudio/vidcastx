@@ -1,6 +1,7 @@
 import { initAuth } from "@vidcastx/auth";
-import { createMailer, resolveEmailSettings } from "@vidcastx/auth/email";
 
+import { emailSettings } from "../email/mailer";
+import { queuedMailSender } from "../email/sender";
 import { env } from "../env";
 import { authLogLevel } from "../lib/request-logger";
 import { invalidatePlayable } from "../modules/v1/playback/cache";
@@ -8,8 +9,6 @@ import { organizationPlaybackIds } from "../modules/v1/playback/live-organizatio
 import { webAppOrigin } from "./app-origin";
 import { captchaSettings } from "./captcha";
 import { AUTH_CLIENT_IP_HEADER } from "./client-ip";
-
-export const emailSettings = resolveEmailSettings(env);
 
 /** Where invitation, verification and reset links lead: `APP_URL`, else the first trusted origin. */
 const appOrigin = webAppOrigin(env);
@@ -41,12 +40,9 @@ export const auth = initAuth({
   googleClientId: env.GOOGLE_CLIENT_ID,
   googleClientSecret: env.GOOGLE_CLIENT_SECRET,
   email: {
-    mailer: createMailer({
-      smtp: emailSettings.smtp,
-      from: emailSettings.from,
-      // Log mode prints the one-time links, so only while developing locally.
-      logMessageBodies: env.NODE_ENV === "development",
-    }),
+    // Emails are queued; the email worker delivers them with retries.
+    mailer: queuedMailSender(),
+    branding: emailSettings.branding,
     appUrl: appOrigin,
     verificationRequired: emailSettings.verificationRequired,
   },

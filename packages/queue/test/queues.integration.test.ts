@@ -2,6 +2,7 @@ import type { TranscodeJobData } from "@vidcastx/queue/types";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 
 import {
+  emailQueue,
   liveQueue,
   liveRecordingQueue,
   liveRecordingQueueFor,
@@ -42,6 +43,7 @@ afterAll(async () => {
     liveQueue.close(),
     liveRecordingQueue.close(),
     liveRecordingQueueFor("b").close(),
+    emailQueue.close(),
   ]);
   redis.disconnect();
 });
@@ -55,6 +57,7 @@ describe("queue names", () => {
       VIDEO_INGEST: "video-ingest",
       LIVE: "live",
       LIVE_RECORDING: "live-recording",
+      EMAIL: "email",
     });
     expect(transcodeQueue.name).toBe("video-transcode");
     expect(videoAiQueue.name).toBe("video-ai");
@@ -62,6 +65,7 @@ describe("queue names", () => {
     expect(videoIngestQueue.name).toBe("video-ingest");
     expect(liveQueue.name).toBe("live");
     expect(liveRecordingQueue.name).toBe("live-recording");
+    expect(emailQueue.name).toBe("email");
   });
 
   it("give each ingest server its own recordings queue, the default server the plain one", () => {

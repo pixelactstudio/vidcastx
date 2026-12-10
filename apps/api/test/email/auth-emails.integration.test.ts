@@ -1,4 +1,4 @@
-import type { Mailer, MailMessage } from "@vidcastx/auth/email";
+import type { MailMessage, MailSender } from "@vidcastx/auth/email";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { initAuth } from "@vidcastx/auth";
@@ -10,10 +10,9 @@ import { resetDatabase } from "@vidcastx/testing/fixtures";
 const APP_URL = "http://localhost:4000";
 
 /** A mailer that records what Better-Auth asks it to send. */
-function recordingMailer(): Mailer & { sent: MailMessage[] } {
+function recordingMailer(): MailSender & { sent: MailMessage[] } {
   const sent: MailMessage[] = [];
   return {
-    mode: "log",
     sent,
     send: (message) => {
       sent.push(message);
@@ -22,7 +21,7 @@ function recordingMailer(): Mailer & { sent: MailMessage[] } {
   };
 }
 
-function buildAuth(mailer: Mailer, verificationRequired: boolean) {
+function buildAuth(mailer: MailSender, verificationRequired: boolean) {
   return initAuth({
     baseURL: "http://localhost:4001",
     secret: "test-better-auth-secret-at-least-32-characters",

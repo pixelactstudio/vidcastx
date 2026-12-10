@@ -46,13 +46,13 @@ flowchart LR
 
 People sign in to the web app through Better Auth: email and password, plus GitHub and Discord when both their client ID and secret are set. Sessions live in Redis and in PostgreSQL, and the cookie is `better-auth.session_token`.
 
-| Check                 | How                                                                                                                                    |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Cross-origin requests | The API allows credentialed CORS only from `TRUSTED_ORIGINS`. Better Auth uses the same list for its CSRF and OAuth redirect checks.   |
-| Password reset        | Revokes the user's sessions.                                                                                                           |
-| Email verification    | Required before sign-in when `EMAIL_VERIFICATION_REQUIRED` is on. Unset, it is on exactly when `SMTP_HOST` is set.                     |
-| Deleted account       | Every session is revoked at once, and new sessions are refused.                                                                        |
-| Organization          | Every request runs in the session's active organization. A deleted organization, or one the user is no longer a member of, is refused. |
+| Check                 | How                                                                                                                                      |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Cross-origin requests | The API allows credentialed CORS only from `TRUSTED_ORIGINS`. Better Auth uses the same list for its CSRF and OAuth redirect checks.     |
+| Password reset        | Revokes the user's sessions.                                                                                                             |
+| Email verification    | Required before sign-in when `EMAIL_VERIFICATION_REQUIRED` is on. Unset, it is on exactly when email is sent (SMTP or a provider's API). |
+| Deleted account       | Every session is revoked at once, and new sessions are refused.                                                                          |
+| Organization          | Every request runs in the session's active organization. A deleted organization, or one the user is no longer a member of, is refused.   |
 
 Roles are per organization: `owner`, `admin` and `member`. Managing API keys and webhook endpoints requires an owner or admin, and so does a permanent delete, except of a member's own draft. [Authentication](/docs/authentication) lists what each role may do.
 
