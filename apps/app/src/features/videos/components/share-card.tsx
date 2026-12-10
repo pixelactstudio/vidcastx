@@ -15,7 +15,7 @@ import { useCreateShareToken } from "#app/features/videos/api/video-mutations";
 import { formatDateTime } from "#app/lib/format";
 import { buildShareLinks, withToken } from "#app/lib/share-links";
 
-/** How long a signed link plays; the API caps a token at seven days. */
+/** How long a signed link plays. The API caps a token at PLAYBACK_TOKEN_MAX_TTL_SECONDS (seven days by default) and refuses longer with a message the toast shows. */
 const LINK_LIFETIMES = [
   { seconds: 3600, label: "1 hour" },
   { seconds: 86_400, label: "1 day" },
