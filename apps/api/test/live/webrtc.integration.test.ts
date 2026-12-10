@@ -5,8 +5,8 @@ import type { IngestServer } from "@server/live/ingest-servers";
  * `/internal/live/auth` for (viewers with their playback token, the Opus relay with the read secret).
  */
 import { app } from "@server/app";
-import { LIVE_READER_USER, LIVE_RELAY_USER } from "@server/live/ingest-auth";
 import { webrtcPath } from "@server/live/ingest";
+import { LIVE_READER_USER, LIVE_RELAY_USER } from "@server/live/ingest-auth";
 import { moveLiveStream } from "@server/live/lifecycle";
 import { setMediaMtxClient } from "@server/live/mediamtx";
 import { liveSettings } from "@server/live/settings";

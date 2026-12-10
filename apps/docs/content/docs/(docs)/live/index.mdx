@@ -240,12 +240,12 @@ A session starts each time a stream goes from `idle` to `connected`, and ends wh
 | `latency`          | The latency the session ran at: the stream's `latency` when it opened.                                        |
 | `recordingVideoId` | The video the session's [recording](/docs/live/recordings) became (`vid_...`). `null` when recording was off. |
 
-| `endReason`    | Cause                                                                                                                               |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `disconnected` | The encoder left and did not come back within the reconnect window.                                                                 |
-| `completed`    | Someone called [End the current session](/docs/api-reference/live-streams/end-the-current-session).                                 |
-| `disabled`     | The stream was disabled while live.                                                                                                 |
-| `deleted`      | The stream was deleted while live.                                                                                                  |
+| `endReason`    | Cause                                                                                                                                                                                       |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `disconnected` | The encoder left and did not come back within the reconnect window.                                                                                                                         |
+| `completed`    | Someone called [End the current session](/docs/api-reference/live-streams/end-the-current-session).                                                                                         |
+| `disabled`     | The stream was disabled while live.                                                                                                                                                         |
+| `deleted`      | The stream was deleted while live.                                                                                                                                                          |
 | `error`        | The live worker could not keep FFmpeg running, or no live worker started the session in time. `endMessage` says which. See [Stream health](/docs/live/health#sessions-that-end-with-error). |
 
 ## Ending, disabling and deleting

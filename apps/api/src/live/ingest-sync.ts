@@ -166,12 +166,7 @@ async function applyRecording(server: IngestServer, liveStreamId: string, sessio
  * session), the session's connection is queued, and MediaMTX records the path
  * when the session records.
  */
-async function goOnline(
-  stream: SyncedStream,
-  server: IngestServer,
-  path: IngestPath,
-  now: Date,
-): Promise<SyncOutcome> {
+async function goOnline(stream: SyncedStream, server: IngestServer, path: IngestPath, now: Date): Promise<SyncOutcome> {
   if (stream.status === "connected" && startTimedOut(stream, now)) return giveUpStart(stream, server, path);
   if (stream.status === "connected" || stream.status === "active") {
     // A repeated event: only make sure the worker has the session and MediaMTX records it as it should.
@@ -238,7 +233,8 @@ async function giveUpStart(stream: SyncedStream, server: IngestServer, path: Ing
 }
 
 /** The message a session ended by `LIVE_MAX_SESSION_SECONDS` carries (`endMessage`). */
-export const MAX_SESSION_MESSAGE = "The session reached its maximum length; the next one starts when the encoder reconnects";
+export const MAX_SESSION_MESSAGE =
+  "The session reached its maximum length; the next one starts when the encoder reconnects";
 
 function sessionTooLong(session: OpenSession, now: Date): boolean {
   const max = liveSettings.maxSessionSeconds;

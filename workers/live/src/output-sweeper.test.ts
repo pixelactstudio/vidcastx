@@ -33,7 +33,10 @@ describe("sweepStaleOutput (LIVE-11)", () => {
     await folder("ls_live", "ses_b:1", STALE_OUTPUT_MS + 60_000, now);
     await folder("ls_live", "ses_b:2", 5_000, now);
 
-    expect((await sweepStaleOutput(root, STALE_OUTPUT_MS, now)).toSorted()).toEqual(["ls_gone/ses_a:1", "ls_live/ses_b:1"]);
+    expect((await sweepStaleOutput(root, STALE_OUTPUT_MS, now)).toSorted()).toEqual([
+      "ls_gone/ses_a:1",
+      "ls_live/ses_b:1",
+    ]);
     // The stream with a running connection keeps its folder, however old the stream folder is.
     expect(await readdir(root)).toEqual(["ls_live"]);
     expect(await readdir(path.join(root, "ls_live"))).toEqual(["ses_b:2"]);

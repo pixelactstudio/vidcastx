@@ -92,7 +92,8 @@ export async function readLivePlaylist(
   if (result.kind !== "ok") return result;
   const text = await result.value.text();
   await redis.set(key, text, "PX", LIVE_PLAYLIST_TTL_MS);
-  if (sessionId !== undefined) await redis.set(finalPlaylistKey(sessionId, file), text, "EX", FINAL_PLAYLIST_TTL_SECONDS);
+  if (sessionId !== undefined)
+    await redis.set(finalPlaylistKey(sessionId, file), text, "EX", FINAL_PLAYLIST_TTL_SECONDS);
   return { kind: "ok", value: text };
 }
 

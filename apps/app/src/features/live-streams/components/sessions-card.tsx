@@ -82,9 +82,7 @@ function SessionsTable({ sessions, recordingEnabled }: { sessions: LiveSession[]
           <TableRow key={session.id}>
             <TableCell>{dateTime(session.startedAt)}</TableCell>
             <TableCell>{sessionLength(session)}</TableCell>
-            <TableCell>
-              {session.endedAt ? <EndedAs session={session} /> : <Badge>Live now</Badge>}
-            </TableCell>
+            <TableCell>{session.endedAt ? <EndedAs session={session} /> : <Badge>Live now</Badge>}</TableCell>
             <TableCell>
               <Recording session={session} recordingEnabled={recordingEnabled} />
             </TableCell>

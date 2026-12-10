@@ -7,12 +7,7 @@ import { generateId } from "@vidcastx/database/utils/id";
 
 import { presentSimulcastTarget } from "./presenter";
 import { liveSettings } from "./settings";
-import {
-  decryptStreamKeyWithAny,
-  encryptStreamKey,
-  StreamKeyDecryptionError,
-  streamKeyHint,
-} from "./simulcast-crypto";
+import { decryptStreamKeyWithAny, encryptStreamKey, StreamKeyDecryptionError, streamKeyHint } from "./simulcast-crypto";
 import { emitSimulcastTargetEvent, SIMULCAST_STATUS_EVENTS } from "./simulcast-events";
 import { checkSimulcastUrl, publishUrlOf } from "./simulcast-url";
 

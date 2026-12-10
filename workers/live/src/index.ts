@@ -53,36 +53,36 @@ const health = new StreamHealthMonitor({
 const slots = new SessionSlots(env.LIVE_MAX_STREAMS_PER_WORKER);
 
 const processLive = createLiveProcessor({
-    api,
-    redis,
-    announcements,
-    files,
-    outputRoot: env.LIVE_OUTPUT_DIR,
-    baseUrl: internalBaseUrl(),
-    inputUrl: ({ streamId, ingest }) => {
-      ingestOfStream.set(streamId, ingest);
-      return inputUrl(streamId);
-    },
-    readSecret: env.LIVE_READ_SECRET,
-    encoder: env.HW_ENCODER,
-    preset: env.LIVE_PRESET,
-    maxHeight: env.LIVE_MAX_HEIGHT,
-    // Low latency goes through the session's own ingest server too: its renditions are published
-    // back there, and its LL-HLS is read there.
-    lowLatency: {
-      publishUrl: ({ streamId, ingest }, rendition) =>
-        liveRenditionUrl({
-          ...ingestHostOf(ingest, { host: env.MEDIAMTX_HOST, port: env.MEDIAMTX_RTSP_PORT }),
-          readSecret: env.LIVE_READ_SECRET,
-          streamId,
-          rendition,
-        }),
-      hls: ({ ingest }) => ({
-        url: ingestHlsUrlOf(ingest, { host: env.MEDIAMTX_HOST, port: env.MEDIAMTX_HLS_PORT }),
-        secret: env.LIVE_READ_SECRET,
+  api,
+  redis,
+  announcements,
+  files,
+  outputRoot: env.LIVE_OUTPUT_DIR,
+  baseUrl: internalBaseUrl(),
+  inputUrl: ({ streamId, ingest }) => {
+    ingestOfStream.set(streamId, ingest);
+    return inputUrl(streamId);
+  },
+  readSecret: env.LIVE_READ_SECRET,
+  encoder: env.HW_ENCODER,
+  preset: env.LIVE_PRESET,
+  maxHeight: env.LIVE_MAX_HEIGHT,
+  // Low latency goes through the session's own ingest server too: its renditions are published
+  // back there, and its LL-HLS is read there.
+  lowLatency: {
+    publishUrl: ({ streamId, ingest }, rendition) =>
+      liveRenditionUrl({
+        ...ingestHostOf(ingest, { host: env.MEDIAMTX_HOST, port: env.MEDIAMTX_RTSP_PORT }),
+        readSecret: env.LIVE_READ_SECRET,
+        streamId,
+        rendition,
       }),
-    },
-    transcribe: stt ? createTranscriber(stt) : undefined,
+    hls: ({ ingest }) => ({
+      url: ingestHlsUrlOf(ingest, { host: env.MEDIAMTX_HOST, port: env.MEDIAMTX_HLS_PORT }),
+      secret: env.LIVE_READ_SECRET,
+    }),
+  },
+  transcribe: stt ? createTranscriber(stt) : undefined,
 });
 
 const liveWorker = new Worker<LiveJobData>(

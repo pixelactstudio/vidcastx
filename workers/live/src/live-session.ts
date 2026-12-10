@@ -482,16 +482,16 @@ export async function runPendingCleanups(): Promise<void> {
 function scheduleCleanup(session: LiveSession, claim: StreamClaim): void {
   const { deps, data, directory } = session;
   const cleanup = async (): Promise<void> => {
-      try {
-        // A reconnect within the window may already serve the stream from the session's next connection.
-        if (deps.files.sessionOf(data.streamId) === session.connectionId) {
-          deps.files.withdraw(data.streamId, session.connectionId);
-          await releaseStream(deps.redis, claim);
-        }
-        await rm(directory, { recursive: true, force: true });
-      } catch (error) {
-        console.error("%s could not clean up after the session", session.tag, error);
+    try {
+      // A reconnect within the window may already serve the stream from the session's next connection.
+      if (deps.files.sessionOf(data.streamId) === session.connectionId) {
+        deps.files.withdraw(data.streamId, session.connectionId);
+        await releaseStream(deps.redis, claim);
       }
+      await rm(directory, { recursive: true, force: true });
+    } catch (error) {
+      console.error("%s could not clean up after the session", session.tag, error);
+    }
   };
   const timer = setTimeout(() => {
     pendingCleanups.delete(timer);

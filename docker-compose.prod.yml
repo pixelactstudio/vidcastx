@@ -380,7 +380,7 @@ services:
       test:
         [
           "CMD-SHELL",
-          "wget -S --spider -T 4 \"http://vidcastx-api:$${LIVE_READ_SECRET}@127.0.0.1:9997/v3/paths/list\" 2>&1 | grep -q 'HTTP/1.1 [24]0'",
+          'wget -S --spider -T 4 "http://vidcastx-api:$${LIVE_READ_SECRET}@127.0.0.1:9997/v3/paths/list" 2>&1 | grep -q ''HTTP/1.1 [24]0''',
         ]
       interval: 10s
       timeout: 5s

@@ -151,10 +151,10 @@ Target keys are encrypted with AES-256-GCM under `SIMULCAST_ENCRYPTION_KEY` befo
 
 ## Troubleshooting
 
-| Symptom                                       | Cause and fix                                                                                                                                                                      |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `failed` with a refused or closed connection  | The platform refused the connection. Check the server URL and key against the platform's live dashboard and correct them; then reconnect it. |
-| `failed` with a timeout or a resolution error | The live worker cannot reach the platform. Check the server URL and the worker's outbound network.                                                                                 |
-| `retrying` again and again                    | The platform accepts the stream and drops it. Check that the encoder's settings meet the platform's requirements, since the stream is forwarded as it is.                          |
-| Stays `idle` while the stream is live         | The target is disabled, or the server has no `SIMULCAST_ENCRYPTION_KEY` (the API logs that no target can be forwarded to).                                                         |
-| `503` when adding a target                    | The server has no `SIMULCAST_ENCRYPTION_KEY`.                                                                                                                                      |
+| Symptom                                       | Cause and fix                                                                                                                                             |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `failed` with a refused or closed connection  | The platform refused the connection. Check the server URL and key against the platform's live dashboard and correct them; then reconnect it.              |
+| `failed` with a timeout or a resolution error | The live worker cannot reach the platform. Check the server URL and the worker's outbound network.                                                        |
+| `retrying` again and again                    | The platform accepts the stream and drops it. Check that the encoder's settings meet the platform's requirements, since the stream is forwarded as it is. |
+| Stays `idle` while the stream is live         | The target is disabled, or the server has no `SIMULCAST_ENCRYPTION_KEY` (the API logs that no target can be forwarded to).                                |
+| `503` when adding a target                    | The server has no `SIMULCAST_ENCRYPTION_KEY`.                                                                                                             |

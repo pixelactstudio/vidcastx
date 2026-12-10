@@ -70,7 +70,13 @@ describe("MediaMTX control API client", () => {
   it("falls back to the older ready fields", async () => {
     stubFetch({ "GET /v3/paths/get/live/x": json({ name: "live/x", ready: false, readyTime: null, source: null }) });
 
-    expect(await client.getPath("live/x")).toEqual({ name: "live/x", online: false, onlineSince: null, source: null, readers: 0 });
+    expect(await client.getPath("live/x")).toEqual({
+      name: "live/x",
+      online: false,
+      onlineSince: null,
+      source: null,
+      readers: 0,
+    });
   });
 
   it("answers null for a path MediaMTX does not have", async () => {
