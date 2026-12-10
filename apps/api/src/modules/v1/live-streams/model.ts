@@ -274,7 +274,8 @@ export const LiveStreamLimitsResponse = t.Object({
   }),
   maxSimulcastTargets: t.Integer({
     minimum: 1,
-    description: "Simulcast targets one stream may have (`LIVE_MAX_SIMULCAST_TARGETS`, or the organization's own limit).",
+    description:
+      "Simulcast targets one stream may have (`LIVE_MAX_SIMULCAST_TARGETS`, or the organization's own limit).",
   }),
 });
 

@@ -2,8 +2,8 @@ import type { TranscodeJobData } from "@vidcastx/queue/types";
 import { env } from "@server/env";
 import { isReadOnly } from "@server/lib/maintenance";
 import { runExclusive } from "@server/lib/redis-lock";
-import { failVideo } from "@server/modules/v1/videos/events";
 import { instanceLimitSettings } from "@server/modules/v1/organization-limits/service";
+import { failVideo } from "@server/modules/v1/videos/events";
 import { tryCatch } from "@server/utils/try-catch";
 
 import { and, count, eq, inArray, isNotNull, isNull, lte, sql } from "@vidcastx/database";

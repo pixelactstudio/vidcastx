@@ -69,7 +69,10 @@ describe("/api/v1/admin/organizations/:orgId/limits", () => {
     const seen = await api.v1.organization.limits.get({ headers: customer.headers });
     expect(seen.data?.overrides).toMatchObject({ maxConcurrentTranscodes: 6, maxSimulcastTargets: 8 });
 
-    const cleared = await adminLimits(customer.orgId).patch({ maxConcurrentTranscodes: null }, { headers: admin.headers });
+    const cleared = await adminLimits(customer.orgId).patch(
+      { maxConcurrentTranscodes: null },
+      { headers: admin.headers },
+    );
     expect(cleared.data?.overrides).toMatchObject({ maxConcurrentTranscodes: null, maxSimulcastTargets: 8 });
   });
 
@@ -103,7 +106,10 @@ describe("limits in use", () => {
     }, 1);
 
     expect(jobs).toHaveLength(3);
-    const [last] = await db.select({ status: videos.status }).from(videos).where(eq(videos.id, queued[3]?.id ?? ""));
+    const [last] = await db
+      .select({ status: videos.status })
+      .from(videos)
+      .where(eq(videos.id, queued[3]?.id ?? ""));
     expect(last?.status).toBe("queued");
   });
 

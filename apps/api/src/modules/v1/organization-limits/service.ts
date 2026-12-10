@@ -77,11 +77,7 @@ export function effectiveLimits(overrides: LimitOverrides, instance: OrgLimits =
 }
 
 async function findRow(executor: Executor, orgId: string): Promise<OrganizationLimitsRow | undefined> {
-  const [row] = await executor
-    .select()
-    .from(organizationLimits)
-    .where(eq(organizationLimits.orgId, orgId))
-    .limit(1);
+  const [row] = await executor.select().from(organizationLimits).where(eq(organizationLimits.orgId, orgId)).limit(1);
   return row;
 }
 

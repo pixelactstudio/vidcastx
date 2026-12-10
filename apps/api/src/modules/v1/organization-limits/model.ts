@@ -14,7 +14,8 @@ const limitFields = {
   liveDvrMaxSeconds: t.Integer({
     minimum: 0,
     maximum: 7 * 24 * 3600,
-    description: "Longest DVR window a live stream may set, in seconds; 0 turns DVR off. Instance default: `LIVE_DVR_MAX_SECONDS`.",
+    description:
+      "Longest DVR window a live stream may set, in seconds; 0 turns DVR off. Instance default: `LIVE_DVR_MAX_SECONDS`.",
   }),
   maxSimulcastTargets: t.Integer({
     minimum: 1,

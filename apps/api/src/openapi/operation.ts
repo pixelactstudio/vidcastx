@@ -27,7 +27,8 @@ export const API_TAGS = [
   },
   {
     name: "Admin",
-    description: "Instance administration for the addresses in `INSTANCE_ADMIN_EMAILS`, such as per-organization limits.",
+    description:
+      "Instance administration for the addresses in `INSTANCE_ADMIN_EMAILS`, such as per-organization limits.",
   },
   {
     name: "System",
