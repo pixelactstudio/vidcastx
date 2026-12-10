@@ -1,9 +1,17 @@
 import type { AssetType, videos } from "@vidcastx/database/schema/video-schema";
+import type { ExtraCodec } from "@vidcastx/queue/types";
 import { objectStorage } from "@server/lib/object-storage";
 import { masterPlaylistUrl, posterUrl, previewUrl as previewRouteUrl } from "@server/modules/v1/playback/urls";
 
+import { EXTRA_CODECS } from "@vidcastx/queue/types";
+
 import { accessibilitySummary } from "./accessibility";
 import { transcoderFailureMessage } from "./failure-reasons";
+
+/** A stored codec name the API knows; the column is plain text. */
+function isExtraCodec(value: string): value is ExtraCodec {
+  return (EXTRA_CODECS as readonly string[]).includes(value);
+}
 
 type Video = typeof videos.$inferSelect;
 
@@ -141,9 +149,20 @@ export async function presentVideo(
     createdAt: video.createdAt,
     updatedAt: video.updatedAt,
     deletedAt: video.deletedAt,
+    keepSource: video.keepSource,
+    sourceDeletedAt: video.sourceDeletedAt,
     thumbnailUrl,
     previewUrl,
     playbackUrl,
+    hasVideo: video.hasVideo,
+    mp4Support: video.mp4Support,
+    maxResolution: video.maxResolution,
+    codecs: video.extraCodecs.filter((codec) => isExtraCodec(codec)),
+    encrypted: video.encrypted,
+    posterTime: video.posterTime,
+    clipOf: video.clipOfId,
+    clipStart: video.clipStart,
+    clipEnd: video.clipEnd,
   };
 }
 

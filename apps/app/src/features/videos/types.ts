@@ -14,6 +14,10 @@ export type CaptionTrack = Treaty.Data<VideoItem["captions"]["get"]>["captions"]
 export type ShareLink = Treaty.Data<VideoItem["share-links"]["get"]>["shareLinks"][number];
 /** One of a video's playback IDs, as `GET /v1/videos/:id/playback-ids` lists it. */
 export type PlaybackIdItem = Treaty.Data<VideoItem["playback-ids"]["get"]>["playbackIds"][number];
+/** One audio track of a video, as `GET /v1/videos/:id/audio-tracks` lists it. */
+export type AudioTrack = Treaty.Data<VideoItem["audio-tracks"]["get"]>["audioTracks"][number];
+/** One download of a video, as its detail lists it. */
+export type StaticRendition = VideoDetail["staticRenditions"][number];
 /** Who may watch a video and where, as `GET /v1/videos/:id/viewer-settings` returns it. */
 export type VideoViewerSettings = Treaty.Data<VideoItem["viewer-settings"]["get"]>;
 /** What `PATCH /v1/videos/:id/viewer-settings` takes. */

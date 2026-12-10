@@ -4,7 +4,7 @@ import { boolean, integer, pgTable, text, timestamp } from "drizzle-orm/pg-core"
 import { organization } from "./auth-schema";
 import { folders } from "./folder-schema";
 import { liveStreamLatencyEnum } from "./live-stream-schema";
-import { visibilityEnum } from "./video-schema";
+import { MP4_SUPPORT_VALUES, visibilityEnum } from "./video-schema";
 
 /**
  * One organization's defaults for what it creates: new videos and live
@@ -37,8 +37,25 @@ export const organizationSettings = pgTable("organization_settings", {
 
   /** Days a trashed video is kept before it is deleted for good. Null: the instance default. */
   trashRetentionDays: integer("trash_retention_days"),
+  /**
+   * Days a ready video's source file is kept before it is deleted (CFGM-13).
+   * 0 keeps sources for good. Null: the instance's `SOURCE_RETENTION_DAYS` (unset keeps them).
+   */
+  sourceRetentionDays: integer("source_retention_days"),
   /** Lifetime of a playback token minted without `ttlSeconds`. Null: the instance default. */
   playbackTokenTtlSeconds: integer("playback_token_ttl_seconds"),
+
+  /** Media defaults of new transcodes (R2 media pipeline). A video's own setting wins. */
+  /** Downloads of a video that sets none (MKT-07). Null: `none`. */
+  defaultMp4Support: text("default_mp4_support", { enum: MP4_SUPPORT_VALUES }),
+  /** Tallest rendition (MKT-08): 720, 1080, 1440 or 2160. Null: the transcoder's `TRANSCODE_MAX_HEIGHT`. */
+  maxResolution: integer("max_resolution"),
+  /** Add HEVC renditions (fMP4, HDR kept) next to H.264 (MKT-08). */
+  hevcEnabled: boolean("hevc_enabled").notNull().default(false),
+  /** Add AV1 renditions next to H.264, when the transcoder's FFmpeg has an AV1 encoder (MKT-08). */
+  av1Enabled: boolean("av1_enabled").notNull().default(false),
+  /** Encrypt new ladders with HLS AES-128; the key is served under the playback rules (MKT-04). */
+  hlsEncryption: boolean("hls_encryption").notNull().default(false),
 
   /** Defaults of new live streams. */
   liveLatency: liveStreamLatencyEnum("live_latency").notNull().default("standard"),

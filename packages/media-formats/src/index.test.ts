@@ -10,6 +10,9 @@ describe("videoFileExtension", () => {
     ["camera.dv", "dv"],
     ["disc.vob", "vob"],
     ["flash.f4v", "f4v"],
+    ["podcast.MP3", "mp3"],
+    ["voice.m4a", "m4a"],
+    ["master.wav", "wav"],
   ])("accepts %s as %s", (name, extension) => {
     expect(videoFileExtension(name)).toBe(extension);
   });
@@ -25,7 +28,7 @@ describe("videoFileExtension", () => {
 describe("the shared lists", () => {
   it("accept MXF and MPEG-TS, and every extension has a MIME type", () => {
     expect(VIDEO_EXTENSIONS).toEqual(expect.arrayContaining(["mxf", "ts", "mp4", "mov", "webm", "mkv"]));
-    for (const extension of VIDEO_EXTENSIONS) expect(mimeTypeOf(extension)).toMatch(/^(video|application)\//);
+    for (const extension of VIDEO_EXTENSIONS) expect(mimeTypeOf(extension)).toMatch(/^(video|audio|application)\//);
     expect(mimeTypeOf("mxf")).toBe("application/mxf");
   });
 

@@ -1,8 +1,12 @@
 import type { LiveStreamLatency } from "@vidcastx/database/schema/live-stream-schema";
+import type { Mp4Support } from "@vidcastx/database/schema/video-schema";
+import type { ExtraCodec } from "@vidcastx/queue/types";
 import { aiConfig } from "@server/ai/config";
 import { env } from "@server/env";
 import { liveSettings } from "@server/live/settings";
+import { resolveOrgLimits } from "@server/modules/v1/organization-limits/service";
 import { playbackSettings } from "@server/modules/v1/playback/settings";
+import { sourceRetentionSettings } from "@server/modules/v1/videos/source-retention";
 import {
   invalidIpRule,
   isDomainPattern,
@@ -33,12 +37,15 @@ export const DEFAULT_TRASH_RETENTION_DAYS = env.TRASH_RETENTION_DAYS;
 export const MAX_PLAYBACK_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
 /** Longest trash retention an organization may choose. */
 export const MAX_TRASH_RETENTION_DAYS = 365;
+/** Longest source retention an organization may choose (100 years; 0 keeps sources for good). */
+export const MAX_SOURCE_RETENTION_DAYS = 36_500;
 
 /** The instance's own defaults, which an organization's null settings fall back to. */
 export function instanceDefaults() {
   return {
     captionLanguages: aiConfig().captionLanguages ?? [],
     trashRetentionDays: DEFAULT_TRASH_RETENTION_DAYS,
+    sourceRetentionDays: sourceRetentionSettings.instanceDays,
     playbackTokenTtlSeconds: playbackSettings.tokenDefaultTtlSeconds,
     liveDvrMaxSeconds: liveSettings.dvrMaxSeconds,
   };
@@ -61,6 +68,14 @@ export interface OrgDefaults {
   };
   trashRetentionDays: number;
   playbackTokenTtlSeconds: number;
+  /** What new transcodes make (R2 media pipeline); a video's own setting wins. */
+  media: {
+    mp4Support: Mp4Support;
+    /** Null: the transcoder's `TRANSCODE_MAX_HEIGHT`. */
+    maxResolution: number | null;
+    codecs: ExtraCodec[];
+    encrypt: boolean;
+  };
   live: {
     visibility: Visibility;
     folderId: string | null;
@@ -93,6 +108,12 @@ export function defaultsFromRow(
     },
     trashRetentionDays: row.trashRetentionDays ?? instance.trashRetentionDays,
     playbackTokenTtlSeconds: row.playbackTokenTtlSeconds ?? instance.playbackTokenTtlSeconds,
+    media: {
+      mp4Support: row.defaultMp4Support ?? "none",
+      maxResolution: row.maxResolution,
+      codecs: [...(row.hevcEnabled ? (["hevc"] as const) : []), ...(row.av1Enabled ? (["av1"] as const) : [])],
+      encrypt: row.hlsEncryption,
+    },
     live: {
       visibility: row.defaultVisibility,
       folderId: row.defaultFolderId,
@@ -136,7 +157,17 @@ export async function loadOrganizationSettings(orgId: string, executor: Executor
  * transaction when the caller is in one.
  */
 export async function resolveOrgDefaults(orgId: string, executor: Executor = db): Promise<OrgDefaults> {
-  return defaultsFromRow(await loadOrganizationSettings(orgId, executor));
+  const row = await loadOrganizationSettings(orgId, executor);
+  return defaultsFromRow(row, await orgInstanceDefaults(orgId, executor));
+}
+
+/**
+ * The instance's defaults as one organization sees them: its own DVR limit
+ * when an instance administrator set one (CFGM-09).
+ */
+export async function orgInstanceDefaults(orgId: string, executor: Executor = db) {
+  const limits = await resolveOrgLimits(orgId, executor);
+  return { ...instanceDefaults(), liveDvrMaxSeconds: limits.liveDvrMaxSeconds };
 }
 
 /** Whether the signed-in caller has two-factor authentication on; API keys (no user) pass. */
@@ -171,7 +202,7 @@ async function patchError(
     const bad = list ? invalidIpRule(list) : null;
     if (bad !== null) return `"${bad}" is not an IP address or CIDR range`;
   }
-  const { liveDvrMaxSeconds } = instanceDefaults();
+  const { liveDvrMaxSeconds } = await orgInstanceDefaults(orgId);
   if (patch.liveDvrWindowSeconds !== undefined && patch.liveDvrWindowSeconds > liveDvrMaxSeconds) {
     return liveDvrMaxSeconds === 0
       ? "DVR is turned off on this server: liveDvrWindowSeconds must be 0"

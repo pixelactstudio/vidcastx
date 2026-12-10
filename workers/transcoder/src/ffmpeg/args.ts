@@ -30,6 +30,8 @@ export interface TranscodeArgsOptions {
   picture?: SourcePicture;
   toneMapping?: ToneMapping;
   loudnorm?: boolean;
+  /** FFmpeg's key info file: encrypt every segment with AES-128 (MKT-04). */
+  keyInfoPath?: string;
 }
 
 /** Builds the full FFmpeg argument list for a multi-rendition HLS (ABR) transcode. */
@@ -58,6 +60,7 @@ export function buildTranscodeArgs(options: TranscodeArgsOptions): string[] {
     `${options.segmentSeconds ?? DEFAULT_SEGMENT_SECONDS}`,
     "-hls_playlist_type",
     "vod",
+    ...(options.keyInfoPath === undefined ? [] : ["-hls_key_info_file", options.keyInfoPath]),
     "-hls_segment_filename",
     path.join(outputDir, "%v_segment%03d.ts"),
     "-master_pl_name",

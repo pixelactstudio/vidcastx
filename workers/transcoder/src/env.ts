@@ -36,6 +36,8 @@ export const env = createEnv({
     HW_ENCODER: z.enum(H264_ENCODERS).default("libx264"),
     // Transcodes run in parallel on this worker.
     CONCURRENT_JOBS: z.coerce.number().int().min(1).default(2),
+    // Images of the image API (thumbnails at a time, animated GIF/WebP) rendered in parallel, next to the transcodes.
+    IMAGE_CONCURRENT_JOBS: z.coerce.number().int().min(1).default(2),
     // How long SIGTERM waits for in-flight transcodes before exiting.
     SHUTDOWN_GRACE_SECONDS: z.coerce.number().int().min(0).default(30),
     // Port of the HTTP health endpoint (`GET /health`: 200 while the worker runs and is ready, 503 otherwise).

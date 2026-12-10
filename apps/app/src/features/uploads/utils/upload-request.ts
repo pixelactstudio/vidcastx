@@ -17,7 +17,7 @@ export interface UploadFileInfo {
 /** Why a file cannot be uploaded, or `null` when it can. */
 export function validateUploadFile(file: UploadFileInfo): string | null {
   if (!videoFileExtension(file.name)) {
-    return "Choose a video file (MP4, MOV, WebM, MKV, MXF and similar).";
+    return "Choose a video or audio file (MP4, MOV, WebM, MKV, MXF, MP3, WAV and similar).";
   }
   if (file.name.length > MAX_FILENAME_LENGTH) return "The file name is too long.";
   if (file.size === 0) return "The file is empty.";
@@ -27,7 +27,7 @@ export function validateUploadFile(file: UploadFileInfo): string | null {
 
 /** The type to declare for the upload; browsers leave it empty, or generic, for some containers. */
 export function resolveContentType(file: Pick<UploadFileInfo, "name" | "type">): string {
-  if (file.type.startsWith("video/")) return file.type;
+  if (file.type.startsWith("video/") || file.type.startsWith("audio/")) return file.type;
   const extension = videoFileExtension(file.name);
   return extension ? mimeTypeOf(extension) : "video/mp4";
 }

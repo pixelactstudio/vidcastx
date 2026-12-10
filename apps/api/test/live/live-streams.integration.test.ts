@@ -196,10 +196,10 @@ describe("LIVE_DVR_MAX_SECONDS", () => {
     const session = await createSession();
     const defaults = await liveApi.limits.get({ headers: session.headers });
     expect(defaults.status).toBe(200);
-    expect(defaults.data).toEqual({ dvrMaxSeconds: 14_400 });
+    expect(defaults.data).toMatchObject({ dvrMaxSeconds: 14_400 });
 
     liveSettings.dvrMaxSeconds = 0;
-    expect((await liveApi.limits.get({ headers: session.headers })).data).toEqual({ dvrMaxSeconds: 0 });
+    expect((await liveApi.limits.get({ headers: session.headers })).data).toMatchObject({ dvrMaxSeconds: 0 });
     // Like every live route: signed in, and only while live is on.
     expect((await liveApi.limits.get()).status).toBe(401);
     liveSettings.enabled = false;

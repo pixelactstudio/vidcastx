@@ -31,7 +31,7 @@ These are left out on purpose:
 - Publishing on-demand videos to other platforms. Live streams can be forwarded to YouTube, Twitch or any RTMP server with simulcast, but videos stay in Vidcastx.
 - A built-in CDN. Segments come from your storage, or from a CDN you put in front of the API ([CDN delivery](/docs/self-hosting/cdn)).
 - Analytics beyond a view count per video: no watch time, engagement or quality-of-experience metrics.
-- DRM. A `signed` video needs a valid token to play, but its segments are not encrypted.
+- DRM (Widevine, FairPlay, PlayReady). A `signed` video needs a valid token to play, and [HLS encryption](/docs/video/transcoding#encryption) (AES-128) is optional, but a viewer who can play a video can save it.
 - Client SDKs for the API. You call the REST API directly, with the [OpenAPI reference](/docs/api-reference). The player is the one published package.
 - Deployment kits such as Terraform modules or Helm charts. The supported install is Docker Compose.
 

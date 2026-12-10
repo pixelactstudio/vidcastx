@@ -40,7 +40,7 @@ export const API_TAGS = [
   {
     name: "Organization",
     description:
-      "The organization's settings (defaults for new videos and live streams, AI, trash, branding), its email domains, folder access and child organizations.",
+      "The organization's settings (defaults for new videos and live streams, media, AI, trash, branding), its limits, email domains, folder access and child organizations.",
   },
   {
     name: "Audit",
@@ -49,7 +49,8 @@ export const API_TAGS = [
   },
   {
     name: "Admin",
-    description: "Instance administration for the people `INSTANCE_ADMIN_EMAILS` names: users and organizations.",
+    description:
+      "Instance administration for the people `INSTANCE_ADMIN_EMAILS` names: users, organizations and per-organization limits.",
   },
   {
     name: "System",

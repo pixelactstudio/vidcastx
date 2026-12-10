@@ -9,6 +9,7 @@ import type {
   LiveRecordingJobData,
   TranscodeJobData,
   VideoAiJobData,
+  VideoImageJobData,
   VideoIngestJobData,
   WebhookDeliveryJobData,
 } from "./types";
@@ -76,6 +77,15 @@ export async function removeFinishedTranscodeJobs(videoId: string, lastRound: nu
     if (state === "failed" || state === "completed") await job.remove();
   }
 }
+
+/**
+ * Images rendered on request (API-24): short jobs, one try (the next request
+ * asks again), gone from Redis once done.
+ */
+export const videoImageQueue = new Queue<VideoImageJobData>(QUEUES.VIDEO_IMAGE, {
+  connection: redis,
+  defaultJobOptions: { attempts: 1, removeOnComplete: true, removeOnFail: { age: 60 * 60 } },
+});
 
 export const webhookDeliveryQueue = new Queue<WebhookDeliveryJobData>(QUEUES.WEBHOOK_DELIVERY, {
   connection: redis,

@@ -23,9 +23,11 @@ These apply only when the server has AI set up ([AI providers](/docs/self-hostin
 - **Translate captions** adds a caption track in each language below.
 - **Choose this organization's languages**: off, captions are translated into the server's languages (listed under the switch). On, type your own, such as `es, fr, pt-BR`; leave the field empty to translate into none.
 
-## Trash and playback tokens
+## Retention and playback tokens
 
 **Keep trashed videos for (days)**: 1 to 365. The hourly purge deletes a trashed video for good once it is older than this. Empty: 30 days.
+
+**Keep source files for (days)**: how long a ready video's original upload is kept. The playable renditions stay. `0` keeps originals for good. Empty: the server's `SOURCE_RETENTION_DAYS`, or for good when it is unset. Retrying, downloads and clips read the original, so once it is deleted they need the file to be replaced. On a video's page, **Keep source file** keeps that video's original whatever this says.
 
 **Playback token lifetime (minutes)**: how long a playback token lasts when it is minted without a lifetime. Up to seven days. Empty: 60 minutes.
 

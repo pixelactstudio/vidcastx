@@ -107,7 +107,7 @@ describe("dispatchFairly", () => {
 });
 
 describe("the scheduled jobs", () => {
-  it("are the dispatcher, the live reconciler, the live recording sweeper, maintenance, retention, the trash, draft and account purges, the stale-job reaper, scheduled publishing and the upload timeout", () => {
+  it("are the dispatcher, the live reconciler, the live recording sweeper, maintenance, retention, source retention, the trash, draft and account purges, the stale-job reaper, scheduled publishing and the upload timeout", () => {
     expect(Object.keys(jobs).toSorted()).toEqual([
       "account-purge",
       "draft-purge",
@@ -117,6 +117,7 @@ describe("the scheduled jobs", () => {
       "maintenance",
       "retention",
       "scheduled-publish",
+      "source-retention",
       "stale-job-reaper",
       "trash-purge",
       "upload-timeout",

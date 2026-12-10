@@ -69,6 +69,8 @@ describe("GET /api/v1/playback/:playbackId", () => {
       recordingPlaybackId: null,
       recordingToken: null,
       webrtcUrl: null,
+      hasVideo: true,
+      downloads: [],
       callsToAction: [],
     });
   });

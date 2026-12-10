@@ -9,6 +9,8 @@ export * from "./webhook-schema";
 export * from "./upload-schema";
 export * from "./live-stream-schema";
 export * from "./organization-settings-schema";
+export * from "./organization-limits-schema";
+export * from "./media-schema";
 export * from "./playlist-schema";
 export * from "./video-review-schema";
 export * from "./viewer-progress-schema";

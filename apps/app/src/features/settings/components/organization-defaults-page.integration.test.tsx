@@ -11,6 +11,7 @@ const SETTINGS = "/api/v1/organization/settings";
 const stored = {
   defaultVisibility: "private",
   defaultFolderId: null,
+  requireTwoFactor: false,
   requireReview: false,
   aiEnabled: true,
   aiCaptions: true,
@@ -19,7 +20,13 @@ const stored = {
   aiTranslation: true,
   captionLanguages: null,
   trashRetentionDays: null,
+  sourceRetentionDays: null,
   playbackTokenTtlSeconds: null,
+  defaultMp4Support: null,
+  maxResolution: null,
+  hevcEnabled: false,
+  av1Enabled: false,
+  hlsEncryption: false,
   liveLatency: "standard",
   liveDvrWindowSeconds: 0,
   liveRecordingEnabled: true,
@@ -38,6 +45,7 @@ const stored = {
   instanceDefaults: {
     captionLanguages: ["es"],
     trashRetentionDays: 30,
+    sourceRetentionDays: 0,
     playbackTokenTtlSeconds: 3600,
     liveDvrMaxSeconds: 14_400,
   },
@@ -57,18 +65,19 @@ function fakeSettingsServer() {
 }
 
 describe("Defaults page", () => {
-  test("saves the trash retention and token lifetime an admin sets", async () => {
+  test("saves the trash and source retention and token lifetime an admin sets", async () => {
     const api = fakeSettingsServer();
     const { user } = await renderInApp(<OrganizationDefaultsPage />, { role: "admin" });
 
     const days = await screen.findByLabelText("Keep trashed videos for (days)");
     await user.type(days, "7");
+    await user.type(screen.getByLabelText("Keep source files for (days)"), "90");
     await user.type(screen.getByLabelText("Playback token lifetime (minutes)"), "15");
-    await user.click(screen.getAllByRole("button", { name: "Save" })[2] ?? days);
+    await user.click(screen.getAllByRole("button", { name: "Save" })[3] ?? days);
 
     await waitFor(() => {
       expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([
-        { trashRetentionDays: 7, playbackTokenTtlSeconds: 900 },
+        { trashRetentionDays: 7, sourceRetentionDays: 90, playbackTokenTtlSeconds: 900 },
       ]);
     });
   });
@@ -92,11 +101,59 @@ describe("Defaults page", () => {
     const { user } = await renderInApp(<OrganizationDefaultsPage />, { role: "owner" });
 
     await user.click(await screen.findByRole("switch", { name: "Run AI on new videos" }));
-    await user.click(screen.getAllByRole("button", { name: "Save" })[1] ?? document.body);
+    await user.click(screen.getAllByRole("button", { name: "Save" })[2] ?? document.body);
 
     await waitFor(() => {
       expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([
         expect.objectContaining({ aiEnabled: false, captionLanguages: null }),
+      ]);
+    });
+  });
+
+  test("saves downloads, 4K, HEVC and encryption as the media defaults", async () => {
+    const api = fakeSettingsServer();
+    const { user } = await renderInApp(<OrganizationDefaultsPage />, { role: "admin" });
+
+    await user.selectOptions(await screen.findByLabelText("Downloads"), "capped-1080p");
+    await user.selectOptions(screen.getByLabelText("Highest resolution"), "2160");
+    await user.click(screen.getByRole("switch", { name: "HEVC renditions" }));
+    await user.click(screen.getByRole("switch", { name: "Encrypt segments (AES-128)" }));
+    await user.click(screen.getAllByRole("button", { name: "Save" })[1] ?? document.body);
+
+    await waitFor(() => {
+      expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([
+        {
+          defaultMp4Support: "capped-1080p",
+          maxResolution: 2160,
+          hevcEnabled: true,
+          av1Enabled: false,
+          hlsEncryption: true,
+        },
+      ]);
+    });
+  });
+
+  test("sends null for the server's default resolution and no downloads", async () => {
+    const api = installFakeApi()
+      .on("GET", SETTINGS, reply({ ...stored, defaultMp4Support: "audio-only", maxResolution: 1440 }))
+      .on("PATCH", SETTINGS, reply(stored))
+      .on(
+        "GET",
+        "/api/v1/folders/browse",
+        reply({ folder: null, folders: [], pinnedFolders: [], videos: [], pinnedVideos: [], ancestors: [] }),
+      );
+    const { user } = await renderInApp(<OrganizationDefaultsPage />, { role: "owner" });
+
+    const downloads = await screen.findByLabelText("Downloads");
+    expect(downloads).toHaveValue("audio-only");
+    expect(screen.getByLabelText("Highest resolution")).toHaveValue("1440");
+    await user.selectOptions(downloads, "none");
+    await user.selectOptions(screen.getByLabelText("Highest resolution"), "");
+    await user.click(screen.getAllByRole("button", { name: "Save" })[1] ?? document.body);
+
+    await waitFor(() => {
+      expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([
+        expect.objectContaining({ defaultMp4Support: null, maxResolution: null }),
       ]);
     });
   });
@@ -107,7 +164,7 @@ describe("Defaults page", () => {
 
     await user.click(await screen.findByRole("switch", { name: "Public watch page" }));
     await user.type(screen.getByLabelText("Allowed embed domains"), "example.com{Enter}*.acme.io");
-    await user.click(screen.getAllByRole("button", { name: "Save" })[5] ?? document.body);
+    await user.click(screen.getAllByRole("button", { name: "Save" })[6] ?? document.body);
 
     await waitFor(() => {
       expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([
@@ -121,7 +178,7 @@ describe("Defaults page", () => {
     const { user } = await renderInApp(<OrganizationDefaultsPage />, { role: "admin" });
 
     await user.type(await screen.findByLabelText("Allowed embed domains"), "https://example.com/page");
-    await user.click(screen.getAllByRole("button", { name: "Save" })[5] ?? document.body);
+    await user.click(screen.getAllByRole("button", { name: "Save" })[6] ?? document.body);
 
     expect(await screen.findByText(/is not a host name/)).toBeVisible();
     expect(api.requestsTo("PATCH", SETTINGS)).toHaveLength(0);
@@ -133,7 +190,7 @@ describe("Defaults page", () => {
 
     await user.type(await screen.findByLabelText("Allowed addresses"), "10.0.0.0/8");
     await user.type(screen.getByLabelText("Blocked addresses"), "10.0.0.7");
-    await user.click(screen.getAllByRole("button", { name: "Save" })[6] ?? document.body);
+    await user.click(screen.getAllByRole("button", { name: "Save" })[7] ?? document.body);
 
     await waitFor(() => {
       expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([
@@ -147,7 +204,7 @@ describe("Defaults page", () => {
     const { user } = await renderInApp(<OrganizationDefaultsPage />, { role: "owner" });
 
     await user.type(await screen.findByLabelText("Player colour"), "#ff5500");
-    await user.click(screen.getAllByRole("button", { name: "Save" })[4] ?? document.body);
+    await user.click(screen.getAllByRole("button", { name: "Save" })[5] ?? document.body);
 
     await waitFor(() => {
       expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([

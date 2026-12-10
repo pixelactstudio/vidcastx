@@ -18,6 +18,7 @@ import { isLive } from "@server/live/transitions";
 import { aiUsageReport } from "@server/modules/v1/ai/usage-report";
 import { FolderService, presentFolder } from "@server/modules/v1/folders/service";
 import { LiveStreamService } from "@server/modules/v1/live-streams/service";
+import { MediaService } from "@server/modules/v1/media/service";
 import { resolveOrgDefaults } from "@server/modules/v1/organization-settings/service";
 import { playbackSettings, playbackTokenTtl } from "@server/modules/v1/playback/settings";
 import { signPlaybackToken } from "@server/modules/v1/playback/token";
@@ -356,6 +357,34 @@ const createVideoFromUrl = defineTool({
     if (!created.ok) return refuse(created.error.replace("input.url", "url"));
     await emitVideoEvent("video.created", created.video.id);
     await startIngest({ videoId: created.video.id, orgId: principal.orgId, url });
+    return ok(created.video);
+  },
+});
+
+const createClip = defineTool({
+  name: "create_clip",
+  title: "Create a clip",
+  description:
+    "Make a new video from part of a ready video: from `start` to `end` seconds, cut on the server from its kept source file and then processed like an upload. Returns the new video, queued; check progress with get_video. It starts private unless its folder makes new videos public. Fails when the video is not ready or its source file was deleted by the retention policy.",
+  input: z.object({
+    videoId: VideoId.describe("The ready video to clip (vid_…)"),
+    start: z.number().min(0).describe("Seconds into the video the clip starts at"),
+    end: z.number().positive().describe("Seconds into the video the clip ends at, at least a second after start"),
+    title: z.string().trim().min(1).max(200).optional().describe("Title; defaults to the video's title with (clip)"),
+    description: z.string().max(5000).optional().describe("Description"),
+    folderId: FolderId.optional().describe("Folder to put the clip in (from list_folders); the root by default"),
+  }),
+  scope: "videos:write",
+  hints: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  run: async ({ videoId, start, end, ...settings }, { principal }) => {
+    const created = await MediaService.createClip(
+      principal.userId,
+      principal.orgId,
+      { ...settings, input: { videoId, start, end } },
+      principal.folderIds,
+    );
+    if (!created.ok) return refuse(created.error);
+    await emitVideoEvent("video.created", created.video.id);
     return ok(created.video);
   },
 });
@@ -739,6 +768,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
   listFolders,
   listCaptions,
   createVideoFromUrl,
+  createClip,
   updateVideo,
   setVideoVisibility,
   createFolder,

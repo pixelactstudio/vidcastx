@@ -6,12 +6,12 @@ import { Elysia } from "elysia";
 
 import type { OrganizationSettingsRow } from "./service";
 import { ErrorResponse, OrganizationSettingsResponse, UpdateOrganizationSettingsBody } from "./model";
-import { instanceDefaults, OrganizationSettingsService } from "./service";
+import { OrganizationSettingsService, orgInstanceDefaults } from "./service";
 
 const errors = { 401: ErrorResponse, 403: ErrorResponse };
 
 /** The stored settings as the API returns them: an allowlist, plus the instance's defaults. */
-function presentSettings(row: OrganizationSettingsRow) {
+function presentSettings(row: OrganizationSettingsRow, defaults: Awaited<ReturnType<typeof orgInstanceDefaults>>) {
   return {
     defaultVisibility: row.defaultVisibility,
     defaultFolderId: row.defaultFolderId,
@@ -22,7 +22,13 @@ function presentSettings(row: OrganizationSettingsRow) {
     aiTranslation: row.aiTranslation,
     captionLanguages: row.captionLanguages,
     trashRetentionDays: row.trashRetentionDays,
+    sourceRetentionDays: row.sourceRetentionDays,
     playbackTokenTtlSeconds: row.playbackTokenTtlSeconds,
+    defaultMp4Support: row.defaultMp4Support,
+    maxResolution: row.maxResolution,
+    hevcEnabled: row.hevcEnabled,
+    av1Enabled: row.av1Enabled,
+    hlsEncryption: row.hlsEncryption,
     liveLatency: row.liveLatency,
     liveDvrWindowSeconds: row.liveDvrWindowSeconds,
     liveRecordingEnabled: row.liveRecordingEnabled,
@@ -40,7 +46,7 @@ function presentSettings(row: OrganizationSettingsRow) {
     brandLogoUrl: row.brandLogoUrl,
     brandPlayerColor: row.brandPlayerColor,
     updatedAt: row.updatedAt,
-    instanceDefaults: instanceDefaults(),
+    instanceDefaults: defaults,
   };
 }
 
@@ -59,7 +65,8 @@ export const organizationSettingsController = new Elysia({
   .get(
     "/",
     async function getOrganizationSettings({ principal }) {
-      return presentSettings(await OrganizationSettingsService.get(principal.orgId));
+      const row = await OrganizationSettingsService.get(principal.orgId);
+      return presentSettings(row, await orgInstanceDefaults(principal.orgId));
     },
     {
       detail: operation("Organization", "Get the organization's settings", {
@@ -84,7 +91,7 @@ export const organizationSettingsController = new Elysia({
       });
       // Watch pages, embeds and playback read the pages, restrictions and branding through a cache.
       await invalidateOrganizationViewerSettings(principal.orgId);
-      return presentSettings(result.settings);
+      return presentSettings(result.settings, await orgInstanceDefaults(principal.orgId));
     },
     {
       requireManager: true,

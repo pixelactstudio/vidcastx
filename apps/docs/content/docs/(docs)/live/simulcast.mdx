@@ -5,7 +5,7 @@ description: Forward a live stream, without re-encoding, to YouTube, Twitch or a
 
 Simulcast forwards a live stream to other platforms while it is live. You add a target with the platform's RTMP or RTMPS server and stream key, and while the stream is live the live worker sends it there too, at the same time as viewers watch it through Vidcastx. Your encoder keeps one upload; Vidcastx does the fan-out.
 
-Each stream can have up to 5 targets. They persist across sessions: add them once, and every broadcast goes to all enabled targets.
+Each stream can have up to 5 targets, unless the server sets another number (`LIVE_MAX_SIMULCAST_TARGETS`, or a limit of your organization's). They persist across sessions: add them once, and every broadcast goes to all enabled targets.
 
 ## Requirements
 

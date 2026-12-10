@@ -2,20 +2,25 @@ import fs from "node:fs";
 import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { TranscodeJobData } from "@vidcastx/queue/types";
+import type { ExtraCodec, TranscodeJobData, TranscodeOutputOptions } from "@vidcastx/queue/types";
 import type { SourcePicture, ToneMapping } from "@vidcastx/worker-kit/ffmpeg/filters";
 import type { ProbeResult } from "@vidcastx/worker-kit/ffmpeg/probe";
 import type { StreamVariant } from "@vidcastx/worker-kit/ffmpeg/variants";
 import type { Logger } from "@vidcastx/worker-kit/logger";
 import type { Job } from "bullmq";
+import { UnrecoverableError } from "bullmq";
 
 import { downloadToPath, headObject, uploadFile } from "@vidcastx/storage";
-import { MediaToolError } from "@vidcastx/worker-kit/ffmpeg/run";
+import { MediaToolError, runFfmpeg } from "@vidcastx/worker-kit/ffmpeg/run";
 import { startHeartbeat } from "@vidcastx/worker-kit/heartbeat";
 
+import type { ReportedAudioTrack, ReportedStaticRendition } from "./api";
 import type { RunLimits } from "./ffmpeg/limits";
+import type { MediaContext } from "./media-outputs";
 import type { TranscoderSettings } from "./settings";
-import { notifyApiStatus, notifyApiStoryboard } from "./api";
+import { notifyApiAudioTrack, notifyApiStaticRenditions, notifyApiStatus, notifyApiStoryboard } from "./api";
+import { renderCodecLadders } from "./codec-ladders";
+import { createHlsKey } from "./encryption";
 import { classifyFailure, errorForQueue, reportFailure } from "./failure";
 import {
   AUDIO_CONTENT_TYPE,
@@ -27,13 +32,22 @@ import {
   runFFmpegTranscode,
   thumbnailOffsetSeconds,
 } from "./ffmpeg";
+import { LOUDNORM_FILTER } from "./ffmpeg/args";
+import { AUDIO_ONLY_RENDITION, buildUploadedTrackArgs } from "./ffmpeg/audio-hls";
 import { detectToneMapping } from "./ffmpeg/capabilities";
 import { limitsFor } from "./ffmpeg/limits";
 import { planRenditions } from "./ffmpeg/transcode";
 import { checkSource, checkSourceSize } from "./guardrails";
-import { playlistDurationSeconds } from "./hls";
+import { ladderContentType, playlistDurationSeconds } from "./hls";
 import { Liveness } from "./liveness";
 import { logger } from "./log";
+import {
+  cutClip,
+  makeWaveformPoster,
+  renderSourceAudioTracks,
+  renderStaticRenditions,
+  runAudioLadder,
+} from "./media-outputs";
 import { downloadProgress, transcodeProgress, uploadProgress } from "./progress";
 import { assertScratchSpace } from "./scratch";
 import { settingsFromEnv } from "./settings";
@@ -45,6 +59,8 @@ import { jobWorkspacePath } from "./workspace";
 export type TranscodeJobResult =
   | { status: "success"; playbackUrl: string }
   | { status: "storyboard"; storyboardKey: string }
+  | { status: "static_renditions"; ready: number }
+  | { status: "audio_track"; playlistKey: string | null }
   | { status: "superseded" };
 
 interface TranscodeProcessorOptions {
@@ -58,9 +74,21 @@ interface TranscodeProcessorOptions {
 export function createTranscodeProcessor({ heartbeatIntervalMs, settings }: TranscodeProcessorOptions = {}) {
   return (job: Job<TranscodeJobData>): Promise<TranscodeJobResult> => {
     const resolved = settings ?? settingsFromEnv();
-    return job.data.kind === "storyboard"
-      ? backfillStoryboard(job, resolved)
-      : transcodeVideo(job, resolved, heartbeatIntervalMs);
+    switch (job.data.kind) {
+      case "storyboard": {
+        return backfillStoryboard(job, resolved);
+      }
+      case "static_renditions": {
+        return backfillStaticRenditions(job, resolved);
+      }
+      case "audio_track": {
+        return packageAudioTrack(job, resolved);
+      }
+      case "transcode":
+      case undefined: {
+        return transcodeVideo(job, resolved, heartbeatIntervalMs);
+      }
+    }
   };
 }
 
@@ -68,6 +96,9 @@ export const processTranscodeJob = createTranscodeProcessor();
 
 /** Stands in for the heartbeat's `stop` until the heartbeat has started. */
 const noHeartbeat = (): Promise<void> => Promise.resolve();
+
+/** Probe options of every job here: an audio-only source is a valid input (TX-30). */
+const AUDIO_ONLY = { allowAudioOnly: true } as const;
 
 /** Progress is logged at most once per this many percent, at debug level. */
 const PROGRESS_LOG_STEP = 10;
@@ -118,29 +149,72 @@ async function downloadSource(
   }
 }
 
-/** The duration to report: the probe's, or for a file that does not say, what the top rendition plays. */
-async function playedDuration(probe: ProbeResult, outputDir: string, top: StreamVariant | undefined): Promise<number> {
-  if (probe.durationKnown || !top) return probe.duration;
-  return playlistDurationSeconds(await fsp.readFile(path.join(outputDir, `${top.name}_playlist.m3u8`), "utf8"));
+/**
+ * A clip's own source (MKT-28): cut from its parent's source on the first
+ * attempt and stored at `s3InputKey`, so a retry downloads the cut instead
+ * of cutting again. Any other video downloads its source.
+ */
+async function obtainSource(
+  job: Job<TranscodeJobData>,
+  inputPath: string,
+  settings: TranscoderSettings,
+  liveness: Liveness,
+): Promise<void> {
+  const { clip, s3InputKey } = job.data;
+  if (clip === undefined || (await headObject(s3InputKey)) !== null) {
+    await downloadSource(s3InputKey, inputPath, settings, liveness);
+    return;
+  }
+  const parentPath = path.join(path.dirname(inputPath), "parent-source");
+  await downloadSource(clip.sourceKey, parentPath, settings, liveness);
+  const parent = await probeVideo(parentPath, [], undefined, AUDIO_ONLY);
+  await cutClip(parentPath, inputPath, clip, parent, {
+    ...limitsFor(clip.end - clip.start, settings.limits),
+    onProgress: () => {
+      liveness.tick();
+    },
+  });
+  await fsp.rm(parentPath, { force: true });
+  await uploadFile(s3InputKey, fs.createReadStream(inputPath), "video/mp4");
+}
+
+/** The duration to report: the probe's, or for a file that does not say, what the top playlist plays. */
+async function playedDuration(probe: ProbeResult, outputDir: string, topPlaylist: string): Promise<number> {
+  if (probe.durationKnown) return probe.duration;
+  return playlistDurationSeconds(await fsp.readFile(path.join(outputDir, topPlaylist), "utf8"));
+}
+
+/** Upload every file of `directory` under `prefix/`, each with its ladder content type. */
+async function uploadFolder(
+  directory: string,
+  prefix: string,
+  onUploaded?: (done: number, total: number) => Promise<void>,
+): Promise<void> {
+  const files = await fsp.readdir(directory);
+  let done = 0;
+  for (const fileName of files) {
+    await uploadFile(
+      `${prefix}/${fileName}`,
+      fs.createReadStream(path.join(directory, fileName)),
+      ladderContentType(fileName),
+    );
+    done++;
+    await onUploaded?.(done, files.length);
+  }
 }
 
 /** Upload the HLS ladder, every playlist and segment, under `processed/{orgId}/{videoId}/`. */
 async function uploadLadder(job: Job<TranscodeJobData>, outputDir: string, liveness: Liveness): Promise<string> {
-  const { orgId, videoId } = job.data;
-  const outputFiles = await fsp.readdir(outputDir);
-  let uploadedCount = 0;
-  for (const fileName of outputFiles) {
-    const contentType = fileName.endsWith(".m3u8") ? "application/vnd.apple.mpegurl" : "video/MP2T";
-    await uploadFile(
-      `processed/${orgId}/${videoId}/${fileName}`,
-      fs.createReadStream(path.join(outputDir, fileName)),
-      contentType,
-    );
-    uploadedCount++;
+  const prefix = processedPrefix(job);
+  await uploadFolder(outputDir, prefix, async (done, total) => {
     liveness.tick();
-    await job.updateProgress(uploadProgress(uploadedCount, outputFiles.length));
-  }
-  return `processed/${orgId}/${videoId}/master.m3u8`;
+    await job.updateProgress(uploadProgress(done, total));
+  });
+  return `${prefix}/master.m3u8`;
+}
+
+function processedPrefix(job: Job<TranscodeJobData>): string {
+  return `processed/${job.data.orgId}/${job.data.videoId}`;
 }
 
 interface DerivedContext {
@@ -149,6 +223,8 @@ interface DerivedContext {
   workspace: string;
   duration: number;
   hasAudio: boolean;
+  /** False for an audio-only source: a waveform poster, and no preview or storyboard. */
+  hasVideo: boolean;
   picture: SourcePicture;
   toneMapping: ToneMapping;
   limits: RunLimits;
@@ -235,8 +311,21 @@ function makeStoryboard(context: DerivedContext): Promise<string> {
   });
 }
 
+/** An audio-only source: its waveform as the poster, and the speech track. */
+async function renderAudioOnlyOutputs(context: DerivedContext): Promise<DerivedKeys> {
+  const { job, inputPath, workspace, limits, log } = context;
+  const thumbnailKey = await bestEffort("waveform poster", log, () =>
+    makeWaveformPoster({ orgId: job.data.orgId, videoId: job.data.videoId, inputPath, workspace, limits }),
+  );
+  const audioKey = context.settings.outputs.has("audio")
+    ? await bestEffort("speech track", log, () => makeSpeechTrack(context))
+    : undefined;
+  return { thumbnailKey, audioKey };
+}
+
 /** Poster (always), hover preview, speech track and storyboard (as TRANSCODE_OUTPUTS says). */
 async function renderDerivedOutputs(context: DerivedContext): Promise<DerivedKeys> {
+  if (!context.hasVideo) return renderAudioOnlyOutputs(context);
   const { outputs } = context.settings;
   const { log } = context;
   const [thumbnailKey, previewKey] = await Promise.all([
@@ -274,19 +363,135 @@ function logFailure(log: Logger, message: string, error: unknown): void {
   });
 }
 
+/** What the ladder step made: the H.264 renditions (none for audio-only) and the playlist that plays longest. */
+interface LadderResult {
+  variants: StreamVariant[];
+  topPlaylist: string;
+}
+
+interface LadderStep {
+  job: Job<TranscodeJobData>;
+  probe: ProbeResult;
+  inputPath: string;
+  outputDir: string;
+  encoding: TranscoderSettings["encoding"];
+  maxHeight: number;
+  toneMapping: ToneMapping;
+  limits: RunLimits;
+  keyInfoPath: string | undefined;
+  log: Logger;
+}
+
+/** Encode the H.264 ladder, or the single AAC rendition of an audio-only source (TX-30). */
+async function encodeLadder(step: LadderStep): Promise<LadderResult> {
+  const { job, probe, inputPath, outputDir, encoding, toneMapping, limits, keyInfoPath, log } = step;
+  const encrypted = keyInfoPath === undefined ? {} : { keyInfoPath };
+  if (!probe.hasVideo) {
+    log.info("transcoding audio only", { durationSeconds: probe.duration, tracks: probe.audioStreams.length });
+    await runAudioLadder(step, outputDir, {
+      ...encrypted,
+      ...(encoding.loudnorm ? { audioFilter: LOUDNORM_FILTER } : {}),
+    });
+    return { variants: [], topPlaylist: `${AUDIO_ONLY_RENDITION}_playlist.m3u8` };
+  }
+  const variants = planRenditions(probe, encoding, step.maxHeight);
+  log.info("transcoding", {
+    width: probe.width,
+    height: probe.height,
+    fps: probe.fps,
+    durationSeconds: probe.duration,
+    hdr: probe.hdr,
+    toneMapping: probe.hdr === null ? undefined : toneMapping,
+    interlaced: probe.interlaced,
+    renditions: variants.map((variant) => variant.name),
+    encrypted: keyInfoPath !== undefined,
+  });
+  const logProgress = progressLogger(log);
+  await runFFmpegTranscode({
+    inputPath,
+    outputDir,
+    probe,
+    variants,
+    encoding,
+    toneMapping,
+    limits,
+    ...encrypted,
+    onProgress: (percent) => {
+      logProgress(percent);
+      void job.updateProgress(transcodeProgress(percent));
+    },
+  });
+  const [top] = variants;
+  return { variants, topPlaylist: `${top?.name ?? ""}_playlist.m3u8` };
+}
+
+/** The extra codec ladders asked for (MKT-08); none with encryption, which covers the H.264 ladder only. */
+async function encodeExtraCodecs(
+  step: LadderStep,
+  variants: StreamVariant[],
+  codecs: readonly ExtraCodec[],
+): Promise<ExtraCodec[]> {
+  if (codecs.length === 0) return [];
+  if (step.keyInfoPath !== undefined) {
+    step.log.warn("extra codec ladders are skipped for an encrypted video", { codecs });
+    return [];
+  }
+  return renderCodecLadders(
+    {
+      inputPath: step.inputPath,
+      outputDir: step.outputDir,
+      probe: step.probe,
+      variants,
+      encoding: step.encoding,
+      limits: step.limits,
+      log: step.log,
+    },
+    codecs,
+  );
+}
+
+/** The ready report's media fields beyond the keys: tracks, downloads, key and codecs, each only when there is one. */
+function mediaReport(details: {
+  probe: ProbeResult;
+  top: StreamVariant | undefined;
+  audioTracks: ReportedAudioTrack[];
+  staticRenditions: ReportedStaticRendition[];
+  keyHex: string | undefined;
+  codecs: ExtraCodec[];
+}) {
+  const { probe, top } = details;
+  return {
+    hasVideo: probe.hasVideo,
+    // What plays at best, not what was uploaded: a 4K source capped at 1080p reports 1080p.
+    ...(probe.hasVideo ? { resolution: `${String(top?.height ?? probe.height)}p` } : {}),
+    ...(details.audioTracks.length > 0 ? { audioTracks: details.audioTracks } : {}),
+    ...(details.staticRenditions.length > 0 ? { staticRenditions: details.staticRenditions } : {}),
+    ...(details.keyHex === undefined ? {} : { encryptionKey: details.keyHex }),
+    ...(details.codecs.length > 0 ? { codecs: details.codecs } : {}),
+  };
+}
+
+/** The operator's settings with this video's poster time (MKT-44 replace keeps it, the API sends it). */
+function withPosterTime(settings: TranscoderSettings, output: TranscodeOutputOptions): TranscoderSettings {
+  return output.posterSeconds === undefined ? settings : { ...settings, posterSeconds: output.posterSeconds };
+}
+
 /**
- * Transcode one video: download the source, render the HLS ladder, poster,
- * hover preview and speech track, upload them and report each step to the API.
+ * Transcode one video: download the source (or cut a clip's from its
+ * parent), render the HLS ladder with its extra codecs and audio tracks, the
+ * poster, hover preview, speech track and downloads, upload them and report
+ * each step to the API.
  */
 async function transcodeVideo(
   job: Job<TranscodeJobData>,
   settings: TranscoderSettings,
   heartbeatIntervalMs?: number,
 ): Promise<TranscodeJobResult> {
-  const { videoId, s3InputKey } = job.data;
+  const { videoId, orgId } = job.data;
+  const output = job.data.output ?? {};
   const log = jobLogger(job);
   const startedAt = Date.now();
-  log.info("transcode started");
+  log.info("transcode started", { output });
 
   // A unique temporary workspace for this specific job (not per video: duplicate jobs must not collide)
   const jobWorkspace = jobWorkspacePath(os.tmpdir(), job.id);
@@ -308,23 +513,13 @@ async function transcodeVideo(
     await fsp.mkdir(outputDir, { recursive: true });
 
     await job.updateProgress(downloadProgress());
-    await downloadSource(s3InputKey, inputPath, settings, liveness);
+    await obtainSource(job, inputPath, settings, liveness);
 
-    const probe = await probeVideo(inputPath);
+    const probe = await probeVideo(inputPath, [], undefined, AUDIO_ONLY);
     checkSource(probe, settings.source);
     const toneMapping = await toneMappingFor(probe, log);
     const picture: SourcePicture = { interlaced: probe.interlaced, hdr: probe.hdr };
-    const variants = planRenditions(probe, settings.encoding);
-    log.info("transcoding", {
-      width: probe.width,
-      height: probe.height,
-      fps: probe.fps,
-      durationSeconds: probe.duration,
-      hdr: probe.hdr,
-      toneMapping: probe.hdr === null ? undefined : toneMapping,
-      interlaced: probe.interlaced,
-      renditions: variants.map((variant) => variant.name),
-    });
+    const hlsKey = output.encrypt === true ? await createHlsKey(jobWorkspace) : undefined;
 
     const limits: RunLimits = {
       ...limitsFor(probe.duration, settings.limits),
@@ -332,41 +527,58 @@ async function transcodeVideo(
         liveness.tick();
       },
     };
-    const logProgress = progressLogger(log);
-    await runFFmpegTranscode({
+    const step: LadderStep = {
+      job,
+      probe,
       inputPath,
       outputDir,
-      probe,
-      variants,
       encoding: settings.encoding,
+      maxHeight: output.maxHeight ?? settings.encoding.maxHeight,
       toneMapping,
       limits,
-      onProgress: (percent) => {
-        logProgress(percent);
-        void job.updateProgress(transcodeProgress(percent));
-      },
-    });
+      keyInfoPath: hlsKey?.infoPath,
+      log,
+    };
+    const { variants, topPlaylist } = await encodeLadder(step);
+    const codecs = await encodeExtraCodecs(step, variants, output.codecs ?? []);
+    const media: MediaContext = {
+      orgId,
+      videoId,
+      inputPath,
+      workspace: jobWorkspace,
+      probe,
+      encoding: settings.encoding,
+      limits,
+      log,
+    };
+    const audioTracks = await renderSourceAudioTracks(media, outputDir, processedPrefix(job), hlsKey?.infoPath);
 
-    const [top] = variants;
-    const duration = await playedDuration(probe, outputDir, top);
+    const duration = await playedDuration(probe, outputDir, topPlaylist);
     const playbackKey = await uploadLadder(job, outputDir, liveness);
+    const derivedLimits: RunLimits = {
+      ...limitsFor(duration, settings.limits),
+      onProgress: () => {
+        liveness.tick();
+      },
+    };
     const derived = await renderDerivedOutputs({
       job,
       inputPath,
       workspace: jobWorkspace,
       duration,
       hasAudio: probe.hasAudio,
+      hasVideo: probe.hasVideo,
       picture,
       toneMapping,
-      limits: {
-        ...limitsFor(duration, settings.limits),
-        onProgress: () => {
-          liveness.tick();
-        },
-      },
-      settings,
+      limits: derivedLimits,
+      settings: withPosterTime(settings, output),
       log,
     });
+    const staticRenditions = await renderStaticRenditions(
+      { ...media, limits: derivedLimits },
+      output.staticRenditions ?? [],
+      toneMapping,
+    );
 
     // A beat landing after this report would set the ready video back to processing.
     await stopHeartbeat();
@@ -374,8 +586,7 @@ async function transcodeVideo(
       playbackKey,
       ...derived,
       duration: Math.round(duration),
-      // What plays at best, not what was uploaded: a 4K source capped at 1080p reports 1080p.
-      resolution: `${String(top?.height ?? probe.height)}p`,
+      ...mediaReport({ probe, top: variants[0], audioTracks, staticRenditions, keyHex: hlsKey?.keyHex, codecs }),
     });
 
     await job.updateProgress(100);
@@ -445,6 +656,117 @@ async function backfillStoryboard(
       return { status: "superseded" };
     }
     logFailure(log, "storyboard failed", error);
+    throw errorForQueue(error);
+  } finally {
+    await removeWorkspace(jobWorkspace, log);
+  }
+}
+
+/**
+ * Downloads-only job for a ready video whose downloads were turned on later
+ * (MKT-07): download the kept source, render the MP4/M4A asked for and
+ * record them. The video's status is never touched.
+ */
+async function backfillStaticRenditions(
+  job: Job<TranscodeJobData>,
+  settings: TranscoderSettings,
+): Promise<TranscodeJobResult> {
+  const { videoId, orgId, s3InputKey } = job.data;
+  const log = jobLogger(job);
+  const names = job.data.output?.staticRenditions ?? [];
+  log.info("downloads started", { names });
+  const jobWorkspace = jobWorkspacePath(os.tmpdir(), job.id);
+  const inputPath = path.join(jobWorkspace, "source-video.mp4");
+
+  try {
+    await freshWorkspace(jobWorkspace);
+    await downloadSource(s3InputKey, inputPath, settings, new Liveness());
+    await job.updateProgress(downloadProgress());
+    const probe = await probeVideo(inputPath, [], undefined, AUDIO_ONLY);
+    const renditions = await renderStaticRenditions(
+      {
+        orgId,
+        videoId,
+        inputPath,
+        workspace: jobWorkspace,
+        probe,
+        encoding: settings.encoding,
+        limits: limitsFor(probe.duration, settings.limits),
+        log,
+      },
+      names,
+      await toneMappingFor(probe, log),
+    );
+    await notifyApiStaticRenditions(videoId, renditions);
+    await job.updateProgress(100);
+    return { status: "static_renditions", ready: renditions.filter((entry) => entry.status === "ready").length };
+  } catch (error: unknown) {
+    if (isSupersededReport(error)) {
+      log.warn("superseded: the video is no longer ready or is gone; stopping");
+      return { status: "superseded" };
+    }
+    logFailure(log, "downloads failed", error);
+    // On the last attempt the API is told, so the downloads stop showing as being prepared.
+    await reportFailure(job, error, () =>
+      notifyApiStaticRenditions(
+        videoId,
+        names.map((name) => ({ name, status: "failed" })),
+      ),
+    );
+    throw errorForQueue(error);
+  } finally {
+    await removeWorkspace(jobWorkspace, log);
+  }
+}
+
+/**
+ * Package one uploaded alternate audio track (MKT-09): its first audio
+ * stream as an AAC HLS playlist under the track's folder, then report it.
+ * A file with no sound fails the track at once; the video is never touched.
+ */
+async function packageAudioTrack(
+  job: Job<TranscodeJobData>,
+  settings: TranscoderSettings,
+): Promise<TranscodeJobResult> {
+  const { videoId, audioTrack } = job.data;
+  if (audioTrack === undefined) throw new UnrecoverableError("an audio_track job without its track");
+  const log = jobLogger(job).child({ trackId: audioTrack.trackId });
+  const jobWorkspace = jobWorkspacePath(os.tmpdir(), job.id);
+  const inputPath = path.join(jobWorkspace, "track-source");
+  const outputDir = path.join(jobWorkspace, "track_hls");
+  const { encoding } = settings;
+
+  try {
+    await freshWorkspace(jobWorkspace);
+    await fsp.mkdir(outputDir, { recursive: true });
+    await downloadSource(audioTrack.uploadKey, inputPath, settings, new Liveness());
+    const probe = await probeVideo(inputPath, [], undefined, AUDIO_ONLY);
+    if (!probe.hasAudio) {
+      log.warn("the uploaded audio track has no sound");
+      await notifyApiAudioTrack(videoId, audioTrack.trackId, {
+        status: "failed",
+        errorReason: "no_audio_stream: The file has no audio track",
+      });
+      return { status: "audio_track", playlistKey: null };
+    }
+    await runFfmpeg(buildUploadedTrackArgs(inputPath, outputDir, encoding.audioBitrateKbps, encoding.segmentSeconds), {
+      label: "audio track",
+      ...limitsFor(probe.duration, settings.limits),
+    });
+    await uploadFolder(outputDir, audioTrack.outputPrefix);
+    const playlistKey = `${audioTrack.outputPrefix}/playlist.m3u8`;
+    // Packaged as stereo, like every other audio rendition.
+    await notifyApiAudioTrack(videoId, audioTrack.trackId, { status: "ready", playlistKey, channels: 2 });
+    return { status: "audio_track", playlistKey };
+  } catch (error: unknown) {
+    if (isSupersededReport(error)) {
+      log.warn("superseded: the video or track is gone; stopping");
+      return { status: "superseded" };
+    }
+    logFailure(log, "audio track failed", error);
+    await reportFailure(job, error, (errorReason) =>
+      notifyApiAudioTrack(videoId, audioTrack.trackId, { status: "failed", errorReason }),
+    );
     throw errorForQueue(error);
   } finally {
     await removeWorkspace(jobWorkspace, log);

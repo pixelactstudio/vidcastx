@@ -85,8 +85,10 @@ describe("parseProbeOutput", () => {
       height: 1080,
       fps: 30,
       frameRate: { num: 30, den: 1 },
+      hasVideo: true,
       hasAudio: true,
       audioChannels: 6,
+      audioStreams: [{ index: 0, language: null, title: null, channels: 6, isDefault: false, role: "main" }],
       hdr: null,
       interlaced: false,
       streamCount: 2,
@@ -131,6 +133,33 @@ describe("parseProbeOutput", () => {
   it("rejects output without a video stream as an input failure", () => {
     expect(() => parseProbeOutput({ streams: [{ codec_type: "audio" }] })).toThrow("no video stream");
     expect(() => parseProbeOutput({ streams: [{ codec_type: "audio" }] })).toThrow(MediaInputError);
+  });
+
+  it("takes an audio-only file when allowed, with every audio stream and its role", () => {
+    const result = parseProbeOutput(
+      {
+        streams: [
+          {
+            codec_type: "audio",
+            channels: 2,
+            duration: "61.5",
+            tags: { language: "eng" },
+            disposition: { default: 1 },
+          },
+          { codec_type: "audio", channels: 2, tags: { language: "spa", title: "Español" }, disposition: { dub: 1 } },
+          { codec_type: "audio", channels: 1, tags: { language: "und" }, disposition: { visual_impaired: 1 } },
+          // Cover art is an attached picture, not a video.
+          { codec_type: "video", width: 600, height: 600, disposition: { attached_pic: 1 } },
+        ],
+      },
+      { allowAudioOnly: true },
+    );
+    expect(result).toMatchObject({ hasVideo: false, hasAudio: true, width: 0, height: 0, duration: 61.5 });
+    expect(result.audioStreams).toEqual([
+      { index: 0, language: "eng", title: null, channels: 2, isDefault: true, role: "main" },
+      { index: 1, language: "spa", title: "Español", channels: 2, isDefault: false, role: "dub" },
+      { index: 2, language: null, title: null, channels: 1, isDefault: false, role: "description" },
+    ]);
   });
 
   it("rejects a video stream without a picture size", () => {

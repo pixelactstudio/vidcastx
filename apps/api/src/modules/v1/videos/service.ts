@@ -1,6 +1,7 @@
 import type { Principal } from "@server/auth/principal";
 import type { ProcessingAssetKeys } from "@server/modules/internal/asset-keys";
 import type { SQL } from "@vidcastx/database";
+import type { Mp4Support } from "@vidcastx/database/schema/video-schema";
 import { inFolderScope, OUTSIDE_FOLDER_SCOPE } from "@server/auth/folder-scope";
 import { features } from "@server/lib/features";
 import { objectStorage } from "@server/lib/object-storage";
@@ -17,16 +18,61 @@ import { generateId } from "@vidcastx/database/utils/id";
 import { videoFileExtension } from "@vidcastx/media-formats";
 import { cancelPendingTranscodeJob, removeFinishedTranscodeJobs, transcodeProgress } from "@vidcastx/queue";
 
+import type { ReplacedMedia } from "../media/replace";
+import type { MediaReport } from "../media/reports";
 import type { OrgDefaults } from "../organization-settings/service";
 import type { CaptionStatus } from "./accessibility";
 import type { ListCursor } from "./list-cursor";
+import { deleteReplacedMedia, swapReplacement } from "../media/replace";
+import { misplacedMediaKey, recordTranscodeMedia } from "../media/reports";
+import { resolveOrgLimits } from "../organization-limits/service";
 import { resolveOrgDefaults } from "../organization-settings/service";
 import { accessibilityCompleteSql, captionStatusSql } from "./accessibility-sql";
-import { failVideo, stageVideoEvent } from "./events";
+import { failVideo, stageStaticRenditionsReady, stageVideoEvent } from "./events";
 import { checkMetadata, normalizeTags } from "./labels";
 import { encodeListCursor } from "./list-cursor";
 import { PRESENTED_RELATIONS, presentVideo, UPLOAD_ABORTED_REASON } from "./presenter";
-import { fileTooLarge, uploadSettings } from "./upload-limits";
+import { SOURCE_DELETED_MESSAGE } from "./source-retention";
+import { fileTooLarge } from "./upload-limits";
+
+/** Delete stored files nothing points at any more. Best effort: a leftover costs storage, never playback. */
+async function deleteFiles(videoId: string, keys: string[]): Promise<void> {
+  const results = await Promise.allSettled(keys.map(async (key) => objectStorage().deleteObject(key)));
+  const failed = results.filter((result) => result.status === "rejected");
+  if (failed.length > 0) console.error(`[VideoService] Could not delete old files of ${videoId}`, failed[0]?.reason);
+}
+
+/**
+ * Inside the ready report's transaction: write the media report, swap a
+ * replacement onto the video it replaces (MKT-44), and stage `video.ready`
+ * (and `video.static_renditions.ready` when downloads are ready) for the
+ * video viewers know.
+ */
+async function recordReady(
+  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  videoId: string,
+  existing: { playbackId: string; replacesVideoId: string | null },
+  data: { media?: MediaReport } | undefined,
+) {
+  const { readyDownloads, orphanKeys } = await recordTranscodeMedia(tx, videoId, data?.media ?? {});
+  let readyVideoId = videoId;
+  let playbackId = existing.playbackId;
+  let replaced: ReplacedMedia | null = null;
+  if (existing.replacesVideoId) {
+    replaced = await swapReplacement(tx, videoId);
+    if (replaced) {
+      readyVideoId = existing.replacesVideoId;
+      const [original] = await tx
+        .select({ playbackId: videos.playbackId })
+        .from(videos)
+        .where(eq(videos.id, readyVideoId));
+      playbackId = original?.playbackId ?? playbackId;
+    }
+  }
+  const deliveryIds = await stageVideoEvent(tx, "video.ready", readyVideoId);
+  if (readyDownloads > 0) deliveryIds.push(...(await stageStaticRenditionsReady(tx, readyVideoId)));
+  return { readyVideoId, playbackId, deliveryIds, replaced, orphanKeys };
+}
 
 type Video = typeof videos.$inferSelect;
 
@@ -339,6 +385,8 @@ export const VideoService = {
     const filters = and(
       eq(videos.orgId, orgId),
       query.trashed ? isNotNull(videos.deletedAt) : isNull(videos.deletedAt),
+      // A file replacement (MKT-44) is part of the video it replaces, not a video of its own.
+      isNull(videos.replacesVideoId),
       query.status ? eq(videos.status, query.status) : undefined,
       query.folderId ? eq(videos.folderId, query.folderId) : undefined,
       query.folderIds ? folderIn(query.folderIds) : undefined,
@@ -465,6 +513,10 @@ export const VideoService = {
       passthrough: string | null;
       aiEnabled: boolean | null;
       aiLanguage: string | null;
+      keepSource: boolean;
+      mp4Support: Mp4Support | null;
+      maxResolution: number | null;
+      posterTime: number | null;
       tags: string[];
       metadata: Record<string, string>;
       audioDescription: Video["audioDescription"];
@@ -570,11 +622,12 @@ export const VideoService = {
     if (!stored) {
       return { ok: false as const, code: 400 as const, error: "Uploaded file not found in storage" };
     }
-    if (stored.size > uploadSettings.maxBytes) {
+    const { maxUploadBytes } = await resolveOrgLimits(video.orgId);
+    if (stored.size > maxUploadBytes) {
       // Parts are not size-checked as they arrive: the assembled file is, and one over the limit is not kept.
       await objectStorage().deleteObject(video.masterAccessUrl);
       console.warn(`[VideoService] Deleted the ${String(stored.size)}-byte upload of ${video.id}: over the limit`);
-      return fileTooLarge();
+      return fileTooLarge(maxUploadBytes);
     }
 
     const [uploaded] = await db
@@ -639,12 +692,18 @@ export const VideoService = {
       duration?: number;
       resolution?: string;
       assets?: ProcessingAssetKeys;
+      media?: MediaReport;
     },
   ) {
     const outcome = await db.transaction(async (tx) => {
       // Lock the row so the previous status is exact: `video.processing` fires on the transition only.
       const [existing] = await tx
-        .select({ status: videos.status, playbackId: videos.playbackId, orgId: videos.orgId })
+        .select({
+          status: videos.status,
+          playbackId: videos.playbackId,
+          orgId: videos.orgId,
+          replacesVideoId: videos.replacesVideoId,
+        })
         .from(videos)
         .where(eq(videos.id, videoId))
         .for("update");
@@ -653,7 +712,9 @@ export const VideoService = {
         return { ok: false as const, current: existing.status };
       }
       // A worker token must not point a video at media outside its own folders (another org's, its raw source).
-      const misplaced = data?.assets ? misplacedAssetKey(data.assets, existing.orgId, videoId) : null;
+      const misplaced =
+        (data?.assets ? misplacedAssetKey(data.assets, existing.orgId, videoId) : null) ??
+        (data?.media ? misplacedMediaKey(data.media, existing.orgId, videoId) : null);
       if (misplaced) return { ok: false as const, misplaced };
       await tx
         .update(videos)
@@ -662,14 +723,19 @@ export const VideoService = {
           errorReason: data?.errorReason,
           duration: data?.duration,
           resolution: data?.resolution,
+          // Source retention counts from here (CFGM-13).
+          ...(status === "ready" ? { readyAt: new Date() } : {}),
         })
         .where(eq(videos.id, videoId));
       if (data?.assets) await VideoService.addProcessingAssets(videoId, data.assets, tx);
-      // The webhook event commits with the change (AI-09). Heartbeats repeat
-      // `processing`; only the first report is news.
-      const announce = status !== "processing" || existing.status !== "processing";
-      const deliveryIds = announce ? await stageVideoEvent(tx, `video.${status}`, videoId) : [];
-      return { ok: true as const, previous: existing.status, playbackId: existing.playbackId, deliveryIds };
+      if (status !== "ready") {
+        // The webhook event commits with the change (AI-09). Heartbeats repeat
+        // `processing`; only the first report is news.
+        const announce = status !== "processing" || existing.status !== "processing";
+        const deliveryIds = announce ? await stageVideoEvent(tx, `video.${status}`, videoId) : [];
+        return { ok: true as const, previous: existing.status, playbackId: existing.playbackId, deliveryIds };
+      }
+      return { ok: true as const, previous: existing.status, ...(await recordReady(tx, videoId, existing, data)) };
     });
 
     if (!outcome) return { ok: false as const, code: 404 as const, error: "Video not found" };
@@ -687,8 +753,11 @@ export const VideoService = {
     // After the commit: `ready` makes the video playable, and a re-transcode brings new assets.
     await invalidatePlayable(outcome.playbackId);
     await enqueueDeliveries(outcome.deliveryIds);
+    const readyVideoId = "readyVideoId" in outcome ? outcome.readyVideoId : videoId;
+    if ("replaced" in outcome && outcome.replaced) await deleteReplacedMedia(readyVideoId, outcome.replaced);
+    if ("orphanKeys" in outcome) await deleteFiles(videoId, outcome.orphanKeys);
     console.warn(`[Internal API] Video ${videoId} status updated to ${status}`);
-    return { ok: true as const, previous: outcome.previous };
+    return { ok: true as const, previous: outcome.previous, videoId: readyVideoId };
   },
 
   /**
@@ -721,6 +790,7 @@ export const VideoService = {
   async retry(video: Video) {
     if (video.deletedAt) return refuseRetry("The video is in the trash");
     if (video.status !== "failed") return refuseRetry(`The video is ${video.status}, not failed`);
+    if (video.sourceDeletedAt) return refuseRetry(SOURCE_DELETED_MESSAGE);
     const source = video.masterAccessUrl;
     if (!source || !(await objectStorage().objectExists(source))) {
       return refuseRetry("The video's source file is no longer stored");

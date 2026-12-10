@@ -32,23 +32,27 @@ New videos are `private`. Change the visibility with `PATCH /api/v1/videos/{id}`
 
 Every route lives under `/api/v1/playback/{playbackId}` on your API. For a `signed` video, each one takes `?token=`, and every URL inside a response already carries the token, so you add it once to the first URL.
 
-| Route                            | Returns                                                                                                         |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `GET /`                          | Metadata for a watch page. See [Playback metadata](#playback-metadata).                                         |
-| `GET /master.m3u8`               | The HLS master playlist: one entry per rendition, plus the caption tracks.                                      |
-| `GET /{rendition}`               | A rendition playlist, such as `1080p_playlist.m3u8`. The master playlist links to these.                        |
-| `GET /thumbnail.jpg`             | A `302` redirect to the poster, presigned for one hour.                                                         |
-| `GET /preview.webm`              | A `302` redirect to the six-second hover preview.                                                               |
-| `GET /storyboard.vtt`            | The storyboard: WebVTT cues that point at tiles of the sprite sheets, presigned for two hours.                  |
-| `GET /captions/{language}.vtt`   | A `302` redirect to a caption track's WebVTT file, such as `/captions/en.vtt`.                                  |
-| `GET /transcript`                | The AI transcript with timed segments, or `404` when the video has none.                                        |
-| `GET /subtitles/{language}.m3u8` | The HLS subtitle playlist of a caption track. The master playlist links to these.                               |
-| `GET /segments/…`                | A video segment, when segments are served through a CDN. See [Delivery through a CDN](#delivery-through-a-cdn). |
-| `POST /views`                    | Counts a view. See [View counts](/docs/video/views).                                                            |
+| Route                                                       | Returns                                                                                                                          |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /`                                                     | Metadata for a watch page. See [Playback metadata](#playback-metadata).                                                          |
+| `GET /master.m3u8`                                          | The HLS master playlist: one entry per rendition, plus the caption tracks and the audio tracks.                                  |
+| `GET /{rendition}`                                          | A rendition playlist, such as `1080p_playlist.m3u8`. The master playlist links to these.                                         |
+| `GET /thumbnail.jpg`                                        | A `302` redirect to the poster, presigned for one hour. With `?time=`, a still of that moment: see [Images](/docs/video/images). |
+| `GET /thumbnail.png`, `.webp`, `GET /animated.gif`, `.webp` | Stills and animated images rendered on request. See [Images](/docs/video/images).                                                |
+| `GET /download/{name}`                                      | A `302` redirect to a [download](/docs/video/downloads): `highest.mp4` or `audio.m4a`.                                           |
+| `GET /audio/{trackId}.m3u8`                                 | The playlist of an [uploaded audio track](/docs/video/audio). The master playlist links to these.                                |
+| `GET /key`                                                  | The AES-128 key of an [encrypted](/docs/video/transcoding#encryption) video. Its playlists link to it.                           |
+| `GET /preview.webm`                                         | A `302` redirect to the six-second hover preview.                                                                                |
+| `GET /storyboard.vtt`                                       | The storyboard: WebVTT cues that point at tiles of the sprite sheets, presigned for two hours.                                   |
+| `GET /captions/{language}.vtt`                              | A `302` redirect to a caption track's WebVTT file, such as `/captions/en.vtt`.                                                   |
+| `GET /transcript`                                           | The AI transcript with timed segments, or `404` when the video has none.                                                         |
+| `GET /subtitles/{language}.m3u8`                            | The HLS subtitle playlist of a caption track. The master playlist links to these.                                                |
+| `GET /segments/…`                                           | A video segment, when segments are served through a CDN. See [Delivery through a CDN](#delivery-through-a-cdn).                  |
+| `POST /views`                                               | Counts a view. See [View counts](/docs/video/views).                                                                             |
 
 Live streams use the same routes with their own playback IDs, plus a few live-only ones; see [Live streams](/docs/live). Each route has a page in the API reference, starting at [Get playback metadata](/docs/api-reference/playback/get-playback-metadata).
 
-There is no route for a frame at an arbitrary time. The poster is one fixed frame (3 seconds in, or a quarter of the way into a short clip). For a picture of another moment, the storyboard has a 160-pixel tile for every 2 seconds of the video, or a little less often for long videos.
+The poster is one fixed frame (3 seconds in, a quarter of the way into a short clip, or the video's `posterTime`). For a picture of another moment, ask for a [still](/docs/video/images); the storyboard also has a 160-pixel tile for every 2 seconds of the video.
 
 ### Playback metadata
 
@@ -63,6 +67,7 @@ There is no route for a frame at an arbitrary time. The poster is one fixed fram
   "duration": 1834,
   "resolution": "1080p",
   "aspectRatio": null,
+  "hasVideo": true,
   "posterUrl": "https://videos.example.com/api/v1/playback/pb_Xc3Lp9QzR2mT7vKw1nB5d/thumbnail.jpg",
   "previewUrl": "https://videos.example.com/api/v1/playback/pb_Xc3Lp9QzR2mT7vKw1nB5d/preview.webm",
   "playbackUrl": "https://videos.example.com/api/v1/playback/pb_Xc3Lp9QzR2mT7vKw1nB5d/master.m3u8",
@@ -82,11 +87,17 @@ There is no route for a frame at an arbitrary time. The poster is one fixed fram
   "live": false,
   "liveStatus": null,
   "liveLatency": null,
-  "dvrWindowSeconds": null
+  "dvrWindowSeconds": null,
+  "downloads": [
+    {
+      "name": "highest.mp4",
+      "url": "https://videos.example.com/api/v1/playback/pb_Xc3Lp9QzR2mT7vKw1nB5d/download/highest.mp4"
+    }
+  ]
 }
 ```
 
-`posterUrl`, `previewUrl` and `storyboardUrl` are `null` when the video has no such file. `chapters` come from [AI](/docs/video/ai), `captions` from [Captions](/docs/video/captions). The `live*` fields describe live streams and are `null` for videos.
+`posterUrl`, `previewUrl` and `storyboardUrl` are `null` when the video has no such file. `chapters` come from [AI](/docs/video/ai), `captions` from [Captions](/docs/video/captions). `hasVideo` is `false` for an [audio-only video](/docs/video/audio): show its poster (the waveform) while it plays. `downloads` lists the ready [downloads](/docs/video/downloads), empty when there are none. The `live*` fields describe live streams and are `null` for videos.
 
 ## How the bucket stays private
 

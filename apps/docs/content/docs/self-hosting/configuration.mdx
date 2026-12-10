@@ -152,6 +152,7 @@ The `api` service (`vidcastx-api` image). It also runs the scheduled jobs and th
 | `TRUST_PROXY`                              | No       | `false`                     | `true` makes the API's rate limits read the client address from the last `X-Forwarded-For` entry. Set it only behind a reverse proxy you control.                                                                                                                                                 |
 | `TRUSTED_PROXIES`                          | No       | none                        | Addresses and CIDR ranges of your proxies and CDN, comma-separated. Only a peer inside them is believed, and `X-Forwarded-For` is walked from the right past each of them. Replaces `TRUST_PROXY` when set. See [Client addresses](/docs/self-hosting/security#client-addresses-and-trust_proxy). |
 | `CLIENT_IP_HEADER`                         | No       | none                        | A header your proxy or CDN sets to the client's address, such as `CF-Connecting-IP`, read before `X-Forwarded-For` and only from a trusted peer.                                                                                                                                                  |
+| `RATE_LIMIT_IMAGES_PER_MINUTE`             | No       | `30`                        | New images rendered on request (a thumbnail at a time, an animated GIF or WebP) per minute per client address. Cached images are not counted.                                                                                                                                                     |
 | `RATE_LIMIT_VIEWS_PER_MINUTE`              | No       | `30`                        | View reports per minute per client address.                                                                                                                                                                                                                                                       |
 | `RATE_LIMIT_MCP_PER_MINUTE`                | No       | `120`                       | MCP requests per minute per client address.                                                                                                                                                                                                                                                       |
 | `RATE_LIMIT_WORKER_TOKENS_PER_MINUTE`      | No       | `10`                        | Worker token requests (`/api/internal/token`) per minute per client address.                                                                                                                                                                                                                      |
@@ -230,7 +231,7 @@ To use another provider than the bundled MinIO, see [Storage](/docs/self-hosting
 | `SIGN_UP_MODE`             | No       | `open`  | `open`: anyone may create an account. `invite-only`: the first account, then only addresses with a pending invitation; only organization owners create organizations. See [Security](/docs/self-hosting/security#sign-up).             |
 | `PASSWORD_SIGN_IN_ENABLED` | No       | `true`  | `false` turns email and password sign-in off; at least one sign-in provider must then be set. See [Security](/docs/self-hosting/security#sign-in-policy).                                                                              |
 | `SIGN_UP_ALLOWED_DOMAINS`  | No       | none    | Comma-separated email domains new accounts may use (`example.com,*.example.org`). Empty: any. Invited addresses are always let in.                                                                                                     |
-| `INSTANCE_ADMIN_EMAILS`    | No       | none    | Comma-separated addresses of the instance administrators, who reach `/admin` once their address is verified. See [Administration](/docs/self-hosting/administration).                                                                  |
+| `INSTANCE_ADMIN_EMAILS`    | No       | none    | Comma-separated addresses of the instance administrators, who reach `/admin` and set [per-organization limits](#per-organization-limits) once their address is verified. See [Administration](/docs/self-hosting/administration).      |
 | `SESSION_MAX_AGE_DAYS`     | No       | `7`     | A session ends after this many days without use, from 1 to 365. Using it starts the count again.                                                                                                                                       |
 | `SESSION_UPDATE_AGE_HOURS` | No       | `24`    | How often using a session pushes its end out again, in hours (0 to 720). Keep it below `SESSION_MAX_AGE_DAYS`.                                                                                                                         |
 | `PASSWORD_BREACH_CHECK`    | No       | `false` | `true` refuses new passwords (sign-up, change, reset) that appear in [Have I Been Pwned](https://haveibeenpwned.com/Passwords). Only the first five characters of the password's SHA-1 hash leave the server. Needs outbound internet. |
@@ -305,6 +306,27 @@ See [Signed playback](/docs/video/signed-playback) and [CDN](/docs/self-hosting/
 | `TRANSCODE_RETRY_BASE_SECONDS` | No       | `30`    | Seconds before the first retry; each next retry waits twice as long. From 0 to 3600. Keep it long enough to ride out a storage or API restart.                                                                                                   |
 | `DRAFT_RETENTION_HOURS`        | No       | `168`   | A `draft` whose upload never finished (an API or dashboard upload left half done) is deleted after this many hours, with any multipart upload session still open on it. An hourly job checks. Direct uploads keep their own timeout. At least 1. |
 
+### Per-organization limits
+
+`MAX_TRANSCODES_PER_ORG`, `LIVE_MAX_STREAMS_PER_ORG`, `LIVE_DVR_MAX_SECONDS`, `LIVE_MAX_SIMULCAST_TARGETS` and the largest upload are install-wide defaults. An instance administrator (`INSTANCE_ADMIN_EMAILS`) can raise or lower them for one organization, without a restart:
+
+```bash
+curl -X PATCH https://vidcastx.example.com/api/v1/admin/organizations/org_abc/limits \
+  -H "Cookie: <an instance administrator's session>" \
+  -H "Content-Type: application/json" \
+  -d '{"maxConcurrentTranscodes": 6, "maxLiveStreams": 50}'
+```
+
+| Field                     | Install-wide default         |
+| ------------------------- | ---------------------------- |
+| `maxConcurrentTranscodes` | `MAX_TRANSCODES_PER_ORG`     |
+| `maxLiveStreams`          | `LIVE_MAX_STREAMS_PER_ORG`   |
+| `liveDvrMaxSeconds`       | `LIVE_DVR_MAX_SECONDS`       |
+| `maxSimulcastTargets`     | `LIVE_MAX_SIMULCAST_TARGETS` |
+| `maxUploadBytes`          | `UPLOAD_MAX_BYTES`           |
+
+`null` puts a field back on the default. `GET` on the same address shows the organization's overrides and the limits in effect. Members of the organization see the limits in effect with `GET /api/v1/organization/limits`.
+
 ### Webhooks
 
 | Variable                        | Required | Default | Description                                                                                                                                                                                                                    |
@@ -320,16 +342,22 @@ See [Signed playback](/docs/video/signed-playback) and [CDN](/docs/self-hosting/
 
 An hourly job deletes rows past their window. `0` keeps them forever.
 
-| Variable                          | Required | Default | Description                                                                                          |
-| --------------------------------- | -------- | ------- | ---------------------------------------------------------------------------------------------------- |
-| `RETENTION_WEBHOOK_DELIVERY_DAYS` | No       | `30`    | Succeeded and failed webhook deliveries, from when they were created.                                |
-| `RETENTION_SESSION_DAYS`          | No       | `30`    | Sign-in sessions after they expired (they hold the IP address and user agent).                       |
-| `RETENTION_VERIFICATION_DAYS`     | No       | `7`     | Email verification and password reset tokens, and invitations, after they expired.                   |
-| `RETENTION_UPLOAD_DAYS`           | No       | `30`    | Finished direct-upload records (completed, cancelled, timed out, errored).                           |
-| `RETENTION_LIVE_SESSION_DAYS`     | No       | `365`   | Live sessions after they ended.                                                                      |
-| `RETENTION_AI_JOB_DAYS`           | No       | `30`    | AI job rows of videos that were deleted.                                                             |
-| `RETENTION_AUDIT_EVENT_DAYS`      | No       | `365`   | [Audit log](/docs/audit-log) events, from when they happened.                                        |
-| `TRASH_RETENTION_DAYS`            | No       | `30`    | Trashed videos are deleted for good after this many days. `0` never purges the trash (a legal hold). |
+| Variable                          | Required | Default | Description                                                                                                                                                                                      |
+| --------------------------------- | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `RETENTION_WEBHOOK_DELIVERY_DAYS` | No       | `30`    | Succeeded and failed webhook deliveries, from when they were created.                                                                                                                            |
+| `RETENTION_SESSION_DAYS`          | No       | `30`    | Sign-in sessions after they expired (they hold the IP address and user agent).                                                                                                                   |
+| `RETENTION_VERIFICATION_DAYS`     | No       | `7`     | Email verification and password reset tokens, and invitations, after they expired.                                                                                                               |
+| `RETENTION_UPLOAD_DAYS`           | No       | `30`    | Finished direct-upload records (completed, cancelled, timed out, errored).                                                                                                                       |
+| `RETENTION_LIVE_SESSION_DAYS`     | No       | `365`   | Live sessions after they ended.                                                                                                                                                                  |
+| `RETENTION_AI_JOB_DAYS`           | No       | `30`    | AI job rows of videos that were deleted.                                                                                                                                                         |
+| `RETENTION_AUDIT_EVENT_DAYS`      | No       | `365`   | [Audit log](/docs/audit-log) events, from when they happened.                                                                                                                                    |
+| `TRASH_RETENTION_DAYS`            | No       | `30`    | Trashed videos are deleted for good after this many days. `0` never purges the trash (a legal hold).                                                                                             |
+| `SOURCE_RETENTION_DAYS`           | No       | none    | A ready video's original upload (`raw/`) is deleted this many days after the video became ready; the HLS renditions stay. Empty keeps every original. See [Source retention](#source-retention). |
+
+#### Source retention
+
+The `source-retention` job runs hourly and deletes the original of each ready video older than the retention. Each organization can set its own number of days (`sourceRetentionDays`, `0` keeps them), and a video marked `keepSource` keeps its original whatever the setting. Videos in the trash are left to the trash purge.
+Once the original is gone, a video still plays, but whatever reads the original is refused with `409`: retrying a failed transcode, generating a storyboard, adding MP4 downloads and making clips. Replace the video's file (`POST /api/v1/videos/{id}/replace`) to bring those back.
 
 ### Live streaming
 
@@ -343,6 +371,7 @@ See [Live streaming](/docs/self-hosting/live) and [Live on several servers](/doc
 | `LIVE_MAX_SESSION_SECONDS`           | No       | `43200`                  | Longest a live session runs, 0 to 604800 seconds (`0`: no limit). Then it ends, its recording is saved, and the encoder's reconnect starts a new session.              |
 | `LIVE_WEBRTC_MAX_VIEWERS`            | No       | `100`                    | WebRTC viewers one live stream may have at once, 1 to 10000. The next viewer gets `503` and the player falls back to HLS.                                              |
 | `LIVE_DVR_MAX_SECONDS`               | No       | `14400`                  | Longest DVR window a stream may ask for, 0 to 86400. `0` turns DVR off.                                                                                                |
+| `LIVE_MAX_SIMULCAST_TARGETS`         | No       | `5`                      | Simulcast targets one live stream may have, 1 to 100.                                                                                                                  |
 | `LIVE_READ_SECRET`                   | No       | none                     | Password the live worker reads streams from MediaMTX with, and MediaMTX's HLS secret. At least 32 characters. Unset, nobody may read.                                  |
 | `LIVE_RTMP_URL`                      | No       | `rtmp://<API host>:1935` | RTMP address shown to encoders. Must start with `rtmp://`.                                                                                                             |
 | `LIVE_RTMPS_URL`                     | No       | none                     | RTMPS address shown to encoders, once MediaMTX has a certificate. Must start with `rtmps://`.                                                                          |
@@ -424,6 +453,7 @@ The `worker` service (`vidcastx-transcoder` image).
 | `TRANSCODER_SECRET`      | Yes      | none                | Must equal the API's `TRANSCODER_SECRET`.                                                                                                                                                |
 | `HW_ENCODER`             | No       | `libx264`           | FFmpeg H.264 encoder: `libx264`, `h264_nvenc`, `h264_qsv`, `h264_vaapi`, `h264_videotoolbox` or `h264_amf`. Compose passes `TRANSCODER_HW_ENCODER` from `prod.env`, else `HW_ENCODER`.   |
 | `CONCURRENT_JOBS`        | No       | `2`                 | Transcodes this worker runs at once. At least 1.                                                                                                                                         |
+| `IMAGE_CONCURRENT_JOBS`  | No       | `2`                 | Images of the image API (a thumbnail at a chosen time, an animated GIF or WebP) this worker renders at once, on a queue of their own. At least 1.                                        |
 | `SHUTDOWN_GRACE_SECONDS` | No       | `30`                | How long a stopping worker waits for running transcodes; FFmpeg runs still going after it are stopped. Compose gives the container 60 seconds to stop.                                   |
 | `HEALTH_PORT`            | No       | `4100`              | Port of `GET /health`: 503 when the worker stopped, Redis does not answer, FFmpeg does not run or the scratch directory has less than `TRANSCODE_MIN_FREE_MB` free. Compose sets `4100`. |
 | `LOG_LEVEL`              | No       | `info`              | `debug`, `info`, `warn` or `error`. The worker logs one JSON object per line.                                                                                                            |

@@ -1,7 +1,9 @@
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { relations, sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -16,6 +18,7 @@ import { generateId } from "../utils/id";
 import { organization, user } from "./auth-schema";
 import { captionTracks } from "./caption-schema";
 import { folders } from "./folder-schema";
+import { audioTracks, staticRenditions } from "./media-schema";
 import { transcripts, videoChapters, videoSummaries } from "./transcript-schema";
 
 export const videoStatusEnum = pgEnum("video_status", [
@@ -53,6 +56,16 @@ export const PLAYBACK_POLICIES = ["public", "signed"] as const;
 export type PlaybackPolicy = (typeof PLAYBACK_POLICIES)[number];
 
 export type AssetType = (typeof assetTypeEnum.enumValues)[number];
+
+/**
+ * Downloadable files of a video (MKT-07): `none`, `capped-1080p` (an MP4 of
+ * at most 1080p and the audio as M4A) or `audio-only` (the M4A alone).
+ */
+export const MP4_SUPPORT_VALUES = ["none", "capped-1080p", "audio-only"] as const;
+export type Mp4Support = (typeof MP4_SUPPORT_VALUES)[number];
+
+/** Tallest renditions a video or organization may ask for (MKT-08); never above the source. */
+export const MAX_RESOLUTIONS = [720, 1080, 1440, 2160] as const;
 
 /**
  * Where a video stands in its organization's review before it may go public (MKT-19):
@@ -130,6 +143,38 @@ export const videos = pgTable(
     masterAccessUrl: text("master_access_url"), // The master access URL for the video
     /** MIME type the source upload was started with; presigned part URLs require it. */
     sourceContentType: text("source_content_type"),
+    /** When the video last became `ready`; the source retention policy counts from it. */
+    readyAt: timestamp("ready_at"),
+    /** Keep the source file whatever the organization's source retention (CFGM-13). */
+    keepSource: boolean("keep_source").notNull().default(false),
+    /** When the source retention policy deleted the source file; re-transcoding then needs a new upload. */
+    sourceDeletedAt: timestamp("source_deleted_at"),
+    /** False for an audio-only source (TX-30): its ladder is AAC alone and its poster a waveform. */
+    hasVideo: boolean("has_video").notNull().default(true),
+    /** Downloads of this video (`MP4_SUPPORT_VALUES`); null follows the organization's default. */
+    mp4Support: text("mp4_support", { enum: MP4_SUPPORT_VALUES }),
+    /** Tallest rendition (`MAX_RESOLUTIONS`); null follows the organization's, then the server's. */
+    maxResolution: integer("max_resolution"),
+    /** Extra codec ladders the master playlist carries (`hevc`, `av1`), as the last transcode made them. */
+    extraCodecs: text("extra_codecs")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    /** The ladder is HLS AES-128 encrypted (MKT-04); its key is in `video_hls_key`. */
+    encrypted: boolean("encrypted").notNull().default(false),
+    /** Seconds into the video the poster is taken at; null lets the transcoder pick. */
+    posterTime: doublePrecision("poster_time"),
+    /** The video this one is a clip of (MKT-28), and the range of it. */
+    clipOfId: text("clip_of_id").references((): AnyPgColumn => videos.id, { onDelete: "set null" }),
+    clipStart: doublePrecision("clip_start"),
+    clipEnd: doublePrecision("clip_end"),
+    /**
+     * Set on a hidden draft that carries a new file for another video (MKT-44):
+     * once it is ready its media moves onto that video and the draft goes away.
+     */
+    replacesVideoId: text("replaces_video_id").references((): AnyPgColumn => videos.id, { onDelete: "cascade" }),
+    /** The id whose folders hold this video's media; null is its own. A replaced video's is its replacement's. */
+    storageId: text("storage_id"),
     /**
      * The caller's own key-value metadata (CFGO-15): string keys to string values, bounded by the API
      * (at most 50 keys). Returned as `metadata` and filtered with `metadata[key]=value`.
@@ -161,6 +206,9 @@ export const videos = pgTable(
     index("video_status_idx").on(table.status),
     index("video_folderId_idx").on(table.folderId),
     index("video_uploaderId_idx").on(table.uploaderId),
+    index("video_replacesVideoId_idx")
+      .on(table.replacesVideoId)
+      .where(sql`${table.replacesVideoId} IS NOT NULL`),
     index("video_orgId_externalId_idx").on(table.orgId, table.externalId),
     // Keyset pagination of the library: newest first, id breaks ties.
     index("video_orgId_createdAt_id_idx").on(table.orgId, table.createdAt.desc(), table.id.desc()),
@@ -172,6 +220,10 @@ export const videos = pgTable(
     index("video_pinned_idx")
       .on(table.orgId, table.pinned)
       .where(sql`${table.pinned} = true`),
+    // The source retention job looks for ready videos whose source is still stored.
+    index("video_source_retention_idx")
+      .on(table.readyAt)
+      .where(sql`${table.status} = 'ready' AND ${table.sourceDeletedAt} IS NULL AND ${table.keepSource} = false`),
     // `tags @> ARRAY[...]` and `metadata @> '{...}'` filters of the video list.
     index("video_tags_idx").using("gin", table.tags),
     index("video_metadata_idx").using("gin", table.metadata.op("jsonb_path_ops")),
@@ -231,6 +283,8 @@ export const videosRelations = relations(videos, ({ one, many }) => ({
   }),
   assets: many(assets),
   captionTracks: many(captionTracks),
+  staticRenditions: many(staticRenditions),
+  audioTracks: many(audioTracks),
 
   transcripts: many(transcripts),
   chapters: many(videoChapters),

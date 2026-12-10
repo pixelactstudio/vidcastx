@@ -10,6 +10,7 @@ import { folderController } from "./folders";
 import { liveStreamController } from "./live-streams";
 import { meController } from "./me";
 import { organizationDomainController } from "./organization-domains";
+import { adminOrganizationLimitsController, organizationLimitsController } from "./organization-limits";
 import { organizationSettingsController } from "./organization-settings";
 import { playbackController } from "./playback";
 import { playlistController, publicPlaylistController } from "./playlists";
@@ -50,6 +51,8 @@ const v1Router = new Elysia({
   .use(signingKeyController)
   .use(webhookController)
   .use(organizationSettingsController)
+  .use(organizationLimitsController)
+  .use(adminOrganizationLimitsController)
   .use(accessibilityController)
   .use(reportController)
   .use(organizationDomainController)

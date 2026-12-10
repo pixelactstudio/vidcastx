@@ -16,6 +16,7 @@ import { relayPendingDeliveries } from "../../webhooks/emit";
 import { sealPlainSecrets } from "../../webhooks/secret-store";
 import { UploadService } from "../v1/uploads/service";
 import { publishScheduledVideos } from "../v1/videos/publishing";
+import { deleteExpiredSources } from "../v1/videos/source-retention";
 import { purgeAbandonedDrafts, purgeExpiredTrash } from "../v1/videos/trash";
 import { purgeDeletedOrganizations, purgeDeletedUsers } from "./account-purge";
 import { dispatchFairly } from "./dispatcher";
@@ -134,6 +135,15 @@ async function timeOutUploadsOnce(): Promise<void> {
   });
 }
 
+/** Delete the source files of ready videos past their source retention (CFGM-13), guarded by a Redis lock. */
+async function deleteExpiredSourcesOnce(): Promise<void> {
+  if (isReadOnly()) return;
+  await runExclusive("source-retention:lock", 600, async () => {
+    const deleted = await deleteExpiredSources(new Date());
+    if (deleted > 0) console.warn(`[SourceRetention] Deleted ${String(deleted)} source file(s)`);
+  });
+}
+
 /** Delete rows past their retention window (DATA-17), guarded by a Redis lock. */
 async function applyRetentionOnce(): Promise<void> {
   if (isReadOnly()) return;
@@ -239,6 +249,16 @@ export const dispatcherCronPlugin = new Elysia()
       async run() {
         const [, err] = await tryCatch(applyRetentionOnce());
         if (err) console.error("[CRON ERROR] Failed to apply retention:", err);
+      },
+    }),
+  )
+  .use(
+    cron({
+      name: "source-retention",
+      pattern: "0 53 * * * *", // hourly, away from the other purges
+      async run() {
+        const [, err] = await tryCatch(deleteExpiredSourcesOnce());
+        if (err) console.error("[CRON ERROR] Failed to delete expired source files:", err);
       },
     }),
   )

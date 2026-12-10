@@ -4,6 +4,7 @@ import type {
   AiDefaultsValues,
   BrandingValues,
   LiveDefaultsValues,
+  MediaDefaultsValues,
   PlaybackRestrictionsValues,
   RetentionDefaultsValues,
   VideoDefaultsValues,
@@ -50,6 +51,38 @@ export function videoPatch(values: VideoDefaultsValues): OrganizationSettingsPat
   };
 }
 
+const MAX_RESOLUTIONS = ["720", "1080", "1440", "2160"] as const;
+
+function maxResolutionValue(height: number | null): MediaDefaultsValues["maxResolution"] {
+  return MAX_RESOLUTIONS.find((value) => Number(value) === height) ?? "";
+}
+
+const MAX_RESOLUTION_HEIGHTS = [720, 1080, 1440, 2160] as const;
+
+function maxResolutionPatch(value: MediaDefaultsValues["maxResolution"]): OrganizationSettingsPatch["maxResolution"] {
+  return MAX_RESOLUTION_HEIGHTS.find((height) => String(height) === value) ?? null;
+}
+
+export function mediaValues(settings: OrganizationSettings): MediaDefaultsValues {
+  return {
+    defaultMp4Support: settings.defaultMp4Support ?? "none",
+    maxResolution: maxResolutionValue(settings.maxResolution),
+    hevcEnabled: settings.hevcEnabled,
+    av1Enabled: settings.av1Enabled,
+    hlsEncryption: settings.hlsEncryption,
+  };
+}
+
+export function mediaPatch(values: MediaDefaultsValues): OrganizationSettingsPatch {
+  return {
+    defaultMp4Support: values.defaultMp4Support === "none" ? null : values.defaultMp4Support,
+    maxResolution: maxResolutionPatch(values.maxResolution),
+    hevcEnabled: values.hevcEnabled,
+    av1Enabled: values.av1Enabled,
+    hlsEncryption: values.hlsEncryption,
+  };
+}
+
 export function aiValues(settings: OrganizationSettings): AiDefaultsValues {
   return {
     aiEnabled: settings.aiEnabled,
@@ -76,6 +109,7 @@ export function aiPatch(values: AiDefaultsValues): OrganizationSettingsPatch {
 export function retentionValues(settings: OrganizationSettings): RetentionDefaultsValues {
   return {
     trashRetentionDays: numberOrBlank(settings.trashRetentionDays),
+    sourceRetentionDays: numberOrBlank(settings.sourceRetentionDays),
     playbackTokenTtlMinutes:
       settings.playbackTokenTtlSeconds === null ? "" : String(Math.round(settings.playbackTokenTtlSeconds / 60)),
   };
@@ -83,9 +117,11 @@ export function retentionValues(settings: OrganizationSettings): RetentionDefaul
 
 export function retentionPatch(values: RetentionDefaultsValues): OrganizationSettingsPatch {
   const days = blankToNull(values.trashRetentionDays);
+  const sourceDays = blankToNull(values.sourceRetentionDays);
   const minutes = blankToNull(values.playbackTokenTtlMinutes);
   return {
     trashRetentionDays: days === null ? null : Number(days),
+    sourceRetentionDays: sourceDays === null ? null : Number(sourceDays),
     playbackTokenTtlSeconds: minutes === null ? null : Number(minutes) * 60,
   };
 }

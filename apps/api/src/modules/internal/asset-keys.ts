@@ -1,3 +1,5 @@
+import { isFileIn } from "../v1/media/keys";
+
 /** Storage keys a transcode job reports when the video is ready. */
 export interface ProcessingAssetKeys {
   thumbnailKey?: string;
@@ -7,17 +9,8 @@ export interface ProcessingAssetKeys {
   storyboardKey?: string;
 }
 
-/** One file name: no slash, no `..`, nothing hidden. */
-const FILE_NAME = /^[\w-][\w.-]*$/;
 /** A file extension. */
 const EXTENSION = /^[a-z0-9]{1,8}$/;
-
-/** True when `key` is exactly `<prefix><one file name>`. */
-function isFileIn(key: string, prefix: string): boolean {
-  if (!key.startsWith(prefix)) return false;
-  const name = key.slice(prefix.length);
-  return FILE_NAME.test(name) && !name.includes("..");
-}
 
 /** True when `key` is `<base>.<extension>`. */
 function isFileNamed(key: string, base: string): boolean {

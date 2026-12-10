@@ -1,5 +1,5 @@
 import os from "node:os";
-import type { TranscodeJobData } from "@vidcastx/queue/types";
+import type { TranscodeJobData, VideoImageJobData } from "@vidcastx/queue/types";
 import { Queue, Worker } from "bullmq";
 
 import { registerWorkerShutdown } from "@vidcastx/queue/shutdown";
@@ -10,6 +10,7 @@ import { startHealthServer } from "@vidcastx/worker-kit/health";
 
 import { env } from "./env";
 import { ffmpegRuns } from "./ffmpeg/capabilities";
+import { processImageJob } from "./image-job";
 import { logger } from "./log";
 import { processTranscodeJob } from "./process-job";
 import { readinessChecks } from "./readiness";
@@ -45,6 +46,15 @@ async function main(): Promise<void> {
     concurrency: env.CONCURRENT_JOBS,
   });
 
+  // Images (API-24) are short runs a viewer waits on: their own queue, so they never wait behind a transcode.
+  const imageWorker = new Worker<VideoImageJobData>(QUEUES.VIDEO_IMAGE, processImageJob, {
+    connection: redis,
+    concurrency: env.IMAGE_CONCURRENT_JOBS,
+  });
+  imageWorker.on("failed", (job, error) => {
+    logger.warn("image job failed", { jobId: job?.id, error });
+  });
+
   logger.info("transcoder worker started", {
     concurrency: env.CONCURRENT_JOBS,
     encoder: env.HW_ENCODER,
@@ -74,7 +84,14 @@ async function main(): Promise<void> {
     },
   );
 
-  registerWorkerShutdown(transcoderWorker, {
+  // One shutdown for both workers: each drains, and the process exits once, after both.
+  const workers = {
+    name: transcoderWorker.name,
+    close: async (force?: boolean) => {
+      await Promise.all([transcoderWorker.close(force), imageWorker.close(force)]);
+    },
+  };
+  registerWorkerShutdown(workers, {
     label: "transcoder",
     graceMs: env.SHUTDOWN_GRACE_SECONDS * 1000,
     onGraceElapsed: () => {

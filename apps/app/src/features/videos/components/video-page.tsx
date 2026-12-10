@@ -19,12 +19,16 @@ import { usePinVideo } from "#app/features/videos/api/video-mutations";
 import { insightsQueryOptions, videoQueryOptions } from "#app/features/videos/api/video-queries";
 import { AccessibilityBadge } from "#app/features/videos/components/accessibility-badge";
 import { AiStatusCard } from "#app/features/videos/components/ai-status-card";
+import { AudioTracksCard } from "#app/features/videos/components/audio-tracks-card";
 import { CallsToActionCard } from "#app/features/videos/components/calls-to-action-card";
 import { CaptionEditor } from "#app/features/videos/components/caption-editor";
 import { CaptionsCard } from "#app/features/videos/components/captions-card";
+import { ClipCard } from "#app/features/videos/components/clip-card";
 import { InsightsTabs } from "#app/features/videos/components/insights-tabs";
+import { MediaCard } from "#app/features/videos/components/media-card";
 import { PlaybackIdsCard } from "#app/features/videos/components/playback-ids-card";
 import { ProcessingCard } from "#app/features/videos/components/processing-card";
+import { ReplaceFileCard } from "#app/features/videos/components/replace-file-card";
 import { ReviewCard } from "#app/features/videos/components/review-card";
 import { ShareCard } from "#app/features/videos/components/share-card";
 import { TakedownButton, TakenDownBanner } from "#app/features/videos/components/takedown";
@@ -242,6 +246,14 @@ export function VideoPage({ videoId, startAt, moveAction, playlistAction }: Vide
               )}
             </CardContent>
           </Card>
+          {data.deletedAt ? null : <MediaCard video={data} canManage={canManage} />}
+          {ready ? (
+            <AudioTracksCard videoId={data.id} canManage={canManage} canAddTracks={data.hasVideo && !data.encrypted} />
+          ) : null}
+          {ready && canManage && !data.sourceDeletedAt ? <ClipCard videoId={data.id} duration={data.duration} /> : null}
+          {canManage && !data.deletedAt && (data.status === "ready" || data.status === "failed") ? (
+            <ReplaceFileCard video={data} />
+          ) : null}
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">

@@ -53,6 +53,7 @@ describe("queue names", () => {
     expect(QUEUES).toEqual({
       VIDEO_TRANSCODE: "video-transcode",
       VIDEO_AI: "video-ai",
+      VIDEO_IMAGE: "video-image",
       WEBHOOK_DELIVERY: "webhook-delivery",
       VIDEO_INGEST: "video-ingest",
       LIVE: "live",

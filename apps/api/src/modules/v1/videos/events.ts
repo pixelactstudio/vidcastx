@@ -8,6 +8,7 @@ import { and, eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { videos } from "@vidcastx/database/schema/video-schema";
 
+import { presentStaticRenditions } from "../media/presenter";
 import { PRESENTED_RELATIONS, presentVideo } from "./presenter";
 
 type Video = typeof videos.$inferSelect;
@@ -27,7 +28,8 @@ async function presentedVideo(videoId: string, executor: Pick<typeof db, "query"
     where: eq(videos.id, videoId),
     with: PRESENTED_RELATIONS,
   });
-  if (!video) return null;
+  // A replacement (MKT-44) is hidden: its owner hears about the video it replaces.
+  if (!video || video.replacesVideoId !== null) return null;
   const { assets, ...row } = video;
   // Stable URLs: the event is stored and may be retried a day later, past any presigned URL's expiry.
   return { orgId: row.orgId, video: await presentVideo(row, assets, { stableUrls: true }) };
@@ -73,6 +75,23 @@ export async function stageVideoEvent(
 ): Promise<string[]> {
   const presented = await presentedVideo(videoId, tx);
   return presented ? stageEvent(tx, presented.orgId, type, presented.video) : [];
+}
+
+/**
+ * Record `video.static_renditions.ready` in the transaction that made a
+ * video's downloads ready (MKT-07): the video and its downloads.
+ */
+export async function stageStaticRenditionsReady(
+  tx: Executor & Pick<typeof db, "query">,
+  videoId: string,
+): Promise<string[]> {
+  const presented = await presentedVideo(videoId, tx);
+  if (!presented) return [];
+  const renditions = await presentStaticRenditions(videoId, presented.video.playbackId, tx);
+  return stageEvent(tx, presented.orgId, "video.static_renditions.ready", {
+    video: presented.video,
+    staticRenditions: renditions,
+  });
 }
 
 /** Emit `video.captions.ready` for a caption track that was just stored. */
@@ -132,6 +151,7 @@ export async function emitAbuseReported(videoId: string, report: AbuseReportEven
 
 /** Emit `video.deleted` for a row that is already gone; its assets are gone too, so no URLs. */
 export async function emitVideoDeleted(video: Video): Promise<void> {
+  if (video.replacesVideoId !== null) return;
   await bestEffort(
     `video.deleted for ${video.id}`,
     (async () => {

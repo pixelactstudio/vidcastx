@@ -17,7 +17,9 @@ export function videoQueryOptions(orgId: string, videoId: string) {
     queryFn: async () => unwrap(await api.api.v1.videos({ id: videoId }).get()),
     refetchInterval: (query) => {
       const status: VideoStatus | undefined = query.state.data?.status;
-      return pollWhileProcessing(status ? [status] : undefined);
+      // A replacement on its way (MKT-44) swaps in when it is ready, so keep asking meanwhile.
+      const replacement: VideoStatus | undefined = query.state.data?.replacement?.status;
+      return pollWhileProcessing([status, replacement].filter((value): value is VideoStatus => value !== undefined));
     },
   });
 }
@@ -172,5 +174,17 @@ export function playbackIdsQueryOptions(orgId: string, videoId: string) {
   return queryOptions({
     queryKey: [...queryKeys.videos(orgId), videoId, "playback-ids"] as const,
     queryFn: async () => unwrap(await api.api.v1.videos({ id: videoId })["playback-ids"].get()).playbackIds,
+  });
+}
+
+const AUDIO_TRACK_POLL_INTERVAL_MS = 4000;
+
+/** The audio tracks of a video: the uploaded file's, then the added ones (TX-30, MKT-09). */
+export function audioTracksQueryOptions(orgId: string, videoId: string) {
+  return queryOptions({
+    queryKey: [...queryKeys.videos(orgId), videoId, "audio-tracks"] as const,
+    queryFn: async () => unwrap(await api.api.v1.videos({ id: videoId })["audio-tracks"].get()).audioTracks,
+    refetchInterval: (query) =>
+      query.state.data?.some((track) => track.status === "preparing") ? AUDIO_TRACK_POLL_INTERVAL_MS : false,
   });
 }

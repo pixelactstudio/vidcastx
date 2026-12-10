@@ -1,9 +1,9 @@
-import type { ProbeResult } from "./probe-output";
+import type { ParseProbeOptions, ProbeResult } from "./probe-output";
 import { MediaInputError } from "./errors";
 import { parseProbeOutput } from "./probe-output";
 import { MediaToolError, runFfprobe } from "./run";
 
-export type { FrameRate, HdrTransfer, ProbeResult } from "./probe-output";
+export type { AudioRole, AudioStreamInfo, FrameRate, HdrTransfer, ProbeResult } from "./probe-output";
 
 /** How long ffprobe may take on one input before it is stopped. */
 const DEFAULT_PROBE_TIMEOUT_MS = 120_000;
@@ -28,6 +28,7 @@ export async function probeVideo(
   input: string,
   inputOptions: readonly string[] = [],
   timeoutMs = DEFAULT_PROBE_TIMEOUT_MS,
+  parseOptions: ParseProbeOptions = {},
 ): Promise<ProbeResult> {
   let output: string;
   try {
@@ -43,5 +44,5 @@ export async function probeVideo(
     }
     throw error;
   }
-  return parseProbeOutput(parseJson(output));
+  return parseProbeOutput(parseJson(output), parseOptions);
 }

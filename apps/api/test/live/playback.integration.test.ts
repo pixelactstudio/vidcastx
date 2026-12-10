@@ -83,6 +83,8 @@ const MetadataKeys = [
   "recordingPlaybackId",
   "recordingToken",
   "webrtcUrl",
+  "hasVideo",
+  "downloads",
 ];
 
 function get(path: string, method = "GET"): Promise<Response> {
@@ -156,6 +158,8 @@ describe("GET /api/v1/playback/:playbackId for a live stream", () => {
       recordingPlaybackId: null,
       recordingToken: null,
       webrtcUrl: null,
+      hasVideo: true,
+      downloads: [],
     });
   });
 

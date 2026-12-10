@@ -11,6 +11,23 @@ export interface FrameRate {
 /** The HDR transfer a source is tagged with: PQ (HDR10, Dolby Vision) or HLG (phones, broadcast). */
 export type HdrTransfer = "pq" | "hlg";
 
+/** What an audio stream is for, from its disposition flags. */
+export type AudioRole = "main" | "alternate" | "description" | "dub" | "commentary";
+
+/** One audio stream of the source, in file order. */
+export interface AudioStreamInfo {
+  /** Its index among the audio streams (`0:a:<index>`). */
+  index: number;
+  /** ISO 639 code the file tags it with, or null. */
+  language: string | null;
+  /** Its `title` tag, or null. */
+  title: string | null;
+  channels: number;
+  /** Marked as the default track. */
+  isDefault: boolean;
+  role: AudioRole;
+}
+
 export interface ProbeResult {
   /** Seconds; 0 when the file does not say (`durationKnown` is then false). */
   duration: number;
@@ -22,9 +39,13 @@ export interface ProbeResult {
   /** `frameRate` as a number. */
   fps: number;
   frameRate: FrameRate;
+  /** False for an audio-only source (a podcast, a lecture recording), which `allowAudioOnly` lets through. */
+  hasVideo: boolean;
   hasAudio: boolean;
   /** Channels of the first audio track; 0 without one. */
   audioChannels: number;
+  /** Every audio stream, in file order. */
+  audioStreams: AudioStreamInfo[];
   /** Set for a source tagged with an HDR transfer, which needs tone mapping to look right in SDR. */
   hdr: HdrTransfer | null;
   /** The source stores fields, not frames (1080i, 576i): it needs deinterlacing. */
@@ -43,7 +64,11 @@ const StreamSchema = z.object({
   field_order: z.string().optional(),
   color_transfer: z.string().optional(),
   channels: z.number().optional(),
-  tags: z.object({ rotate: z.string().optional() }).loose().optional(),
+  tags: z
+    .object({ rotate: z.string().optional(), language: z.string().optional(), title: z.string().optional() })
+    .loose()
+    .optional(),
+  disposition: z.record(z.string(), z.number()).optional(),
   side_data_list: z.array(z.object({ rotation: z.number().optional() }).loose()).optional(),
 });
 
@@ -121,12 +146,68 @@ function parseDuration(video: ProbeStream, formatDuration: string | undefined): 
   return undefined;
 }
 
+/** A language tag worth keeping: not FFmpeg's `und` (undetermined). */
+function languageOf(stream: ProbeStream): string | null {
+  const language = stream.tags?.language?.trim().toLowerCase();
+  return language && language !== "und" ? language : null;
+}
+
+function roleOf(stream: ProbeStream, position: number): AudioRole {
+  const flags = stream.disposition ?? {};
+  if (flags.visual_impaired === 1 || flags.descriptions === 1) return "description";
+  if (flags.comment === 1) return "commentary";
+  if (flags.dub === 1) return "dub";
+  return position === 0 ? "main" : "alternate";
+}
+
+/** Every audio stream: its language, title, channels and role. */
+export function audioStreamsOf(streams: readonly ProbeStream[]): AudioStreamInfo[] {
+  return streams
+    .filter((stream) => stream.codec_type === "audio")
+    .map((stream, index) => ({
+      index,
+      language: languageOf(stream),
+      title: stream.tags?.title?.trim() ?? null,
+      channels: stream.channels ?? 0,
+      isDefault: stream.disposition?.default === 1,
+      role: roleOf(stream, index),
+    }));
+}
+
+/** An audio-only source: no picture, so the ladder is a single AAC rendition. */
+function audioOnlyResult(meta: z.infer<typeof ProbeOutputSchema>, audio: ProbeStream): ProbeResult {
+  const duration = parseDuration(audio, meta.format?.duration);
+  return {
+    duration: duration ?? 0,
+    durationKnown: duration !== undefined,
+    width: 0,
+    height: 0,
+    fps: 0,
+    frameRate: { num: 0, den: 1 },
+    hasVideo: false,
+    hasAudio: true,
+    audioChannels: audio.channels ?? 0,
+    audioStreams: audioStreamsOf(meta.streams),
+    hdr: null,
+    interlaced: false,
+    streamCount: meta.streams.length,
+  };
+}
+
+export interface ParseProbeOptions {
+  /** Accept a file with sound and no picture (the transcoder); live streams and other callers need a picture. */
+  allowAudioOnly?: boolean;
+}
+
 /** Validates raw `ffprobe -of json` output and reduces it to what the pipeline needs. */
-export function parseProbeOutput(raw: unknown): ProbeResult {
+export function parseProbeOutput(raw: unknown, options: ParseProbeOptions = {}): ProbeResult {
   const parsed = ProbeOutputSchema.safeParse(raw);
   if (!parsed.success) throw new MediaInputError("unreadable_input", "ffprobe output is not a media description");
   const meta = parsed.data;
-  const video = meta.streams.find((stream) => stream.codec_type === "video");
+  // Cover art (an attached picture in an MP3 or M4A) is a still, not a video.
+  const video = meta.streams.find((stream) => stream.codec_type === "video" && stream.disposition?.attached_pic !== 1);
+  const firstAudio = meta.streams.find((stream) => stream.codec_type === "audio");
+  if (!video && firstAudio && options.allowAudioOnly === true) return audioOnlyResult(meta, firstAudio);
   if (!video) throw new MediaInputError("no_video_stream", "ffprobe found no video stream");
   if (!video.width || !video.height) {
     throw new MediaInputError("unreadable_input", "ffprobe found no picture size for the video stream");
@@ -146,8 +227,10 @@ export function parseProbeOutput(raw: unknown): ProbeResult {
     height,
     fps: frameRate.num / frameRate.den,
     frameRate,
+    hasVideo: true,
     hasAudio: audio !== undefined,
     audioChannels: audio?.channels ?? 0,
+    audioStreams: audioStreamsOf(meta.streams),
     hdr: HDR_TRANSFERS[video.color_transfer ?? ""] ?? null,
     interlaced: INTERLACED_FIELD_ORDERS.has(video.field_order ?? ""),
     streamCount: meta.streams.length,

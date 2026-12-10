@@ -20,6 +20,16 @@ export const viewRateLimiter: Limiter = new RedisRateLimiter("views", {
 export const whepRateLimiter: Limiter = new RedisRateLimiter("whep", { limit: 10, windowMs: 60_000 });
 
 /**
+ * New images rendered on request (API-24) per minute per client address
+ * (RATE_LIMIT_IMAGES_PER_MINUTE). Cached images are not counted: only a
+ * render costs the transcoder work.
+ */
+export const imageRateLimiter: Limiter = new RedisRateLimiter("images", {
+  limit: env.RATE_LIMIT_IMAGES_PER_MINUTE,
+  windowMs: 60_000,
+});
+
+/**
  * `POST /v1/playback/:playbackId/progress`: 120 reports per minute per client address. A player
  * reports every 10 seconds or so; an office behind one address still has room.
  */

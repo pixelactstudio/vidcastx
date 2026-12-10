@@ -44,9 +44,14 @@ export class FakeObjectStorage implements ObjectStorage {
   /** Objects a multipart upload completed, with the size `stat` reports for them. */
   private readonly completedSizes = new Map<string, number>();
 
-  signedGetUrl(key: string, expiresInSeconds?: number): Promise<string> {
+  signedGetUrl(key: string, expiresInSeconds?: number, downloadName?: string): Promise<string> {
     const expires = expiresInSeconds === undefined ? "" : `&expires=${String(expiresInSeconds)}`;
-    return Promise.resolve(`https://storage.test/${key}?signed=1${expires}`);
+    const attachment = downloadName === undefined ? "" : `&download=${encodeURIComponent(downloadName)}`;
+    return Promise.resolve(`https://storage.test/${key}?signed=1${expires}${attachment}`);
+  }
+
+  signedPutUrl(key: string, contentType: string): Promise<string> {
+    return Promise.resolve(`https://storage.test/${key}?put=1&type=${encodeURIComponent(contentType)}`);
   }
 
   /** Store a text object (e.g. a playlist) that `readText` will return. */
