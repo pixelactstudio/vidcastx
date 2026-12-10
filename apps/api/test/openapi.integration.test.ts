@@ -58,6 +58,24 @@ describe("OpenAPI document", () => {
     }
   });
 
+  // API-22: generated clients and the reference must know every error a call can answer.
+  it("documents the shared error responses on every operation", () => {
+    for (const [path, item] of Object.entries(doc.paths)) {
+      for (const [method, op] of Object.entries(item)) {
+        if (!HTTP_METHODS.has(method.toUpperCase()) || typeof op !== "object" || op === null) continue;
+        const where = `${method.toUpperCase()} ${path}`;
+        const operation = op as { security?: unknown[]; responses?: Record<string, unknown> };
+        const statuses = Object.keys(operation.responses ?? {});
+        expect(statuses, where).toContain("500");
+        if ((operation.security?.length ?? 0) > 0) {
+          expect(statuses, where).toEqual(expect.arrayContaining(["400", "401", "403", "429"]));
+        }
+      }
+    }
+    const getVideo = doc.paths["/api/v1/videos/{id}"]?.get as { responses: Record<string, unknown> } | undefined;
+    expect(Object.keys(getVideo?.responses ?? {})).toEqual(expect.arrayContaining(["401", "403", "404"]));
+  });
+
   it("leaves internal routes out", () => {
     expect(app.routes.some((route) => route.path.startsWith("/api/internal"))).toBe(true);
     expect(Object.keys(doc.paths).filter((path) => path.includes("/internal"))).toEqual([]);
