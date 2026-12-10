@@ -10,7 +10,7 @@ export const uploadSettings = {
 };
 
 /** The highest part number S3 accepts in a multipart upload. */
-export const MAX_PART_NUMBER = 10_000;
+const MAX_PART_NUMBER = 10_000;
 
 const UNITS = ["bytes", "KiB", "MiB", "GiB", "TiB"] as const;
 

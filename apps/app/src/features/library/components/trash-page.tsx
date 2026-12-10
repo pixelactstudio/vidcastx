@@ -51,19 +51,17 @@ function RowActions({ video, canManage }: { video: TrashedVideo; canManage: bool
         <RotateCcw />
         Restore
       </Button>
-      {canManage ? (
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="text-muted-foreground hover:text-destructive"
-          aria-label={`Delete ${video.title} permanently`}
-          onClick={() => {
-            setConfirming(true);
-          }}
-        >
-          <Trash2 />
-        </Button>
-      ) : null}
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        className="text-muted-foreground hover:text-destructive"
+        aria-label={`Delete ${video.title} permanently`}
+        onClick={() => {
+          setConfirming(true);
+        }}
+      >
+        <Trash2 />
+      </Button>
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}

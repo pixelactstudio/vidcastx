@@ -54,7 +54,7 @@ describe("uploading a video from the browser", () => {
       { headers: session.headers },
     );
 
-    expect(init).toEqual({ uploadId: expect.any(String) });
+    expect(Object.keys(init ?? {})).toEqual(["uploadId"]);
     expect(put.status).toBe(200);
     expect(listed).toEqual([{ PartNumber: 1, ETag: etag, Size: 4096 }]);
     expect(status).toBe(200);

@@ -4,8 +4,6 @@ import { t } from "elysia";
 import { folders } from "@vidcastx/database/schema/folder-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
 
-import { BROWSE_SORTS, BROWSE_STATUS_FILTERS } from "./browse-cursor";
-
 const _folderSelect = createSelectSchema(folders);
 const _videoSelect = createSelectSchema(videos);
 
@@ -86,13 +84,14 @@ export const BrowseQuery = t.Object({
   // Not t.UnionEnum: it defaults to its first value and would hide the parameter's absence.
   sort: t.Optional(
     t.Union(
-      BROWSE_SORTS.map((value) => t.Literal(value)),
+      // Spelled out: a mapped array loses the literal types, and `query.sort` would type as undefined.
+      [t.Literal("newest"), t.Literal("oldest"), t.Literal("name"), t.Literal("views"), t.Literal("duration")],
       { description: "`newest` by default" },
     ),
   ),
   status: t.Optional(
     t.Union(
-      BROWSE_STATUS_FILTERS.map((value) => t.Literal(value)),
+      [t.Literal("all"), t.Literal("ready"), t.Literal("processing"), t.Literal("failed")],
       { description: "`processing` is every status still being worked on (uploaded, queued, dispatched, processing)" },
     ),
   ),

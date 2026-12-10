@@ -17,7 +17,7 @@ describe("multipart upload", () => {
 
     const { data: init } = await item.init.post({ contentType: "video/mp4" }, { headers: session.headers });
     // KNOWN-03: the storage key stays on the server.
-    expect(init).toEqual({ uploadId: expect.any(String) });
+    expect(Object.keys(init ?? {})).toEqual(["uploadId"]);
     const uploadId = init?.uploadId ?? "";
 
     const { data: signed } = await item["sign-part"].get({

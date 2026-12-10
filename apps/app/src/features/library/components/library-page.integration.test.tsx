@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { screen, waitFor } from "@testing-library/react";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import { LibraryPage } from "#app/features/library/components/library-page";
 import { installFakeApi, reply } from "#app/test/fake-api";
@@ -10,21 +10,22 @@ import { renderInApp } from "#app/test/render";
 const BROWSE = "/api/v1/folders/browse";
 const ROUTES = ["/videos/$videoId", "/library"];
 
+/** One page of the root folder: `titles`, then `nextCursor`. */
+function page(titles: string[], nextCursor: string | null) {
+  return reply({
+    folder: null,
+    ancestors: [],
+    folders: [],
+    pinnedFolders: [],
+    pinnedVideos: [],
+    videos: titles.map((title, index) => videoDetail({ id: `vid_${title.replaceAll(" ", "")}${String(index)}`, title })),
+    nextCursor,
+    videoCount: 3,
+  });
+}
+
 /** A root folder whose videos come one page at a time: the first page, then the rest after `cursor=next`. */
 function fakeLibrary() {
-  const page = (titles: string[], nextCursor: string | null) =>
-    reply({
-      folder: null,
-      ancestors: [],
-      folders: [],
-      pinnedFolders: [],
-      pinnedVideos: [],
-      videos: titles.map((title, index) =>
-        videoDetail({ id: `vid_${title.replaceAll(" ", "")}${String(index)}`, title }),
-      ),
-      nextCursor,
-      videoCount: 3,
-    });
   return installFakeApi().on("GET", BROWSE, ({ query }) => {
     if (query.get("cursor") === "next") return page(["Third clip"], null);
     if (query.get("q") === "third") return page(["Third clip"], null);
@@ -34,7 +35,7 @@ function fakeLibrary() {
 
 function renderLibrary() {
   return renderInApp(
-    <LibraryPage folderId={null} view="grid" onViewChange={() => {}} sort="newest" onSortChange={() => {}} />,
+    <LibraryPage folderId={null} view="grid" onViewChange={vi.fn()} sort="newest" onSortChange={vi.fn()} />,
     { paths: ROUTES },
   );
 }

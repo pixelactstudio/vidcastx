@@ -61,7 +61,8 @@ export function decodeBrowseCursor(raw: string, sort: BrowseSort): BrowseCursor 
     throw error;
   }
   if (!Array.isArray(parsed) || parsed.length !== 4) return null;
-  const [cursorSort, pinned, value, id]: unknown[] = parsed;
+  const fields: unknown[] = parsed;
+  const [cursorSort, pinned, value, id] = fields;
   if (!isBrowseSort(cursorSort) || cursorSort !== sort) return null;
   if (typeof pinned !== "boolean" || typeof value !== "string" || typeof id !== "string") return null;
   if (!VIDEO_ID.test(id) || !validValue(sort, value)) return null;
