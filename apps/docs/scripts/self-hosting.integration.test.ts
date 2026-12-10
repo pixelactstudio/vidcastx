@@ -411,3 +411,17 @@ describe("the image licenses", () => {
     assert.match(notices, /vidcastx-live-worker[^\n]*GPL-2\.0-or-later/);
   });
 });
+
+describe("the build context", () => {
+  it("leaves out the self-host settings, certificates and backups (OPS-25)", async () => {
+    const ignored = new Set(
+      (await readRepositoryFile(".dockerignore"))
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((line) => line !== "" && !line.startsWith("#")),
+    );
+    for (const entry of ["prod.env", "live-node.env", "*.env", "mediamtx-certs", ".live-recordings", "backups"]) {
+      assert.ok(ignored.has(entry), `.dockerignore lacks ${entry}`);
+    }
+  });
+});
