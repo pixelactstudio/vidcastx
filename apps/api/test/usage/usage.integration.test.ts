@@ -13,6 +13,11 @@ import { createSession, createSessionWithoutOrg } from "../helpers/auth";
 
 const { storage } = useTestApp();
 
+/** Eden reads a `YYYY-MM-DD` day in a response as a Date at UTC midnight. */
+function asRead(day: string): Date {
+  return new Date(`${day}T00:00:00.000Z`);
+}
+
 /** The address the test environment names in INSTANCE_ADMIN_EMAILS. */
 const OPERATOR = "operator@test.vidcastx.dev";
 
@@ -65,17 +70,17 @@ describe("organization usage (MKT-20)", () => {
     const report = await api.v1.organization.usage.get({ query: { from: today, to: today }, headers: owner.headers });
     expect(report.status).toBe(200);
     expect(report.data).toEqual({
-      from: today,
-      to: today,
-      storage: { bytes: 2000, measuredOn: today },
+      from: asRead(today),
+      to: asRead(today),
+      storage: { bytes: 2000, measuredOn: asRead(today) },
       totals: { encodedSeconds: 185, deliveredSeconds: 0, views: 0, storageByteDays: 2000, peakStorageBytes: 2000 },
-      daily: [{ day: today, storageBytes: 2000, encodedSeconds: 185, deliveredSeconds: 0, views: 0 }],
+      daily: [{ day: asRead(today), storageBytes: 2000, encodedSeconds: 185, deliveredSeconds: 0, views: 0 }],
     });
 
     const theirs = await api.v1.organization.usage.get({ query: {}, headers: other.headers });
     expect(theirs.data?.storage.bytes).toBe(100);
     expect(theirs.data?.totals.encodedSeconds).toBe(0);
-    expect(theirs.data?.daily.at(-1)?.day).toBe(today);
+    expect(theirs.data?.daily.at(-1)?.day).toEqual(asRead(today));
   });
 
   it("fills the days nothing was recorded on", async () => {
@@ -85,9 +90,9 @@ describe("organization usage (MKT-20)", () => {
       headers: owner.headers,
     });
     expect(report.data?.daily).toEqual([
-      { day: "2026-01-01", storageBytes: null, encodedSeconds: 0, deliveredSeconds: 0, views: 0 },
-      { day: "2026-01-02", storageBytes: null, encodedSeconds: 0, deliveredSeconds: 0, views: 0 },
-      { day: "2026-01-03", storageBytes: null, encodedSeconds: 0, deliveredSeconds: 0, views: 0 },
+      { day: asRead("2026-01-01"), storageBytes: null, encodedSeconds: 0, deliveredSeconds: 0, views: 0 },
+      { day: asRead("2026-01-02"), storageBytes: null, encodedSeconds: 0, deliveredSeconds: 0, views: 0 },
+      { day: asRead("2026-01-03"), storageBytes: null, encodedSeconds: 0, deliveredSeconds: 0, views: 0 },
     ]);
     expect(report.data?.totals.peakStorageBytes).toBeNull();
     expect(report.data?.storage).toEqual({ bytes: null, measuredOn: null });
