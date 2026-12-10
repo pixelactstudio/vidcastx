@@ -2,6 +2,7 @@ import type { LiveStreamLatency } from "@vidcastx/database/schema/live-stream-sc
 import { aiConfig } from "@server/ai/config";
 import { env } from "@server/env";
 import { liveSettings } from "@server/live/settings";
+import { resolveOrgLimits } from "@server/modules/v1/organization-limits/service";
 import { playbackSettings } from "@server/modules/v1/playback/settings";
 
 import { and, eq } from "@vidcastx/database";
@@ -126,7 +127,17 @@ export async function loadOrganizationSettings(orgId: string, executor: Executor
  * transaction when the caller is in one.
  */
 export async function resolveOrgDefaults(orgId: string, executor: Executor = db): Promise<OrgDefaults> {
-  return defaultsFromRow(await loadOrganizationSettings(orgId, executor));
+  const row = await loadOrganizationSettings(orgId, executor);
+  return defaultsFromRow(row, await orgInstanceDefaults(orgId, executor));
+}
+
+/**
+ * The instance's defaults as one organization sees them: its own DVR limit
+ * when an instance administrator set one (CFGM-09).
+ */
+export async function orgInstanceDefaults(orgId: string, executor: Executor = db) {
+  const limits = await resolveOrgLimits(orgId, executor);
+  return { ...instanceDefaults(), liveDvrMaxSeconds: limits.liveDvrMaxSeconds };
 }
 
 /** Why a settings change is refused, or null when the instance and the organization allow it. */
@@ -140,7 +151,7 @@ async function patchError(orgId: string, patch: OrganizationSettingsPatch): Prom
     if (!folder) return "Folder not found";
   }
   if (patch.brandLogoUrl && !URL.canParse(patch.brandLogoUrl)) return "brandLogoUrl is not a valid URL";
-  const { liveDvrMaxSeconds } = instanceDefaults();
+  const { liveDvrMaxSeconds } = await orgInstanceDefaults(orgId);
   if (patch.liveDvrWindowSeconds !== undefined && patch.liveDvrWindowSeconds > liveDvrMaxSeconds) {
     return liveDvrMaxSeconds === 0
       ? "DVR is turned off on this server: liveDvrWindowSeconds must be 0"

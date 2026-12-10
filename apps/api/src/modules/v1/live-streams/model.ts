@@ -266,7 +266,15 @@ export const LiveStreamLimitsResponse = t.Object({
   dvrMaxSeconds: t.Integer({
     minimum: 0,
     description:
-      "The longest `dvrWindowSeconds` a stream may set on this server (`LIVE_DVR_MAX_SECONDS`); 0: DVR is off.",
+      "The longest `dvrWindowSeconds` a stream may set (`LIVE_DVR_MAX_SECONDS`, or the organization's own limit); 0: DVR is off.",
+  }),
+  maxLiveStreams: t.Integer({
+    minimum: 1,
+    description: "Live streams the organization may have (`LIVE_MAX_STREAMS_PER_ORG`, or its own limit).",
+  }),
+  maxSimulcastTargets: t.Integer({
+    minimum: 1,
+    description: "Simulcast targets one stream may have (`LIVE_MAX_SIMULCAST_TARGETS`, or the organization's own limit).",
   }),
 });
 

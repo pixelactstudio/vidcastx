@@ -6,6 +6,7 @@ import { liveSessions, liveStreams, simulcastTargets } from "@vidcastx/database/
 import { generateId } from "@vidcastx/database/utils/id";
 
 import { presentSimulcastTarget } from "./presenter";
+import { resolveOrgLimits } from "../modules/v1/organization-limits/service";
 import { liveSettings } from "./settings";
 import { decryptStreamKeyWithAny, encryptStreamKey, StreamKeyDecryptionError, streamKeyHint } from "./simulcast-crypto";
 import { emitSimulcastTargetEvent, SIMULCAST_STATUS_EVENTS } from "./simulcast-events";
@@ -139,13 +140,14 @@ export const SimulcastService = {
     if (!url.ok) return { ok: false as const, code: 400 as const, error: url.error };
 
     const id = generateId("sct");
+    const { maxSimulcastTargets } = await resolveOrgLimits(stream.orgId);
     const target = await db.transaction(async (tx) => {
       await tx.select({ id: liveStreams.id }).from(liveStreams).where(eq(liveStreams.id, stream.id)).for("update");
       const [count] = await tx
         .select({ value: sql<number>`count(*)::int` })
         .from(simulcastTargets)
         .where(eq(simulcastTargets.liveStreamId, stream.id));
-      if ((count?.value ?? 0) >= liveSettings.maxSimulcastTargetsPerStream) return null;
+      if ((count?.value ?? 0) >= maxSimulcastTargets) return null;
       const [row] = await tx
         .insert(simulcastTargets)
         .values({
@@ -166,7 +168,7 @@ export const SimulcastService = {
       return {
         ok: false as const,
         code: 409 as const,
-        error: `This live stream already has the maximum of ${String(liveSettings.maxSimulcastTargetsPerStream)} simulcast targets`,
+        error: `This live stream already has the maximum of ${String(maxSimulcastTargets)} simulcast targets`,
       };
     }
     await emitSimulcastTargetEvent("simulcast_target.created", target);

@@ -6,6 +6,7 @@ import { startIngest } from "@server/ingest/enqueue";
 import { operation } from "@server/openapi/operation";
 import { Elysia } from "elysia";
 
+import { resolveOrgLimits } from "../organization-limits/service";
 import { resolveOrgDefaults } from "../organization-settings/service";
 import { playbackTokenTtl } from "../playback/settings";
 import { signPlaybackToken } from "../playback/token";
@@ -317,7 +318,8 @@ const videoItemController = new Elysia({
         "/init",
         async function initUpload({ video, body, status }) {
           // Uploading only makes sense for a draft; once queued the source file is the transcoder's.
-          const refusal = VideoService.requireDraft(video) ?? refuseDeclaredSize(body.size);
+          const { maxUploadBytes } = await resolveOrgLimits(video.orgId);
+          const refusal = VideoService.requireDraft(video) ?? refuseDeclaredSize(body.size, maxUploadBytes);
           if (refusal) return status(refusal.code, { error: refusal.error });
           return await VideoService.initMultipart(video, body.contentType);
         },

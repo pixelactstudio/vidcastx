@@ -16,11 +16,12 @@ import { cancelPendingTranscodeJob, removeFinishedTranscodeJobs, transcodeProgre
 
 import type { OrgDefaults } from "../organization-settings/service";
 import type { ListCursor } from "./list-cursor";
+import { resolveOrgLimits } from "../organization-limits/service";
 import { resolveOrgDefaults } from "../organization-settings/service";
 import { failVideo, stageVideoEvent } from "./events";
 import { encodeListCursor } from "./list-cursor";
 import { presentVideo, UPLOAD_ABORTED_REASON } from "./presenter";
-import { fileTooLarge, uploadSettings } from "./upload-limits";
+import { fileTooLarge } from "./upload-limits";
 
 type Video = typeof videos.$inferSelect;
 
@@ -461,11 +462,12 @@ export const VideoService = {
     if (!stored) {
       return { ok: false as const, code: 400 as const, error: "Uploaded file not found in storage" };
     }
-    if (stored.size > uploadSettings.maxBytes) {
+    const { maxUploadBytes } = await resolveOrgLimits(video.orgId);
+    if (stored.size > maxUploadBytes) {
       // Parts are not size-checked as they arrive: the assembled file is, and one over the limit is not kept.
       await objectStorage().deleteObject(video.masterAccessUrl);
       console.warn(`[VideoService] Deleted the ${String(stored.size)}-byte upload of ${video.id}: over the limit`);
-      return fileTooLarge();
+      return fileTooLarge(maxUploadBytes);
     }
 
     const [uploaded] = await db

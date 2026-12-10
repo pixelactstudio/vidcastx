@@ -116,6 +116,20 @@ export const env = createEnv({
     // A draft whose upload never finished is deleted after this many hours (default 7 days), with its open
     // multipart sessions. Direct uploads keep their own timeout.
     DRAFT_RETENTION_HOURS: z.coerce.number().int().min(1).default(168),
+    // Days a ready video's original upload is kept, after which it is deleted (the HLS renditions stay).
+    // Unset keeps every original for good. Organizations can set their own, and a video can be marked to keep it.
+    SOURCE_RETENTION_DAYS: z.coerce.number().int().min(1).max(36_500).optional(),
+    // Email addresses of the instance administrators, comma-separated: signed in, they can change any
+    // organization's media limits (`/v1/admin/organizations/:orgId/limits`). Unset: nobody can.
+    INSTANCE_ADMIN_EMAILS: z
+      .string()
+      .optional()
+      .transform((value) =>
+        (value ?? "")
+          .split(",")
+          .map((email) => email.trim().toLowerCase())
+          .filter((email) => email !== ""),
+      ),
     // Transcodes one organization may have active (dispatched or processing) at once. Workers still cap the total.
     MAX_TRANSCODES_PER_ORG: z.coerce.number().int().min(1).default(2),
     // Live streaming (off by default): with it off, /v1/live-streams answers 404.
@@ -137,6 +151,8 @@ export const env = createEnv({
       .min(0)
       .max(24 * 3600)
       .default(4 * 3600),
+    // Simulcast targets one live stream may have. An instance administrator can raise it per organization.
+    LIVE_MAX_SIMULCAST_TARGETS: z.coerce.number().int().min(1).max(100).default(5),
     // MediaMTX's control API (internal network only): the API checks hook events against it and reconciles.
     MEDIAMTX_API_URL: z
       .url()

@@ -19,7 +19,7 @@ A single machine runs every Vidcastx service. When transcodes wait too long, add
 
 The dispatcher moves queued videos to the transcode queue every 5 seconds. Each organization may have `MAX_TRANSCODES_PER_ORG` transcodes (default `2`) dispatched or processing at once. Organizations take turns: every organization's oldest waiting video goes first, then each one's second oldest, so one organization with a long line cannot hold up the others.
 
-That limit applies however many workers you run. When one organization uploads most of the video, raise `MAX_TRANSCODES_PER_ORG` along with the worker count, or the extra workers sit idle.
+That limit applies however many workers you run. When one organization uploads most of the video, raise `MAX_TRANSCODES_PER_ORG` along with the worker count, or the extra workers sit idle. To raise it for that one organization only, see [Per-organization limits](/docs/self-hosting/configuration#per-organization-limits).
 
 ## More transcoders on one machine
 

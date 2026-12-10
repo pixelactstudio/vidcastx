@@ -6,6 +6,7 @@ import { placeNewStream } from "@server/live/placement";
 import { presentLiveSession, presentLiveStream, presentLiveStreamWithKey } from "@server/live/presenter";
 import { liveSettings } from "@server/live/settings";
 import { generateStreamKey } from "@server/live/stream-key";
+import { resolveOrgLimits } from "@server/modules/v1/organization-limits/service";
 import { resolveOrgDefaults } from "@server/modules/v1/organization-settings/service";
 import { encodeListCursor } from "@server/modules/v1/videos/list-cursor";
 
@@ -74,10 +75,13 @@ async function folderBelongsToOrg(folderId: string, orgId: string): Promise<bool
 }
 
 /** Why `dvrWindowSeconds` is refused, or null when the install allows it. */
-export function dvrWindowError(dvrWindowSeconds: number | undefined): string | null {
-  if (dvrWindowSeconds === undefined || dvrWindowSeconds <= liveSettings.dvrMaxSeconds) return null;
-  if (liveSettings.dvrMaxSeconds === 0) return "DVR is turned off on this server: dvrWindowSeconds must be 0";
-  return `dvrWindowSeconds must be at most ${String(liveSettings.dvrMaxSeconds)} on this server`;
+export function dvrWindowError(
+  dvrWindowSeconds: number | undefined,
+  dvrMaxSeconds: number = liveSettings.dvrMaxSeconds,
+): string | null {
+  if (dvrWindowSeconds === undefined || dvrWindowSeconds <= dvrMaxSeconds) return null;
+  if (dvrMaxSeconds === 0) return "DVR is turned off on this server: dvrWindowSeconds must be 0";
+  return `dvrWindowSeconds must be at most ${String(dvrMaxSeconds)} on this server`;
 }
 
 /** The next-page cursor: set when the query returned one row more than the page holds. */
@@ -98,7 +102,8 @@ export const LiveStreamService = {
       return { ok: false as const, code: 400 as const, error: LIVE_CAPTIONS_UNAVAILABLE };
     }
     if (lowLatencyCaptions(data)) return { ok: false as const, code: 400 as const, error: LOW_LATENCY_CAPTIONS };
-    const dvrError = dvrWindowError(data.dvrWindowSeconds);
+    const limits = await resolveOrgLimits(orgId);
+    const dvrError = dvrWindowError(data.dvrWindowSeconds, limits.liveDvrMaxSeconds);
     if (dvrError) return { ok: false as const, code: 400 as const, error: dvrError };
     if (data.folderId && !(await folderBelongsToOrg(data.folderId, orgId))) {
       return { ok: false as const, code: 400 as const, error: "Folder not found" };
@@ -113,7 +118,7 @@ export const LiveStreamService = {
         .select({ value: sql<number>`count(*)::int` })
         .from(liveStreams)
         .where(eq(liveStreams.orgId, orgId));
-      if ((count?.value ?? 0) >= liveSettings.maxStreamsPerOrg) return null;
+      if ((count?.value ?? 0) >= limits.maxLiveStreams) return null;
       // Sticky from now on: the encoder is set up with this server's address.
       const server = await placeNewStream(tx);
 
@@ -149,7 +154,7 @@ export const LiveStreamService = {
       return {
         ok: false as const,
         code: 409 as const,
-        error: `This organization already has the maximum of ${String(liveSettings.maxStreamsPerOrg)} live streams`,
+        error: `This organization already has the maximum of ${String(limits.maxLiveStreams)} live streams`,
       };
     }
     return { ok: true as const, stream: presentLiveStreamWithKey(stream, streamKey) };
@@ -206,7 +211,10 @@ export const LiveStreamService = {
   async update(stream: LiveStream, patch: Partial<LiveStreamSettings>) {
     if (patch.liveCaptions && !liveCaptionsAvailable()) return { ok: false as const, error: LIVE_CAPTIONS_UNAVAILABLE };
     if (lowLatencyCaptions({ ...stream, ...patch })) return { ok: false as const, error: LOW_LATENCY_CAPTIONS };
-    const dvrError = dvrWindowError(patch.dvrWindowSeconds);
+    const dvrError = dvrWindowError(
+      patch.dvrWindowSeconds,
+      patch.dvrWindowSeconds === undefined ? undefined : (await resolveOrgLimits(stream.orgId)).liveDvrMaxSeconds,
+    );
     if (dvrError) return { ok: false as const, error: dvrError };
     if (patch.folderId && !(await folderBelongsToOrg(patch.folderId, stream.orgId))) {
       return { ok: false as const, error: "Folder not found" };

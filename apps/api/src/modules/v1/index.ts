@@ -4,6 +4,7 @@ import { aiController } from "./ai";
 import { apiKeyController } from "./api-keys";
 import { folderController } from "./folders";
 import { liveStreamController } from "./live-streams";
+import { adminOrganizationLimitsController, organizationLimitsController } from "./organization-limits";
 import { organizationSettingsController } from "./organization-settings";
 import { playbackController } from "./playback";
 import { searchController } from "./search";
@@ -33,6 +34,8 @@ const v1Router = new Elysia({
   .use(apiKeyController)
   .use(webhookController)
   .use(organizationSettingsController)
+  .use(organizationLimitsController)
+  .use(adminOrganizationLimitsController)
   .use(whipController)
   .use(systemController);
 

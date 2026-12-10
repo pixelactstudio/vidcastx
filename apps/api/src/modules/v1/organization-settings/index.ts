@@ -4,12 +4,12 @@ import { Elysia } from "elysia";
 
 import type { OrganizationSettingsRow } from "./service";
 import { ErrorResponse, OrganizationSettingsResponse, UpdateOrganizationSettingsBody } from "./model";
-import { instanceDefaults, OrganizationSettingsService } from "./service";
+import { OrganizationSettingsService, orgInstanceDefaults } from "./service";
 
 const errors = { 401: ErrorResponse, 403: ErrorResponse };
 
 /** The stored settings as the API returns them: an allowlist, plus the instance's defaults. */
-function presentSettings(row: OrganizationSettingsRow) {
+function presentSettings(row: OrganizationSettingsRow, defaults: Awaited<ReturnType<typeof orgInstanceDefaults>>) {
   return {
     defaultVisibility: row.defaultVisibility,
     defaultFolderId: row.defaultFolderId,
@@ -30,7 +30,7 @@ function presentSettings(row: OrganizationSettingsRow) {
     brandAccentColor: row.brandAccentColor,
     brandLogoUrl: row.brandLogoUrl,
     updatedAt: row.updatedAt,
-    instanceDefaults: instanceDefaults(),
+    instanceDefaults: defaults,
   };
 }
 
@@ -49,7 +49,8 @@ export const organizationSettingsController = new Elysia({
   .get(
     "/",
     async function getOrganizationSettings({ principal }) {
-      return presentSettings(await OrganizationSettingsService.get(principal.orgId));
+      const row = await OrganizationSettingsService.get(principal.orgId);
+      return presentSettings(row, await orgInstanceDefaults(principal.orgId));
     },
     {
       detail: operation("Organization", "Get the organization's settings", {
@@ -65,7 +66,7 @@ export const organizationSettingsController = new Elysia({
     async function updateOrganizationSettings({ body, principal, status }) {
       const result = await OrganizationSettingsService.update(principal.orgId, body);
       if (!result.ok) return status(400, { error: result.error });
-      return presentSettings(result.settings);
+      return presentSettings(result.settings, await orgInstanceDefaults(principal.orgId));
     },
     {
       requireManager: true,

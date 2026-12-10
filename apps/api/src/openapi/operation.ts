@@ -22,7 +22,12 @@ export const API_TAGS = [
   },
   {
     name: "Organization",
-    description: "The organization's settings: defaults for new videos and live streams, AI, trash and branding.",
+    description:
+      "The organization's settings: defaults for new videos and live streams, media, AI, trash and branding, and its limits.",
+  },
+  {
+    name: "Admin",
+    description: "Instance administration for the addresses in `INSTANCE_ADMIN_EMAILS`, such as per-organization limits.",
   },
   {
     name: "System",
