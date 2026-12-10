@@ -125,6 +125,8 @@ The stream turns `active` once the live worker has written the first segments. I
 
 The live worker restarts FFmpeg when it exits while the session is still on: after 1 second, then 2, 4 and so on, up to 15 seconds. After 5 failures in a row it gives up: the session ends with `endReason: "error"`, `endMessage: "The live worker could not process the stream"`, and the stream goes back to `idle`. A run of 30 seconds resets the count, so an occasional crash does not end a broadcast. Repeated failures usually mean the input is something FFmpeg cannot handle; the live worker's log has FFmpeg's error.
 
+When the ingest server itself stops answering, the session stays open for twice the stream's reconnect window (at least 2 minutes) in case it comes back, then ends with `endReason: "error"` and `endMessage: "The ingest server could not be reached"`.
+
 ### Viewers get 503
 
 While the live worker restarts FFmpeg or moves the stream, playlists answer `503` with `Retry-After: 1`, and players retry. Short bursts are normal. If they last, check the live worker's log and the server's [monitoring](/docs/self-hosting/monitoring).

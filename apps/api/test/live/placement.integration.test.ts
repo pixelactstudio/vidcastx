@@ -88,6 +88,9 @@ beforeEach(async () => {
     "live:ingest:down:a",
     "live:ingest:down:b",
     "live:ingest:down:c",
+    "live:ingest:down-since:a",
+    "live:ingest:down-since:b",
+    "live:ingest:down-since:c",
     liveRecordingDiskKey("a"),
     liveRecordingDiskKey("b"),
   );
@@ -527,6 +530,43 @@ describe("reconciliation on several servers", () => {
     expect(counts).toEqual({ idle: 1 });
     expect([await statusOf(onA.stream.id), await statusOf(onB.stream.id)]).toEqual(["idle", "connected"]);
     expect(await redis.get("live:ingest:down:b")).toBe("1");
+  });
+
+  it("ends a session whose server stayed unreachable past twice its reconnect window (LIVE-09)", async () => {
+    const { stream } = await placedStream("b", { reconnectWindowSeconds: 90 });
+    await moveLiveStream(stream.id, "connected");
+    await moveLiveStream(stream.id, "active");
+    fake("b").down = true;
+    const start = new Date();
+
+    await reconcileLiveStreams(undefined, start);
+    await reconcileLiveStreams(undefined, new Date(start.getTime() + 179_000));
+    expect(await statusOf(stream.id)).toBe("active");
+
+    const { counts } = await reconcileLiveStreams(undefined, new Date(start.getTime() + 180_000));
+
+    expect(counts.idle).toBe(1);
+    expect(await statusOf(stream.id)).toBe("idle");
+    expect(await sessionOf(stream.id)).toMatchObject({
+      endReason: "error",
+      endMessage: "The ingest server could not be reached",
+    });
+  });
+
+  it("forgets an outage once the server answers again", async () => {
+    const { stream } = await placedStream("b", { reconnectWindowSeconds: 0 });
+    await moveLiveStream(stream.id, "connected");
+    fake("b").publish(stream.id);
+    const start = new Date();
+    fake("b").down = true;
+    await reconcileLiveStreams(undefined, start);
+    fake("b").down = false;
+    await reconcileLiveStreams(undefined, new Date(start.getTime() + 60_000));
+    fake("b").down = true;
+
+    await reconcileLiveStreams(undefined, new Date(start.getTime() + 150_000));
+
+    expect(await statusOf(stream.id)).toBe("connected");
   });
 });
 

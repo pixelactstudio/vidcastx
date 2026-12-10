@@ -32,14 +32,31 @@ function downKey(serverId: string): string {
   return `live:ingest:down:${serverId}`;
 }
 
+/** When the server's outage started: kept until it answers again (LIVE-09). */
+function downSinceKey(serverId: string): string {
+  return `live:ingest:down-since:${serverId}`;
+}
+
+/** A day: an outage older than that is long over by the time anyone reads it. */
+const DOWN_SINCE_TTL_SECONDS = 24 * 60 * 60;
+
 /** The reconciliation cron could not reach the server's control API. */
-export async function markIngestServerDown(serverId: string): Promise<void> {
+export async function markIngestServerDown(serverId: string, now: Date = new Date()): Promise<void> {
   await redis.set(downKey(serverId), "1", "EX", DOWN_TTL_SECONDS);
+  await redis.set(downSinceKey(serverId), now.toISOString(), "EX", DOWN_SINCE_TTL_SECONDS, "NX");
 }
 
 /** The reconciliation cron reached the server again. */
 export async function markIngestServerUp(serverId: string): Promise<void> {
-  await redis.del(downKey(serverId));
+  await redis.del(downKey(serverId), downSinceKey(serverId));
+}
+
+/** Since when the cron has failed to reach the server, without one success in between; null when it is up. */
+export async function ingestServerDownSince(serverId: string): Promise<Date | null> {
+  const since = await redis.get(downSinceKey(serverId));
+  if (since === null) return null;
+  const parsed = Date.parse(since);
+  return Number.isNaN(parsed) ? null : new Date(parsed);
 }
 
 /** The servers the cron currently sees as unreachable. */

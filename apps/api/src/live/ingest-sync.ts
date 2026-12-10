@@ -14,7 +14,13 @@ import { tryCatch } from "../utils/try-catch";
 import { liveStreamIdFromPath, livePath } from "./ingest";
 import { moveLiveStream } from "./lifecycle";
 import { ingestProtocol, MediaMtxError, mediaMtxFor } from "./mediamtx";
-import { findIngestServer, ingestServerOf, markIngestServerDown, markIngestServerUp } from "./placement";
+import {
+  findIngestServer,
+  ingestServerDownSince,
+  ingestServerOf,
+  markIngestServerDown,
+  markIngestServerUp,
+} from "./placement";
 import { liveSettings } from "./settings";
 import { clearLiveEnded, ensureLiveJob, signalLiveEndedBestEffort } from "./signals";
 import { LIVE_STATUSES } from "./transitions";
@@ -372,8 +378,68 @@ async function confirmOffline(liveStreamId: string, server: IngestServer, now: D
   return goOffline(stream, now);
 }
 
+/** The message a session ended because its ingest server stayed unreachable carries (`endMessage`). */
+export const SERVER_LOST_MESSAGE = "The ingest server could not be reached";
+
+/** A stream whose server is unreachable keeps its session for twice its reconnect window, at least this. */
+const MIN_OUTAGE_MS = 120_000;
+
+/** How long `stream` may wait for its unreachable server before its session ends. */
+function outageLimitMs(stream: SyncedStream): number {
+  return Math.max(MIN_OUTAGE_MS, 2 * stream.reconnectWindowSeconds * 1000);
+}
+
+/**
+ * The stream's server has not answered for longer than the outage limit (LIVE-09): its encoder cannot
+ * be seen, nobody can watch, and the session would otherwise stay open for ever. End it with the
+ * reason `error`, so webhooks fire and the recording is queued; the stream may go live elsewhere.
+ */
+async function giveUpOnServer(stream: SyncedStream, downSince: Date, now: Date): Promise<SyncOutcome> {
+  if (now.getTime() - downSince.getTime() < outageLimitMs(stream)) return "unchanged";
+  const result = await moveLiveStream(stream.id, "idle", {
+    endReason: "error",
+    endMessage: SERVER_LOST_MESSAGE,
+    expected: seen(stream),
+  });
+  if (!result.ok) return "unchanged";
+  console.error(
+    "[live] Ingest server %s unreachable since %s: ended the session of %s",
+    ingestServerOf(stream).id,
+    downSince.toISOString(),
+    stream.id,
+  );
+  return "idle";
+}
+
+/** End the sessions of streams whose server stayed unreachable too long (LIVE-09). */
+async function endStrandedSessions(
+  streams: readonly SyncedStream[],
+  unreachable: ReadonlySet<string>,
+  now: Date,
+  count: (outcome: SyncOutcome) => void,
+): Promise<void> {
+  for (const stream of streams) {
+    const server = ingestServerOf(stream);
+    if (!unreachable.has(server.id)) continue;
+    const downSince = await ingestServerDownSince(server.id);
+    if (downSince !== null) count(await giveUpOnServer(stream, downSince, now));
+  }
+}
+
+/** The live streams the database thinks are live, and those online on a server. */
+async function loadSyncedStreams(onlineIds: string[]): Promise<SyncedStream[]> {
+  return db
+    .select(STREAM_COLUMNS)
+    .from(liveStreams)
+    .where(
+      onlineIds.length > 0
+        ? or(inArray(liveStreams.id, onlineIds), inArray(liveStreams.status, [...LIVE_STATUSES]))
+        : inArray(liveStreams.status, [...LIVE_STATUSES]),
+    );
+}
+
 /** The online live paths of every reachable server, and the servers that could not be read. */
-async function readAllServers(servers: readonly IngestServer[]) {
+async function readAllServers(servers: readonly IngestServer[], now: Date) {
   const online: OnlinePath[] = [];
   const unreachable = new Set<string>();
   const listings = await Promise.all(
@@ -384,7 +450,7 @@ async function readAllServers(servers: readonly IngestServer[]) {
     if (error) {
       if (!(error instanceof MediaMtxError)) throw error;
       unreachable.add(server.id);
-      await markIngestServerDown(server.id);
+      await markIngestServerDown(server.id, now);
       continue;
     }
     await markIngestServerUp(server.id);
@@ -404,34 +470,29 @@ export interface ReconcileReport {
 /**
  * One reconciliation pass over every ingest server and every live stream
  * MediaMTX or the database thinks is live. A server that cannot be read is
- * marked down for placement, and its streams are left as they are, so an
- * unreachable MediaMTX never ends sessions. Throws a `MediaMtxError` (and
- * changes nothing) when no server can be read.
+ * marked down for placement, and its streams are left as they are, so a short
+ * MediaMTX outage never ends sessions; one that lasts longer than twice a
+ * stream's reconnect window (at least 2 minutes) ends that stream's session
+ * with the reason `error` (LIVE-09). Throws a `MediaMtxError` when no server
+ * can be read, after ending those sessions.
  */
 export async function reconcileLiveStreams(
   servers: readonly IngestServer[] = liveSettings.ingestServers,
   now: Date = new Date(),
 ): Promise<ReconcileReport> {
-  const { online, unreachable } = await readAllServers(servers);
-  if (servers.length > 0 && unreachable.size === servers.length) {
-    throw new MediaMtxError(`No ingest server could be reached (${[...unreachable].join(", ")})`);
-  }
-
-  const onlineIds = [...new Set(online.map(({ path }) => liveStreamIdFromPath(path.name) ?? ""))];
-  const streams = await db
-    .select(STREAM_COLUMNS)
-    .from(liveStreams)
-    .where(
-      onlineIds.length > 0
-        ? or(inArray(liveStreams.id, onlineIds), inArray(liveStreams.status, [...LIVE_STATUSES]))
-        : inArray(liveStreams.status, [...LIVE_STATUSES]),
-    );
-  const byId = new Map(streams.map((stream) => [stream.id, stream]));
-
+  const { online, unreachable } = await readAllServers(servers, now);
   const counts: Partial<Record<SyncOutcome, number>> = {};
   const count = (outcome: SyncOutcome) => {
     counts[outcome] = (counts[outcome] ?? 0) + 1;
   };
+
+  const onlineIds = [...new Set(online.map(({ path }) => liveStreamIdFromPath(path.name) ?? ""))];
+  const streams = await loadSyncedStreams(onlineIds);
+  await endStrandedSessions(streams, unreachable, now, count);
+  if (servers.length > 0 && unreachable.size === servers.length) {
+    throw new MediaMtxError(`No ingest server could be reached (${[...unreachable].join(", ")})`);
+  }
+  const byId = new Map(streams.map((stream) => [stream.id, stream]));
   /** Streams online on their own server. */
   const onlineHome = new Set<string>();
   for (const entry of online) {
