@@ -7,6 +7,8 @@ import {
   VidcastxChapterChangeEvent,
   VidcastxErrorEvent,
   VidcastxLiveStateEvent,
+  VidcastxProgressEvent,
+  VidcastxQualityChangeEvent,
   VidcastxTimeUpdateEvent,
 } from "./element/events";
 
@@ -22,7 +24,28 @@ export interface VidcastxPlayerHandle {
   pause: () => void;
 }
 
-export interface VidcastxPlayerProps {
+/** Presentation and tracking options; each maps to the element attribute of the same name. */
+export interface VidcastxPlayerOptions {
+  /** Where to stop: seconds, or `1:30`, `1m30s`. */
+  endTime?: number | string | null;
+  /** A caption language to turn on (`en`, `pt-br`), or `off`. */
+  defaultCaptions?: string | null;
+  /** Accent colour of the controls, as hex. */
+  accentColor?: string | null;
+  /** Hides the controls (background loops). */
+  noControls?: boolean;
+  preload?: "none" | "metadata" | "auto" | null;
+  /** The tallest rendition automatic quality picks, such as 720. */
+  maxResolution?: number | null;
+  /** The speed to start at, 0.25 to 4. */
+  playbackRate?: number | null;
+  /** Counts no view. */
+  disableTracking?: boolean;
+  /** Counts the view without storing a viewer ID in the browser. */
+  disableViewerId?: boolean;
+}
+
+export interface VidcastxPlayerProps extends VidcastxPlayerOptions {
   /** The video's playback ID (`pb_…`). */
   playbackId: string;
   /** Your Vidcastx API, such as `https://api.example.com`. */
@@ -47,12 +70,24 @@ export interface VidcastxPlayerProps {
   onError?: (error: { code: PlayerErrorCode; message: string }) => void;
   /** A live stream moved to another state (waiting, live, reconnecting, ended, disabled, recording). */
   onLiveStateChange?: (state: PlayerLiveState) => void;
+  /** Playback passed 25, 50, 75 or 100 percent of the video. */
+  onMilestone?: (percent: number, currentTime: number) => void;
+  /** The picture switched to another rendition. */
+  onQualityChange?: (size: { width: number; height: number }) => void;
   ref?: Ref<VidcastxPlayerHandle>;
 }
 
 type Handlers = Pick<
   VidcastxPlayerProps,
-  "onPlay" | "onPause" | "onEnded" | "onTimeUpdate" | "onChapterChange" | "onError" | "onLiveStateChange"
+  | "onPlay"
+  | "onPause"
+  | "onEnded"
+  | "onTimeUpdate"
+  | "onChapterChange"
+  | "onError"
+  | "onLiveStateChange"
+  | "onMilestone"
+  | "onQualityChange"
 >;
 
 /** The element once its class is registered (before that it is a plain, method-less element). */
@@ -113,8 +148,42 @@ function listen(element: VidcastxPlayerElement, handlers: { current: Handlers })
     },
     { signal },
   );
+  element.addEventListener(
+    "milestone",
+    (event) => {
+      if (event instanceof VidcastxProgressEvent) handlers.current.onMilestone?.(event.percent, event.currentTime);
+    },
+    { signal },
+  );
+  element.addEventListener(
+    "qualitychange",
+    (event) => {
+      if (event instanceof VidcastxQualityChangeEvent)
+        handlers.current.onQualityChange?.({ width: event.width, height: event.height });
+    },
+    { signal },
+  );
   return () => {
     controller.abort();
+  };
+}
+
+function text(value: number | string | null | undefined): string | undefined {
+  return value === null || value === undefined ? undefined : String(value);
+}
+
+/** The element attributes for `options` (absent ones left out). */
+function optionAttributes(options: VidcastxPlayerOptions): Record<string, string | boolean | undefined> {
+  return {
+    "end-time": text(options.endTime),
+    "default-captions": text(options.defaultCaptions),
+    "accent-color": text(options.accentColor),
+    "no-controls": options.noControls === true ? true : undefined,
+    preload: text(options.preload),
+    "max-resolution": text(options.maxResolution),
+    "playback-rate": text(options.playbackRate),
+    "disable-tracking": options.disableTracking === true ? true : undefined,
+    "disable-viewer-id": options.disableViewerId === true ? true : undefined,
   };
 }
 
@@ -135,6 +204,15 @@ export function VidcastxPlayer({
   className,
   style,
   ref,
+  endTime,
+  defaultCaptions,
+  accentColor,
+  noControls,
+  preload,
+  maxResolution,
+  playbackRate,
+  disableTracking,
+  disableViewerId,
   ...handlers
 }: VidcastxPlayerProps) {
   const elementRef = useRef<VidcastxPlayerElement>(null);
@@ -183,6 +261,17 @@ export function VidcastxPlayer({
     autoplay,
     muted,
     loop,
+    ...optionAttributes({
+      endTime,
+      defaultCaptions,
+      accentColor,
+      noControls,
+      preload,
+      maxResolution,
+      playbackRate,
+      disableTracking,
+      disableViewerId,
+    }),
   });
 }
 

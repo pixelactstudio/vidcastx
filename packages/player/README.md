@@ -48,8 +48,17 @@ The CDN file registers the element and exposes the module as the global `Vidcast
 | `muted`       | Start muted.                                                                                        |
 | `loop`        | Play again from the start at the end.                                                               |
 | `poster`      | An image URL that replaces the video's poster.                                                      |
+| `end-time`    | Where to pause, in the same forms as `start-time`.                                                  |
+| `default-captions` | A caption language to turn on at load (`en`, `pt-br`), or `off`.                               |
+| `accent-color` | The controls' accent colour, as hex.                                                               |
+| `no-controls` | Hide the controls.                                                                                  |
+| `preload`     | `none`, `metadata` or `auto` (videos; live streams always load in full).                            |
+| `max-resolution` | The highest rendition automatic quality picks, such as `720`.                                    |
+| `playback-rate` | The speed to start at, `0.25` to `4`.                                                             |
+| `disable-tracking` | Count no view.                                                                                 |
+| `disable-viewer-id` | Count the view without storing a viewer ID in local storage.                                  |
 
-Each attribute has a matching property (`playbackId`, `apiUrl`, `token`, `startTime`, `autoplay`, `muted`, `loop`, `poster`). Changing `playback-id`, `api-url` or `token` loads the video again.
+Each attribute has a matching property (`playbackId`, `apiUrl`, `token`, `startTime`, `endTime`, `autoplay`, `muted`, `loop`, `poster`, `defaultCaptions`, `accentColor`); the others are read from the attribute. Changing `playback-id`, `api-url` or `token` loads the video again.
 
 ## Properties and methods
 
@@ -58,6 +67,7 @@ Each attribute has a matching property (`playbackId`, `apiUrl`, `token`, `startT
 | `play()`, `pause()`         | Start and pause playback.                                                         |
 | `seekTo(seconds, { play })` | Jump to a time; starts playing unless `play: false`.                              |
 | `currentTime`               | The playhead in seconds. Setting it seeks.                                        |
+| `volume`, `muted`, `playbackRate` | Volume (0 to 1), mute and speed; all can be set.                            |
 | `duration`, `paused`        | Read-only playback state (`duration` is `Infinity` for live).                     |
 | `metadata`                  | The loaded playback metadata, or `null`.                                          |
 | `chapters`                  | The chapters, in order: `{ index, startTime, endTime, title }`.                   |
@@ -73,6 +83,11 @@ Each attribute has a matching property (`playbackId`, `apiUrl`, `token`, `startT
 | `pause`           | Playback paused.                                                                                                                                                                              |
 | `ended`           | Playback reached the end.                                                                                                                                                                     |
 | `timeupdate`      | The playhead moved. `event.currentTime` and `event.duration` (seconds).                                                                                                                       |
+| `seeking`, `seeked` | A jump to another time started and ended.                                                                                                                                                   |
+| `waiting`, `playing` | Playback stopped to buffer, and runs again.                                                                                                                                                |
+| `ratechange`, `volumechange` | Speed, volume or mute changed.                                                                                                                                                     |
+| `qualitychange`   | The picture switched rendition: `event.width`, `event.height`.                                                                                                                                |
+| `milestone`       | Playback passed 25, 50, 75 or 100 percent of a video, once each per load: `event.percent`, `event.currentTime`.                                                                               |
 | `chapterchange`   | Playback entered another chapter. `event.chapter` is the chapter, or `null` before the first one.                                                                                             |
 | `livestatechange` | A live stream changed state: `event.state`.                                                                                                                                                   |
 | `error`           | Nothing can be played. `event.code` (`not-found`, `needs-token`, `bad-token`, `not-ready`, `unavailable`, `invalid-attributes`, `playback`) and `event.message`, which the player also shows. |

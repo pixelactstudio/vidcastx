@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  autoResolution,
   crossedMilestones,
-  levelCap,
   parseAccentColor,
   parseCaptionsPreference,
   parseMaxResolution,
@@ -92,14 +92,13 @@ describe("max resolution (CFGO-07)", () => {
     expect(parseMaxResolution("hd")).toBeNull();
   });
 
-  it("caps at the highest rendition that fits", () => {
-    const heights = [240, 360, 720, 1080];
-    expect(levelCap(heights, 720)).toBe(2);
-    expect(levelCap(heights, 800)).toBe(2);
-    expect(levelCap(heights, 4000)).toBe(-1);
-    expect(levelCap(heights, null)).toBe(-1);
-    // Smaller than the smallest rendition: the smallest one.
-    expect(levelCap(heights, 144)).toBe(0);
+  it("caps at the largest standard size that fits", () => {
+    expect(autoResolution(720)).toBe("720p");
+    expect(autoResolution(800)).toBe("720p");
+    expect(autoResolution(4000)).toBe("2160p");
+    expect(autoResolution(null)).toBeNull();
+    // Smaller than the smallest size: the smallest one.
+    expect(autoResolution(144)).toBe("270p");
   });
 });
 
