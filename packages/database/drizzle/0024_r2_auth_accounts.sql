@@ -1,0 +1,1 @@
+CREATE INDEX "video_deletedAt_idx" ON "video" USING btree ("deleted_at") WHERE "video"."deleted_at" IS NOT NULL;
