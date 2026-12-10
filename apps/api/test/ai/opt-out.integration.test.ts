@@ -52,10 +52,12 @@ afterEach(() => {
 async function reportReady(session: TestSession, videoId: string) {
   const audioKey = `audio/${session.orgId}/${videoId}.mp3`;
   storage().putBytes(audioKey, new Uint8Array([255, 251, 144, 0]));
-  const { status } = await api.internal.videos({ id: videoId }).status.patch(
-    { status: "ready", playbackKey: `processed/${session.orgId}/${videoId}/master.m3u8`, audioKey, duration: 60 },
-    { headers: { authorization: `Bearer ${token}` } },
-  );
+  const { status } = await api.internal
+    .videos({ id: videoId })
+    .status.patch(
+      { status: "ready", playbackKey: `processed/${session.orgId}/${videoId}/master.m3u8`, audioKey, duration: 60 },
+      { headers: { authorization: `Bearer ${token}` } },
+    );
   expect(status).toBe(200);
 }
 
@@ -67,9 +69,7 @@ describe("AI opt-out per video (AI-04)", () => {
   it("sends nothing to the providers for a video that opted out", async () => {
     const session = await createSession();
     const video = await insertVideo(session.orgId, { status: "processing" });
-    const patched = await api.v1
-      .videos({ id: video.id })
-      .patch({ aiEnabled: false }, { headers: session.headers });
+    const patched = await api.v1.videos({ id: video.id }).patch({ aiEnabled: false }, { headers: session.headers });
     expect(patched.status).toBe(200);
 
     await reportReady(session, video.id);
