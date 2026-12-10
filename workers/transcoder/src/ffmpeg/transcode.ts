@@ -1,93 +1,81 @@
-import { spawn } from "node:child_process";
+import type { ToneMapping } from "@vidcastx/worker-kit/ffmpeg/filters";
+import type { ProbeResult } from "@vidcastx/worker-kit/ffmpeg/probe";
+import type { LadderRung, StreamVariant } from "@vidcastx/worker-kit/ffmpeg/variants";
 
-import { probeVideo } from "@vidcastx/worker-kit/ffmpeg/probe";
+import { runFfmpeg } from "@vidcastx/worker-kit/ffmpeg/run";
 import { buildStreamVariants } from "@vidcastx/worker-kit/ffmpeg/variants";
 
-import { env } from "../env";
+import type { RunLimits } from "./limits";
 import { buildTranscodeArgs } from "./args";
+
+/** How the ladder is encoded: the operator's settings (TRANSCODE_*, HW_ENCODER). */
+export interface EncodingSettings {
+  /** FFmpeg video encoder, `libx264` (CPU) or a hardware one such as `h264_nvenc`. */
+  encoder: string;
+  preset: string;
+  crf: number;
+  audioBitrateKbps: number;
+  segmentSeconds: number;
+  ladder: readonly LadderRung[];
+  maxHeight: number;
+  loudnorm: boolean;
+}
+
+/** The renditions a source gets: the ladder up to its short side and `maxHeight`, at its own frame rate. */
+export function planRenditions(probe: ProbeResult, encoding: Pick<EncodingSettings, "ladder" | "maxHeight">) {
+  return buildStreamVariants(probe.height, probe.frameRate, {
+    ladder: encoding.ladder,
+    maxHeight: encoding.maxHeight,
+    sourceWidth: probe.width,
+  });
+}
+
+/** Media seconds done as a percentage of the duration, 0-99 (100 is for a finished run). */
+export function progressPercent(seconds: number, durationSeconds: number): number | undefined {
+  if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) return undefined;
+  return Math.min(99, Math.max(0, Math.round((seconds / durationSeconds) * 100)));
+}
 
 interface TranscodeOptions {
   inputPath: string;
   outputDir: string;
+  probe: ProbeResult;
+  variants: StreamVariant[];
+  encoding: EncodingSettings;
+  toneMapping: ToneMapping;
+  limits: RunLimits;
   onProgress?: (percent: number) => void;
 }
 
 /**
- * Hardware Acceleration Toggle
- * Set HW_ENCODER in your .env file to utilize GPU encoding:
- * - 'h264_nvenc' for NVIDIA GPUs (Production/AWS)
- * - 'h264_videotoolbox' for Apple Silicon (Mac M1/M2/M3)
- * - 'h264_amf' for AMD GPUs
- * Defaults to 'libx264' (CPU) if no hardware encoder is specified.
+ * Runs FFmpeg once to encode every rendition into an HLS ladder in
+ * `outputDir`, with FFmpeg writing the master playlist.
  */
-const VIDEO_ENCODER = env.HW_ENCODER || "libx264";
-
-/**
- * Orchestrates the FFmpeg process to transcode an input video into an Adaptive Bitrate (ABR) HLS stream.
- * Automatically generates a master playlist linking multiple resolutions and framerates.
- */
-export async function runFFmpegTranscode({
-  inputPath,
-  outputDir,
-  onProgress,
-}: TranscodeOptions): Promise<{ duration: number; height: number; fps: number; hasAudio: boolean }> {
-  const { duration: totalDuration, height: inputHeight, fps: inputFps, hasAudio } = await probeVideo(inputPath);
-
-  console.log(
-    `[FFmpeg] Probed video: ${inputHeight}p @ ${inputFps}fps, Duration: ${totalDuration}s, Audio: ${hasAudio}`,
-  );
-  console.log(`[FFmpeg] Using Video Encoder: ${VIDEO_ENCODER}`);
-
-  const streamVariants = buildStreamVariants(inputHeight, inputFps);
-  console.log(
-    `[FFmpeg] Generating ${streamVariants.length} HLS variants:`,
-    streamVariants.map((v) => v.name).join(", "),
-  );
-
+export async function runFFmpegTranscode(options: TranscodeOptions): Promise<void> {
+  const { inputPath, outputDir, probe, variants, encoding, toneMapping, limits, onProgress } = options;
   const args = buildTranscodeArgs({
     inputPath,
     outputDir,
-    variants: streamVariants,
-    hasAudio,
-    encoder: VIDEO_ENCODER,
+    variants,
+    hasAudio: probe.hasAudio,
+    encoder: encoding.encoder,
+    preset: encoding.preset,
+    crf: encoding.crf,
+    audioBitrateKbps: encoding.audioBitrateKbps,
+    segmentSeconds: encoding.segmentSeconds,
+    picture: { interlaced: probe.interlaced, hdr: probe.hdr },
+    toneMapping,
+    loudnorm: encoding.loudnorm,
   });
 
-  return new Promise((resolve, reject) => {
-    const ffmpeg = spawn("ffmpeg", args);
-
-    ffmpeg.stderr.on("data", (data: Buffer) => {
-      const output = data.toString();
-
-      if (output.includes("frame=") || output.includes("time=")) {
-        process.stdout.write(`\r[FFmpeg Engine] ${output.trim()}`);
-      }
-
-      const timeMatch = /time=(\d{2}):(\d{2}):(\d{2}\.\d+)/.exec(output);
-      if (timeMatch?.[1] && timeMatch[2] && timeMatch[3] && totalDuration > 0 && onProgress) {
-        const hours = Number.parseInt(timeMatch[1], 10);
-        const minutes = Number.parseInt(timeMatch[2], 10);
-        const seconds = Number.parseFloat(timeMatch[3]);
-
-        const currentTime = hours * 3600 + minutes * 60 + seconds;
-        let percent = Math.round((currentTime / totalDuration) * 100);
-        percent = Math.min(percent, 99);
-
-        onProgress(percent);
-      }
-    });
-
-    ffmpeg.on("close", (code) => {
-      process.stdout.write("\n");
-      if (code === 0) {
-        if (onProgress) onProgress(100);
-        resolve({ duration: totalDuration, height: inputHeight, fps: inputFps, hasAudio });
-      } else {
-        reject(new Error(`FFmpeg exited with error code ${code}`));
-      }
-    });
-
-    ffmpeg.on("error", (err) => {
-      reject(err);
-    });
+  await runFfmpeg(args, {
+    label: "transcode",
+    ...limits,
+    onProgress: (seconds) => {
+      limits.onProgress?.(seconds);
+      const percent = progressPercent(seconds, probe.duration);
+      if (percent !== undefined) onProgress?.(percent);
+    },
   });
+  onProgress?.(100);
 }
