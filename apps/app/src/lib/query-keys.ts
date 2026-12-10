@@ -20,6 +20,8 @@ export const queryKeys = {
   members: (orgId: string) => ["org", orgId, "members"] as const,
   /** Who may do what: email domains, folder access, child organizations. */
   access: (orgId: string) => ["org", orgId, "access"] as const,
+  /** Viewer analytics of the organization and its videos. */
+  analytics: (orgId: string) => ["org", orgId, "analytics"] as const,
   /** The audit log. */
   audit: (orgId: string) => ["org", orgId, "audit"] as const,
   /** The instance administrator's lists of users and organizations; not tied to an organization. */

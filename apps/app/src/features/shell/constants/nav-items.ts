@@ -3,7 +3,10 @@ import type { LucideIcon } from "lucide-react";
 import {
   Activity,
   Building2,
+  ChartColumn,
   Clapperboard,
+  CloudUpload,
+  Database,
   FileKey,
   House,
   KeyRound,
@@ -17,8 +20,6 @@ import {
   UserRound,
   Users,
   Webhook,
-  CloudUpload,
-  Database,
 } from "lucide-react";
 
 export type NavTarget = Exclude<LinkProps["to"], undefined>;
@@ -53,6 +54,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Library", icon: Library, to: "/library" },
       { label: "All videos", icon: Clapperboard, to: "/videos" },
       { label: "Live streams", icon: Radio, to: "/live/streams", matches: ["/live"] },
+      { label: "Analytics", icon: ChartColumn, to: "/analytics" },
       { label: "Trash", icon: Trash2, to: "/trash" },
     ],
   },

@@ -1,0 +1,37 @@
+/** `45 s`, `12 min`, `3 h 05 min`: watch time at a glance. */
+export function formatWatchTime(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds <= 0) return "0 s";
+  const total = Math.round(seconds);
+  if (total < 60) return `${String(total)} s`;
+  const minutes = Math.floor(total / 60);
+  if (minutes < 60) return `${String(minutes)} min`;
+  const hours = Math.floor(minutes / 60);
+  return `${hours.toLocaleString("en-US")} h ${String(minutes % 60).padStart(2, "0")} min`;
+}
+
+/** `42%` from a 0 to 1 rate. */
+export function formatRate(rate: number): string {
+  return `${String(Math.round(Math.min(1, Math.max(0, rate)) * 100))}%`;
+}
+
+/** `1,234`. */
+export function formatCount(count: number): string {
+  return count.toLocaleString("en-US");
+}
+
+const DEVICE_LABELS = {
+  desktop: "Computer",
+  mobile: "Phone",
+  tablet: "Tablet",
+  tv: "TV",
+  other: "Other",
+} as const;
+
+export function deviceLabel(device: keyof typeof DEVICE_LABELS): string {
+  return DEVICE_LABELS[device];
+}
+
+/** `Dec 9` for a `YYYY-MM-DD` day, read as UTC like the API counts it. */
+export function formatDay(day: string): string {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+}
