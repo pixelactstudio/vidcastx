@@ -1,14 +1,17 @@
 import { Elysia } from "elysia";
 
 import type { PrincipalResult } from "./principal";
+import type { RateLimitDecision } from "./rate-limit";
 import { canManage, resolvePrincipal } from "./principal";
+import { consumeOrgRequest } from "./rate-limit";
 
 /**
  * Access control for /v1.
  *
  * - `principal: true` resolves `{ userId, orgId, role }` for the caller, or
- *   answers 401 (no credentials, or the user is deleted), 400 (no active org) or
- *   403 (not a member, or the organization is deleted).
+ *   answers 401 (no credentials, or the user is deleted), 400 (no active org),
+ *   403 (not a member, or the organization is deleted) or 429 (the
+ *   organization is over its request rate).
  * - `requireManager: true` additionally requires an owner or admin role.
  *   Use it on destructive routes. API keys carry the admin role.
  * - `requireSession: true` additionally rejects API keys (a key must not
@@ -29,11 +32,35 @@ function principalFor(request: Request): Promise<PrincipalResult> {
   return pending;
 }
 
+/** One count per request, however many guards resolve the principal. */
+const limitedByRequest = new WeakMap<Request, Promise<RateLimitDecision | null>>();
+
+function rateLimitFor(request: Request, orgId: string): Promise<RateLimitDecision | null> {
+  let pending = limitedByRequest.get(request);
+  if (!pending) {
+    pending = consumeOrgRequest(orgId);
+    limitedByRequest.set(request, pending);
+  }
+  return pending;
+}
+
 export const accessControl = new Elysia({ name: "access-control" })
   .macro("principal", {
-    async resolve({ request, status }) {
+    async resolve({ request, set, status }) {
       const result = await principalFor(request);
-      if (result.ok) return { principal: result.principal };
+      if (result.ok) {
+        const limit = await rateLimitFor(request, result.principal.orgId);
+        if (limit) {
+          set.headers["ratelimit-limit"] = String(limit.limit);
+          set.headers["ratelimit-remaining"] = String(limit.remaining);
+          set.headers["ratelimit-reset"] = String(limit.resetSeconds);
+        }
+        if (limit && !limit.allowed) {
+          set.headers["retry-after"] = String(limit.resetSeconds);
+          return status(429, { error: "Too many requests for this organization. Try again later." });
+        }
+        return { principal: result.principal };
+      }
 
       switch (result.reason) {
         case "unauthenticated": {

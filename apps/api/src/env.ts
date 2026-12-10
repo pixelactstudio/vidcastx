@@ -147,6 +147,9 @@ export const env = createEnv({
       .int()
       .min(1)
       .default(20 * 1024 ** 3),
+    // Authenticated /v1 requests one organization may make per minute, counted in Redis across replicas
+    // (API keys and sessions together). 0 turns the limit off.
+    API_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(0).default(1200),
     // Direct uploads: once the browser starts its multipart upload, it has this long to finish (default 24 h,
     // 10 minutes to 7 days), even past the URL's own expiry, which is only the deadline to start.
     DIRECT_UPLOAD_TRANSFER_SECONDS: z.coerce

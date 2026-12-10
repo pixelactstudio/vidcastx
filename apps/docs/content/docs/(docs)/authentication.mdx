@@ -152,6 +152,7 @@ Authentication errors have the same `{ "error": "…" }` body as every other API
 | `403`  | `This organization has been deleted`                           | The organization was deleted. Its keys and sessions stop working at once.                                                  |
 | `403`  | `This action requires an owner or admin role`                  | A member called a route for owners and admins.                                                                             |
 | `403`  | `API keys cannot perform this action; sign in instead`         | A key called the API key routes.                                                                                           |
+| `429`  | `Too many requests for this organization. Try again later.`    | The organization made more than `API_RATE_LIMIT_PER_MINUTE` calls this minute. See [Rate limits](/docs/api-reference#rate-limits). |
 
 For example:
 
