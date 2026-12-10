@@ -4,6 +4,16 @@ import { describe, expect, it } from "vitest";
 
 const TARGET = { playbackId: "pb_abc", orgId: "org_abc" };
 
+/** An HS256 playback token for TARGET signed with `secret`. */
+function sign(secret: string) {
+  return new SignJWT({})
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject("pb_abc")
+    .setAudience("playback")
+    .setExpirationTime("1h")
+    .sign(new TextEncoder().encode(secret));
+}
+
 describe("playback tokens", () => {
   it("verifies a fresh token for its own playback ID", async () => {
     const { token, expiresAt } = await signPlaybackToken("pb_abc", 3600);
@@ -40,13 +50,6 @@ describe("playback tokens", () => {
   });
 
   it("accepts a token signed with the previous secret during a rotation", async () => {
-    const sign = (secret: string) =>
-      new SignJWT({})
-        .setProtectedHeader({ alg: "HS256" })
-        .setSubject("pb_abc")
-        .setAudience("playback")
-        .setExpirationTime("1h")
-        .sign(new TextEncoder().encode(secret));
     // PLAYBACK_SIGNING_SECRET_PREVIOUS in test/setup/env.ts.
     expect(await verifyPlaybackToken(await sign("test-previous-playback-secret-at-least-32-chars"), TARGET)).toBe(true);
     expect(await verifyPlaybackToken(await sign("test-playback-signing-secret-at-least-32-chars"), TARGET)).toBe(true);
