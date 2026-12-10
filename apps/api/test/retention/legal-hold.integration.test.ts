@@ -90,10 +90,7 @@ describe("legal hold on the organization (MKT-18)", () => {
     expect(await purgeDeletedOrganizations(new Date())).toBe(0);
 
     // A deleted organization is out of reach of its owner, so the hold is lifted in the database.
-    await db
-      .update(organizationSettings)
-      .set({ legalHoldAt: null })
-      .where(eq(organizationSettings.orgId, owner.orgId));
+    await db.update(organizationSettings).set({ legalHoldAt: null }).where(eq(organizationSettings.orgId, owner.orgId));
     expect(await purgeDeletedOrganizations(new Date())).toBe(1);
   });
 
