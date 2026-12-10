@@ -95,9 +95,9 @@ describe("buildStreamVariants with options", () => {
   });
 
   it("keeps an NTSC rate exact in the frame rate FFmpeg receives (TX-09)", () => {
-    const [top] = buildStreamVariants(720, { num: 30000, den: 1001 });
+    const [top] = buildStreamVariants(720, { num: 30_000, den: 1001 });
     expect(top?.frameRate).toBe("30000/1001");
-    const highRates = buildStreamVariants(720, { num: 60000, den: 1001 }).map((v) => v.frameRate);
+    const highRates = buildStreamVariants(720, { num: 60_000, den: 1001 }).map((v) => v.frameRate);
     expect(highRates).toEqual(["30000/1001", "60000/1001", "30000/1001"]);
   });
 
@@ -112,7 +112,7 @@ describe("divideFrameRate", () => {
     expect(divideFrameRate({ num: 50, den: 1 }, 30)).toEqual({ num: 25, den: 1 });
     expect(divideFrameRate({ num: 60, den: 1 }, 30)).toEqual({ num: 30, den: 1 });
     expect(divideFrameRate({ num: 120, den: 1 }, 30)).toEqual({ num: 30, den: 1 });
-    expect(divideFrameRate({ num: 60000, den: 1001 }, 30)).toEqual({ num: 30000, den: 1001 });
+    expect(divideFrameRate({ num: 60_000, den: 1001 }, 30)).toEqual({ num: 30_000, den: 1001 });
     expect(divideFrameRate({ num: 25, den: 1 }, 30)).toEqual({ num: 25, den: 1 });
   });
 });

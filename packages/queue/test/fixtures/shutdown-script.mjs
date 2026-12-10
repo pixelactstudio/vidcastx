@@ -18,7 +18,9 @@ const worker = {
 
 registerWorkerShutdown(worker, {
   graceMs: stuck ? 200 : 5000,
-  onGraceElapsed: () => console.warn("grace elapsed: stopping media tools"),
+  onGraceElapsed: () => {
+    console.warn("grace elapsed: stopping media tools");
+  },
 });
 setInterval(() => undefined, 1000);
 console.warn("ready");

@@ -28,7 +28,7 @@ describe("withRetry", () => {
       .mockRejectedValueOnce(new TypeError("fetch failed"))
       .mockRejectedValueOnce(new MachineApiError("/internal/x", 502, ""))
       .mockResolvedValue("ok");
-    const onRetry = vi.fn();
+    const onRetry = vi.fn<(error: unknown, attempt: number) => void>();
 
     await expect(withRetry(operation, { delaysMs: [1, 1, 1], wait: noWait, onRetry })).resolves.toBe("ok");
     expect(operation).toHaveBeenCalledTimes(3);

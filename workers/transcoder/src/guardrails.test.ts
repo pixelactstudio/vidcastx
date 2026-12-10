@@ -39,23 +39,39 @@ function codeOf(run: () => void): string | undefined {
 
 describe("source guardrails (TX-16)", () => {
   it("accepts a source within every limit", () => {
-    expect(codeOf(() => checkSourceSize(1000, limits))).toBeUndefined();
-    expect(codeOf(() => checkSource(probe, limits))).toBeUndefined();
+    expect(codeOf(() => {
+        checkSourceSize(1000, limits);
+      })).toBeUndefined();
+    expect(codeOf(() => {
+        checkSource(probe, limits);
+      })).toBeUndefined();
   });
 
   it("rejects a file over the size limit before it is downloaded", () => {
-    expect(codeOf(() => checkSourceSize(1001, limits))).toBe("input_too_large");
+    expect(codeOf(() => {
+        checkSourceSize(1001, limits);
+      })).toBe("input_too_large");
   });
 
   it("rejects a source that is too long, too large or has too many streams", () => {
-    expect(codeOf(() => checkSource({ ...probe, duration: 3601 }, limits))).toBe("input_too_long");
-    expect(codeOf(() => checkSource({ ...probe, width: 3840, height: 2160 }, limits))).toBe("input_too_large");
-    expect(codeOf(() => checkSource({ ...probe, streamCount: 5 }, limits))).toBe("input_too_large");
+    expect(codeOf(() => {
+        checkSource({ ...probe, duration: 3601 }, limits);
+      })).toBe("input_too_long");
+    expect(codeOf(() => {
+        checkSource({ ...probe, width: 3840, height: 2160 }, limits);
+      })).toBe("input_too_large");
+    expect(codeOf(() => {
+        checkSource({ ...probe, streamCount: 5 }, limits);
+      })).toBe("input_too_large");
   });
 
   it("treats a limit of 0 as off", () => {
     const off = { maxDurationSeconds: 0, maxSourceBytes: 0, maxPixels: 0, maxStreams: 0, minFreeBytes: 0 };
-    expect(codeOf(() => checkSourceSize(10 ** 12, off))).toBeUndefined();
-    expect(codeOf(() => checkSource({ ...probe, duration: 10 ** 6, streamCount: 100 }, off))).toBeUndefined();
+    expect(codeOf(() => {
+        checkSourceSize(10 ** 12, off);
+      })).toBeUndefined();
+    expect(codeOf(() => {
+        checkSource({ ...probe, duration: 10 ** 6, streamCount: 100 }, off);
+      })).toBeUndefined();
   });
 });

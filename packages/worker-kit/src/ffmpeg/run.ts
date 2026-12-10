@@ -142,14 +142,20 @@ interface Watchdog {
 
 function startWatchdog(options: MediaToolOptions, kill: (failure: MediaToolFailure) => void): Watchdog {
   const { timeoutMs, stallTimeoutMs, signal } = options;
-  const total = timeoutMs === undefined ? undefined : setTimeout(() => kill("timeout"), timeoutMs);
+  const total = timeoutMs === undefined ? undefined : setTimeout(() => {
+          kill("timeout");
+        }, timeoutMs);
   let stall: NodeJS.Timeout | undefined;
   const armStall = () => {
     if (stallTimeoutMs === undefined) return;
     clearTimeout(stall);
-    stall = setTimeout(() => kill("stalled"), stallTimeoutMs);
+    stall = setTimeout(() => {
+      kill("stalled");
+    }, stallTimeoutMs);
   };
-  const onAbort = () => kill("aborted");
+  const onAbort = () => {
+    kill("aborted");
+  };
   signal?.addEventListener("abort", onAbort, { once: true });
   armStall();
   return {

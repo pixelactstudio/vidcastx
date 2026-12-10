@@ -44,9 +44,9 @@ describe("displayHeight", () => {
 
 describe("normalizeFrameRate", () => {
   it("keeps NTSC rates exact", () => {
-    expect(normalizeFrameRate(30000 / 1001)).toEqual({ num: 30000, den: 1001 });
-    expect(normalizeFrameRate(24000 / 1001)).toEqual({ num: 24000, den: 1001 });
-    expect(normalizeFrameRate(60000 / 1001)).toEqual({ num: 60000, den: 1001 });
+    expect(normalizeFrameRate(30_000 / 1001)).toEqual({ num: 30_000, den: 1001 });
+    expect(normalizeFrameRate(24_000 / 1001)).toEqual({ num: 24_000, den: 1001 });
+    expect(normalizeFrameRate(60_000 / 1001)).toEqual({ num: 60_000, den: 1001 });
   });
 
   it("rounds anything else to a whole rate", () => {
@@ -108,7 +108,7 @@ describe("parseProbeOutput", () => {
     expect(result).toMatchObject({
       duration: 4.2,
       durationKnown: true,
-      frameRate: { num: 30000, den: 1001 },
+      frameRate: { num: 30_000, den: 1001 },
       hasAudio: false,
     });
     expect(result.fps).toBeCloseTo(29.97, 2);

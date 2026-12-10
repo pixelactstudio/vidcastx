@@ -60,9 +60,9 @@ describe("runFfmpeg (TX-01, TX-02)", () => {
     await fakeTool(
       "ffmpeg",
       [
-        'printf "out_time_us=1000000\\nprogress=continue\\n"',
+        String.raw`printf "out_time_us=1000000\nprogress=continue\n"`,
         "/bin/sleep 0.2",
-        'printf "out_time_us=2000000\\nprogress=end\\n"',
+        String.raw`printf "out_time_us=2000000\nprogress=end\n"`,
       ].join("\n"),
     );
     const seen: number[] = [];

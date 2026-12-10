@@ -67,10 +67,18 @@ export function createLogger(options: { level?: LogLevel; fields?: LogFields; si
   };
 
   return {
-    debug: (message, extra) => write("debug", message, extra),
-    info: (message, extra) => write("info", message, extra),
-    warn: (message, extra) => write("warn", message, extra),
-    error: (message, extra) => write("error", message, extra),
+    debug: (message, extra) => {
+      write("debug", message, extra);
+    },
+    info: (message, extra) => {
+      write("info", message, extra);
+    },
+    warn: (message, extra) => {
+      write("warn", message, extra);
+    },
+    error: (message, extra) => {
+      write("error", message, extra);
+    },
     child: (extra) => createLogger({ level, sink, fields: { ...fields, ...extra } }),
   };
 }
