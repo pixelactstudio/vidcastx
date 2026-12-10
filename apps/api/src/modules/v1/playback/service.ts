@@ -665,12 +665,7 @@ export const PlaybackService = {
    * `SET NX EX` makes each claim atomic, so concurrent requests count once.
    * Returns whether it was counted. Live streams have no view counts.
    */
-  async recordView(
-    playable: Playable,
-    viewerId: string,
-    client: PlaybackClient,
-    referrer?: string,
-  ): Promise<boolean> {
+  async recordView(playable: Playable, viewerId: string, client: PlaybackClient, referrer?: string): Promise<boolean> {
     if (playable.kind === "live") return false;
     if ((await redis.exists(watchedKey(playable.playbackId, client))) === 0) return false;
     const window = playbackSettings.viewDedupeSeconds;

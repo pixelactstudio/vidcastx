@@ -22,8 +22,8 @@ import { systemController } from "./system";
 import { directUploadController, uploadController } from "./uploads";
 import { videoController } from "./videos";
 import { memberPlaybackController, videoViewerSettingsController } from "./viewer-access";
-import { webhookController } from "./webhooks";
 import { watermarkController } from "./watermark";
+import { webhookController } from "./webhooks";
 import { whipController } from "./whip";
 
 /**

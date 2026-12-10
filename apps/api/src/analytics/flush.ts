@@ -87,8 +87,8 @@ export async function flushAnalytics(): Promise<number> {
   // One transaction: a batch is written whole or not at all, so a retry never counts twice.
   await db.transaction(async (tx) => {
     for (let start = 0; start < values.length; start += ROWS_PER_INSERT) {
-        await tx
-          .insert(videoAnalyticsDaily)
+      await tx
+        .insert(videoAnalyticsDaily)
         .values(values.slice(start, start + ROWS_PER_INSERT))
         .onConflictDoUpdate({
           target: [

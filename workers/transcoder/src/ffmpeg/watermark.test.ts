@@ -1,9 +1,8 @@
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
-
 import type { WatermarkPosition } from "@vidcastx/queue/types";
+import { describe, expect, it } from "vitest";
 
 import { prepareWatermark, watermarkFilter, watermarkFont, watermarkFontSize } from "./watermark";
 

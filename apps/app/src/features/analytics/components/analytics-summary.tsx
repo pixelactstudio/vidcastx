@@ -7,7 +7,11 @@ export function AnalyticsSummary({ totals }: { totals: AnalyticsReport["totals"]
     { label: "Views", value: formatCount(totals.views) },
     { label: "Unique viewers", value: formatCount(totals.uniqueViewers), hint: "Counted once a day" },
     { label: "Watch time", value: formatWatchTime(totals.watchSeconds) },
-    { label: "Completion", value: formatRate(totals.completionRate), hint: `${formatCount(totals.completions)} to the end` },
+    {
+      label: "Completion",
+      value: formatRate(totals.completionRate),
+      hint: `${formatCount(totals.completions)} to the end`,
+    },
   ];
   return (
     <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">

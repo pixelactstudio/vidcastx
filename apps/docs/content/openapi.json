@@ -7936,6 +7936,908 @@
         "operationId": "deleteApiV1VideosByIdShare-linksByLinkId"
       }
     },
+    "/api/v1/videos/{id}/watermark": {
+      "get": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "Get a video's watermark",
+        "description": "Whether the video takes the organization's watermark, its own text or none, and what applies.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "mode",
+                    "text",
+                    "appliedText",
+                    "editable"
+                  ],
+                  "properties": {
+                    "mode": {
+                      "default": "organization",
+                      "description": "`organization`: the organization's watermark; `custom`: this video's own text; `off`: none.",
+                      "type": "string",
+                      "enum": [
+                        "organization",
+                        "custom",
+                        "off"
+                      ]
+                    },
+                    "text": {
+                      "nullable": true,
+                      "description": "This video's own text, for `custom`.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "appliedText": {
+                      "nullable": true,
+                      "description": "The text burned in when the video is transcoded. Null: no watermark.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "editable": {
+                      "description": "False once the video is transcoded: its renditions are already made.",
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A signed-in session with no active organization, or a request that fails validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API key or session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: the caller's role is too low, the credential is the wrong kind for this operation, or the organization was deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1VideosByIdWatermark"
+      },
+      "put": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "Set a video's watermark",
+        "description": "Burn the organization's watermark, this video's own text, or nothing into the video's renditions. Set it after creating the video and before its upload completes: once the video is transcoded the answer is 409.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "mode"
+                ],
+                "properties": {
+                  "mode": {
+                    "default": "organization",
+                    "type": "string",
+                    "enum": [
+                      "organization",
+                      "custom",
+                      "off"
+                    ]
+                  },
+                  "text": {
+                    "maxLength": 100,
+                    "description": "Needed for `custom`; one line.",
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "mode"
+                ],
+                "properties": {
+                  "mode": {
+                    "default": "organization",
+                    "type": "string",
+                    "enum": [
+                      "organization",
+                      "custom",
+                      "off"
+                    ]
+                  },
+                  "text": {
+                    "maxLength": 100,
+                    "description": "Needed for `custom`; one line.",
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "mode"
+                ],
+                "properties": {
+                  "mode": {
+                    "default": "organization",
+                    "type": "string",
+                    "enum": [
+                      "organization",
+                      "custom",
+                      "off"
+                    ]
+                  },
+                  "text": {
+                    "maxLength": 100,
+                    "description": "Needed for `custom`; one line.",
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "mode",
+                    "text",
+                    "appliedText",
+                    "editable"
+                  ],
+                  "properties": {
+                    "mode": {
+                      "default": "organization",
+                      "description": "`organization`: the organization's watermark; `custom`: this video's own text; `off`: none.",
+                      "type": "string",
+                      "enum": [
+                        "organization",
+                        "custom",
+                        "off"
+                      ]
+                    },
+                    "text": {
+                      "nullable": true,
+                      "description": "This video's own text, for `custom`.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "appliedText": {
+                      "nullable": true,
+                      "description": "The text burned in when the video is transcoded. Null: no watermark.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "editable": {
+                      "description": "False once the video is transcoded: its renditions are already made.",
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API key or session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "putApiV1VideosByIdWatermark"
+      }
+    },
+    "/api/v1/videos/{id}/analytics": {
+      "get": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "Get a video's viewer analytics",
+        "description": "Views, unique viewers, watch time and completions over the last `days` days (UTC): totals, one entry per day (zeros included), by device and by referring site (top 10). Players report them; numbers trail by up to 10 seconds. No address, viewer ID or country is kept.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_",
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "minimum": 1,
+              "maximum": 365,
+              "default": 30,
+              "description": "How many days back, today (UTC) included. 30 by default.",
+              "anyOf": [
+                {
+                  "format": "integer",
+                  "default": 0,
+                  "type": "string"
+                },
+                {
+                  "minimum": 1,
+                  "maximum": 365,
+                  "default": 30,
+                  "description": "How many days back, today (UTC) included. 30 by default.",
+                  "type": "integer"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "days",
+                    "from",
+                    "totals",
+                    "daily",
+                    "devices",
+                    "referrers"
+                  ],
+                  "properties": {
+                    "days": {
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "from": {
+                      "description": "The first day counted, `YYYY-MM-DD` (UTC).",
+                      "type": "string"
+                    },
+                    "totals": {
+                      "type": "object",
+                      "required": [
+                        "views",
+                        "uniqueViewers",
+                        "watchSeconds",
+                        "completions",
+                        "completionRate"
+                      ],
+                      "properties": {
+                        "views": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "uniqueViewers": {
+                          "description": "Viewers counted once per video and day, added up over the days.",
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "description": "Viewers counted once per video and day, added up over the days.",
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "watchSeconds": {
+                          "description": "Seconds of video played; seeks are not counted.",
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "description": "Seconds of video played; seeks are not counted.",
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "completions": {
+                          "description": "Plays that reached the end.",
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "description": "Plays that reached the end.",
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "completionRate": {
+                          "description": "Completions per view, 0 to 1.",
+                          "type": "number"
+                        }
+                      }
+                    },
+                    "daily": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "day",
+                          "views",
+                          "uniqueViewers",
+                          "watchSeconds",
+                          "completions"
+                        ],
+                        "properties": {
+                          "day": {
+                            "description": "`YYYY-MM-DD` (UTC).",
+                            "type": "string"
+                          },
+                          "views": {
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              }
+                            ]
+                          },
+                          "uniqueViewers": {
+                            "description": "Viewers counted once per video and day, added up over the days.",
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "description": "Viewers counted once per video and day, added up over the days.",
+                                "type": "integer"
+                              }
+                            ]
+                          },
+                          "watchSeconds": {
+                            "description": "Seconds of video played; seeks are not counted.",
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "description": "Seconds of video played; seeks are not counted.",
+                                "type": "integer"
+                              }
+                            ]
+                          },
+                          "completions": {
+                            "description": "Plays that reached the end.",
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "description": "Plays that reached the end.",
+                                "type": "integer"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "devices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "device",
+                          "views",
+                          "watchSeconds"
+                        ],
+                        "properties": {
+                          "device": {
+                            "type": "string",
+                            "enum": [
+                              "desktop",
+                              "mobile",
+                              "tablet",
+                              "tv",
+                              "other"
+                            ]
+                          },
+                          "views": {
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              }
+                            ]
+                          },
+                          "watchSeconds": {
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "referrers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "referrer",
+                          "views",
+                          "watchSeconds"
+                        ],
+                        "properties": {
+                          "referrer": {
+                            "nullable": true,
+                            "description": "Host name; null for none (direct, or not sent).",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "views": {
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              }
+                            ]
+                          },
+                          "watchSeconds": {
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API key or session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: the caller's role is too low, the credential is the wrong kind for this operation, or the organization was deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1VideosByIdAnalytics"
+      }
+    },
     "/api/v1/uploads": {
       "post": {
         "tags": [
@@ -12921,6 +13823,11 @@
                     "pattern": "^[A-Za-z0-9_-]{8,64}$",
                     "description": "Random ID the player generates and stores; dedupes views per viewer for 30 minutes",
                     "type": "string"
+                  },
+                  "referrer": {
+                    "maxLength": 253,
+                    "description": "Host name of the page the viewer came from (`document.referrer`), the embedding site for an embed. Kept as a host name only; anything else counts as none.",
+                    "type": "string"
                   }
                 }
               }
@@ -12936,6 +13843,11 @@
                     "pattern": "^[A-Za-z0-9_-]{8,64}$",
                     "description": "Random ID the player generates and stores; dedupes views per viewer for 30 minutes",
                     "type": "string"
+                  },
+                  "referrer": {
+                    "maxLength": 253,
+                    "description": "Host name of the page the viewer came from (`document.referrer`), the embedding site for an embed. Kept as a host name only; anything else counts as none.",
+                    "type": "string"
                   }
                 }
               }
@@ -12950,6 +13862,11 @@
                   "viewerId": {
                     "pattern": "^[A-Za-z0-9_-]{8,64}$",
                     "description": "Random ID the player generates and stores; dedupes views per viewer for 30 minutes",
+                    "type": "string"
+                  },
+                  "referrer": {
+                    "maxLength": 253,
+                    "description": "Host name of the page the viewer came from (`document.referrer`), the embedding site for an embed. Kept as a host name only; anything else counts as none.",
                     "type": "string"
                   }
                 }
@@ -13068,6 +13985,274 @@
           }
         },
         "operationId": "postApiV1PlaybackByPlaybackIdViews"
+      }
+    },
+    "/api/v1/playback/{playbackId}/watch": {
+      "post": {
+        "tags": [
+          "Playback"
+        ],
+        "summary": "Report watch time",
+        "description": "Call every 15 seconds or so while the video plays, on pause, at the end (`ended: true`) and when the page closes, with the seconds played since the last report (seeks excluded). It counts only for a `viewerId` whose view was counted, or who reported, in the last 30 minutes; at most 60 seconds count per report. Feeds the video's analytics: watch time, and completions once per viewer and view window. Live streams answer `{ \"counted\": false }`. Signed videos need `?token=`.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "playbackId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^pb_[A-Za-z0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "viewerId",
+                  "seconds"
+                ],
+                "properties": {
+                  "viewerId": {
+                    "pattern": "^[A-Za-z0-9_-]{8,64}$",
+                    "description": "Random ID the player generates and stores; dedupes views per viewer for 30 minutes",
+                    "type": "string"
+                  },
+                  "seconds": {
+                    "minimum": 0,
+                    "maximum": 3600,
+                    "description": "Seconds played since the last report; at most 60 count.",
+                    "type": "number"
+                  },
+                  "position": {
+                    "minimum": 0,
+                    "description": "The playhead, in seconds.",
+                    "type": "number"
+                  },
+                  "duration": {
+                    "minimum": 0,
+                    "description": "The video's length as the player sees it.",
+                    "type": "number"
+                  },
+                  "ended": {
+                    "description": "Playback reached the end.",
+                    "type": "boolean"
+                  },
+                  "referrer": {
+                    "maxLength": 253,
+                    "description": "Host name of the page the viewer came from (`document.referrer`), the embedding site for an embed. Kept as a host name only; anything else counts as none.",
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "viewerId",
+                  "seconds"
+                ],
+                "properties": {
+                  "viewerId": {
+                    "pattern": "^[A-Za-z0-9_-]{8,64}$",
+                    "description": "Random ID the player generates and stores; dedupes views per viewer for 30 minutes",
+                    "type": "string"
+                  },
+                  "seconds": {
+                    "minimum": 0,
+                    "maximum": 3600,
+                    "description": "Seconds played since the last report; at most 60 count.",
+                    "type": "number"
+                  },
+                  "position": {
+                    "minimum": 0,
+                    "description": "The playhead, in seconds.",
+                    "type": "number"
+                  },
+                  "duration": {
+                    "minimum": 0,
+                    "description": "The video's length as the player sees it.",
+                    "type": "number"
+                  },
+                  "ended": {
+                    "description": "Playback reached the end.",
+                    "type": "boolean"
+                  },
+                  "referrer": {
+                    "maxLength": 253,
+                    "description": "Host name of the page the viewer came from (`document.referrer`), the embedding site for an embed. Kept as a host name only; anything else counts as none.",
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "viewerId",
+                  "seconds"
+                ],
+                "properties": {
+                  "viewerId": {
+                    "pattern": "^[A-Za-z0-9_-]{8,64}$",
+                    "description": "Random ID the player generates and stores; dedupes views per viewer for 30 minutes",
+                    "type": "string"
+                  },
+                  "seconds": {
+                    "minimum": 0,
+                    "maximum": 3600,
+                    "description": "Seconds played since the last report; at most 60 count.",
+                    "type": "number"
+                  },
+                  "position": {
+                    "minimum": 0,
+                    "description": "The playhead, in seconds.",
+                    "type": "number"
+                  },
+                  "duration": {
+                    "minimum": 0,
+                    "description": "The video's length as the player sees it.",
+                    "type": "number"
+                  },
+                  "ended": {
+                    "description": "Playback reached the end.",
+                    "type": "boolean"
+                  },
+                  "referrer": {
+                    "maxLength": 253,
+                    "description": "Host name of the page the viewer came from (`document.referrer`), the embedding site for an embed. Kept as a host name only; anything else counts as none.",
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "counted"
+                  ],
+                  "properties": {
+                    "counted": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Response for status 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postApiV1PlaybackByPlaybackIdWatch"
       }
     },
     "/api/v1/playback/{playbackId}/whep": {
@@ -38564,6 +39749,943 @@
           }
         },
         "operationId": "postApiV1OrganizationDiscoveryExports"
+      }
+    },
+    "/api/v1/organization/watermark": {
+      "get": {
+        "tags": [
+          "Organization"
+        ],
+        "summary": "Get the organization's watermark",
+        "description": "The text burned into new videos, where it sits and how opaque it is.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "text",
+                    "position",
+                    "opacity"
+                  ],
+                  "properties": {
+                    "text": {
+                      "nullable": true,
+                      "description": "Burned into every rendition. Null: no watermark.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "position": {
+                      "type": "string",
+                      "enum": [
+                        "top-left",
+                        "top-right",
+                        "bottom-left",
+                        "bottom-right",
+                        "center"
+                      ]
+                    },
+                    "opacity": {
+                      "description": "Percent, 10 to 100.",
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "description": "Percent, 10 to 100.",
+                          "type": "integer"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A signed-in session with no active organization, or a request that fails validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1OrganizationWatermark"
+      },
+      "patch": {
+        "tags": [
+          "Organization"
+        ],
+        "summary": "Change the organization's watermark",
+        "description": "Send only what changes. It applies to videos transcoded from now on; videos already ready keep their renditions. A video can take its own text or none (`PUT /v1/videos/{id}/watermark`).",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "nullable": true,
+                    "maxLength": 100,
+                    "description": "One line. `null` or blank turns the watermark off.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "position": {
+                    "type": "string",
+                    "enum": [
+                      "top-left",
+                      "top-right",
+                      "bottom-left",
+                      "bottom-right",
+                      "center"
+                    ]
+                  },
+                  "opacity": {
+                    "minimum": 10,
+                    "maximum": 100,
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 10,
+                        "maximum": 100,
+                        "type": "integer"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "nullable": true,
+                    "maxLength": 100,
+                    "description": "One line. `null` or blank turns the watermark off.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "position": {
+                    "type": "string",
+                    "enum": [
+                      "top-left",
+                      "top-right",
+                      "bottom-left",
+                      "bottom-right",
+                      "center"
+                    ]
+                  },
+                  "opacity": {
+                    "minimum": 10,
+                    "maximum": 100,
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 10,
+                        "maximum": 100,
+                        "type": "integer"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "nullable": true,
+                    "maxLength": 100,
+                    "description": "One line. `null` or blank turns the watermark off.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "position": {
+                    "type": "string",
+                    "enum": [
+                      "top-left",
+                      "top-right",
+                      "bottom-left",
+                      "bottom-right",
+                      "center"
+                    ]
+                  },
+                  "opacity": {
+                    "minimum": 10,
+                    "maximum": 100,
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 10,
+                        "maximum": 100,
+                        "type": "integer"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "text",
+                    "position",
+                    "opacity"
+                  ],
+                  "properties": {
+                    "text": {
+                      "nullable": true,
+                      "description": "Burned into every rendition. Null: no watermark.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "position": {
+                      "type": "string",
+                      "enum": [
+                        "top-left",
+                        "top-right",
+                        "bottom-left",
+                        "bottom-right",
+                        "center"
+                      ]
+                    },
+                    "opacity": {
+                      "description": "Percent, 10 to 100.",
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "description": "Percent, 10 to 100.",
+                          "type": "integer"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "patchApiV1OrganizationWatermark"
+      }
+    },
+    "/api/v1/organization/analytics": {
+      "get": {
+        "tags": [
+          "Organization"
+        ],
+        "summary": "Get the organization's viewer analytics",
+        "description": "Totals, one entry per day (zeros included), devices, the top 10 referring sites and the 10 most viewed videos over the last `days` days (UTC). Numbers trail the players by up to 10 seconds. No address, viewer ID or country is kept.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "minimum": 1,
+              "maximum": 365,
+              "default": 30,
+              "description": "How many days back, today (UTC) included. 30 by default.",
+              "anyOf": [
+                {
+                  "format": "integer",
+                  "default": 0,
+                  "type": "string"
+                },
+                {
+                  "minimum": 1,
+                  "maximum": 365,
+                  "default": 30,
+                  "description": "How many days back, today (UTC) included. 30 by default.",
+                  "type": "integer"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "days",
+                    "from",
+                    "totals",
+                    "daily",
+                    "devices",
+                    "referrers",
+                    "topVideos"
+                  ],
+                  "properties": {
+                    "days": {
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "from": {
+                      "description": "The first day counted, `YYYY-MM-DD` (UTC).",
+                      "type": "string"
+                    },
+                    "totals": {
+                      "type": "object",
+                      "required": [
+                        "views",
+                        "uniqueViewers",
+                        "watchSeconds",
+                        "completions",
+                        "completionRate"
+                      ],
+                      "properties": {
+                        "views": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "uniqueViewers": {
+                          "description": "Viewers counted once per video and day, added up over the days.",
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "description": "Viewers counted once per video and day, added up over the days.",
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "watchSeconds": {
+                          "description": "Seconds of video played; seeks are not counted.",
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "description": "Seconds of video played; seeks are not counted.",
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "completions": {
+                          "description": "Plays that reached the end.",
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "description": "Plays that reached the end.",
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "completionRate": {
+                          "description": "Completions per view, 0 to 1.",
+                          "type": "number"
+                        }
+                      }
+                    },
+                    "daily": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "day",
+                          "views",
+                          "uniqueViewers",
+                          "watchSeconds",
+                          "completions"
+                        ],
+                        "properties": {
+                          "day": {
+                            "description": "`YYYY-MM-DD` (UTC).",
+                            "type": "string"
+                          },
+                          "views": {
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              }
+                            ]
+                          },
+                          "uniqueViewers": {
+                            "description": "Viewers counted once per video and day, added up over the days.",
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "description": "Viewers counted once per video and day, added up over the days.",
+                                "type": "integer"
+                              }
+                            ]
+                          },
+                          "watchSeconds": {
+                            "description": "Seconds of video played; seeks are not counted.",
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "description": "Seconds of video played; seeks are not counted.",
+                                "type": "integer"
+                              }
+                            ]
+                          },
+                          "completions": {
+                            "description": "Plays that reached the end.",
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "description": "Plays that reached the end.",
+                                "type": "integer"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "devices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "device",
+                          "views",
+                          "watchSeconds"
+                        ],
+                        "properties": {
+                          "device": {
+                            "type": "string",
+                            "enum": [
+                              "desktop",
+                              "mobile",
+                              "tablet",
+                              "tv",
+                              "other"
+                            ]
+                          },
+                          "views": {
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              }
+                            ]
+                          },
+                          "watchSeconds": {
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "referrers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "referrer",
+                          "views",
+                          "watchSeconds"
+                        ],
+                        "properties": {
+                          "referrer": {
+                            "nullable": true,
+                            "description": "Host name; null for none (direct, or not sent).",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "views": {
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              }
+                            ]
+                          },
+                          "watchSeconds": {
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "topVideos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "videoId",
+                          "title",
+                          "views",
+                          "uniqueViewers",
+                          "watchSeconds",
+                          "completions",
+                          "completionRate"
+                        ],
+                        "properties": {
+                          "videoId": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "views": {
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              }
+                            ]
+                          },
+                          "uniqueViewers": {
+                            "description": "Viewers counted once per video and day, added up over the days.",
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "description": "Viewers counted once per video and day, added up over the days.",
+                                "type": "integer"
+                              }
+                            ]
+                          },
+                          "watchSeconds": {
+                            "description": "Seconds of video played; seeks are not counted.",
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "description": "Seconds of video played; seeks are not counted.",
+                                "type": "integer"
+                              }
+                            ]
+                          },
+                          "completions": {
+                            "description": "Plays that reached the end.",
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "description": "Plays that reached the end.",
+                                "type": "integer"
+                              }
+                            ]
+                          },
+                          "completionRate": {
+                            "description": "Completions per view, 0 to 1.",
+                            "type": "number"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1OrganizationAnalytics"
       }
     }
   }

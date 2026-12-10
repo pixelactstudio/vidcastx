@@ -71,9 +71,9 @@ describe("viewer analytics (MKT-01)", () => {
 
     await startWatching(video.playbackId, phone, PHONE, "blog.example.com");
     await startWatching(video.playbackId, laptop, LAPTOP);
-    expect(await reportWatch(video.playbackId, PHONE, { viewerId: phone, seconds: 15, referrer: "blog.example.com" })).toBe(
-      true,
-    );
+    expect(
+      await reportWatch(video.playbackId, PHONE, { viewerId: phone, seconds: 15, referrer: "blog.example.com" }),
+    ).toBe(true);
     expect(
       await reportWatch(video.playbackId, PHONE, {
         viewerId: phone,
@@ -83,7 +83,12 @@ describe("viewer analytics (MKT-01)", () => {
       }),
     ).toBe(true);
     // The end counts once per viewer and window; 500 seconds count as 60.
-    await reportWatch(video.playbackId, PHONE, { viewerId: phone, seconds: 0, ended: true, referrer: "blog.example.com" });
+    await reportWatch(video.playbackId, PHONE, {
+      viewerId: phone,
+      seconds: 0,
+      ended: true,
+      referrer: "blog.example.com",
+    });
     await reportWatch(video.playbackId, LAPTOP, { viewerId: laptop, seconds: 500 });
 
     expect(await flushAnalytics()).toBe(2);
@@ -105,7 +110,9 @@ describe("viewer analytics (MKT-01)", () => {
       { device: "mobile", referrer: "blog.example.com", views: 1, uniqueViewers: 1, watchSeconds: 24, completions: 1 },
     ]);
 
-    const report = await api.v1.videos({ id: video.id }).analytics.get({ query: { days: 7 }, headers: session.headers });
+    const report = await api.v1
+      .videos({ id: video.id })
+      .analytics.get({ query: { days: 7 }, headers: session.headers });
     expect(report.status).toBe(200);
     expect(report.data?.totals).toEqual({
       views: 2,
@@ -170,7 +177,13 @@ describe("viewer analytics (MKT-01)", () => {
       (await api.v1.videos({ id: video.id }).analytics.get({ query: { days: 400 }, headers: session.headers })).status,
     ).toBe(400);
     const empty = await api.v1.videos({ id: video.id }).analytics.get({ query: {}, headers: session.headers });
-    expect(empty.data?.totals).toEqual({ views: 0, uniqueViewers: 0, watchSeconds: 0, completions: 0, completionRate: 0 });
+    expect(empty.data?.totals).toEqual({
+      views: 0,
+      uniqueViewers: 0,
+      watchSeconds: 0,
+      completions: 0,
+      completionRate: 0,
+    });
     expect(empty.data?.daily).toHaveLength(30);
   });
 });
