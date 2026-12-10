@@ -29,6 +29,21 @@ const defaultOptions: QueueOptions = {
 
 export const transcodeQueue = new Queue<TranscodeJobData>(QUEUES.VIDEO_TRANSCODE, defaultOptions);
 
+/** States in which BullMQ still holds a transcode job that no worker has taken. */
+const UNSTARTED_JOB_STATES = new Set(["waiting", "delayed", "prioritized", "waiting-children"]);
+
+/**
+ * Remove the transcode job of dispatch round `round` if no worker has taken
+ * it yet. Returns whether one was removed; a running job cannot be removed
+ * (its worker holds the lock) and stops at its next report instead.
+ */
+export async function cancelPendingTranscodeJob(videoId: string, round: number): Promise<boolean> {
+  const job = await transcodeQueue.getJob(transcodeJobId(videoId, round));
+  if (!job || !UNSTARTED_JOB_STATES.has(await job.getState())) return false;
+  await job.remove();
+  return true;
+}
+
 /**
  * Remove a video's finished (failed or completed) transcode jobs of rounds
  * 0 to `lastRound` (`transcodeJobId`), so the video can be dispatched again

@@ -6,6 +6,7 @@ import { env } from "../../env";
 import { tryCatch } from "../../utils/try-catch";
 import { emitVideoEvent } from "../v1/videos/events";
 import { VideoService } from "../v1/videos/service";
+import { cleanUpAfterDeletedTranscode } from "../v1/videos/trash";
 import { resolveClientIp } from "./client-ip";
 import { checkWorkerCredentials } from "./credentials";
 import { internalLiveController } from "./live";
@@ -112,7 +113,13 @@ export default new Elysia({
           storyboardKey: body.storyboardKey,
         },
       });
-      if (!result.ok) return status(result.code, { error: result.error });
+      if (!result.ok) {
+        if (result.code === 404) {
+          const [, cleanupError] = await tryCatch(cleanUpAfterDeletedTranscode(params.id, body.status));
+          if (cleanupError) console.error(`[M2M] Could not clean up after deleted video ${params.id}`, cleanupError);
+        }
+        return status(result.code, { error: result.error });
+      }
 
       if (body.status === "ready" || body.status === "failed") {
         await emitVideoEvent(`video.${body.status}`, params.id);

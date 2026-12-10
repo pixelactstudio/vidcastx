@@ -1,12 +1,12 @@
 import { objectStorage } from "@server/lib/object-storage";
 import { invalidatePlayable } from "@server/modules/v1/playback/cache";
 
-import { and, desc, eq, gt, isNotNull, isNull, lt, sql } from "@vidcastx/database";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { folders } from "@vidcastx/database/schema/folder-schema";
 import { assets, videos } from "@vidcastx/database/schema/video-schema";
 import { generateId } from "@vidcastx/database/utils/id";
-import { removeFinishedTranscodeJobs } from "@vidcastx/queue";
+import { cancelPendingTranscodeJob, removeFinishedTranscodeJobs } from "@vidcastx/queue";
 
 import type { ProcessingAssetKeys } from "@server/modules/internal/asset-keys";
 import type { ListCursor } from "./list-cursor";
@@ -38,6 +38,23 @@ export interface DraftSettings {
   visibility?: "private" | "public";
   externalId?: string | null;
   passthrough?: string | null;
+}
+
+/**
+ * Trashing cancels a transcode: a dispatched or processing video goes back to
+ * `queued` in a new dispatch round, so its waiting job is dropped, a running
+ * worker's reports are refused (it stops at its next report) and the
+ * dispatcher skips it while it is in the trash. Restored, it transcodes again.
+ */
+async function stopTranscodeOfTrashed(videoId: string): Promise<void> {
+  const [stopped] = await db
+    .update(videos)
+    .set({ status: "queued", requeueCount: sql`${videos.requeueCount} + 1` })
+    .where(and(eq(videos.id, videoId), inArray(videos.status, ["dispatched", "processing"])))
+    .returning({ requeueCount: videos.requeueCount });
+  if (!stopped) return;
+  await cancelPendingTranscodeJob(videoId, stopped.requeueCount - 1);
+  console.warn(`[VideoService] Stopped the transcode of trashed video ${videoId}`);
 }
 
 /** Title of a draft created without a title or a file name. */
@@ -232,6 +249,7 @@ export const VideoService = {
       .where(and(eq(videos.id, videoId), eq(videos.orgId, orgId), isNull(videos.deletedAt)))
       .returning({ playbackId: videos.playbackId });
     await invalidateAll(moved);
+    if (moved.length > 0) await stopTranscodeOfTrashed(videoId);
     return moved.length > 0;
   },
 
