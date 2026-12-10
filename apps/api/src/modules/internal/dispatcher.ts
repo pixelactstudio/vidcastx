@@ -4,7 +4,7 @@ import { env } from "@server/env";
 import { failVideo } from "@server/modules/v1/videos/events";
 import { tryCatch } from "@server/utils/try-catch";
 
-import { and, count, eq, inArray, isNull } from "@vidcastx/database";
+import { and, count, eq, inArray, isNull, lte, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { videos } from "@vidcastx/database/schema/video-schema";
 import { transcodeQueue } from "@vidcastx/queue";
@@ -43,7 +43,15 @@ export function planDispatch<T extends { orgId: string; createdAt: Date }>(
   return picks.toSorted((a, b) => a.turn - b.turn).map((pick) => pick.video);
 }
 
-type QueuedVideo = typeof videos.$inferSelect;
+/** What dispatching needs of a queued video. */
+interface QueuedVideo {
+  id: string;
+  orgId: string;
+  createdAt: Date;
+  masterAccessUrl: string | null;
+  uploaderId: string | null;
+  requeueCount: number;
+}
 
 /** Source is unusable: fail it so it cannot sit at the head of its organization's line forever. */
 async function failUnprocessable(video: QueuedVideo): Promise<void> {
@@ -91,10 +99,34 @@ export async function dispatchQueuedVideos(
     .where(inArray(videos.status, ["dispatched", "processing"]))
     .groupBy(videos.orgId);
 
-  const queued = await db
-    .select()
+  // Only each organization's oldest `maxPerOrg` queued videos can be dispatched this tick: read those, not the
+  // whole queue (a bulk import can queue tens of thousands).
+  const ranked = db
+    .select({
+      id: videos.id,
+      orgId: videos.orgId,
+      createdAt: videos.createdAt,
+      masterAccessUrl: videos.masterAccessUrl,
+      uploaderId: videos.uploaderId,
+      requeueCount: videos.requeueCount,
+      place: sql<number>`row_number() over (partition by ${videos.orgId} order by ${videos.createdAt}, ${videos.id})`.as(
+        "place",
+      ),
+    })
     .from(videos)
-    .where(and(eq(videos.status, "queued"), isNull(videos.deletedAt)));
+    .where(and(eq(videos.status, "queued"), isNull(videos.deletedAt)))
+    .as("ranked");
+  const queued: QueuedVideo[] = await db
+    .select({
+      id: ranked.id,
+      orgId: ranked.orgId,
+      createdAt: ranked.createdAt,
+      masterAccessUrl: ranked.masterAccessUrl,
+      uploaderId: ranked.uploaderId,
+      requeueCount: ranked.requeueCount,
+    })
+    .from(ranked)
+    .where(lte(ranked.place, maxPerOrg));
 
   const plan = planDispatch(queued, new Map(active.map((row) => [row.orgId, row.running])), maxPerOrg);
   if (plan.length === 0) return;
