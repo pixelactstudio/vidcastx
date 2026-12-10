@@ -30,7 +30,7 @@ import {
 } from "./playlist";
 import { playbackSettings, presignSeconds } from "./settings";
 import { rewriteStoryboardSheets, storyboardSheetUris } from "./storyboard";
-import { playbackTokenExpiry, signPlaybackToken } from "./token";
+import { signPlaybackToken, verifyPlaybackGrant } from "./token";
 import {
   captionsUrl,
   masterPlaylistUrl,
@@ -427,9 +427,9 @@ export const PlaybackService = {
     if (playable.policy === "public") return { ok: true, playable, token: undefined, grant: undefined };
 
     if (!token) return { ok: false, code: 401, error: "Playback token required" };
-    const expiresAt = await playbackTokenExpiry(token, playable);
-    if (!expiresAt) return { ok: false, code: 403, error: "Invalid or expired playback token" };
-    return { ok: true, playable, token, grant: { token, expiresAt } };
+    const verified = await verifyPlaybackGrant(token, playable);
+    if (!verified) return { ok: false, code: 403, error: "Invalid or expired playback token" };
+    return { ok: true, playable, token, grant: { token, ...verified } };
   },
 
   /** The public watch/embed metadata; every URL carries the token of `grant` for a `signed` video or stream. */

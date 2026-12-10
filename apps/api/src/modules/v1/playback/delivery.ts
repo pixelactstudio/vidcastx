@@ -101,10 +101,11 @@ export function signedCacheControl(expiresAt: Date, now = new Date()): string {
   return `private, max-age=${String(seconds)}`;
 }
 
-/** A verified playback token and when it expires. */
+/** A verified playback token, when it expires, and the token a CDN edge can check in its place. */
 export interface PlaybackGrant {
   token: string;
   expiresAt: Date;
+  edgeToken: string;
 }
 
 /** What a request for a file on the CDN path carries in its query: a playback token, or Bunny's. */
@@ -132,7 +133,7 @@ function signedQuery(config: CdnDelivery, playbackId: string, grant: PlaybackGra
     const expires = Math.floor(grant.expiresAt.getTime() / 1000);
     return `?${bunnyTokenQuery(config.edgeAuth.tokenKey, segmentsPathPrefix(playbackId, "signed"), expires)}`;
   }
-  return tokenQuery(grant.token);
+  return tokenQuery(grant.edgeToken);
 }
 
 /**

@@ -50,12 +50,16 @@ export async function signPlaybackToken(
 
 const claims = (playbackId: string) => ({ audience: PLAYBACK_AUDIENCE, subject: playbackId, requiredClaims: ["exp"] });
 
-/** The claims of a token the API signed, with the current secret or the previous one; null for any other. */
-async function verifyServerToken(token: string, playbackId: string): Promise<JWTPayload | null> {
-  for (const key of previousSecret ? [secret, previousSecret] : [secret]) {
+/** The claims of a token the API signed, and whether the current secret (not the previous one) signed it. */
+async function verifyServerToken(
+  token: string,
+  playbackId: string,
+): Promise<{ payload: JWTPayload; current: boolean } | null> {
+  const keys = previousSecret ? [secret, previousSecret] : [secret];
+  for (const [index, key] of keys.entries()) {
     try {
       const { payload } = await jwtVerify(token, key, { algorithms: [SERVER_ALGORITHM], ...claims(playbackId) });
-      return payload;
+      return { payload, current: index === 0 };
     } catch (error) {
       // A bad, expired or foreign token is an expected client error, not a fault: try the next secret.
       if (!(error instanceof errors.JOSEError)) throw error;
@@ -93,23 +97,57 @@ function keyIdOf(token: string): string | null | undefined {
   }
 }
 
-/**
- * When a valid token for exactly `target`'s playback ID expires, or `null` for any other token.
- * Valid means unexpired and either signed by this API (HS256, the current or previous secret) or by
- * one of the organization's signing keys (RS256, `kid` naming the key). A share link's token also
- * needs its link to be unrevoked. Segment URLs on a CDN never live longer than the returned time.
- */
-export async function playbackTokenExpiry(token: string, target: PlaybackTarget): Promise<Date | null> {
-  const kid = keyIdOf(token);
-  if (kid === undefined) return null;
-  const payload =
-    kid === null ? await verifyServerToken(token, target.playbackId) : await verifySigningKeyToken(token, kid, target);
-  if (payload?.exp === undefined) return null;
-  if (!(await shareLinkAllows(payload.jti, target.playbackId))) return null;
-  return new Date(payload.exp * 1000);
+/** A token that passed: when it expires, and the token a CDN edge can check for the same playback. */
+export interface VerifiedPlaybackToken {
+  expiresAt: Date;
+  /**
+   * What segment URLs carry when the CDN checks tokens at the edge (`PLAYBACK_CDN_EDGE_AUTH=token`).
+   * The edge knows only `PLAYBACK_SIGNING_SECRET`, so a token signed with a signing key or the
+   * previous secret is swapped for a server token with the same playback ID and expiry.
+   */
+  edgeToken: string;
 }
 
-/** True only for a valid token for exactly this playback ID (see `playbackTokenExpiry`). */
+/** The claims of a valid token for `target`, and whether the current server secret signed it. */
+async function verifiedClaims(
+  token: string,
+  target: PlaybackTarget,
+): Promise<{ payload: JWTPayload; current: boolean } | null> {
+  const kid = keyIdOf(token);
+  if (kid === undefined) return null;
+  if (kid === null) return verifyServerToken(token, target.playbackId);
+  const payload = await verifySigningKeyToken(token, kid, target);
+  return payload ? { payload, current: false } : null;
+}
+
+/**
+ * The verdict on a playback token for exactly `target`'s playback ID, or `null` when it does not play.
+ * Valid means unexpired and either signed by this API (HS256, the current or previous secret) or by
+ * one of the organization's signing keys (RS256, `kid` naming the key). A share link's token also
+ * needs its link to be unrevoked. Segment URLs on a CDN never live longer than `expiresAt`.
+ */
+export async function verifyPlaybackGrant(
+  token: string,
+  target: PlaybackTarget,
+  now: Date = new Date(),
+): Promise<VerifiedPlaybackToken | null> {
+  const verified = await verifiedClaims(token, target);
+  const exp = verified?.payload.exp;
+  if (!verified || exp === undefined) return null;
+  if (!(await shareLinkAllows(verified.payload.jti, target.playbackId))) return null;
+  const expiresAt = new Date(exp * 1000);
+  if (verified.current) return { expiresAt, edgeToken: token };
+  const remaining = Math.max(1, exp - Math.floor(now.getTime() / 1000));
+  const { token: edgeToken } = await signPlaybackToken(target.playbackId, remaining, now);
+  return { expiresAt, edgeToken };
+}
+
+/** When a valid token for exactly `target`'s playback ID expires, or `null` for any other (see `verifyPlaybackGrant`). */
+export async function playbackTokenExpiry(token: string, target: PlaybackTarget): Promise<Date | null> {
+  return (await verifyPlaybackGrant(token, target))?.expiresAt ?? null;
+}
+
+/** True only for a valid token for exactly this playback ID (see `verifyPlaybackGrant`). */
 export async function verifyPlaybackToken(token: string, target: PlaybackTarget): Promise<boolean> {
   return (await playbackTokenExpiry(token, target)) !== null;
 }
