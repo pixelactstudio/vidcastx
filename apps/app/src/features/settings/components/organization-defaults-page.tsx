@@ -15,11 +15,8 @@ import { ErrorState } from "#app/components/error-state";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { PageHeader } from "#app/components/page-header";
 import { FolderPicker } from "#app/features/library";
-import { useActiveOrg, useCanManage } from "#app/features/organizations";
-import {
-  organizationSettingsQueryOptions,
-  useUpdateOrganizationSettings,
-} from "#app/features/settings/api/organization-defaults";
+import { organizationSettingsQueryOptions, useActiveOrg, useCanManage } from "#app/features/organizations";
+import { useUpdateOrganizationSettings } from "#app/features/settings/api/organization-defaults";
 import { SectionHint, SettingsSection } from "#app/features/settings/components/settings-section";
 import {
   aiPatch,
