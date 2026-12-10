@@ -102,7 +102,7 @@ API processes are stateless: sessions, queues and locks live in Postgres and Red
 
 | Concern            | What to know                                                                                                                                                                                    |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Scheduled jobs     | The dispatcher, the stale-job reaper, the trash purge, the upload timeout and the live jobs each take a Redis lock first, so only one process runs each at a time.                              |
+| Scheduled jobs     | The dispatcher, the stale-job reaper, the trash purge, the upload timeout and the live jobs each take a Redis lock first, so only one process runs each at a time. The lock holds a token per run and is renewed while the job runs, so a slow pass never lets a second process in.                              |
 | Background workers | Every API process also runs the webhook and upload-from-URL workers, and the AI worker unless `AI_WORKER_ENABLED=false`. Set it on processes that should only serve HTTP.                       |
 | Rate limits        | The limits on view counting, MCP, refused stream keys, worker tokens and upload part signing are counted in each process. Behind a load balancer the effective limit is that many times higher. |
 | Client addresses   | Set `TRUST_PROXY=true` on each process, and have the load balancer replace `X-Forwarded-For` with the client address, as in [Domains and TLS](/docs/self-hosting/domains-and-tls).              |

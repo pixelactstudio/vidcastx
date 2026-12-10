@@ -6,7 +6,7 @@ import { and, count, eq, inArray, isNull } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { videos } from "@vidcastx/database/schema/video-schema";
 import { transcodeQueue } from "@vidcastx/queue";
-import { redis } from "@vidcastx/redis";
+import { runExclusive } from "@server/lib/redis-lock";
 
 const DISPATCHER_LOCK = "dispatcher:lock";
 
@@ -106,14 +106,8 @@ export async function dispatchQueuedVideos(
  * A Redis lock keeps multiple API instances from dispatching at once.
  */
 export async function dispatchFairly(): Promise<void> {
-  const acquiredLock = await redis.set(DISPATCHER_LOCK, "locked", "EX", 10, "NX");
-  if (!acquiredLock) return;
-
-  try {
-    await dispatchQueuedVideos(enqueueOnBullMq);
-  } catch (error) {
-    console.error("[Dispatcher] Error during fair dispatch routing:", error);
-  } finally {
-    await redis.del(DISPATCHER_LOCK);
-  }
+  await runExclusive(DISPATCHER_LOCK, 10, async () => {
+    const [, error] = await tryCatch(dispatchQueuedVideos(enqueueOnBullMq));
+    if (error) console.error("[Dispatcher] Error during fair dispatch routing:", error);
+  });
 }

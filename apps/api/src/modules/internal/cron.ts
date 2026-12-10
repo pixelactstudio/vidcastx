@@ -2,9 +2,8 @@ import { cron } from "@elysiajs/cron";
 import { tryCatch } from "@server/utils/try-catch";
 import Elysia from "elysia";
 
-import { redis } from "@vidcastx/redis";
-
 import { env } from "../../env";
+import { runExclusive } from "../../lib/redis-lock";
 import { reconcileLiveStreams } from "../../live/ingest-sync";
 import { MediaMtxError } from "../../live/mediamtx";
 import { replaceStrandedStreams } from "../../live/placement";
@@ -14,17 +13,6 @@ import { UploadService } from "../v1/uploads/service";
 import { purgeExpiredTrash } from "../v1/videos/trash";
 import { dispatchFairly } from "./dispatcher";
 import { reapStaleVideos } from "./reaper";
-
-/** Run `task` only if no other API instance holds the Redis lock `key`. */
-async function runExclusive(key: string, ttlSeconds: number, task: () => Promise<void>): Promise<void> {
-  const acquired = await redis.set(key, "locked", "EX", ttlSeconds, "NX");
-  if (!acquired) return;
-  try {
-    await task();
-  } finally {
-    await redis.del(key);
-  }
-}
 
 /** Purge expired trash once, guarded by a Redis lock so only one API instance runs it. */
 async function purgeTrashOnce(): Promise<void> {
