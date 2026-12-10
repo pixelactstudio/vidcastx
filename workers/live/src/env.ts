@@ -10,7 +10,7 @@ const port = z.coerce.number().int().min(1).max(65_535);
 export const env = createEnv({
   server: {
     API_URL: z.url(),
-    // Client ID and secret for /api/internal/token. The API accepts `worker-live` with TRANSCODER_SECRET.
+    // Client ID and secret for /api/internal/token: `worker-live` with the API's LIVE_WORKER_SECRET (or TRANSCODER_SECRET when unset).
     LIVE_WORKER_ID: z.string().min(1).default("worker-live"),
     LIVE_WORKER_SECRET: z.string().min(1),
     // MediaMTX lets the user `live-worker` read streams with this secret (and nobody else).

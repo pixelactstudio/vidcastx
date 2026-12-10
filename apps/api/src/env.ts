@@ -18,6 +18,9 @@ export const env = createEnv({
     JWT_SECRET: z.string().min(32),
     // Secret the transcoder uses to get a token for /internal (openssl rand -hex 32).
     TRANSCODER_SECRET: z.string().min(32),
+    // Secret the live worker uses to get a token for /internal. Unset: it shares TRANSCODER_SECRET. Set it
+    // when the live worker runs on another machine, so that machine never holds the transcoder's secret.
+    LIVE_WORKER_SECRET: z.string().min(32).optional(),
     // Refuse /api/internal (worker tokens and reports, MediaMTX hooks) from public addresses. Turn off only
     // when a worker must reach the API over the internet; then keep TRANSCODER_SECRET long and private.
     INTERNAL_PRIVATE_ONLY: z.stringbool().default(true),

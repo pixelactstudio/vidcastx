@@ -144,6 +144,7 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}
       PLAYBACK_SIGNING_SECRET: ${PLAYBACK_SIGNING_SECRET:?set PLAYBACK_SIGNING_SECRET}
       TRANSCODER_SECRET: ${TRANSCODER_SECRET:?set TRANSCODER_SECRET}
+      LIVE_WORKER_SECRET: ${LIVE_WORKER_SECRET:-}
       TRUST_PROXY: ${TRUST_PROXY:-false}
       # Segment delivery: presigned (default) or cdn, with this API as the CDN's origin
       PLAYBACK_DELIVERY: ${PLAYBACK_DELIVERY:-presigned}
@@ -430,9 +431,9 @@ services:
       REDIS_PORT: "6379"
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       API_URL: http://api:4001
-      # The API accepts this client ID with the internal worker secret (TRANSCODER_SECRET).
+      # The API accepts this client ID with LIVE_WORKER_SECRET, or TRANSCODER_SECRET when that is unset.
       LIVE_WORKER_ID: worker-live
-      LIVE_WORKER_SECRET: ${TRANSCODER_SECRET}
+      LIVE_WORKER_SECRET: ${LIVE_WORKER_SECRET:-${TRANSCODER_SECRET}}
       # MediaMTX lets the user `live-worker` read streams with this secret.
       LIVE_READ_SECRET: ${LIVE_READ_SECRET:-}
       MEDIAMTX_HOST: ${MEDIAMTX_HOST:-mediamtx}

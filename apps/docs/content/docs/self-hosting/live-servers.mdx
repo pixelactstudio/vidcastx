@@ -71,7 +71,7 @@ cp live-node.env.example live-node.env
 chmod 600 live-node.env
 ```
 
-Set `LIVE_INGEST_SERVER_ID`, the machine's private address `LIVE_NODE_PRIVATE_IP`, the API's address on the private network `VIDCASTX_API_URL`, the main machine's Redis (`REDIS_HOST`, `REDIS_PASSWORD`), the main machine's `TRANSCODER_SECRET` and `LIVE_READ_SECRET`, and the bucket recordings are uploaded to (`S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET_NAME`).
+Set `LIVE_INGEST_SERVER_ID`, the machine's private address `LIVE_NODE_PRIVATE_IP`, the API's address on the private network `VIDCASTX_API_URL`, the main machine's Redis (`REDIS_HOST`, `REDIS_PASSWORD`), the main machine's `LIVE_WORKER_SECRET` and `LIVE_READ_SECRET`, and the bucket recordings are uploaded to (`S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET_NAME`).
 
 </Step>
 <Step>
@@ -122,12 +122,12 @@ Then start the stack with `-f docker-compose.prod.yml -f docker-compose.override
 
 ## Secrets
 
-Every machine uses the main machine's secrets, and none of them leaves the private network:
+Every machine uses the main machine's secrets, and none of them leaves the private network. Set `LIVE_WORKER_SECRET` in the main machine's `prod.env` before adding a node (`openssl rand -hex 32`, then restart the stack), so live nodes never hold `TRANSCODER_SECRET`:
 
 | Secret                                     | What it does on a live node                                                                                                                           |
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `LIVE_READ_SECRET`                         | The password live workers read streams with. Every MediaMTX checks it with the API, so one secret serves all servers.                                 |
-| `TRANSCODER_SECRET`                        | How live workers authenticate against the API's internal endpoints.                                                                                   |
+| `LIVE_WORKER_SECRET`                       | How live workers authenticate against the API's internal endpoints. Their token reaches the live session endpoints only, never the video reports.     |
 | `REDIS_PASSWORD`                           | The live workers' access to Redis.                                                                                                                    |
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | The live workers' access to the bucket, to upload recordings. With the bundled MinIO, the main machine's `MINIO_ROOT_USER` and `MINIO_ROOT_PASSWORD`. |
 

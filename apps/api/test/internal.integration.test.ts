@@ -1,4 +1,5 @@
 import { env } from "@server/env";
+import { signM2MToken } from "@server/modules/internal/token";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { eq } from "@vidcastx/database";
@@ -58,6 +59,22 @@ describe("POST /api/internal/token", () => {
 });
 
 describe("PATCH /api/internal/videos/:id/status", () => {
+  it("refuses a live worker's token: only the transcoder reports on videos", async () => {
+    const session = await createSession();
+    const video = await insertVideo(session.orgId, { status: "processing" });
+    const live = { headers: { authorization: `Bearer ${await signM2MToken("worker-live")}` } };
+
+    const { status, error } = await api.internal.videos({ id: video.id }).status.patch({ status: "failed" }, live);
+    expect(status).toBe(403);
+    expect(error?.value).toEqual({ error: "Only the transcoder reports on videos" });
+    expect(await statusOf(video.id)).toBe("processing");
+
+    const storyboard = await api.internal
+      .videos({ id: video.id })
+      .storyboard.put({ storyboardKey: `storyboards/${session.orgId}/${video.id}/storyboard.vtt` }, live);
+    expect(storyboard.status).toBe(403);
+  });
+
   it("moves a video to processing", async () => {
     const session = await createSession();
     const video = await insertVideo(session.orgId, { status: "dispatched" });

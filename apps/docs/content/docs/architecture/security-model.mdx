@@ -89,7 +89,7 @@ The transcoder and the live worker are the only callers of `/api/internal/*`, wh
 
 ### Exchange the secret
 
-The worker posts its client ID and `TRANSCODER_SECRET` to `POST /api/internal/token`. The API accepts two client IDs, `worker-transcoder` and `worker-live`, both with that secret, and compares secrets in constant time. The route allows 10 requests a minute per client address.
+The worker posts its client ID and `TRANSCODER_SECRET` to `POST /api/internal/token`. The API accepts two client IDs: `worker-transcoder` with that secret, and `worker-live` with `LIVE_WORKER_SECRET` (or `TRANSCODER_SECRET` while that is unset), and compares secrets in constant time. The route allows 10 requests a minute per client address.
 
 </Step>
 <Step>
@@ -103,7 +103,7 @@ The API answers with an HS256 JWT signed with `JWT_SECRET`: issuer `vidcastx-api
 
 ### Call the internal endpoints
 
-The worker sends the token as a bearer token. A missing token answers `401` and an invalid one `403`. The live session endpoints also require the `worker-live` client and live streaming to be on.
+The worker sends the token as a bearer token. A missing token answers `401` and an invalid one `403`. The video report endpoints (`PATCH /api/internal/videos/{id}/status`, `PUT …/storyboard`) answer `403` to any client but `worker-transcoder`, so a live node's token cannot mark a video ready or point it at other files. The live session endpoints require the `worker-live` client and live streaming to be on.
 
 </Step>
 </Steps>
