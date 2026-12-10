@@ -19,6 +19,12 @@ function asPage(headers: Headers, origins: string[] | "any"): void {
   headers["cache-control"] = "no-store";
 }
 
+/** Sends the browser on to `location`; the handler then answers 302. */
+function sendTo(headers: Headers, location: string): void {
+  headers.location = location;
+  headers["cache-control"] = "no-store";
+}
+
 const LoginParams = t.Object({
   iss: t.String({ minLength: 1 }),
   login_hint: t.String({ minLength: 1 }),
@@ -31,7 +37,7 @@ const LoginParams = t.Object({
 const PickerQuery = t.Object({ session: t.String({ minLength: 1 }), q: t.Optional(t.String({ maxLength: 200 })) });
 
 const Html = t.String({ description: "An HTML page" });
-const pageResponses = { 200: Html, 400: Html };
+const pageResponses = { 200: Html, 302: t.Literal(""), 400: Html };
 
 /**
  * The LTI 1.3 tool (MKT-26): the endpoints a learning platform calls. A
@@ -51,35 +57,38 @@ export const ltiController = new Elysia({ prefix: "/lti", name: "lti-controller"
   )
   .get(
     "/login",
-    async function startLtiLoginByGet({ query, set, status, redirect }) {
+    async function startLtiLoginByGet({ query, set, status }) {
       const login = await startLogin(query);
       if (!login.ok) {
         asPage(set.headers, "any");
         return status(400, errorPage(login.error));
       }
-      return redirect(login.location, 302);
+      sendTo(set.headers, login.location);
+      return status(302, "");
     },
     { query: LoginParams, response: pageResponses },
   )
   .post(
     "/login",
-    async function startLtiLoginByPost({ body, set, status, redirect }) {
+    async function startLtiLoginByPost({ body, set, status }) {
       const login = await startLogin(body);
       if (!login.ok) {
         asPage(set.headers, "any");
         return status(400, errorPage(login.error));
       }
-      return redirect(login.location, 302);
+      sendTo(set.headers, login.location);
+      return status(302, "");
     },
     { body: LoginParams, response: pageResponses },
   )
   .post(
     "/launch",
-    async function launchLtiLink({ body, set, status, redirect }) {
+    async function launchLtiLink({ body, set, status }) {
       const launch = await completeLaunch(body.id_token, body.state);
       switch (launch.kind) {
         case "play": {
-          return redirect(launch.url, 302);
+          sendTo(set.headers, launch.url);
+          return status(302, "");
         }
         case "pick": {
           asPage(set.headers, launch.frameOrigins);
