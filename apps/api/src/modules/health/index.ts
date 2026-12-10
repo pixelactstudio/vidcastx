@@ -1,25 +1,14 @@
 import { timingSafeEqual } from "node:crypto";
 import { Elysia, t } from "elysia";
 
-import { sql } from "@vidcastx/database";
-import { db } from "@vidcastx/database/client";
-import { requestRedis } from "@vidcastx/redis";
-
+import type { HealthChecks } from "./checks";
 import type { QueueStatus } from "./status";
 import { env } from "../../env";
 import { maintenance } from "../../lib/maintenance";
-import { objectStorage } from "../../lib/object-storage";
 import { parseApiRoles } from "../../lib/roles";
 import { runningVersion } from "../../lib/version";
+import { DEFAULT_CHECK_TIMEOUT_MS, defaultChecks, runAllChecks } from "./checks";
 import { queuesStatus } from "./status";
-
-type Check = () => Promise<unknown>;
-
-export interface HealthChecks {
-  postgres: Check;
-  redis: Check;
-  storage: Check;
-}
 
 export interface HealthOptions {
   /** A dependency that has not answered by then counts as down. */
@@ -28,38 +17,6 @@ export interface HealthOptions {
   statusToken?: string | undefined;
   /** The queue counts `GET /status` reports. */
   queues?: () => Promise<Record<string, QueueStatus | null>>;
-}
-
-const DEFAULT_TIMEOUT_MS = 2000;
-
-/** A key that never exists: a HEAD on it proves the bucket answers and the credentials work (404, not 403). */
-const STORAGE_PROBE_KEY = ".vidcastx-ready-check";
-
-const defaultChecks: HealthChecks = {
-  postgres: () => db.execute(sql`select 1`),
-  redis: () => requestRedis.ping(),
-  storage: () => objectStorage().objectExists(STORAGE_PROBE_KEY),
-};
-
-type Status = "up" | "down";
-
-async function runCheck(name: string, check: Check, timeoutMs: number): Promise<Status> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => {
-      reject(new Error(`no answer within ${String(timeoutMs)}ms`));
-    }, timeoutMs);
-  });
-  try {
-    await Promise.race([check(), timeout]);
-    return "up";
-  } catch (error) {
-    // The cause stays in the server log; the response only says which dependency is down.
-    console.error(`[ready] ${name} check failed`, error);
-    return "down";
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 function tokenMatches(header: string | null, token: string): boolean {
@@ -105,7 +62,7 @@ const NotFound = t.Object({ error: t.String() });
  *   delayed and failed jobs and its connected workers. 404 without STATUS_TOKEN set.
  */
 export function createHealthController(checks: HealthChecks = defaultChecks, options: HealthOptions = {}) {
-  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const timeoutMs = options.timeoutMs ?? DEFAULT_CHECK_TIMEOUT_MS;
   const statusToken = options.statusToken;
   const queues = options.queues ?? (() => queuesStatus());
   return new Elysia({ name: "health-controller" })
@@ -126,13 +83,9 @@ export function createHealthController(checks: HealthChecks = defaultChecks, opt
     .get(
       "/ready",
       async function readiness({ status }) {
-        const [postgres, redisStatus, storage] = await Promise.all([
-          runCheck("postgres", checks.postgres, timeoutMs),
-          runCheck("redis", checks.redis, timeoutMs),
-          runCheck("storage", checks.storage, timeoutMs),
-        ]);
-        const body = { checks: { postgres, redis: redisStatus, storage } };
-        if (postgres === "up" && redisStatus === "up" && storage === "up") return { status: "ok" as const, ...body };
+        const results = await runAllChecks(checks, timeoutMs);
+        const body = { checks: results };
+        if (Object.values(results).every((result) => result === "up")) return { status: "ok" as const, ...body };
         return status(503, { status: "unavailable" as const, ...body });
       },
       { detail: { hide: true }, response: { 200: ReadinessResponse, 503: ReadinessResponse } },
