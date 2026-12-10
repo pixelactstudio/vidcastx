@@ -132,6 +132,7 @@ export default new Elysia({
       body: InternalModel.updateProcessingStatus,
       response: {
         200: UpdateStatusResponse,
+        400: ErrorResponse,
         401: ErrorResponse,
         403: ErrorResponse,
         404: ErrorResponse,

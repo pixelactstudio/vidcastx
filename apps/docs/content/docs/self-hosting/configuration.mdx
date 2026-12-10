@@ -106,6 +106,7 @@ The `api` service (`vidcastx-api` image). It also runs the scheduled jobs and th
 | `APP_URL`           | No       | the first `TRUSTED_ORIGINS` | Public base URL of the web app, used for the watch links the MCP server hands out.                                                                                              |
 | `TRUSTED_ORIGINS`   | Yes      | none                        | Browser origins allowed to call the API with cookies (CORS) and to start sign-in flows, comma-separated. Invitation emails link to the first one. Compose sets it to `APP_URL`. |
 | `TRUST_PROXY`       | No       | `false`                     | `true` makes the API's rate limits read the client address from the last `X-Forwarded-For` entry. Set it only behind a reverse proxy you control.                               |
+| `INTERNAL_PRIVATE_ONLY` | No | `true` | `true` answers `403` to any `/api/internal` request from a public address: worker tokens and reports and MediaMTX hooks only come from private networks (loopback, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10`, IPv6 unique local). A request whose `X-Forwarded-For` or `X-Real-IP` names a public address is refused too, so a reverse proxy that forwards `/api/internal` does not open it. Set `false` only when a worker reaches the API over the internet. |
 | `DATABASE_URL`      | Yes      | none                        | Postgres connection URL. Compose builds it from `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB`.                                                                         |
 | `MIGRATIONS_FOLDER` | No       | the image's `/app/drizzle`  | Folder of database migrations. Only the migrate job reads it.                                                                                                                   |
 
@@ -138,8 +139,8 @@ To use another provider than the bundled MinIO, see [Storage](/docs/self-hosting
 | ----------------------- | -------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `BETTER_AUTH_SECRET`    | Yes      | none    | Signs sessions and auth tokens.                                                                                                        |
 | `BETTER_AUTH_URL`       | Yes      | none    | Public base URL of the sign-in endpoints (`/api/auth`). OAuth callbacks are built from it. Compose sets it to `API_PUBLIC_URL`.        |
-| `JWT_SECRET`            | Yes      | none    | Signs the one-hour tokens the transcoder and the live worker use on the API's internal endpoints.                                      |
-| `TRANSCODER_SECRET`     | Yes      | none    | Client secret the transcoder (`worker-transcoder`) and the live worker (`worker-live`) exchange for those tokens.                      |
+| `JWT_SECRET` | Yes | none | Signs the one-hour tokens the transcoder and the live worker use on the API's internal endpoints. At least 32 characters. |
+| `TRANSCODER_SECRET` | Yes | none | Client secret the transcoder (`worker-transcoder`) and the live worker (`worker-live`) exchange for those tokens. At least 32 characters. |
 | `GITHUB_CLIENT_ID`      | No       | none    | GitHub sign-in is on when this and `GITHUB_CLIENT_SECRET` are both set. See [Sign-in providers](/docs/self-hosting/sign-in-providers). |
 | `GITHUB_CLIENT_SECRET`  | No       | none    | The GitHub OAuth app's client secret.                                                                                                  |
 | `DISCORD_CLIENT_ID`     | No       | none    | Discord sign-in is on when this and `DISCORD_CLIENT_SECRET` are both set.                                                              |
@@ -263,7 +264,7 @@ The `worker` service (`vidcastx-transcoder` image).
 | ------------------------ | -------- | ------------- | --------------------------------------------------------------------------------------------------------- |
 | `API_URL`                | Yes      | none          | The API's internal address, for status reports. Compose sets `http://api:4001`.                           |
 | `TRANSCODER_ID`          | Yes      | none          | Client ID for the API's internal endpoints. The API accepts only `worker-transcoder`, which Compose sets. |
-| `TRANSCODER_SECRET`      | Yes      | none          | Must equal the API's `TRANSCODER_SECRET`.                                                                 |
+| `TRANSCODER_SECRET` | Yes | none | Must equal the API's `TRANSCODER_SECRET`. |
 | `HW_ENCODER`             | Yes      | none          | FFmpeg video encoder. Compose passes `HW_ENCODER` from `prod.env`, default `libx264`.                     |
 | `CONCURRENT_JOBS`        | No       | `2`           | Transcodes this worker runs at once. At least 1.                                                          |
 | `SHUTDOWN_GRACE_SECONDS` | No       | `30`          | How long a stopping worker waits for running transcodes. Compose gives the container 60 seconds to stop.  |

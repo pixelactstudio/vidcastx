@@ -7,7 +7,9 @@ import { folders } from "@vidcastx/database/schema/folder-schema";
 import { assets, videos } from "@vidcastx/database/schema/video-schema";
 import { generateId } from "@vidcastx/database/utils/id";
 
+import type { ProcessingAssetKeys } from "@server/modules/internal/asset-keys";
 import type { ListCursor } from "./list-cursor";
+import { misplacedAssetKey } from "@server/modules/internal/asset-keys";
 import { videoFileExtension } from "./file-extension";
 import { encodeListCursor } from "./list-cursor";
 import { presentVideo, UPLOAD_ABORTED_REASON } from "./presenter";
@@ -38,14 +40,6 @@ export interface DraftSettings {
 
 /** Title of a draft created without a title or a file name. */
 const UNTITLED_VIDEO = "Untitled video";
-/** Storage keys a transcode job reports when the video is ready. */
-interface ProcessingAssetKeys {
-  thumbnailKey?: string;
-  previewKey?: string;
-  playbackKey?: string;
-  audioKey?: string;
-  storyboardKey?: string;
-}
 
 /** Where every file of a video's storyboard lives (the transcoder writes nothing else there). */
 export function storyboardPrefix(orgId: string, videoId: string): string {
@@ -442,7 +436,7 @@ export const VideoService = {
     const outcome = await db.transaction(async (tx) => {
       // Lock the row so the previous status is exact: `video.processing` fires on the transition only.
       const [existing] = await tx
-        .select({ status: videos.status, playbackId: videos.playbackId })
+        .select({ status: videos.status, playbackId: videos.playbackId, orgId: videos.orgId })
         .from(videos)
         .where(eq(videos.id, videoId))
         .for("update");
@@ -450,6 +444,9 @@ export const VideoService = {
       if (!WORKER_ACTIVE_STATUSES.has(existing.status)) {
         return { ok: false as const, current: existing.status };
       }
+      // A worker token must not point a video at media outside its own folders (another org's, its raw source).
+      const misplaced = data?.assets ? misplacedAssetKey(data.assets, existing.orgId, videoId) : null;
+      if (misplaced) return { ok: false as const, misplaced };
       await tx
         .update(videos)
         .set({
@@ -464,6 +461,10 @@ export const VideoService = {
     });
 
     if (!outcome) return { ok: false as const, code: 404 as const, error: "Video not found" };
+    if (!outcome.ok && "misplaced" in outcome) {
+      console.error(`[Internal API] Refused a ${status} report for video ${videoId}: ${outcome.misplaced} is outside its folders`);
+      return { ok: false as const, code: 400 as const, error: `${outcome.misplaced} is outside the video's folders` };
+    }
     if (!outcome.ok) {
       console.warn(`[Internal API] Ignored ${status} report for video ${videoId}: it is already ${outcome.current}`);
       return { ok: false as const, code: 409 as const, error: `Video is ${outcome.current}, not being processed` };

@@ -12,8 +12,8 @@ Every secret lives in `prod.env`, which only the account that runs Docker should
 | Secret                     | Protects                                                                                                  | Required       |
 | -------------------------- | --------------------------------------------------------------------------------------------------------- | -------------- |
 | `BETTER_AUTH_SECRET`       | Sessions and sign-in: Better Auth signs its cookies and tokens with it.                                   | Yes            |
-| `JWT_SECRET`               | The tokens the transcoder and live workers use on the API's internal endpoints. Each token lasts an hour. | Yes            |
-| `TRANSCODER_SECRET`        | How the workers get those tokens. Shared with every transcoder and live worker.                           | Yes            |
+| `JWT_SECRET`               | The tokens the transcoder and live workers use on the API's internal endpoints. Each token lasts an hour. At least 32 characters. | Yes            |
+| `TRANSCODER_SECRET`        | How the workers get those tokens. Shared with every transcoder and live worker. At least 32 characters.   | Yes            |
 | `PLAYBACK_SIGNING_SECRET`  | Signed playback tokens and live publish tokens. At least 32 characters.                                   | Yes            |
 | `POSTGRES_PASSWORD`        | The database.                                                                                             | Yes            |
 | `REDIS_PASSWORD`           | Redis: the queues and sessions.                                                                           | Yes            |
@@ -64,7 +64,7 @@ ALTER USER vidcastx PASSWORD 'the-new-password';
 
 Postgres and Redis are not published. Keep it that way, or publish them on a private address only, as in [Live on several servers](/docs/self-hosting/live-servers#network).
 
-Docker writes its own firewall rules for published ports, so `ufw` and similar host firewalls do not block them. Behind a proxy, publish the app, the API and MinIO on `127.0.0.1`, as in [Close the direct ports](/docs/self-hosting/domains-and-tls#close-the-direct-ports). The workers and MediaMTX call `/api/internal/*`, always inside the Compose network or your private network, so your proxy can refuse that path.
+Docker writes its own firewall rules for published ports, so `ufw` and similar host firewalls do not block them. Behind a proxy, publish the app, the API and MinIO on `127.0.0.1`, as in [Close the direct ports](/docs/self-hosting/domains-and-tls#close-the-direct-ports). The workers and MediaMTX call `/api/internal/*`, always inside the Compose network or your private network, so your proxy can refuse that path. The API refuses it from public addresses by itself as well (`INTERNAL_PRIVATE_ONLY`, on by default), including requests a proxy forwards for an internet client.
 
 ## The bucket stays private
 

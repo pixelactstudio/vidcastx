@@ -7,6 +7,7 @@ import { auth } from "./auth/server";
 import { env } from "./env";
 import { authProvidersController } from "./modules/config";
 import { healthController } from "./modules/health";
+import { refusePublicInternalCalls } from "./modules/internal/network-guard";
 import { mcpController } from "./modules/mcp";
 import { answerPlaybackPreflight, answerSegmentHead } from "./modules/v1/playback";
 import { answerDirectUploadPreflight } from "./modules/v1/uploads";
@@ -18,6 +19,8 @@ import { apiRouter } from "./router";
  * `index.ts` wraps it for production; tests drive it via `app.handle()`.
  */
 export const app = new Elysia({ name: "api-app" })
+  // Workers and MediaMTX reach /api/internal over a private network; the internet never needs it.
+  .onRequest(refusePublicInternalCalls)
   // Before CORS: public view reporting and WebRTC playback answer their preflight for every origin.
   .onRequest(answerPlaybackPreflight)
   // Likewise, a direct upload answers its preflight for its own `corsOrigin` only.

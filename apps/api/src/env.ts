@@ -14,9 +14,13 @@ export const env = createEnv({
 
   server: {
     PORT: z.coerce.number().default(3001),
-    JWT_SECRET: z.string(),
-    // Shared secret the internal workers (transcoder, live worker) use to authenticate against /internal.
-    TRANSCODER_SECRET: z.string(),
+    // Signs the workers' tokens for /internal (openssl rand -hex 32).
+    JWT_SECRET: z.string().min(32),
+    // Secret the transcoder uses to get a token for /internal (openssl rand -hex 32).
+    TRANSCODER_SECRET: z.string().min(32),
+    // Refuse /api/internal (worker tokens and reports, MediaMTX hooks) from public addresses. Turn off only
+    // when a worker must reach the API over the internet; then keep TRANSCODER_SECRET long and private.
+    INTERNAL_PRIVATE_ONLY: z.stringbool().default(true),
     // Public base URL of this API (no trailing slash), used to build playback URLs.
     API_PUBLIC_URL: z.url().transform((url) => url.replace(/\/+$/, "")),
     // Public base URL of the web app (no trailing slash), used for watch links handed out by the MCP server.

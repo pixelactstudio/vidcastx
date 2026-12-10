@@ -145,7 +145,7 @@ describe("with AI configured", () => {
     await api.internal
       .videos({ id: video.id })
       .status.patch(
-        { status: "ready", playbackKey: `processed/${video.id}/master.m3u8` },
+        { status: "ready", playbackKey: `processed/${session.orgId}/${video.id}/master.m3u8` },
         { headers: { authorization: `Bearer ${token}` } },
       );
 
