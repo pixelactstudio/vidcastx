@@ -5,13 +5,13 @@ description: What the transcoder makes from an upload, the HLS ladder, poster, p
 
 Once a video is `queued`, a transcoder worker downloads the source file, reads it with ffprobe and runs FFmpeg. It produces an adaptive HLS stream plus a few smaller files the player and the AI stages use. The source file stays in the bucket next to them until the video is permanently deleted.
 
-| Output         | Format                                         | Used by                                                                  |
-| -------------- | ---------------------------------------------- | ------------------------------------------------------------------------ |
-| HLS renditions | H.264 and AAC in 6-second MPEG-TS segments     | Every player, through the [playback routes](/docs/video/playback).       |
-| Poster         | JPEG, up to 1280 pixels                        | `thumbnailUrl`, `/thumbnail.jpg`, link previews, the player before play. |
-| Hover preview  | WebM (VP9), 6 seconds, up to 480 pixels, silent | `previewUrl`, `/preview.webm`, the library cards on hover.              |
-| Storyboard     | JPEG sprite sheets and a WebVTT index          | The player's thumbnails while you scrub the timeline.                    |
-| Speech track   | MP3, 16 kHz mono, 24 kb/s                      | [AI](/docs/video/ai) transcription. Never served to viewers.             |
+| Output         | Format                                          | Used by                                                                  |
+| -------------- | ----------------------------------------------- | ------------------------------------------------------------------------ |
+| HLS renditions | H.264 and AAC in 6-second MPEG-TS segments      | Every player, through the [playback routes](/docs/video/playback).       |
+| Poster         | JPEG, up to 1280 pixels                         | `thumbnailUrl`, `/thumbnail.jpg`, link previews, the player before play. |
+| Hover preview  | WebM (VP9), 6 seconds, up to 480 pixels, silent | `previewUrl`, `/preview.webm`, the library cards on hover.               |
+| Storyboard     | JPEG sprite sheets and a WebVTT index           | The player's thumbnails while you scrub the timeline.                    |
+| Speech track   | MP3, 16 kHz mono, 24 kb/s                       | [AI](/docs/video/ai) transcription. Never served to viewers.             |
 
 ## The rendition ladder
 
@@ -39,9 +39,9 @@ Every rung runs at the source's frame rate divided by the smallest whole number 
 
 High-frame-rate sources (47 fps and up) also get extra renditions at 720p and above, so viewers on fast connections keep the motion:
 
-| Source frame rate | Extra renditions at 720p and above              | Bitrate               |
-| ----------------- | ----------------------------------------------- | --------------------- |
-| 48, 50, 59.94, 60 | the source rate (`720p50`, `1080p60`, …)        | 1.5 × the rung's base |
+| Source frame rate | Extra renditions at 720p and above                    | Bitrate                       |
+| ----------------- | ----------------------------------------------------- | ----------------------------- |
+| 48, 50, 59.94, 60 | the source rate (`720p50`, `1080p60`, …)              | 1.5 × the rung's base         |
 | 100, 120          | half the rate and the full rate (`720p60`, `720p120`) | 1.5 and 2.4 × the rung's base |
 
 A 1080p source at 50 fps therefore gets `1080p` and `720p` at 25 fps, `1080p50` and `720p50`, then `480p` and `360p` at 25 fps. Frame rates are never interpolated: a 24 fps source stays 24 fps.
@@ -59,9 +59,9 @@ An HDR source (HLG from a phone, or PQ/HDR10) is tone-mapped to 8-bit SDR BT.709
 | Video     | H.264, 8-bit `yuv420p`, with the encoder named in `HW_ENCODER` (default `libx264`).                                                                                                                             |
 | Quality   | With `libx264`: constant quality (`TRANSCODE_CRF`, default 23, preset `TRANSCODE_PRESET`, default `fast`), capped at 1.05 × the rung's bitrate with a 1.5 × buffer. With any other encoder: the rung's bitrate. |
 | Keyframes | Every 2 seconds, with no extra keyframes at scene cuts, so every segment starts on one.                                                                                                                         |
-| Audio     | AAC at `TRANSCODE_AUDIO_BITRATE_KBPS` (default 128), downmixed to stereo at 48 kHz in every rendition, whatever the source has (mono, 5.1, 7.1). A source without audio gives renditions with no audio track. |
-| Loudness  | Off by default. `TRANSCODE_LOUDNORM=true` normalises every rendition to -16 LUFS (EBU R128, single pass), so quiet and loud uploads play at the same level.                                                      |
-| Packaging | HLS, `TRANSCODE_SEGMENT_SECONDS`-second segments (default 6), VOD playlists: `master.m3u8` plus one playlist per rendition.                                                                                      |
+| Audio     | AAC at `TRANSCODE_AUDIO_BITRATE_KBPS` (default 128), downmixed to stereo at 48 kHz in every rendition, whatever the source has (mono, 5.1, 7.1). A source without audio gives renditions with no audio track.   |
+| Loudness  | Off by default. `TRANSCODE_LOUDNORM=true` normalises every rendition to -16 LUFS (EBU R128, single pass), so quiet and loud uploads play at the same level.                                                     |
+| Packaging | HLS, `TRANSCODE_SEGMENT_SECONDS`-second segments (default 6), VOD playlists: `master.m3u8` plus one playlist per rendition.                                                                                     |
 
 The CRF cap means simple footage (slides, screen recordings) often comes out well under the rung's bitrate, while busy footage stays near it. [Transcoding](/docs/architecture/transcoding) explains how the worker runs FFmpeg.
 
@@ -69,12 +69,12 @@ The CRF cap means simple footage (slides, screen recordings) often comes out wel
 
 The poster and the hover preview start at the same point: 3 seconds in, or a quarter of the way through a clip shorter than 12 seconds. When ffprobe cannot read the duration, they start at the first frame.
 
-| File          | Details                                                                                                                                                                                                                                                                       |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Poster        | The most representative frame of the 10 seconds from that point (FFmpeg's `thumbnail` filter), so a fade from black or a slate does not become the thumbnail. Fits within 1280 × 1280, never upscaled, as JPEG. `TRANSCODE_POSTER_SECONDS` takes the frame at a fixed second instead. |
-| Hover preview | `TRANSCODE_PREVIEW_SECONDS` long (default 6), fits within 480 × 480, never upscaled, 15 fps, VP9 at 400 kb/s, no sound.                                                                                                                                                         |
+| File          | Details                                                                                                                                                                                                                                                                                             |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Poster        | The most representative frame of the 10 seconds from that point (FFmpeg's `thumbnail` filter), so a fade from black or a slate does not become the thumbnail. Fits within 1280 × 1280, never upscaled, as JPEG. `TRANSCODE_POSTER_SECONDS` takes the frame at a fixed second instead.               |
+| Hover preview | `TRANSCODE_PREVIEW_SECONDS` long (default 6), fits within 480 × 480, never upscaled, 15 fps, VP9 at 400 kb/s, no sound.                                                                                                                                                                             |
 | Storyboard    | Tiles 160 pixels wide, one every 2 seconds. A long video is sampled more sparsely so it never has more than `TRANSCODE_STORYBOARD_MAX_FRAMES` tiles (default 200, reached at 400 seconds). Tiles are packed into sheets of up to 10 × 10, with a WebVTT file that maps each time range to its tile. |
-| Speech track  | The first audio stream, as 16 kHz mono MP3 at 24 kb/s: about 21 MB for a two-hour video. Made only when the source has audio.                                                                                                                                                    |
+| Speech track  | The first audio stream, as 16 kHz mono MP3 at 24 kb/s: about 21 MB for a two-hour video. Made only when the source has audio.                                                                                                                                                                       |
 
 The poster is always made. `TRANSCODE_OUTPUTS` lists the others to make (default `preview,storyboard,audio`): leave `audio` out and the AI stages have nothing to transcribe, leave `storyboard` out and the player shows no scrub thumbnails.
 
@@ -96,18 +96,18 @@ To transcode more at once, run more workers or raise `CONCURRENT_JOBS` on machin
 
 Every FFmpeg and ffprobe run has two limits. It is stopped when its output has not moved for `TRANSCODE_STALL_TIMEOUT_SECONDS` (default 10 minutes), and when it runs longer than `TRANSCODE_TIMEOUT_FACTOR` times the video's duration plus 30 minutes. A job whose work stops moving also stops telling the API it is alive, so the stale-job reaper can take the video back.
 
-| Cause                                                                                    | `failureReason`                                                                         | Retried |
-| ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------- |
-| ffprobe or FFmpeg cannot read the file (a broken or truncated upload, an unknown format) | The file could not be read as a video; it may be damaged or in an unsupported format    | No      |
-| The file has no video stream (an audio file)                                             | The file has no video track                                                             | No      |
-| The source is over `TRANSCODE_MAX_DURATION_SECONDS`                                      | The video is longer than this server accepts                                            | No      |
-| The source is over `TRANSCODE_MAX_SOURCE_BYTES`, `TRANSCODE_MAX_PIXELS` or `TRANSCODE_MAX_STREAMS` | The video is larger than this server accepts                                  | No      |
-| An FFmpeg run goes past its time budget                                                  | Processing took too long and was stopped                                                | No      |
-| An FFmpeg run stalls                                                                     | Processing took too long and was stopped                                                | Yes     |
-| The scratch directory does not have 2.5 × the source plus `TRANSCODE_MIN_FREE_MB` free  | The server ran out of disk space while processing                                       | Yes     |
-| The worker cannot download the source or upload the output                               | The server could not read or write the video's files                                    | Yes     |
-| Anything else                                                                            | Processing failed                                                                       | Yes     |
-| The worker stops reporting (crash, out of memory, killed)                                | Processing failed, after `STALE_JOB_TIMEOUT_MINUTES` and `STALE_JOB_MAX_REQUEUES` re-queues | –   |
+| Cause                                                                                              | `failureReason`                                                                             | Retried |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------- |
+| ffprobe or FFmpeg cannot read the file (a broken or truncated upload, an unknown format)           | The file could not be read as a video; it may be damaged or in an unsupported format        | No      |
+| The file has no video stream (an audio file)                                                       | The file has no video track                                                                 | No      |
+| The source is over `TRANSCODE_MAX_DURATION_SECONDS`                                                | The video is longer than this server accepts                                                | No      |
+| The source is over `TRANSCODE_MAX_SOURCE_BYTES`, `TRANSCODE_MAX_PIXELS` or `TRANSCODE_MAX_STREAMS` | The video is larger than this server accepts                                                | No      |
+| An FFmpeg run goes past its time budget                                                            | Processing took too long and was stopped                                                    | No      |
+| An FFmpeg run stalls                                                                               | Processing took too long and was stopped                                                    | Yes     |
+| The scratch directory does not have 2.5 × the source plus `TRANSCODE_MIN_FREE_MB` free             | The server ran out of disk space while processing                                           | Yes     |
+| The worker cannot download the source or upload the output                                         | The server could not read or write the video's files                                        | Yes     |
+| Anything else                                                                                      | Processing failed                                                                           | Yes     |
+| The worker stops reporting (crash, out of memory, killed)                                          | Processing failed, after `STALE_JOB_TIMEOUT_MINUTES` and `STALE_JOB_MAX_REQUEUES` re-queues | –       |
 
 A failure that another attempt can fix is retried: a job gets three attempts, with an exponential delay between them, and the video stays `processing` until the last one fails. A failure that cannot be fixed by trying again (the file itself is the problem) fails the video at once, without downloading the source again. Either way the video becomes `failed` with the `failureReason` above, and Vidcastx sends `video.failed`. The FFmpeg output stays in the transcoder's log; the API response never includes it.
 

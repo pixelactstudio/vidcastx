@@ -7,14 +7,14 @@ Vidcastx has no metrics endpoint or admin dashboard of its own. You watch it thr
 
 ## Health endpoints
 
-| Service     | Endpoint                       | Healthy answer                                            | Reachable from                         |
-| ----------- | ------------------------------ | --------------------------------------------------------- | -------------------------------------- |
-| API         | `GET /health` on port `4001`   | `{"status":"ok"}`                                         | The host, or the proxy if you route it |
-| API         | `GET /ready` on port `4001`    | `{"status":"ok","checks":{"postgres":"up","redis":"up"}}` | The host, or the proxy if you route it |
-| Web app     | `GET /healthz` on port `4000`  | `ok`                                                      | The host                               |
-| Transcoder  | `GET /health` on port `4100`   | `200` while the worker runs, Redis answers, FFmpeg runs and the scratch volume has `TRANSCODE_MIN_FREE_MB` free; `503` with the failing check otherwise | The Compose network |
-| Live worker | `GET /health` on port `4200`   | `200`                                                     | The Compose network                    |
-| MediaMTX    | `GET /v3/paths/list` on `9997` | `200`                                                     | The Compose network                    |
+| Service     | Endpoint                       | Healthy answer                                                                                                                                          | Reachable from                         |
+| ----------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| API         | `GET /health` on port `4001`   | `{"status":"ok"}`                                                                                                                                       | The host, or the proxy if you route it |
+| API         | `GET /ready` on port `4001`    | `{"status":"ok","checks":{"postgres":"up","redis":"up"}}`                                                                                               | The host, or the proxy if you route it |
+| Web app     | `GET /healthz` on port `4000`  | `ok`                                                                                                                                                    | The host                               |
+| Transcoder  | `GET /health` on port `4100`   | `200` while the worker runs, Redis answers, FFmpeg runs and the scratch volume has `TRANSCODE_MIN_FREE_MB` free; `503` with the failing check otherwise | The Compose network                    |
+| Live worker | `GET /health` on port `4200`   | `200`                                                                                                                                                   | The Compose network                    |
+| MediaMTX    | `GET /v3/paths/list` on `9997` | `200`                                                                                                                                                   | The Compose network                    |
 
 `/ready` answers `503` with `"status":"unavailable"` and the failing dependency marked `"down"`, and the API logs `[ready] <name> check failed` with the cause. `/health` only shows that the process answers.
 
@@ -144,7 +144,7 @@ The API shows a failed video with a short `failureReason`; the worker's code for
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `/ready` fails                                      | Postgres or Redis is down or unreachable from the API.                                           |
 | `/healthz` fails                                    | The web app is down.                                                                             |
-| A container is `unhealthy` or restarts in a loop    | Read its logs. For a worker, look for `Failed to authenticate` and `API report failed` lines.  |
+| A container is `unhealthy` or restarts in a loop    | Read its logs. For a worker, look for `Failed to authenticate` and `API report failed` lines.    |
 | Videos in `queued` grow and none reach `processing` | No transcoder is running, or every one is stuck. Check the `worker` logs.                        |
 | `[Reaper] Failed stale video` lines                 | Transcodes that ran longer than `STALE_JOB_TIMEOUT_MINUTES` or workers that died.                |
 | More `failed` videos than usual                     | Bad sources, a full disk on the worker, or a bucket the worker cannot reach. See `error_reason`. |

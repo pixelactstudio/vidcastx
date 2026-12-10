@@ -86,7 +86,9 @@ describe("buildStreamVariants with options", () => {
   });
 
   it("uses an operator ladder and stops at maxHeight (CFGM-01)", () => {
-    expect(buildStreamVariants(2160, 30, fullLadder).map((v) => v.height)).toEqual([2160, 1440, 1080, 720, 480, 360, 240]);
+    expect(buildStreamVariants(2160, 30, fullLadder).map((v) => v.height)).toEqual([
+      2160, 1440, 1080, 720, 480, 360, 240,
+    ]);
     expect(buildStreamVariants(2160, 30, { ...fullLadder, maxHeight: 1440 }).map((v) => v.height)).toEqual([
       1440, 1080, 720, 480, 360, 240,
     ]);

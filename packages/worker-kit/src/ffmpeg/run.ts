@@ -1,5 +1,5 @@
-import type { ChildProcess } from "node:child_process";
 import { spawn } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 
 /**
  * One way to run `ffmpeg` and `ffprobe`: stdin closed, stderr always drained

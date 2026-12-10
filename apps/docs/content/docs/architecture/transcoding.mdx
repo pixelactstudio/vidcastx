@@ -61,15 +61,15 @@ ffprobe -v error -show_streams -show_format -of json source-video.mp4
 
 It asks for full stream information so rotation metadata is included, and runs through `runFfprobe` with a time limit like every other child (see [Running FFmpeg](#running-ffmpeg)). `parseProbeOutput` (`probe-output.ts`) keeps what the pipeline needs:
 
-| Field                 | Source                                                                                                                                     | Fallback        |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | --------------- |
-| `width`, `height`     | The first video stream's size as a viewer sees it: swapped when the video is rotated 90 or 270 degrees                                    | fails the probe |
-| `frameRate`, `fps`    | `avg_frame_rate`, else `r_frame_rate`, ignoring anything above 240 (a time base such as Matroska's 1000/1); NTSC rates kept exact (`30000/1001`), others rounded | `30` |
-| `duration`            | The video stream's `duration`, else the container's `format.duration`; `durationKnown` says whether either was there                     | `0`             |
-| `hasAudio`, `audioChannels` | The first audio stream                                                                                                              | none            |
-| `hdr`                 | `pq` for `color_transfer` `smpte2084`, `hlg` for `arib-std-b67`                                                                           | `null`          |
-| `interlaced`          | `field_order` `tt`, `bb`, `tb` or `bt`                                                                                                     | `false`         |
-| `streamCount`         | Streams of every kind                                                                                                                      | none            |
+| Field                       | Source                                                                                                                                                           | Fallback        |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| `width`, `height`           | The first video stream's size as a viewer sees it: swapped when the video is rotated 90 or 270 degrees                                                           | fails the probe |
+| `frameRate`, `fps`          | `avg_frame_rate`, else `r_frame_rate`, ignoring anything above 240 (a time base such as Matroska's 1000/1); NTSC rates kept exact (`30000/1001`), others rounded | `30`            |
+| `duration`                  | The video stream's `duration`, else the container's `format.duration`; `durationKnown` says whether either was there                                             | `0`             |
+| `hasAudio`, `audioChannels` | The first audio stream                                                                                                                                           | none            |
+| `hdr`                       | `pq` for `color_transfer` `smpte2084`, `hlg` for `arib-std-b67`                                                                                                  | `null`          |
+| `interlaced`                | `field_order` `tt`, `bb`, `tb` or `bt`                                                                                                                           | `false`         |
+| `streamCount`               | Streams of every kind                                                                                                                                            | none            |
 
 A file with no video stream, or one ffprobe cannot read, throws a `MediaInputError` (`no_video_stream`, `unreadable_input`): the job fails at once instead of retrying, because the file will not get better. `hasAudio` matters because mapping an audio stream that does not exist makes FFmpeg fail. Rotation matters because a phone video stored as 1920 by 1080 with a 90 degree rotation plays as a 1080 by 1920 portrait video.
 
@@ -268,13 +268,13 @@ FFmpeg writes `-progress pipe:1` blocks to stdout. The worker reads `out_time_us
 
 Every FFmpeg and ffprobe child goes through `runFfmpeg` or `runFfprobe` in `packages/worker-kit/src/ffmpeg/run.ts`:
 
-| Concern     | What the runner does                                                                                                                                                                                                        |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Concern     | What the runner does                                                                                                                                                                                                      |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Output      | Adds `-nostdin -hide_banner -nostats -loglevel error -progress pipe:1`. stderr is always read (a child writing into a full pipe blocks forever), and its last 4 KB are kept for the error and the log, never for the API. |
-| Stalls      | A run whose `out_time` has not moved for `TRANSCODE_STALL_TIMEOUT_SECONDS` is stopped: SIGTERM, then SIGKILL 5 seconds later.                                                                                              |
-| Time budget | A run longer than `TRANSCODE_TIMEOUT_FACTOR` × the duration + 30 minutes is stopped the same way.                                                                                                                           |
-| Shutdown    | When the grace period of a stopping worker runs out, every child still running is stopped, so none is left orphaned.                                                                                                       |
-| Errors      | A `MediaToolError` says whether the child exited, timed out, stalled, was cancelled or could not start.                                                                                                                     |
+| Stalls      | A run whose `out_time` has not moved for `TRANSCODE_STALL_TIMEOUT_SECONDS` is stopped: SIGTERM, then SIGKILL 5 seconds later.                                                                                             |
+| Time budget | A run longer than `TRANSCODE_TIMEOUT_FACTOR` × the duration + 30 minutes is stopped the same way.                                                                                                                         |
+| Shutdown    | When the grace period of a stopping worker runs out, every child still running is stopped, so none is left orphaned.                                                                                                      |
+| Errors      | A `MediaToolError` says whether the child exited, timed out, stalled, was cancelled or could not start.                                                                                                                   |
 
 The heartbeat that keeps a `processing` video away from the stale-job reaper only beats while the job moves: FFmpeg progress, a growing download, an uploaded file. A hung job therefore stops beating, and the reaper takes the video back.
 
@@ -337,11 +337,11 @@ ffmpeg -y -framerate 1 -start_number 0 -i frames/frame-%05d.jpg -vf tile=10x10 -
   -q:v 5 -start_number 0 sheets/sheet-%d.jpg
 ```
 
-| Setting      | Value                                                                                                                                          |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Setting      | Value                                                                                                                                                                     |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Interval     | One frame every 2 seconds, or every `ceil(duration / max)` seconds for longer videos, so no video needs more than `TRANSCODE_STORYBOARD_MAX_FRAMES` (default 200) frames. |
-| Frame width  | 160 pixels. The height follows the picture, upright for rotated phone videos.                                                                  |
-| Sheet layout | Up to 10 by 10 frames per sheet, shrunk to the frame count so a short clip gets one small sheet.                                               |
+| Frame width  | 160 pixels. The height follows the picture, upright for rotated phone videos.                                                                                             |
+| Sheet layout | Up to 10 by 10 frames per sheet, shrunk to the frame count so a short clip gets one small sheet.                                                                          |
 
 The frames come out first so the worker can count them. It then writes `storyboard.vtt` with one cue per frame: frame `k` covers `k × interval` to `(k + 1) × interval`, clipped to the duration, and points at its tile with a `#xywh=x,y,w,h` media fragment, such as `sheet-0.jpg#xywh=160,0,160,90`. The sheets go up first, then `storyboard.vtt`, all under `storyboards/{orgId}/{videoId}/`, and the VTT is recorded as the `storyboard` asset. The VTT names its sheets relative to itself, and the playback API presigns them when it serves the file.
 
@@ -372,8 +372,8 @@ The workers still cap the total. With the defaults, one worker transcodes at mos
 
 These are deliberate simplifications. Know them before you change the ladder.
 
-| Limit                                         | Detail                                                                                                                                                                                                         |
-| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Audio is encoded once per rendition           | The copies are identical. A separate audio rendition (`#EXT-X-MEDIA`) would encode it once.                                                                                                                    |
-| One video is one FFmpeg process on one worker | A worker runs up to `CONCURRENT_JOBS` videos in parallel, but one video is never split across workers. `workers/transcoder/ROADMAP.md` describes chunked transcoding, which is not built.                      |
-| H.264 and MPEG-TS only                        | There are no HEVC, AV1 or fragmented MP4 (CMAF) outputs for on-demand video.                                                                                                                                   |
+| Limit                                         | Detail                                                                                                                                                                                    |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Audio is encoded once per rendition           | The copies are identical. A separate audio rendition (`#EXT-X-MEDIA`) would encode it once.                                                                                               |
+| One video is one FFmpeg process on one worker | A worker runs up to `CONCURRENT_JOBS` videos in parallel, but one video is never split across workers. `workers/transcoder/ROADMAP.md` describes chunked transcoding, which is not built. |
+| H.264 and MPEG-TS only                        | There are no HEVC, AV1 or fragmented MP4 (CMAF) outputs for on-demand video.                                                                                                              |

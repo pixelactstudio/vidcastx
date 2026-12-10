@@ -46,6 +46,10 @@ export function buildAudioExtractArgs(inputPath: string, outputPath: string): st
 }
 
 /** Run the extraction; rejects with a `MediaToolError` when FFmpeg fails or runs past its limits. */
-export async function extractAudio(inputPath: string, outputPath: string, limits: RunLimits = limitsFor(0)): Promise<void> {
+export async function extractAudio(
+  inputPath: string,
+  outputPath: string,
+  limits: RunLimits = limitsFor(0),
+): Promise<void> {
   await runFfmpeg(buildAudioExtractArgs(inputPath, outputPath), { label: "speech track", ...limits });
 }

@@ -50,9 +50,7 @@ function stringify(record: LogFields): string {
   }
 }
 
-export function createLogger(
-  options: { level?: LogLevel; fields?: LogFields; sink?: LogSink } = {},
-): Logger {
+export function createLogger(options: { level?: LogLevel; fields?: LogFields; sink?: LogSink } = {}): Logger {
   const { level = "info", fields = {}, sink = writeToProcess } = options;
   const threshold = LOG_LEVELS.indexOf(level);
 

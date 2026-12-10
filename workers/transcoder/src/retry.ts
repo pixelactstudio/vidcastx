@@ -3,7 +3,9 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { MachineApiError } from "@vidcastx/m2m";
 
 /** Waits between attempts at a status report: about five minutes in all, enough for an API restart. */
-export const REPORT_RETRY_DELAYS_MS: readonly number[] = [1000, 2000, 4000, 8000, 15_000, 30_000, 60_000, 60_000, 60_000, 60_000];
+export const REPORT_RETRY_DELAYS_MS: readonly number[] = [
+  1000, 2000, 4000, 8000, 15_000, 30_000, 60_000, 60_000, 60_000, 60_000,
+];
 
 /**
  * A report worth sending again: the API was unreachable (fetch throws a

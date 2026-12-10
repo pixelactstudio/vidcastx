@@ -103,15 +103,15 @@ The API shows a short reason in `failureReason`, such as `The file could not be 
 SELECT id, error_reason, updated_at FROM video WHERE status = 'failed' ORDER BY updated_at DESC LIMIT 20;
 ```
 
-| `error_reason`                     | Cause                                                                                                                       |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `Source file is missing`           | The video reached the queue with no source file recorded.                                                                   |
-| `Processing timed out`             | The reaper gave up after its re-queues. See [Videos stay processing](#videos-stay-processing).                              |
-| `unreadable_input: …`, `no_video_stream: …` | FFmpeg cannot read the file. It failed at once, without retries.                                                   |
-| `input_too_long: …`, `input_too_large: …`   | The source is over one of the `TRANSCODE_MAX_*` limits.                                                            |
-| `insufficient_storage: …`          | The scratch volume (`transcoder_tmp`) is full. Free space or lower `CONCURRENT_JOBS`.                                       |
-| `timed_out: …`                     | An FFmpeg run stalled or went past `TRANSCODE_TIMEOUT_FACTOR` times the duration.                                           |
-| `storage_error: …`, `internal: …`  | Storage or something else failed on every attempt. The worker log has a `transcode failed` line per attempt, with FFmpeg's own words in `stderr`. |
+| `error_reason`                              | Cause                                                                                                                                             |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Source file is missing`                    | The video reached the queue with no source file recorded.                                                                                         |
+| `Processing timed out`                      | The reaper gave up after its re-queues. See [Videos stay processing](#videos-stay-processing).                                                    |
+| `unreadable_input: …`, `no_video_stream: …` | FFmpeg cannot read the file. It failed at once, without retries.                                                                                  |
+| `input_too_long: …`, `input_too_large: …`   | The source is over one of the `TRANSCODE_MAX_*` limits.                                                                                           |
+| `insufficient_storage: …`                   | The scratch volume (`transcoder_tmp`) is full. Free space or lower `CONCURRENT_JOBS`.                                                             |
+| `timed_out: …`                              | An FFmpeg run stalled or went past `TRANSCODE_TIMEOUT_FACTOR` times the duration.                                                                 |
+| `storage_error: …`, `internal: …`           | Storage or something else failed on every attempt. The worker log has a `transcode failed` line per attempt, with FFmpeg's own words in `stderr`. |
 
 The worker logs JSON lines; filter them by video with `docker compose -f docker-compose.prod.yml --env-file prod.env logs worker | grep vid_…`. A source that FFmpeg cannot read fails the same way every time. Check it with `ffprobe` on your own machine before uploading it again.
 

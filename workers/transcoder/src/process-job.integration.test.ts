@@ -7,18 +7,18 @@ import path from "node:path";
 import { promisify } from "node:util";
 import type { TranscodeJobData } from "@vidcastx/queue/types";
 import type { FetchServer } from "@vidcastx/testing/http-server";
-
-import type { TranscoderSettings } from "./settings";
 import { Queue, QueueEvents, Worker } from "bullmq";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { BUCKET_NAME } from "@vidcastx/storage";
-import { parseLadder } from "@vidcastx/worker-kit/ffmpeg/variants";
 import { startFetchServer } from "@vidcastx/testing/http-server";
 import { createMediaFixture } from "@vidcastx/testing/media";
 import { listTestObjectKeys, putTestObject, readTestObject } from "@vidcastx/testing/object-storage";
 import { fileRedisConnection } from "@vidcastx/testing/redis";
+import { parseLadder } from "@vidcastx/worker-kit/ffmpeg/variants";
+
+import type { TranscoderSettings } from "./settings";
 
 const run = promisify(execFile);
 
@@ -226,10 +226,14 @@ async function runJob(
   const queue = new Queue<TranscodeJobData>(queueName, { connection });
   const events = new QueueEvents(queueName, { connection });
   const progress: number[] = [];
-  const worker = new Worker<TranscodeJobData>(queueName, createProcessor({
-    heartbeatIntervalMs,
-    ...(settings ? { settings: settings(defaultSettings()) } : {}),
-  }), { connection });
+  const worker = new Worker<TranscodeJobData>(
+    queueName,
+    createProcessor({
+      heartbeatIntervalMs,
+      ...(settings ? { settings: settings(defaultSettings()) } : {}),
+    }),
+    { connection },
+  );
   worker.on("progress", (_job, value) => {
     if (typeof value === "number") progress.push(value);
   });
@@ -836,7 +840,9 @@ describe("the operator's settings", () => {
     const clip = await renderClip({ durationSeconds: 1, width: 320, height: 240 });
     const upload = await uploadSource(await readFile(clip));
 
-    await runJob(upload, { settings: (defaults) => ({ ...defaults, source: { ...defaults.source, maxSourceBytes: 100 } }) });
+    await runJob(upload, {
+      settings: (defaults) => ({ ...defaults, source: { ...defaults.source, maxSourceBytes: 100 } }),
+    });
 
     expect(api.reportsFor(upload.videoId).at(-1)?.body.errorReason).toMatch(/^input_too_large: /);
   });

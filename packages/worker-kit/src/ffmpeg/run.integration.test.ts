@@ -94,7 +94,14 @@ describe("runFfmpeg (TX-01, TX-02)", () => {
   it("stops a run past its total budget, even while it makes progress", async () => {
     await fakeTool(
       "ffmpeg",
-      ['i=1', "while true; do", '  printf "out_time_us=${i}000000\\n"', "  i=$((i+1))", "  /bin/sleep 0.1", "done"].join("\n"),
+      [
+        "i=1",
+        "while true; do",
+        '  printf "out_time_us=${i}000000\\n"',
+        "  i=$((i+1))",
+        "  /bin/sleep 0.1",
+        "done",
+      ].join("\n"),
     );
 
     const error = await failureOf(runFfmpeg([], { label: "transcode", timeoutMs: 500, stallTimeoutMs: 400 }));

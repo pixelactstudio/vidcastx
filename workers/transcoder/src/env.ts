@@ -77,7 +77,12 @@ export const env = createEnv({
     TRANSCODE_OUTPUTS: z
       .string()
       .default(OPTIONAL_OUTPUTS.join(","))
-      .transform((value) => value.split(",").map((item) => item.trim()).filter((item) => item !== ""))
+      .transform((value) =>
+        value
+          .split(",")
+          .map((item) => item.trim())
+          .filter((item) => item !== ""),
+      )
       .pipe(z.array(z.enum(OPTIONAL_OUTPUTS))),
     TRANSCODE_PREVIEW_SECONDS: z.coerce.number().int().min(1).max(30).default(6),
     TRANSCODE_STORYBOARD_MAX_FRAMES: z.coerce.number().int().min(10).max(2000).default(200),
@@ -92,7 +97,11 @@ export const env = createEnv({
     // Sources longer, larger or with more streams than these fail at once. 0 turns a limit off.
     TRANSCODE_MAX_DURATION_SECONDS: z.coerce.number().int().min(0).default(43_200),
     TRANSCODE_MAX_SOURCE_BYTES: z.coerce.number().int().min(0).default(0),
-    TRANSCODE_MAX_PIXELS: z.coerce.number().int().min(0).default(8192 * 4320),
+    TRANSCODE_MAX_PIXELS: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .default(8192 * 4320),
     TRANSCODE_MAX_STREAMS: z.coerce.number().int().min(0).default(32),
     // Space a job needs in the scratch directory: the source times 2.5, plus this margin.
     TRANSCODE_MIN_FREE_MB: z.coerce.number().int().min(0).default(1024),

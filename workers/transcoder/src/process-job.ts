@@ -125,11 +125,7 @@ async function playedDuration(probe: ProbeResult, outputDir: string, top: Stream
 }
 
 /** Upload the HLS ladder, every playlist and segment, under `processed/{orgId}/{videoId}/`. */
-async function uploadLadder(
-  job: Job<TranscodeJobData>,
-  outputDir: string,
-  liveness: Liveness,
-): Promise<string> {
+async function uploadLadder(job: Job<TranscodeJobData>, outputDir: string, liveness: Liveness): Promise<string> {
   const { orgId, videoId } = job.data;
   const outputFiles = await fsp.readdir(outputDir);
   let uploadedCount = 0;
@@ -404,7 +400,10 @@ async function transcodeVideo(
  * download the kept source, render the storyboard and record it. The video's
  * status is never touched; a failure fails only this job, which BullMQ retries.
  */
-async function backfillStoryboard(job: Job<TranscodeJobData>, settings: TranscoderSettings): Promise<TranscodeJobResult> {
+async function backfillStoryboard(
+  job: Job<TranscodeJobData>,
+  settings: TranscoderSettings,
+): Promise<TranscodeJobResult> {
   const { videoId, orgId, s3InputKey } = job.data;
   const log = jobLogger(job);
   log.info("storyboard backfill started");

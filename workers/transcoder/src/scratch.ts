@@ -45,10 +45,7 @@ export function workspaceJobId(name: string): string | undefined {
  * disk. A directory whose job `isActive` (on another worker sharing the
  * volume) is kept. Returns the names removed.
  */
-export async function sweepScratch(
-  tmpRoot: string,
-  isActive: (jobId: string) => Promise<boolean>,
-): Promise<string[]> {
+export async function sweepScratch(tmpRoot: string, isActive: (jobId: string) => Promise<boolean>): Promise<string[]> {
   const entries = await fsp.readdir(tmpRoot, { withFileTypes: true });
   const removed: string[] = [];
   for (const entry of entries) {

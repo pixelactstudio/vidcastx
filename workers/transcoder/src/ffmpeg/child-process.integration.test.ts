@@ -98,7 +98,9 @@ describe("an FFmpeg child that writes more to stderr than a pipe holds", () => {
   });
 
   it("does not block the poster", async () => {
-    expect(await settleWithin(outputs.generatePoster(input(), output("poster.jpg"), { limits }), SETTLE_WITHIN_MS)).toEqual({
+    expect(
+      await settleWithin(outputs.generatePoster(input(), output("poster.jpg"), { limits }), SETTLE_WITHIN_MS),
+    ).toEqual({
       outcome: "resolved",
     });
   });
@@ -131,7 +133,10 @@ describe("an FFmpeg child that stops making progress", () => {
   });
 
   it("is killed and fails the poster", async () => {
-    const settled = await settleWithin(outputs.generatePoster(input(), output("poster.jpg"), { limits }), SETTLE_WITHIN_MS);
+    const settled = await settleWithin(
+      outputs.generatePoster(input(), output("poster.jpg"), { limits }),
+      SETTLE_WITHIN_MS,
+    );
     expect(settled.outcome).toBe("rejected");
   });
 

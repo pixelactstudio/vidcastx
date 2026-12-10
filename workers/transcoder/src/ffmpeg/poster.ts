@@ -55,7 +55,11 @@ export function buildPosterArgs(inputPath: string, outputPath: string, options: 
 }
 
 /** Render the poster; rejects with a `MediaToolError` when FFmpeg fails or runs past its limits. */
-export async function generatePoster(inputPath: string, outputPath: string, options: PosterOptions = {}): Promise<void> {
+export async function generatePoster(
+  inputPath: string,
+  outputPath: string,
+  options: PosterOptions = {},
+): Promise<void> {
   await runFfmpeg(buildPosterArgs(inputPath, outputPath, options), {
     label: "poster",
     ...(options.limits ?? limitsFor(0)),

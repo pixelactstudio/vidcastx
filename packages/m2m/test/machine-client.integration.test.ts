@@ -208,7 +208,11 @@ describe("when the API rejects the token itself", () => {
 
     expect(api.tokenRequests()).toHaveLength(2);
     const pings = api.requests.filter((request) => request.path === "/api/ping");
-    expect(pings.map((request) => request.authorization)).toEqual(["Bearer token-1", "Bearer token-1", "Bearer token-2"]);
+    expect(pings.map((request) => request.authorization)).toEqual([
+      "Bearer token-1",
+      "Bearer token-1",
+      "Bearer token-2",
+    ]);
     expect(pings.at(-1)).toMatchObject({ method: "PATCH", body: "{}" });
   });
 

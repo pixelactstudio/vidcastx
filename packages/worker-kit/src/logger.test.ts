@@ -19,7 +19,12 @@ describe("createLogger (TX-27)", () => {
     createLogger({ sink, fields: { service: "transcoder" } }).info("transcode started", { jobId: "7" });
 
     expect(lines).toHaveLength(1);
-    expect(lines[0]?.record).toMatchObject({ level: "info", msg: "transcode started", service: "transcoder", jobId: "7" });
+    expect(lines[0]?.record).toMatchObject({
+      level: "info",
+      msg: "transcode started",
+      service: "transcoder",
+      jobId: "7",
+    });
     expect(typeof lines[0]?.record.time).toBe("string");
   });
 

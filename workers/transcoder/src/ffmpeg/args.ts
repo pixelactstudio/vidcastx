@@ -2,7 +2,12 @@ import path from "node:path";
 import type { SourcePicture, ToneMapping } from "@vidcastx/worker-kit/ffmpeg/filters";
 import type { StreamVariant } from "@vidcastx/worker-kit/ffmpeg/variants";
 
-import { DEFAULT_AUDIO_BITRATE_KBPS, DEFAULT_CRF, varStreamMap, variantEncodeArgs } from "@vidcastx/worker-kit/ffmpeg/encode-args";
+import {
+  DEFAULT_AUDIO_BITRATE_KBPS,
+  DEFAULT_CRF,
+  varStreamMap,
+  variantEncodeArgs,
+} from "@vidcastx/worker-kit/ffmpeg/encode-args";
 
 /** Default segment length in seconds; a multiple of the GOP (`GOP_SECONDS`), so every segment starts on a keyframe. */
 export const DEFAULT_SEGMENT_SECONDS = 6;
