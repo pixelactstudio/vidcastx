@@ -165,6 +165,15 @@ export type SegmentAccessResult =
   | { ok: true; segment: ServableSegment }
   | { ok: false; code: 401 | 403 | 404; error: string };
 
+/**
+ * The version in a video's segment URLs: the playlist's time, then the time the video was last made
+ * public (`<ms>p<ms>`), when it was. Digits only, so it never looks like a storyboard's `sb-` version.
+ */
+export function segmentVersion(playlistUpdatedAt: Date, publishedAt: Date | null): string {
+  const base = String(playlistUpdatedAt.getTime());
+  return publishedAt ? `${base}p${String(publishedAt.getTime())}` : base;
+}
+
 /** A ready, non-trashed video for this playback ID, with its asset keys, from the database. */
 async function loadPlayable(playbackId: string): Promise<VideoPlayable | null> {
   const video = await db.query.videos.findFirst({
@@ -177,6 +186,7 @@ async function loadPlayable(playbackId: string): Promise<VideoPlayable | null> {
       resolution: true,
       aspectRatio: true,
       createdAt: true,
+      publishedAt: true,
     },
     where: and(eq(videos.playbackId, playbackId), eq(videos.status, "ready"), isNull(videos.deletedAt)),
     with: {
@@ -200,8 +210,9 @@ async function loadPlayable(playbackId: string): Promise<VideoPlayable | null> {
     playbackId: video.playbackId,
     policy: video.playbackPolicy,
     storageKeys: new Map(video.assets.map((a) => [a.type, a.storageKey])),
-    // The transcoder's report upserts the playlist asset, which moves `updatedAt`.
-    playlistVersion: playlist ? String(playlist.updatedAt.getTime()) : null,
+    // The transcoder's report upserts the playlist asset, which moves `updatedAt`. Making the video public
+    // again moves `publishedAt`, so a CDN never serves segments it cached before the video went private.
+    playlistVersion: playlist ? segmentVersion(playlist.updatedAt, video.publishedAt) : null,
     storyboardVersion: storyboard ? String(storyboard.updatedAt.getTime()) : null,
     title: video.title,
     description: video.description,

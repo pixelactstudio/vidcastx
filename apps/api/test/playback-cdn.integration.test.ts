@@ -2,6 +2,7 @@ import type { DeliveryConfig } from "@server/modules/v1/playback/delivery";
 import { app } from "@server/app";
 import { deliveryConfig, setDeliveryConfig } from "@server/modules/v1/playback/delivery";
 import { signPlaybackToken } from "@server/modules/v1/playback/token";
+import { VideoService } from "@server/modules/v1/videos/service";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { insertAsset, insertVideo } from "@vidcastx/testing/fixtures";
@@ -114,7 +115,7 @@ function atOrigin(cdnUrl: string): string {
 
 /** The playlist version every segment URL of a video shares. */
 function versionOf(url: string): string {
-  const match = /\/segments\/(?:public|signed)\/(\d+)\//.exec(url);
+  const match = /\/segments\/(?:public|signed)\/(\d+(?:p\d+)?)\//.exec(url);
   if (!match?.[1]) throw new Error(`no version in ${url}`);
   return match[1];
 }
@@ -153,6 +154,25 @@ describe("CDN delivery of a public video", () => {
     ]);
     // Stable: the next viewer gets the very same URLs.
     expect(await segmentUrls(playbackId)).toEqual(urls);
+  });
+
+  it("gives a video made public again new segment URLs, so a CDN never serves what it cached before", async () => {
+    setDeliveryConfig(CDN_PUBLIC_ONLY);
+    const { video, playbackId } = await seedVideo(storage());
+    const [before = ""] = await segmentUrls(playbackId);
+
+    await VideoService.updateMetadata(video.id, video.orgId, { visibility: "private" });
+    expect((await get(atOrigin(before))).status).toBe(404);
+    await VideoService.updateMetadata(video.id, video.orgId, { visibility: "public" });
+    const [after = ""] = await segmentUrls(playbackId);
+
+    expect(versionOf(after)).not.toBe(versionOf(before));
+    expect((await get(atOrigin(after))).status).toBe(200);
+    // The old URL stays refused at the origin: only a CDN copy cached earlier could still answer it.
+    expect((await get(atOrigin(before))).status).toBe(404);
+    // Republishing an already public video keeps its URLs (and the CDN's cache).
+    await VideoService.updateMetadata(video.id, video.orgId, { visibility: "public" });
+    expect(await segmentUrls(playbackId)).toEqual([after, expect.any(String)]);
   });
 
   it("serves a segment as the CDN's origin, cacheable for a year", async () => {

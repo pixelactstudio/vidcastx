@@ -157,6 +157,22 @@ describe("POST /api/v1/videos", () => {
 });
 
 describe("PATCH /api/v1/videos/:id", () => {
+  it("sets publishedAt when a video is made public and clears it when it turns private", async () => {
+    const session = await createSession();
+    const video = await insertVideo(session.orgId);
+    const item = api.v1.videos({ id: video.id });
+
+    await item.patch({ visibility: "public" }, { headers: session.headers });
+    const published = (await item.get({ headers: session.headers })).data?.publishedAt;
+    expect(published).not.toBeNull();
+    expect(published).toBeDefined();
+    await item.patch({ visibility: "public" }, { headers: session.headers });
+    expect((await item.get({ headers: session.headers })).data?.publishedAt).toEqual(published);
+
+    await item.patch({ visibility: "private" }, { headers: session.headers });
+    expect((await item.get({ headers: session.headers })).data?.publishedAt).toBeNull();
+  });
+
   it("moves a video into a folder of the same organization", async () => {
     const session = await createSession({ role: "member" });
     const video = await insertVideo(session.orgId, { uploaderId: session.userId });

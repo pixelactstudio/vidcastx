@@ -87,6 +87,7 @@ export async function attachRecordingVideo(
     folderId: stream.folderId,
     title: recordingTitle(stream.name, session.startedAt),
     visibility: stream.visibility,
+    publishedAt: stream.visibility === "public" ? new Date() : null,
     status: "draft",
     masterAccessUrl: recordingKey(stream.orgId, videoId),
   });

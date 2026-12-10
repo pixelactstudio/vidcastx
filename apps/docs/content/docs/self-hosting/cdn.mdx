@@ -63,9 +63,12 @@ In every mode the origin refuses a signed segment without a token (`401`) or wit
 
 <Callout type="warn" title="Making a video private does not empty the CDN">
   The API stops serving a video's public segment URLs as soon as it becomes private, but copies the CDN already holds
-  stay reachable for anyone who has the URL. After making a public video private, purge
-  `/api/v1/playback/<playbackId>/segments/` on your CDN.
+  stay reachable for anyone who has the URL. After making a public video private, trashing or deleting it, purge
+  `/api/v1/playback/<playbackId>/segments/` on your CDN. To automate it, subscribe a webhook to `video.updated`
+  (purge when `visibility` is `private`), `video.trashed` and `video.deleted`, and call your CDN's purge API from it.
 </Callout>
+
+Segment URLs carry a version: the playlist's time, and the time the video was last made public. Making a video public again gives it new segment URLs, so a video that went private and came back never reuses the URLs the CDN cached before; only the old copies need the purge above.
 
 ## Cloudflare (with R2)
 

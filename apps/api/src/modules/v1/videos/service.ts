@@ -15,6 +15,22 @@ import { fileTooLarge, uploadSettings } from "./upload-limits";
 
 type Video = typeof videos.$inferSelect;
 
+/**
+ * `publishedAt` for a visibility change: set when a private video becomes public (and kept while it
+ * stays public), cleared when it turns private. Segment URLs carry it (see `segmentVersion`), so a
+ * video made public again never reuses segment URLs a CDN cached before it went private.
+ */
+async function publishedAtChange(videoId: string, visibility: "private" | "public" | undefined) {
+  if (visibility === undefined) return {};
+  if (visibility === "private") return { publishedAt: null };
+  const [current] = await db
+    .select({ visibility: videos.visibility, publishedAt: videos.publishedAt })
+    .from(videos)
+    .where(eq(videos.id, videoId));
+  if (current?.visibility === "public" && current.publishedAt) return {};
+  return { publishedAt: new Date() };
+}
+
 export interface ListVideosOptions {
   page: number;
   limit: number;
@@ -163,6 +179,7 @@ export const VideoService = {
       title: data.title ?? UNTITLED_VIDEO,
       description: data.description ?? null,
       visibility: data.visibility ?? "private",
+      publishedAt: data.visibility === "public" ? new Date() : null,
       status: "draft",
       masterAccessUrl: extension ? `raw/${orgId}/${id}.${extension}` : `raw/${orgId}/${id}`,
       folderId: data.folderId ?? null,
@@ -303,7 +320,7 @@ export const VideoService = {
     }
     const updated = await db
       .update(videos)
-      .set(patch)
+      .set({ ...patch, ...(await publishedAtChange(videoId, patch.visibility)) })
       .where(and(eq(videos.id, videoId), eq(videos.orgId, orgId)))
       .returning({ playbackId: videos.playbackId });
     // Title, description and visibility show on the watch page; visibility decides who may play.
