@@ -1,6 +1,6 @@
 ---
 title: Caption tracks
-description: Upload WebVTT captions, let AI generate and translate them, and see how players pick up every caption track.
+description: Upload WebVTT or SRT captions, edit and review them, let AI generate and translate them, and see how players pick up every caption track.
 ---
 
 A video holds at most one caption track per language. Each track is a WebVTT file with a language, a label (the name players show in their captions menu) and a source:
@@ -17,7 +17,7 @@ Live streams get captions while they broadcast; see [Live captions](/docs/live/l
 
 ## Upload captions
 
-`POST /api/v1/videos/{id}/captions` takes the file's text as JSON:
+`POST /api/v1/videos/{id}/captions` takes the file's text as JSON: WebVTT as `vtt`, or SubRip as `srt` (stored as WebVTT). Send one of the two.
 
 ```bash
 jq -n --rawfile vtt captions.es.vtt '{language: "es", label: "Español", vtt: $vtt}' |
@@ -32,6 +32,12 @@ jq -n --rawfile vtt captions.es.vtt '{language: "es", label: "Español", vtt: $v
   "language": "es",
   "label": "Español",
   "source": "uploaded",
+  "kind": "subtitles",
+  "default": false,
+  "forced": false,
+  "reviewed": true,
+  "reviewedAt": "2026-12-10T10:02:11.540Z",
+  "reviewedBy": null,
   "url": "https://storage.example.com/vidcastx/captions/…/es.vtt?X-Amz-Signature=…",
   "createdAt": "2026-12-10T10:02:11.540Z",
   "updatedAt": "2026-12-10T10:02:11.540Z"
@@ -47,7 +53,35 @@ The API checks the file before it stores it. A byte order mark is removed and li
 | Every cue timing is valid and its end is not before its start | `Invalid cue timing on line N`                        |
 | At least one cue                                              | `Captions must contain at least one cue`              |
 
-A video in the trash answers `409`. The upload sends `video.captions.ready`. Uploading needs an owner or admin role (API keys have it). Request details: [Upload a caption track](/docs/api-reference/videos/upload-a-caption-track).
+An upload counts as reviewed unless you send `"reviewed": false`. A video in the trash answers `409`. The upload sends `video.captions.ready`. Uploading needs an owner or admin role (API keys have it). Request details: [Upload a caption track](/docs/api-reference/videos/upload-a-caption-track).
+
+## Review and edit captions
+
+Machine-made tracks start unreviewed. A person reviews a track in one of three ways:
+
+| Request                                                          | Does                                                                                                   |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `PATCH /api/v1/videos/{id}/captions/{language}`                  | With `{"reviewed": true}` marks the track reviewed; `false` clears it.                                 |
+| `PUT /api/v1/videos/{id}/captions/{language}/cues`               | Saves edited cues. The track becomes `uploaded` and counts as reviewed unless you send `"reviewed": false`. |
+| `POST /api/v1/videos/{id}/captions`                              | Uploads a file, reviewed by default.                                                                   |
+
+`reviewedAt` and `reviewedBy` say when and who; `reviewedBy` is null for an API key. A machine-made replacement clears them. Reviewed captions count toward [accessibility](/docs/video/accessibility).
+
+`GET /api/v1/videos/{id}/captions/{language}/cues` returns the cues for an editor:
+
+```json
+{
+  "language": "en",
+  "label": "English",
+  "cues": [{ "start": 1.2, "end": 3.8, "text": "Welcome back.", "settings": "line:90%" }]
+}
+```
+
+`PUT` takes the same `cues` (1 to 10,000, each text up to 1,000 characters, `end` after `start`) and an optional `label`. It replaces every cue, sorts them by start time, and creates the track when the language has none. It keeps the track's label, kind, default and forced settings, and sends `video.captions.ready`. Any member can read cues; saving needs an owner or admin role.
+
+## Download a track
+
+`GET /api/v1/videos/{id}/captions/{language}/file` downloads the track as WebVTT, or as SubRip with `?format=srt`. Cue settings have no SRT form and are left out. Any member can download.
 
 ## Generated captions
 
@@ -104,7 +138,7 @@ Each track carries three settings players read:
 
 | Event                                          | Result                                                                          |
 | ---------------------------------------------- | ------------------------------------------------------------------------------- |
-| You upload a language the video already has    | Your file replaces the track, whatever its source.                              |
+| You upload or edit a language the video has    | Your file or edit replaces the track, whatever its source.                      |
 | AI makes a track in a language you uploaded    | Your track stays. Machine-made tracks never replace an uploaded one.            |
 | A new transcript comes out in another language | The previous `generated` track is removed. Uploaded and translated tracks stay. |
 | You translate into a language again            | The new translation replaces the `translated` track.                            |

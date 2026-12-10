@@ -42,8 +42,15 @@ A video's ID and its playback ID are different on purpose. The video ID is for y
   "resolution": "1080p",
   "aspectRatio": null,
   "views": 42,
+  "tags": ["onboarding", "2026"],
+  "metadata": { "customer": "acme", "lesson": "4" },
   "scheduledAt": null,
   "publishedAt": null,
+  "reviewStatus": null,
+  "audioDescription": null,
+  "accessibility": { "captions": "auto", "transcript": true, "audioDescription": null, "complete": false },
+  "takenDownAt": null,
+  "takedownReason": null,
   "createdAt": "2026-12-01T09:12:44.318Z",
   "updatedAt": "2026-12-01T09:31:02.077Z",
   "deletedAt": null,
@@ -71,7 +78,14 @@ A video's ID and its playback ID are different on purpose. The video ID is for y
 | `resolution`     | string or null  | The source's height as a viewer sees it (rotation applied), such as `1080p` or `2160p`. The renditions stop at 1080p; see [Renditions and transcoding](/docs/video/transcoding).                                               |
 | `aspectRatio`    | string or null  | Not filled in yet: always `null`.                                                                                                                                                                                              |
 | `views`          | integer         | Counted plays. See [View counts](/docs/video/views).                                                                                                                                                                           |
-| `scheduledAt`    | string or null  | A time you can store with `PATCH`. Vidcastx keeps it and returns it, and does nothing else with it.                                                                                                                            |
+| `tags`           | array of string | Your labels, at most 20. See [Tags and metadata](#tags-and-metadata).                                                                                                                                                          |
+| `metadata`       | object          | Your key-value data, string values only. See [Tags and metadata](#tags-and-metadata).                                                                                                                                          |
+| `scheduledAt`    | string or null  | When a private video becomes public. See [Scheduled publishing](#scheduled-publishing).                                                                                                                                        |
+| `reviewStatus`   | string or null  | `pending`, `approved` or `changes_requested`; null when never reviewed. See [Review before publishing](#review-before-publishing).                                                                                              |
+| `audioDescription` | string or null | `included`, `not_needed`, or null when not stated. See [Accessibility](/docs/video/accessibility).                                                                                                                            |
+| `accessibility`  | object          | Caption status, transcript, audio description and whether the video is complete. See [Accessibility](/docs/video/accessibility).                                                                                               |
+| `takenDownAt`    | string or null  | Set while the video is taken down and does not play. See [Abuse reports and takedown](/docs/video/abuse-reports).                                                                                                              |
+| `takedownReason` | string or null  | The team's note on why it was taken down.                                                                                                                                                                                      |
 | `publishedAt`    | string or null  | When the video was last made public; `null` while it is private.                                                                                                                                                               |
 | `createdAt`      | string          | ISO 8601.                                                                                                                                                                                                                      |
 | `updatedAt`      | string          | Changes on every edit and status change. A counted view does not change it.                                                                                                                                                    |
@@ -124,6 +138,17 @@ curl -X POST https://videos.example.com/api/v1/videos \
   -H "Content-Type: application/json" \
   -d '{"filename":"lesson-42.mp4","externalId":"lesson-42","passthrough":"{\"courseId\":7}"}'
 ```
+
+## Tags and metadata
+
+Two more fields organize videos and carry your data. Set them on create or with `PATCH`; sending one replaces the whole value.
+
+| Field      | Limits                                                                                                               |
+| ---------- | -------------------------------------------------------------------------------------------------------------------- |
+| `tags`     | At most 20 tags of up to 50 characters, without commas. Stored lowercase with spaces trimmed, each once.             |
+| `metadata` | At most 50 keys of letters, digits, `_`, `.` and `-` (up to 64 characters), with string values up to 500 characters. |
+
+`GET /api/v1/videos/tags` lists the organization's tags with how many videos carry each.
 
 ## Statuses
 
@@ -193,6 +218,11 @@ Retry a failed video with `POST /api/v1/videos/{id}/retry` (or **Retry** on its 
 | `folderId`                      | Videos in that folder (not in its subfolders).                                                     |
 | `externalId`                    | Videos with exactly that `externalId`.                                                             |
 | `createdAfter`, `createdBefore` | Videos created strictly after or strictly before an ISO 8601 time, such as `2026-03-01T00:00:00Z`. |
+| `tag`                           | Videos carrying every tag in a comma-separated list, such as `tag=onboarding,2026`.                |
+| `metadata[key]`                 | Videos whose metadata has that key with that value, such as `metadata[customer]=acme`. Up to 10.   |
+| `captions`, `accessibility`     | See [Accessibility](/docs/video/accessibility#filter-the-library).                                 |
+| `scheduled`                     | `true`: only videos with a publishing time set.                                                    |
+| `review`                        | Videos in that review status: `pending`, `approved` or `changes_requested`.                        |
 | `trashed`                       | `true` lists the trash instead, most recently trashed first.                                       |
 
 The response has `videos`, `total` (every video that matches the filters, across all pages), `page`, `limit` and `nextCursor`.
@@ -251,7 +281,7 @@ An invalid cursor answers `400`. Request details: [List videos](/docs/api-refere
 
 ## Updating a video
 
-`PATCH /api/v1/videos/{id}` changes any of `title`, `description`, `visibility`, `folderId`, `pinned`, `scheduledAt`, `externalId` and `passthrough`. Send only the fields you change, at least one (an empty body answers `400`); `title` takes 1 to 200 characters and `description` up to 5000, as on create. It answers `{ "status": "updated", "videoId": "vid_…" }` and sends `video.updated`.
+`PATCH /api/v1/videos/{id}` changes any of `title`, `description`, `visibility`, `folderId`, `pinned`, `scheduledAt`, `tags`, `metadata`, `audioDescription`, `externalId`, `passthrough`, `aiEnabled` and `aiLanguage`. Send only the fields you change, at least one (an empty body answers `400`); `title` takes 1 to 200 characters and `description` up to 5000, as on create. It answers `{ "status": "updated", "videoId": "vid_…" }` and sends `video.updated`.
 
 ```bash
 curl -X PATCH https://videos.example.com/api/v1/videos/vid_4f9KqZ2xLm7Rt0WbN8cYe \
@@ -260,7 +290,51 @@ curl -X PATCH https://videos.example.com/api/v1/videos/vid_4f9KqZ2xLm7Rt0WbN8cYe
   -d '{"title":"All-hands, December","visibility":"public"}'
 ```
 
-Changing `visibility` changes who can play the video on the next request: a public video plays with its playback ID alone, and making it private again refuses every request without a token at once. A `folderId` must be a folder of the same organization, or the API answers `400`. Owners, admins and API keys can update any video; a member only the videos they uploaded (`403` otherwise).
+Changing `visibility` changes who can play the video on the next request: a public video plays with its playback ID alone, and making it private again refuses every request without a token at once. A `folderId` must be a folder of the same organization, or the API answers `400`. Owners, admins and API keys can update any video; a member only the videos they uploaded (`403` otherwise). Making a video public sends `video.published` as well.
+
+## Scheduled publishing
+
+Set `scheduledAt` on a private video to a future time, and it becomes public then. `null` cancels the schedule.
+
+```bash
+curl -X PATCH https://videos.example.com/api/v1/videos/vid_4f9KqZ2xLm7Rt0WbN8cYe \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"scheduledAt":"2027-01-15T09:00:00Z"}'
+```
+
+A job checks every minute. When the time comes, the video becomes public, `publishedAt` is set, and `video.published` is sent. The job skips a video that is not `ready`, is in the trash, is taken down or waits for review; it publishes it on the first check after that changes. Making the video public by hand clears the schedule.
+
+| Error (`400`)                                                  | Cause                        |
+| -------------------------------------------------------------- | ---------------------------- |
+| `scheduledAt must be in the future`                            | The time has passed.         |
+| `Only a private video can be scheduled; it is already public` | The video is already public. |
+
+## Review before publishing
+
+An organization can require review before members publish: turn on `requireReview` in its [settings](/docs/organizations#settings-and-defaults). Then:
+
+- A member's new video starts private.
+- A member makes a video public, or schedules it, only once it is `approved`. Otherwise the API answers `403`.
+- Owners, admins and API keys publish without review.
+
+The review lives at `/api/v1/videos/{id}/review`. `GET` returns `status` and the history (`events`, oldest first). `POST` adds a step:
+
+| `action`          | Who                                             | Status after        |
+| ----------------- | ----------------------------------------------- | ------------------- |
+| `request`         | Anyone who may edit the video                   | `pending`           |
+| `approve`         | Owners, admins and API keys                     | `approved`          |
+| `request_changes` | Owners, admins and API keys; needs a `comment`  | `changes_requested` |
+| `comment`         | Any member; needs a `comment`                   | Unchanged           |
+
+```bash
+curl -X POST https://videos.example.com/api/v1/videos/vid_4f9KqZ2xLm7Rt0WbN8cYe/review \
+  -H "Authorization: Bearer $VIDCASTX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"action":"request_changes","comment":"Trim the first ten seconds"}'
+```
+
+A second `request` while one is pending answers `409`, and so does a video in the trash. Every step sends `video.review.updated`.
 
 ## Trash and permanent delete
 
@@ -283,5 +357,8 @@ These events carry the video object above as `data`, except `video.captions.read
 | `video.deleted`        | It was permanently deleted. The payload has no URLs: the files are gone.                              |
 | `video.ai.ready`       | Every stage of an AI run completed. See [AI](/docs/video/ai).                                         |
 | `video.captions.ready` | A caption track was added or replaced. See [Captions](/docs/video/captions).                          |
+| `video.published`      | It became public: by `PATCH` or when its scheduled time came.                                         |
+| `video.review.updated` | A review step was added. See [Review before publishing](#review-before-publishing).                   |
+| `video.taken_down`, `video.reinstated` | See [Abuse reports and takedown](/docs/video/abuse-reports).                          |
 
 A direct upload creates its video without `video.created`; it sends `upload.created` instead (see [Uploads](/docs/video/uploads)). Restoring a video from the trash sends nothing. Payload formats and delivery rules are in the [webhook event reference](/docs/integrations/webhook-events).
