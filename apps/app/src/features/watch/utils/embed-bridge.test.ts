@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { EMBED_PROTOCOL_VERSION, embedMessage, parseEmbedCommand, TimeThrottle } from "./embed-bridge";
+import { EMBED_PROTOCOL_VERSION, embedMessage, framingOrigin, parseEmbedCommand, TimeThrottle } from "./embed-bridge";
 
 describe("embed postMessage protocol (MKT-02)", () => {
   it("wraps every event in a versioned envelope", () => {
@@ -60,5 +60,20 @@ describe("TimeThrottle", () => {
     expect(throttle.take(1100)).toBe(false);
     expect(throttle.take(1250)).toBe(true);
     expect(throttle.take(1499)).toBe(false);
+  });
+});
+
+describe("framingOrigin", () => {
+  it("prefers the ancestor origin, then the referrer's origin", () => {
+    expect(framingOrigin(["https://blog.example"], "https://other.example/post")).toBe("https://blog.example");
+    expect(framingOrigin(undefined, "https://blog.example/posts/1?x=1")).toBe("https://blog.example");
+    expect(framingOrigin([], "https://blog.example/")).toBe("https://blog.example");
+  });
+
+  it("is unknown without either, or for opaque origins", () => {
+    expect(framingOrigin(undefined, "")).toBeNull();
+    expect(framingOrigin(["null"], "")).toBeNull();
+    expect(framingOrigin(undefined, "not a url")).toBeNull();
+    expect(framingOrigin(undefined, "data:text/html,hi")).toBeNull();
   });
 });

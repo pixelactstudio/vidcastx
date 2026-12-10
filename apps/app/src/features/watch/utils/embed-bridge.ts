@@ -85,3 +85,21 @@ export class TimeThrottle {
     return true;
   }
 }
+
+/**
+ * The origin of the page that frames the embed, to post to it and no one else: Chrome and Safari list it
+ * in `location.ancestorOrigins`, other browsers send it as the referrer. Null when neither says (a
+ * `no-referrer` policy); the embed then learns it from the first command the page sends.
+ */
+export function framingOrigin(ancestorOrigins: readonly string[] | undefined, referrer: string): string | null {
+  const ancestor = ancestorOrigins?.[0];
+  if (ancestor && ancestor !== "null") return ancestor;
+  if (!referrer) return null;
+  try {
+    const { origin } = new URL(referrer);
+    return origin === "null" ? null : origin;
+  } catch (error) {
+    if (error instanceof TypeError) return null;
+    throw error;
+  }
+}

@@ -3,7 +3,7 @@ import type { RefObject } from "react";
 import { useEffect } from "react";
 
 import type { EmbedCommand, EmbedEvent, EmbedMessage } from "#app/features/watch/utils/embed-bridge";
-import { embedMessage, parseEmbedCommand, TimeThrottle } from "#app/features/watch/utils/embed-bridge";
+import { embedMessage, framingOrigin, parseEmbedCommand, TimeThrottle } from "#app/features/watch/utils/embed-bridge";
 
 /** How often `timeupdate` reaches the framing page (ms). */
 const TIME_UPDATE_INTERVAL_MS = 250;
@@ -27,6 +27,12 @@ const DETAIL_EVENTS = [
   ["chapterchange", "chapterchange"],
   ["error", "error"],
 ] as const;
+
+/** `location.ancestorOrigins`, which Firefox does not have (the DOM types say every browser does). */
+function ancestorOrigins(): string[] | undefined {
+  const list: unknown = Reflect.get(globalThis.location, "ancestorOrigins");
+  return list instanceof DOMStringList ? [...list] : undefined;
+}
 
 type PlayerElement = NonNullable<VidcastxPlayerHandle["element"]>;
 
@@ -109,10 +115,12 @@ export function useEmbedBridge(handle: RefObject<VidcastxPlayerHandle | null>, e
     const throttle = new TimeThrottle(TIME_UPDATE_INTERVAL_MS);
     let attached: PlayerElement | null = null;
 
-    // The framing page is unknown and may be any site: events carry nothing private.
+    // Messages go to the framing page's origin only, never to whatever the frame navigates to.
+    let target = framingOrigin(ancestorOrigins(), document.referrer);
     const post = (event: EmbedEvent, data: EmbedMessage["data"] = {}) => {
+      if (!target) return;
       const state = attached ? playerState(attached) : {};
-      parent.postMessage(embedMessage(event, { ...state, ...data }), "*");
+      parent.postMessage(embedMessage(event, { ...state, ...data }), target);
     };
 
     const attach = (player: PlayerElement) => {
@@ -165,7 +173,13 @@ export function useEmbedBridge(handle: RefObject<VidcastxPlayerHandle | null>, e
       (event: MessageEvent) => {
         if (event.source !== parent || !attached) return;
         const command = parseEmbedCommand(event.data);
-        if (command) runCommand(attached, command, post);
+        if (!command) return;
+        // A page that sends no referrer: its first command tells the embed where to answer.
+        if (!target && event.origin !== "null") {
+          target = event.origin;
+          post("ready");
+        }
+        runCommand(attached, command, post);
       },
       { signal },
     );

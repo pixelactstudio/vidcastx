@@ -90,6 +90,8 @@ The embed speaks a small postMessage API, so the page that frames it can drive i
 }
 ```
 
+The embed posts only to the origin of the page that frames it, which it reads from the browser (`location.ancestorOrigins`, or the referrer). If your page sends no referrer (`Referrer-Policy: no-referrer`) in a browser without `ancestorOrigins`, the embed stays quiet until your page sends its first command, such as `getState`; it then answers that origin and sends `ready`.
+
 `data` always carries the player's state (`currentTime`, `duration`, `paused`, `muted`, `volume`, `playbackRate`); some events add more.
 
 | Event                        | When                                                                | Extra `data`                   |
