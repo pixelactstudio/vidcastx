@@ -61,6 +61,9 @@ describe("the built documentation site", () => {
   beforeAll(async () => {
     await run(path.join(root, "node_modules/.bin/vite"), ["build"], {
       cwd: root,
+      // Vitest runs with NODE_ENV=test, and the build writes the page data files only for production.
+      // oxlint-disable-next-line no-restricted-properties -- execFile's `env` replaces the environment, so it is rebuilt here
+      env: { ...process.env, NODE_ENV: "production" },
       timeout: BUILD_TIMEOUT_MS,
       maxBuffer: 64 * 1024 * 1024,
     });
