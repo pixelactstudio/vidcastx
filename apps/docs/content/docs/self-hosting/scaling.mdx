@@ -122,10 +122,10 @@ Live workers and ingest servers scale on their own. [Live on several servers](/d
 
 Postgres, Redis and the bucket are single instances in the Compose file. To move one off the machine, point the settings in `prod.env` at a managed service:
 
-| Service  | Settings |
-| -------- | -------- |
-| Postgres | `MIGRATION_DATABASE_URL` and `DATABASE_URL`, with `docker-compose.external-data.yml`. See [External data stores](/docs/self-hosting/external-data-stores). |
+| Service  | Settings                                                                                                                                                                                     |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Postgres | `MIGRATION_DATABASE_URL` and `DATABASE_URL`, with `docker-compose.external-data.yml`. See [External data stores](/docs/self-hosting/external-data-stores).                                   |
 | Redis    | `REDIS_URL` (`rediss://` for TLS) or `REDIS_HOST` and `REDIS_PORT`, plus `REDIS_USERNAME`, `REDIS_PASSWORD` and `REDIS_TLS`, with the same override file. Set `maxmemory-policy noeviction`. |
-| Bucket   | The `S3_*` settings on the API and every worker. See [Storage](/docs/self-hosting/storage). |
+| Bucket   | The `S3_*` settings on the API and every worker. See [Storage](/docs/self-hosting/storage).                                                                                                  |
 
 [Configuration](/docs/self-hosting/configuration) lists where each setting goes.
