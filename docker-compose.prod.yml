@@ -448,6 +448,8 @@ services:
       MEDIAMTX_HOST: ${MEDIAMTX_HOST:-mediamtx}
       LIVE_MAX_STREAMS_PER_WORKER: ${LIVE_MAX_STREAMS_PER_WORKER:-4}
       HW_ENCODER: ${HW_ENCODER:-libx264}
+      LIVE_PRESET: ${LIVE_PRESET:-veryfast}
+      LIVE_MAX_HEIGHT: ${LIVE_MAX_HEIGHT:-}
       LIVE_HTTP_PORT: "4200"
       # Registered in Redis as the owner of the streams it runs; the API proxies playback to it.
       LIVE_INTERNAL_URL: http://live-worker:4200

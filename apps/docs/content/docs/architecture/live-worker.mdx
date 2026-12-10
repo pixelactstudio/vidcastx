@@ -197,6 +197,8 @@ The worker reads these variables (`workers/live/src/env.ts`). It also needs `RED
 | `MEDIAMTX_HLS_PORT`           | `8888`                               | MediaMTX's HLS server, where low-latency sessions check their output.                                                 |
 | `LIVE_MAX_STREAMS_PER_WORKER` | `4`                                  | Sessions one worker runs at once. Each one is an FFmpeg process.                                                      |
 | `HW_ENCODER`                  | `libx264`                            | The video encoder of standard mode.                                                                                   |
+| `LIVE_PRESET`                 | `veryfast`                           | The x264 preset of standard mode, `ultrafast` to `medium`.                                                            |
+| `LIVE_MAX_HEIGHT`             | none                                 | The tallest rendition of standard mode; the ladder stops there even when the input is taller.                         |
 | `LIVE_HTTP_PORT`              | `4200`                               | The port of `/health`, `/stats` and `/live/...`.                                                                      |
 | `LIVE_INTERNAL_URL`           | `http://<hostname>:<LIVE_HTTP_PORT>` | The address registered in `live:owner:<stream id>`.                                                                   |
 | `LIVE_OUTPUT_DIR`             | `<temp dir>/vidcastx-live`           | Where sessions write their HLS. The image sets `/var/lib/vidcastx-live`, where compose mounts `live_hls`.             |

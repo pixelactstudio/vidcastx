@@ -24,8 +24,8 @@ export const DELETE_THRESHOLD_SEGMENTS = 3;
 export const MASTER_PLAYLIST = "index.m3u8";
 /** The one rendition of a passthrough stream. */
 export const PASSTHROUGH_RENDITION = "source";
-/** Live encodes must keep up with real time, so a faster preset than on-demand's `fast`. */
-const LIVE_PRESET = "veryfast";
+/** Live encodes must keep up with real time, so a faster preset than on-demand's `fast` (`LIVE_PRESET`). */
+export const DEFAULT_LIVE_PRESET = "veryfast";
 /** The highest frame rate the live ladder uses; a probe can report a stream's time base (90000) as its rate. */
 const MAX_LIVE_FPS = 60;
 /**
@@ -63,6 +63,8 @@ export interface LiveArgsOptions {
   sessionId: string;
   /** FFmpeg video encoder for standard mode, e.g. `libx264`. */
   encoder: string;
+  /** x264 preset of standard mode (`LIVE_PRESET`, CFGM-15); `veryfast` when unset. */
+  preset?: string | undefined;
   /**
    * Standard mode stamps every input packet with the time it arrived instead
    * of its RTP timestamp. For a browser publishing over WebRTC: read back over
@@ -97,9 +99,13 @@ export function liveSourceFps(fps: number): number {
   return Math.min(Math.round(fps), MAX_LIVE_FPS);
 }
 
-/** The renditions a standard live stream gets: the on-demand ladder, never above the input. */
-export function liveVariants(source: LiveSource): StreamVariant[] {
-  return buildStreamVariants(source.height, liveSourceFps(source.fps));
+/**
+ * The renditions a standard live stream gets: the on-demand ladder, never above the input, nor
+ * above `maxHeight` when the operator set one (`LIVE_MAX_HEIGHT`, CFGM-15).
+ */
+export function liveVariants(source: LiveSource, maxHeight?: number): StreamVariant[] {
+  const height = maxHeight === undefined ? source.height : Math.min(source.height, maxHeight);
+  return buildStreamVariants(height, liveSourceFps(source.fps));
 }
 
 function inputArgs(inputUrl: string, analysis: readonly string[] = []): string[] {
@@ -138,7 +144,7 @@ export function buildStandardLiveArgs(
   hasAudio: boolean,
 ): string[] {
   const { inputUrl, outputDir, sessionId, encoder, arrivalTimestamps = false } = options;
-  const encode = { encoder, hasAudio, preset: LIVE_PRESET, constantQuality: false };
+  const encode = { encoder, hasAudio, preset: options.preset ?? DEFAULT_LIVE_PRESET, constantQuality: false };
   const analysis = [...STANDARD_ANALYSIS_OPTIONS, ...(arrivalTimestamps ? ARRIVAL_TIMESTAMP_OPTIONS : [])];
   return [
     ...inputArgs(inputUrl, analysis),
@@ -184,13 +190,13 @@ export function buildPassthroughLiveArgs(options: LiveArgsOptions): string[] {
  * is in. Keyframes stay every 2 s in every rendition, so the renditions' segments line up.
  */
 export function buildLowLatencyLiveArgs(
-  options: Pick<LiveArgsOptions, "inputUrl" | "encoder">,
+  options: Pick<LiveArgsOptions, "inputUrl" | "encoder" | "preset">,
   variants: StreamVariant[],
   hasAudio: boolean,
   publishUrl: (rendition: string) => string,
 ): string[] {
   const { inputUrl, encoder } = options;
-  const encode = { encoder, hasAudio, preset: LIVE_PRESET, constantQuality: false };
+  const encode = { encoder, hasAudio, preset: options.preset ?? DEFAULT_LIVE_PRESET, constantQuality: false };
   return [
     ...inputArgs(inputUrl),
     ...variants.flatMap((variant) => [

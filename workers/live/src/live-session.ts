@@ -62,6 +62,10 @@ export interface LiveWorkerDeps {
   readSecret: string;
   /** FFmpeg video encoder for standard mode. */
   encoder: string;
+  /** x264 preset of standard mode (`LIVE_PRESET`). */
+  preset?: string;
+  /** The tallest rendition standard mode encodes (`LIVE_MAX_HEIGHT`); unset: the input's height. */
+  maxHeight?: number | undefined;
   /**
    * Low-Latency HLS (L9): where a rendition is published back into MediaMTX
    * (`rtsp://…/live/<id>/<rendition>`, with the worker's credentials), and MediaMTX's HLS server.
@@ -177,6 +181,7 @@ class LiveSession {
       sessionId: this.data.sessionId,
       arrivalTimestamps: this.data.protocol === "webrtc",
       encoder: this.deps.encoder,
+      preset: this.deps.preset,
       // The DVR window, or the plain 12 s one: how far back viewers can seek.
       playlistSegments: liveWindowSegments(this.data.dvrWindowSeconds),
     };
@@ -202,7 +207,7 @@ class LiveSession {
     }
 
     const source = await (this.deps.probe ?? defaultProbe)(options.inputUrl);
-    const variants = liveVariants(source);
+    const variants = liveVariants(source, this.deps.maxHeight);
     const renditions = variants.map((variant) => variant.name);
     console.log("%s %sp input, renditions %s", this.tag, String(source.height), renditions.join(", "));
     if (lowLatency) {

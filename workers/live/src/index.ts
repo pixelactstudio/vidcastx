@@ -65,6 +65,8 @@ const processLive = createLiveProcessor({
     },
     readSecret: env.LIVE_READ_SECRET,
     encoder: env.HW_ENCODER,
+    preset: env.LIVE_PRESET,
+    maxHeight: env.LIVE_MAX_HEIGHT,
     // Low latency goes through the session's own ingest server too: its renditions are published
     // back there, and its LL-HLS is read there.
     lowLatency: {
