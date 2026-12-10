@@ -52,6 +52,7 @@ Every organization has one set of settings. Owners and admins change them under 
 | Setting                                         | Default           | What it does                                                                                                                   |
 | ----------------------------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `defaultVisibility`                             | `private`         | Visibility of a new video or live stream when the request names none.                                                          |
+| `requireReview`                                 | `false`           | Members publish or schedule a video only after an owner or admin approves it. See [Review before publishing](/docs/video/videos#review-before-publishing). |
 | `defaultFolderId`                               | `null` (the root) | Folder of a new video or live stream when the request names none. Deleting the folder sets it back to `null`.                  |
 | `aiEnabled`                                     | `true`            | Off: no AI run starts for the organization's videos, automatically or with **Re-run AI** (that answers `409`).                 |
 | `aiCaptions`                                    | `true`            | Transcript and captions. Every other AI stage reads the transcript, so off stops the whole run.                                |
