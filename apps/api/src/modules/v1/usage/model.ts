@@ -23,7 +23,9 @@ export const UsageQuery = t.Object({
 export const OrgIdParam = t.Object({ id: t.String({ pattern: "^[A-Za-z0-9_-]{1,64}$" }) });
 
 const Counts = {
-  encodedSeconds: t.Integer({ description: "Seconds of source video transcoded; a video transcoded again counts again." }),
+  encodedSeconds: t.Integer({
+    description: "Seconds of source video transcoded; a video transcoded again counts again.",
+  }),
   deliveredSeconds: t.Integer({ description: "Seconds of video played, as the players reported it." }),
   views: t.Integer(),
 };

@@ -5,9 +5,8 @@ import { videos } from "@vidcastx/database/schema/video-schema";
 import { redis } from "@vidcastx/redis";
 
 import type { UsageIncrement } from "../usage/meter";
-import { addUsage } from "../usage/meter";
-
 import type { AnalyticsDevice } from "./collect";
+import { addUsage } from "../usage/meter";
 import { parsePendingField, PENDING_KEY } from "./collect";
 
 /** The batch being written; it stays until the write succeeds, so a failed flush is retried, not lost. */

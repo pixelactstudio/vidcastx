@@ -2,8 +2,8 @@ import bearer from "@elysiajs/bearer";
 import { Elysia } from "elysia";
 
 import { scheduleVideoAi } from "../../ai/schedule";
-import { recordEncoding } from "../../usage/meter";
 import { env } from "../../env";
+import { recordEncoding } from "../../usage/meter";
 import { tryCatch } from "../../utils/try-catch";
 import { VideoService } from "../v1/videos/service";
 import { cleanUpAfterDeletedTranscode } from "../v1/videos/trash";

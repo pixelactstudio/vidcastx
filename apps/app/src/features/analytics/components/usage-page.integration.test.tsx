@@ -67,7 +67,13 @@ describe("Usage page (MKT-20)", () => {
         ...REPORT,
         storage: { bytes: null, measuredOn: null },
         totals: { encodedSeconds: 0, deliveredSeconds: 0, views: 0, storageByteDays: 0, peakStorageBytes: null },
-        daily: REPORT.daily.map((day) => ({ ...day, storageBytes: null, encodedSeconds: 0, deliveredSeconds: 0, views: 0 })),
+        daily: REPORT.daily.map((day) => ({
+          ...day,
+          storageBytes: null,
+          encodedSeconds: 0,
+          deliveredSeconds: 0,
+          views: 0,
+        })),
       }),
     );
     await renderInApp(<UsagePage period="this-month" onPeriodChange={vi.fn()} />);
