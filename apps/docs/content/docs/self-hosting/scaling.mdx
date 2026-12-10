@@ -121,7 +121,7 @@ Postgres, Redis and the bucket are single instances in the Compose file. To move
 | Service  | Settings                                                                                             |
 | -------- | ---------------------------------------------------------------------------------------------------- |
 | Postgres | `DATABASE_URL` on the API and the migrate job. The database needs the `vector` extension (pgvector). |
-| Redis    | `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` and `REDIS_DB` on the API and every worker.             |
+| Redis    | `REDIS_URL` (`rediss://` for TLS) or `REDIS_HOST` and `REDIS_PORT`, plus `REDIS_USERNAME`, `REDIS_PASSWORD` and `REDIS_TLS`, on the API and every worker. Set `maxmemory-policy noeviction`. |
 | Bucket   | The `S3_*` settings on the API and every worker. See [Storage](/docs/self-hosting/storage).          |
 
 [Configuration](/docs/self-hosting/configuration) lists where each setting goes.

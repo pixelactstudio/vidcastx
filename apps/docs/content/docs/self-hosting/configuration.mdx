@@ -111,12 +111,18 @@ The `api` service (`vidcastx-api` image). It also runs the scheduled jobs and th
 
 ### Redis
 
-| Variable         | Required | Default | Description                                      |
-| ---------------- | -------- | ------- | ------------------------------------------------ |
-| `REDIS_HOST`     | Yes      | none    | Compose sets `redis`.                            |
-| `REDIS_PORT`     | Yes      | none    | Compose sets `6379`.                             |
-| `REDIS_PASSWORD` | No       | none    | Compose passes `REDIS_PASSWORD` from `prod.env`. |
-| `REDIS_DB`       | No       | `0`     | Logical database number. Not passed by Compose.  |
+| Variable                   | Required | Default | Description                                                                                                                                                       |
+| -------------------------- | -------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `REDIS_URL`                | No       | none    | A `redis://` or `rediss://` (TLS) URL with an optional user, password and database: `rediss://user:password@host:6380/0`. Wins over `REDIS_HOST` and `REDIS_PORT`. |
+| `REDIS_HOST`               | Yes, without `REDIS_URL` | none    | Compose sets `redis`.                                                                                                                         |
+| `REDIS_PORT`               | No       | `6379`  | Compose sets `6379`.                                                                                                                                              |
+| `REDIS_USERNAME`           | No       | none    | ACL user (Redis 6 and later). Wins over the URL's user.                                                                                                           |
+| `REDIS_PASSWORD`           | No       | none    | Compose passes `REDIS_PASSWORD` from `prod.env`. Wins over the URL's password.                                                                                    |
+| `REDIS_TLS`                | No       | `false` | `true` connects over TLS, as managed services such as ElastiCache (in-transit encryption), Upstash and Redis Cloud require. On for `rediss://` URLs.             |
+| `REDIS_DB`                 | No       | `0`     | Logical database number. Not passed by Compose. A URL's database wins.                                                                                            |
+| `REDIS_COMMAND_TIMEOUT_MS` | No       | `2000`  | Longest wait for a Redis command on a request (sessions, rate limits, locks). With Redis down, requests then fail with an error instead of hanging. Queue connections wait for Redis to come back. |
+
+A managed Redis must use `maxmemory-policy noeviction`: the job queues lose jobs when Redis evicts keys, and most managed defaults (`volatile-lru`) do.
 
 ### Storage
 

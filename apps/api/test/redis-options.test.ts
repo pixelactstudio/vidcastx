@@ -33,3 +33,31 @@ describe("redisOptions (OPS-05)", () => {
     expect(redisOptions(base).tls).toBeUndefined();
   });
 });
+
+describe("redisOptions roles (DATA-16)", () => {
+  it("lets queue connections wait for Redis, as BullMQ requires", () => {
+    expect(redisOptions(base).maxRetriesPerRequest).toBeNull();
+  });
+
+  it("fails request-path commands fast", () => {
+    const options = redisOptions({ ...base, REDIS_COMMAND_TIMEOUT_MS: 1500 }, "request");
+
+    expect(options.maxRetriesPerRequest).toBe(1);
+    expect(options.commandTimeout).toBe(1500);
+  });
+
+  it("refuses settings with neither a URL nor a host", () => {
+    expect(() => redisOptions({ REDIS_DB: 0 })).toThrow(/REDIS_URL/);
+  });
+
+  it("lets explicit credentials override the URL's and keeps REDIS_DB without a URL database", () => {
+    const options = redisOptions({
+      REDIS_DB: 2,
+      REDIS_URL: "redis://user:url-pass@cache:6379",
+      REDIS_PASSWORD: "explicit",
+    });
+
+    expect(options).toMatchObject({ host: "cache", username: "user", password: "explicit", db: 2 });
+    expect(options.tls).toBeUndefined();
+  });
+});

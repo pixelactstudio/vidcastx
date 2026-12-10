@@ -125,6 +125,10 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       REDIS_PASSWORD: ${REDIS_PASSWORD}
+      # Managed Redis: a redis:// or rediss:// URL replaces REDIS_HOST and REDIS_PORT above.
+      REDIS_URL: ${REDIS_URL:-}
+      REDIS_USERNAME: ${REDIS_USERNAME:-}
+      REDIS_TLS: ${REDIS_TLS:-false}
       # Storage. The API talks to the bucket on the internal address; presigned URLs handed to
       # browsers are signed for S3_PUBLIC_ENDPOINT, the address browsers reach MinIO at.
       S3_ENDPOINT: http://minio:9000
@@ -283,6 +287,10 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       REDIS_PASSWORD: ${REDIS_PASSWORD}
+      # Managed Redis: a redis:// or rediss:// URL replaces REDIS_HOST and REDIS_PORT above.
+      REDIS_URL: ${REDIS_URL:-}
+      REDIS_USERNAME: ${REDIS_USERNAME:-}
+      REDIS_TLS: ${REDIS_TLS:-false}
       S3_ENDPOINT: http://minio:9000
       S3_REGION: us-east-1
       S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-vidcastx}
@@ -429,6 +437,10 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       REDIS_PASSWORD: ${REDIS_PASSWORD}
+      # Managed Redis: a redis:// or rediss:// URL replaces REDIS_HOST and REDIS_PORT above.
+      REDIS_URL: ${REDIS_URL:-}
+      REDIS_USERNAME: ${REDIS_USERNAME:-}
+      REDIS_TLS: ${REDIS_TLS:-false}
       API_URL: http://api:4001
       # The API accepts this client ID with the internal worker secret (TRANSCODER_SECRET).
       LIVE_WORKER_ID: worker-live

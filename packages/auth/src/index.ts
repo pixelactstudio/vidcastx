@@ -25,7 +25,7 @@ import {
   organization as organizationTable,
   user as userTable,
 } from "@vidcastx/database/schema/auth-schema";
-import { redis } from "@vidcastx/redis";
+import { requestRedis } from "@vidcastx/redis";
 
 import type { Mailer } from "./email";
 import { createAuthEmails, EMAIL_LINK_TTL_SECONDS } from "./email";
@@ -155,24 +155,24 @@ export function initAuth(options: InitAuthOptions) {
     // doesn't hit Postgres on every request.
     secondaryStorage: {
       get: async (key) => {
-        return redis.get(key);
+        return requestRedis.get(key);
       },
       set: async (key, value, ttl) => {
         // `ttl` is in seconds. `"EX"` tells ioredis to apply it as a TTL.
-        await (ttl ? redis.set(key, value, "EX", ttl) : redis.set(key, value));
+        await (ttl ? requestRedis.set(key, value, "EX", ttl) : requestRedis.set(key, value));
       },
       delete: async (key) => {
-        await redis.del(key);
+        await requestRedis.del(key);
       },
       // Atomic read-and-delete (one-time tokens, verification codes).
       getAndDelete: async (key) => {
-        return redis.getdel(key);
+        return requestRedis.getdel(key);
       },
       // Atomic counter for rate limiting. `EXPIRE ... NX` (Redis >= 7) applies
       // the TTL only on creation so the window is fixed, and MULTI keeps both
       // commands in one atomic step.
       increment: async (key, ttl) => {
-        const results = await redis.multi().incr(key).expire(key, ttl, "NX").exec();
+        const results = await requestRedis.multi().incr(key).expire(key, ttl, "NX").exec();
         const count = results?.[0]?.[1];
         if (typeof count !== "number") {
           throw new TypeError(`Redis INCR on "${key}" did not return a number`);
