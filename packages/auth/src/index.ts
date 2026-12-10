@@ -90,6 +90,8 @@ export interface InitAuthOptions {
     /** Block email/password sign-in until the address is verified. */
     verificationRequired: boolean;
   };
+  /** Better Auth's own log (OAuth callbacks, rate limits, misconfiguration). Unset or `off`: silent. */
+  logLevel?: "debug" | "info" | "warn" | "error" | "off" | undefined;
 }
 
 // -----------------------------------------------------------------------------
@@ -489,14 +491,15 @@ export function initAuth(options: InitAuthOptions) {
     // Logging
     // -------------------------------------------------------------------------
     //
-    // NOTE: `disabled: true` means Better Auth's internal logs are silenced.
-    // The mailer logs on its own. Flip to `false` when debugging auth flows in dev.
+    // Silent unless the consumer passes a level (the API derives it from LOG_LEVEL).
+    // The mailer logs on its own.
     logger: {
-      disabled: true,
-      disableColors: false,
-      level: "warn",
+      disabled: (options.logLevel ?? "off") === "off",
+      disableColors: true,
+      level: options.logLevel === "off" ? "error" : (options.logLevel ?? "warn"),
       log: (level, message, ...args: unknown[]) => {
-        console.warn(`[${level}] ${message}`, ...args);
+        if (level === "error") console.error(`[auth] ${message}`, ...args);
+        else console.warn(`[auth] [${level}] ${message}`, ...args);
       },
     },
 

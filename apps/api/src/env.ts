@@ -7,6 +7,7 @@ import { env as redisEnv } from "@vidcastx/redis/env";
 import { env as storageEnv } from "@vidcastx/storage/env";
 
 import { isCidrList } from "./lib/cidr";
+import { LOG_LEVELS } from "./lib/request-logger";
 import { parseApiRoles } from "./lib/roles";
 import { isIceServerUrl, parseIceServerUrls } from "./live/ice-servers";
 import { IngestServersSchema } from "./live/ingest-servers";
@@ -173,6 +174,14 @@ export const env = createEnv({
     URL_INGEST_ENABLED: z.stringbool().default(true),
     // Webhook endpoints and deliveries. Off: /v1/webhooks answers 404 and no event is sent.
     WEBHOOKS_ENABLED: z.stringbool().default(true),
+    // Log verbosity: trace, debug, info (default), warn, error, fatal or silent. Applies to the request log,
+    // background work and Better Auth's own log (warnings and errors at the default).
+    LOG_LEVEL: z.enum(LOG_LEVELS).default("info"),
+    // `json` (default): one JSON object per line, for log shippers (Loki, Datadog, CloudWatch). `text`: readable lines.
+    LOG_FORMAT: z.enum(["json", "text"]).default("json"),
+    // Optional error reporting to a Sentry-compatible server (Sentry, GlitchTip): its DSN.
+    // Every logged error with a stack is sent, at most once a minute per message. Unset: nothing is sent.
+    ERROR_REPORTING_DSN: z.url().optional(),
     // What this process runs: `all`, or a comma-separated subset of http, webhooks, ingest, ai and cron.
     // Split HTTP replicas (API_ROLES=http) from one worker process (API_ROLES=webhooks,ingest,ai,cron).
     API_ROLES: z

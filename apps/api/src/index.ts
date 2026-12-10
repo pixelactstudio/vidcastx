@@ -11,18 +11,27 @@ import { createAiWorker } from "./ai/worker";
 import { app } from "./app";
 import { env } from "./env";
 import { createIngestWorker } from "./ingest/worker";
-import { requestLogger } from "./lib/request-logger";
+import { createErrorReporter } from "./lib/error-reporting";
+import { requestLogger, routeConsoleToLogger } from "./lib/request-logger";
 import { API_ROLES, parseApiRoles } from "./lib/roles";
 import { healthController } from "./modules/health";
 import { openApiOptions } from "./openapi/document";
 import { createWebhookWorker } from "./webhooks/worker";
 
 const roles = parseApiRoles(env.API_ROLES) ?? new Set(API_ROLES);
+const logSettings = { level: env.LOG_LEVEL, format: env.LOG_FORMAT };
+
+// Every console line (workers, crons, Better Auth) goes through the same logger as the request log, and
+// errors with a stack reach ERROR_REPORTING_DSN when it is set.
+routeConsoleToLogger({
+  settings: logSettings,
+  onError: createErrorReporter({ dsn: env.ERROR_REPORTING_DSN, environment: env.NODE_ENV }),
+});
 
 const server = new Elysia({ name: "api-server" })
   .use(opentelemetry())
   .use(openapi({ ...openApiOptions(), references: fromTypes() }))
-  .use(requestLogger())
+  .use(requestLogger({ settings: logSettings }))
   .use(serverTiming()); // Auto-disabled in production
 
 // Without the http role only the probes answer, so an orchestrator can still check a worker process.

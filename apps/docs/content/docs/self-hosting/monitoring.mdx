@@ -34,7 +34,7 @@ Every service logs to standard output:
 docker compose -f docker-compose.prod.yml --env-file prod.env logs -f --since 1h api worker
 ```
 
-The API writes one JSON line per request, plus prefixed lines for its background work. Search for these prefixes:
+The API writes one JSON object per line: one per request (method, path, status, time; query values, tokens in paths and the Referer's path are replaced with `[redacted]`), and one per message of its background work, whose `msg` starts with a prefix. An error carries its stack under `err`. `LOG_FORMAT=text` writes readable lines instead, and `LOG_LEVEL` (`info` by default) sets how much is written. Better Auth's own warnings and errors appear with the `[auth]` prefix. Search for these prefixes:
 
 | Prefix         | Service          | What it reports                                                                              |
 | -------------- | ---------------- | -------------------------------------------------------------------------------------------- |
@@ -46,12 +46,18 @@ The API writes one JSON line per request, plus prefixed lines for its background
 | `[webhooks]`   | API              | Deliveries that could not be queued or crashed.                                              |
 | `[ingest]`     | API              | Fetches of uploads from a URL.                                                               |
 | `[ai]`         | API              | `AI worker started` and `Stage <stage> (<jobId>) failed`.                                    |
+| `[auth]`       | API              | Better Auth: OAuth callbacks that failed, rate limits, misconfiguration.                     |
+| `[db]`         | API              | Postgres connections that dropped; the pool replaces them.                                   |
 | `[email]`      | API              | Emails not sent, because SMTP is not set or the server refused them.                         |
 | `[Redis]`      | All              | Lost connections to Redis.                                                                   |
 | `[Job <id>]`   | Transcoder       | Each step of a transcode, and `Failed:` with the error.                                      |
 | `[Worker API]` | Transcoder       | Status reports to the API, and network errors while sending them.                            |
 | `[live]`       | API, live worker | Ingest servers that become unreachable, reconciliation, and each live session.               |
 | `[migrate]`    | Migrate job      | `database is up to date` or `failed`.                                                        |
+
+### Error reporting
+
+Set `ERROR_REPORTING_DSN` to a Sentry or GlitchTip project's DSN and the API sends every error it logs with a stack, at most once a minute per message, with `NODE_ENV` as the environment. Nothing is sent without it.
 
 ### Log rotation
 
