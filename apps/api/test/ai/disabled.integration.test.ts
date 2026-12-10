@@ -46,9 +46,11 @@ describe("with no AI provider configured", () => {
       llm: null,
       embeddings: null,
       captionLanguages: [],
-      features: ["transcript", "insights", "embeddings", "translation"],
+      features: ["transcript", "insights", "embeddings", "translation", "tags", "extraction"],
       autoRun: true,
       tuning: {},
+      prices: {},
+      limits: {},
     });
   });
 

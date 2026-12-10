@@ -90,23 +90,26 @@ describe("orgStages", () => {
     embeddings: true,
     translation: true,
     autoTranslation: true,
+    tags: true,
+    extraction: true,
   };
   const ai = defaultsFromRow(row(), instance).ai;
+  const none = { tags: false, extraction: null };
 
   it("runs every stage the providers allow when the organization keeps the defaults", () => {
-    expect(orgStages(everything, ai)).toEqual(["transcribe", "generate_metadata", "embed", "translate"]);
+    expect(orgStages(everything, ai, none)).toEqual(["transcribe", "generate_metadata", "embed", "translate"]);
   });
 
   it("runs nothing with AI or captions off, or without speech-to-text", () => {
-    expect(orgStages(everything, { ...ai, enabled: false })).toEqual([]);
-    expect(orgStages(everything, { ...ai, captions: false })).toEqual([]);
-    expect(orgStages({ ...everything, transcription: false }, ai)).toEqual([]);
+    expect(orgStages(everything, { ...ai, enabled: false }, none)).toEqual([]);
+    expect(orgStages(everything, { ...ai, captions: false }, none)).toEqual([]);
+    expect(orgStages({ ...everything, transcription: false }, ai, none)).toEqual([]);
   });
 
   it("skips the LLM stage only when chapters and summary are both off", () => {
-    expect(orgStages(everything, { ...ai, chapters: false })).toContain("generate_metadata");
-    expect(orgStages(everything, { ...ai, summary: false })).toContain("generate_metadata");
-    expect(orgStages(everything, { ...ai, chapters: false, summary: false })).toEqual([
+    expect(orgStages(everything, { ...ai, chapters: false }, none)).toContain("generate_metadata");
+    expect(orgStages(everything, { ...ai, summary: false }, none)).toContain("generate_metadata");
+    expect(orgStages(everything, { ...ai, chapters: false, summary: false }, none)).toEqual([
       "transcribe",
       "embed",
       "translate",
@@ -114,8 +117,23 @@ describe("orgStages", () => {
   });
 
   it("translates only with translation on, an LLM and at least one language", () => {
-    expect(orgStages(everything, { ...ai, translation: false })).not.toContain("translate");
-    expect(orgStages(everything, { ...ai, captionLanguages: [] })).not.toContain("translate");
-    expect(orgStages({ ...everything, translation: false, insights: false }, ai)).toEqual(["transcribe", "embed"]);
+    expect(orgStages(everything, { ...ai, translation: false }, none)).not.toContain("translate");
+    expect(orgStages(everything, { ...ai, captionLanguages: [] }, none)).not.toContain("translate");
+    expect(orgStages({ ...everything, translation: false, insights: false }, ai, none)).toEqual(["transcribe", "embed"]);
+  });
+
+  it("adds tags and the extraction only when the organization turned them on", () => {
+    const extraction = { prompt: "Who speaks?", schema: { type: "boolean" as const } };
+    expect(orgStages(everything, ai, { tags: true, extraction })).toEqual([
+      "transcribe",
+      "generate_metadata",
+      "generate_tags",
+      "extract",
+      "embed",
+      "translate",
+    ]);
+    expect(orgStages({ ...everything, tags: false, extraction: false }, ai, { tags: true, extraction })).toEqual(
+      orgStages(everything, ai, none),
+    );
   });
 });

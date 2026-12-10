@@ -101,6 +101,21 @@ export function translationRequestOf(request: RecordedRequest): FakeTranslationR
   };
 }
 
+const SystemMessages = z.object({
+  system: z.string().optional(),
+  messages: z.array(z.object({ role: z.string(), content: z.string() })).optional(),
+});
+
+/** The structured call a recorded LLM request makes (tags or an extraction), or null for anything else. */
+export function structuredKindOf(request: RecordedRequest): "tags" | "extraction" | null {
+  const body = SystemMessages.safeParse(request.body);
+  if (!body.success) return null;
+  const system = body.data.system ?? body.data.messages?.find((m) => m.role === "system")?.content ?? "";
+  if (system.startsWith("You choose tags for a video")) return "tags";
+  if (system.startsWith("You extract structured data")) return "extraction";
+  return null;
+}
+
 /** A scripted answer for one provider route; `null` answers with the default. */
 type Override = ((request: RecordedRequest) => Response | null) | null;
 
@@ -132,6 +147,10 @@ export class FakeAiProviders {
    * gets `fakeTranslation`.
    */
   translationReplies: ((request: FakeTranslationRequest) => unknown)[] = [];
+  /** What a tags request (`generate_tags`) gets, serialized as JSON. */
+  tagsReply: unknown = { tags: ["fake tag"] };
+  /** What an extraction request (`extract`) gets, serialized as JSON. */
+  extractionReply: unknown = { answer: "fake answer" };
   overrides: Record<OverrideRoute, Override> = noOverrides();
   private server: FetchServer | null = null;
 
@@ -151,6 +170,8 @@ export class FakeAiProviders {
     this.insightsReply = {};
     this.chatReplies = [];
     this.translationReplies = [];
+    this.tagsReply = { tags: ["fake tag"] };
+    this.extractionReply = { answer: "fake answer" };
     this.overrides = noOverrides();
   }
 
@@ -189,6 +210,19 @@ export class FakeAiProviders {
       const translation = translationRequestOf(r);
       return translation ? [translation] : [];
     });
+  }
+
+  /** Every structured request of one kind (tags or extraction), in order. */
+  structuredRequests(kind: "tags" | "extraction"): RecordedRequest[] {
+    return this.requests.filter((r) => structuredKindOf(r) === kind);
+  }
+
+  /** The JSON reply to a tags or extraction request, or null when it is neither. */
+  private structuredReply(recorded: RecordedRequest): string | null {
+    const kind = structuredKindOf(recorded);
+    if (kind === "tags") return JSON.stringify(this.tagsReply);
+    if (kind === "extraction") return JSON.stringify(this.extractionReply);
+    return null;
   }
 
   /** The JSON reply to a translation request: the next scripted one, else `fakeTranslation`. */
@@ -258,7 +292,9 @@ export class FakeAiProviders {
 
   private message(recorded: RecordedRequest): Response {
     const translation = translationRequestOf(recorded);
-    const text = translation ? this.translationReply(translation) : JSON.stringify(this.insightsReply);
+    const text = translation
+      ? this.translationReply(translation)
+      : (this.structuredReply(recorded) ?? JSON.stringify(this.insightsReply));
     return Response.json({
       id: "msg_fake",
       type: "message",
@@ -278,7 +314,7 @@ export class FakeAiProviders {
     const translation = translationRequestOf(recorded);
     const content = translation
       ? this.translationReply(translation)
-      : (this.chatReplies.shift() ?? JSON.stringify(this.insightsReply));
+      : (this.structuredReply(recorded) ?? this.chatReplies.shift() ?? JSON.stringify(this.insightsReply));
     return Response.json({
       id: "chatcmpl-fake",
       object: "chat.completion",

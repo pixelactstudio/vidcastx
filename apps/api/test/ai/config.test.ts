@@ -1,4 +1,4 @@
-import { AiConfigError, aiCapabilities, aiTuning, resolveAiConfig } from "@server/ai/config";
+import { AiConfigError, aiCapabilities, aiPrices, aiServerLimits, aiTuning, resolveAiConfig } from "@server/ai/config";
 import { describe, expect, it } from "vitest";
 
 describe("resolveAiConfig", () => {
@@ -10,9 +10,11 @@ describe("resolveAiConfig", () => {
       llm: null,
       embeddings: null,
       captionLanguages: [],
-      features: ["transcript", "insights", "embeddings", "translation"],
+      features: ["transcript", "insights", "embeddings", "translation", "tags", "extraction"],
       autoRun: true,
       tuning: {},
+      prices: {},
+      limits: {},
     });
     expect(aiCapabilities(config)).toEqual({
       transcription: false,
@@ -20,6 +22,8 @@ describe("resolveAiConfig", () => {
       embeddings: false,
       translation: false,
       autoTranslation: false,
+      tags: false,
+      extraction: false,
     });
   });
 
@@ -170,6 +174,8 @@ describe("aiCapabilities", () => {
       embeddings: false,
       translation: true,
       autoTranslation: false,
+      tags: false,
+      extraction: false,
     });
   });
 
@@ -183,6 +189,8 @@ describe("aiCapabilities", () => {
       embeddings: false,
       translation: false,
       autoTranslation: false,
+      tags: false,
+      extraction: false,
     });
     expect(aiCapabilities(all)).toEqual({
       transcription: true,
@@ -190,6 +198,8 @@ describe("aiCapabilities", () => {
       embeddings: true,
       translation: true,
       autoTranslation: false,
+      tags: true,
+      extraction: true,
     });
     expect(aiCapabilities({ ...all, captionLanguages: ["es", "fr"] }).autoTranslation).toBe(true);
   });
@@ -237,6 +247,8 @@ describe("resolveAiConfig: features, auto-run and tuning (CFGM-06, CFGM-07)", ()
       embeddings: false,
       translation: true,
       autoTranslation: true,
+      tags: false,
+      extraction: false,
     });
   });
 
@@ -257,5 +269,33 @@ describe("resolveAiConfig: features, auto-run and tuning (CFGM-06, CFGM-07)", ()
     });
     expect(config.tuning).toEqual({ sttTimeoutMs: 1_800_000, llmMaxTokens: 4000, translationBatchSize: 20 });
     expect(aiTuning(config)).toMatchObject({ sttTimeoutMs: 1_800_000, llmTimeoutMs: 600_000, sttChunkSeconds: 600 });
+  });
+});
+
+describe("resolveAiConfig: unit prices and monthly limits (AI-18)", () => {
+  it("reads the prices that are set and leaves the others out", () => {
+    const config = resolveAiConfig({ AI_PRICE_STT_PER_MINUTE: 0.006, AI_PRICE_LLM_INPUT_PER_MILLION_TOKENS: 3 });
+    expect(config.prices).toEqual({ sttPerMinute: 0.006, llmInputPerMillionTokens: 3 });
+    expect(aiPrices(config)).toEqual({
+      sttPerMinute: 0.006,
+      llmInputPerMillionTokens: 3,
+      llmOutputPerMillionTokens: null,
+      embeddingsPerMillionTokens: null,
+    });
+  });
+
+  it("keeps the cost limit in cents", () => {
+    const config = resolveAiConfig({ AI_MONTHLY_MINUTES_LIMIT: 600, AI_MONTHLY_COST_LIMIT_USD: 12.5 });
+    expect(aiServerLimits(config)).toEqual({ monthlyMinutes: 600, monthlyCostCents: 1250 });
+    expect(aiServerLimits(resolveAiConfig({}))).toEqual({ monthlyMinutes: null, monthlyCostCents: null });
+  });
+
+  it("turns tags and extraction off with AI_FEATURES", () => {
+    const config = resolveAiConfig({
+      AI_STT_API_KEY: "sk",
+      ANTHROPIC_API_KEY: "sk-ant",
+      AI_FEATURES: "transcript,insights,tags",
+    });
+    expect(aiCapabilities(config)).toMatchObject({ tags: true, extraction: false });
   });
 });
