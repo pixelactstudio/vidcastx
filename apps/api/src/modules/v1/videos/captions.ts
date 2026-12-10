@@ -30,6 +30,7 @@ export const TRANSLATE_REFUSALS = {
   no_captions: "The video has no captions to translate",
   running: "An AI run is already in progress",
   nothing_to_translate: "Every language asked for is the source's own or has uploaded captions",
+  over_limit: "The organization has reached its monthly AI limit",
 } as const;
 
 /** The public shape of a track: the storage key becomes a presigned URL. */
