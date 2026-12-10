@@ -17,8 +17,10 @@ import { resolveOrgLimits } from "../organization-limits/service";
 import { resolveOrgDefaults } from "../organization-settings/service";
 import { playbackTokenTtl } from "../playback/settings";
 import { signPlaybackToken } from "../playback/token";
+import { trackAccessibility } from "./accessibility-events";
 import { captionsController } from "./captions";
 import { emitVideoEvent } from "./events";
+import { parseMetadataFilter, parseTagFilter } from "./labels";
 import { decodeListCursor } from "./list-cursor";
 import { audioTrackItemController, videoMediaController } from "./media-routes";
 import {
@@ -37,7 +39,7 @@ import {
   MultipartPartsResponse,
   MultipartSignQuery,
   MultipartSignResponse,
-  PlaybackTokenBody,
+  VideoPlaybackTokenBody,
   PlaybackTokenResponse,
   RetryVideoResponse,
   StoryboardBackfillResponse,
@@ -47,15 +49,20 @@ import {
   VideoIdParam,
   VideoListResponse,
   VideoDetailResponse,
+  VideoTagsResponse,
 } from "./model";
+import { moderationController } from "./moderation";
 import { PlaybackIdService, playbackIdsController } from "./playback-ids";
 import { presentVideo } from "./presenter";
+import { mustStartPrivate, publishRefusal, REVIEW_REQUIRED } from "./publishing";
+import { reviewController } from "./review";
 import { VideoService } from "./service";
 import { shareLinksController } from "./share-links";
 import { SOURCE_DELETED_MESSAGE } from "./source-retention";
 import { scheduleStoryboard } from "./storyboard";
 import { deleteVideoPermanently } from "./trash";
 import { refuseDeclaredSize } from "./upload-limits";
+import { viewersController } from "./viewers";
 
 /** Why a storyboard backfill was refused, as the client sees it. */
 const STORYBOARD_REFUSALS = {
@@ -251,22 +258,29 @@ const videoItemController = new Elysia({
   // Update metadata
   .patch(
     "/",
-    async ({ video, body, principal, request, status }) => {
+    async function updateVideo({ video, body, principal, request, status }) {
+      // The schema's `minProperties` is not enforced once a field decodes (`scheduledAt` is a t.Date).
+      if (Object.keys(body).length === 0) return status(400, { error: "Send at least one field to change" });
       if (body.folderId !== undefined && !inFolderScope(principal.folderIds, body.folderId)) {
         return status(400, { error: OUTSIDE_FOLDER_SCOPE });
       }
-      const result = await VideoService.updateMetadata(video.id, principal.orgId, body);
+      const refusal = await publishRefusal(principal, video, body);
+      if (refusal) return status(refusal.code, { error: refusal.error });
+      const update = async () => VideoService.updateMetadata(video.id, principal.orgId, body);
+      // Stating or clearing the audio description can complete a video's accessibility, or end it.
+      const result = body.audioDescription === undefined ? await update() : await trackAccessibility(video.id, update);
       if (!result.ok) return status(400, { error: result.error });
       // Downloads follow the new setting on a ready video: missing ones are queued, unwanted ones deleted.
       if (body.mp4Support !== undefined) await MediaService.applyMp4Support(video, body.mp4Support);
       await emitVideoEvent("video.updated", video.id);
+      if (result.published) await emitVideoEvent("video.published", video.id);
       await recordVideoChanges(principal, video, body, request);
       return { status: "updated", videoId: video.id };
     },
     {
       detail: operation("Videos", "Update a video", {
         description:
-          "Change the title, description, visibility, folder, pin state, schedule, `externalId`, `passthrough`, the AI settings (`aiEnabled`, `aiLanguage`), or the media settings (`mp4Support`, `maxResolution`, `posterTime`). Making a video public switches its playback policy to `public`. Changing `mp4Support` on a ready video makes the missing downloads from the kept source (`video.static_renditions.ready` follows) and deletes the ones no longer wanted; `maxResolution` and `posterTime` apply the next time the video is transcoded or replaced. Sends `video.updated`. Owners, admins and API keys can change any video; a member only the videos they uploaded.",
+          "Change the title, description, visibility, folder, pin state, schedule, `tags`, `metadata`, `audioDescription`, `externalId`, `passthrough`, the AI settings (`aiEnabled`, `aiLanguage`), or the media settings (`mp4Support`, `maxResolution`, `posterTime`). Making a video public switches its playback policy to `public`, drops its schedule and sends `video.published`. `scheduledAt` (a future time) publishes a private video then; null cancels it. In an organization with `requireReview` on, a member publishes or schedules only an approved video (403 otherwise). Changing `mp4Support` on a ready video makes the missing downloads from the kept source (`video.static_renditions.ready` follows) and deletes the ones no longer wanted; `maxResolution` and `posterTime` apply the next time the video is transcoded or replaced. Sends `video.updated`. Owners, admins and API keys can change any video; a member only the videos they uploaded.",
       }),
       beforeHandle: function requireEditor({ video, principal, status }) {
         return canEditVideo(principal, video) ? undefined : status(403, { error: EDIT_VIDEO_FORBIDDEN });
@@ -289,15 +303,21 @@ const videoItemController = new Elysia({
       if ((await PlaybackIdService.policyOf(video, playbackId)) === null) {
         return status(400, { error: "playbackId is not one of the video's playback IDs" });
       }
-      const { token, expiresAt } = await signPlaybackToken(playbackId, lifetime.ttlSeconds);
+      const viewer = body?.viewerId;
+      const { token, expiresAt } = await signPlaybackToken(
+        playbackId,
+        lifetime.ttlSeconds,
+        new Date(),
+        viewer === undefined ? {} : { viewer },
+      );
       return { token, expiresAt: expiresAt.toISOString() };
     },
     {
       detail: operation("Videos", "Create a playback token", {
         description:
-          "Mint a short-lived JWT for playing a `signed` (private) video. Pass it as `?token=` on every playback URL. The lifetime defaults to the organization's `playbackTokenTtlSeconds` setting (else the server's `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, one hour) and is at most the server's `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (seven days unless changed). Pass `playbackId` to mint it for one of the video's extra playback IDs instead of its own. To list and revoke what you hand out, create a share link instead.",
+          "Mint a short-lived JWT for playing a `signed` (private) video. Pass it as `?token=` on every playback URL. The lifetime defaults to the organization's `playbackTokenTtlSeconds` setting (else the server's `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, one hour) and is at most the server's `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (seven days unless changed). Pass `playbackId` to mint it for one of the video's extra playback IDs instead of its own. To list and revoke what you hand out, create a share link instead. With `viewerId` the token names the viewer: the player records their progress and resumes it (see `GET /v1/videos/:id/viewers`).",
       }),
-      body: PlaybackTokenBody,
+      body: VideoPlaybackTokenBody,
       response: { 200: PlaybackTokenResponse, 400: ErrorResponse, 404: ErrorResponse },
     },
   )
@@ -470,9 +490,12 @@ export const videoController = new Elysia({
   // List videos (filters; page or cursor paging)
   .get(
     "/",
-    async ({ query, principal, status }) => {
+    async ({ query, principal, request, status }) => {
       const cursor = query.cursor === undefined ? undefined : decodeListCursor(query.cursor);
       if (cursor === null) return status(400, { error: "Invalid cursor" });
+      // `metadata[key]=value` pairs are not part of the query schema: their keys are the caller's own.
+      const metadata = parseMetadataFilter(new URL(request.url).searchParams);
+      if (!metadata.ok) return status(400, { error: metadata.error });
       const page = query.page ?? 1;
       const limit = query.limit ?? 10;
       const { videos, total, nextCursor } = await VideoService.listByOrg(principal.orgId, {
@@ -486,16 +509,37 @@ export const videoController = new Elysia({
         externalId: query.externalId,
         createdAfter: query.createdAfter === undefined ? undefined : new Date(query.createdAfter),
         createdBefore: query.createdBefore === undefined ? undefined : new Date(query.createdBefore),
+        tags: parseTagFilter(query.tag),
+        metadata: metadata.value,
+        captions: query.captions,
+        accessibility: query.accessibility,
+        review: query.review,
+        scheduled: query.scheduled,
+        takenDown: query.takenDown,
       });
       return { page, limit, total, nextCursor, videos };
     },
     {
       detail: operation("Videos", "List videos", {
         description:
-          "Newest first. Filter by `status`, `folderId`, `externalId`, `createdAfter` and `createdBefore` (both exclusive). Page with `page`, or pass the previous response's `nextCursor` as `cursor`. Pass `trashed=true` to list the trash instead.",
+          "Newest first. Filter by `status`, `folderId`, `externalId`, `createdAfter` and `createdBefore` (both exclusive), `tag` (comma-separated; every tag must match), `metadata[key]=value` (repeat for more keys; every pair must match), `captions` (`none`, `auto`, `reviewed`), `accessibility` (`complete`, `incomplete`), `review`, `scheduled=true` and `takenDown`. Page with `page`, or pass the previous response's `nextCursor` as `cursor`. Pass `trashed=true` to list the trash instead.",
       }),
       query: ListVideosQuery,
       response: { 200: VideoListResponse, 400: ErrorResponse },
+    },
+  )
+
+  // The organization's tags, most used first (filters and autocomplete)
+  .get(
+    "/tags",
+    async function listVideoTags({ principal }) {
+      return { tags: await VideoService.tagCounts(principal.orgId) };
+    },
+    {
+      detail: operation("Videos", "List the tags in use", {
+        description: "Every tag on the organization's videos (outside the trash), most used first, with its count.",
+      }),
+      response: { 200: VideoTagsResponse },
     },
   )
 
@@ -503,7 +547,11 @@ export const videoController = new Elysia({
   .post(
     "/",
     async ({ body, principal, status }) => {
-      const { input, ...settings } = body;
+      // A member's video in an organization that reviews videos starts private, whatever the defaults say.
+      const reviewFirst = await mustStartPrivate(principal);
+      if (reviewFirst && body.visibility === "public") return status(403, { error: REVIEW_REQUIRED });
+      const { input, ...requested } = body;
+      const settings = reviewFirst ? { ...requested, visibility: "private" as const } : requested;
       if (input && "videoId" in input) {
         if (body.filename !== undefined) return status(400, { error: "Send either filename or input, not both" });
         const clip = await MediaService.createClip(
@@ -537,6 +585,7 @@ export const videoController = new Elysia({
       response: {
         200: CreateVideoResponse,
         400: ErrorResponse,
+        403: ErrorResponse,
         404: ErrorResponse,
         409: ErrorResponse,
         422: ErrorResponse,
@@ -554,6 +603,10 @@ export const videoController = new Elysia({
   // Audio tracks and file replacement: /:id/audio-tracks, /:id/replace, /:id/replacement
   .use(videoMediaController)
   .use(audioTrackItemController)
+  // Review before publishing: /:id/review
+  .use(reviewController)
+  .use(viewersController)
+  .use(moderationController)
 
   // Extra playback IDs: /:id/playback-ids and /:id/playback-ids/:playbackId
   .use(playbackIdsController)

@@ -71,6 +71,9 @@ export interface VideoListFilters {
   createdAfter?: string | undefined;
   createdBefore?: string | undefined;
   externalId?: string | undefined;
+  tag?: string | undefined;
+  captions?: "none" | "auto" | "reviewed" | undefined;
+  accessibility?: "complete" | "incomplete" | undefined;
 }
 
 function listQuery(filters: VideoListFilters) {
@@ -81,7 +84,18 @@ function listQuery(filters: VideoListFilters) {
     ...(filters.createdAfter ? { createdAfter: filters.createdAfter } : {}),
     ...(filters.createdBefore ? { createdBefore: filters.createdBefore } : {}),
     ...(filters.externalId ? { externalId: filters.externalId } : {}),
+    ...(filters.tag ? { tag: filters.tag } : {}),
+    ...(filters.captions ? { captions: filters.captions } : {}),
+    ...(filters.accessibility ? { accessibility: filters.accessibility } : {}),
   };
+}
+
+/** The tags in use across the organization, most used first. */
+export function videoTagsQueryOptions(orgId: string) {
+  return queryOptions({
+    queryKey: [...queryKeys.library(orgId), "tags"] as const,
+    queryFn: async () => unwrap(await api.api.v1.videos.tags.get()).tags,
+  });
 }
 
 /** One page of the organization's videos, newest first, across every folder. */
@@ -124,6 +138,25 @@ export function captionsQueryOptions(orgId: string, videoId: string, poll = fals
     queryKey: [...queryKeys.videos(orgId), videoId, "captions"] as const,
     queryFn: async () => unwrap(await api.api.v1.videos({ id: videoId }).captions.get()),
     refetchInterval: poll ? AI_POLL_INTERVAL_MS : false,
+  });
+}
+
+/** A caption track's cues, for the editor. */
+export function captionCuesQueryOptions(orgId: string, videoId: string, language: string) {
+  return queryOptions({
+    queryKey: [...queryKeys.videos(orgId), videoId, "captions", language, "cues"] as const,
+    queryFn: async () => unwrap(await api.api.v1.videos({ id: videoId }).captions({ language }).cues.get()),
+    // The editor owns the cues while it is open; never refetch under the person typing.
+    staleTime: Number.POSITIVE_INFINITY,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** A video's review status and history. */
+export function reviewQueryOptions(orgId: string, videoId: string) {
+  return queryOptions({
+    queryKey: [...queryKeys.videos(orgId), videoId, "review"] as const,
+    queryFn: async () => unwrap(await api.api.v1.videos({ id: videoId }).review.get()),
   });
 }
 

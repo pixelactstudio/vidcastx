@@ -11,6 +11,8 @@ import {
 import {
   aiPatch,
   aiValues,
+  videoPatch,
+  videoValues,
   brandingPatch,
   brandingValues,
   livePatch,
@@ -29,6 +31,7 @@ import {
 const settings: OrganizationSettings = {
   defaultVisibility: "private",
   defaultFolderId: null,
+  requireReview: false,
   aiEnabled: true,
   aiCaptions: true,
   aiChapters: true,
@@ -181,6 +184,17 @@ describe("branding section", () => {
     expect(BrandingSchema.safeParse({ ...brandingValues(settings), brandLogoUrl: "http://x.dev/l.png" }).success).toBe(
       false,
     );
+  });
+});
+
+describe("video section", () => {
+  it("carries the review requirement both ways", () => {
+    expect(videoValues({ ...settings, requireReview: true })).toMatchObject({ requireReview: true });
+    expect(videoPatch({ defaultVisibility: "public", defaultFolderId: null, requireReview: true })).toEqual({
+      defaultVisibility: "public",
+      defaultFolderId: null,
+      requireReview: true,
+    });
   });
 });
 

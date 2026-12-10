@@ -20,6 +20,8 @@ const LANGUAGE_TAG = /^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$/;
 export const VideoDefaultsSchema = z.object({
   defaultVisibility: z.enum(["private", "public"]),
   defaultFolderId: z.string().nullable(),
+  /** Members' videos need an owner's or admin's approval before they go public. */
+  requireReview: z.boolean(),
 });
 export type VideoDefaultsValues = z.infer<typeof VideoDefaultsSchema>;
 

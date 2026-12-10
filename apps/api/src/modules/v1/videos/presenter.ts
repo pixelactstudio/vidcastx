@@ -5,6 +5,7 @@ import { masterPlaylistUrl, posterUrl, previewUrl as previewRouteUrl } from "@se
 
 import { EXTRA_CODECS } from "@vidcastx/queue/types";
 
+import { accessibilitySummary } from "./accessibility";
 import { transcoderFailureMessage } from "./failure-reasons";
 
 /** A stored codec name the API knows; the column is plain text. */
@@ -13,6 +14,28 @@ function isExtraCodec(value: string): value is ExtraCodec {
 }
 
 type Video = typeof videos.$inferSelect;
+
+/**
+ * What the presenter reads beyond the row, for the accessibility summary. Load it with
+ * `PRESENTED_RELATIONS` in every query whose rows are presented; a row without it (a new draft, a
+ * deleted video) has no captions or transcript, which is then true.
+ */
+export interface PresentedRelations {
+  captionTracks?: { forced: boolean; reviewedAt: Date | null }[];
+  transcripts?: { status: string; deletedAt: Date | null }[];
+}
+
+/** The `with` of a relational query whose rows go to `presentVideo`. */
+export const PRESENTED_RELATIONS = {
+  assets: { columns: { type: true, storageKey: true } },
+  captionTracks: { columns: { forced: true, reviewedAt: true } },
+  transcripts: { columns: { status: true, deletedAt: true } },
+} as const;
+
+/** A finished transcript that is not deleted. */
+function hasTranscript(transcripts: PresentedRelations["transcripts"]): boolean {
+  return (transcripts ?? []).some((transcript) => transcript.status === "completed" && transcript.deletedAt === null);
+}
 
 export interface AssetRef {
   type: AssetType;
@@ -81,7 +104,11 @@ async function imageUrls(video: Video, assetsByType: Map<AssetType, AssetRef>, s
 }
 
 /** Build the public video shape: an explicit allowlist plus derived URLs. */
-export async function presentVideo(video: Video, assetRefs: AssetRef[] = [], { stableUrls = false } = {}) {
+export async function presentVideo(
+  video: Video & PresentedRelations,
+  assetRefs: AssetRef[] = [],
+  { stableUrls = false } = {},
+) {
   const assetsByType = new Map(assetRefs.map((a) => [a.type, a]));
   const { thumbnailUrl, previewUrl } = await imageUrls(video, assetsByType, stableUrls);
   // Players stream through the API proxy, never straight from the bucket.
@@ -106,6 +133,17 @@ export async function presentVideo(video: Video, assetRefs: AssetRef[] = [], { s
     resolution: video.resolution,
     aspectRatio: video.aspectRatio,
     views: video.views,
+    tags: video.tags,
+    metadata: video.metadata ?? {},
+    audioDescription: video.audioDescription,
+    accessibility: accessibilitySummary({
+      captionTracks: video.captionTracks ?? [],
+      hasTranscript: hasTranscript(video.transcripts),
+      audioDescription: video.audioDescription,
+    }),
+    reviewStatus: video.reviewStatus,
+    takenDownAt: video.takenDownAt,
+    takedownReason: video.takedownReason,
     scheduledAt: video.scheduledAt,
     publishedAt: video.publishedAt,
     createdAt: video.createdAt,

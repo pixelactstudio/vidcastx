@@ -25,8 +25,16 @@ import { signPlaybackToken } from "@server/modules/v1/playback/token";
 import { masterPlaylistUrl } from "@server/modules/v1/playback/urls";
 import { presentTrack, TRANSLATE_REFUSALS } from "@server/modules/v1/videos/captions";
 import { emitVideoEvent } from "@server/modules/v1/videos/events";
+import {
+  MAX_METADATA_VALUE_LENGTH,
+  MAX_TAG_LENGTH,
+  MAX_TAGS,
+  METADATA_KEY_PATTERN,
+  parseTagFilter,
+} from "@server/modules/v1/videos/labels";
 import { decodeListCursor } from "@server/modules/v1/videos/list-cursor";
 import { presentVideo } from "@server/modules/v1/videos/presenter";
+import { mustStartPrivate, publishRefusal } from "@server/modules/v1/videos/publishing";
 import { VideoService } from "@server/modules/v1/videos/service";
 import { z } from "zod";
 
@@ -141,6 +149,13 @@ const Language = z
   .describe("BCP 47 language tag, e.g. `en` or `pt-BR`");
 const ExternalId = z.string().min(1).max(128).describe("Your own ID for the video, such as a record ID. Not unique.");
 const Passthrough = z.string().max(1000).describe("Up to 1,000 characters of your own data, returned untouched");
+const Tags = z
+  .array(z.string().min(1).max(MAX_TAG_LENGTH))
+  .max(MAX_TAGS)
+  .describe("Labels for organizing the library; stored lowercase. Sending them replaces the video's tags.");
+const Metadata = z
+  .record(z.string().regex(new RegExp(METADATA_KEY_PATTERN)), z.string().max(MAX_METADATA_VALUE_LENGTH))
+  .describe("Your own key-value data (string values). Sending it replaces the whole object.");
 
 /** Owners and admins (and API keys) only: the REST routes behind these tools need the same. */
 const MANAGER_ONLY = "This needs an owner or admin role";
@@ -179,6 +194,8 @@ const listVideos = defineTool({
     externalId: z.string().min(1).max(128).optional().describe("Only videos with this external ID (your own ID)"),
     createdAfter: Timestamp.optional().describe("Only videos created strictly after this time (ISO 8601)"),
     createdBefore: Timestamp.optional().describe("Only videos created strictly before this time (ISO 8601)"),
+    tag: z.string().min(1).max(1000).optional().describe("Comma-separated tags; only videos carrying every one"),
+    metadata: Metadata.optional().describe("Only videos whose metadata holds every one of these key-value pairs"),
     limit: z.number().int().min(1).max(100).default(20).describe("Videos per page"),
     cursor: z.string().min(1).optional().describe("`nextCursor` from the previous page"),
   }),
@@ -197,6 +214,8 @@ const listVideos = defineTool({
       externalId: input.externalId,
       createdAfter: input.createdAfter === undefined ? undefined : new Date(input.createdAfter),
       createdBefore: input.createdBefore === undefined ? undefined : new Date(input.createdBefore),
+      tags: parseTagFilter(input.tag),
+      metadata: input.metadata,
     });
     return ok({ total, nextCursor, videos });
   },
@@ -323,11 +342,18 @@ const createVideoFromUrl = defineTool({
     folderId: FolderId.optional().describe("Folder to put the video in (from list_folders); the root by default"),
     externalId: ExternalId.optional(),
     passthrough: Passthrough.optional(),
+    tags: Tags.optional(),
+    metadata: Metadata.optional(),
   }),
   scope: "videos:write",
   hints: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   run: async ({ url, ...settings }, { principal }) => {
-    const created = await VideoService.createDraft(principal.userId, principal.orgId, { input: { url }, ...settings });
+    const reviewFirst = await mustStartPrivate(principal);
+    const created = await VideoService.createDraft(principal.userId, principal.orgId, {
+      input: { url },
+      ...settings,
+      ...(reviewFirst ? { visibility: "private" as const } : {}),
+    });
     if (!created.ok) return refuse(created.error.replace("input.url", "url"));
     await emitVideoEvent("video.created", created.video.id);
     await startIngest({ videoId: created.video.id, orgId: principal.orgId, url });
@@ -370,10 +396,13 @@ async function patchVideo(videoId: string, patch: VideoPatch, context: ToolConte
   const found = await ownVideo(videoId, context);
   if (!found) return refuse(VIDEO_NOT_FOUND);
   if (!canEditVideo(context.principal, found)) return refuse(EDIT_VIDEO_FORBIDDEN);
+  const refusal = await publishRefusal(context.principal, found, patch);
+  if (refusal) return refuse(refusal.error);
 
   const updated = await VideoService.updateMetadata(found.id, context.principal.orgId, patch);
   if (!updated.ok) return refuse(updated.error);
   await emitVideoEvent("video.updated", found.id);
+  if (updated.published) await emitVideoEvent("video.published", found.id);
 
   const current = await ownVideo(found.id, context);
   if (!current) return refuse(VIDEO_NOT_FOUND);
@@ -385,7 +414,7 @@ const updateVideo = defineTool({
   name: "update_video",
   title: "Update a video",
   description:
-    "Change a video's title, description, folder, pin, external ID or passthrough data. Who may watch it is set_video_visibility's job. Returns the updated video.",
+    "Change a video's title, description, folder, pin, tags, metadata, external ID or passthrough data. Who may watch it is set_video_visibility's job. Returns the updated video.",
   input: z.object({
     videoId: VideoId,
     title: z.string().trim().min(1).max(200).optional().describe("New title"),
@@ -394,6 +423,8 @@ const updateVideo = defineTool({
     pinned: z.boolean().optional().describe("Pin the video at the top of its folder"),
     externalId: ExternalId.nullable().optional(),
     passthrough: Passthrough.nullable().optional(),
+    tags: Tags.optional(),
+    metadata: Metadata.optional(),
   }),
   scope: "videos:write",
   hints: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },

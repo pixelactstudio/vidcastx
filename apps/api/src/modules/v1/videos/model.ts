@@ -1,3 +1,4 @@
+import { MAX_CUE_TEXT, MAX_CUES } from "@server/captions/cues";
 import { LANGUAGE_PATTERN, MAX_CAPTIONS_BYTES } from "@server/captions/webvtt";
 import { createSelectSchema } from "drizzle-typebox";
 import { t } from "elysia";
@@ -11,8 +12,18 @@ import {
   STATIC_RENDITION_STATUSES,
 } from "@vidcastx/database/schema/media-schema";
 import { shareLinks, videoPlaybackIds } from "@vidcastx/database/schema/playback-schema";
-import { MP4_SUPPORT_VALUES, PLAYBACK_POLICIES, videos, videoStatusEnum } from "@vidcastx/database/schema/video-schema";
+import {
+  AUDIO_DESCRIPTION_STATES,
+  MP4_SUPPORT_VALUES,
+  PLAYBACK_POLICIES,
+  REVIEW_STATUSES,
+  videos,
+  videoStatusEnum,
+} from "@vidcastx/database/schema/video-schema";
 import { EXTRA_CODECS } from "@vidcastx/queue/types";
+
+import { CAPTION_STATUSES } from "./accessibility";
+import { MAX_METADATA_KEYS, MAX_METADATA_VALUE_LENGTH, MAX_TAG_LENGTH, MAX_TAGS, METADATA_KEY_PATTERN } from "./labels";
 
 /**
  * Schemas derived from Drizzle table using drizzle-typebox
@@ -21,8 +32,46 @@ import { EXTRA_CODECS } from "@vidcastx/queue/types";
 
 const _videoSelect = createSelectSchema(videos);
 
+export const Tags = t.Array(t.String({ minLength: 1, maxLength: MAX_TAG_LENGTH }), {
+  maxItems: MAX_TAGS,
+  description: `Labels for organizing and filtering, at most ${String(MAX_TAGS)} of ${String(MAX_TAG_LENGTH)} characters each. Stored lowercase, each once; no commas.`,
+});
+
+export const Metadata = t.Record(
+  t.String({ pattern: METADATA_KEY_PATTERN }),
+  t.String({ maxLength: MAX_METADATA_VALUE_LENGTH }),
+  {
+    maxProperties: MAX_METADATA_KEYS,
+    description: `Your own key-value data, at most ${String(MAX_METADATA_KEYS)} keys (letters, digits, \`_\`, \`.\`, \`-\`, up to 64 characters) with string values of up to ${String(MAX_METADATA_VALUE_LENGTH)} characters. Filter the list with \`metadata[key]=value\`. Sending it replaces the whole object.`,
+  },
+);
+
+// Not t.UnionEnum: it defaults to its first value, so every update would state the audio description.
+export const AudioDescription = t.Union(
+  [t.Literal(AUDIO_DESCRIPTION_STATES[0]), t.Literal(AUDIO_DESCRIPTION_STATES[1])],
+  {
+    description:
+      "Audio description (WCAG 1.2.5): `included` when the video is described, `not_needed` when nothing visual needs describing. Null: not stated.",
+  },
+);
+
+const AccessibilitySchema = t.Object(
+  {
+    captions: t.UnionEnum(CAPTION_STATUSES, {
+      description:
+        "`none` (no caption track), `auto` (only tracks no person has checked) or `reviewed` (a person uploaded, edited or approved a track)",
+    }),
+    transcript: t.Boolean({ description: "A finished transcript exists" }),
+    audioDescription: t.Nullable(AudioDescription),
+    complete: t.Boolean({
+      description: "Reviewed captions and a stated audio description: what WCAG 2.2 AA asks of prerecorded video",
+    }),
+  },
+  { description: "How accessible the video is, computed from its captions, transcript and audio description" },
+);
+
 // Public video shape — an explicit allowlist (fail closed). Internal columns
-// (orgId, uploaderId, errorReason, masterAccessUrl, metadata) never leave the API.
+// (orgId, uploaderId, errorReason, masterAccessUrl, takenDownBy) never leave the API.
 export const VideoResponse = t.Composite([
   t.Pick(_videoSelect, [
     "id",
@@ -49,6 +98,19 @@ export const VideoResponse = t.Composite([
     "sourceDeletedAt",
   ]),
   t.Object({
+    tags: t.Array(t.String()),
+    metadata: t.Record(t.String(), t.String(), { description: "Your own key-value data" }),
+    audioDescription: t.Nullable(AudioDescription),
+    accessibility: AccessibilitySchema,
+    reviewStatus: t.Nullable(
+      t.UnionEnum(REVIEW_STATUSES, {
+        description: "Review before publishing: `pending`, `approved` or `changes_requested`; null when never reviewed",
+      }),
+    ),
+    takenDownAt: t.Nullable(
+      t.Date({ description: "Set while an owner or admin has taken the video down; it does not play" }),
+    ),
+    takedownReason: t.Nullable(t.String({ description: "Why it was taken down (the team's note)" })),
     aiEnabled: t.Nullable(
       t.Boolean({
         description:
@@ -172,13 +234,23 @@ export const CreateVideoBody = t.Object({
   passthrough: t.Optional(t.Nullable(Passthrough)),
   aiEnabled: t.Optional(t.Nullable(AiEnabled)),
   aiLanguage: t.Optional(t.Nullable(AiLanguage)),
+  tags: t.Optional(Tags),
+  metadata: t.Optional(Metadata),
 });
 
 // Update video metadata: at least one field, with the same limits as on create.
 export const UpdateVideoBody = t.Composite(
   [
-    t.Partial(t.Pick(_videoSelect, ["visibility", "scheduledAt", "folderId", "pinned"])),
+    t.Partial(t.Pick(_videoSelect, ["visibility", "folderId", "pinned"])),
     t.Object({
+      scheduledAt: t.Optional(
+        t.Nullable(
+          t.Date({
+            description:
+              "When to make the private video public (ISO 8601, in the future); null cancels the schedule. Needs an approved review from a member when the organization requires review.",
+          }),
+        ),
+      ),
       title: t.Optional(t.String({ minLength: 1, maxLength: 200 })),
       description: t.Optional(t.Nullable(t.String({ maxLength: 5000 }))),
       externalId: t.Optional(t.Nullable(ExternalId)),
@@ -202,6 +274,9 @@ export const UpdateVideoBody = t.Composite(
           }),
         ),
       ),
+      tags: t.Optional(Tags),
+      metadata: t.Optional(Metadata),
+      audioDescription: t.Optional(t.Nullable(AudioDescription)),
     }),
   ],
   { minProperties: 1, description: "Send at least one field; only those change." },
@@ -225,6 +300,33 @@ export const ListVideosQuery = t.Object({
   createdBefore: t.Optional(
     t.String({ format: "date-time", description: "Only videos created strictly before this time (ISO 8601)." }),
   ),
+  tag: t.Optional(
+    t.String({
+      minLength: 1,
+      maxLength: 1000,
+      description: "Comma-separated tags; only videos carrying every one of them.",
+    }),
+  ),
+  captions: t.Optional(
+    t.Union(
+      CAPTION_STATUSES.map((value) => t.Literal(value)),
+      { description: "Only videos whose captions are `none`, `auto` or `reviewed`." },
+    ),
+  ),
+  accessibility: t.Optional(
+    t.Union([t.Literal("complete"), t.Literal("incomplete")], {
+      description:
+        "Only videos whose accessibility is `complete` (reviewed captions and a stated audio description) or not.",
+    }),
+  ),
+  review: t.Optional(
+    t.Union(
+      REVIEW_STATUSES.map((value) => t.Literal(value)),
+      { description: "Only videos in this review status." },
+    ),
+  ),
+  scheduled: t.Optional(t.BooleanString({ description: "`true`: only videos scheduled to be published." })),
+  takenDown: t.Optional(t.BooleanString({ description: "`true`: only taken-down videos; `false`: none of them." })),
 });
 
 // Mint a playback token; TTL defaults to the organization's setting (one hour unless changed), at most seven days
@@ -246,6 +348,22 @@ export const PlaybackTokenBody = t.Optional(
   t.Object({
     ttlSeconds: t.Optional(TokenTtl),
     playbackId: t.Optional(TokenPlaybackId),
+  }),
+);
+
+/** The identifier of a viewer in the customer's own system (MKT-27). */
+export const VIEWER_ID_PATTERN = "^[A-Za-z0-9_.:@-]{1,128}$";
+const ViewerId = t.String({
+  pattern: VIEWER_ID_PATTERN,
+  description:
+    "Your own identifier of the viewer (a user ID, at most 128 letters, digits and `_.:@-`). Signs this viewer into the token: the player records their progress, and resumes where they stopped. Works for public videos too.",
+});
+
+export const VideoPlaybackTokenBody = t.Optional(
+  t.Object({
+    ttlSeconds: t.Optional(TokenTtl),
+    playbackId: t.Optional(TokenPlaybackId),
+    viewerId: t.Optional(ViewerId),
   }),
 );
 
@@ -305,6 +423,10 @@ export const VideoListResponse = t.Object({
   total: t.Numeric(),
   nextCursor: t.Nullable(t.String({ description: "Pass as `cursor` for the next page; null on the last page." })),
   videos: t.Array(VideoResponse),
+});
+
+export const VideoTagsResponse = t.Object({
+  tags: t.Array(t.Object({ tag: t.String(), count: t.Integer({ minimum: 1 }) })),
 });
 
 // Create response
@@ -598,6 +720,14 @@ export const CaptionTrackResponse = t.Object({
   }),
   default: t.Boolean({ description: "Players show this track without the viewer turning captions on" }),
   forced: t.Boolean({ description: "Forced narrative: shown whatever the viewer picked" }),
+  reviewed: t.Boolean({
+    description:
+      "A person checked the track: they uploaded or edited it, or marked it reviewed. Machine-made tracks start unreviewed.",
+  }),
+  reviewedAt: t.Nullable(t.Date({ description: "When it was reviewed; null while unreviewed" })),
+  reviewedBy: t.Nullable(
+    t.String({ description: "The user who reviewed it; null while unreviewed or when an API key did" }),
+  ),
   url: t.String({ description: "Presigned WebVTT URL" }),
   createdAt: t.Date(),
   updatedAt: t.Date(),
@@ -618,6 +748,9 @@ export const UpdateCaptionsBody = t.Object(
       t.Boolean({ description: "Make this the video's default track; `true` clears the flag on the others" }),
     ),
     forced: t.Optional(t.Boolean({ description: "Forced narrative" })),
+    reviewed: t.Optional(
+      t.Boolean({ description: "Mark the track reviewed by you (`true`) or back to unreviewed (`false`)" }),
+    ),
   },
   { description: "Only the fields sent change; an empty body changes nothing" },
 );
@@ -635,11 +768,54 @@ export const UploadCaptionsBody = t.Object({
       description: "What players show in their captions menu. Defaults to the language's name, e.g. `English`.",
     }),
   ),
-  vtt: t.String({
-    minLength: 1,
-    maxLength: MAX_CAPTIONS_BYTES,
-    description: "The WebVTT file's contents, at most 1 MB",
+  vtt: t.Optional(
+    t.String({
+      minLength: 1,
+      maxLength: MAX_CAPTIONS_BYTES,
+      description: "The WebVTT file's contents, at most 1 MB. Send this or `srt`.",
+    }),
+  ),
+  srt: t.Optional(
+    t.String({
+      minLength: 1,
+      maxLength: MAX_CAPTIONS_BYTES,
+      description: "A SubRip (SRT) file's contents, at most 1 MB; stored as WebVTT. Send this or `vtt`.",
+    }),
+  ),
+  reviewed: t.Optional(
+    t.Boolean({ description: "Whether a person checked the file. Default `true`: an upload counts as reviewed." }),
+  ),
+});
+
+const EditableCueSchema = t.Object({
+  start: t.Number({ minimum: 0, description: "Seconds from the start" }),
+  end: t.Number({ minimum: 0, description: "Seconds from the start; after `start`" }),
+  text: t.String({ minLength: 1, maxLength: MAX_CUE_TEXT, description: "The cue's text; line breaks allowed" }),
+  settings: t.Optional(t.String({ maxLength: 200, description: "WebVTT cue settings such as `line:90% align:start`" })),
+});
+
+export const CaptionCuesResponse = t.Object({
+  language: t.String(),
+  label: t.String(),
+  cues: t.Array(EditableCueSchema),
+});
+
+export const SaveCaptionCuesBody = t.Object({
+  cues: t.Array(EditableCueSchema, {
+    minItems: 1,
+    maxItems: MAX_CUES,
+    description: "Every cue of the track, in any order; they are stored sorted by start time",
   }),
+  label: t.Optional(
+    t.String({ minLength: 1, maxLength: 100, description: "New label; the track keeps its own when left out" }),
+  ),
+  reviewed: t.Optional(t.Boolean({ description: "Whether the edit counts as a review. Default `true`." })),
+});
+
+export const CaptionFileQuery = t.Object({
+  format: t.Optional(
+    t.Union([t.Literal("vtt"), t.Literal("srt")], { description: "`vtt` (default) or `srt` (SubRip)" }),
+  ),
 });
 
 export const TranslateCaptionsBody = t.Object({

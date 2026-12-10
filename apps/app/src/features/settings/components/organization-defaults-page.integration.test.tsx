@@ -12,6 +12,7 @@ const stored = {
   defaultVisibility: "private",
   defaultFolderId: null,
   requireTwoFactor: false,
+  requireReview: false,
   aiEnabled: true,
   aiCaptions: true,
   aiChapters: true,
@@ -77,6 +78,20 @@ describe("Defaults page", () => {
     await waitFor(() => {
       expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([
         { trashRetentionDays: 7, sourceRetentionDays: 90, playbackTokenTtlSeconds: 900 },
+      ]);
+    });
+  });
+
+  test("makes members' videos wait for review", async () => {
+    const api = fakeSettingsServer();
+    const { user } = await renderInApp(<OrganizationDefaultsPage />, { role: "owner" });
+
+    await user.click(await screen.findByRole("switch", { name: "Review before publishing" }));
+    await user.click(screen.getAllByRole("button", { name: "Save" })[0] ?? document.body);
+
+    await waitFor(() => {
+      expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([
+        expect.objectContaining({ requireReview: true }),
       ]);
     });
   });

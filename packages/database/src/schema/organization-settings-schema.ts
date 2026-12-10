@@ -66,6 +66,12 @@ export const organizationSettings = pgTable("organization_settings", {
   liveRecordingVisibility: visibilityEnum("live_recording_visibility"),
 
   /**
+   * Review before publishing (MKT-19): on, a member's video becomes public (directly or by schedule)
+   * only after an owner or admin approved it. Owners, admins and API keys publish without review.
+   */
+  requireReview: boolean("require_review").notNull().default(false),
+
+  /**
    * Members must turn on two-factor authentication before they can use the
    * organization from a browser. API keys are not affected.
    */

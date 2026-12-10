@@ -21,6 +21,10 @@ export interface VideoPatch {
   pinned?: boolean;
   externalId?: string | null;
   passthrough?: string | null;
+  tags?: string[];
+  metadata?: Record<string, string>;
+  audioDescription?: "included" | "not_needed" | null;
+  scheduledAt?: Date | null;
 }
 
 /** `POST /v1/videos` with `input.url`: the API fetches the file itself. */
@@ -225,7 +229,7 @@ export function useRerunAi(videoId: string) {
 export function useUploadCaptions(videoId: string) {
   const invalidate = useInvalidateVideos();
   return useMutation({
-    mutationFn: async (body: { language: string; label?: string; vtt: string }) =>
+    mutationFn: async (body: { language: string; label?: string; vtt?: string; srt?: string }) =>
       unwrap(await api.api.v1.videos({ id: videoId }).captions.post(body)),
     onSuccess: async (track) => {
       toast.success(`${track.label} captions saved`);
@@ -254,6 +258,7 @@ export interface CaptionSettingsPatch {
   default?: boolean;
   forced?: boolean;
   kind?: "subtitles" | "captions";
+  reviewed?: boolean;
 }
 
 /** Makes a track the default, forced, or closed captions (SDH) (CFGO-05). */
@@ -496,6 +501,73 @@ export function useCancelReplacement(videoId: string) {
       await invalidate();
     },
     onError: reportFailure("Could not cancel the replacement"),
+  });
+}
+
+/** Saves the caption editor's cues: the track becomes an uploaded, reviewed one. */
+export function useSaveCaptionCues(videoId: string) {
+  const invalidate = useInvalidateVideos();
+  return useMutation({
+    mutationFn: async (input: {
+      language: string;
+      cues: { start: number; end: number; text: string; settings?: string }[];
+    }) =>
+      unwrap(
+        await api.api.v1.videos({ id: videoId }).captions({ language: input.language }).cues.put({ cues: input.cues }),
+      ),
+    onSuccess: async (track) => {
+      toast.success(`${track.label} captions saved`);
+      await invalidate();
+    },
+    onError: reportFailure("Could not save the captions"),
+  });
+}
+
+/** Downloads a caption track as a WebVTT or SRT file. */
+export function useDownloadCaptions(videoId: string) {
+  return useMutation({
+    mutationFn: async (input: { language: string; format: "vtt" | "srt" }) => {
+      const text = unwrap(
+        await api.api.v1
+          .videos({ id: videoId })
+          .captions({ language: input.language })
+          .file.get({ query: { format: input.format } }),
+      );
+      const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${videoId}.${input.language}.${input.format}`;
+      link.click();
+      URL.revokeObjectURL(url);
+    },
+    onError: reportFailure("Could not download the captions"),
+  });
+}
+
+/** Asks for review, approves, sends back or comments (MKT-19). */
+export function useReviewStep(videoId: string) {
+  const invalidate = useInvalidateVideos();
+  return useMutation({
+    mutationFn: async (input: { action: "request" | "approve" | "request_changes" | "comment"; comment?: string }) =>
+      unwrap(await api.api.v1.videos({ id: videoId }).review.post(input)),
+    onSuccess: invalidate,
+    onError: reportFailure("Could not update the review"),
+  });
+}
+
+/** Takes a video down (it stops playing everywhere) or reinstates it (MKT-36). */
+export function useTakedown(videoId: string) {
+  const invalidate = useInvalidateVideos();
+  return useMutation({
+    mutationFn: async (input: { action: "takedown"; reason: string } | { action: "reinstate" }) =>
+      input.action === "takedown"
+        ? unwrap(await api.api.v1.videos({ id: videoId }).takedown.post({ reason: input.reason }))
+        : unwrap(await api.api.v1.videos({ id: videoId }).reinstate.post()),
+    onSuccess: async (_result, input) => {
+      toast.success(input.action === "takedown" ? "Video taken down" : "Video reinstated");
+      await invalidate();
+    },
+    onError: reportFailure("Could not change the takedown"),
   });
 }
 

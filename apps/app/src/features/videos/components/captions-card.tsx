@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Captions, FileText, MoreHorizontal, Trash2, X } from "lucide-react";
+import { Captions, Download, FileText, MoreHorizontal, Pencil, Trash2, X } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
@@ -9,6 +9,7 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@vidcastx/ui/components/dropdown-menu";
@@ -22,6 +23,7 @@ import { FormError } from "#app/components/form/form-error";
 import { useAppForm } from "#app/components/form/use-app-form";
 import {
   useDeleteCaptions,
+  useDownloadCaptions,
   useTranslateCaptions,
   useUpdateCaptionSettings,
   useUploadCaptions,
@@ -50,6 +52,8 @@ interface CaptionsCardProps {
   canManage: boolean;
   /** Translations are running: refresh the list until they are done. */
   translating?: boolean;
+  /** Opens the caption editor on a track (owners and admins). */
+  onEdit?: (language: string) => void;
 }
 
 /** Default, closed captions (SDH) and forced: how players treat the track (CFGO-05). */
@@ -98,14 +102,30 @@ function TrackSettingsMenu({ track, videoId }: { track: CaptionTrack; videoId: s
         >
           Forced (foreign lines only)
         </DropdownMenuCheckboxItem>
+        <DropdownMenuCheckboxItem
+          checked={track.reviewed}
+          onCheckedChange={(checked) => {
+            change({ reviewed: checked });
+          }}
+        >
+          Reviewed by a person
+        </DropdownMenuCheckboxItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
 }
 
-function TrackRow({ track, videoId, canManage }: { track: CaptionTrack; videoId: string; canManage: boolean }) {
+interface TrackRowProps {
+  track: CaptionTrack;
+  videoId: string;
+  canManage: boolean;
+  onEdit?: ((language: string) => void) | undefined;
+}
+
+function TrackRow({ track, videoId, canManage, onEdit }: TrackRowProps) {
   const [confirming, setConfirming] = useState(false);
   const remove = useDeleteCaptions(videoId);
+  const download = useDownloadCaptions(videoId);
 
   return (
     <li className="flex items-center justify-between gap-2 text-xs">
@@ -117,6 +137,42 @@ function TrackRow({ track, videoId, canManage }: { track: CaptionTrack; videoId:
         {track.kind === "captions" ? <Badge variant="outline">SDH</Badge> : null}
         {track.forced ? <Badge variant="outline">Forced</Badge> : null}
         <Badge variant="outline">{SOURCE_LABELS[track.source]}</Badge>
+        {track.reviewed ? <Badge variant="secondary">Reviewed</Badge> : null}
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={<Button variant="ghost" size="icon-sm" aria-label={`Download ${track.label} captions`} />}
+          >
+            <Download />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem
+              onClick={() => {
+                download.mutate({ language: track.language, format: "vtt" });
+              }}
+            >
+              WebVTT (.vtt)
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => {
+                download.mutate({ language: track.language, format: "srt" });
+              }}
+            >
+              SubRip (.srt)
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        {canManage && onEdit ? (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Edit ${track.label} captions`}
+            onClick={() => {
+              onEdit(track.language);
+            }}
+          >
+            <Pencil />
+          </Button>
+        ) : null}
         {canManage ? <TrackSettingsMenu track={track} videoId={videoId} /> : null}
         {canManage ? (
           <Button
@@ -178,7 +234,7 @@ function UploadCaptionsForm({ videoId }: { videoId: string }) {
     onSubmit: async ({ value, formApi }) => {
       setSubmitError(null);
       if (!file) {
-        setSubmitError("Choose a WebVTT (.vtt) file");
+        setSubmitError("Choose a WebVTT (.vtt) or SubRip (.srt) file");
         return;
       }
       if (file.size > MAX_CAPTIONS_BYTES) {
@@ -186,7 +242,7 @@ function UploadCaptionsForm({ videoId }: { videoId: string }) {
         return;
       }
       try {
-        await upload.mutateAsync(captionUploadBody(value, await file.text()));
+        await upload.mutateAsync(captionUploadBody(value, await file.text(), file.name));
         formApi.reset();
         setFile(null);
       } catch (error) {
@@ -220,8 +276,8 @@ function UploadCaptionsForm({ videoId }: { videoId: string }) {
         />
       ) : (
         <FileDropzone
-          accept=".vtt,text/vtt"
-          title="WebVTT file"
+          accept=".vtt,.srt,text/vtt,application/x-subrip"
+          title="WebVTT or SRT file"
           description="At most 1 MB. Replaces the track in that language."
           buttonLabel="Choose file"
           className="py-5"
@@ -230,7 +286,7 @@ function UploadCaptionsForm({ videoId }: { videoId: string }) {
             setSubmitError(null);
           }}
           onReject={() => {
-            setSubmitError("Choose a WebVTT (.vtt) file");
+            setSubmitError("Choose a WebVTT (.vtt) or SubRip (.srt) file");
           }}
         />
       )}
@@ -293,7 +349,7 @@ function TranslateCaptionsForm({ videoId }: { videoId: string }) {
 }
 
 /** The video's caption tracks, one per language, and the translate and upload forms. */
-export function CaptionsCard({ orgId, videoId, canManage, translating = false }: CaptionsCardProps) {
+export function CaptionsCard({ orgId, videoId, canManage, translating = false, onEdit }: CaptionsCardProps) {
   const captions = useQuery(captionsQueryOptions(orgId, videoId, translating));
   const hasTracks = (captions.data?.captions.length ?? 0) > 0;
 
@@ -321,7 +377,7 @@ export function CaptionsCard({ orgId, videoId, canManage, translating = false }:
           captions.data.captions.length > 0 ? (
             <ul className="flex flex-col gap-1.5">
               {captions.data.captions.map((track) => (
-                <TrackRow key={track.language} track={track} videoId={videoId} canManage={canManage} />
+                <TrackRow key={track.language} track={track} videoId={videoId} canManage={canManage} onEdit={onEdit} />
               ))}
             </ul>
           ) : (

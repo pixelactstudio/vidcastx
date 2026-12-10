@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, test, vi } from "vitest";
+import { afterAll, describe, expect, test, vi } from "vitest";
 
 import type { BrowseResult } from "#app/features/library/types";
 import { UploadDialog } from "#app/features/library/components/upload-dialog";
@@ -69,6 +69,13 @@ async function choose(...files: File[]) {
   });
   await userEvent.setup({ pointerEventsCheck: 0, applyAccept: false }).upload(input, files);
 }
+
+// Uppy checks the online status 3 s after it starts and `destroy()` does not cancel that timer: wait it out, or it
+// fires after this file's jsdom window is gone and fails the run with "window is not defined".
+const UPPY_ONLINE_CHECK_MS = 3000;
+afterAll(async () => {
+  await new Promise((resolve) => setTimeout(resolve, UPPY_ONLINE_CHECK_MS + 100));
+}, UPPY_ONLINE_CHECK_MS + 5000);
 
 describe("Upload dialog", () => {
   test("names the video after the chosen file until the user types a title", async () => {

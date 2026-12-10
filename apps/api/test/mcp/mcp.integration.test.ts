@@ -33,7 +33,7 @@ const { storage } = useTestApp();
 const MCP_URL = "http://localhost:4001/mcp";
 
 /** Fields of the video row that must never reach a client. */
-const INTERNAL_FIELDS = ["orgId", "uploaderId", "errorReason", "masterAccessUrl", "metadata"];
+const INTERNAL_FIELDS = ["orgId", "uploaderId", "errorReason", "masterAccessUrl"];
 
 const VideoShape = z.object({
   id: z.string(),

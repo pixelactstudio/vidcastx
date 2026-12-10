@@ -236,7 +236,7 @@ export function segmentVersion(playlistUpdatedAt: Date, publishedAt: Date | null
   return publishedAt ? `${base}p${String(publishedAt.getTime())}` : base;
 }
 
-/** A ready, non-trashed video of a live organization for this playback ID, with its asset keys, from the database. */
+/** A ready video, neither trashed nor taken down, of a live organization for this playback ID, with its asset keys, from the database. */
 async function loadPlayable(playbackId: string): Promise<VideoPlayable | null> {
   const video = await db.query.videos.findFirst({
     columns: {
@@ -261,6 +261,8 @@ async function loadPlayable(playbackId: string): Promise<VideoPlayable | null> {
       eq(videos.playbackId, playbackId),
       eq(videos.status, "ready"),
       isNull(videos.deletedAt),
+      // A video taken down after an abuse report (MKT-36) stops playing everywhere.
+      isNull(videos.takenDownAt),
       inLiveOrganization(videos.orgId),
     ),
     with: {

@@ -1,0 +1,50 @@
+---
+title: Abuse reports and takedown
+description: Let viewers report a video from the watch page or embed, review the reports, and take a video down.
+---
+
+Every watch page and embed has a **Report** button. Reports go to the organization's owners and admins, who dismiss them or act on them. Taking a video down stops it playing everywhere.
+
+## Filing a report
+
+The button sends `POST /api/v1/playback/{playbackId}/reports`. A signed video needs `?token=`.
+
+| Field     | Required | Description                                                                                                  |
+| --------- | -------- | ------------------------------------------------------------------------------------------------------------ |
+| `reason`  | yes      | `sexual_content`, `child_safety`, `violence`, `harassment`, `hate`, `copyright`, `privacy`, `spam`, `other`. |
+| `details` | no       | Up to 2,000 characters.                                                                                      |
+| `email`   | no       | How to reach the reporter. The form asks for it on a copyright report.                                       |
+
+It always answers `{ "received": true }`. The same address reporting the same video twice in a day is kept once. One address can file 5 reports per 10 minutes; more answer `429`. Live streams cannot be reported this way.
+
+## The report queue
+
+| Request                      | Does                                                                               |
+| ---------------------------- | ---------------------------------------------------------------------------------- |
+| `GET /api/v1/reports`        | Reports, newest first, at most 200, and the `open` count. `?status=` filters them. |
+| `PATCH /api/v1/reports/{id}` | Sets `status` to `dismissed`, `actioned` or `open`, with an optional `resolution`. |
+
+`PATCH` with `{"status": "actioned", "takeDown": true}` also takes the video down. Each report carries its video's `id`, `title`, `playbackId`, `visibility` and `takenDown`.
+
+## Takedown
+
+| Request                              | Does                                                                                    |
+| ------------------------------------ | --------------------------------------------------------------------------------------- |
+| `POST /api/v1/videos/{id}/takedown`  | Takes the video down, with a `reason` for the team. Its open reports become `actioned`. |
+| `POST /api/v1/videos/{id}/reinstate` | Lets it play again.                                                                     |
+
+A taken-down video stays in the library with `takenDownAt` and `takedownReason` set. Its watch page, embed, HLS playlists and playlist pages stop playing it. Taking down a video twice, or reinstating one that is not down, answers `409`.
+
+Only owners, admins and API keys can read the queue, resolve reports, take down and reinstate. API keys need the `videos` scope.
+
+## Webhooks
+
+| Event                  | Sent when                               | `data`                                                                      |
+| ---------------------- | --------------------------------------- | --------------------------------------------------------------------------- |
+| `abuse_report.created` | A viewer filed a report (not a repeat). | `{ "video": { … }, "report": { id, videoId, reason, details, createdAt } }` |
+| `video.taken_down`     | A video was taken down.                 | The video.                                                                  |
+| `video.reinstated`     | A taken-down video was reinstated.      | The video.                                                                  |
+
+## Not included
+
+Vidcastx does not scan uploads with a content classifier or match them against known material with perceptual hashes. Both need a model or library the install does not ship. Reports from viewers and your own review are the tools for now.

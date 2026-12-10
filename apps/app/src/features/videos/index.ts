@@ -13,6 +13,7 @@ export {
   videoCountQueryOptions,
   videoListQueryOptions,
   videoQueryOptions,
+  videoTagsQueryOptions,
 } from "./api/video-queries";
 export { VideoStatusBadge } from "./components/video-status-badge";
 export { VideoThumbnail } from "./components/video-thumbnail";

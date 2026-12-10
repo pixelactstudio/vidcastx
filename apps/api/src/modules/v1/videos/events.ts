@@ -1,5 +1,5 @@
 import type { Executor } from "@server/webhooks/emit";
-import type { CaptionTrackEvent } from "@server/webhooks/events";
+import type { AbuseReportEvent, CaptionTrackEvent, ReviewEvent, ViewerProgressEvent } from "@server/webhooks/events";
 import type { SQL } from "@vidcastx/database";
 import { tryCatch } from "@server/utils/try-catch";
 import { emitEvent, stageEvent } from "@server/webhooks/emit";
@@ -9,7 +9,7 @@ import { db } from "@vidcastx/database/client";
 import { videos } from "@vidcastx/database/schema/video-schema";
 
 import { presentStaticRenditions } from "../media/presenter";
-import { presentVideo } from "./presenter";
+import { PRESENTED_RELATIONS, presentVideo } from "./presenter";
 
 type Video = typeof videos.$inferSelect;
 
@@ -26,7 +26,7 @@ async function bestEffort(label: string, task: Promise<unknown>): Promise<void> 
 async function presentedVideo(videoId: string, executor: Pick<typeof db, "query"> = db) {
   const video = await executor.query.videos.findFirst({
     where: eq(videos.id, videoId),
-    with: { assets: { columns: { type: true, storageKey: true } } },
+    with: PRESENTED_RELATIONS,
   });
   // A replacement (MKT-44) is hidden: its owner hears about the video it replaces.
   if (!video || video.replacesVideoId !== null) return null;
@@ -46,7 +46,12 @@ export async function emitVideoEvent(
     | "video.trashed"
     | "video.restored"
     | "video.ai.ready"
-    | "video.ai.failed",
+    | "video.ai.failed"
+    | "video.published"
+    | "video.accessibility.complete"
+    | "video.accessibility.incomplete"
+    | "video.taken_down"
+    | "video.reinstated",
   videoId: string,
 ): Promise<void> {
   await bestEffort(
@@ -107,6 +112,39 @@ export async function emitCaptionsDeleted(videoId: string, track: CaptionTrackEv
     (async () => {
       const presented = await presentedVideo(videoId);
       if (presented) await emitEvent(presented.orgId, "video.captions.deleted", { video: presented.video, track });
+    })(),
+  );
+}
+
+/** Emit `video.review.updated` for a review step that was just recorded. */
+export async function emitReviewUpdated(videoId: string, review: ReviewEvent): Promise<void> {
+  await bestEffort(
+    `video.review.updated for ${videoId}`,
+    (async () => {
+      const presented = await presentedVideo(videoId);
+      if (presented) await emitEvent(presented.orgId, "video.review.updated", { video: presented.video, review });
+    })(),
+  );
+}
+
+/** Emit `video.viewer.completed` the first time an identified viewer watched 90% of the video. */
+export async function emitViewerCompleted(videoId: string, viewer: ViewerProgressEvent): Promise<void> {
+  await bestEffort(
+    `video.viewer.completed for ${videoId}`,
+    (async () => {
+      const presented = await presentedVideo(videoId);
+      if (presented) await emitEvent(presented.orgId, "video.viewer.completed", { video: presented.video, viewer });
+    })(),
+  );
+}
+
+/** Emit `abuse_report.created` for a report a viewer just filed. */
+export async function emitAbuseReported(videoId: string, report: AbuseReportEvent): Promise<void> {
+  await bestEffort(
+    `abuse_report.created for ${videoId}`,
+    (async () => {
+      const presented = await presentedVideo(videoId);
+      if (presented) await emitEvent(presented.orgId, "abuse_report.created", { video: presented.video, report });
     })(),
   );
 }

@@ -14,9 +14,13 @@
     "images",
     "clips-and-replacing",
     "captions",
+    "accessibility",
     "ai",
     "search",
+    "playlists",
     "folders-and-trash",
-    "views"
+    "views",
+    "viewer-progress",
+    "abuse-reports"
   ]
 }

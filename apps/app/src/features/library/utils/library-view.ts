@@ -86,11 +86,46 @@ export const PAGE_SIZES = [20, 50, 100] as const;
 export type PageSize = (typeof PAGE_SIZES)[number];
 
 /** The All videos page's filters, kept in the URL so a filtered list can be shared and survives a refresh. */
+/** The accessibility filter of the All videos page (MKT-11). */
+export const ACCESS_FILTERS = ["complete", "incomplete", "no-captions", "unreviewed-captions"] as const;
+export type AccessFilter = (typeof ACCESS_FILTERS)[number];
+
+export const ACCESS_FILTER_LABELS: Record<AccessFilter, string> = {
+  complete: "Accessible",
+  incomplete: "Not yet accessible",
+  "no-captions": "No captions",
+  "unreviewed-captions": "Unreviewed captions",
+};
+
+/** The list query an accessibility filter asks for. */
+export function accessQuery(filter: AccessFilter | undefined): {
+  accessibility?: "complete" | "incomplete";
+  captions?: "none" | "auto";
+} {
+  switch (filter) {
+    case "complete":
+    case "incomplete": {
+      return { accessibility: filter };
+    }
+    case "no-captions": {
+      return { captions: "none" };
+    }
+    case "unreviewed-captions": {
+      return { captions: "auto" };
+    }
+    case undefined: {
+      return {};
+    }
+  }
+}
+
 export interface AllVideosFilters {
   page: number;
   limit: PageSize;
   status: VideoStatus | undefined;
   created: CreatedRange;
   externalId: string | undefined;
+  tag: string | undefined;
+  access: AccessFilter | undefined;
   view: LibraryView;
 }

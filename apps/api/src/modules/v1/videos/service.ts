@@ -1,6 +1,7 @@
 import type { Principal } from "@server/auth/principal";
 import type { ProcessingAssetKeys } from "@server/modules/internal/asset-keys";
 import type { Mp4Support } from "@vidcastx/database/schema/video-schema";
+import type { SQL } from "@vidcastx/database";
 import { inFolderScope, OUTSIDE_FOLDER_SCOPE } from "@server/auth/folder-scope";
 import { features } from "@server/lib/features";
 import { objectStorage } from "@server/lib/object-storage";
@@ -9,7 +10,7 @@ import { invalidatePlayable } from "@server/modules/v1/playback/cache";
 import { tryCatch } from "@server/utils/try-catch";
 import { enqueueDeliveries } from "@server/webhooks/emit";
 
-import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, sql } from "@vidcastx/database";
+import { and, arrayContains, desc, eq, gt, inArray, isNotNull, isNull, lt, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { folders } from "@vidcastx/database/schema/folder-schema";
 import { assets, videos } from "@vidcastx/database/schema/video-schema";
@@ -20,14 +21,17 @@ import { cancelPendingTranscodeJob, removeFinishedTranscodeJobs, transcodeProgre
 import type { ReplacedMedia } from "../media/replace";
 import type { MediaReport } from "../media/reports";
 import type { OrgDefaults } from "../organization-settings/service";
+import type { CaptionStatus } from "./accessibility";
 import type { ListCursor } from "./list-cursor";
 import { deleteReplacedMedia, swapReplacement } from "../media/replace";
 import { misplacedMediaKey, recordTranscodeMedia } from "../media/reports";
 import { resolveOrgLimits } from "../organization-limits/service";
 import { resolveOrgDefaults } from "../organization-settings/service";
+import { accessibilityCompleteSql, captionStatusSql } from "./accessibility-sql";
 import { failVideo, stageStaticRenditionsReady, stageVideoEvent } from "./events";
+import { checkMetadata, normalizeTags } from "./labels";
 import { encodeListCursor } from "./list-cursor";
-import { presentVideo, UPLOAD_ABORTED_REASON } from "./presenter";
+import { PRESENTED_RELATIONS, presentVideo, UPLOAD_ABORTED_REASON } from "./presenter";
 import { SOURCE_DELETED_MESSAGE } from "./source-retention";
 import { fileTooLarge } from "./upload-limits";
 
@@ -75,17 +79,21 @@ type Video = typeof videos.$inferSelect;
 /**
  * `publishedAt` for a visibility change: set when a private video becomes public (and kept while it
  * stays public), cleared when it turns private. Segment URLs carry it (see `segmentVersion`), so a
- * video made public again never reuses segment URLs a CDN cached before it went private.
+ * video made public again never reuses segment URLs a CDN cached before it went private. Making a
+ * video public also drops its schedule. `published` says whether the video just went public.
  */
 async function publishedAtChange(videoId: string, visibility: "private" | "public" | undefined) {
-  if (visibility === undefined) return {};
-  if (visibility === "private") return { publishedAt: null };
+  if (visibility === undefined) return { columns: {}, published: false };
+  if (visibility === "private") return { columns: { publishedAt: null }, published: false };
   const [current] = await db
     .select({ visibility: videos.visibility, publishedAt: videos.publishedAt })
     .from(videos)
     .where(eq(videos.id, videoId));
-  if (current?.visibility === "public" && current.publishedAt) return {};
-  return { publishedAt: new Date() };
+  if (current?.visibility === "public" && current.publishedAt) return { columns: {}, published: false };
+  return {
+    columns: { publishedAt: new Date(), scheduledAt: null },
+    published: current?.visibility !== "public",
+  };
 }
 
 export interface ListVideosOptions {
@@ -100,6 +108,34 @@ export interface ListVideosOptions {
   externalId?: string;
   createdAfter?: Date;
   createdBefore?: Date;
+  /** Only videos carrying every one of these (normalized) tags. */
+  tags?: string[];
+  /** Only videos whose metadata holds every one of these pairs. */
+  metadata?: Record<string, string>;
+  captions?: CaptionStatus;
+  accessibility?: "complete" | "incomplete";
+  review?: NonNullable<Video["reviewStatus"]>;
+  /** Only videos scheduled to be published. */
+  scheduled?: boolean;
+  /** True: only taken-down videos; false: none of them. */
+  takenDown?: boolean;
+}
+
+/** The library filters beyond status, folder and dates. */
+function labelFilters(query: ListVideosOptions): (SQL | undefined)[] {
+  return [
+    query.tags && query.tags.length > 0 ? arrayContains(videos.tags, query.tags) : undefined,
+    query.metadata && Object.keys(query.metadata).length > 0
+      ? sql`${videos.metadata} @> ${JSON.stringify(query.metadata)}::jsonb`
+      : undefined,
+    query.captions ? sql`${captionStatusSql()} = ${query.captions}` : undefined,
+    query.accessibility === "complete" ? accessibilityCompleteSql() : undefined,
+    query.accessibility === "incomplete" ? sql`NOT ${accessibilityCompleteSql()}` : undefined,
+    query.review ? eq(videos.reviewStatus, query.review) : undefined,
+    query.scheduled ? isNotNull(videos.scheduledAt) : undefined,
+    query.takenDown === true ? isNotNull(videos.takenDownAt) : undefined,
+    query.takenDown === false ? isNull(videos.takenDownAt) : undefined,
+  ];
 }
 
 /** The settings a new draft video can be created with. */
@@ -113,6 +149,29 @@ export interface DraftSettings {
   /** False: no AI for this video. Null or absent: the organization's default. */
   aiEnabled?: boolean | null;
   aiLanguage?: string | null;
+  tags?: string[];
+  metadata?: Record<string, string>;
+}
+
+type Labels = { ok: true; tags?: string[]; metadata?: Record<string, string> } | { ok: false; error: string };
+
+/** Normalize and check the tags and metadata of a create or update; absent ones stay absent. */
+export function checkLabels(input: {
+  tags?: string[] | undefined;
+  metadata?: Record<string, string> | undefined;
+}): Labels {
+  const result: Labels = { ok: true };
+  if (input.tags !== undefined) {
+    const tags = normalizeTags(input.tags);
+    if (!tags.ok) return tags;
+    result.tags = tags.value;
+  }
+  if (input.metadata !== undefined) {
+    const metadata = checkMetadata(input.metadata);
+    if (!metadata.ok) return metadata;
+    result.metadata = metadata.value;
+  }
+  return result;
 }
 
 /**
@@ -254,8 +313,11 @@ export const VideoService = {
     }
     const source = resolveSource(data);
     if (!source.ok) return { ok: false as const, error: source.error };
-    const settings = await withFolderDefaults(orgId, data);
-    if (!settings) return { ok: false as const, error: "Folder not found" };
+    const labels = checkLabels(data);
+    if (!labels.ok) return { ok: false as const, error: labels.error };
+    const found = await withFolderDefaults(orgId, data);
+    if (!found) return { ok: false as const, error: "Folder not found" };
+    const settings = { ...found, tags: labels.tags, metadata: labels.metadata };
 
     const values = VideoService.draftValues(
       userId,
@@ -302,6 +364,8 @@ export const VideoService = {
       passthrough: data.passthrough ?? null,
       aiEnabled: data.aiEnabled ?? null,
       aiLanguage: data.aiLanguage ?? null,
+      tags: data.tags ?? [],
+      metadata: data.metadata ?? {},
     } satisfies typeof videos.$inferInsert;
   },
 
@@ -329,6 +393,7 @@ export const VideoService = {
       query.externalId ? eq(videos.externalId, query.externalId) : undefined,
       query.createdAfter ? gt(videos.createdAt, query.createdAfter) : undefined,
       query.createdBefore ? lt(videos.createdAt, query.createdBefore) : undefined,
+      ...labelFilters(query),
     );
     const afterCursor = query.cursor
       ? sql`(${sortColumn}, ${videos.id}) < (${query.cursor.at}::timestamp, ${query.cursor.id})`
@@ -342,11 +407,7 @@ export const VideoService = {
         limit: query.limit + 1,
         offset: query.cursor ? 0 : (query.page - 1) * query.limit,
         extras: { cursorAt: sql<string>`${sortColumn}::text`.as("cursor_at") },
-        with: {
-          assets: {
-            columns: { type: true, storageKey: true },
-          },
-        },
+        with: PRESENTED_RELATIONS,
       }),
       db
         .select({ count: sql<number>`count(*)::int` })
@@ -363,6 +424,18 @@ export const VideoService = {
     );
 
     return { videos: hydrated, total: totalRow[0]?.count ?? 0, nextCursor };
+  },
+
+  /** The organization's tags outside the trash, most used first (at most 500). */
+  async tagCounts(orgId: string): Promise<{ tag: string; count: number }[]> {
+    const result = await db.execute<{ tag: string; count: number }>(sql`
+      SELECT tag, count(*)::int AS count
+      FROM ${videos}, unnest(${videos.tags}) AS tag
+      WHERE ${videos.orgId} = ${orgId} AND ${videos.deletedAt} IS NULL
+      GROUP BY tag
+      ORDER BY count DESC, tag ASC
+      LIMIT 500`);
+    return result.rows;
   },
 
   /**
@@ -444,21 +517,30 @@ export const VideoService = {
       mp4Support: Mp4Support | null;
       maxResolution: number | null;
       posterTime: number | null;
+      tags: string[];
+      metadata: Record<string, string>;
+      audioDescription: Video["audioDescription"];
     }>,
   ) {
     if (patch.folderId && !(await folderBelongsToOrg(patch.folderId, orgId))) {
       return { ok: false as const, error: "Folder not found" };
     }
+    const labels = checkLabels(patch);
+    if (!labels.ok) return { ok: false as const, error: labels.error };
+    const changes = { ...patch, tags: labels.tags, metadata: labels.metadata };
     // Nothing to change (the route refuses an empty body; this keeps other callers off Drizzle's "No values to set").
-    if (Object.values(patch).every((value: unknown) => value === undefined)) return { ok: true as const };
+    if (Object.values(changes).every((value: unknown) => value === undefined)) {
+      return { ok: true as const, published: false };
+    }
+    const visibility = await publishedAtChange(videoId, patch.visibility);
     const updated = await db
       .update(videos)
-      .set({ ...patch, ...(await publishedAtChange(videoId, patch.visibility)) })
+      .set({ ...changes, ...visibility.columns })
       .where(and(eq(videos.id, videoId), eq(videos.orgId, orgId)))
       .returning({ playbackId: videos.playbackId });
     // Title, description and visibility show on the watch page; visibility decides who may play.
     await invalidateAll(updated);
-    return { ok: true as const };
+    return { ok: true as const, published: visibility.published && updated.length > 0 };
   },
 
   /**
@@ -468,7 +550,7 @@ export const VideoService = {
   async getVideoIfOwner(videoId: string, orgId: string) {
     const video = await db.query.videos.findFirst({
       where: and(eq(videos.id, videoId), eq(videos.orgId, orgId)),
-      with: { assets: { columns: { type: true, storageKey: true } } },
+      with: PRESENTED_RELATIONS,
     });
     return video ?? null;
   },
