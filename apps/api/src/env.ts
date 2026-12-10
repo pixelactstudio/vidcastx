@@ -1,7 +1,7 @@
 import { createEnv } from "@t3-oss/env-core";
 import { z } from "zod";
 
-import { authEnv } from "@vidcastx/auth/env";
+import { authEnv, signingSecret } from "@vidcastx/auth/env";
 import { env as databaseEnv } from "@vidcastx/database/env";
 import { withFileSecrets } from "@vidcastx/env-files";
 import { env as redisEnv } from "@vidcastx/redis/env";
@@ -13,18 +13,21 @@ import { parseApiRoles } from "./lib/roles";
 import { isIceServerUrl, parseIceServerUrls } from "./live/ice-servers";
 import { IngestServersSchema } from "./live/ingest-servers";
 
+/** Production refuses short and example signing secrets; development and tests take any value. */
+const production = process.env.NODE_ENV === "production";
+
 export const env = createEnv({
   extends: [databaseEnv, redisEnv, storageEnv, authEnv()],
 
   server: {
     PORT: z.coerce.number().default(3001),
-    // Signs the workers' tokens for /internal (openssl rand -hex 32).
-    JWT_SECRET: z.string().min(32),
+    // Signs the workers' tokens for /internal (openssl rand -hex 32; at least 32 characters in production).
+    JWT_SECRET: signingSecret(production),
     // Secret the transcoder uses to get a token for /internal (openssl rand -hex 32).
-    TRANSCODER_SECRET: z.string().min(32),
+    TRANSCODER_SECRET: signingSecret(production),
     // Secret the live worker uses to get a token for /internal. Unset: it shares TRANSCODER_SECRET. Set it
     // when the live worker runs on another machine, so that machine never holds the transcoder's secret.
-    LIVE_WORKER_SECRET: z.string().min(32).optional(),
+    LIVE_WORKER_SECRET: signingSecret(production).optional(),
     // Refuse /api/internal (worker tokens and reports, MediaMTX hooks) from public addresses. Turn off only
     // when a worker must reach the API over the internet; then keep TRANSCODER_SECRET long and private.
     INTERNAL_PRIVATE_ONLY: z.stringbool().default(true),

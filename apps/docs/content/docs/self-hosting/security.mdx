@@ -7,23 +7,23 @@ A Vidcastx install holds its users' videos and the keys their servers use. This 
 
 ## Secrets
 
-Every secret lives in `prod.env`, which only the account that runs Docker should read (`chmod 600 prod.env`). Generate each one with `openssl rand -hex 32`, and never reuse one value for two secrets.
+Every secret lives in `prod.env`, which only the account that runs Docker should read (`chmod 600 prod.env`). Generate each one with `openssl rand -hex 32`, and never reuse one value for two secrets. In production (`NODE_ENV=production`, as in the images) the API refuses to start when `BETTER_AUTH_SECRET`, `JWT_SECRET` or `TRANSCODER_SECRET` is shorter than 32 characters or is a value from the example files, such as `supersecret`.
 
-| Secret                     | Protects                                                                                                                          | Required        |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| `BETTER_AUTH_SECRET`       | Sessions and sign-in: Better Auth signs its cookies and tokens with it.                                                           | Yes             |
-| `JWT_SECRET`               | The tokens the transcoder and live workers use on the API's internal endpoints. Each token lasts an hour. At least 32 characters. | Yes             |
-| `TRANSCODER_SECRET`        | How the transcoders get those tokens. Shared with every transcoder. At least 32 characters.                                       | Yes             |
+| Secret                     | Protects                                                                                                                          | Required       |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `BETTER_AUTH_SECRET`       | Sessions and sign-in: Better Auth signs its cookies and tokens with it. At least 32 characters.                                   | Yes            |
+| `JWT_SECRET`               | The tokens the transcoder and live workers use on the API's internal endpoints. Each token lasts an hour. At least 32 characters. | Yes            |
+| `TRANSCODER_SECRET`        | How the transcoders get those tokens. Shared with every transcoder. At least 32 characters. | Yes |
+| `PLAYBACK_SIGNING_SECRET`  | Signed playback tokens and live publish tokens. At least 32 characters.                                                           | Yes            |
+| `POSTGRES_PASSWORD`        | The database's owner, a superuser. Only the migrate and `postgres-roles` jobs use it.                                             | Yes            |
+| `POSTGRES_APP_PASSWORD`    | The API's database role, which reads and writes the tables but cannot change the schema or run programs.                          | Yes            |
+| `REDIS_PASSWORD`           | Redis: the queues and sessions.                                                                                                   | Yes            |
+| `MINIO_ROOT_PASSWORD`      | The bundled MinIO's root, and with it every bucket. Only MinIO and `minio-init` use it.                                           | Yes            |
+| `MINIO_APP_PASSWORD`       | The services' bucket user: every video file, but no MinIO administration and no other bucket.                                     | Yes            |
+| `LIVE_READ_SECRET`         | Reading streams from MediaMTX. Only the live workers know it. At least 32 characters.                                             | With live      |
+| `LIVE_TURN_SECRET`         | The bundled TURN server's credentials. At least 16 characters.                                                                    | With TURN      |
+| `SIMULCAST_ENCRYPTION_KEY` | Simulcast targets' stream keys, encrypted in the database. Exactly 64 hex characters.                                             | With simulcast |
 | `LIVE_WORKER_SECRET`       | How the live workers get theirs, which reach the live session endpoints only. Empty: `TRANSCODER_SECRET`. At least 32 characters. | With live nodes |
-| `PLAYBACK_SIGNING_SECRET`  | Signed playback tokens and live publish tokens. At least 32 characters.                                                           | Yes             |
-| `POSTGRES_PASSWORD`        | The database's owner, a superuser. Only the migrate and `postgres-roles` jobs use it.                                             | Yes             |
-| `POSTGRES_APP_PASSWORD`    | The API's database role, which reads and writes the tables but cannot change the schema or run programs.                          | Yes             |
-| `REDIS_PASSWORD`           | Redis: the queues and sessions.                                                                                                   | Yes             |
-| `MINIO_ROOT_PASSWORD`      | The bundled MinIO's root, and with it every bucket. Only MinIO and `minio-init` use it.                                           | Yes             |
-| `MINIO_APP_PASSWORD`       | The services' bucket user: every video file, but no MinIO administration and no other bucket.                                     | Yes             |
-| `LIVE_READ_SECRET`         | Reading streams from MediaMTX. Only the live workers know it. At least 32 characters.                                             | With live       |
-| `LIVE_TURN_SECRET`         | The bundled TURN server's credentials. At least 16 characters.                                                                    | With TURN       |
-| `SIMULCAST_ENCRYPTION_KEY` | Simulcast targets' stream keys, encrypted in the database. Exactly 64 hex characters.                                             | With simulcast  |
 
 `SMTP_PASSWORD`, `GITHUB_CLIENT_SECRET`, `DISCORD_CLIENT_SECRET`, `PLAYBACK_CDN_BUNNY_TOKEN_KEY` and the `AI_*_API_KEY` settings are credentials for outside services. Treat them the same way.
 
@@ -108,7 +108,26 @@ Nothing in the bucket is public. Players get each segment through a presigned UR
 
 ## Accounts and organizations
 
-Sign-up is open: anyone who reaches the web app can create an account and their own organization. There is no setting to turn it off. Each account sees only the organizations it belongs to, and joins another one only by invitation. Require a verified email address with SMTP set up, as in [Email](/docs/self-hosting/email#address-verification), so accounts belong to real addresses.
+Each account sees only the organizations it belongs to, and joins another one only by invitation. Require a verified email address with SMTP set up, as in [Email](/docs/self-hosting/email#address-verification), so accounts belong to real addresses.
+
+### Sign-up
+
+`SIGN_UP_MODE` decides who may create an account:
+
+| Value            | Who may sign up                                                                                                                                                       |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `open` (default) | Anyone who reaches the web app, by email or a [sign-in provider](/docs/self-hosting/sign-in-providers), and they can create their own organization.                   |
+| `invite-only`    | The first account, so you can set up the server, then only an address with a pending invitation. Only people who own an organization can create another organization. |
+
+On a server for one team, set `invite-only` once your own account exists. The sign-up page then says that accounts are by invitation, and the API refuses any other sign-up with 403.
+
+### Sessions
+
+A session ends after `SESSION_MAX_AGE_DAYS` (default 7) without use. Using it pushes the end out again, at most once every `SESSION_UPDATE_AGE_HOURS` (default 24), so someone who works every day stays signed in. For a shorter idle timeout, lower `SESSION_MAX_AGE_DAYS`. People can end their other sessions under **Settings → Account**.
+
+### Captcha
+
+Set `CAPTCHA_PROVIDER` (`turnstile` for Cloudflare Turnstile, or `hcaptcha`), `CAPTCHA_SITE_KEY` and `CAPTCHA_SECRET_KEY` to put a captcha on sign-up, sign-in and the password reset request. The pages show the widget, and the API checks every answer with the provider: a request with no answer gets 400, a wrong one 403. The API refuses to start with only some of the three set. Create the keys for your `APP_URL` domain in the provider's dashboard.
 
 Roles inside an organization are Owner, Admin and Member. [Organizations](/docs/organizations) lists what each can do.
 
@@ -134,19 +153,21 @@ Leave all three unset when nothing sits in front of the API: anyone could then s
 
 ## Rate limits
 
-| What                                        | Limit                                 | Setting                                    |
-| ------------------------------------------- | ------------------------------------- | ------------------------------------------ |
-| View counting                               | 30 per minute per client address      | `RATE_LIMIT_VIEWS_PER_MINUTE`              |
-| MCP requests                                | 120 per minute per client address     | `RATE_LIMIT_MCP_PER_MINUTE`                |
-| Worker tokens (`/api/internal/token`)       | 10 per minute per client address      | `RATE_LIMIT_WORKER_TOKENS_PER_MINUTE`      |
-| Refused stream keys                         | 10 per minute per encoder address     | `RATE_LIMIT_LIVE_AUTH_FAILURES_PER_MINUTE` |
-| Refused stream keys, any encoder            | 120 per minute per caller (MediaMTX)  |                                            |
-| Ingest events (`/api/internal/live/events`) | 600 per minute per caller             |                                            |
-| WebRTC playback offers                      | 10 per minute per client address      |                                            |
-| Upload part signing                         | 100 per 5 seconds per upload          | `RATE_LIMIT_UPLOAD_PARTS_PER_5_SECONDS`    |
-| Sign-up, sign-in and other auth routes      | Better Auth's defaults, in production |                                            |
+| What                                        | Limit                                                | Setting                                    |
+| ------------------------------------------- | ---------------------------------------------------- | ------------------------------------------ |
+| View counting                               | 30 per minute per client address                     | `RATE_LIMIT_VIEWS_PER_MINUTE`              |
+| MCP requests                                | 120 per minute per client address                    | `RATE_LIMIT_MCP_PER_MINUTE`                |
+| Worker tokens (`/api/internal/token`)       | 10 per minute per client address                     | `RATE_LIMIT_WORKER_TOKENS_PER_MINUTE`      |
+| Refused stream keys                         | 10 per minute per encoder address                    | `RATE_LIMIT_LIVE_AUTH_FAILURES_PER_MINUTE` |
+| Refused stream keys, any encoder            | 120 per minute per caller (MediaMTX)                 |                                            |
+| Ingest events (`/api/internal/live/events`) | 600 per minute per caller                            |                                            |
+| WebRTC playback offers                      | 10 per minute per client address                     |                                            |
+| Upload part signing                         | 100 per 5 seconds per upload                         | `RATE_LIMIT_UPLOAD_PARTS_PER_5_SECONDS`    |
+| Sign-in, sign-up, password changes          | 3 per 10 seconds per client address, in production   |                                            |
+| Password reset and verification emails      | 3 per minute per client address, in production       |                                            |
+| Other auth routes                           | 100 per 10 seconds per client address, in production |                                            |
 
-All of them are counted in Redis, so every API process shares one count per client and a restart resets nothing. If Redis does not answer, the request is let through and the error is logged. Other API routes have no rate limit: put one in your proxy if you need it.
+All of them are counted in Redis, so every API process shares one count per client and a restart resets nothing. If Redis does not answer, the request is let through and the error is logged. The auth limits use the same client address as the others (see Client addresses above), so a client cannot pick a new address per attempt by sending its own `X-Forwarded-For`. Other API routes have no rate limit: put one in your proxy if you need it.
 
 ## Outgoing requests
 

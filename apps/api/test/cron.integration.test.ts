@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
+import { organization } from "@vidcastx/database/schema/auth-schema";
 import { uploads } from "@vidcastx/database/schema/upload-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
 import { transcodeQueue } from "@vidcastx/queue";
@@ -19,6 +20,7 @@ const { storage } = useTestApp();
 const LOCKS = [
   "dispatcher:lock",
   "trash-purge:lock",
+  "account-purge:lock",
   "stale-reaper:lock",
   "live-reconciler:lock",
   "upload-timeout:lock",
@@ -104,8 +106,9 @@ describe("dispatchFairly", () => {
 });
 
 describe("the scheduled jobs", () => {
-  it("are the dispatcher, the live reconciler, the live recording sweeper, the trash and draft purges, the stale-job reaper and the upload timeout", () => {
+  it("are the dispatcher, the live reconciler, the live recording sweeper, the trash, draft and account purges, the stale-job reaper and the upload timeout", () => {
     expect(Object.keys(jobs).toSorted()).toEqual([
+      "account-purge",
       "draft-purge",
       "fairness-dispatcher",
       "live-reconciler",
@@ -124,6 +127,21 @@ describe("the scheduled jobs", () => {
     expect(gap("live-recording-sweeper")).toBe(60_000);
     expect(gap("trash-purge")).toBe(HOUR);
     expect(gap("draft-purge")).toBe(HOUR);
+    expect(gap("account-purge")).toBe(HOUR);
+  });
+});
+
+describe("the account-purge job", () => {
+  it("erases an organization deleted more than 30 days ago", async () => {
+    const orgId = await createOrganization();
+    await db
+      .update(organization)
+      .set({ deletedAt: daysAgo(31) })
+      .where(eq(organization.id, orgId));
+
+    await jobs["account-purge"].trigger();
+
+    expect(await db.select().from(organization).where(eq(organization.id, orgId))).toEqual([]);
   });
 });
 

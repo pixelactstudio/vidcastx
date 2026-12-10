@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const SOCIAL_PROVIDERS = ["github", "discord"] as const;
+export const SOCIAL_PROVIDERS = ["google", "github", "discord"] as const;
 export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number];
 
 const ProvidersBodySchema = z.object({ providers: z.array(z.string()) });

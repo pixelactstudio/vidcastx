@@ -28,11 +28,28 @@ export function useInviteMember() {
   return useMutation({
     mutationFn: async (input: { email: string; role: OrgRole }) =>
       unwrapAuth(await auth.organization.inviteMember({ ...input, organizationId: orgId })),
-    onSuccess: async (_invitation, input) => {
-      toast.success(`Invitation created for ${input.email}`);
+    onSuccess: async () => {
       await refresh();
     },
     onError: reportFailure("Could not invite that person"),
+  });
+}
+
+/**
+ * Sends a pending invitation again with a fresh expiry, or issues a new one when it has expired (the API
+ * cancels the expired row). Same email, same role.
+ */
+export function useResendInvitation() {
+  const refresh = useRefreshMembers();
+  const { id: orgId } = useActiveOrg();
+  return useMutation({
+    mutationFn: async (input: { email: string; role: OrgRole }) =>
+      unwrapAuth(await auth.organization.inviteMember({ ...input, organizationId: orgId, resend: true })),
+    onSuccess: async (_invitation, input) => {
+      toast.success(`Invitation sent again to ${input.email}`);
+      await refresh();
+    },
+    onError: reportFailure("Could not send the invitation again"),
   });
 }
 

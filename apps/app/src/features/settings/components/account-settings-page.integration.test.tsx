@@ -8,7 +8,7 @@ import { failure, installFakeApi, reply } from "#app/test/fake-api";
 import { renderInApp } from "#app/test/render";
 
 const AUTH = "/api/auth";
-const USER = { id: "usr_maya", name: "Maya Chen", email: "maya@acme.test" };
+const USER = { id: "usr_maya", name: "Maya Chen", email: "maya@acme.test", emailVerified: true };
 const CHROME_MAC =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const FIREFOX_WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0";
@@ -62,6 +62,7 @@ function fakeAccountServer({ providers = ["credential"] }: { providers?: string[
     .on("GET", `${AUTH}/list-sessions`, () => reply(sessions.map((session) => sessionRow(session))))
     .on("GET", `${AUTH}/list-accounts`, () => reply(accounts.map((providerId) => accountRow(providerId))))
     .on("POST", `${AUTH}/update-user`, reply({ status: true }))
+    .on("POST", `${AUTH}/change-email`, reply({ status: true }))
     .on("POST", `${AUTH}/change-password`, ({ body }) => {
       const { currentPassword } = z.object({ currentPassword: z.string() }).parse(body);
       return currentPassword === "wrong-pass" ? failure(400, "Invalid password") : reply({ token: null, user: USER });
@@ -109,6 +110,36 @@ describe("Account settings page", () => {
         { name: "Maya R. Chen" },
       ]);
     });
+  });
+
+  test("asks to move the account to another address, confirmed from that address", async () => {
+    const api = fakeAccountServer();
+    const { user } = await renderPage();
+
+    expect(screen.getByText("We send a link to the new address. Nothing changes until you open it.")).toBeVisible();
+    await user.type(screen.getByLabelText("New email address"), " Maya@NewCo.test ");
+    await user.click(screen.getByRole("button", { name: "Change email" }));
+
+    await waitFor(() => {
+      expect(api.requestsTo("POST", `${AUTH}/change-email`).map((request) => request.body)).toEqual([
+        { newEmail: "maya@newco.test", callbackURL: "http://localhost:4000/settings/account" },
+      ]);
+    });
+    await waitFor(() => {
+      expect(screen.getByLabelText("New email address")).toHaveValue("");
+    });
+    expect(screen.getByLabelText("Email")).toHaveValue("maya@acme.test");
+  });
+
+  test("refuses an invalid new address before asking the API", async () => {
+    const api = fakeAccountServer();
+    const { user } = await renderPage();
+
+    await user.type(screen.getByLabelText("New email address"), "not-an-email");
+    await user.click(screen.getByRole("button", { name: "Change email" }));
+
+    expect(await screen.findByText("Enter a valid email address")).toBeVisible();
+    expect(api.requestsTo("POST", `${AUTH}/change-email`)).toHaveLength(0);
   });
 
   test("changes the password and signs out the other devices", async () => {

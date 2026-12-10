@@ -2,6 +2,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { toast } from "sonner";
 
+import type { SocialProviderId } from "#app/features/settings/validator/settings-schema";
+import { env } from "#app/env";
 import { errorMessage, unwrapAuth } from "#app/lib/api-error";
 import { auth } from "#app/lib/auth";
 import { queryKeys } from "#app/lib/query-keys";
@@ -30,6 +32,27 @@ export function useUpdateProfile() {
       await router.invalidate();
     },
     onError: reportFailure("Could not save the profile"),
+  });
+}
+
+/**
+ * Asks to sign in with another address. A verified account gets a link at the new address and keeps the
+ * old one until it is opened; an unverified one (a server that does not verify) changes at once.
+ */
+export function useChangeEmail(verified: boolean) {
+  const router = useRouter();
+  return useMutation({
+    mutationFn: async (newEmail: string) =>
+      unwrapAuth(await auth.changeEmail({ newEmail, callbackURL: `${env.VITE_APP_URL}/settings/account` })),
+    onSuccess: async (_result, newEmail) => {
+      if (verified) {
+        toast.success(`Check ${newEmail} for a link. Your address changes once you open it.`);
+        return;
+      }
+      toast.success("Email changed");
+      await router.invalidate();
+    },
+    onError: reportFailure("Could not change the email address"),
   });
 }
 
@@ -73,7 +96,7 @@ export function useRevokeOtherSessions(userId: string) {
 /** Sends the browser to the provider; it comes back to `callbackURL` with the account linked. */
 export function useLinkSocial() {
   return useMutation({
-    mutationFn: async (provider: "github" | "discord") =>
+    mutationFn: async (provider: SocialProviderId) =>
       unwrapAuth(await auth.linkSocial({ provider, callbackURL: window.location.href })),
     onError: reportFailure("Could not connect the account"),
   });

@@ -9,7 +9,7 @@ export type SignInValues = z.infer<typeof SignInSchema>;
 export const SignUpSchema = z.object({
   name: z.string().trim().min(1, "Enter your name").max(80, "Use at most 80 characters"),
   email: z.email("Enter a valid email address"),
-  password: z.string().min(8, "Use at least 8 characters").max(32, "Use at most 32 characters"),
+  password: z.string().min(8, "Use at least 8 characters").max(128, "Use at most 128 characters"),
 });
 export type SignUpValues = z.infer<typeof SignUpSchema>;
 
@@ -20,7 +20,7 @@ export type ForgotPasswordValues = z.infer<typeof ForgotPasswordSchema>;
 
 export const ResetPasswordSchema = z
   .object({
-    password: z.string().min(8, "Use at least 8 characters").max(32, "Use at most 32 characters"),
+    password: z.string().min(8, "Use at least 8 characters").max(128, "Use at most 128 characters"),
     confirmPassword: z.string(),
   })
   .refine((values) => values.password === values.confirmPassword, {

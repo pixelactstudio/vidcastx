@@ -7,6 +7,7 @@ import type { SocialProvider } from "#app/features/auth/utils/social-providers";
 import { signInWithProvider } from "#app/features/auth/api/auth-actions";
 
 const LABELS: Record<SocialProvider, string> = {
+  google: "Continue with Google",
   github: "Continue with GitHub",
   discord: "Continue with Discord",
 };
