@@ -95,10 +95,17 @@ const SITE = "https://docs.invalid";
  * resolve against the page's URL the way a browser does. Links to other sites
  * are not checked. `generatedPages` are URLs of pages with no MDX source, the
  * API reference's operations: a link to one is checked, its anchors are not.
+ * `files` are the URLs of the site's static files, such as the screenshots in
+ * `public/`: a link or an image may point at one.
  */
-export function brokenLinks(pages: readonly DocsPage[], generatedPages: readonly string[] = []): string[] {
+export function brokenLinks(
+  pages: readonly DocsPage[],
+  generatedPages: readonly string[] = [],
+  files: readonly string[] = [],
+): string[] {
   const anchorsByUrl = new Map(pages.map((page) => [pageUrl(page.file), headingAnchors(page.source)]));
   const generated = new Set(generatedPages);
+  const staticFiles = new Set(files);
   const broken: string[] = [];
   for (const page of pages) {
     const base = new URL(pageUrl(page.file), SITE);
@@ -108,7 +115,7 @@ export function brokenLinks(pages: readonly DocsPage[], generatedPages: readonly
         broken.push(`${page.file}: ${target} (not a valid link)`);
         continue;
       }
-      if (url.origin !== SITE) continue;
+      if (url.origin !== SITE || staticFiles.has(url.pathname)) continue;
       const path = url.pathname.replace(/\.mdx?$/, "").replace(/(?<=.)\/$/, "");
       if (generated.has(path)) continue;
       const anchors = anchorsByUrl.get(path);

@@ -11,6 +11,7 @@ import { apiPageUrls } from "./site-pages.ts";
 
 const contentDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../content");
 const docsDirectory = path.join(contentDirectory, "docs");
+const publicDirectory = path.resolve(contentDirectory, "../public");
 
 async function readPages(): Promise<DocsPage[]> {
   const files = await readdir(docsDirectory, { recursive: true });
@@ -24,6 +25,14 @@ async function readPages(): Promise<DocsPage[]> {
 async function generatedPages(): Promise<string[]> {
   const document: unknown = JSON.parse(await readFile(path.join(contentDirectory, "openapi.json"), "utf8"));
   return apiPageUrls(document);
+}
+
+/** The URLs of the files the site serves as they are, from `public/`: the screenshots, the favicon. */
+async function staticFiles(): Promise<string[]> {
+  const entries = await readdir(publicDirectory, { recursive: true, withFileTypes: true });
+  return entries
+    .filter((entry) => entry.isFile())
+    .map((entry) => `/${path.relative(publicDirectory, path.join(entry.parentPath, entry.name)).split(path.sep).join("/")}`);
 }
 
 /** A sidebar entry that names no file: a separator, the rest marker, a link, or an exclusion. */
@@ -44,7 +53,7 @@ describe("the committed documentation", () => {
     const pages = await readPages();
     // Guard against checking nothing: the pages do link to each other.
     assert.ok(pages.flatMap((page) => extractLinks(page.source)).length > 20);
-    assert.deepEqual(brokenLinks(pages, await generatedPages()), []);
+    assert.deepEqual(brokenLinks(pages, await generatedPages(), await staticFiles()), []);
   });
 
   it("lists in every sidebar file only pages and folders that exist", async () => {

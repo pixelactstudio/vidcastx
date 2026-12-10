@@ -88,6 +88,12 @@ describe("brokenLinks", () => {
     assert.deepEqual(broken, ["a.mdx: /pricing (no such page)"]);
   });
 
+  it("accepts an image or a link that points at a static file, and reports a missing one", () => {
+    const source = "# A\n\n![Shot](/images/shot.webp) [Download](/files/clip.mp4) ![Gone](/images/gone.webp)\n";
+    const broken = brokenLinks([{ file: "a.mdx", source }], [], ["/images/shot.webp", "/files/clip.mp4"]);
+    assert.deepEqual(broken, ["a.mdx: /images/gone.webp (no such page)"]);
+  });
+
   it("accepts a link to a generated page, without checking its headings", () => {
     const source = "# A\n\n[List](/docs/api-reference/videos/list-videos#response) [Gone](/docs/api-reference/gone)\n";
     const broken = brokenLinks([{ file: "a.mdx", source }], ["/docs/api-reference/videos/list-videos"]);
