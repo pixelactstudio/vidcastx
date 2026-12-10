@@ -10,21 +10,26 @@ import {
 } from "@server/lib/idempotency";
 import { Elysia, ElysiaCustomStatusResponse } from "elysia";
 
-import type { PrincipalResult } from "./principal";
+import type { Principal, PrincipalResult } from "./principal";
 import type { RateLimitDecision } from "./rate-limit";
-import { canManage, missingScope, resolvePrincipal } from "./principal";
+import { canManage, missingScope, resolvePrincipal, VIEWER_FORBIDDEN } from "./principal";
 import { consumeOrgRequest } from "./rate-limit";
+import { isViewerWrite } from "./viewer";
 
 /**
  * Access control for /v1.
  *
  * - `principal: true` resolves `{ userId, orgId, role }` for the caller, or
- *   answers 401 (no credentials, or the user is deleted), 400 (no active org),
- *   403 (not a member, or the organization is deleted) or 429 (the
+ *   answers 401 (no credentials, or the user is deleted or banned), 400 (no
+ *   active org), 403 (not a member, the organization is deleted or
+ *   suspended, it requires two-factor authentication the user has not
+ *   turned on, or a viewer tries to change something) or 429 (the
  *   organization is over its request rate). An API key also needs the scope
  *   the path and method call for (`scopeForRequest`), else 403.
  * - `requireManager: true` additionally requires an owner or admin role.
  *   Use it on destructive routes. API keys carry the admin role, within their scopes.
+ * - `requireFullLibrary: true` additionally rejects people limited to some
+ *   folders (direct uploads, live streams: they are not filed by folder).
  * - `requireSession: true` additionally rejects API keys (a key must not
  *   mint or revoke keys).
  * - `idempotent: true` honours an `Idempotency-Key` header (API-21): a retry
@@ -44,6 +49,18 @@ function principalFor(request: Request): Promise<PrincipalResult> {
     resolvedByRequest.set(request, pending);
   }
   return pending;
+}
+
+/**
+ * The caller, for the checks built on `principal`, or null when the
+ * `principal` macro refuses the request (it answers then). On one guard
+ * (`.guard({ principal: true, requireFullLibrary: true })`) Elysia runs a
+ * macro's `beforeHandle` before the `resolve` of the macro it builds on, so
+ * these checks read the memoised lookup instead of the context.
+ */
+async function callerOf(request: Request): Promise<Principal | null> {
+  const result = await principalFor(request);
+  return result.ok ? result.principal : null;
 }
 
 /** One count per request, however many guards resolve the principal. */
@@ -97,6 +114,7 @@ export const accessControl = new Elysia({ name: "access-control" })
           set.headers["retry-after"] = String(limit.resetSeconds);
           return status(429, { error: "Too many requests for this organization. Try again later." });
         }
+        if (isViewerWrite(result.principal, request)) return status(403, { error: VIEWER_FORBIDDEN });
         return { principal: result.principal };
       }
 
@@ -113,35 +131,56 @@ export const accessControl = new Elysia({ name: "access-control" })
         case "org_deleted": {
           return status(403, { error: "This organization has been deleted" });
         }
+        case "org_suspended": {
+          return status(403, { error: "This organization is suspended. Contact the server's administrator." });
+        }
+        case "two_factor_required": {
+          return status(403, {
+            error: "This organization requires two-factor authentication. Turn it on in your account settings.",
+          });
+        }
       }
     },
   })
   .macro("requireManager", {
     principal: true,
-    beforeHandle({ principal, status }) {
-      return canManage(principal.role)
+    async beforeHandle({ request, status }) {
+      const caller = await callerOf(request);
+      return !caller || canManage(caller.role)
         ? undefined
         : status(403, { error: "This action requires an owner or admin role" });
     },
   })
+  .macro("requireFullLibrary", {
+    principal: true,
+    async beforeHandle({ request, status }) {
+      const caller = await callerOf(request);
+      return !caller || caller.folderIds === null
+        ? undefined
+        : status(403, { error: "This needs access to the whole library; you are limited to some folders" });
+    },
+  })
   .macro("requireSession", {
     principal: true,
-    beforeHandle({ principal, status }) {
-      return principal.apiKeyId === null
+    async beforeHandle({ request, status }) {
+      const caller = await callerOf(request);
+      return !caller || caller.apiKeyId === null
         ? undefined
         : status(403, { error: "API keys cannot perform this action; sign in instead" });
     },
   })
   .macro("idempotent", {
     principal: true,
-    async beforeHandle({ request, principal, body, status }) {
+    async beforeHandle({ request, body, status }) {
       const key = request.headers.get(IDEMPOTENCY_HEADER);
       if (key === null) return;
       if (!isValidIdempotencyKey(key)) {
         return status(400, { error: "Idempotency-Key must be 1 to 255 visible ASCII characters" });
       }
       const fingerprint = requestFingerprint(request.method, new URL(request.url).pathname, body);
-      const result = await claimIdempotencyKey(principal.orgId, key, fingerprint);
+      const caller = await callerOf(request);
+      if (!caller) return;
+      const result = await claimIdempotencyKey(caller.orgId, key, fingerprint);
       switch (result.kind) {
         case "claimed": {
           claimsByRequest.set(request, result.claim);

@@ -5,7 +5,7 @@ import { db } from "@vidcastx/database/client";
 import { member, organization, user } from "@vidcastx/database/schema/auth-schema";
 import { generateId } from "@vidcastx/database/utils/id";
 
-export type TestRole = "owner" | "admin" | "member";
+export type TestRole = "owner" | "admin" | "member" | "viewer";
 
 export interface TestSession {
   userId: string;
@@ -44,10 +44,12 @@ async function signIn(email: string): Promise<{ cookie: string }> {
  * with `role`, signed in through Better-Auth. The session's active org is
  * that org.
  */
-export async function createSession(options: { role?: TestRole; orgId?: string } = {}): Promise<TestSession> {
+export async function createSession(
+  options: { role?: TestRole; orgId?: string; email?: string } = {},
+): Promise<TestSession> {
   const role = options.role ?? "owner";
   const orgId = options.orgId ?? (await createOrganization());
-  const email = `${generateId("u").toLowerCase()}@test.vidcastx.dev`;
+  const email = options.email ?? `${generateId("u").toLowerCase()}@test.vidcastx.dev`;
   const userId = await signUpVerifiedUser(email);
   await db.insert(member).values({ id: generateId("mem"), organizationId: orgId, userId, role, createdAt: new Date() });
   const headers = await signIn(email);
@@ -55,8 +57,9 @@ export async function createSession(options: { role?: TestRole; orgId?: string }
 }
 
 /** A signed-in user who belongs to no organization. */
-export async function createSessionWithoutOrg(): Promise<{ userId: string; headers: { cookie: string } }> {
-  const email = `${generateId("u").toLowerCase()}@test.vidcastx.dev`;
+export async function createSessionWithoutOrg(
+  email = `${generateId("u").toLowerCase()}@test.vidcastx.dev`,
+): Promise<{ userId: string; headers: { cookie: string } }> {
   const userId = await signUpVerifiedUser(email);
   return { userId, headers: await signIn(email) };
 }

@@ -11,7 +11,8 @@ async function hasAnyUser(): Promise<boolean> {
   return rows.length > 0;
 }
 
-async function hasLiveInvitation(email: string, now: Date): Promise<boolean> {
+/** Whether `email` holds a pending, unexpired invitation to a live organization. */
+export async function hasLiveInvitation(email: string, now: Date): Promise<boolean> {
   const rows = await db
     .select({ id: invitation.id })
     .from(invitation)

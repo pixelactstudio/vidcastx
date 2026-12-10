@@ -7,10 +7,56 @@ import { failure, installFakeApi, reply } from "#app/test/fake-api";
 import { renderInApp, TEST_ORG } from "#app/test/render";
 
 const AUTH = "/api/auth/organization";
+const SETTINGS = "/api/v1/organization/settings";
+const DOMAINS = "/api/v1/organization/domains";
+
+const settings = {
+  defaultVisibility: "private",
+  defaultFolderId: null,
+  aiEnabled: true,
+  aiCaptions: true,
+  aiChapters: true,
+  aiSummary: true,
+  aiTranslation: true,
+  captionLanguages: null,
+  trashRetentionDays: null,
+  playbackTokenTtlSeconds: null,
+  liveLatency: "standard",
+  liveDvrWindowSeconds: 0,
+  liveRecordingEnabled: true,
+  liveReconnectWindowSeconds: 60,
+  liveRecordingVisibility: null,
+  requireTwoFactor: false,
+  brandName: null,
+  brandAccentColor: null,
+  brandLogoUrl: null,
+  updatedAt: "2026-12-10T00:00:00.000Z",
+  instanceDefaults: {
+    captionLanguages: [],
+    trashRetentionDays: 30,
+    playbackTokenTtlSeconds: 3600,
+    liveDvrMaxSeconds: 0,
+  },
+};
+
+const pendingDomain = {
+  id: "dom_1",
+  domain: "acme.test",
+  verified: false,
+  verifiedAt: null,
+  autoJoinRole: "member",
+  verificationRecord: { type: "TXT", name: "acme.test", value: "vidcastx-verification=abc123" },
+  createdAt: "2026-12-10T00:00:00.000Z",
+};
 
 function fakeOrganizationServer() {
   return installFakeApi()
     .on("GET", "/api/auth/get-session", reply(null))
+    .on("GET", SETTINGS, reply(settings))
+    .on("PATCH", SETTINGS, ({ body }) =>
+      reply(typeof body === "object" && body !== null ? { ...settings, ...body } : settings),
+    )
+    .on("GET", DOMAINS, reply({ domains: [] }))
     .on("POST", `${AUTH}/update`, reply({ id: TEST_ORG.id, name: "Acme Studios", slug: "acme-studios" }))
     .on("POST", `${AUTH}/leave`, failure(400, "You cannot leave the organization as the only owner"));
 }
@@ -94,5 +140,73 @@ describe("Organization settings page", () => {
     await user.clear(dialog.getByLabelText(/to confirm/));
     await user.type(dialog.getByLabelText(/to confirm/), TEST_ORG.name);
     expect(confirm).toBeEnabled();
+  });
+
+  test("turns on the two-factor requirement for an owner who has two-factor", async () => {
+    const api = fakeOrganizationServer();
+    const { user } = await renderInApp(<OrganizationSettingsPage twoFactorEnabled />, { role: "owner" });
+
+    const toggle = await screen.findByRole("switch", { name: /Require two-factor sign-in/ });
+    expect(toggle).toBeEnabled();
+    await user.click(toggle);
+
+    await waitFor(() => {
+      expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([{ requireTwoFactor: true }]);
+    });
+  });
+
+  test("keeps the requirement off until the admin has two-factor themselves", async () => {
+    fakeOrganizationServer();
+    await renderInApp(<OrganizationSettingsPage twoFactorEnabled={false} />, { role: "admin" });
+
+    // Base UI renders the switch as a span, so it is disabled through aria-disabled.
+    expect(await screen.findByRole("switch", { name: /Require two-factor sign-in/ })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    expect(screen.getByText(/Turn on two-factor sign-in for your own account first/)).toBeVisible();
+  });
+
+  test("adds an email domain, shows its TXT record and verifies it", async () => {
+    const api = fakeOrganizationServer()
+      .on("POST", DOMAINS, reply(pendingDomain))
+      .on("POST", `${DOMAINS}/:id/verify`, reply({ ...pendingDomain, verified: true }));
+    const { user } = await renderInApp(<OrganizationSettingsPage />, { role: "admin" });
+
+    await user.type(await screen.findByLabelText("Email domain"), "Acme.test");
+    await user.selectOptions(screen.getByLabelText("Joins as"), "viewer");
+    api.on("GET", DOMAINS, reply({ domains: [pendingDomain] }));
+    await user.click(screen.getByRole("button", { name: "Add domain" }));
+
+    await waitFor(() => {
+      expect(api.requestsTo("POST", DOMAINS).map((request) => request.body)).toEqual([
+        { domain: "acme.test", autoJoinRole: "viewer" },
+      ]);
+    });
+    expect(await screen.findByLabelText("TXT record value")).toHaveValue("vidcastx-verification=abc123");
+
+    await user.click(screen.getByRole("button", { name: "Verify" }));
+    await waitFor(() => {
+      expect(api.requestsTo("POST", `${DOMAINS}/:id/verify`)).toHaveLength(1);
+    });
+  });
+
+  test("refuses a domain that is not one before sending it", async () => {
+    const api = fakeOrganizationServer();
+    const { user } = await renderInApp(<OrganizationSettingsPage />, { role: "owner" });
+
+    await user.type(await screen.findByLabelText("Email domain"), "not a domain");
+    await user.click(screen.getByRole("button", { name: "Add domain" }));
+
+    expect(await screen.findByText("Enter a domain such as example.com")).toBeVisible();
+    expect(api.requestsTo("POST", DOMAINS)).toHaveLength(0);
+  });
+
+  test("shows members neither the two-factor switch nor the domains", async () => {
+    fakeOrganizationServer();
+    await renderInApp(<OrganizationSettingsPage />, { role: "member" });
+
+    expect(screen.queryByRole("switch", { name: /Require two-factor sign-in/ })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Email domain")).not.toBeInTheDocument();
   });
 });

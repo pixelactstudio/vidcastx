@@ -54,6 +54,12 @@ export const organizationSettings = pgTable("organization_settings", {
    */
   requireReview: boolean("require_review").notNull().default(false),
 
+  /**
+   * Members must turn on two-factor authentication before they can use the
+   * organization from a browser. API keys are not affected.
+   */
+  requireTwoFactor: boolean("require_two_factor").notNull().default(false),
+
   /** Whether videos get a public watch page (`/v/:playbackId`) and an oEmbed answer, unless a video says otherwise. */
   watchPageEnabled: boolean("watch_page_enabled").notNull().default(true),
   /** Whether videos get an embed (`/embed/:playbackId`), unless a video says otherwise. */

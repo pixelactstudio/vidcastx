@@ -74,6 +74,10 @@ const fields = {
     description:
       "On: a member's video becomes public (directly or by schedule) only after an owner or admin approved it. Owners, admins and API keys publish without review. Default off.",
   }),
+  requireTwoFactor: t.Boolean({
+    description:
+      "Members must turn on two-factor authentication before they can use the organization from a browser; until then every request answers 403. API keys are not affected. The person turning it on must have it on already.",
+  }),
   watchPageEnabled: t.Boolean({
     description:
       "Whether videos get a public watch page (`/v/:playbackId`) and an oEmbed answer. Off: both answer 404 unless a video turns them on.",
@@ -146,6 +150,7 @@ export const OrganizationSettingsResponse = t.Composite([
     "liveReconnectWindowSeconds",
     "liveRecordingVisibility",
     "requireReview",
+    "requireTwoFactor",
     "watchPageEnabled",
     "embedEnabled",
     "brandName",

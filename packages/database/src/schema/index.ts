@@ -13,5 +13,7 @@ export * from "./playlist-schema";
 export * from "./video-review-schema";
 export * from "./viewer-progress-schema";
 export * from "./abuse-report-schema";
+export * from "./audit-schema";
+export * from "./access-schema";
 export * from "./viewer-settings-schema";
 export * from "./playback-schema";

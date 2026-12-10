@@ -1,6 +1,10 @@
+import type { AuditChange } from "@server/audit/record";
+import type { Principal } from "@server/auth/principal";
 import { videoInsights, videoTranscript } from "@server/ai/read";
 import { scheduleVideoAi } from "@server/ai/schedule";
+import { recordAudit } from "@server/audit/record";
 import { accessControl } from "@server/auth";
+import { inFolderScope, OUTSIDE_FOLDER_SCOPE } from "@server/auth/folder-scope";
 import { canEditVideo, canManage, EDIT_VIDEO_FORBIDDEN } from "@server/auth/principal";
 import { startIngest } from "@server/ingest/enqueue";
 import { operation } from "@server/openapi/operation";
@@ -73,6 +77,42 @@ const STORYBOARD_REFUSALS = {
   no_source: "The video's source file is no longer stored",
 } as const;
 
+interface AuditedVideo {
+  id: string;
+  orgId: string;
+  title: string;
+  visibility: string;
+  folderId: string | null;
+}
+
+/** An audit entry about `video` (MKT-15). */
+function videoChange(video: AuditedVideo, action: string, details?: Record<string, string | null>): AuditChange {
+  return { orgId: video.orgId, action, targetType: "video", targetId: video.id, targetLabel: video.title, details };
+}
+
+/** Records the changes of a video update the audit log keeps: who may watch it, and where it lives. */
+async function recordVideoChanges(
+  principal: Principal,
+  video: AuditedVideo,
+  body: { visibility?: string; folderId?: string | null },
+  request: Request,
+): Promise<void> {
+  if (body.visibility !== undefined && body.visibility !== video.visibility) {
+    await recordAudit(
+      principal,
+      request,
+      videoChange(video, "video.visibility_changed", { from: video.visibility, to: body.visibility }),
+    );
+  }
+  if (body.folderId !== undefined && body.folderId !== video.folderId) {
+    await recordAudit(
+      principal,
+      request,
+      videoChange(video, "video.moved", { from: video.folderId, to: body.folderId }),
+    );
+  }
+}
+
 /** An upload its uploader started and never finished (they may discard it without a manager role). */
 function isOwnDraft(video: { status: string; uploaderId: string | null }, userId: string | null): boolean {
   return video.status === "draft" && userId !== null && video.uploaderId === userId;
@@ -92,7 +132,7 @@ const videoItemController = new Elysia({
   .guard({ principal: true, params: VideoIdParam })
   // Video ownership middleware at the top level — injects video into context
   .resolve(async ({ params, principal, status }) => {
-    const video = await VideoService.getVideoIfOwner(params.id, principal.orgId);
+    const video = await VideoService.getVideoFor(params.id, principal);
     if (!video) return status(404, { error: "Video not found" });
     return { video };
   })
@@ -218,9 +258,12 @@ const videoItemController = new Elysia({
   // Update metadata
   .patch(
     "/",
-    async function updateVideo({ video, body, principal, status }) {
+    async function updateVideo({ video, body, principal, request, status }) {
       // The schema's `minProperties` is not enforced once a field decodes (`scheduledAt` is a t.Date).
       if (Object.keys(body).length === 0) return status(400, { error: "Send at least one field to change" });
+      if (body.folderId !== undefined && !inFolderScope(principal.folderIds, body.folderId)) {
+        return status(400, { error: OUTSIDE_FOLDER_SCOPE });
+      }
       const refusal = await publishRefusal(principal, video, body);
       if (refusal) return status(refusal.code, { error: refusal.error });
       const update = async () => VideoService.updateMetadata(video.id, principal.orgId, body);
@@ -229,6 +272,7 @@ const videoItemController = new Elysia({
       if (!result.ok) return status(400, { error: result.error });
       await emitVideoEvent("video.updated", video.id);
       if (result.published) await emitVideoEvent("video.published", video.id);
+      await recordVideoChanges(principal, video, body, request);
       return { status: "updated", videoId: video.id };
     },
     {
@@ -279,9 +323,10 @@ const videoItemController = new Elysia({
   // Move to trash (soft delete). Restorable until the purge job runs.
   .delete(
     "/",
-    async ({ video, principal }) => {
+    async ({ video, principal, request }) => {
       if (await VideoService.moveToTrash(video.id, principal.orgId)) {
         await emitVideoEvent("video.trashed", video.id);
+        await recordAudit(principal, request, videoChange(video, "video.trashed"));
       }
       return { status: "deleted", videoId: video.id };
     },
@@ -298,9 +343,10 @@ const videoItemController = new Elysia({
   // Restore from trash
   .post(
     "/restore",
-    async ({ video, principal }) => {
+    async ({ video, principal, request }) => {
       if (await VideoService.restoreFromTrash(video.id, principal.orgId)) {
         await emitVideoEvent("video.restored", video.id);
+        await recordAudit(principal, request, videoChange(video, "video.restored"));
       }
       return { status: "restored", videoId: video.id };
     },
@@ -317,8 +363,9 @@ const videoItemController = new Elysia({
   // Permanently delete: removes the row and every stored object
   .delete(
     "/permanent",
-    async ({ video }) => {
+    async ({ video, principal, request }) => {
       await deleteVideoPermanently(video);
+      await recordAudit(principal, request, videoChange(video, "video.deleted"));
       return { status: "deleted_permanently", videoId: video.id };
     },
     {
@@ -455,6 +502,7 @@ export const videoController = new Elysia({
         trashed: query.trashed ?? false,
         status: query.status,
         folderId: query.folderId,
+        folderIds: principal.folderIds,
         externalId: query.externalId,
         createdAfter: query.createdAfter === undefined ? undefined : new Date(query.createdAfter),
         createdBefore: query.createdBefore === undefined ? undefined : new Date(query.createdBefore),
@@ -500,7 +548,7 @@ export const videoController = new Elysia({
       const reviewFirst = await mustStartPrivate(principal);
       if (reviewFirst && body.visibility === "public") return status(403, { error: REVIEW_REQUIRED });
       const settings = reviewFirst ? { ...body, visibility: "private" as const } : body;
-      const result = await VideoService.createDraft(principal.userId, principal.orgId, settings);
+      const result = await VideoService.createDraft(principal.userId, principal.orgId, settings, principal.folderIds);
       if (!result.ok) return status(400, { error: result.error });
       await emitVideoEvent("video.created", result.video.id);
       if (body.input) await startIngest({ videoId: result.video.id, orgId: principal.orgId, url: body.input.url });

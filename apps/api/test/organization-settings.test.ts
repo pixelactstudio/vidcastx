@@ -32,6 +32,7 @@ const row = (overrides: Partial<OrganizationSettingsRow> = {}): OrganizationSett
   brandName: null,
   brandAccentColor: null,
   brandLogoUrl: null,
+  requireTwoFactor: false,
   brandPlayerColor: null,
   watchPageEnabled: true,
   embedEnabled: true,

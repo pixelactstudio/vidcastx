@@ -26,6 +26,19 @@ describe("checkConfig (CFGP-19)", () => {
     expect(errors).toEqual([expect.stringContaining("APP_URL (https://video.example.com) is not in TRUSTED_ORIGINS")]);
   });
 
+  it("refuses password sign-in off without an OAuth provider (CFGP-12)", () => {
+    const { errors } = checkConfig({ ...good, PASSWORD_SIGN_IN_ENABLED: false });
+    expect(errors).toEqual([expect.stringContaining("PASSWORD_SIGN_IN_ENABLED=false without an OAuth provider")]);
+    const withGithub = checkConfig({
+      ...good,
+      PASSWORD_SIGN_IN_ENABLED: false,
+      GITHUB_CLIENT_ID: "id",
+      GITHUB_CLIENT_SECRET: "secret",
+    });
+    expect(withGithub.errors).toEqual([]);
+    expect(checkConfig({ ...good, PASSWORD_SIGN_IN_ENABLED: false, GOOGLE_CLIENT_ID: "id" }).errors).toHaveLength(1);
+  });
+
   it("refuses required verification without a way to send email", () => {
     const { errors } = checkConfig({ ...good, SMTP_HOST: undefined });
     expect(errors).toEqual([expect.stringContaining("EMAIL_VERIFICATION_REQUIRED=true without SMTP_HOST")]);

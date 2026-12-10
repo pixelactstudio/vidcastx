@@ -46,6 +46,7 @@ const settings: OrganizationSettings = {
   brandName: null,
   brandAccentColor: "#112233",
   brandLogoUrl: null,
+  requireTwoFactor: false,
   brandPlayerColor: null,
   watchPageEnabled: true,
   embedEnabled: true,

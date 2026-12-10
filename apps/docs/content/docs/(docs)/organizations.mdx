@@ -1,6 +1,6 @@
 ---
 title: Organizations and members
-description: Organizations hold every video, live stream, key and webhook. Invite people by email, give them a role, switch organizations and remove members.
+description: Organizations hold every video, live stream, key and webhook. Invite people by email, give them a role, limit them to folders, require two-factor sign-in, let an email domain join, create child organizations and read the audit log.
 ---
 
 An organization is where everything in Vidcastx lives: videos, live streams, API keys and webhooks all belong to exactly one. A person has one account and can belong to several organizations, with a different role in each. The web app and every API call work inside one organization at a time.
@@ -42,8 +42,62 @@ Your account is separate from any organization. Your name, email address, passwo
 | `owner`  | Everything an admin can, plus delete the organization, make someone an owner, and change or remove other owners.                                                                     |
 | `admin`  | Everything a member can, plus delete videos and live streams, manage captions, webhooks and API keys, invite and remove people, and edit the organization's name, slug and settings. |
 | `member` | See the organization's videos and live streams, upload videos and edit the ones they uploaded, organize folders, and create live streams.                                            |
+| `viewer` | See, search, watch and share the organization's videos and live streams. Nothing else: every other change answers `403`.                                                             |
 
 An organization can have several owners, and always has at least one. [Authentication](/docs/authentication#roles) lists every action by role, and what an API key can do.
+
+## Folder access
+
+Owners and admins can limit a member or a viewer to some folders. A limited person sees only those folders, the folders inside them and the videos in them. Everything else answers `404`, as if it did not exist: other folders, videos outside any folder, search results and live streams. They can upload and create folders only inside their folders. Direct uploads, live streams and the MCP server answer `403` for them. Owners, admins and API keys are never limited.
+
+Set it on **Settings → Members** ([Members](/docs/dashboard/members#the-members-page)), or with the API:
+
+```bash
+curl -X PUT "https://videos.example.com/api/v1/folder-access/$USER_ID" \
+  -H "Cookie: $SESSION_COOKIE" \
+  -H "Content-Type: application/json" \
+  -d '{"restricted":true,"folderIds":["fld_V1StGXR8Z5jdHi6BmyT2a"]}'
+```
+
+`"restricted": false` gives the whole library back. `GET /api/v1/folder-access` lists every member and viewer with their folders, and every folder of the organization. Both need an owner or admin, and an API key works too.
+
+## Require two-factor sign-in
+
+An owner or admin can turn on **Require two-factor sign-in for every member** under **Settings → Organization**, or send `{"requireTwoFactor": true}` to `PATCH /api/v1/organization/settings`. They must have [two-factor sign-in](/docs/dashboard/account#two-factor-authentication) on their own account first, or the request answers `400`.
+
+From then on, a signed-in person without two-factor sign-in gets `403` with `This organization requires two-factor authentication. Turn it on in your account settings.` on every request, and the web app shows a page that links to the setup. Other organizations they belong to keep working. API keys are not affected.
+
+## Email domains
+
+An organization can claim email domains. Someone who creates an account with a verified address at a claimed, verified domain joins the organization at once, with the role the domain names (`member` or `viewer`). People who already have an account are not added; invite them.
+
+1. Add the domain under **Settings → Organization → Email domains**, or with `POST /api/v1/organization/domains` and `{"domain":"example.com","autoJoinRole":"member"}`.
+2. Add the TXT record it shows at your DNS provider: the name is the domain, the value `vidcastx-verification=…`.
+3. Choose **Verify**, or call `POST /api/v1/organization/domains/{id}/verify`. Vidcastx looks the record up; until it finds it, the answer is `400`.
+
+A verified domain belongs to one organization: another organization that verifies it gets `409`. The [instance administrator](/docs/self-hosting/administration) can verify a domain without DNS. Removing a domain stops new joins; people who joined stay.
+
+## Child organizations
+
+An organization can have child organizations, one level deep: a separate library, members, keys and settings for each client or team. The owners and admins of the parent act in every child as admins, without being invited. Children of children are not allowed.
+
+Create one under **Settings → Child organizations** ([Child organizations](/docs/dashboard/members#child-organizations)), or with `POST /api/v1/organization/children` and `{"name":"Acme Europe","slug":"acme-europe"}`. The person who creates it becomes its owner. `GET`, `PATCH` and `DELETE` on `/api/v1/organization/children/{id}` list, rename and delete them.
+
+The organization switcher lists the children of the organizations you run, marked **in** and the parent's name. Rename a child from **Settings → Child organizations** in the parent: its own **Organization** page works only for its own owners and admins.
+
+An API key of the parent reaches a child with the `Vidcastx-Organization` header:
+
+```bash
+curl "https://videos.example.com/api/v1/videos" \
+  -H "Authorization: Bearer $PARENT_API_KEY" \
+  -H "Vidcastx-Organization: org_acme_europe"
+```
+
+Without the header, the key acts for its own organization. A child that is not the key's own child answers `403`. Deleting or suspending the parent stops the inherited access.
+
+## Audit log
+
+Owners and admins can see who changed members, keys, settings, video visibility and deletion, webhooks and live streams. See [Audit log](/docs/audit-log).
 
 ## Settings and defaults
 

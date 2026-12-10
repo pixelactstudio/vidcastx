@@ -3,6 +3,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter } from "@tanstack/react-router";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
+import type { OrganizationContext, OrganizationSummary } from "#app/features/organizations/api/organization.functions";
 import type { PlaybackPageSettings, ViewerPage } from "#app/features/watch/api/playback.functions";
 import type { AppSession } from "#app/lib/auth.functions";
 import { DEFAULT_AUTH_CONFIG } from "#app/features/auth/utils/auth-config";
@@ -33,10 +34,31 @@ function viewerPage(load: ViewerPage["load"], settings: PlaybackPageSettings | n
   return { playbackId: "pb_abc123", load, settings, token: undefined };
 }
 
-const ORGANIZATIONS = [
-  { id: "org_acme", name: "Acme", slug: "acme" },
-  { id: "org_side", name: "Side project", slug: "side-project" },
+const ORGANIZATIONS: OrganizationSummary[] = [
+  { id: "org_acme", name: "Acme", slug: "acme", role: "admin", viaParent: false, parentName: null, suspended: false },
+  {
+    id: "org_side",
+    name: "Side project",
+    slug: "side-project",
+    role: "owner",
+    viaParent: false,
+    parentName: null,
+    suspended: false,
+  },
 ];
+
+/** What `GET /v1/me` tells the app about the user's organizations. */
+function organizationContext(overrides: Partial<OrganizationContext> = {}): OrganizationContext {
+  return {
+    organizations: ORGANIZATIONS,
+    role: "admin",
+    blocked: null,
+    folderLimited: false,
+    instanceAdmin: false,
+    twoFactorEnabled: false,
+    ...overrides,
+  };
+}
 
 function session(overrides: { hasOrganization?: boolean; activeOrganizationId?: string | null } = {}): AppSession {
   return {
@@ -71,7 +93,7 @@ async function visit(url: string) {
 beforeEach(() => {
   vi.mocked(getSession).mockResolvedValue(null);
   vi.mocked(getAuthConfig).mockResolvedValue(DEFAULT_AUTH_CONFIG);
-  vi.mocked(getOrganizationContext).mockResolvedValue({ organizations: ORGANIZATIONS, role: "admin" });
+  vi.mocked(getOrganizationContext).mockResolvedValue(organizationContext());
 });
 
 describe("signed-in screens", () => {
@@ -84,7 +106,7 @@ describe("signed-in screens", () => {
 
   test("open for a signed-in member of the active organization, with their role", async () => {
     vi.mocked(getSession).mockResolvedValue(session());
-    vi.mocked(getOrganizationContext).mockResolvedValue({ organizations: ORGANIZATIONS, role: "member" });
+    vi.mocked(getOrganizationContext).mockResolvedValue(organizationContext({ role: "member", folderLimited: true }));
 
     const router = await visit("/library");
 
@@ -95,7 +117,43 @@ describe("signed-in screens", () => {
       name: "Acme",
       role: "member",
       organizations: ORGANIZATIONS,
+      viaParent: false,
+      folderLimited: true,
+      instanceAdmin: false,
     });
+    expect(app?.context.blocked).toBeNull();
+  });
+
+  test("keep a user whose organization requires two-factor in the app, to show them why", async () => {
+    vi.mocked(getSession).mockResolvedValue(session());
+    vi.mocked(getOrganizationContext).mockResolvedValue(
+      organizationContext({ role: null, blocked: "two_factor_required" }),
+    );
+
+    const router = await visit("/library");
+
+    expect(router.state.location.pathname).toBe("/library");
+    const app = router.state.matches.find((match) => match.routeId === "/_authenticated/_app");
+    expect(app?.context.blocked).toBe("two_factor_required");
+  });
+
+  test("ask for another organization when the active one was deleted", async () => {
+    vi.mocked(getSession).mockResolvedValue(session());
+    vi.mocked(getOrganizationContext).mockResolvedValue(organizationContext({ role: null, blocked: "org_deleted" }));
+
+    expect((await visit("/library")).state.location.pathname).toBe("/create-organization");
+  });
+
+  test("open the administration area to instance administrators only", async () => {
+    vi.mocked(getSession).mockResolvedValue(session());
+    vi.mocked(getOrganizationContext).mockResolvedValue(organizationContext({ instanceAdmin: true }));
+    const admin = await visit("/admin");
+    expect(admin.state.matches.some((match) => match.routeId === "/_authenticated/admin")).toBe(true);
+    expect(admin.state.matches.some((match) => match.status === "notFound")).toBe(false);
+
+    vi.mocked(getOrganizationContext).mockResolvedValue(organizationContext());
+    const member = await visit("/admin");
+    expect(member.state.matches.some((match) => match.status === "notFound")).toBe(true);
   });
 
   test("ask a user with no organization to create one", async () => {

@@ -38,7 +38,10 @@ export function OrganizationPicker({ organizations }: { organizations: Organizat
               void choose(organization.id);
             }}
           >
-            {organization.name}
+            <span className="flex-1 truncate text-left">{organization.name}</span>
+            {organization.parentName ? (
+              <span className="text-muted-foreground truncate text-[11px]">in {organization.parentName}</span>
+            ) : null}
           </Button>
         </li>
       ))}

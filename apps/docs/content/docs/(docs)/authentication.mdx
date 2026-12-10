@@ -126,11 +126,23 @@ The session is a cookie. It lasts 7 days and is extended while it is in use. The
 
 A session acts for one organization at a time, with the user's role in it. On sign-in that is the organization the user last had active, or else the oldest one they belong to. [Switching organizations](/docs/organizations#switch-organizations) changes it.
 
+### Two-factor sign-in
+
+Anyone can turn on [two-factor sign-in](/docs/dashboard/account#two-factor-authentication) with an authenticator app, and an organization can [require it](/docs/organizations#require-two-factor-sign-in). A password sign-in then answers `{"twoFactorRedirect": true}` instead of a session, and the session starts only after `POST /api/auth/two-factor/verify-totp` (or `verify-backup-code`) with the code.
+
+### Sign-in policy
+
+The operator decides how people sign in: `PASSWORD_SIGN_IN_ENABLED=false` leaves only Google, GitHub and Discord, and `SIGN_UP_ALLOWED_DOMAINS` limits new accounts to some email domains. See [Security](/docs/self-hosting/security#sign-in-policy).
+
+### Suspended accounts and organizations
+
+The [instance administrator](/docs/self-hosting/administration) can suspend an account or an organization. A suspended account is signed out and its next request answers `401`. A suspended organization answers `403` with `This organization is suspended. Contact the server's administrator.` to members and API keys alike, and its videos stop playing.
+
 If a request carries both an API key and a session cookie, the key wins. A Bearer token that does not start with `vcx_live_` is not treated as a key: the API looks for a session instead.
 
 ## Roles
 
-Each member of an organization has one role: `owner`, `admin` or `member`. The creator of an organization is its owner. Members see the organization's videos and live streams and add to them. Owners and admins can also delete, manage webhooks and keys, and manage people.
+Each member of an organization has one role: `owner`, `admin`, `member` or `viewer`. The creator of an organization is its owner. Viewers see, search and watch. Members also add videos, folders and live streams. Owners and admins can also delete, manage webhooks and keys, and manage people.
 
 | Action                                                                                | Member                          | Admin | Owner | API key |
 | ------------------------------------------------------------------------------------- | ------------------------------- | ----- | ----- | ------- |
