@@ -1,0 +1,79 @@
+// @vitest-environment jsdom
+import { screen, waitFor } from "@testing-library/react";
+import { describe, expect, test } from "vitest";
+
+import { OrganizationDefaultsPage } from "#app/features/settings/components/organization-defaults-page";
+import { installFakeApi, reply } from "#app/test/fake-api";
+import { renderInApp } from "#app/test/render";
+
+const SETTINGS = "/api/v1/organization/settings";
+
+const stored = {
+  defaultVisibility: "private",
+  defaultFolderId: null,
+  aiEnabled: true,
+  aiCaptions: true,
+  aiChapters: true,
+  aiSummary: true,
+  aiTranslation: true,
+  captionLanguages: null,
+  trashRetentionDays: null,
+  playbackTokenTtlSeconds: null,
+  liveLatency: "standard",
+  liveDvrWindowSeconds: 0,
+  liveRecordingEnabled: true,
+  liveReconnectWindowSeconds: 60,
+  liveRecordingVisibility: null,
+  brandName: null,
+  brandAccentColor: null,
+  brandLogoUrl: null,
+  updatedAt: "2026-12-10T00:00:00.000Z",
+  instanceDefaults: { captionLanguages: ["es"], trashRetentionDays: 30, playbackTokenTtlSeconds: 3600, liveDvrMaxSeconds: 14_400 },
+};
+
+function fakeSettingsServer() {
+  return installFakeApi()
+    .on("GET", SETTINGS, reply(stored))
+    .on("PATCH", SETTINGS, ({ body }) => reply(typeof body === "object" && body !== null ? { ...stored, ...body } : stored))
+    .on("GET", "/api/v1/folders/browse", reply({ folder: null, folders: [], pinnedFolders: [], videos: [], pinnedVideos: [], ancestors: [] }));
+}
+
+describe("Defaults page", () => {
+  test("saves the trash retention and token lifetime an admin sets", async () => {
+    const api = fakeSettingsServer();
+    const { user } = await renderInApp(<OrganizationDefaultsPage />, { role: "admin" });
+
+    const days = await screen.findByLabelText("Keep trashed videos for (days)");
+    await user.type(days, "7");
+    await user.type(screen.getByLabelText("Playback token lifetime (minutes)"), "15");
+    await user.click(screen.getAllByRole("button", { name: "Save" })[2] ?? days);
+
+    await waitFor(() => {
+      expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([
+        { trashRetentionDays: 7, playbackTokenTtlSeconds: 900 },
+      ]);
+    });
+  });
+
+  test("turns AI off for the organization", async () => {
+    const api = fakeSettingsServer();
+    const { user } = await renderInApp(<OrganizationDefaultsPage />, { role: "owner" });
+
+    await user.click(await screen.findByLabelText("Run AI on new videos"));
+    await user.click(screen.getAllByRole("button", { name: "Save" })[1] ?? document.body);
+
+    await waitFor(() => {
+      expect(api.requestsTo("PATCH", SETTINGS).map((request) => request.body)).toEqual([
+        expect.objectContaining({ aiEnabled: false, captionLanguages: null }),
+      ]);
+    });
+  });
+
+  test("shows members the settings without save buttons", async () => {
+    fakeSettingsServer();
+    await renderInApp(<OrganizationDefaultsPage />, { role: "member" });
+
+    expect(await screen.findByLabelText("Run AI on new videos")).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  });
+});

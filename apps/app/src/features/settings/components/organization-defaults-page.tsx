@@ -1,0 +1,596 @@
+import type { ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+
+import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from "@vidcastx/ui/components/field";
+import { Input } from "@vidcastx/ui/components/input";
+import { NativeSelect, NativeSelectOption } from "@vidcastx/ui/components/native-select";
+import { Skeleton } from "@vidcastx/ui/components/skeleton";
+import { Switch } from "@vidcastx/ui/components/switch";
+
+import type { OrganizationSettings, OrganizationSettingsPatch } from "#app/features/settings/utils/organization-defaults";
+import { ErrorState } from "#app/components/error-state";
+import { useAppForm } from "#app/components/form/use-app-form";
+import { PageHeader } from "#app/components/page-header";
+import { FolderPicker } from "#app/features/library";
+import { useActiveOrg, useCanManage } from "#app/features/organizations";
+import {
+  organizationSettingsQueryOptions,
+  useUpdateOrganizationSettings,
+} from "#app/features/settings/api/organization-defaults";
+import { SectionHint, SettingsSection } from "#app/features/settings/components/settings-section";
+import {
+  aiPatch,
+  aiValues,
+  brandingPatch,
+  brandingValues,
+  livePatch,
+  liveValues,
+  retentionPatch,
+  retentionValues,
+  videoPatch,
+  videoValues,
+} from "#app/features/settings/utils/organization-defaults";
+import {
+  AiDefaultsSchema,
+  BrandingSchema,
+  LiveDefaultsSchema,
+  RetentionDefaultsSchema,
+  VideoDefaultsSchema,
+} from "#app/features/settings/validator/organization-defaults-schema";
+
+interface SectionProps {
+  settings: OrganizationSettings;
+  canEdit: boolean;
+}
+
+/** Saves one section's values and resets its form to what the API stored. */
+function useSave() {
+  const update = useUpdateOrganizationSettings();
+  return async (patch: OrganizationSettingsPatch, reset: () => void) => {
+    try {
+      await update.mutateAsync(patch);
+      reset();
+    } catch (error) {
+      // The mutation already logged it and showed a toast.
+      console.error("settings save failed", error);
+    }
+  };
+}
+
+function numberValue(value: number): string {
+  return Number.isNaN(value) ? "" : String(value);
+}
+
+function parseNumber(raw: string): number {
+  return raw === "" ? Number.NaN : Number(raw);
+}
+
+function SwitchRow({
+  id,
+  label,
+  description,
+  checked,
+  disabled = false,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  description: ReactNode;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <Field orientation="horizontal">
+      <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} />
+      <FieldContent>
+        <FieldLabel htmlFor={id}>{label}</FieldLabel>
+        <FieldDescription>{description}</FieldDescription>
+      </FieldContent>
+    </Field>
+  );
+}
+
+/** The footer of an editable section: a hint and the save button, or why it is read-only. */
+function Footer({ canEdit, hint, children }: { canEdit: boolean; hint: string; children: ReactNode }) {
+  return (
+    <>
+      <SectionHint>{canEdit ? hint : "Only owners and admins can change these."}</SectionHint>
+      {canEdit ? children : null}
+    </>
+  );
+}
+
+function VideoSection({ settings, canEdit }: SectionProps) {
+  const save = useSave();
+  const form = useAppForm({
+    defaultValues: videoValues(settings),
+    validators: { onSubmit: VideoDefaultsSchema },
+    onSubmit: async ({ value, formApi }) => {
+      await save(videoPatch(value), () => {
+        formApi.reset(value);
+      });
+    },
+  });
+
+  return (
+    <SettingsSection
+      title="New videos and live streams"
+      description="Where new uploads, imports and live streams go, and who can play them, when the request does not say."
+      onSubmit={() => {
+        void form.handleSubmit();
+      }}
+      footer={
+        <Footer canEdit={canEdit} hint="Applies to what is created from now on.">
+          <form.AppForm>
+            <form.Subscribe selector={(state) => state.isDirty}>
+              {(isDirty) => (
+                <form.SubmitButton disabled={!isDirty} pendingLabel="Saving...">
+                  Save
+                </form.SubmitButton>
+              )}
+            </form.Subscribe>
+          </form.AppForm>
+        </Footer>
+      }
+    >
+      <fieldset disabled={!canEdit} className="flex flex-col gap-4">
+        <form.Field name="defaultVisibility">
+          {(field) => (
+            <Field>
+              <FieldLabel htmlFor="default-visibility">Default visibility</FieldLabel>
+              <NativeSelect
+                id="default-visibility"
+                className="w-full"
+                value={field.state.value}
+                onChange={(event) => {
+                  field.handleChange(event.target.value === "public" ? "public" : "private");
+                }}
+              >
+                <NativeSelectOption value="private">Private (signed playback)</NativeSelectOption>
+                <NativeSelectOption value="public">Public (public playback)</NativeSelectOption>
+              </NativeSelect>
+              <FieldDescription>
+                Private videos and streams need a signed playback token; public ones play for anyone with the playback
+                ID.
+              </FieldDescription>
+            </Field>
+          )}
+        </form.Field>
+        <form.Field name="defaultFolderId">
+          {(field) => (
+            <Field>
+              <FieldLabel>Default folder</FieldLabel>
+              <FolderPicker value={field.state.value} onChange={field.handleChange} />
+              <FieldDescription>The library root when no folder is chosen.</FieldDescription>
+            </Field>
+          )}
+        </form.Field>
+      </fieldset>
+    </SettingsSection>
+  );
+}
+
+function AiSection({ settings, canEdit }: SectionProps) {
+  const save = useSave();
+  const form = useAppForm({
+    defaultValues: aiValues(settings),
+    validators: { onSubmit: AiDefaultsSchema },
+    onSubmit: async ({ value, formApi }) => {
+      await save(aiPatch(value), () => {
+        formApi.reset(value);
+      });
+    },
+  });
+  const serverLanguages = settings.instanceDefaults.captionLanguages;
+
+  return (
+    <SettingsSection
+      title="AI"
+      description="What the AI pipeline does for this organization's videos when one is configured on this server."
+      onSubmit={() => {
+        void form.handleSubmit();
+      }}
+      footer={
+        <Footer canEdit={canEdit} hint="Applies to the next AI run of each video.">
+          <form.AppForm>
+            <form.Subscribe selector={(state) => state.isDirty}>
+              {(isDirty) => (
+                <form.SubmitButton disabled={!isDirty} pendingLabel="Saving...">
+                  Save
+                </form.SubmitButton>
+              )}
+            </form.Subscribe>
+          </form.AppForm>
+        </Footer>
+      }
+    >
+      <fieldset disabled={!canEdit} className="flex flex-col gap-4">
+        <form.Field name="aiEnabled">
+          {(field) => (
+            <SwitchRow
+              id="ai-enabled"
+              label="Run AI on new videos"
+              description="Off: no transcript, captions, chapters, summary or search index, automatically or on request."
+              checked={field.state.value}
+              onChange={field.handleChange}
+            />
+          )}
+        </form.Field>
+        <form.Subscribe selector={(state) => state.values.aiEnabled}>
+          {(enabled) => (
+            <>
+              <form.Field name="aiCaptions">
+                {(field) => (
+                  <SwitchRow
+                    id="ai-captions"
+                    label="Transcript and captions"
+                    description="Every other stage reads the transcript, so turning this off stops the whole run."
+                    checked={field.state.value}
+                    disabled={!enabled}
+                    onChange={field.handleChange}
+                  />
+                )}
+              </form.Field>
+              <form.Field name="aiChapters">
+                {(field) => (
+                  <SwitchRow
+                    id="ai-chapters"
+                    label="Chapters"
+                    description="Written by the same LLM call as the summary."
+                    checked={field.state.value}
+                    disabled={!enabled}
+                    onChange={field.handleChange}
+                  />
+                )}
+              </form.Field>
+              <form.Field name="aiSummary">
+                {(field) => (
+                  <SwitchRow
+                    id="ai-summary"
+                    label="Summary"
+                    description="With chapters and summary both off, the LLM step is skipped."
+                    checked={field.state.value}
+                    disabled={!enabled}
+                    onChange={field.handleChange}
+                  />
+                )}
+              </form.Field>
+              <form.Field name="aiTranslation">
+                {(field) => (
+                  <SwitchRow
+                    id="ai-translation"
+                    label="Translate captions"
+                    description="Adds a caption track in each language below."
+                    checked={field.state.value}
+                    disabled={!enabled}
+                    onChange={field.handleChange}
+                  />
+                )}
+              </form.Field>
+            </>
+          )}
+        </form.Subscribe>
+        <form.Field name="ownLanguages">
+          {(field) => (
+            <SwitchRow
+              id="ai-own-languages"
+              label="Choose this organization's languages"
+              description={
+                serverLanguages.length > 0
+                  ? `Off: the server's languages (${serverLanguages.join(", ")}).`
+                  : "Off: the server's languages (none are set)."
+              }
+              checked={field.state.value}
+              onChange={field.handleChange}
+            />
+          )}
+        </form.Field>
+        <form.Subscribe selector={(state) => state.values.ownLanguages}>
+          {(own) =>
+            own ? (
+              <form.AppField name="captionLanguages">
+                {(field) => (
+                  <field.TextField
+                    label="Caption languages"
+                    placeholder="es, fr, pt-BR"
+                    description="Language tags separated by commas. Leave empty to translate into none."
+                  />
+                )}
+              </form.AppField>
+            ) : null
+          }
+        </form.Subscribe>
+      </fieldset>
+    </SettingsSection>
+  );
+}
+
+function RetentionSection({ settings, canEdit }: SectionProps) {
+  const save = useSave();
+  const form = useAppForm({
+    defaultValues: retentionValues(settings),
+    validators: { onSubmit: RetentionDefaultsSchema },
+    onSubmit: async ({ value, formApi }) => {
+      await save(retentionPatch(value), () => {
+        formApi.reset(value);
+      });
+    },
+  });
+  const { trashRetentionDays, playbackTokenTtlSeconds } = settings.instanceDefaults;
+
+  return (
+    <SettingsSection
+      title="Trash and playback tokens"
+      description="Leave a field empty to use the server's default."
+      onSubmit={() => {
+        void form.handleSubmit();
+      }}
+      footer={
+        <Footer canEdit={canEdit} hint="Retention applies at the next purge, which runs daily.">
+          <form.AppForm>
+            <form.Subscribe selector={(state) => state.isDirty}>
+              {(isDirty) => (
+                <form.SubmitButton disabled={!isDirty} pendingLabel="Saving...">
+                  Save
+                </form.SubmitButton>
+              )}
+            </form.Subscribe>
+          </form.AppForm>
+        </Footer>
+      }
+    >
+      <fieldset disabled={!canEdit} className="flex flex-col gap-4">
+        <form.AppField name="trashRetentionDays">
+          {(field) => (
+            <field.TextField
+              label="Keep trashed videos for (days)"
+              placeholder={String(trashRetentionDays)}
+              description={`1 to 365. Empty: ${String(trashRetentionDays)} days.`}
+            />
+          )}
+        </form.AppField>
+        <form.AppField name="playbackTokenTtlMinutes">
+          {(field) => (
+            <field.TextField
+              label="Playback token lifetime (minutes)"
+              placeholder={String(playbackTokenTtlSeconds / 60)}
+              description={`For tokens minted without a lifetime, up to seven days. Empty: ${String(playbackTokenTtlSeconds / 60)} minutes.`}
+            />
+          )}
+        </form.AppField>
+      </fieldset>
+    </SettingsSection>
+  );
+}
+
+function LiveSection({ settings, canEdit }: SectionProps) {
+  const save = useSave();
+  const form = useAppForm({
+    defaultValues: liveValues(settings),
+    validators: { onSubmit: LiveDefaultsSchema },
+    onSubmit: async ({ value, formApi }) => {
+      await save(livePatch(value), () => {
+        formApi.reset(value);
+      });
+    },
+  });
+  const dvrMaxMinutes = Math.floor(settings.instanceDefaults.liveDvrMaxSeconds / 60);
+
+  return (
+    <SettingsSection
+      title="Live streams"
+      description="Settings new live streams start with. Each stream can still change them."
+      onSubmit={() => {
+        void form.handleSubmit();
+      }}
+      footer={
+        <Footer canEdit={canEdit} hint="Applies to streams created from now on.">
+          <form.AppForm>
+            <form.Subscribe selector={(state) => state.isDirty}>
+              {(isDirty) => (
+                <form.SubmitButton disabled={!isDirty} pendingLabel="Saving...">
+                  Save
+                </form.SubmitButton>
+              )}
+            </form.Subscribe>
+          </form.AppForm>
+        </Footer>
+      }
+    >
+      <fieldset disabled={!canEdit} className="flex flex-col gap-4">
+        <form.Field name="liveLatency">
+          {(field) => (
+            <Field>
+              <FieldLabel htmlFor="live-latency">Latency</FieldLabel>
+              <NativeSelect
+                id="live-latency"
+                className="w-full"
+                value={field.state.value}
+                onChange={(event) => {
+                  field.handleChange(event.target.value === "low" ? "low" : "standard");
+                }}
+              >
+                <NativeSelectOption value="standard">Standard (viewers about 6–10 s behind)</NativeSelectOption>
+                <NativeSelectOption value="low">Low (Low-Latency HLS, about 2–4 s behind)</NativeSelectOption>
+              </NativeSelect>
+              <FieldDescription>A stream created with live captions always gets standard latency.</FieldDescription>
+            </Field>
+          )}
+        </form.Field>
+        {dvrMaxMinutes > 0 ? (
+          <form.Field
+            name="liveDvrWindowMinutes"
+            validators={{
+              onChange: ({ value }) =>
+                value > dvrMaxMinutes ? `This server allows up to ${String(dvrMaxMinutes)} minutes` : undefined,
+            }}
+          >
+            {(field) => {
+              const invalid = field.state.meta.isTouched && !field.state.meta.isValid;
+              return (
+                <Field data-invalid={invalid}>
+                  <FieldLabel htmlFor="live-dvr">DVR window (minutes)</FieldLabel>
+                  <Input
+                    id="live-dvr"
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={dvrMaxMinutes}
+                    aria-invalid={invalid}
+                    value={numberValue(field.state.value)}
+                    onBlur={field.handleBlur}
+                    onChange={(event) => {
+                      field.handleChange(parseNumber(event.target.value));
+                    }}
+                  />
+                  <FieldDescription>0 turns it off; this server allows up to {dvrMaxMinutes} minutes.</FieldDescription>
+                  {invalid ? <FieldError errors={field.state.meta.errors} /> : null}
+                </Field>
+              );
+            }}
+          </form.Field>
+        ) : null}
+        <form.Field name="liveReconnectWindowSeconds">
+          {(field) => {
+            const invalid = field.state.meta.isTouched && !field.state.meta.isValid;
+            return (
+              <Field data-invalid={invalid}>
+                <FieldLabel htmlFor="live-reconnect">Reconnect window (seconds)</FieldLabel>
+                <Input
+                  id="live-reconnect"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={1800}
+                  aria-invalid={invalid}
+                  value={numberValue(field.state.value)}
+                  onBlur={field.handleBlur}
+                  onChange={(event) => {
+                    field.handleChange(parseNumber(event.target.value));
+                  }}
+                />
+                <FieldDescription>How long the encoder may be gone before the session ends.</FieldDescription>
+                {invalid ? <FieldError errors={field.state.meta.errors} /> : null}
+              </Field>
+            );
+          }}
+        </form.Field>
+        <form.Field name="liveRecordingEnabled">
+          {(field) => (
+            <SwitchRow
+              id="live-recording"
+              label="Record each session as a video"
+              description="The recording lands in the stream's folder."
+              checked={field.state.value}
+              onChange={field.handleChange}
+            />
+          )}
+        </form.Field>
+        <form.Field name="liveRecordingVisibility">
+          {(field) => (
+            <Field>
+              <FieldLabel htmlFor="live-recording-visibility">Visibility of recordings</FieldLabel>
+              <NativeSelect
+                id="live-recording-visibility"
+                className="w-full"
+                value={field.state.value}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  field.handleChange(next === "private" || next === "public" ? next : "stream");
+                }}
+              >
+                <NativeSelectOption value="stream">Same as the stream</NativeSelectOption>
+                <NativeSelectOption value="private">Private (signed playback)</NativeSelectOption>
+                <NativeSelectOption value="public">Public (public playback)</NativeSelectOption>
+              </NativeSelect>
+            </Field>
+          )}
+        </form.Field>
+      </fieldset>
+    </SettingsSection>
+  );
+}
+
+function BrandingSection({ settings, canEdit }: SectionProps) {
+  const save = useSave();
+  const form = useAppForm({
+    defaultValues: brandingValues(settings),
+    validators: { onSubmit: BrandingSchema },
+    onSubmit: async ({ value, formApi }) => {
+      await save(brandingPatch(value), () => {
+        formApi.reset(value);
+      });
+    },
+  });
+
+  return (
+    <SettingsSection
+      title="Branding"
+      description="Stored now; the watch page and player will use them in a later release."
+      onSubmit={() => {
+        void form.handleSubmit();
+      }}
+      footer={
+        <Footer canEdit={canEdit} hint="Leave a field empty to clear it.">
+          <form.AppForm>
+            <form.Subscribe selector={(state) => state.isDirty}>
+              {(isDirty) => (
+                <form.SubmitButton disabled={!isDirty} pendingLabel="Saving...">
+                  Save
+                </form.SubmitButton>
+              )}
+            </form.Subscribe>
+          </form.AppForm>
+        </Footer>
+      }
+    >
+      <fieldset disabled={!canEdit} className="flex flex-col gap-4">
+        <form.AppField name="brandName">
+          {(field) => <field.TextField label="Display name" placeholder="Acme Studios" />}
+        </form.AppField>
+        <form.AppField name="brandAccentColor">
+          {(field) => <field.TextField label="Accent colour" placeholder="#3b82f6" />}
+        </form.AppField>
+        <form.AppField name="brandLogoUrl">
+          {(field) => <field.TextField label="Logo URL" placeholder="https://example.com/logo.svg" />}
+        </form.AppField>
+      </fieldset>
+    </SettingsSection>
+  );
+}
+
+/** The organization's defaults for what it creates, its AI, trash, tokens and branding. */
+export function OrganizationDefaultsPage() {
+  const { id: orgId } = useActiveOrg();
+  const canEdit = useCanManage();
+  const settings = useQuery(organizationSettingsQueryOptions(orgId));
+
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+      <PageHeader
+        title="Defaults"
+        description="What this organization's new videos and live streams start with. API requests can still set each value."
+      />
+      {settings.isPending ? <Skeleton className="h-48 w-full" /> : null}
+      {settings.isError ? (
+        <ErrorState
+          title="Could not load the settings"
+          error={settings.error}
+          onRetry={() => {
+            void settings.refetch();
+          }}
+        />
+      ) : null}
+      {settings.data ? (
+        <div className="flex flex-col gap-6">
+          <VideoSection settings={settings.data} canEdit={canEdit} />
+          <AiSection settings={settings.data} canEdit={canEdit} />
+          <RetentionSection settings={settings.data} canEdit={canEdit} />
+          <LiveSection settings={settings.data} canEdit={canEdit} />
+          <BrandingSection settings={settings.data} canEdit={canEdit} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
