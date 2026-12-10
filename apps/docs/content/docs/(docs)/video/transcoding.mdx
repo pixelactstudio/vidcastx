@@ -27,7 +27,7 @@ The worker encodes every rung of the ladder that is not larger than the source, 
 | `360p`  | 360        | 800 kb/s      |
 | `240p`  | 240        | 400 kb/s      |
 
-By default the ladder runs from `1080p` down to `360p`: a 4K source gets `1080p`, `720p`, `480p` and `360p`, and a 720p source gets `720p`, `480p` and `360p`. `TRANSCODE_MAX_HEIGHT` raises or lowers the top (set it to `2160` to keep 4K), and `TRANSCODE_LADDER` replaces the rungs with your own `height:kbps` list, for example `2160:15000,1080:5000,720:2800,360:800`. Both are on the [configuration page](/docs/self-hosting/configuration#transcoder). The video's `resolution` field reports the top rendition, the best a viewer can get, such as `1080p` for a 4K source under the default cap.
+By default the ladder runs from `1080p` down to `360p`: a 4K source gets `1080p`, `720p`, `480p` and `360p`, and a 720p source gets `720p`, `480p` and `360p`. `TRANSCODE_MAX_HEIGHT` raises or lowers the top (set it to `2160` to keep 4K), and `TRANSCODE_LADDER` replaces the rungs with your own `height:kbps` list, for example `2160:15000,1080:5000,720:2800,360:800`. Both are on the [configuration page](/docs/self-hosting/configuration#transcoder-output). The video's `resolution` field reports the top rendition, the best a viewer can get, such as `1080p` for a 4K source under the default cap.
 
 A source smaller than every rung gets a single rendition at its own size (rounded down to an even number), with the bitrate of the lowest rung scaled to its pixel count, at least 100 kb/s. A 320 × 240 clip under the default ladder gets one `240p` rendition at 356 kb/s.
 
