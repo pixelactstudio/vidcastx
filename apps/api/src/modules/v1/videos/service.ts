@@ -138,6 +138,11 @@ async function invalidateAll(changed: { playbackId: string }[]): Promise<void> {
   await Promise.all(changed.map(async ({ playbackId }) => invalidatePlayable(playbackId)));
 }
 
+/** A retry the video's state does not allow. */
+function refuseRetry(error: string) {
+  return { ok: false as const, code: 409 as const, error };
+}
+
 export const VideoService = {
   /**
    * Create a draft video and its raw storage key, for an upload (`filename`)
@@ -544,12 +549,11 @@ export const VideoService = {
    * failed, is in the trash, or whose source is gone (an aborted upload).
    */
   async retry(video: Video) {
-    const refuse = (error: string) => ({ ok: false as const, code: 409 as const, error });
-    if (video.deletedAt) return refuse("The video is in the trash");
-    if (video.status !== "failed") return refuse(`The video is ${video.status}, not failed`);
+    if (video.deletedAt) return refuseRetry("The video is in the trash");
+    if (video.status !== "failed") return refuseRetry(`The video is ${video.status}, not failed`);
     const source = video.masterAccessUrl;
     if (!source || !(await objectStorage().objectExists(source))) {
-      return refuse("The video's source file is no longer stored");
+      return refuseRetry("The video's source file is no longer stored");
     }
 
     await removeFinishedTranscodeJobs(video.id, video.requeueCount);
@@ -558,7 +562,7 @@ export const VideoService = {
       .set({ status: "queued", errorReason: null, requeueCount: 0 })
       .where(and(eq(videos.id, video.id), eq(videos.status, "failed"), isNull(videos.deletedAt)))
       .returning({ id: videos.id });
-    if (!queued) return refuse("The video changed meanwhile; try again");
+    if (!queued) return refuseRetry("The video changed meanwhile; try again");
 
     console.warn(`[VideoService] Retrying failed video ${video.id}`);
     return { ok: true as const };

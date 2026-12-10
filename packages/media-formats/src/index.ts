@@ -29,7 +29,7 @@ const MIME_BY_EXTENSION = {
 
 export type VideoExtension = keyof typeof MIME_BY_EXTENSION;
 
-export const VIDEO_EXTENSIONS: readonly VideoExtension[] = Object.keys(MIME_BY_EXTENSION).filter(isVideoExtension);
+export const VIDEO_EXTENSIONS: readonly VideoExtension[] = Object.keys(MIME_BY_EXTENSION).filter((extension) => isVideoExtension(extension));
 
 /** The `accept` attribute of a file input that takes every accepted video. */
 export const ACCEPT_ATTRIBUTE = VIDEO_EXTENSIONS.map((extension) => `.${extension}`).join(",");

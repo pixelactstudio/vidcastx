@@ -35,7 +35,6 @@ import {
   VideoIdParam,
   VideoListResponse,
   VideoDetailResponse,
-  VideoResponse,
 } from "./model";
 import { presentVideo } from "./presenter";
 import { VideoService } from "./service";
