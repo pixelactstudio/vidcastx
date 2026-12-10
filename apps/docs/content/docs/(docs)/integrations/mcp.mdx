@@ -11,7 +11,7 @@ The server is part of the API process, at `/mcp` on your API's address: `https:/
 
 The MCP server accepts the same credentials as the REST API (see [Authentication](/docs/authentication)):
 
-- An API key, sent as `Authorization: Bearer vcx_live_…`. This is what you give an agent. Create one in the dashboard under **Developers**, then **API keys**, or with [Create an API key](/docs/api-reference/api-keys/create-an-api-key).
+- An API key, sent as `Authorization: Bearer vcx_live_…`. This is what you give an agent. Create one in the dashboard under **Developers**, then **API keys**, or with [Create an API key](/docs/api-reference/api-keys/create-an-api-key). A key with only `videos:read` limits the agent to the tools that read; see [Scopes](/docs/authentication#scopes).
 - A signed-in session cookie, for a web page served from one of the API's `TRUSTED_ORIGINS`.
 
 Vidcastx has no OAuth sign-in for MCP clients, so a client must be able to send the `Authorization` header.

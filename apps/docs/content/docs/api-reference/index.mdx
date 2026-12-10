@@ -41,19 +41,36 @@ const { videos, total, nextCursor } = await response.json();
 
 | Credential     | How to send it                                   | Used for                                                                                           |
 | -------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| API key        | `Authorization: Bearer vcx_live_…`               | Your servers and scripts. Acts as an admin of the key's organization.                              |
+| API key        | `Authorization: Bearer vcx_live_…`               | Your servers and scripts. Acts as an admin of the key's organization, within the key's scopes.     |
 | Session cookie | The cookie the web app gets when a user signs in | The dashboard, and pages on one of the API's `TRUSTED_ORIGINS`.                                    |
-| Playback token | `?token=…` on playback URLs                      | Playing a private video or live stream (`playbackPolicy: "signed"`).                               |
+| Playback token | `?token=…` on playback URLs                      | Playing a private video or live stream (`playbackPolicy: "signed"`). Minted by the API, or signed by your server with a signing key. |
 | Upload URL     | The token inside a direct upload's URL           | A browser uploading one file, with no API key ([Uploads](/docs/video/uploads)).                    |
 | Publish token  | `Authorization: Bearer …` on the WHIP endpoint   | Going live from a browser ([Going live from the browser](/docs/live/going-live-from-the-browser)). |
 
-An API key belongs to one organization and can do what an owner or admin can, except manage API keys: creating, listing and revoking keys needs a signed-in user. Members, signed in with a session, cannot manage webhooks or API keys, and other operations that need an owner or admin role say so on their page. The playback endpoints need no credentials for public videos. [Authentication](/docs/authentication) covers all of this in detail.
+An API key belongs to one organization and can do what an owner or admin can, within its [scopes](/docs/authentication#scopes), except manage API keys: creating, listing and revoking keys needs a signed-in user. Members, signed in with a session, cannot manage webhooks or API keys, and other operations that need an owner or admin role say so on their page. The playback endpoints need no credentials for public videos. [Authentication](/docs/authentication) covers all of this in detail.
 
 ## Requests and responses
 
 Send request bodies as JSON with `Content-Type: application/json`. Every response is JSON, except where an operation says otherwise: HLS playlists, images and caption files from the playback endpoints, and SDP for WebRTC (WHIP and WHEP). Uploaded files never go through the API: you send them straight to object storage, to presigned URLs the API gives you ([Uploads](/docs/video/uploads)).
 
 A field without a value is usually present as `null` rather than missing. Each operation's page shows which fields can be null.
+
+### Idempotent requests
+
+A network error can leave you not knowing whether a create went through. Send an `Idempotency-Key` header (1 to 255 printable ASCII characters, such as a UUID) on these calls, and retry with the same key:
+
+- `POST /api/v1/videos`, `/uploads`, `/live-streams`, `/webhooks`, `/folders`, `/api-keys` and `/signing-keys`
+- `POST /api/v1/videos/{id}/playback-ids` and `/api/v1/videos/{id}/share-links`
+
+| Case                                              | Answer                                                                                              |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| First request with the key                        | Runs as usual. A `2xx` answer is kept for 24 hours, per organization.                               |
+| Same key, same request, within 24 hours           | The kept answer, with the header `Idempotent-Replayed: true`. Nothing is created again.            |
+| Same key, another body or another endpoint        | `422` `This Idempotency-Key was already used with a different request`                             |
+| Same key while the first request is still running | `409`. Retry a little later.                                                                        |
+| The first request failed (`4xx` or `5xx`)         | Nothing is kept: the next request with the key runs again.                                          |
+
+A replay returns secrets the first answer had (an API key's `secret`, a signing key's `privateKey`), so keep idempotency keys as private as the request itself. When the server sets `DATA_ENCRYPTION_KEY`, kept answers are encrypted in Redis.
 
 ## Errors
 
@@ -130,6 +147,8 @@ IDs are strings: a prefix that names the type, an underscore and 21 letters and 
 | `lss_` | Live session                                     |
 | `sct_` | Simulcast target                                 |
 | `key_` | API key (the key itself starts with `vcx_live_`) |
+| `skey_` | Playback signing key                            |
+| `shl_` | Share link                                       |
 | `wh_`  | Webhook endpoint                                 |
 | `whd_` | Webhook delivery                                 |
 | `evt_` | Webhook event                                    |
@@ -171,7 +190,7 @@ Expect new fields in responses and new event types in webhooks over time, and ig
 
 ## CORS
 
-Browsers may call the API from the origins in `TRUSTED_ORIGINS` (a comma-separated list of scheme, host and port), with cookies. List the web app's origin first: invitation emails link to it. Pages on any other origin get no CORS headers, and the browser blocks their requests.
+Browsers may call the API from the origins in `TRUSTED_ORIGINS` (a comma-separated list of scheme, host and port), with cookies. They may send `Idempotency-Key` and read `Idempotent-Replayed`. List the web app's origin first: invitation emails link to it. Pages on any other origin get no CORS headers, and the browser blocks their requests.
 
 A few routes are meant to be called from anywhere and answer every origin: the playback endpoints, including counting views and WebRTC playback, and WHIP publishing. A direct upload's URL answers the one origin given as its `corsOrigin`.
 

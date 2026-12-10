@@ -20,7 +20,7 @@ curl -X POST https://videos.example.com/api/v1/videos/vid_4f9KqZ2xLm7Rt0WbN8cYe/
 { "token": "eyJhbGciOiJIUzI1NiJ9.…", "expiresAt": "2026-12-10T12:15:00.000Z" }
 ```
 
-Any member of the organization can create a token, and so can an API key. The video must belong to that organization, or the call answers `404`. Request details: [Create a playback token](/docs/api-reference/videos/create-a-playback-token).
+Any member of the organization can create a token, and so can an API key with the `playback:write` scope. The video must belong to that organization, or the call answers `404`. To mint a token for one of the video's [extra playback IDs](#several-playback-ids), pass it as `playbackId`. Request details: [Create a playback token](/docs/api-reference/videos/create-a-playback-token).
 
 For a private live stream, call `POST /api/v1/live-streams/{id}/playback-token` instead. Its playback metadata then also carries a `recordingToken` for the stream's signed recording; see [Recordings](/docs/live/recordings).
 
@@ -67,24 +67,83 @@ export async function embedUrl(videoId: string, playbackId: string): Promise<str
 }
 ```
 
+## Share links
+
+A share link is a token that Vidcastx records, so you can see what you handed out and take it back before it expires. Use one when you send a link to a person; use a plain token when your page creates one for every viewer.
+
+`POST /api/v1/videos/{id}/share-links` takes the same `ttlSeconds` and `playbackId` as a token, plus an optional `label` (up to 100 characters) to tell links apart. The answer carries the `token` once; add it to a watch or embed URL as `?token=`.
+
+| Call                                             | What it does                                                                       |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| `POST /api/v1/videos/{id}/share-links`           | Creates a link. Send an `Idempotency-Key` header to make retries safe.             |
+| `GET /api/v1/videos/{id}/share-links`            | Lists the links that have not expired, newest first, revoked ones included. Never the tokens. |
+| `DELETE /api/v1/videos/{id}/share-links/{linkId}` | Revokes one link.                                                                 |
+| `DELETE /api/v1/videos/{id}/share-links`         | Revokes every link of the video. Plain tokens and signing-key tokens keep working. |
+
+A revoked link stops at once on the watch page, the embed and every playlist. Segment URLs a player already loaded keep working until the token expires (two hours at most with the default delivery), and behind a CDN that checks tokens at the edge, the edge cannot know about the revocation either. Keep share links short when that matters.
+
+Any member can create, list and revoke share links; an API key needs `playback:read` to list them and `playback:write` for the rest. The [video page](/docs/dashboard/video-page#signed-links) does the same.
+
 ## What is in a token
 
-A token is a JWT signed with HS256 and the server's `PLAYBACK_SIGNING_SECRET`:
+A token is a JWT. Vidcastx signs its own with HS256 and the server's `PLAYBACK_SIGNING_SECRET`; your servers can sign them with a [signing key](#sign-tokens-with-a-signing-key) instead (RS256).
 
-| Claim | Value                                               |
-| ----- | --------------------------------------------------- |
-| `sub` | The video's playback ID (`pb_…`), not its video ID. |
-| `aud` | `playback`                                          |
-| `iat` | When it was created.                                |
-| `exp` | When it stops working. Required.                    |
+| Claim or header | Value                                                                                      |
+| --------------- | ------------------------------------------------------------------------------------------ |
+| `sub`           | The playback ID (`pb_…`), not the video ID.                                                |
+| `aud`           | `playback`                                                                                 |
+| `iat`           | When it was created.                                                                       |
+| `exp`           | When it stops working. Required.                                                           |
+| `jti`           | Only on a share link's token: the link's ID (`shl_…`).                                     |
+| `kid` (header)  | Only on a token signed with a signing key: the key's ID (`skey_…`).                        |
 
-Vidcastx accepts a token only when the algorithm is HS256, the signature checks out with the secret, `aud` is `playback`, `sub` is the playback ID being requested and `exp` has not passed. A token for one video does not play another, and no other JWT (a session, a worker token) passes as a playback token.
+Vidcastx accepts a token only when the signature checks out, `aud` is `playback`, `sub` is the playback ID being requested and `exp` has not passed. Without a `kid`, the algorithm must be HS256 and the secret the server's (or the [previous one](#rotate-the-server-secret) during a rotation). With a `kid`, the algorithm must be RS256 and the key must be an active signing key of the organization that owns the playback ID. A share link's token also needs its link to be unrevoked. A token for one video does not play another, and no other JWT (a session, a worker token) passes as a playback token.
 
-A token is not tied to a viewer, an IP address or a number of uses. Anyone who has it can play that video until `exp`. It also cannot be revoked on its own: making the video public and private again does not cancel it. Keep lifetimes short, and create tokens only behind your own access check.
+A token is not tied to a viewer, an IP address or a number of uses. Anyone who has it can play that video until `exp`. A plain token cannot be revoked on its own: making the video public and private again does not cancel it. Keep lifetimes short, create tokens only behind your own access check, and use a [share link](#share-links) when you may need to take one back.
 
-### Signing tokens yourself
+## Sign tokens with a signing key
 
-Because Vidcastx checks only the claims above, whoever runs the server can sign tokens without calling the API, for example in a backend that shares the configuration:
+A signing key lets your servers sign tokens without calling the API, and without sharing the server's secret. Each organization can have several keys, so you can rotate without a gap.
+
+<Steps>
+<Step>
+
+Create a key on **Developers → Signing keys** or with `POST /api/v1/signing-keys` (`{"name": "Web server"}`). The answer carries the RS256 private key (PKCS #8 PEM) once; Vidcastx keeps only the public key. Owners and admins manage keys; an API key needs the `admin` scope.
+
+</Step>
+<Step>
+
+Store the private key with your server's other secrets, and sign tokens with it. The `kid` header is the key's `id`:
+
+```ts title="sign-token.ts"
+import { importPKCS8, SignJWT } from "jose";
+
+const privateKey = await importPKCS8(process.env.VIDCASTX_SIGNING_KEY ?? "", "RS256");
+
+export async function signPlaybackToken(playbackId: string): Promise<string> {
+  return await new SignJWT({})
+    .setProtectedHeader({ alg: "RS256", kid: process.env.VIDCASTX_SIGNING_KEY_ID })
+    .setSubject(playbackId)
+    .setAudience("playback")
+    .setIssuedAt()
+    .setExpirationTime("1h")
+    .sign(privateKey);
+}
+```
+
+</Step>
+<Step>
+
+To rotate, create a second key, move your servers to it, then revoke the old one with `DELETE /api/v1/signing-keys/{id}`. Tokens it signed stop playing within 30 seconds on every API instance.
+
+</Step>
+</Steps>
+
+A key plays every playback ID of its organization and nothing else. `GET /api/v1/signing-keys` lists the keys with their public keys and when each was last used.
+
+### Signing with the server secret
+
+Whoever runs the server can also sign HS256 tokens with `PLAYBACK_SIGNING_SECRET`, for example in a backend that shares the configuration:
 
 ```ts title="sign-token.ts"
 import { SignJWT } from "jose";
@@ -117,9 +176,9 @@ A live stream is different: players reload its playlists every few seconds for a
 
 The token travels in the query string, so it shows up in access logs of proxies in front of your API. Another reason to keep it short-lived.
 
-## Rotate the signing secret
+## Rotate the server secret
 
-There is one secret and no key ID, so rotating it is a hard cut:
+`PLAYBACK_SIGNING_SECRET_PREVIOUS` keeps tokens signed with the old secret working while the new one takes over:
 
 <Steps>
 <Step>
@@ -129,23 +188,37 @@ Generate a new value of at least 32 characters, for example with `openssl rand -
 </Step>
 <Step>
 
-Set it as `PLAYBACK_SIGNING_SECRET` and restart the API. If you run several API instances, give them all the new value at once.
+Move the current value to `PLAYBACK_SIGNING_SECRET_PREVIOUS`, set the new one as `PLAYBACK_SIGNING_SECRET`, and restart the API. If you run several API instances, give them all the new values at once. New tokens use the new secret; tokens signed with the old one keep playing.
 
 </Step>
 <Step>
 
-Every token issued before stops working at once and answers `403`. Viewers on an open page need a new token: reload pages that create one on load, and send new links for links you shared with a token.
+Once the longest token signed with the old secret has expired (seven days at most by default, `PLAYBACK_TOKEN_MAX_TTL_SECONDS`), remove `PLAYBACK_SIGNING_SECRET_PREVIOUS` and restart again.
 
 </Step>
 </Steps>
+
+Without `PLAYBACK_SIGNING_SECRET_PREVIOUS`, the change is a hard cut: every token issued before answers `403`. Behind a CDN that checks tokens at the edge, update the edge's secret at the same time; tokens signed with the previous secret or a signing key get a server-signed token on their segment URLs, so the edge only ever needs the current secret.
+
+## Several playback IDs
+
+A video can have extra playback IDs, each with its own policy, next to the one its visibility sets. Use them to play one video publicly in one place and only with a token in another, or to give a partner an ID you can revoke without touching the rest.
+
+| Call                                                    | What it does                                                                                        |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/videos/{id}/playback-ids`                  | The video's own ID first (`default: true`), then its extra ones.                                    |
+| `POST /api/v1/videos/{id}/playback-ids`                 | Adds an ID with `policy` `public` or `signed`. At most 20 per video.                                |
+| `DELETE /api/v1/videos/{id}/playback-ids/{playbackId}`  | Revokes an extra ID: it answers `404` from then on. The video's own ID cannot be revoked this way.  |
+
+An extra ID plays exactly like the default one, on every playback route, the watch page and the embed. Its policy does not follow the video's visibility. A `signed` ID needs a token whose `sub` is that ID: pass `playbackId` when you create a token or a share link, or sign one with a signing key. Owners, admins and API keys (`videos:write`) can manage the IDs of any video; a member only of the videos they uploaded. Behind a CDN, files already cached under a revoked ID stay there until you purge `/api/v1/playback/<playbackId>/`.
 
 ## Errors
 
 | Status | Error                               | Cause                                                                                                                |
 | ------ | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | 401    | `Playback token required`           | A `signed` video was requested without `?token=`.                                                                    |
-| 403    | `Invalid or expired playback token` | The token expired, belongs to another video, was signed with an old secret, or was cut short when copied.            |
-| 404    | `Playback not found`                | The playback ID does not exist, the video is not `ready`, or it is in the trash. A valid token does not change this. |
+| 403    | `Invalid or expired playback token` | The token expired, belongs to another playback ID, was signed with an old secret or a revoked key, belongs to a revoked share link, or was cut short when copied. |
+| 404    | `Playback not found`                | The playback ID does not exist or was revoked, the video is not `ready`, or it is in the trash. A valid token does not change this. |
 | 404    | `Video not found`                   | When creating a token: the video ID is wrong or belongs to another organization.                                     |
 
 The watch page and the embed turn these into messages for viewers: "This video is private" without a token, and "This link has expired" for a rejected one. See [Player, watch page and embed](/docs/video/player).

@@ -160,7 +160,7 @@ Keep a copy of `prod.env` with the backups, encrypted or in a password manager. 
 | Secret                     | When it is lost or changed                                                                          |
 | -------------------------- | --------------------------------------------------------------------------------------------------- |
 | `BETTER_AUTH_SECRET`       | Everyone signs in again.                                                                            |
-| `PLAYBACK_SIGNING_SECRET`  | Signed playback tokens and live publish tokens already handed out stop working. Issue new ones.     |
+| `PLAYBACK_SIGNING_SECRET`  | Signed playback tokens and live publish tokens already handed out stop working. Issue new ones. To change it without that, [rotate it](/docs/video/signed-playback#rotate-the-server-secret) with `PLAYBACK_SIGNING_SECRET_PREVIOUS`. Tokens signed with an organization's signing key are not affected. |
 | `JWT_SECRET`               | Restart the workers so they fetch new tokens.                                                       |
 | `TRANSCODER_SECRET`        | Set the new value on every worker and live node.                                                    |
 | `SIMULCAST_ENCRYPTION_KEY` | The stored simulcast stream keys cannot be read any more. Enter every simulcast target's key again. |

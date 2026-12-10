@@ -1,21 +1,25 @@
 ---
 title: API keys and webhooks
-description: Create and revoke API keys for your servers, add webhook endpoints, pick their events, rotate signing secrets and inspect every delivery.
+description: Create, scope and revoke API keys for your servers, manage playback signing keys, add webhook endpoints, pick their events, rotate signing secrets and inspect every delivery.
 ---
 
-The **Developers** group of the sidebar holds **API keys** and **Webhooks**, the two things your own code needs to work with Vidcastx, and **Direct uploads**. API keys and webhooks are for owners and admins; a member sees **Owners and admins only**. Both link to the API reference when the server knows where the docs site is (`DOCS_URL`).
+The **Developers** group of the sidebar holds **API keys**, **Signing keys** and **Webhooks**, the things your own code needs to work with Vidcastx, and **Direct uploads**. API keys, signing keys and webhooks are for owners and admins; a member sees **Owners and admins only**. Both link to the API reference when the server knows where the docs site is (`DOCS_URL`).
 
 ## API keys
 
 ![The API keys page with one key, its prefix, creation date, last use and a Revoke button](/images/dashboard/api-keys.webp)
 
-An API key lets a server call the API with an `Authorization: Bearer` header. A key belongs to the organization, not to you, and acts as an admin of it, except that a key cannot manage API keys. See [Authentication](/docs/authentication).
+An API key lets a server call the API with an `Authorization: Bearer` header. A key belongs to the organization, not to you, and acts as an admin of it within its access, except that a key cannot manage API keys. See [Authentication](/docs/authentication#scopes).
 
-The table lists each key's **Name**, the start of the key (such as `vcx_live_eUS-L7…`), who created it (**Created by**, with their email on hover; **A former member** once their account is gone), when it was **Created** and when it was **Last used** (**Never** until its first call). **Rename** on a row changes only the key's name; the key keeps working.
+The table lists each key's **Name**, the start of the key (such as `vcx_live_eUS-L7…`), its **Access** (**Full access**, or each resource it may use, such as "Videos: read & write, Uploads: read"), who created it (**Created by**, with their email on hover; **A former member** once their account is gone), when it was **Created**, when it was **Last used** (**Never** until its first call) and when it **Expires** (**Never**, a date, or an **Expired** badge). **Edit** on a row changes the key's name and access; the key keeps working.
 
 ### Creating a key
 
-1. Choose **Create key**. Name the key after what will use it, such as "CI pipeline" (up to 100 characters), and choose **Create key**.
+1. Choose **Create key**. Name the key after what will use it, such as "CI pipeline" (up to 100 characters).
+   - Leave **Full access** on for a key that can do anything an admin can, or turn it off and pick, for each resource (videos, uploads, playback, live streams, webhooks, organization), **No access**, **Read** or **Read & write**. At least one resource needs access.
+   - Under **Expires**, pick **Never**, **In 30 days**, **In 90 days** or **In 1 year**. An expired key stops working; create a new one to replace it.
+
+   Then choose **Create key**.
 2. **Your new API key** shows the whole key once. Copy it with the copy button and store it where your server reads its secrets, for example as `VIDCASTX_API_KEY`.
 3. Choose **I have saved it**. The dialog closes only with this button, so a stray click cannot lose the key. After that, the dashboard shows only the key's first characters.
 
@@ -24,6 +28,15 @@ If you lose a key, revoke it and create a new one.
 ### Revoking a key
 
 **Revoke** on a key's row asks you to confirm, then anything using the key stops working right away. This cannot be undone. A revoked key stays in the list with a **Revoked** badge.
+
+## Signing keys
+
+A signing key lets your servers sign [playback tokens](/docs/video/signed-playback#sign-tokens-with-a-signing-key) for private videos themselves, without calling the API for each one. The table lists each key's **Name**, its **Key ID (kid)** with a copy button (put it in the token's `kid` header), when it was **Created** and when it was **Last used**.
+
+1. Choose **Create key** and name it after the server that will hold it.
+2. **Your new private key** shows the whole RS256 private key (PEM) once. Copy it to your server's secrets, then choose **I have saved it**. Vidcastx keeps only the public key.
+
+**Revoke** on a row asks you to confirm; tokens signed with the key stop playing within 30 seconds. To rotate, create a new key, move your servers to it, then revoke the old one.
 
 ## Webhooks
 
