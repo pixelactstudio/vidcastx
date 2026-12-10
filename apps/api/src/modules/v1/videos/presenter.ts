@@ -1,6 +1,6 @@
 import type { AssetType, videos } from "@vidcastx/database/schema/video-schema";
 import { objectStorage } from "@server/lib/object-storage";
-import { masterPlaylistUrl } from "@server/modules/v1/playback/urls";
+import { masterPlaylistUrl, posterUrl, previewUrl } from "@server/modules/v1/playback/urls";
 
 type Video = typeof videos.$inferSelect;
 
@@ -30,17 +30,31 @@ export function toFailureReason(video: Pick<Video, "status" | "errorReason">): s
   return "Processing failed";
 }
 
-async function signedUrlFor(assetsByType: Map<AssetType, AssetRef>, type: AssetType): Promise<string | null> {
-  const asset = assetsByType.get(type);
-  return asset ? objectStorage().signedGetUrl(asset.storageKey) : null;
+/**
+ * Where a client loads a video's poster or hover clip. A public video gets
+ * its playback route, which never expires and shows nothing of the bucket,
+ * so the URL can be stored from a webhook. A signed video gets a presigned
+ * storage URL that lasts an hour: a playback token in the route would open
+ * the whole video, not just its poster.
+ */
+export async function stillUrl(
+  video: Pick<Video, "playbackId" | "playbackPolicy">,
+  asset: Pick<AssetRef, "storageKey"> | undefined,
+  type: "thumbnail" | "preview_gif",
+): Promise<string | null> {
+  if (!asset) return null;
+  if (video.playbackPolicy === "public") {
+    return type === "thumbnail" ? posterUrl(video.playbackId) : previewUrl(video.playbackId);
+  }
+  return objectStorage().signedGetUrl(asset.storageKey);
 }
 
 /** Build the public video shape: an explicit allowlist plus derived URLs. */
 export async function presentVideo(video: Video, assetRefs: AssetRef[] = []) {
   const assetsByType = new Map(assetRefs.map((a) => [a.type, a]));
-  const [thumbnailUrl, previewUrl] = await Promise.all([
-    signedUrlFor(assetsByType, "thumbnail"),
-    signedUrlFor(assetsByType, "preview_gif"),
+  const [thumbnailUrl, previewClipUrl] = await Promise.all([
+    stillUrl(video, assetsByType.get("thumbnail"), "thumbnail"),
+    stillUrl(video, assetsByType.get("preview_gif"), "preview_gif"),
   ]);
   // Players stream through the API proxy, never straight from the bucket.
   const playbackUrl = assetsByType.has("hls_playlist") ? masterPlaylistUrl(video.playbackId) : null;
@@ -68,7 +82,7 @@ export async function presentVideo(video: Video, assetRefs: AssetRef[] = []) {
     updatedAt: video.updatedAt,
     deletedAt: video.deletedAt,
     thumbnailUrl,
-    previewUrl,
+    previewUrl: previewClipUrl,
     playbackUrl,
   };
 }

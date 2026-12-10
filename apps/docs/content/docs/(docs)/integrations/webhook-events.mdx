@@ -72,8 +72,8 @@ Every video event except `video.captions.ready` has the video as `data`. It is t
 | `createdAt`      | string          | When the video was created.                                                                                                                                    |
 | `updatedAt`      | string          | When the video row last changed.                                                                                                                               |
 | `deletedAt`      | string or null  | When the video was moved to the trash.                                                                                                                         |
-| `thumbnailUrl`   | string or null  | Presigned URL of the poster image. It expires an hour after the event was created, and a retry carries the same URL, so fetch the video again for a fresh one. |
-| `previewUrl`     | string or null  | Presigned URL of the hover preview (WebM), with the same expiry.                                                                                               |
+| `thumbnailUrl`   | string or null  | The poster image. For a `public` video, its playback route, which never expires, so you can store it. For a private one, a presigned URL that expires an hour after the event was created; a retry carries the same URL, so fetch the video again for a fresh one. |
+| `previewUrl`     | string or null  | The hover preview (WebM), the same way. |
 | `playbackUrl`    | string or null  | The HLS master playlist, served by your API, once the video has one. A `signed` video needs `?token=` on it.                                                   |
 
 Times are ISO 8601 strings in UTC. `video.deleted` is sent after the files are gone, so its `thumbnailUrl`, `previewUrl` and `playbackUrl` are always null.

@@ -1,6 +1,6 @@
 import type { SQL } from "@vidcastx/database";
-import { objectStorage } from "@server/lib/object-storage";
 import { masterPlaylistUrl } from "@server/modules/v1/playback/urls";
+import { stillUrl } from "@server/modules/v1/videos/presenter";
 
 import { and, asc, count, desc, eq, ilike, inArray, isNull, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -253,11 +253,9 @@ export const FolderService = {
     const page = await Promise.all(
       pageRows.map(async ({ assets: refs, sortValue: _sortValue, ...video }) => {
         const assetMap = new Map(refs.map((a) => [a.type, a]));
-        const thumb = assetMap.get("thumbnail");
-        const preview = assetMap.get("preview_gif");
         const [thumbnailUrl, previewUrl] = await Promise.all([
-          thumb ? objectStorage().signedGetUrl(thumb.storageKey) : Promise.resolve(null),
-          preview ? objectStorage().signedGetUrl(preview.storageKey) : Promise.resolve(null),
+          stillUrl(video, assetMap.get("thumbnail"), "thumbnail"),
+          stillUrl(video, assetMap.get("preview_gif"), "preview_gif"),
         ]);
         const playbackUrl = assetMap.has("hls_playlist") ? masterPlaylistUrl(video.playbackId) : null;
         return { ...video, thumbnailUrl, previewUrl, playbackUrl };

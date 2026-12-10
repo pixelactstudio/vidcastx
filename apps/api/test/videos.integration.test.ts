@@ -469,3 +469,28 @@ describe("GET /api/v1/videos cursor pagination", () => {
     expect(status).toBe(400);
   });
 });
+
+// API-18: a public video's poster and hover clip are stable API routes that never expire, not presigned bucket URLs.
+describe("still image URLs", () => {
+  it("gives a public video its playback routes and a private one short-lived storage URLs", async () => {
+    const session = await createSession();
+    const shown = await insertVideo(session.orgId, { status: "ready", visibility: "public" });
+    const hidden = await insertVideo(session.orgId, { status: "ready", visibility: "private" });
+    for (const video of [shown, hidden]) {
+      await insertAsset(video.id, "thumbnail", `thumbnails/${session.orgId}/${video.id}.jpg`);
+      await insertAsset(video.id, "preview_gif", `previews/${session.orgId}/${video.id}.webm`);
+    }
+
+    const { data: open } = await api.v1.videos({ id: shown.id }).get({ headers: session.headers });
+    expect(open?.thumbnailUrl).toBe(`http://localhost:4001/api/v1/playback/${shown.playbackId}/thumbnail.jpg`);
+    expect(open?.previewUrl).toBe(`http://localhost:4001/api/v1/playback/${shown.playbackId}/preview.webm`);
+
+    const { data: closed } = await api.v1.videos({ id: hidden.id }).get({ headers: session.headers });
+    expect(closed?.thumbnailUrl).toBe(`https://storage.test/thumbnails/${session.orgId}/${hidden.id}.jpg?signed=1`);
+
+    const { data: browse } = await api.v1.folders.browse.get({ query: {}, headers: session.headers });
+    const listed = new Map(browse?.videos.map((video) => [video.id, video.thumbnailUrl]));
+    expect(listed.get(shown.id)).toBe(open?.thumbnailUrl);
+    expect(listed.get(hidden.id)).toBe(closed?.thumbnailUrl);
+  });
+});
