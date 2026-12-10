@@ -282,6 +282,15 @@ export const StoryboardBackfillResponse = t.Object({
   status: t.Literal("queued"),
 });
 
+/** One video as `GET /v1/videos/:id` returns it: the video, and how far its transcode is. */
+export const VideoDetailResponse = t.Composite([
+  VideoResponse,
+  t.Object({
+    // Percent of the running transcode (0 to 100) while `processing`; null otherwise.
+    progress: t.Nullable(t.Integer({ minimum: 0, maximum: 100 })),
+  }),
+]);
+
 export const RetryVideoResponse = t.Object({
   status: t.Literal("queued"),
   videoId: t.String(),

@@ -1,6 +1,7 @@
 import { RotateCcw } from "lucide-react";
 
 import { Button } from "@vidcastx/ui/components/button";
+import { Progress, ProgressLabel, ProgressValue } from "@vidcastx/ui/components/progress";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 import {
   Timeline,
@@ -19,6 +20,8 @@ interface ProcessingCardProps {
   videoId: string;
   status: VideoStatus;
   failureReason: string | null;
+  /** Percent of the running transcode, when the worker reports one. */
+  progress: number | null;
   /** Show Retry on a failed video (owners and admins). */
   canRetry: boolean;
 }
@@ -42,7 +45,7 @@ function RetryButton({ videoId }: { videoId: string }) {
 }
 
 /** Where a video is in the pipeline, step by step, while it is not ready yet. */
-export function ProcessingCard({ videoId, status, failureReason, canRetry }: ProcessingCardProps) {
+export function ProcessingCard({ videoId, status, failureReason, progress, canRetry }: ProcessingCardProps) {
   const failed = status === "failed";
   return (
     <Card>
@@ -59,7 +62,13 @@ export function ProcessingCard({ videoId, status, failureReason, canRetry }: Pro
           </CardAction>
         ) : null}
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex flex-col gap-4">
+        {status === "processing" && progress !== null ? (
+          <Progress value={progress}>
+            <ProgressLabel>Transcoding</ProgressLabel>
+            <ProgressValue />
+          </Progress>
+        ) : null}
         <Timeline aria-label="Processing steps">
           {processingSteps(status).map((step) => (
             <TimelineItem key={step.key} value={step.key} status={step.status}>

@@ -194,6 +194,7 @@ export function VideoPage({ videoId, startAt, moveAction }: VideoPageProps) {
               videoId={data.id}
               status={data.status}
               failureReason={data.failureReason}
+              progress={data.progress}
               canRetry={canManage}
             />
           )}

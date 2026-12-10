@@ -34,6 +34,7 @@ import {
   UpdateVideoBody,
   VideoIdParam,
   VideoListResponse,
+  VideoDetailResponse,
   VideoResponse,
 } from "./model";
 import { presentVideo } from "./presenter";
@@ -83,11 +84,21 @@ const videoItemController = new Elysia({
     return { video };
   })
 
-  // Get video details
-  .get("/", async ({ video: { assets, ...video } }) => presentVideo(video, assets), {
-    detail: operation("Videos", "Get a video"),
-    response: { 200: VideoResponse, 404: ErrorResponse },
-  })
+  // Get video details, with the running transcode's progress
+  .get(
+    "/",
+    async function getVideo({ video: { assets, ...video } }) {
+      const progress = video.status === "processing" ? await VideoService.transcodeProgress(video) : null;
+      return { ...(await presentVideo(video, assets)), progress };
+    },
+    {
+      detail: operation("Videos", "Get a video", {
+        description:
+          "The video. While it is `processing`, `progress` is how far its transcode is, from 0 to 100; it is null otherwise.",
+      }),
+      response: { 200: VideoDetailResponse, 404: ErrorResponse },
+    },
+  )
 
   // AI outputs: run status, summary, chapters, captions
   .get(

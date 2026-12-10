@@ -29,6 +29,16 @@ const defaultOptions: QueueOptions = {
 
 export const transcodeQueue = new Queue<TranscodeJobData>(QUEUES.VIDEO_TRANSCODE, defaultOptions);
 
+/**
+ * How far the running transcode of dispatch round `round` is (0 to 100), as
+ * its worker reports it on the job, or null when no job reports any.
+ */
+export async function transcodeProgress(videoId: string, round: number): Promise<number | null> {
+  const job = await transcodeQueue.getJob(transcodeJobId(videoId, round));
+  const progress = job?.progress;
+  return typeof progress === "number" ? Math.min(Math.max(Math.round(progress), 0), 100) : null;
+}
+
 /** States in which BullMQ still holds a transcode job that no worker has taken. */
 const UNSTARTED_JOB_STATES = new Set(["waiting", "delayed", "prioritized", "waiting-children"]);
 

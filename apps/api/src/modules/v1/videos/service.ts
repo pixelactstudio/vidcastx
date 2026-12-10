@@ -1,12 +1,13 @@
 import { objectStorage } from "@server/lib/object-storage";
 import { invalidatePlayable } from "@server/modules/v1/playback/cache";
+import { tryCatch } from "@server/utils/try-catch";
 
 import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { folders } from "@vidcastx/database/schema/folder-schema";
 import { assets, videos } from "@vidcastx/database/schema/video-schema";
 import { generateId } from "@vidcastx/database/utils/id";
-import { cancelPendingTranscodeJob, removeFinishedTranscodeJobs } from "@vidcastx/queue";
+import { cancelPendingTranscodeJob, removeFinishedTranscodeJobs, transcodeProgress } from "@vidcastx/queue";
 
 import type { ProcessingAssetKeys } from "@server/modules/internal/asset-keys";
 import type { ListCursor } from "./list-cursor";
@@ -503,6 +504,20 @@ export const VideoService = {
    * tells the worker its result is no longer wanted. The cached playback
    * lookup is dropped, so `storyboardUrl` shows on the next request.
    */
+  /**
+   * How far the video's running transcode is (0 to 100), read from its BullMQ
+   * job, where the worker reports it. Null when the queue cannot say: the
+   * video still shows as processing without a percentage.
+   */
+  async transcodeProgress(video: Pick<Video, "id" | "requeueCount">): Promise<number | null> {
+    const [progress, error] = await tryCatch(transcodeProgress(video.id, video.requeueCount));
+    if (error) {
+      console.error(`[VideoService] Could not read the transcode progress of ${video.id}`, error);
+      return null;
+    }
+    return progress;
+  },
+
   /**
    * Queue a failed video again from the source file its upload kept. Its
    * re-queue budget starts over and its old jobs are cleared, so the
