@@ -66,6 +66,20 @@ Postgres and Redis are not published. Keep it that way, or publish them on a pri
 
 Docker writes its own firewall rules for published ports, so `ufw` and similar host firewalls do not block them. Behind a proxy, publish the app, the API and MinIO on `127.0.0.1`, as in [Close the direct ports](/docs/self-hosting/domains-and-tls#close-the-direct-ports). The workers and MediaMTX call `/api/internal/*`, always inside the Compose network or your private network, so your proxy can refuse that path.
 
+## Security headers
+
+The web app and the API send their own security headers, so the proxy needs to add none.
+
+| Header                      | Web app                                                                                                     | API                                      |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `Content-Security-Policy`   | A baseline: `frame-ancestors 'self'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`. The embed keeps `frame-ancestors *`. | none: it serves no pages                 |
+| `X-Frame-Options`           | `SAMEORIGIN`, except on `/embed/*`                                                                          | `DENY`                                   |
+| `X-Content-Type-Options`    | `nosniff`                                                                                                   | `nosniff`                                |
+| `Referrer-Policy`           | `strict-origin-when-cross-origin`                                                                           | `strict-origin-when-cross-origin`        |
+| `Strict-Transport-Security` | `max-age=31536000` when the request came over HTTPS (`X-Forwarded-Proto: https`)                            | `max-age=31536000` when `API_PUBLIC_URL` is `https://` |
+
+The CSP still allows inline scripts (the server-rendered pages carry their hydration data inline) and media, images and API calls on any host, because the bucket, a CDN and the API can each have their own. Add `includeSubDomains` or `preload` to HSTS at your proxy only when every subdomain serves HTTPS.
+
 ## The bucket stays private
 
 Nothing in the bucket is public. Players get each segment through a presigned URL that the API hands out, or through your CDN, and the API checks the playback policy first. Do not add a public-read policy to the bucket: it would bypass signed playback. [Storage](/docs/self-hosting/storage#keep-the-bucket-private) has the details.
