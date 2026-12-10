@@ -196,15 +196,34 @@ Approved on 2026-12-08, built 2026-12-08 to 2026-12-09. Every batch is merged in
 
 The owner asked for documentation that covers everything VidcastX does, looks good and ranks in search. It is the only thing hosted: a static site at `vidcastx.damnlabs.com`, which says plainly that there is no hosted app. VidcastX stays open source (MIT). One pull request into `dev` (`feat/docs`); nested pull requests merge into it. The prose follows the [humanizer](https://github.com/blader/humanizer) skill, used for this work only, not installed.
 
-- [ ] Foundation: Fumadocs 16.20, a static build (search index and page data written at build time), SEO (canonical URLs, sitemap, robots, Open Graph and Twitter tags, an image per page, structured data), Geist and the brand colours, a landing page, sidebar tabs, redirects from the old URLs
-- [ ] API reference with `fumadocs-openapi`: a page per operation, code samples, the playground; CI keeps `openapi.json` current
-- [ ] Generated references: environment variables from the `env.ts` schemas, the webhook event catalog
-- [ ] Get started, Video, Live, Integrations
-- [ ] Dashboard guide (with screenshots), Self-hosting and operations
-- [ ] Guides, Architecture, Contributing, FAQ and troubleshooting
-- [ ] Tests: the site build test covers the sitemap, the search index, every operation page and every page's title and description
+- [x] Foundation: Fumadocs 16.20, a static build (search index and page data written at build time), SEO (canonical URLs, sitemap, robots, Open Graph and Twitter tags, an image per page, structured data), Geist and the brand colours, a landing page, sidebar tabs (#169). No redirects from the old URLs: the site was never published, so nothing links to them.
+- [x] API reference with `fumadocs-openapi`: a page per operation (81), code samples, the playground; CI keeps `openapi.json` current (#169)
+- [x] References: every environment variable on the configuration page, checked against the `env.ts` schemas by a test; the webhook event catalog (#170)
+- [x] Get started, Video, Live, Integrations (#170)
+- [x] Dashboard guide (with screenshots), Self-hosting and operations (#170)
+- [x] Guides, Architecture, Contributing, FAQ and troubleshooting (#170)
+- [x] Tests: the site build test covers the sitemap, the search index, every operation page and every page's title, description, canonical URL and social image
 
 **Dependencies (owner-approved 2026-12-10):** `fumadocs-openapi`, Fumadocs 16.20 (`fumadocs-core`, `fumadocs-ui`, `fumadocs-mdx` 15.6), `@tanstack/start-static-server-functions` (static page data), `@fontsource-variable/geist` and `geist-mono`, `takumi-js` (page images), `mermaid` (diagrams).
+
+## Review: documentation site
+
+166 pages: 85 written pages and 81 generated API operation pages. They build to static files with a search index, a sitemap, a social image per page, `llms.txt` and a Markdown copy of every page. The dashboard and live pages describe the UI from #167, so #167 should reach `dev` first.
+
+The writers documented the code as it is. They found these gaps, which the docs state plainly and which need their own fixes:
+
+- **The app and the API must share one host name.** Better Auth sets a host-only cookie, and the app forwards its own cookie to the API. `prod.env.example` and the Compose comments suggest a separate API host such as `api.video.example.com`, which breaks sign-in. The docs use one host.
+- `video.failed` is not sent when the dispatcher or the stale-job reaper fails a video. An aborted multipart upload sends no event. A direct upload sends `upload.created` but no `video.created`.
+- Multipart init returns the raw storage `key` (`response-hygiene.md`).
+- Deleting an organization or an account only sets `deletedAt`: no job purges the data, and a deleted organization's videos still play.
+- No webhook redelivery, and delivery rows are never pruned.
+- Simulcast: sending an unchanged URL again does not reconnect a failed target.
+- Folder `visibility` and `defaultVideoPrivate` are stored but change nothing.
+- `MAX_TRANSCODES_PER_ORG` defaults to 2; CLAUDE.md says one job per organization.
+- `docker-compose.live-node.yml` has no `AI_STT_*` settings, so live captions cannot run on a separate live node. The live Compose instructions use `--build`.
+- `@vidcastx/player` is not on npm yet; the docs say so.
+- `.github/pull_request_template.md` and `scripts/worktree.sh` tell contributors to run checks locally.
+- CLAUDE.md mentions `org_xxx` IDs and schema files that do not exist, and IDEA.md still lists live streaming as out of scope.
 
 ## Review: open items for the owner
 
