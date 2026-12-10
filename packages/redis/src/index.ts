@@ -1,6 +1,6 @@
-import type { RedisRole } from "./options";
 import { Redis } from "ioredis";
 
+import type { RedisRole } from "./options";
 import { env } from "./env";
 import { redisOptions } from "./options";
 

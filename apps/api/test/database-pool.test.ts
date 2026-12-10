@@ -19,7 +19,11 @@ describe("poolConfig (OPS-06, DATA-15)", () => {
   });
 
   it("leaves a limit off when it is 0", () => {
-    const config = poolConfig({ ...settings, DATABASE_STATEMENT_TIMEOUT_MS: 0, DATABASE_IDLE_IN_TRANSACTION_TIMEOUT_MS: 0 });
+    const config = poolConfig({
+      ...settings,
+      DATABASE_STATEMENT_TIMEOUT_MS: 0,
+      DATABASE_IDLE_IN_TRANSACTION_TIMEOUT_MS: 0,
+    });
 
     expect(config.statement_timeout).toBeUndefined();
     expect(config.idle_in_transaction_session_timeout).toBeUndefined();

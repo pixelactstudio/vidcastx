@@ -50,7 +50,10 @@ function parseIpv6(text: string): bigint | null {
 
 /** An address as a number, with IPv4-mapped IPv6 (`::ffff:1.2.3.4`) read as IPv4; null when not an IP. */
 export function parseIp(text: string): { version: 4 | 6; value: bigint } | null {
-  const trimmed = text.trim().replaceAll(/^\[|\]$/g, "").replace(/%.*$/, "");
+  const trimmed = text
+    .trim()
+    .replaceAll(/^\[|\]$/g, "")
+    .replace(/%.*$/, "");
   const v4 = parseIpv4(trimmed);
   if (v4 !== null) return { version: 4, value: v4 };
   const v6 = parseIpv6(trimmed);

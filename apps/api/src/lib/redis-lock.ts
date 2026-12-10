@@ -38,11 +38,14 @@ export async function runExclusive(
   const acquired = await client.set(key, token, "PX", ttlMs, "NX");
   if (!acquired) return false;
 
-  const renew = setInterval(() => {
-    client.eval(EXTEND, 1, key, token, ttlMs).catch((error: unknown) => {
-      console.error(`[lock] Could not renew ${key}`, error);
-    });
-  }, options.renewEveryMs ?? Math.max(1000, Math.floor(ttlMs / 3)));
+  const renew = setInterval(
+    () => {
+      client.eval(EXTEND, 1, key, token, ttlMs).catch((error: unknown) => {
+        console.error(`[lock] Could not renew ${key}`, error);
+      });
+    },
+    options.renewEveryMs ?? Math.max(1000, Math.floor(ttlMs / 3)),
+  );
   renew.unref();
   try {
     await task();

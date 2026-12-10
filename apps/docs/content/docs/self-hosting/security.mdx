@@ -70,13 +70,13 @@ Docker writes its own firewall rules for published ports, so `ufw` and similar h
 
 The web app and the API send their own security headers, so the proxy needs to add none.
 
-| Header                      | Web app                                                                                                     | API                                      |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| `Content-Security-Policy`   | A baseline: `frame-ancestors 'self'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`. The embed keeps `frame-ancestors *`. | none: it serves no pages                 |
-| `X-Frame-Options`           | `SAMEORIGIN`, except on `/embed/*`                                                                          | `DENY`                                   |
-| `X-Content-Type-Options`    | `nosniff`                                                                                                   | `nosniff`                                |
-| `Referrer-Policy`           | `strict-origin-when-cross-origin`                                                                           | `strict-origin-when-cross-origin`        |
-| `Strict-Transport-Security` | `max-age=31536000` when the request came over HTTPS (`X-Forwarded-Proto: https`)                            | `max-age=31536000` when `API_PUBLIC_URL` is `https://` |
+| Header                      | Web app                                                                                                                                  | API                                                    |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `Content-Security-Policy`   | A baseline: `frame-ancestors 'self'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`. The embed keeps `frame-ancestors *`. | none: it serves no pages                               |
+| `X-Frame-Options`           | `SAMEORIGIN`, except on `/embed/*`                                                                                                       | `DENY`                                                 |
+| `X-Content-Type-Options`    | `nosniff`                                                                                                                                | `nosniff`                                              |
+| `Referrer-Policy`           | `strict-origin-when-cross-origin`                                                                                                        | `strict-origin-when-cross-origin`                      |
+| `Strict-Transport-Security` | `max-age=31536000` when the request came over HTTPS (`X-Forwarded-Proto: https`)                                                         | `max-age=31536000` when `API_PUBLIC_URL` is `https://` |
 
 The CSP still allows inline scripts (the server-rendered pages carry their hydration data inline) and media, images and API calls on any host, because the bucket, a CDN and the API can each have their own. Add `includeSubDomains` or `preload` to HSTS at your proxy only when every subdomain serves HTTPS.
 

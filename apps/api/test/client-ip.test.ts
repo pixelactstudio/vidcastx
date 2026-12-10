@@ -74,9 +74,9 @@ describe("resolveClientIp with TRUSTED_PROXIES (CFGP-16)", () => {
     expect(
       resolveClientIp({ socketIp: "172.18.0.5", forwardedFor: "172.18.0.9", trustProxy: false, trustedProxies }),
     ).toBe("172.18.0.9");
-    expect(
-      resolveClientIp({ socketIp: "172.18.0.5", realIp: "198.51.100.1", trustProxy: false, trustedProxies }),
-    ).toBe("198.51.100.1");
+    expect(resolveClientIp({ socketIp: "172.18.0.5", realIp: "198.51.100.1", trustProxy: false, trustedProxies })).toBe(
+      "198.51.100.1",
+    );
     expect(resolveClientIp({ socketIp: "172.18.0.5", trustProxy: false, trustedProxies })).toBe("172.18.0.5");
     expect(resolveClientIp({ socketIp: undefined, trustProxy: false, trustedProxies })).toBe("unknown");
   });

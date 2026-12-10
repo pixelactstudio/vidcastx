@@ -416,7 +416,8 @@ export const playbackController = new Elysia({ prefix: "/playback", name: "playb
     "/:playbackId/views",
     async function recordPlaybackView({ params, query, body, request, server, status }) {
       const clientIp = requestClientIp({ request, server });
-      if (!(await viewRateLimiter.isAllowed(clientIp))) return status(429, { error: "Too many requests. Try again later." });
+      if (!(await viewRateLimiter.isAllowed(clientIp)))
+        return status(429, { error: "Too many requests. Try again later." });
 
       const access = await PlaybackService.authorize(params.playbackId, query.token);
       if (!access.ok) return status(access.code, { error: access.error });

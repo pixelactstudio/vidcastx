@@ -46,9 +46,12 @@ export const env = createEnv({
     // Addresses and CIDR ranges of your proxies and CDN, comma-separated (172.16.0.0/12,173.245.48.0/20).
     // Only a peer inside them is believed; X-Forwarded-For is walked from the right past every one of them.
     // Replaces TRUST_PROXY when set.
-    TRUSTED_PROXIES: z.string().optional().refine((value) => value === undefined || isCidrList(value), {
-      message: "Each entry must be an IP address or a CIDR range",
-    }),
+    TRUSTED_PROXIES: z
+      .string()
+      .optional()
+      .refine((value) => value === undefined || isCidrList(value), {
+        message: "Each entry must be an IP address or a CIDR range",
+      }),
     // A header your proxy or CDN sets to the client's address (CF-Connecting-IP, True-Client-IP), read
     // before X-Forwarded-For, and only from a trusted peer.
     CLIENT_IP_HEADER: z

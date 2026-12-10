@@ -19,7 +19,9 @@ export function poolConfig(settings: PoolSettings): PoolConfig {
     max: settings.DATABASE_POOL_MAX,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 10_000,
-    ...(settings.DATABASE_STATEMENT_TIMEOUT_MS > 0 ? { statement_timeout: settings.DATABASE_STATEMENT_TIMEOUT_MS } : {}),
+    ...(settings.DATABASE_STATEMENT_TIMEOUT_MS > 0
+      ? { statement_timeout: settings.DATABASE_STATEMENT_TIMEOUT_MS }
+      : {}),
     ...(settings.DATABASE_IDLE_IN_TRANSACTION_TIMEOUT_MS > 0
       ? { idle_in_transaction_session_timeout: settings.DATABASE_IDLE_IN_TRANSACTION_TIMEOUT_MS }
       : {}),

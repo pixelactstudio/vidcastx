@@ -1,12 +1,12 @@
 import type { TranscodeJobData } from "@vidcastx/queue/types";
 import { env } from "@server/env";
+import { runExclusive } from "@server/lib/redis-lock";
 import { tryCatch } from "@server/utils/try-catch";
 
 import { and, count, eq, inArray, isNull } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { videos } from "@vidcastx/database/schema/video-schema";
 import { transcodeQueue } from "@vidcastx/queue";
-import { runExclusive } from "@server/lib/redis-lock";
 
 const DISPATCHER_LOCK = "dispatcher:lock";
 

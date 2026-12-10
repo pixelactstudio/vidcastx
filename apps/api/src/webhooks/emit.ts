@@ -5,8 +5,8 @@ import { webhookDeliveries, webhooks } from "@vidcastx/database/schema/webhook-s
 import { generateId } from "@vidcastx/database/utils/id";
 import { webhookDeliveryQueue } from "@vidcastx/queue";
 
-import { features } from "../lib/features";
 import type { WebhookEvent, WebhookEventData, WebhookEventType } from "./events";
+import { features } from "../lib/features";
 
 /** Puts one delivery on the queue. Swappable so tests need no BullMQ. */
 export type EnqueueDelivery = (deliveryId: string) => Promise<unknown>;
