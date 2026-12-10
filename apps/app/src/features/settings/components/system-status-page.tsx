@@ -6,8 +6,8 @@ import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
-import { cn } from "@vidcastx/ui/lib/utils";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@vidcastx/ui/components/table";
+import { cn } from "@vidcastx/ui/lib/utils";
 
 import type { SystemIssue, SystemStatus } from "#app/features/settings/api/system-status";
 import { EmptyState } from "#app/components/empty-state";
@@ -214,9 +214,13 @@ function SystemStatusContent() {
       title="System"
       description="How this server is doing: its dependencies, workers, queues and optional services."
       actions={
-        <Button variant="outline" disabled={status.isFetching} onClick={() => {
+        <Button
+          variant="outline"
+          disabled={status.isFetching}
+          onClick={() => {
             void status.refetch();
-          }}>
+          }}
+        >
           <RefreshCw />
           Check again
         </Button>
@@ -236,9 +240,13 @@ function SystemStatusContent() {
     return (
       <div className="flex flex-col gap-6">
         {header}
-        <ErrorState title="Could not check the server" error={status.error} onRetry={() => {
+        <ErrorState
+          title="Could not check the server"
+          error={status.error}
+          onRetry={() => {
             void status.refetch();
-          }} />
+          }}
+        />
       </div>
     );
   }

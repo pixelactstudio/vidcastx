@@ -1,8 +1,8 @@
 import type { Executor } from "@server/webhooks/emit";
 import type { CaptionTrackEvent } from "@server/webhooks/events";
 import type { SQL } from "@vidcastx/database";
-import { tryCatch } from "@server/utils/try-catch";
 import { notifyVideoOutcome } from "@server/notifications/notify";
+import { tryCatch } from "@server/utils/try-catch";
 import { emitEvent, stageEvent } from "@server/webhooks/emit";
 
 import { and, eq } from "@vidcastx/database";

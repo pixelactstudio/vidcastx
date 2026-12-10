@@ -14,15 +14,15 @@ describe("setupSteps", () => {
   });
 
   it("counts a teammate only beyond the first member", () => {
-    expect(setupSteps({ videos: null, apiKeys: null, webhooks: null, members: 2, liveStreams: null, systemIssues: null })).toEqual([
-      { id: "invite", done: true },
-    ]);
+    expect(
+      setupSteps({ videos: null, apiKeys: null, webhooks: null, members: 2, liveStreams: null, systemIssues: null }),
+    ).toEqual([{ id: "invite", done: true }]);
   });
 
   it("leaves out steps it knows nothing about", () => {
-    expect(setupSteps({ videos: 0, apiKeys: null, webhooks: null, members: null, liveStreams: null, systemIssues: null })).toEqual([
-      { id: "upload", done: false },
-    ]);
+    expect(
+      setupSteps({ videos: 0, apiKeys: null, webhooks: null, members: null, liveStreams: null, systemIssues: null }),
+    ).toEqual([{ id: "upload", done: false }]);
   });
 });
 

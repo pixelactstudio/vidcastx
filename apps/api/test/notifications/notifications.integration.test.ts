@@ -1,4 +1,5 @@
 import type { MailMessage } from "@vidcastx/auth/email";
+import { queuedMailSender } from "@server/email/sender";
 import { notifyMemberJoined, notifyVideoOutcome, setNotificationSender } from "@server/notifications/notify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -8,7 +9,6 @@ import { user } from "@vidcastx/database/schema/auth-schema";
 import { liveSessions, liveStreams } from "@vidcastx/database/schema/live-stream-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
 import { generateId } from "@vidcastx/database/utils/id";
-import { queuedMailSender } from "@server/email/sender";
 
 import { api, useTestApp } from "../helpers/app";
 import { createSession } from "../helpers/auth";

@@ -1,9 +1,9 @@
-import { notifyVideoOutcome } from "@server/notifications/notify";
 import type { ProcessingAssetKeys } from "@server/modules/internal/asset-keys";
 import { features } from "@server/lib/features";
 import { objectStorage } from "@server/lib/object-storage";
 import { misplacedAssetKey } from "@server/modules/internal/asset-keys";
 import { invalidatePlayable } from "@server/modules/v1/playback/cache";
+import { notifyVideoOutcome } from "@server/notifications/notify";
 import { tryCatch } from "@server/utils/try-catch";
 import { enqueueDeliveries } from "@server/webhooks/emit";
 
