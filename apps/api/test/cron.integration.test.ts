@@ -25,6 +25,7 @@ const LOCKS = [
   "live-reconciler:lock",
   "upload-timeout:lock",
   "draft-purge:lock",
+  "scheduled-publish:lock",
 ];
 const HOUR = 60 * 60 * 1000;
 
@@ -106,7 +107,7 @@ describe("dispatchFairly", () => {
 });
 
 describe("the scheduled jobs", () => {
-  it("are the dispatcher, the live reconciler, the live recording sweeper, maintenance, retention, the trash, draft and account purges, the stale-job reaper and the upload timeout", () => {
+  it("are the dispatcher, the live reconciler, the live recording sweeper, maintenance, retention, the trash, draft and account purges, the stale-job reaper, scheduled publishing and the upload timeout", () => {
     expect(Object.keys(jobs).toSorted()).toEqual([
       "account-purge",
       "draft-purge",
@@ -115,6 +116,7 @@ describe("the scheduled jobs", () => {
       "live-recording-sweeper",
       "maintenance",
       "retention",
+      "scheduled-publish",
       "stale-job-reaper",
       "trash-purge",
       "upload-timeout",
@@ -126,6 +128,7 @@ describe("the scheduled jobs", () => {
     expect(gap("live-reconciler")).toBe(5000);
     expect(gap("stale-job-reaper")).toBe(60_000);
     expect(gap("upload-timeout")).toBe(60_000);
+    expect(gap("scheduled-publish")).toBe(60_000);
     expect(gap("live-recording-sweeper")).toBe(60_000);
     expect(gap("trash-purge")).toBe(HOUR);
     expect(gap("maintenance")).toBe(60_000);
@@ -342,5 +345,52 @@ describe("the upload-timeout job", () => {
     await jobs["upload-timeout"].trigger();
 
     expect(await uploadStatus(created.id)).toBe("waiting");
+  });
+});
+
+describe("the scheduled-publish job", () => {
+  async function visibilityOf(videoId: string) {
+    const [row] = await db
+      .select({ visibility: videos.visibility, scheduledAt: videos.scheduledAt, publishedAt: videos.publishedAt })
+      .from(videos)
+      .where(eq(videos.id, videoId));
+    return row;
+  }
+
+  it("publishes a ready private video whose time has come and leaves later ones alone", async () => {
+    const orgId = await createOrganization();
+    const due = await insertVideo(orgId, { status: "ready", scheduledAt: new Date(Date.now() - 60_000) });
+    const later = await insertVideo(orgId, { status: "ready", scheduledAt: new Date(Date.now() + HOUR) });
+
+    await jobs["scheduled-publish"].trigger();
+
+    expect(await visibilityOf(due.id)).toMatchObject({ visibility: "public", scheduledAt: null });
+    expect((await visibilityOf(due.id))?.publishedAt).toBeInstanceOf(Date);
+    expect(await visibilityOf(later.id)).toMatchObject({ visibility: "private" });
+  });
+
+  it("waits for a video that is not ready, is trashed, taken down or sent back in review", async () => {
+    const orgId = await createOrganization();
+    const past = new Date(Date.now() - 60_000);
+    const processing = await insertVideo(orgId, { status: "processing", scheduledAt: past });
+    const trashed = await insertVideo(orgId, { status: "ready", scheduledAt: past, deletedAt: new Date() });
+    const takenDown = await insertVideo(orgId, { status: "ready", scheduledAt: past, takenDownAt: new Date() });
+    const sentBack = await insertVideo(orgId, { status: "ready", scheduledAt: past, reviewStatus: "changes_requested" });
+
+    await jobs["scheduled-publish"].trigger();
+
+    for (const video of [processing, trashed, takenDown, sentBack]) {
+      expect(await visibilityOf(video.id)).toMatchObject({ visibility: "private" });
+    }
+  });
+
+  it("does nothing while another API instance holds the lock", async () => {
+    const orgId = await createOrganization();
+    const due = await insertVideo(orgId, { status: "ready", scheduledAt: new Date(Date.now() - 60_000) });
+    await redis.set("scheduled-publish:lock", "locked", "EX", 60);
+
+    await jobs["scheduled-publish"].trigger();
+
+    expect(await visibilityOf(due.id)).toMatchObject({ visibility: "private" });
   });
 });

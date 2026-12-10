@@ -139,6 +139,7 @@ The transcoder's client secret is `TRANSCODER_SECRET`; the live worker's is `LIV
 | `stale-job-reaper`       | Every minute         | Re-queues, then fails, videos whose worker stopped reporting.                                    |
 | `trash-purge`            | Hourly, at minute 17 | Permanently deletes videos that have been in the trash for 30 days.                              |
 | `upload-timeout`         | Every minute         | Times out direct uploads past their expiry and deletes their draft video.                        |
+| `scheduled-publish`      | Every minute         | Makes public the ready videos whose `scheduledAt` has come, and sends `video.published`.         |
 | `live-reconciler`        | Every 5 seconds      | With live on: repairs live statuses from MediaMTX and places streams that have no ingest server. |
 | `live-recording-sweeper` | Every minute         | With live on: queues again recordings still a draft 2 minutes after their session ended.         |
 

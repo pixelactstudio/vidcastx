@@ -28,6 +28,7 @@ const row = (overrides: Partial<OrganizationSettingsRow> = {}): OrganizationSett
   liveRecordingEnabled: true,
   liveReconnectWindowSeconds: 60,
   liveRecordingVisibility: null,
+  requireReview: false,
   brandName: null,
   brandAccentColor: null,
   brandLogoUrl: null,
@@ -52,6 +53,11 @@ describe("defaultsFromRow", () => {
       reconnectWindowSeconds: 60,
       recordingVisibility: null,
     });
+    expect(defaults.requireReview).toBe(false);
+  });
+
+  it("carries the review requirement", () => {
+    expect(defaultsFromRow(row({ requireReview: true }), instance).requireReview).toBe(true);
   });
 
   it("uses the organization's own values, an empty language list included", () => {
