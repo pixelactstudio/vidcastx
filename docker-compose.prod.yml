@@ -193,6 +193,9 @@ services:
       # Live streaming (off by default) and the live streams one organization may have
       LIVE_ENABLED: ${LIVE_ENABLED:-false}
       LIVE_MAX_STREAMS_PER_ORG: ${LIVE_MAX_STREAMS_PER_ORG:-10}
+      LIVE_START_TIMEOUT_SECONDS: ${LIVE_START_TIMEOUT_SECONDS:-120}
+      LIVE_WEBRTC_MAX_VIEWERS: ${LIVE_WEBRTC_MAX_VIEWERS:-100}
+      LIVE_MAX_SESSION_SECONDS: ${LIVE_MAX_SESSION_SECONDS:-43200}
       # Longest DVR window a stream may set (seconds); the live worker keeps that much on live_hls
       LIVE_DVR_MAX_SECONDS: ${LIVE_DVR_MAX_SECONDS:-14400}
       # Live ingest: MediaMTX's control API, the live worker's read password, and the ingest addresses
@@ -212,6 +215,7 @@ services:
       LIVE_INGEST_SERVERS: ${LIVE_INGEST_SERVERS:-}
       # Encrypts simulcast targets' stream keys at rest (64 hex characters); empty: simulcast is unavailable
       SIMULCAST_ENCRYPTION_KEY: ${SIMULCAST_ENCRYPTION_KEY:-}
+      SIMULCAST_PREVIOUS_ENCRYPTION_KEYS: ${SIMULCAST_PREVIOUS_ENCRYPTION_KEYS:-}
       # Email (all optional; empty SMTP_HOST means emails are only logged and sign-up needs no verification)
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
@@ -451,7 +455,13 @@ services:
       live-worker:
         condition: service_started
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9997/v3/paths/list"]
+      # The control API asks the API about every caller (LIVE-05): check it as the API's own user, and
+      # count any answer (a 401 too, as when the API is down) as MediaMTX being up.
+      test:
+        [
+          "CMD-SHELL",
+          'wget -S --spider -T 4 "http://vidcastx-api:$${LIVE_READ_SECRET}@127.0.0.1:9997/v3/paths/list" 2>&1 | grep -q ''HTTP/1.1 [24]0''',
+        ]
       interval: 10s
       timeout: 5s
       retries: 6
@@ -522,6 +532,8 @@ services:
       MEDIAMTX_HOST: ${MEDIAMTX_HOST:-mediamtx}
       LIVE_MAX_STREAMS_PER_WORKER: ${LIVE_MAX_STREAMS_PER_WORKER:-4}
       HW_ENCODER: ${LIVE_HW_ENCODER:-${HW_ENCODER:-libx264}}
+      LIVE_PRESET: ${LIVE_PRESET:-veryfast}
+      LIVE_MAX_HEIGHT: ${LIVE_MAX_HEIGHT:-}
       LIVE_HTTP_PORT: "4200"
       # Registered in Redis as the owner of the streams it runs; the API proxies playback to it.
       LIVE_INTERNAL_URL: http://live-worker:4200
@@ -547,8 +559,9 @@ services:
         condition: service_healthy
       api:
         condition: service_healthy
-    # The sliding HLS windows (a few MB per stream), and MediaMTX's recordings (the whole session,
-    # until it is uploaded: size this volume for your longest streams).
+    # The HLS windows (a few MB per stream, bitrate x window for a DVR stream: LIVE_DVR_MAX_SECONDS),
+    # and MediaMTX's recordings (the whole session, until it is uploaded: size this volume for your
+    # longest streams). The worker deletes session folders a restart or crash left behind.
     volumes:
       - live_hls:/var/lib/vidcastx-live
       - live_recordings:/var/lib/vidcastx-recordings

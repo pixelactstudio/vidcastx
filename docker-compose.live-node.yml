@@ -13,7 +13,9 @@
 # - public, with WebRTC playback: WebRTC media LIVE_WEBRTC_UDP_PORT/udp (8189), for viewers
 # - private network only, bound to LIVE_NODE_PRIVATE_IP: MediaMTX's control API 9997, RTSP 8554 and
 #   Low-Latency HLS 8888 (the API and the live workers), WebRTC's HTTP listener 8889 (the API's WHEP route, with
-#   `webrtcPort: 8889` in this node's entry), the live worker's 4200 (the API proxies playback from it)
+#   `webrtcPort: 8889` in this node's entry), the live worker's 4200 (the API proxies playback from it).
+#   The control API lets only the API in (user vidcastx-api with LIVE_READ_SECRET), but these ports are
+#   plain HTTP and RTSP: firewall them to the main machine, or run them over WireGuard or Tailscale.
 # - this node calls out to the API (VIDCASTX_API_URL), to Redis (the queue and the stream registry) and to
 #   the bucket (S3_ENDPOINT: recordings are uploaded from here)
 #
@@ -66,7 +68,13 @@ services:
       live-worker:
         condition: service_started
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9997/v3/paths/list"]
+      # The control API asks the API about every caller (LIVE-05): check it as the API's own user, and
+      # count any answer (a 401 too, as when the API is down) as MediaMTX being up.
+      test:
+        [
+          "CMD-SHELL",
+          'wget -S --spider -T 4 "http://vidcastx-api:$${LIVE_READ_SECRET}@127.0.0.1:9997/v3/paths/list" 2>&1 | grep -q ''HTTP/1.1 [24]0''',
+        ]
       interval: 10s
       timeout: 5s
       retries: 6
@@ -97,6 +105,8 @@ services:
       MEDIAMTX_HOST: mediamtx
       LIVE_MAX_STREAMS_PER_WORKER: ${LIVE_MAX_STREAMS_PER_WORKER:-4}
       HW_ENCODER: ${HW_ENCODER:-libx264}
+      LIVE_PRESET: ${LIVE_PRESET:-veryfast}
+      LIVE_MAX_HEIGHT: ${LIVE_MAX_HEIGHT:-}
       LIVE_HTTP_PORT: "4200"
       # Registered in Redis as the owner of the streams it runs: the API must reach it there.
       LIVE_INTERNAL_URL: http://${LIVE_NODE_PRIVATE_IP}:4200

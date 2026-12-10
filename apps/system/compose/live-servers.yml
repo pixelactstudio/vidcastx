@@ -51,7 +51,12 @@ services:
       live-worker-b:
         condition: service_started
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9997/v3/paths/list"]
+      # As on server `a` (docker-compose.prod.yml): the control API lets only the API's own user in (LIVE-05).
+      test:
+        [
+          "CMD-SHELL",
+          'wget -S --spider -T 4 "http://vidcastx-api:$${LIVE_READ_SECRET}@127.0.0.1:9997/v3/paths/list" 2>&1 | grep -q ''HTTP/1.1 [24]0''',
+        ]
       interval: 5s
       timeout: 5s
       retries: 12

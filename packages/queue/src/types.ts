@@ -123,6 +123,27 @@ export function liveOwnerKey(streamId: string): string {
   return `live:owner:${streamId}`;
 }
 
+/**
+ * `live:capacity:<worker>`: each live worker's session slots (JSON
+ * `LiveCapacityReport`), refreshed every few seconds with a short TTL, so a
+ * worker that went away stops counting. Ingest refuses a new session while
+ * every reporting worker is full (LIVE-02).
+ */
+export const LIVE_CAPACITY_KEY_PREFIX = "live:capacity:";
+
+export function liveCapacityKey(workerId: string): string {
+  return `${LIVE_CAPACITY_KEY_PREFIX}${workerId}`;
+}
+
+export interface LiveCapacityReport {
+  /** Sessions the worker runs at once (`LIVE_MAX_STREAMS_PER_WORKER`). */
+  slots: number;
+  /** Sessions it runs now. */
+  busy: number;
+  /** ISO 8601. */
+  reportedAt: string;
+}
+
 /** The `live` job of one connection of a session (BullMQ job IDs may not contain `:`). */
 export function liveJobId(sessionId: string, connection: number): string {
   return `${sessionId}-${String(connection)}`;

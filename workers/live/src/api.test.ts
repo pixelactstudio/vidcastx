@@ -76,7 +76,11 @@ describe("createLiveApi simulcast", () => {
     };
     const client = clientAnswering(() => Promise.resolve(targets));
 
-    expect(await createLiveApi(client).simulcastTargets("lss_1")).toEqual(targets);
+    // An API from before KNOWN-05 sends no `reconnects`: it counts as 0.
+    expect(await createLiveApi(client).simulcastTargets("lss_1")).toEqual({
+      ended: false,
+      targets: [{ ...targets.targets[0], reconnects: 0 }],
+    });
     expect(client.request).toHaveBeenCalledWith("/api/internal/live/sessions/lss_1/simulcast-targets");
   });
 

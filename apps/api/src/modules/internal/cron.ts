@@ -6,6 +6,7 @@ import { maintainSearchIndex } from "../../ai/maintenance";
 import { env } from "../../env";
 import { isReadOnly } from "../../lib/maintenance";
 import { runExclusive } from "../../lib/redis-lock";
+import { emitLiveStreamEvent } from "../../live/events";
 import { reconcileLiveStreams } from "../../live/ingest-sync";
 import { MediaMtxError } from "../../live/mediamtx";
 import { replaceStrandedStreams } from "../../live/placement";
@@ -73,8 +74,10 @@ export async function reconcileLiveOnce(): Promise<void> {
       const changed = Object.entries(report.counts).filter(([outcome]) => outcome !== "unchanged");
       if (changed.length > 0) console.warn("[live] Reconciled live streams", Object.fromEntries(changed));
     }
-    const moved = await replaceStrandedStreams(servers);
-    if (moved > 0) console.warn(`[live] Placed ${String(moved)} live stream(s) on an ingest server`);
+    const { placed, moved } = await replaceStrandedStreams(servers);
+    if (placed > 0) console.warn(`[live] Placed ${String(placed)} live stream(s) on an ingest server`);
+    // Their encoders now need the new server's addresses (LIVE-10).
+    for (const liveStreamId of moved) await emitLiveStreamEvent("live_stream.updated", liveStreamId);
   });
 }
 

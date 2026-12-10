@@ -8,7 +8,8 @@
 #   to the path live/<live stream id>, with the stream key as the connection's password.
 # - Every publish and read is checked by the API (POST /api/internal/live/auth).
 # - RTSP (8554) is for the live worker only: it stays on the internal network, never published.
-# - The control API (9997) is how the API checks hook events and reconciles; internal only.
+# - The control API (9997) is how the API checks hook events and reconciles; internal only, and only the
+#   API's own user gets in (the auth hook checks it like any other request).
 # - HLS (8888) is Low-Latency HLS for `latency: low` streams (L9), read by the API and the live workers (internal).
 # - WebRTC playback (WHEP): see the WebRTC block below.
 # - With several ingest servers, each MediaMTX names itself: VIDCASTX_INGEST_SERVER (its ID in the API's
@@ -35,9 +36,10 @@ writeTimeout: 10s
 authMethod: http
 # Overridden by MTX_AUTHHTTPADDRESS where the API lives elsewhere (local development).
 authHTTPAddress: http://api:4001/api/internal/live/auth
-# The control API and metrics are only reachable inside the compose network.
+# The control API is asked about too (LIVE-05): the API lets only its own user (`vidcastx-api`, with
+# LIVE_READ_SECRET) in, so a neighbour on the private network cannot rewrite paths or kick publishers.
+# Metrics and pprof are off.
 authHTTPExclude:
-  - action: api
   - action: metrics
   - action: pprof
 
