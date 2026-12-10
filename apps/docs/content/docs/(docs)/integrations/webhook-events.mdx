@@ -601,7 +601,7 @@ Each transition sends the event of the status the stream enters.
 | Event                      | Sent when                                                                                                                                                                   |
 | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `live_stream.created`      | `POST /api/v1/live-streams` created a stream. The payload never contains the stream key.                                                                                    |
-| `live_stream.updated`      | Settings changed with `PATCH /api/v1/live-streams/{id}`. Resetting the stream key sends no event.                                                                           |
+| `live_stream.updated`      | Settings changed with `PATCH /api/v1/live-streams/{id}`, or the server's owner moved the stream to another ingest server (its `ingest` addresses changed: update the encoder). Resetting the stream key sends no event. |
 | `live_stream.connected`    | An encoder connected: a new session started, or a dropped encoder came back within the reconnect window and the session continues. Viewers cannot watch yet.                |
 | `live_stream.active`       | The live worker is producing segments. Viewers can watch.                                                                                                                   |
 | `live_stream.disconnected` | The encoder dropped. The session stays open for `reconnectWindowSeconds`. A stream whose reconnect window is 0 goes straight to `idle` instead.                             |

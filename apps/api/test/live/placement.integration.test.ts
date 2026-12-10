@@ -25,7 +25,7 @@ import { createOrganization, createSession } from "../helpers/auth";
 import { FakeLiveWorker } from "./fake-live-worker";
 import { FakeMediaMtx } from "./fake-mediamtx";
 import { FAKE_ANSWER, FAKE_SESSION_ID, FakeWhepServer } from "./fake-whep";
-import { insertLiveStream, useLiveEnabled } from "./helpers";
+import { eventsSentTo, insertLiveStream, subscribeToEverything, useLiveEnabled } from "./helpers";
 
 useTestApp();
 useLiveEnabled();
@@ -274,6 +274,22 @@ describe("moving streams off servers that left", () => {
       .from(liveStreams)
       .where(eq(liveStreams.id, unplaced.stream.id));
     expect(after).toEqual(before);
+  });
+
+  it("tells the owner when a stream moves, since its ingest addresses changed (LIVE-10)", async () => {
+    const moved = await placedStream("c");
+    const unplaced = await placedStream(null);
+    const movedHook = await subscribeToEverything(moved.stream.orgId);
+    const unplacedHook = await subscribeToEverything(unplaced.stream.orgId);
+    useServers(server("a"), server("b"));
+
+    await reconcileLiveOnce();
+
+    const sent = await eventsSentTo(movedHook);
+    expect(sent.map((event) => event.type)).toEqual(["live_stream.updated"]);
+    expect(JSON.stringify(sent[0]?.payload)).toContain(`"serverId":"${(await serverIdOf(moved.stream.id)) ?? ""}"`);
+    // A first placement is not a move: nothing to tell.
+    expect(await eventsSentTo(unplacedHook)).toEqual([]);
   });
 
   it("does nothing on a single-server install once every stream is placed", async () => {
