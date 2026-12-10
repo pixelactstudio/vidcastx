@@ -1,3 +1,6 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { Mailer, MailMessage, MailSender } from "../../src/email";
@@ -150,6 +153,25 @@ describe("delivering through SMTP", () => {
 });
 
 describe("SMTP TLS (CFGP-06)", () => {
+  it("reads a private CA from SMTP_CA_FILE and still delivers", async () => {
+    smtp = await startFakeSmtpServer();
+    const directory = await mkdtemp(path.join(tmpdir(), "smtp-ca-"));
+    const caFile = path.join(directory, "ca.pem");
+    await writeFile(caFile, "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n");
+    const mailer = createMailer({
+      transport: { ...smtpTo(smtp.host, smtp.port), caFile },
+      from: parseMailbox(FROM, "EMAIL_FROM"),
+      replyTo: null,
+      logMessageBodies: false,
+    });
+
+    await mailer.send(MESSAGE);
+
+    expect(smtp.messages).toHaveLength(1);
+    await rm(directory, { recursive: true });
+  });
+
+
   it("with requireTls, refuses to log in to a server that does not upgrade with STARTTLS", async () => {
     smtp = await startFakeSmtpServer({ credentials: { user: "mailer", pass: "right" } });
     const mailer = createMailer({

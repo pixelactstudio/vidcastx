@@ -38,6 +38,7 @@ describe("verificationEmail", () => {
     const anonymous = verificationEmail({ brand: BRAND, userName: " ", url: URL, expiresInSeconds: 60 });
     expect(anonymous.text).toContain("Hi,");
     expect(anonymous.text).toContain("expires in 1 minute.");
+    expect(verificationEmail({ brand: BRAND, url: URL, expiresInSeconds: 30 }).text).toContain("expires in 30 seconds.");
   });
 });
 

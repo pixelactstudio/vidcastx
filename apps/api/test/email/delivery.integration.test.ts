@@ -106,7 +106,7 @@ describe("the email queue (CFGP-03)", () => {
     const job = await queue.add("send", { message: MESSAGE }, { attempts: 5, backoff: { type: "fixed", delay: 10 } });
     const finished = await job.waitUntilFinished(events, 10_000).then(
       () => "completed",
-      (failure: unknown) => failure,
+      (error_: unknown) => error_,
     );
 
     expect(finished).toBeInstanceOf(Error);

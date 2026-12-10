@@ -96,11 +96,11 @@ export const DEFAULT_API_BASE_URLS: Record<ApiEmailProvider, string> = {
  * Domains no provider will deliver from (RFC 2606 and RFC 6761 names). In
  * production a From address on one of them is a leftover placeholder.
  */
-const PLACEHOLDER_DOMAINS = ["localhost", "example.com", "example.net", "example.org"];
+const PLACEHOLDER_DOMAINS = new Set(["localhost", "example.com", "example.net", "example.org"]);
 const PLACEHOLDER_SUFFIXES = [".localhost", ".example", ".invalid", ".example.com", ".example.net", ".example.org"];
 
 function isPlaceholderDomain(domain: string): boolean {
-  return PLACEHOLDER_DOMAINS.includes(domain) || PLACEHOLDER_SUFFIXES.some((suffix) => domain.endsWith(suffix));
+  return PLACEHOLDER_DOMAINS.has(domain) || PLACEHOLDER_SUFFIXES.some((suffix) => domain.endsWith(suffix));
 }
 
 /** The trimmed value, or `null` when it is unset or blank. */

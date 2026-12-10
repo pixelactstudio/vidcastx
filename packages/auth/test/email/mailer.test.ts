@@ -146,6 +146,8 @@ describe("mailboxes", () => {
     expect(parseMailbox("a@b.test", "X")).toEqual({ name: null, address: "a@b.test" });
     expect(parseMailbox("Ada Lovelace <a@b.test>", "X")).toEqual({ name: "Ada Lovelace", address: "a@b.test" });
     expect(parseMailbox('"Videos, Inc." <a@b.test>', "X")).toEqual({ name: "Videos, Inc.", address: "a@b.test" });
+    expect(parseMailbox(String.raw`"Say \"hi\"" <a@b.test>`, "X")).toEqual({ name: 'Say "hi"', address: "a@b.test" });
+    expect(parseMailbox("<a@b.test>", "X")).toEqual({ name: null, address: "a@b.test" });
   });
 
   it("quotes a name that holds header punctuation", () => {
@@ -263,6 +265,10 @@ describe("isPermanentEmailFailure with SMTP replies", () => {
   });
 });
 
+function logMailer(logMessageBodies: boolean) {
+  return createMailer({ transport: { provider: "log" }, from: FROM, replyTo: null, logMessageBodies });
+}
+
 describe("createMailer in log mode", () => {
   let warn: MockInstance<Console["warn"]>;
   beforeEach(() => {
@@ -274,10 +280,6 @@ describe("createMailer in log mode", () => {
 
   function logged(): string {
     return warn.mock.calls.map((call) => call.join(" ")).join("\n");
-  }
-
-  function logMailer(logMessageBodies: boolean) {
-    return createMailer({ transport: { provider: "log" }, from: FROM, replyTo: null, logMessageBodies });
   }
 
   it("logs instead of sending and keeps working", async () => {

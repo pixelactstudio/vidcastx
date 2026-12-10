@@ -71,7 +71,7 @@ function renderAction(action: Layout["action"]): string {
 }
 
 function renderFooter(brand: EmailBranding): string {
-  const lines = [brand.productName, brand.footerText].filter((line) => line !== null).map(escapeHtml);
+  const lines = [brand.productName, brand.footerText].filter((line) => line !== null).map((line) => escapeHtml(line));
   return lines.join("<br>");
 }
 

@@ -244,3 +244,80 @@ describe("choosing the provider from the environment", () => {
     expect(() => resolveEmailSettings({ ...sending, EMAIL_PROVIDER: "smtp" })).toThrow("SMTP_HOST");
   });
 });
+
+describe("checking the key without sending (CFGP-05)", () => {
+  const base = { baseUrl: "https://api.test", domain: null };
+
+  it("reads Postmark's server, SendGrid's scopes and Mailgun's domain", async () => {
+    const cases: { transport: ApiTransportSettings; url: string; header: string; value: string }[] = [
+      {
+        transport: { ...base, provider: "postmark", apiKey: "pm" },
+        url: "https://api.test/server",
+        header: "x-postmark-server-token",
+        value: "pm",
+      },
+      {
+        transport: { ...base, provider: "sendgrid", apiKey: "sg" },
+        url: "https://api.test/v3/scopes",
+        header: "authorization",
+        value: "Bearer sg",
+      },
+      {
+        transport: { ...base, provider: "mailgun", apiKey: "mg", domain: "mg.videos.test" },
+        url: "https://api.test/v3/domains/mg.videos.test",
+        header: "authorization",
+        value: `Basic ${btoa("api:mg")}`,
+      },
+    ];
+
+    for (const { transport, url, header, value } of cases) {
+      const fake = fakeFetch(json(200, {}));
+      expect(await mailerFor(transport, fake.fetch).verify()).toBe("verified");
+      expect(fake.requests[0]).toMatchObject({ url, method: "GET" });
+      expect(fake.requests[0]?.headers.get(header)).toBe(value);
+    }
+  });
+
+  it("skips Resend, whose sending keys can read nothing", async () => {
+    const fake = fakeFetch();
+    const transport: ApiTransportSettings = { ...base, provider: "resend", apiKey: "re" };
+    expect(await mailerFor(transport, fake.fetch).verify()).toBe("skipped");
+    expect(fake.requests).toEqual([]);
+  });
+
+  it("rejects with the provider's answer when the key is wrong", async () => {
+    const fake = fakeFetch(json(401, { errors: [{ message: "authorization grant is invalid" }, { message: "expired" }] }));
+    const transport: ApiTransportSettings = { ...base, provider: "sendgrid", apiKey: "bad" };
+
+    const failure = await failureOf(mailerFor(transport, fake.fetch).verify());
+
+    expect(String(failure)).toContain("authorization grant is invalid; expired");
+  });
+});
+
+describe("reading a refusal", () => {
+  const transport: ApiTransportSettings = { provider: "mailgun", apiKey: "k", baseUrl: "https://api.test", domain: "d" };
+
+  it("quotes a plain-text body, and says when there is none", async () => {
+    const text = await failureOf(
+      mailerFor(transport, fakeFetch(new Response("Forbidden", { status: 401 })).fetch).send(MESSAGE),
+    );
+    const empty = await failureOf(mailerFor(transport, fakeFetch(new Response(null, { status: 500 })).fetch).send(MESSAGE));
+    const shapeless = await failureOf(mailerFor(transport, fakeFetch(json(400, { code: 7 })).fetch).send(MESSAGE));
+
+    expect(String(text)).toContain("HTTP 401): Forbidden");
+    expect(String(empty)).toContain("no details in the response");
+    expect(String(shapeless)).toContain("no details in the response");
+  });
+
+  it("refuses Mailgun without a domain before calling it", async () => {
+    const fake = fakeFetch();
+    await expect(mailerFor({ ...transport, domain: null }, fake.fetch).send(MESSAGE)).rejects.toThrow("MAILGUN_DOMAIN");
+    expect(fake.requests).toEqual([]);
+  });
+
+  it("answers null for a message ID the provider did not return", async () => {
+    const fake = fakeFetch(json(200, { message: "Queued" }));
+    expect(await mailerFor(transport, fake.fetch).send(MESSAGE)).toEqual({ messageId: null });
+  });
+});
