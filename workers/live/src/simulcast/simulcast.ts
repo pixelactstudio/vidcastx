@@ -82,7 +82,7 @@ export class SessionSimulcast {
       const target = wanted.get(forwarder.target.id);
       return (
         target?.publishUrl !== forwarder.target.publishUrl ||
-        (target.reconnects ?? 0) !== (forwarder.target.reconnects ?? 0)
+        target.reconnects !== (forwarder.target.reconnects ?? 0)
       );
     });
     await Promise.all(
