@@ -145,12 +145,17 @@ const captionTrackController = new Elysia({ prefix: "/:id/captions/:language", n
   .patch(
     "/",
     async function updateVideoCaptions({ video, params, body, status }) {
-      const track = await updateCaptionTrack(video.id, params.language, {
+      const settings = {
         ...(body.label === undefined ? {} : { label: body.label }),
         ...(body.kind === undefined ? {} : { kind: body.kind }),
         ...(body.default === undefined ? {} : { isDefault: body.default }),
         ...(body.forced === undefined ? {} : { forced: body.forced }),
-      });
+      };
+      // An empty body can reach the handler without a JSON content type, which skips minProperties.
+      if (Object.keys(settings).length === 0) {
+        return status(400, { error: "Send at least one of label, kind, default or forced" });
+      }
+      const track = await updateCaptionTrack(video.id, params.language, settings);
       if (!track) return status(404, { error: "Caption track not found" });
       return presentTrack(track);
     },
