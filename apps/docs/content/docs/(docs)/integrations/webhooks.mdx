@@ -77,7 +77,7 @@ curl https://videos.example.com/api/v1/webhooks \
   "events": ["video.ready", "video.failed"],
   "createdAt": "2026-12-10T08:52:17.204Z",
   "updatedAt": "2026-12-10T08:52:17.204Z",
-  "secret": "whsec_q8Vb2LxN4tRk7WmZp1HcY6dJs3FgA9eU"
+  "secret": "whsec_…"
 }
 ```
 
@@ -237,7 +237,7 @@ curl -X POST https://videos.example.com/api/v1/webhooks/wh_Ab4Tn8Qz2LkV6pXr1WcYe
 ```
 
 ```json
-{ "secret": "whsec_Zt6Hn1Qc8LwK3vXp5MbYr2dGs7FjE4aT" }
+{ "secret": "whsec_…" }
 ```
 
 The old secret stops working at once: every attempt from then on, retries of older events included, is signed with the new one. Deliveries that your server rejects before you deploy the new secret are retried on the schedule above, so they go through once the new secret is in place. To avoid failures in between, have your server accept both the old and the new secret for a few minutes.

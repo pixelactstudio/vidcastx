@@ -14,7 +14,7 @@ The create and reset responses carry a `publish` object with every setting below
 ```json
 {
   "id": "ls_V1StGXR8Z5jdHi6BmyT2a",
-  "streamKey": "ls_V1StGXR8Z5jdHi6BmyT2a_Q7xWm2Lp9RtYc4Vn8Bk3Hs6Jd1Fg5Za0",
+  "streamKey": "ls_V1StGXR8Z5jdHi6BmyT2a_…",
   "ingest": {
     "serverId": "default",
     "rtmpUrl": "rtmp://live.example.com:1935/live",
@@ -22,10 +22,10 @@ The create and reset responses carry a `publish` object with every setting below
     "srtUrl": "srt://live.example.com:8890"
   },
   "publish": {
-    "obsStreamKey": "ls_V1StGXR8Z5jdHi6BmyT2a?pass=ls_V1StGXR8Z5jdHi6BmyT2a_Q7xWm2Lp9RtYc4Vn8Bk3Hs6Jd1Fg5Za0",
-    "rtmpPublishUrl": "rtmp://live.example.com:1935/live/ls_V1StGXR8Z5jdHi6BmyT2a?pass=ls_V1StGXR8Z5jdHi6BmyT2a_Q7xWm2Lp9RtYc4Vn8Bk3Hs6Jd1Fg5Za0",
+    "obsStreamKey": "ls_V1StGXR8Z5jdHi6BmyT2a?pass=ls_V1StGXR8Z5jdHi6BmyT2a_…",
+    "rtmpPublishUrl": "rtmp://live.example.com:1935/live/ls_V1StGXR8Z5jdHi6BmyT2a?pass=ls_V1StGXR8Z5jdHi6BmyT2a_…",
     "rtmpsPublishUrl": null,
-    "srtPublishUrl": "srt://live.example.com:8890?streamid=publish:live/ls_V1StGXR8Z5jdHi6BmyT2a::ls_V1StGXR8Z5jdHi6BmyT2a_Q7xWm2Lp9RtYc4Vn8Bk3Hs6Jd1Fg5Za0"
+    "srtPublishUrl": "srt://live.example.com:8890?streamid=publish:live/ls_V1StGXR8Z5jdHi6BmyT2a::ls_V1StGXR8Z5jdHi6BmyT2a_…"
   }
 }
 ```
@@ -92,7 +92,7 @@ The stream's page in the dashboard shows these settings next to the encoder addr
 Put the publish URL in a shell variable, with single quotes so the shell leaves the `?` and `&` alone:
 
 ```bash
-RTMP_PUBLISH_URL='rtmp://live.example.com:1935/live/ls_V1StGXR8Z5jdHi6BmyT2a?pass=ls_V1StGXR8Z5jdHi6BmyT2a_Q7xWm2Lp9RtYc4Vn8Bk3Hs6Jd1Fg5Za0'
+RTMP_PUBLISH_URL='rtmp://live.example.com:1935/live/ls_V1StGXR8Z5jdHi6BmyT2a?pass=ls_V1StGXR8Z5jdHi6BmyT2a_…'
 ```
 
 Stream a file over RTMP, as if it were live (`-re` reads it at its real speed):
@@ -108,7 +108,7 @@ ffmpeg -re -i input.mp4 \
 Over SRT, send MPEG-TS in 1316-byte packets, which is what MediaMTX expects. The publish URL already has a `?`, so add `pkt_size` with `&`:
 
 ```bash
-SRT_PUBLISH_URL='srt://live.example.com:8890?streamid=publish:live/ls_V1StGXR8Z5jdHi6BmyT2a::ls_V1StGXR8Z5jdHi6BmyT2a_Q7xWm2Lp9RtYc4Vn8Bk3Hs6Jd1Fg5Za0'
+SRT_PUBLISH_URL='srt://live.example.com:8890?streamid=publish:live/ls_V1StGXR8Z5jdHi6BmyT2a::ls_V1StGXR8Z5jdHi6BmyT2a_…'
 
 ffmpeg -re -i input.mp4 \
   -c:v libx264 -preset veryfast -b:v 4500k -maxrate 4500k -bufsize 9000k \
