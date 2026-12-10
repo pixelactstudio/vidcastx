@@ -1,5 +1,4 @@
 export { getOrganizationContext, listOrganizations } from "./api/organization.functions";
-export type { OrganizationBlock, OrganizationContext, OrganizationSummary } from "./api/organization.functions";
 export { organizationSettingsQueryOptions } from "./api/organization-settings";
 export { BlockedOrganizationScreen } from "./components/blocked-organization-screen";
 export { CreateOrganizationScreen } from "./components/create-organization-screen";
