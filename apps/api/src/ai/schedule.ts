@@ -8,8 +8,11 @@ import { videos } from "@vidcastx/database/schema/video-schema";
 import { videoAiQueue } from "@vidcastx/queue";
 
 import type { AiStage } from "./stages";
+import { resolveOrgDefaults } from "@server/modules/v1/organization-settings/service";
+
 import { needsNoTranslation, translationSource } from "./caption-translation";
 import { aiCapabilities, aiConfig } from "./config";
+import { orgStages } from "./org-stages";
 import { plannedStages, stageProvider } from "./stages";
 import { findTranscript } from "./transcript-store";
 
@@ -29,7 +32,7 @@ const RUN_STALE_AFTER_MS = 60 * 60 * 1000;
 
 export type ScheduleResult =
   | { ok: true; stages: AiStage[] }
-  | { ok: false; reason: "disabled" | "not_found" | "not_ready" | "no_audio" | "running" };
+  | { ok: false; reason: "disabled" | "org_disabled" | "not_found" | "not_ready" | "no_audio" | "running" };
 
 async function isRunning(videoId: string): Promise<boolean> {
   const [row] = await db
@@ -66,12 +69,13 @@ export async function scheduleVideoAi(videoId: string): Promise<ScheduleResult> 
   if (video.status !== "ready" || video.deletedAt) return { ok: false, reason: "not_ready" };
   if (!video.assets.some((a) => a.type === "audio")) return { ok: false, reason: "no_audio" };
   if (await isRunning(videoId)) return { ok: false, reason: "running" };
+  const { ai } = await resolveOrgDefaults(video.orgId);
+  const runStages = orgStages(aiCapabilities(config), ai);
+  if (runStages.length === 0) return { ok: false, reason: "org_disabled" };
 
-  // One translation row per automatic language; the others one row each.
-  const rows = stages.flatMap((type): { type: AiStage; params: Record<string, string> }[] =>
-    type === "translate"
-      ? (config.captionLanguages ?? []).map((language) => ({ type, params: { language } }))
-      : [{ type, params: {} }],
+  // One translation row per automatic language (the organization's, else the instance's); the others one row each.
+  const rows = runStages.flatMap((type): { type: AiStage; params: Record<string, string> }[] =>
+    type === "translate" ? ai.captionLanguages.map((language) => ({ type, params: { language } })) : [{ type, params: {} }],
   );
   const ids = await db.transaction(async (tx) => {
     await tx.delete(aiJobs).where(eq(aiJobs.videoId, videoId));
@@ -83,7 +87,7 @@ export async function scheduleVideoAi(videoId: string): Promise<ScheduleResult> 
   });
 
   await enqueueOrFail({ videoId, orgId: video.orgId }, ids);
-  return { ok: true, stages };
+  return { ok: true, stages: runStages };
 }
 
 /** Queue a run; when that fails, its rows are marked failed so the video is not stuck "pending". */
