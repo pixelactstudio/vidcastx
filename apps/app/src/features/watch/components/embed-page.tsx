@@ -4,9 +4,9 @@ import { useRef } from "react";
 import type { AppPlayerOptions } from "#app/components/app-player";
 import type { ViewerPage } from "#app/features/watch/api/playback.functions";
 import { PublicPlayer } from "#app/features/watch/components/public-player";
-import { isGateFailure, ViewerGate } from "#app/features/watch/components/viewer-gate";
+import { ViewerGate } from "#app/features/watch/components/viewer-gate";
 import { useEmbedBridge } from "#app/features/watch/hooks/use-embed-bridge";
-import { FAILURE_COPY } from "#app/features/watch/utils/playback-load";
+import { FAILURE_COPY, isGateFailure } from "#app/features/watch/utils/playback-load";
 import { accentVariables, brandedPlayerOptions } from "#app/features/watch/utils/viewer-page";
 
 interface EmbedPageProps {

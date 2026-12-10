@@ -177,7 +177,11 @@ async function gatedVideo(playbackId: string) {
   return video ?? null;
 }
 
-type Refusal = { ok: false; code: 403 | 404; error: string };
+interface Refusal {
+  ok: false;
+  code: 403 | 404;
+  error: string;
+}
 type TokenResult = { ok: true; value: { token: string; expiresAt: string } } | Refusal;
 
 export const ViewerAccessService = {

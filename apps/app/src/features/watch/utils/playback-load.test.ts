@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { failureForStatus, gatedFailure } from "#app/features/watch/utils/playback-load";
+import { failureForStatus, gatedFailure, isGateFailure } from "#app/features/watch/utils/playback-load";
 
 describe("failureForStatus", () => {
   it("maps what the API answers to what the viewer should read", () => {
@@ -36,5 +36,14 @@ describe("gatedFailure", () => {
     expect(gatedFailure("needs-token", "members", undefined)).toBe("needs-token");
     expect(gatedFailure("not-found", "password", undefined)).toBe("not-found");
     expect(gatedFailure("unavailable", "members", "signed-out")).toBe("unavailable");
+  });
+});
+
+describe("isGateFailure", () => {
+  it("is true for the failures a viewer can get past", () => {
+    expect(isGateFailure("password")).toBe(true);
+    expect(isGateFailure("sign-in")).toBe(true);
+    expect(isGateFailure("members-only")).toBe(false);
+    expect(isGateFailure("needs-token")).toBe(false);
   });
 });

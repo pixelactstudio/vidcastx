@@ -4,20 +4,13 @@ import { LockKeyhole } from "lucide-react";
 
 import { Button } from "@vidcastx/ui/components/button";
 
-import type { PlaybackFailure } from "#app/features/watch/utils/playback-load";
+import type { GateFailure } from "#app/features/watch/utils/playback-load";
 import { FormError } from "#app/components/form/form-error";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { unlockPlayback } from "#app/features/watch/api/unlock";
 import { FAILURE_COPY } from "#app/features/watch/utils/playback-load";
 import { UnlockSchema } from "#app/features/watch/validator/unlock-schema";
 import { errorMessage } from "#app/lib/api-error";
-
-/** The failures a viewer can get past: a password, or signing in as a member. */
-export type GateFailure = Extract<PlaybackFailure, "password" | "sign-in">;
-
-export function isGateFailure(failure: PlaybackFailure): failure is GateFailure {
-  return failure === "password" || failure === "sign-in";
-}
 
 interface ViewerGateProps {
   failure: GateFailure;

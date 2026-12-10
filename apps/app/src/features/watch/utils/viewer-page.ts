@@ -43,13 +43,15 @@ export function brandedPlayerOptions(
 
 const HEX_COLOR = /^#[\da-f]{6}$/i;
 
+/** An 8-bit sRGB channel as linear light. WCAG's 0.03928 threshold falls between 10 and 11 out of 255. */
+function linear(channel: number): number {
+  const value = channel / 255;
+  return channel <= 10 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+}
+
 /** Black or white, whichever reads better on a `#rrggbb` colour (WCAG relative luminance). */
 function textOn(color: string): string {
   const rgb = Number.parseInt(color.slice(1), 16);
-  const linear = (channel: number) => {
-    const value = channel / 255;
-    return value <= 0.039_28 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  };
   const luminance = 0.2126 * linear((rgb >> 16) & 255) + 0.7152 * linear((rgb >> 8) & 255) + 0.0722 * linear(rgb & 255);
   return luminance > 0.179 ? "#000000" : "#ffffff";
 }

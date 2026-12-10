@@ -4,8 +4,7 @@ import { inRanges, parseCidr } from "@server/lib/cidr";
  * A host name an embed domain list accepts: `example.com`, `localhost`, or `*.example.com` for every
  * subdomain (not the apex itself). Letters, digits and hyphens; no scheme, port or path.
  */
-export const DOMAIN_PATTERN =
-  "^(\\*\\.)?[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\\.?$";
+export const DOMAIN_PATTERN = String.raw`^(\*\.)?[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\.?$`;
 const DOMAIN = new RegExp(DOMAIN_PATTERN);
 
 /** Most entries in an embed domain list, and in each address list. */

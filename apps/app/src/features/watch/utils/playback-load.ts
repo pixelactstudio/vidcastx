@@ -18,6 +18,13 @@ export type PlaybackFailure =
   | "sign-in"
   | "members-only";
 
+/** The failures a viewer can get past: a password, or signing in as a member. */
+export type GateFailure = Extract<PlaybackFailure, "password" | "sign-in">;
+
+export function isGateFailure(failure: PlaybackFailure): failure is GateFailure {
+  return failure === "password" || failure === "sign-in";
+}
+
 /** Who may watch a video, as its page settings say (`GET /v1/playback/:playbackId/page`). */
 export type ViewerAccess = "public" | "token" | "password" | "members";
 
