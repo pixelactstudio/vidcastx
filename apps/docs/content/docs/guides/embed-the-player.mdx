@@ -107,6 +107,7 @@ The embed posts only to the origin of the page that frames it, which it reads fr
 | `volumechange`, `ratechange` | Volume, mute or speed changed.                                      |                                |
 | `qualitychange`              | The picture switched to another rendition.                          | `width`, `height`              |
 | `chapterchange`              | Playback entered another chapter.                                   | `chapter` (its title, or null) |
+| `calltoaction`               | The viewer clicked a [call to action](/docs/video/player#calls-to-action). | `id`, `placement`, `url` |
 | `error`                      | Nothing can be played.                                              | `code`, `message`              |
 | `state`                      | The answer to `getState`.                                           |                                |
 
@@ -136,6 +137,34 @@ send("seek", 90);
 
 The embed only takes commands from the window that frames it, ignores anything without `"source": "vidcastx"`, and accepts the message as an object or as a JSON string. The protocol's `version` changes only for a breaking change.
 
+### Or use the helper
+
+`@vidcastx/player/embed` wraps the same protocol in a small class, with types. It checks the origin and the frame for you, and holds commands until the embed is ready.
+
+```ts title="lesson-embed.ts"
+import { VidcastxEmbed } from "@vidcastx/player/embed";
+
+const frame = document.querySelector("iframe");
+if (frame) {
+  const embed = new VidcastxEmbed(frame);
+  embed.on("progress", (data) => {
+    if (data.percent === 100) markLessonComplete();
+  });
+  embed.seek(90);
+  const state = await embed.getState();
+}
+```
+
+| Member                                       | Does                                                                     |
+| -------------------------------------------- | ------------------------------------------------------------------------ |
+| `new VidcastxEmbed(frame, { origin })`       | Talks to `frame`. `origin` defaults to the origin of the frame's `src`.  |
+| `on(event, listener)`                        | Calls `listener(data)` for each event; returns a function that stops it. |
+| `play()`, `pause()`, `seek(seconds)`         | The commands above.                                                      |
+| `setVolume(0–1)`, `mute()`, `unmute()`       | The commands above. Values out of range are clamped.                     |
+| `setPlaybackRate(0.25–4)`                    | The command above.                                                       |
+| `getState()`                                 | A promise of the player's state.                                         |
+| `destroy()`                                  | Stops listening.                                                         |
+
 ## Check that it worked
 
 Open the page that holds the iframe. The poster shows, the video plays, and the fullscreen button works. If something is wrong, the frame shows one of these messages instead:
@@ -145,11 +174,16 @@ Open the page that holds the iframe. The poster shows, the video plays, and the 
 | Video not found          | No such playback ID, or the video is in the trash or still processing. |
 | This video is private    | The video is private and the URL has no `token`.                       |
 | This link has expired    | The `token` is invalid or expired. Embed a fresh one.                  |
+| This video is protected  | The video asks for a password; the viewer types it in the frame.       |
 | Could not load the video | The web app could not reach the API. Check the install.                |
 
 ## Embed a private video
 
 A private video plays in the embed only with `?token=`. Mint the token on your server when you render the page that holds the iframe, with `POST /api/v1/videos/{id}/playback-token`, and put it in the `src`. Anyone who can read the page source can copy the URL, so keep the token's lifetime short, a little longer than the video. The full recipe is in [Protect videos with signed playback](/docs/guides/protect-videos-with-signed-playback).
+
+## Keep it on your own sites
+
+List the sites that may embed a video under **Allowed embed domains**, on the [video page](/docs/dashboard/video-page) or for the whole organization on [Defaults](/docs/dashboard/defaults). Browsers then refuse to frame the embed anywhere else, and the API refuses its playlists to other sites. To stop all embedding, turn **Embed** off. [Viewer access](/docs/video/viewer-access) has the details.
 
 ## Let other sites embed it with oEmbed
 
@@ -180,7 +214,7 @@ curl "https://videos.example.com/oembed?url=https://videos.example.com/v/pb_3kTM
 | `maxheight` | Largest height in pixels. Optional.                                                               |
 | `format`    | `json`, or leave it out. Any other format answers `501`.                                          |
 
-The size fits the video's aspect ratio into 640 by 360 pixels, then scales down (never up) to `maxwidth` and `maxheight`. A link on another host, an unknown playback ID or a private video answers `404`, and a failed lookup `502`. Answers are cacheable for 5 minutes.
+The size fits the video's aspect ratio into 640 by 360 pixels, then scales down (never up) to `maxwidth` and `maxheight`. A link on another host, an unknown playback ID, a private video, or a video whose watch page or embed is turned off answers `404`, and a failed lookup `502`. `provider_name` is the organization's brand name when it has one. Answers are cacheable for 5 minutes.
 
 Public watch pages also announce themselves: they carry an oEmbed discovery link, Open Graph video tags and a Twitter player card, all pointing at the embed. Private videos get none of these, so a shared link with a token never unfurls into a player.
 
@@ -189,6 +223,7 @@ Public watch pages also announce themselves: they carry an oEmbed discovery link
 | Symptom                                                  | Cause and fix                                                                                                                                        |
 | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The frame stays blank or the browser refuses to frame it | Your own site's Content Security Policy blocks the web app's address. Add it to your `frame-src`.                                                    |
+| The browser refuses to frame it on one site only         | The video or organization lists allowed embed domains, and this site is not one. Add its host name.                                                  |
 | Fullscreen does nothing                                  | The iframe lacks `allowfullscreen` or `fullscreen` in `allow`.                                                                                       |
 | The private video plays today and not tomorrow           | The token in the `src` expired. Mint the token when the page renders, not once when you write the page.                                              |
 | oEmbed answers `404` for a public video                  | The `url` uses another host than the web app's `APP_URL` (for example `localhost` against the public name), or a path other than `/v/` or `/embed/`. |

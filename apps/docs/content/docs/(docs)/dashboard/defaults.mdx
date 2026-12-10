@@ -1,6 +1,6 @@
 ---
 title: Defaults
-description: Set what an organization's new videos and live streams start with, its AI, how long its trash is kept, its playback token lifetime and its branding.
+description: Set what an organization's new videos and live streams start with, its AI, how long its trash is kept, its playback token lifetime, its branding, its watch pages and embeds, and the networks that may play.
 ---
 
 **Defaults** (sidebar, **Settings**) holds the organization's settings. Owners and admins change them; members see them without the **Save** buttons. Each card saves on its own and applies to what is created from then on. The API has the same settings: see [Settings and defaults](/docs/organizations#settings-and-defaults).
@@ -31,4 +31,30 @@ These apply only when the server has AI set up ([AI providers](/docs/self-hostin
 
 ## Branding
 
-**Display name**, **Accent colour** (`#rrggbb`) and **Logo URL** (`https://`). They are stored now; the watch page and the player will use them in a later release.
+| Field             | Where it shows                                                                                                   |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------- |
+| **Display name**  | Above the watch page, at the end of its page titles, and as the oEmbed provider, instead of the product's name. |
+| **Accent colour** | Buttons and focus rings on the watch page and the embed's password form. `#rrggbb`.                              |
+| **Player colour** | The player's controls on the watch page and the embed. Empty: the accent colour. A link's `color` still wins.    |
+| **Logo URL**      | Next to the name above the watch page. An `https://` address.                                                    |
+
+Leave a field empty to clear it. Without a display name, pages show the install's product name (`PRODUCT_NAME`, Vidcastx by default).
+
+## Watch page and embeds
+
+These apply to every video of the organization that does not set its own ([Viewer access](/docs/dashboard/video-page#viewer-access)).
+
+| Field                     | What it does                                                                                                                   |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| **Public watch page**     | Off: `/v/` links and oEmbed answer "not found". Playback through the API and your own player keeps working.                     |
+| **Embed**                 | Off: `/embed/` links answer "not found".                                                                                       |
+| **Allowed embed domains** | One host name per line, such as `course.example.com`, or `*.example.com` for its subdomains. Only these sites can frame the embed or play the videos. Empty: any site. |
+
+## Playback restrictions
+
+| Field                 | What it does                                                                                              |
+| --------------------- | --------------------------------------------------------------------------------------------------------- |
+| **Allowed addresses** | One IPv4 or IPv6 address or CIDR range per line. Only these networks can play. Empty: every network.     |
+| **Blocked addresses** | These networks cannot play, even when **Allowed addresses** includes them.                                |
+
+Viewers see a change within a minute. [Viewer access](/docs/video/viewer-access) explains what each check covers.

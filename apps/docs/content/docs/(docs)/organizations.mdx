@@ -31,7 +31,7 @@ An API key or a session only ever reaches its own organization. An ID from anoth
 
 Some limits apply per organization: `MAX_TRANSCODES_PER_ORG` videos transcode at once (2 by default), and an organization can have up to `LIVE_MAX_STREAMS_PER_ORG` live streams (10 by default). See [Configuration](/docs/self-hosting/configuration) for the variables.
 
-Each organization also has its own [settings](#settings-and-defaults): what its new videos and live streams start with, its AI, how long its trash is kept, and its branding.
+Each organization also has its own [settings](#settings-and-defaults): what its new videos and live streams start with, its AI, how long its trash is kept, its branding, and where its videos can be watched.
 
 Your account is separate from any organization. Your name, email address, password, sign-in methods and sessions are under **Settings → Account** and stay the same in every organization you belong to.
 
@@ -65,7 +65,11 @@ Every organization has one set of settings. Owners and admins change them under 
 | `liveRecordingEnabled`                          | `true`            | Whether a new live stream records its sessions.                                                                                |
 | `liveReconnectWindowSeconds`                    | `60`              | Reconnect window of a new live stream, 0 to 1,800 seconds.                                                                     |
 | `liveRecordingVisibility`                       | `null`            | Visibility of the video a session's recording becomes. `null` uses the stream's own.                                           |
-| `brandName`, `brandAccentColor`, `brandLogoUrl` | `null`            | A display name, a `#rrggbb` colour and an `https://` logo URL. Stored for the watch page and player to use in a later release. |
+| `brandName`, `brandAccentColor`, `brandLogoUrl` | `null`            | A display name, a `#rrggbb` colour and an `https://` logo URL, shown on the watch page and embed; the name also ends page titles and names the oEmbed provider. |
+| `brandPlayerColor` | `null` | The player's controls on the watch page and embed, `#rrggbb`. `null`: the accent colour. |
+| `watchPageEnabled`, `embedEnabled` | `true` | Whether the watch page (with oEmbed) and the embed answer, for videos that do not set their own. See [Viewer access](/docs/video/viewer-access). |
+| `embedDomains` | `null` | Host names that may embed and play the videos; `null`: any site. |
+| `ipAllowList`, `ipDenyList` | `null` | Addresses and CIDR ranges that may, and may not, play the videos. |
 
 A request always wins over a default: `POST /api/v1/videos` with `"visibility": "public"` makes a public video whatever `defaultVisibility` says, and `"folderId": null` puts the video at the root. A `null` setting follows the server: when its operator changes `AI_CAPTION_LANGUAGES`, every organization that never chose its own languages follows. `GET` returns those server values as `instanceDefaults`, next to the settings.
 
