@@ -68,8 +68,12 @@ describe("Captions card", () => {
     });
     expect(await screen.findByText("Default")).toBeVisible();
 
+    // Checkbox items leave the menu open: close it, then open it again once the change has settled.
+    await user.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    });
     const settings = screen.getByRole("button", { name: "Settings of the English captions" });
-    // The trigger stays disabled until the first change has settled.
     await waitFor(() => {
       expect(settings).toBeEnabled();
     });
