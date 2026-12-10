@@ -95,6 +95,14 @@ export interface InitAuthOptions {
    * SHA-1 leave the server. Off by default, for installs without internet.
    */
   passwordBreachCheck?: boolean | undefined;
+  /**
+   * How long a session lasts without being used, in seconds (Better Auth's
+   * default: 7 days). Each use after `sessionUpdateAgeSeconds` pushes the
+   * expiry this far out again.
+   */
+  sessionMaxAgeSeconds?: number | undefined;
+  /** How often a used session's expiry is pushed out, in seconds (default: 1 day). */
+  sessionUpdateAgeSeconds?: number | undefined;
   /** Rate limit the auth routes. Defaults to on in production only (Better Auth's default). */
   rateLimitEnabled?: boolean | undefined;
   /**
@@ -562,6 +570,8 @@ export function initAuth(options: InitAuthOptions) {
     session: {
       storeSessionInDatabase: true,
       preserveSessionInDatabase: true,
+      ...(options.sessionMaxAgeSeconds === undefined ? {} : { expiresIn: options.sessionMaxAgeSeconds }),
+      ...(options.sessionUpdateAgeSeconds === undefined ? {} : { updateAge: options.sessionUpdateAgeSeconds }),
     },
 
     // -------------------------------------------------------------------------

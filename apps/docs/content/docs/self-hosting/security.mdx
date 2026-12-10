@@ -85,6 +85,10 @@ Each account sees only the organizations it belongs to, and joins another one on
 
 On a server for one team, set `invite-only` once your own account exists. The sign-up page then says that accounts are by invitation, and the API refuses any other sign-up with 403.
 
+### Sessions
+
+A session ends after `SESSION_MAX_AGE_DAYS` (default 7) without use. Using it pushes the end out again, at most once every `SESSION_UPDATE_AGE_HOURS` (default 24), so someone who works every day stays signed in. For a shorter idle timeout, lower `SESSION_MAX_AGE_DAYS`. People can end their other sessions under **Settings → Account**.
+
 ### Captcha
 
 Set `CAPTCHA_PROVIDER` (`turnstile` for Cloudflare Turnstile, or `hcaptcha`), `CAPTCHA_SITE_KEY` and `CAPTCHA_SECRET_KEY` to put a captcha on sign-up, sign-in and the password reset request. The pages show the widget, and the API checks every answer with the provider: a request with no answer gets 400, a wrong one 403. The API refuses to start with only some of the three set. Create the keys for your `APP_URL` domain in the provider's dashboard.

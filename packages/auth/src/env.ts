@@ -30,6 +30,11 @@ export function authEnv() {
       GOOGLE_CLIENT_ID: z.string().min(1).optional(),
       GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
 
+      // A session ends after this many days without use; each use (at most
+      // once per SESSION_UPDATE_AGE_HOURS) starts the count again.
+      SESSION_MAX_AGE_DAYS: z.coerce.number().int().min(1).max(365).default(7),
+      SESSION_UPDATE_AGE_HOURS: z.coerce.number().int().min(0).max(720).default(24),
+
       // Refuse new passwords found in Have I Been Pwned (k-anonymity: only a
       // 5-character hash prefix leaves the server). Needs internet access.
       PASSWORD_BREACH_CHECK: z.stringbool().default(false),

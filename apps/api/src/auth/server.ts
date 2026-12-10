@@ -26,6 +26,8 @@ export const auth = initAuth({
   signUpMode: env.SIGN_UP_MODE,
   captcha: captchaSettings ?? undefined,
   passwordBreachCheck: env.PASSWORD_BREACH_CHECK,
+  sessionMaxAgeSeconds: env.SESSION_MAX_AGE_DAYS * 24 * 60 * 60,
+  sessionUpdateAgeSeconds: env.SESSION_UPDATE_AGE_HOURS * 60 * 60,
   // Its videos and live streams stop playing at once, not when a cached lookup expires.
   onOrganizationDeleted: async (organizationId) => {
     const playbackIds = await organizationPlaybackIds(organizationId);
