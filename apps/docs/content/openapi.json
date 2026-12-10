@@ -1146,7 +1146,7 @@
           "Videos"
         ],
         "summary": "Update a video",
-        "description": "Change the title, description, visibility, folder, pin state, schedule, `externalId` or `passthrough`. Making a video public switches its playback policy to `public`. Sends `video.updated`.",
+        "description": "Change the title, description, visibility, folder, pin state, schedule, `externalId` or `passthrough`. Making a video public switches its playback policy to `public`. Sends `video.updated`. Owners, admins and API keys can change any video; a member only the videos they uploaded.",
         "security": [
           {
             "apiKey": []
@@ -1370,6 +1370,24 @@
           },
           "400": {
             "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
             "content": {
               "application/json": {
                 "schema": {
@@ -2059,7 +2077,7 @@
           "Videos"
         ],
         "summary": "Create a playback token",
-        "description": "Mint a short-lived JWT for playing a `signed` (private) video. Pass it as `?token=` on every playback URL. The lifetime defaults to one hour and is at most seven days.",
+        "description": "Mint a short-lived JWT for playing a `signed` (private) video. Pass it as `?token=` on every playback URL. The lifetime defaults to one hour and is at most seven days; the server's operator can change both (`PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, `PLAYBACK_TOKEN_MAX_TTL_SECONDS`).",
         "security": [
           {
             "apiKey": []
@@ -2088,7 +2106,8 @@
                 "properties": {
                   "ttlSeconds": {
                     "minimum": 60,
-                    "maximum": 604800,
+                    "maximum": 31536000,
+                    "description": "Lifetime in seconds. Defaults to `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS` (1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
                     "anyOf": [
                       {
                         "format": "integer",
@@ -2097,7 +2116,8 @@
                       },
                       {
                         "minimum": 60,
-                        "maximum": 604800,
+                        "maximum": 31536000,
+                        "description": "Lifetime in seconds. Defaults to `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS` (1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
                         "type": "integer"
                       }
                     ]
@@ -2111,7 +2131,8 @@
                 "properties": {
                   "ttlSeconds": {
                     "minimum": 60,
-                    "maximum": 604800,
+                    "maximum": 31536000,
+                    "description": "Lifetime in seconds. Defaults to `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS` (1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
                     "anyOf": [
                       {
                         "format": "integer",
@@ -2120,7 +2141,8 @@
                       },
                       {
                         "minimum": 60,
-                        "maximum": 604800,
+                        "maximum": 31536000,
+                        "description": "Lifetime in seconds. Defaults to `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS` (1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
                         "type": "integer"
                       }
                     ]
@@ -2134,7 +2156,8 @@
                 "properties": {
                   "ttlSeconds": {
                     "minimum": 60,
-                    "maximum": 604800,
+                    "maximum": 31536000,
+                    "description": "Lifetime in seconds. Defaults to `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS` (1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
                     "anyOf": [
                       {
                         "format": "integer",
@@ -2143,7 +2166,8 @@
                       },
                       {
                         "minimum": 60,
-                        "maximum": 604800,
+                        "maximum": 31536000,
+                        "description": "Lifetime in seconds. Defaults to `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS` (1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
                         "type": "integer"
                       }
                     ]
@@ -2223,6 +2247,7 @@
           "Videos"
         ],
         "summary": "Restore a video from the trash",
+        "description": "Brings a trashed video back unchanged. Needs an owner or admin role (API keys qualify), like trashing.",
         "security": [
           {
             "apiKey": []
@@ -2258,6 +2283,24 @@
                       "type": "string"
                     },
                     "videoId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
                       "type": "string"
                     }
                   }
@@ -2382,7 +2425,7 @@
           "Videos"
         ],
         "summary": "Start a multipart upload",
-        "description": "Begins an S3 multipart upload of the video file. Then upload each part to a URL from `sign-part` and finish with `complete`.",
+        "description": "Begins an S3 multipart upload of the video file. Then upload each part to a URL from `sign-part` and finish with `complete`. Files over the server's upload limit (`UPLOAD_MAX_BYTES`) are refused with 413: at once when you send `size`, otherwise at `complete`.",
         "security": [
           {
             "apiKey": []
@@ -2415,6 +2458,22 @@
                   "contentType": {
                     "pattern": "^video/",
                     "type": "string"
+                  },
+                  "size": {
+                    "minimum": 1,
+                    "description": "The file's size in bytes. Optional; when sent, a file over the server's upload limit is refused at once (413) instead of after the upload.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 1,
+                        "description": "The file's size in bytes. Optional; when sent, a file over the server's upload limit is refused at once (413) instead of after the upload.",
+                        "type": "integer"
+                      }
+                    ]
                   }
                 }
               }
@@ -2429,6 +2488,22 @@
                   "contentType": {
                     "pattern": "^video/",
                     "type": "string"
+                  },
+                  "size": {
+                    "minimum": 1,
+                    "description": "The file's size in bytes. Optional; when sent, a file over the server's upload limit is refused at once (413) instead of after the upload.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 1,
+                        "description": "The file's size in bytes. Optional; when sent, a file over the server's upload limit is refused at once (413) instead of after the upload.",
+                        "type": "integer"
+                      }
+                    ]
                   }
                 }
               }
@@ -2443,6 +2518,22 @@
                   "contentType": {
                     "pattern": "^video/",
                     "type": "string"
+                  },
+                  "size": {
+                    "minimum": 1,
+                    "description": "The file's size in bytes. Optional; when sent, a file over the server's upload limit is refused at once (413) instead of after the upload.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 1,
+                        "description": "The file's size in bytes. Optional; when sent, a file over the server's upload limit is refused at once (413) instead of after the upload.",
+                        "type": "integer"
+                      }
+                    ]
                   }
                 }
               }
@@ -2457,14 +2548,10 @@
                 "schema": {
                   "type": "object",
                   "required": [
-                    "uploadId",
-                    "key"
+                    "uploadId"
                   ],
                   "properties": {
                     "uploadId": {
-                      "type": "string"
-                    },
-                    "key": {
                       "type": "string"
                     }
                   }
@@ -2492,6 +2579,24 @@
           },
           "409": {
             "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Response for status 413",
             "content": {
               "application/json": {
                 "schema": {
@@ -2551,6 +2656,8 @@
             "required": true,
             "schema": {
               "minimum": 1,
+              "maximum": 10000,
+              "description": "1 to 10,000, the most S3 allows",
               "anyOf": [
                 {
                   "format": "numeric",
@@ -2559,6 +2666,8 @@
                 },
                 {
                   "minimum": 1,
+                  "maximum": 10000,
+                  "description": "1 to 10,000, the most S3 allows",
                   "type": "number"
                 }
               ]
@@ -2643,7 +2752,7 @@
           "Videos"
         ],
         "summary": "Complete a multipart upload",
-        "description": "Stitches the uploaded parts together and queues the video for transcoding.",
+        "description": "Stitches the uploaded parts together and queues the video for transcoding. A file over the server's upload limit is deleted and refused with 413; the video stays a draft.",
         "security": [
           {
             "apiKey": []
@@ -2834,6 +2943,24 @@
           },
           "409": {
             "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Response for status 413",
             "content": {
               "application/json": {
                 "schema": {
@@ -4520,7 +4647,7 @@
           "Uploads"
         ],
         "summary": "Start a direct upload's multipart upload",
-        "description": "Under the upload `url`, authorized by its token. Starting again aborts the previous session. Then sign each part, upload it, and `complete`.",
+        "description": "Under the upload `url`, authorized by its token. Starting again aborts the previous session. Then sign each part, upload it, and `complete`. Send `size` to have a file over the server's upload limit refused at once (413).",
         "security": [],
         "parameters": [
           {
@@ -4547,6 +4674,22 @@
                   "contentType": {
                     "pattern": "^video/",
                     "type": "string"
+                  },
+                  "size": {
+                    "minimum": 1,
+                    "description": "The file's size in bytes. Optional; when sent, a file over the server's upload limit is refused at once (413) instead of after the upload.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 1,
+                        "description": "The file's size in bytes. Optional; when sent, a file over the server's upload limit is refused at once (413) instead of after the upload.",
+                        "type": "integer"
+                      }
+                    ]
                   }
                 }
               }
@@ -4561,6 +4704,22 @@
                   "contentType": {
                     "pattern": "^video/",
                     "type": "string"
+                  },
+                  "size": {
+                    "minimum": 1,
+                    "description": "The file's size in bytes. Optional; when sent, a file over the server's upload limit is refused at once (413) instead of after the upload.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 1,
+                        "description": "The file's size in bytes. Optional; when sent, a file over the server's upload limit is refused at once (413) instead of after the upload.",
+                        "type": "integer"
+                      }
+                    ]
                   }
                 }
               }
@@ -4575,6 +4734,22 @@
                   "contentType": {
                     "pattern": "^video/",
                     "type": "string"
+                  },
+                  "size": {
+                    "minimum": 1,
+                    "description": "The file's size in bytes. Optional; when sent, a file over the server's upload limit is refused at once (413) instead of after the upload.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 1,
+                        "description": "The file's size in bytes. Optional; when sent, a file over the server's upload limit is refused at once (413) instead of after the upload.",
+                        "type": "integer"
+                      }
+                    ]
                   }
                 }
               }
@@ -4589,14 +4764,10 @@
                 "schema": {
                   "type": "object",
                   "required": [
-                    "uploadId",
-                    "key"
+                    "uploadId"
                   ],
                   "properties": {
                     "uploadId": {
-                      "type": "string"
-                    },
-                    "key": {
                       "type": "string"
                     }
                   }
@@ -4693,6 +4864,24 @@
                 }
               }
             }
+          },
+          "413": {
+            "description": "Response for status 413",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "operationId": "postApiV1Direct-uploadsByTokenMultipartInit"
@@ -4731,6 +4920,8 @@
             "required": true,
             "schema": {
               "minimum": 1,
+              "maximum": 10000,
+              "description": "1 to 10,000, the most S3 allows",
               "anyOf": [
                 {
                   "format": "numeric",
@@ -4739,6 +4930,8 @@
                 },
                 {
                   "minimum": 1,
+                  "maximum": 10000,
+                  "description": "1 to 10,000, the most S3 allows",
                   "type": "number"
                 }
               ]
@@ -5296,6 +5489,24 @@
                 }
               }
             }
+          },
+          "413": {
+            "description": "Response for status 413",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "operationId": "postApiV1Direct-uploadsByTokenMultipartComplete"
@@ -5488,7 +5699,7 @@
           "Folders"
         ],
         "summary": "Browse the library",
-        "description": "The folders and videos directly inside a folder (the root when `parentId` is omitted), with the folder's ancestors.",
+        "description": "The folders and videos directly inside a folder (the root when `parentId` is omitted), with the folder's ancestors. Videos come a page at a time (`limit`, 50 by default), pinned first and then by `sort`; pass `nextCursor` as `cursor` for the next page. `videoCount` counts every video the filters match.",
         "security": [
           {
             "apiKey": []
@@ -5506,6 +5717,81 @@
               "pattern": "^fld_",
               "type": "string"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "maximum": 100,
+              "default": 50,
+              "description": "Videos per page, 50 by default. 0 lists the folders and the video count only.",
+              "anyOf": [
+                {
+                  "format": "numeric",
+                  "default": 0,
+                  "type": "string"
+                },
+                {
+                  "minimum": 0,
+                  "maximum": 100,
+                  "default": 50,
+                  "description": "Videos per page, 50 by default. 0 lists the folders and the video count only.",
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "description": "`nextCursor` from the previous page, with the same `sort`, `status` and `q`. Later pages carry videos only.",
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "newest",
+                "oldest",
+                "name",
+                "views",
+                "duration"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "ready",
+                "processing",
+                "failed"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Only videos whose title contains this text",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -5521,7 +5807,9 @@
                     "folders",
                     "videos",
                     "pinnedFolders",
-                    "pinnedVideos"
+                    "pinnedVideos",
+                    "nextCursor",
+                    "videoCount"
                   ],
                   "properties": {
                     "folder": {
@@ -5951,6 +6239,18 @@
                           }
                         }
                       }
+                    },
+                    "nextCursor": {
+                      "nullable": true,
+                      "description": "Pass as `cursor` for the next page of videos; null on the last.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "videoCount": {
+                      "description": "How many videos in this folder match the filters, across every page",
+                      "type": "number"
                     }
                   }
                 }
@@ -11379,7 +11679,7 @@
           "Live Streams"
         ],
         "summary": "Create a playback token",
-        "description": "Mint a short-lived JWT for watching a `signed` (private) live stream. Pass it as `?token=` on every playback URL, exactly as for signed videos. The lifetime defaults to one hour and is at most seven days.",
+        "description": "Mint a short-lived JWT for watching a `signed` (private) live stream. Pass it as `?token=` on every playback URL, exactly as for signed videos. The lifetime defaults to one hour and is at most seven days; the server's operator can change both (`PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, `PLAYBACK_TOKEN_MAX_TTL_SECONDS`).",
         "security": [
           {
             "apiKey": []
@@ -11408,7 +11708,8 @@
                 "properties": {
                   "ttlSeconds": {
                     "minimum": 60,
-                    "maximum": 604800,
+                    "maximum": 31536000,
+                    "description": "Lifetime in seconds. Defaults to `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS` (1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
                     "anyOf": [
                       {
                         "format": "integer",
@@ -11417,7 +11718,8 @@
                       },
                       {
                         "minimum": 60,
-                        "maximum": 604800,
+                        "maximum": 31536000,
+                        "description": "Lifetime in seconds. Defaults to `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS` (1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
                         "type": "integer"
                       }
                     ]
@@ -11431,7 +11733,8 @@
                 "properties": {
                   "ttlSeconds": {
                     "minimum": 60,
-                    "maximum": 604800,
+                    "maximum": 31536000,
+                    "description": "Lifetime in seconds. Defaults to `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS` (1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
                     "anyOf": [
                       {
                         "format": "integer",
@@ -11440,7 +11743,8 @@
                       },
                       {
                         "minimum": 60,
-                        "maximum": 604800,
+                        "maximum": 31536000,
+                        "description": "Lifetime in seconds. Defaults to `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS` (1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
                         "type": "integer"
                       }
                     ]
@@ -11454,7 +11758,8 @@
                 "properties": {
                   "ttlSeconds": {
                     "minimum": 60,
-                    "maximum": 604800,
+                    "maximum": 31536000,
+                    "description": "Lifetime in seconds. Defaults to `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS` (1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
                     "anyOf": [
                       {
                         "format": "integer",
@@ -11463,7 +11768,8 @@
                       },
                       {
                         "minimum": 60,
-                        "maximum": 604800,
+                        "maximum": 31536000,
+                        "description": "Lifetime in seconds. Defaults to `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS` (1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
                         "type": "integer"
                       }
                     ]
