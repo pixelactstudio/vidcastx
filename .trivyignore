@@ -1,0 +1,2 @@
+# Vulnerabilities scripts/ci-scan-images.sh accepts, one ID per line, each with the reason and the date it was
+# checked. Keep it empty unless a finding cannot affect Vidcastx.

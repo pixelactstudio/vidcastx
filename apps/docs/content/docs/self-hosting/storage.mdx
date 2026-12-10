@@ -41,7 +41,7 @@ With `false`, the bucket name becomes part of the host name. Keep dots out of it
 
 ## The bundled MinIO
 
-The Compose file runs MinIO with its data in the `minio_data` volume, and the `minio-init` job creates `S3_BUCKET_NAME` without any anonymous access. The API, the worker and the live worker reach it at `http://minio:9000` with `MINIO_ROOT_USER` and `MINIO_ROOT_PASSWORD`. Nothing else needs configuring.
+The Compose file runs MinIO with its data in the `minio_data` volume, and the `minio-init` job creates `S3_BUCKET_NAME` without any anonymous access. On every start `minio-init` also creates the user `MINIO_APP_USER` (password `MINIO_APP_PASSWORD`), which may only read, write and delete objects in that bucket. The API, the worker and the live worker reach MinIO at `http://minio:9000` with that user; the root keys stay with MinIO and `minio-init`, so a compromised worker cannot administer MinIO or reach other buckets. Nothing else needs configuring.
 
 Browsers need `S3_PUBLIC_ENDPOINT`. On a trial that is `http://localhost:9000` or `http://<server IP>:9000`. In production, give MinIO its own host name behind your reverse proxy, such as `https://media.example.com` proxied to port `9000`, and keep the proxy from rewriting the `Host` header. [Domains and TLS](/docs/self-hosting/domains-and-tls) has working configurations.
 

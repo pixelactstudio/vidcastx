@@ -16,7 +16,32 @@ An install keeps its state in three places: the Postgres database, the bucket th
 
 Redis, `transcoder_tmp`, `live_hls` and `live_recordings` hold work in progress. [Redis](#redis) explains what a lost Redis costs.
 
-## Back up the database
+## Scheduled backups
+
+The compose file has a `backup` profile, off by default. It adds two services that run on a schedule:
+
+| Service         | Does                                                                                                                                                                                     |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `backup-db`     | Dumps the database to `BACKUP_DIRECTORY/db` every `BACKUP_INTERVAL_HOURS` (default `24`) and deletes dumps older than `BACKUP_KEEP_DAYS` (default `14`).                                 |
+| `backup-bucket` | Copies the bundled bucket to `BACKUP_DIRECTORY/bucket` on the same schedule, then, with `BACKUP_S3_URL` and `BACKUP_S3_PATH` set, all of `BACKUP_DIRECTORY` to a bucket off the machine. |
+
+```bash title="prod.env"
+COMPOSE_PROFILES=backup
+BACKUP_DIRECTORY=/var/backups/vidcastx
+BACKUP_S3_URL=https://ACCESS_KEY:SECRET_KEY@s3.eu-west-1.amazonaws.com
+BACKUP_S3_PATH=my-vidcastx-backups/main
+```
+
+Then run `up -d` as usual. A copy sends only what changed. Off the machine nothing is deleted, so give that bucket a lifecycle rule (expire dumps after a few weeks) and, ideally, versioning or object lock. Take a backup now, without waiting for the schedule:
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file prod.env --profile backup run --rm --no-deps backup-db once
+docker compose -f docker-compose.prod.yml --env-file prod.env --profile backup run --rm --no-deps backup-bucket once
+```
+
+The jobs run as root to write the host folder; keep `BACKUP_DIRECTORY` readable by root only. With the bucket on another S3 provider, `backup-bucket` does not apply: use the provider's versioning or replication ([Another S3 provider](#another-s3-provider)).
+
+## Back up the database by hand
 
 `pg_dump` reads a consistent snapshot while Vidcastx keeps running:
 
@@ -53,19 +78,33 @@ Change `/opt/vidcastx` to where the checkout lives, and add a step that copies `
 
 ## Restore the database
 
-Restoring replaces everything in the database. Stop the services that write to it, recreate the database and load the dump:
+From the `backup` profile's dumps, on empty volumes (a new machine, or after losing the disk), with the same release and `prod.env`:
 
 ```bash
-docker compose -f docker-compose.prod.yml --env-file prod.env stop api app worker
+docker compose -f docker-compose.prod.yml --env-file prod.env up -d --wait postgres minio
+docker compose -f docker-compose.prod.yml --env-file prod.env run --rm --no-deps minio-init
+docker compose -f docker-compose.prod.yml --env-file prod.env --profile backup run --rm --no-deps \
+  backup-db restore /backups/db/vidcastx-20261210T030000Z.dump
+docker compose -f docker-compose.prod.yml --env-file prod.env --profile backup run --rm --no-deps \
+  backup-bucket restore
+docker compose -f docker-compose.prod.yml --env-file prod.env up -d
+```
+
+`/backups` is `BACKUP_DIRECTORY` inside the jobs: copy the files back there first when they come from off the machine. CI runs these steps on every change to the compose file and plays a video afterwards (`apps/system/selfhost/backup-restore.system.test.ts`).
+
+To restore over an existing database instead, stop what writes to it and recreate it first. Restoring replaces everything in the database. Stop the services that write to it, recreate the database and load the dump:
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file prod.env stop api app worker live-worker
 docker compose -f docker-compose.prod.yml --env-file prod.env exec -T postgres \
   sh -c 'dropdb -U "$POSTGRES_USER" --force "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
 docker compose -f docker-compose.prod.yml --env-file prod.env exec -T postgres \
-  sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner' \
+  sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-privileges' \
   < backups/vidcastx-2026-12-10.dump
 docker compose -f docker-compose.prod.yml --env-file prod.env up -d
 ```
 
-With the `live` profile, stop `live-worker` too and start the stack with `--profile live`. The migrate job runs on start and applies any migration the dump is missing, so restore a dump into the same release it came from or a newer one, never an older one.
+With the `live` profile, start the stack with `--profile live`. The migrate job runs on start and applies any migration the dump is missing, so restore a dump into the same release it came from or a newer one, never an older one.
 
 ### On a new machine
 
@@ -83,10 +122,10 @@ The bucket is most of the data. How you copy it depends on where it lives.
 
 ### Bundled MinIO to another bucket
 
-The `minio-init` service already knows the bundled MinIO as `vidcastx`. Run it once more with a second address, here an S3 bucket elsewhere, and mirror one into the other:
+The `backup` profile does this on a schedule. By hand, the `minio-init` service already knows the bundled MinIO as `vidcastx`. Run its `mc` once more with a second address, here an S3 bucket elsewhere, and mirror one into the other:
 
 ```bash
-docker compose -f docker-compose.prod.yml --env-file prod.env run --rm --no-deps \
+docker compose -f docker-compose.prod.yml --env-file prod.env run --rm --no-deps --entrypoint mc \
   -e MC_HOST_backup="https://ACCESS_KEY:SECRET_KEY@s3.eu-west-1.amazonaws.com" \
   minio-init mirror --overwrite vidcastx/vidcastx backup/vidcastx-backup
 ```
@@ -131,4 +170,4 @@ Keep a copy of `prod.env` with the backups, encrypted or in a password manager. 
 
 ## Test a restore
 
-A backup you have not restored is a guess. Every few months, restore the latest dump and a copy of the bucket on a spare machine with the same release and `prod.env`, sign in, and play a few videos, including one uploaded the day before the backup.
+A backup you have not restored is a guess. CI restores the `backup` profile's files onto empty volumes on every change, but only your own restore proves your copies. Every few months, restore the latest dump and a copy of the bucket on a spare machine with the same release and `prod.env`, sign in, and play a few videos, including one uploaded the day before the backup.

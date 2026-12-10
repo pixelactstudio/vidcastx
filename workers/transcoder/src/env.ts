@@ -1,6 +1,7 @@
 import { createEnv } from "@t3-oss/env-core";
 import { z } from "zod";
 
+import { withFileSecrets } from "@vidcastx/env-files";
 import { H264_ENCODERS } from "@vidcastx/worker-kit/ffmpeg/encode-args";
 import { parseLadder } from "@vidcastx/worker-kit/ffmpeg/variants";
 import { LOG_LEVELS } from "@vidcastx/worker-kit/logger";
@@ -110,7 +111,7 @@ export const env = createEnv({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   },
 
-  runtimeEnv: process.env,
+  runtimeEnv: withFileSecrets(process.env),
   emptyStringAsUndefined: true,
   skipValidation: !!process.env.SKIP_ENV_VALIDATION,
 });

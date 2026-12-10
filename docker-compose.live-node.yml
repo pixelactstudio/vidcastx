@@ -24,8 +24,16 @@
 
 name: vidcastx-live-node
 
+# Every container's log is rotated: the API writes a line per request, and Docker keeps logs forever by default.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: ${LOG_MAX_SIZE:-50m}
+    max-file: "${LOG_MAX_FILES:-5}"
+
 x-restart: &restart
   restart: unless-stopped
+  logging: *logging
 
 services:
   mediamtx:
@@ -121,12 +129,22 @@ services:
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY}
       S3_BUCKET_NAME: ${S3_BUCKET_NAME:-vidcastx}
       S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
+      # Live captions (opt-in per stream): the main machine's speech-to-text provider.
+      AI_STT_BASE_URL: ${AI_STT_BASE_URL:-}
+      AI_STT_API_KEY: ${AI_STT_API_KEY:-}
+      AI_STT_MODEL: ${AI_STT_MODEL:-}
     ports:
       - "${LIVE_NODE_PRIVATE_IP}:4200:4200"
     # The HLS windows, and this node's recordings until they are uploaded (size it for your longest streams).
     volumes:
       - live_hls:/var/lib/vidcastx-live
       - live_recordings:/var/lib/vidcastx-recordings
+    # Longer than LIVE_SHUTDOWN_GRACE_SECONDS (default 10), so its sessions move to another worker before Docker
+    # kills it. Raise both together.
+    stop_grace_period: 30s
+    # Caps for the live FFmpeg encoders (0: no cap). Live is real-time, so it keeps the default CPU shares.
+    cpus: ${LIVE_WORKER_CPUS:-0}
+    mem_limit: ${LIVE_WORKER_MEMORY:-0}
     healthcheck:
       test:
         [
