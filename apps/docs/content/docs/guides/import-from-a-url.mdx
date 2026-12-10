@@ -131,6 +131,6 @@ The API keeps the reason for a failed fetch out of the response; the API log has
 | `larger than INGEST_MAX_BYTES`                                               | The file is over the limit. Raise `INGEST_MAX_BYTES`, or upload the file with the [multipart flow](/docs/guides/upload-from-your-server).                               |
 | A timeout                                                                    | The source is slow or the file is large. Raise `INGEST_TIMEOUT_SECONDS`, or upload the file yourself.                                                                   |
 
-A video that downloads but then fails in processing has `"failureReason": "Processing failed"`: the file was fetched, and the transcoder could not use it, for example because it is not a video FFmpeg can read.
+A video that downloads but then fails in processing has the transcoder's reason instead, for example `"failureReason": "The file could not be read as a video; it may be damaged or in an unsupported format"` when it is not a video FFmpeg can read. [Why a video fails](/docs/video/transcoding#why-a-video-fails) lists them.
 
 For how imports fit with the other ways in, see [Uploads](/docs/video/uploads).

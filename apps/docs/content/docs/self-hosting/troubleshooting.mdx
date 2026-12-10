@@ -91,23 +91,29 @@ The dispatcher in the API moves `queued` videos to the transcode queue every 5 s
 
 A video with no update for `STALE_JOB_TIMEOUT_MINUTES` (default `180`) is re-queued by the reaper up to `STALE_JOB_MAX_REQUEUES` times (default `2`), then failed with `Processing timed out`. The API logs both as `[Reaper]` lines.
 
-When the worker log shows `[Worker API] Network error notifying API`, the worker cannot report to the API: check that its `API_URL` reaches the API. When long sources take more than three hours to transcode on your machine, raise `STALE_JOB_TIMEOUT_MINUTES`.
+When the worker log shows `could not report to the API; retrying` or `API request failed` lines, the worker cannot report to the API: check that its `API_URL` reaches the API. When long sources take more than three hours to transcode on your machine, raise `STALE_JOB_TIMEOUT_MINUTES`.
+
+A transcode whose FFmpeg stops making progress stops reporting too, so the reaper takes the video back; the worker log shows `stopped making progress`. Raise `TRANSCODE_STALL_TIMEOUT_SECONDS` only if a slow network mount makes healthy runs pause for that long.
 
 ## A video failed
 
-The API shows only `Processing failed`. The cause is in the database:
+The API shows a short reason in `failureReason`, such as `The file could not be read as a video; it may be damaged or in an unsupported format` ([the full list](/docs/video/transcoding#why-a-video-fails)). The worker's code for it is in the database:
 
 ```sql
 SELECT id, error_reason, updated_at FROM video WHERE status = 'failed' ORDER BY updated_at DESC LIMIT 20;
 ```
 
-| `error_reason`               | Cause                                                                                                                  |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `Source file is missing`     | The video reached the queue with no source file recorded.                                                              |
-| `Processing timed out`       | The reaper gave up after its re-queues. See [Videos stay processing](#videos-stay-processing).                         |
-| An FFmpeg or storage message | The transcode failed on its last attempt. The worker log has each attempt as `[Job <id>] Failed:` with the full error. |
+| `error_reason`                     | Cause                                                                                                                       |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `Source file is missing`           | The video reached the queue with no source file recorded.                                                                   |
+| `Processing timed out`             | The reaper gave up after its re-queues. See [Videos stay processing](#videos-stay-processing).                              |
+| `unreadable_input: …`, `no_video_stream: …` | FFmpeg cannot read the file. It failed at once, without retries.                                                   |
+| `input_too_long: …`, `input_too_large: …`   | The source is over one of the `TRANSCODE_MAX_*` limits.                                                            |
+| `insufficient_storage: …`          | The scratch volume (`transcoder_tmp`) is full. Free space or lower `CONCURRENT_JOBS`.                                       |
+| `timed_out: …`                     | An FFmpeg run stalled or went past `TRANSCODE_TIMEOUT_FACTOR` times the duration.                                           |
+| `storage_error: …`, `internal: …`  | Storage or something else failed on every attempt. The worker log has a `transcode failed` line per attempt, with FFmpeg's own words in `stderr`. |
 
-A source that FFmpeg cannot read fails the same way every time. Check it with `ffprobe` on your own machine before uploading it again.
+The worker logs JSON lines; filter them by video with `docker compose -f docker-compose.prod.yml --env-file prod.env logs worker | grep vid_…`. A source that FFmpeg cannot read fails the same way every time. Check it with `ffprobe` on your own machine before uploading it again.
 
 ## The workers cannot reach the API
 
