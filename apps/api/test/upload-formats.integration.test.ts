@@ -3,12 +3,11 @@ import { describe, expect, it } from "vitest";
 import { eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { videos } from "@vidcastx/database/schema/video-schema";
-import { insertVideo } from "@vidcastx/testing/fixtures";
 
 import { api, useTestApp } from "./helpers/app";
 import { createSession } from "./helpers/auth";
 
-const { storage } = useTestApp();
+useTestApp();
 
 describe("accepted upload formats (CFGM-12)", () => {
   it.each([

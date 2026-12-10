@@ -165,11 +165,13 @@ describe("signed playback", () => {
     const media = await get(variants[0] ?? "");
     expect(media.status).toBe(200);
     expect(media.headers.get("cache-control")).toBe("private, no-store");
-    // API-08: segment URLs never outlive the token (600 s here, not the 2 h segment lifetime).
+    // API-08: segment URLs never outlive the token (600 s here, not the 2 h segment lifetime). The seconds the
+    // test took so far come off the token's remaining life.
     const segment = uriLines(await media.text())[0] ?? "";
-    expect(segment).toMatch(
-      new RegExp(`^https://storage\\.test/${dir}/0_segment000\\.ts\\?signed=1&expires=(599|600)$`),
-    );
+    const match = new RegExp(`^https://storage\\.test/${dir}/0_segment000\\.ts\\?signed=1&expires=(\\d+)$`).exec(segment);
+    const expires = Number(match?.[1]);
+    expect(expires).toBeGreaterThan(580);
+    expect(expires).toBeLessThanOrEqual(600);
   });
 
   it("requires a token on every playback route", async () => {
