@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import type { TranscodeJobData } from "@vidcastx/queue/types";
+import type { TranscodeJobData, VideoImageJobData } from "@vidcastx/queue/types";
 import type { FetchServer } from "@vidcastx/testing/http-server";
 import { Queue, QueueEvents, Worker } from "bullmq";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -1412,5 +1412,167 @@ describe("an uploaded audio track (MKT-09)", () => {
       status: "failed",
       errorReason: "no_audio_stream: The file has no audio track",
     });
+  });
+});
+
+describe("a media job whose input is gone", () => {
+  it("marks every download asked for as failed when the source is missing (MKT-07)", async () => {
+    const upload: Upload = { videoId: `vid_${randomUUID()}`, orgId: ORG_ID, jobId: randomUUID(), sourceKey: "" };
+    upload.sourceKey = `raw/${ORG_ID}/${upload.videoId}/source.mp4`;
+
+    const outcome = await runJob(upload, {
+      kind: "static_renditions",
+      extra: { output: { staticRenditions: ["highest.mp4", "audio.m4a"] } },
+    });
+
+    expect(outcome.result).toBeNull();
+    expect(api.staticRenditions.filter((report) => report.videoId === upload.videoId)).toEqual([
+      {
+        videoId: upload.videoId,
+        body: {
+          renditions: [
+            { name: "highest.mp4", status: "failed" },
+            { name: "audio.m4a", status: "failed" },
+          ],
+        },
+      },
+    ]);
+    expect(api.statusesFor(upload.videoId)).toEqual([]);
+  });
+
+  it("fails the track when its uploaded file is missing (MKT-09)", async () => {
+    const upload: Upload = { videoId: `vid_${randomUUID()}`, orgId: ORG_ID, jobId: randomUUID(), sourceKey: "" };
+    upload.sourceKey = `audio-uploads/${ORG_ID}/${upload.videoId}/atr_gone`;
+
+    const outcome = await runJob(upload, {
+      kind: "audio_track",
+      extra: { audioTrack: { trackId: "atr_gone", uploadKey: upload.sourceKey, outputPrefix: "audio-tracks/gone" } },
+    });
+
+    expect(outcome.result).toBeNull();
+    const report = api.audioTracks.find((entry) => entry.trackId === "atr_gone");
+    expect(report?.body.status).toBe("failed");
+  });
+
+  it("refuses an audio track job that does not name its track", async () => {
+    const upload = await uploadSource(new Uint8Array([1, 2, 3]));
+
+    const outcome = await runJob(upload, { kind: "audio_track" });
+
+    expect(outcome.result).toBeNull();
+    expect(outcome.failedReason).toBe("an audio_track job without its track");
+  });
+});
+
+// --- the image API's jobs (API-24) ----------------------------------------------------------------------------
+
+async function runImageJob(data: VideoImageJobData): Promise<{ result: unknown; failedReason: string | undefined }> {
+  const { processImageJob } = await import("./image-job");
+  const queueName = `image-test-${randomUUID()}`;
+  const connection = fileRedisConnection();
+  const queue = new Queue<VideoImageJobData>(queueName, { connection });
+  const events = new QueueEvents(queueName, { connection });
+  const worker = new Worker<VideoImageJobData>(queueName, processImageJob, { connection });
+  try {
+    await Promise.all([worker.waitUntilReady(), events.waitUntilReady()]);
+    const job = await queue.add("render-image", data, { jobId: randomUUID(), attempts: 1 });
+    try {
+      return { result: await job.waitUntilFinished(events), failedReason: undefined };
+    } catch (error) {
+      if (error instanceof Error) return { result: null, failedReason: error.message };
+      throw error;
+    }
+  } finally {
+    await worker.close(true);
+    await events.close();
+    await queue.obliterate({ force: true });
+    await queue.close();
+  }
+}
+
+function imageKey(upload: Upload, name: string): string {
+  return `images/${upload.orgId}/${upload.videoId}/${name}`;
+}
+
+describe("an image of a video (API-24)", () => {
+  it("takes a still from the kept source and letterboxes it into the box asked for", async () => {
+    const clip = await renderClip({ durationSeconds: 2, width: 640, height: 360 });
+    const upload = await uploadSource(await readFile(clip));
+    const outputKey = imageKey(upload, "still.png");
+
+    const outcome = await runImageJob({
+      kind: "still",
+      sourceKey: upload.sourceKey,
+      playlistKey: processedKey(upload, "master.m3u8"),
+      outputKey,
+      format: "png",
+      time: 1,
+      width: 200,
+      height: 200,
+      fit: "pad",
+    });
+
+    expect(outcome).toEqual({ result: { outputKey }, failedReason: undefined });
+    const image = await storedBytes(outputKey);
+    expect(image.contentType).toBe("image/png");
+    expect((await inspectMedia(image.body, "png")).video).toMatchObject({ codec: "png", width: 200, height: 200 });
+  });
+
+  it("keeps a still at the source size, up to the cap, when no size is asked for", async () => {
+    const clip = await renderClip({ durationSeconds: 1, width: 320, height: 240 });
+    const upload = await uploadSource(await readFile(clip));
+    const outputKey = imageKey(upload, "still.jpg");
+
+    await runImageJob({
+      kind: "still",
+      sourceKey: upload.sourceKey,
+      playlistKey: processedKey(upload, "master.m3u8"),
+      outputKey,
+      format: "jpg",
+      time: 0.5,
+    });
+
+    const image = await storedBytes(outputKey);
+    expect(image.contentType).toBe("image/jpeg");
+    expect((await inspectMedia(image.body, "jpg")).video).toMatchObject({ width: 320, height: 240 });
+  });
+
+  it("animates a range from the HLS ladder once the source is gone", async () => {
+    const clip = await renderClip({ durationSeconds: 3, width: 320, height: 240 });
+    const upload = await uploadSource(await readFile(clip));
+    await runJob(upload);
+    const outputKey = imageKey(upload, "animated.gif");
+
+    const outcome = await runImageJob({
+      kind: "animated",
+      sourceKey: null,
+      playlistKey: processedKey(upload, "master.m3u8"),
+      outputKey,
+      format: "gif",
+      time: 0.5,
+      end: 1.5,
+      fps: 5,
+      width: 160,
+    });
+
+    expect(outcome).toEqual({ result: { outputKey }, failedReason: undefined });
+    const image = await storedBytes(outputKey);
+    expect(image.contentType).toBe("image/gif");
+    expect((await inspectMedia(image.body, "gif")).video).toMatchObject({ codec: "gif", width: 160, height: 120 });
+  });
+
+  it("fails for good when the video has no ladder to take frames from", async () => {
+    const upload = await uploadSource(new Uint8Array([1, 2, 3]));
+
+    const outcome = await runImageJob({
+      kind: "still",
+      sourceKey: null,
+      playlistKey: processedKey(upload, "master.m3u8"),
+      outputKey: imageKey(upload, "missing.jpg"),
+      format: "jpg",
+      time: 0,
+    });
+
+    expect(outcome).toEqual({ result: null, failedReason: "the video has no H.264 rendition to take frames from" });
   });
 });
