@@ -47,6 +47,6 @@ describe("sign-in rate limit", () => {
 
   it("is keyed on the API's own header in the API's auth instance", async () => {
     const { options } = await apiAuth.$context;
-    expect(options.advanced?.ipAddress?.ipAddressHeaders).toEqual([AUTH_CLIENT_IP_HEADER]);
+    expect(options.advanced).toMatchObject({ ipAddress: { ipAddressHeaders: [AUTH_CLIENT_IP_HEADER] } });
   });
 });
