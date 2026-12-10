@@ -123,7 +123,7 @@ Each member of an organization has one role: `owner`, `admin` or `member`. The c
 | Change the organization's name and slug                                               | No                              | Yes   | Yes   | No      |
 | Delete the organization                                                               | No                              | No    | Yes   | No      |
 
-A member cannot make someone else's video public or private, move it, or restore what an admin trashed: those answer `403`. The MCP server's `update_video` tool follows the same rule. The API checks the role on every request, from the database. A role change applies to the member's next request. [Organizations](/docs/organizations) covers inviting people and changing roles.
+A member cannot make someone else's video public or private, move it, or restore what an admin trashed: those answer `403`. The MCP server's `update_video` and `set_video_visibility` tools follow the same rule. The API checks the role on every request, from the database. A role change applies to the member's next request. [Organizations](/docs/organizations) covers inviting people and changing roles.
 
 ## Other credentials
 
