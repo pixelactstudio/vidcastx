@@ -62,6 +62,21 @@ export function useRotateWebhookSecret() {
   });
 }
 
+/** Sends a delivery's event again as a new delivery. */
+export function useRedeliver(webhookId: string) {
+  const queryClient = useQueryClient();
+  const { id: orgId } = useActiveOrg();
+  return useMutation({
+    mutationFn: async (deliveryId: string) =>
+      unwrap(await api.api.v1.webhooks({ id: webhookId }).deliveries({ deliveryId }).retry.post()),
+    onSuccess: async () => {
+      toast.success("Delivery queued again");
+      await queryClient.invalidateQueries({ queryKey: deliveriesKey(orgId, webhookId) });
+    },
+    onError: reportFailure("Could not resend the delivery"),
+  });
+}
+
 export function useSendTestEvent(webhookId: string) {
   const queryClient = useQueryClient();
   const { id: orgId } = useActiveOrg();

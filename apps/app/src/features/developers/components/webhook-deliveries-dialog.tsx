@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, RefreshCw, Send } from "lucide-react";
+import { ChevronRight, RefreshCw, RotateCcw, Send } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
@@ -14,7 +14,7 @@ import type { WebhookEndpoint } from "#app/features/developers/constants/webhook
 import { CopyButton } from "#app/components/copy-button";
 import { ErrorState } from "#app/components/error-state";
 import { Spinner } from "#app/components/spinner";
-import { useSendTestEvent } from "#app/features/developers/api/webhook-mutations";
+import { useRedeliver, useSendTestEvent } from "#app/features/developers/api/webhook-mutations";
 import { DELIVERY_MAX, DELIVERY_PAGE, deliveriesQueryOptions } from "#app/features/developers/api/webhook-queries";
 import { DELIVERY_STATUS_LABELS, deliveryBadgeVariant } from "#app/features/developers/utils/delivery-status";
 import { useActiveOrg } from "#app/features/organizations";
@@ -24,9 +24,10 @@ function formatWhen(value: Date | string): string {
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
 }
 
-/** What one delivery sent: its event ID, when it landed or retries, and the exact JSON body. */
-function DeliveryDetails({ delivery }: { delivery: WebhookDelivery }) {
+/** What one delivery sent: its event ID, when it landed or retries, the exact JSON body and the receiver's answer. */
+function DeliveryDetails({ webhookId, delivery }: { webhookId: string; delivery: WebhookDelivery }) {
   const payload = JSON.stringify(delivery.payload, null, 2);
+  const redeliver = useRedeliver(webhookId);
   return (
     <div className="flex flex-col gap-3 py-1">
       <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 text-xs">
@@ -41,6 +42,28 @@ function DeliveryDetails({ delivery }: { delivery: WebhookDelivery }) {
           </>
         ) : null}
       </dl>
+      {delivery.status === "pending" ? null : (
+        <Button
+          variant="outline"
+          size="sm"
+          className="self-start"
+          disabled={redeliver.isPending}
+          onClick={() => {
+            redeliver.mutate(delivery.id);
+          }}
+        >
+          {redeliver.isPending ? <Spinner /> : <RotateCcw />}
+          Resend
+        </Button>
+      )}
+      {delivery.lastResponseBody ? (
+        <div className="flex flex-col gap-1.5">
+          <p className="text-xs font-medium">Response body</p>
+          <pre className="bg-background max-h-32 overflow-auto border p-3 font-mono text-[11px] break-all whitespace-pre-wrap">
+            {delivery.lastResponseBody}
+          </pre>
+        </div>
+      ) : null}
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs font-medium">Payload</p>
@@ -54,7 +77,7 @@ function DeliveryDetails({ delivery }: { delivery: WebhookDelivery }) {
   );
 }
 
-function DeliveryRow({ delivery }: { delivery: WebhookDelivery }) {
+function DeliveryRow({ webhookId, delivery }: { webhookId: string; delivery: WebhookDelivery }) {
   const [open, setOpen] = useState(false);
   const detailsId = `delivery-${delivery.id}`;
 
@@ -89,7 +112,7 @@ function DeliveryRow({ delivery }: { delivery: WebhookDelivery }) {
       {open ? (
         <TableRow id={detailsId} className="hover:bg-transparent">
           <TableCell colSpan={6} className="bg-muted/20 whitespace-normal">
-            <DeliveryDetails delivery={delivery} />
+            <DeliveryDetails webhookId={webhookId} delivery={delivery} />
           </TableCell>
         </TableRow>
       ) : null}
@@ -97,7 +120,7 @@ function DeliveryRow({ delivery }: { delivery: WebhookDelivery }) {
   );
 }
 
-function DeliveryTable({ deliveries }: { deliveries: WebhookDelivery[] }) {
+function DeliveryTable({ webhookId, deliveries }: { webhookId: string; deliveries: WebhookDelivery[] }) {
   return (
     <div className="max-h-[60vh] overflow-y-auto border">
       <Table>
@@ -115,7 +138,7 @@ function DeliveryTable({ deliveries }: { deliveries: WebhookDelivery[] }) {
         </TableHeader>
         <TableBody>
           {deliveries.map((delivery) => (
-            <DeliveryRow key={delivery.id} delivery={delivery} />
+            <DeliveryRow key={delivery.id} webhookId={webhookId} delivery={delivery} />
           ))}
         </TableBody>
       </Table>
@@ -172,7 +195,7 @@ function DeliveryLog({ webhookId }: { webhookId: string }) {
           Nothing has been sent to this endpoint yet. Send a test event to see how it responds.
         </p>
       ) : null}
-      {deliveries.data && deliveries.data.length > 0 ? <DeliveryTable deliveries={deliveries.data} /> : null}
+      {deliveries.data && deliveries.data.length > 0 ? <DeliveryTable webhookId={webhookId} deliveries={deliveries.data} /> : null}
       {full && limit < DELIVERY_MAX ? (
         <Button
           variant="outline"
