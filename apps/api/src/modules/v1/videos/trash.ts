@@ -81,7 +81,10 @@ export async function deleteVideoPermanently(video: DeletableVideo): Promise<voi
  */
 export async function purgeExpiredTrash(
   now: Date,
-  { instanceDays = DEFAULT_TRASH_RETENTION_DAYS, limit = TRASH_PURGE_BATCH }: { instanceDays?: number; limit?: number } = {},
+  {
+    instanceDays = DEFAULT_TRASH_RETENTION_DAYS,
+    limit = TRASH_PURGE_BATCH,
+  }: { instanceDays?: number; limit?: number } = {},
 ): Promise<number> {
   const ids = await expiredTrashIds(now, instanceDays, limit);
   if (ids.length === 0) return 0;
