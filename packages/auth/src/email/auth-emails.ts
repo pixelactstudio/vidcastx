@@ -90,8 +90,15 @@ export function createAuthEmails({ mailer, appUrl, branding = DEFAULT_BRANDING }
     },
 
     /** After a password change or reset. */
-    sendPasswordChanged: async ({ user }: { user: RecipientUser }): Promise<void> => {
-      await mailer.send({ to: user.email, ...passwordChangedEmail({ brand, userName: user.name, resetUrl }) });
+    sendPasswordChanged: async ({
+      user,
+      otherSessionsSignedOut,
+    }: {
+      user: RecipientUser;
+      otherSessionsSignedOut?: boolean | undefined;
+    }): Promise<void> => {
+      const content = passwordChangedEmail({ brand, userName: user.name, resetUrl, otherSessionsSignedOut });
+      await mailer.send({ to: user.email, ...content });
     },
 
     /** After the account's address changed; goes to the previous address. */

@@ -31,8 +31,9 @@ import type { EmailBranding, MailSender } from "./email";
 import type { SignUpMode } from "./sign-up-policy";
 import { createAuthEmails, EMAIL_LINK_TTL_SECONDS } from "./email";
 import { assertOrganizationLive, cancelExpiredInvitations } from "./organization-guards";
+import { previousEmail, sendNotice, signedOutOtherSessions } from "./security-notices";
 import { mayCreateOrganization, maySignUp } from "./sign-up-policy";
-import { isPastGracePeriod, SOFT_DELETE_GRACE_DAYS } from "./soft-delete";
+import { isPastGracePeriod, purgeDate, SOFT_DELETE_GRACE_DAYS } from "./soft-delete";
 import { organizationsOnlyOwnedBy } from "./sole-owner";
 
 // -----------------------------------------------------------------------------
@@ -283,6 +284,9 @@ export function initAuth(options: InitAuthOptions) {
       resetPasswordTokenExpiresIn: EMAIL_LINK_TTL_SECONDS.resetPassword,
       // A reset usually means the old password may be known to someone else.
       revokeSessionsOnPasswordReset: true,
+      onPasswordReset: async ({ user }) => {
+        await sendNotice("password changed", emails.sendPasswordChanged({ user }));
+      },
     },
 
     // Email verification. `sendOnSignIn` re-sends the link when an unverified
@@ -373,7 +377,8 @@ export function initAuth(options: InitAuthOptions) {
           }
 
           // 1. Mark the user as deleted (but keep the row).
-          await db.update(userTable).set({ deletedAt: new Date() }).where(eq(userTable.id, user.id));
+          const deletedAt = new Date();
+          await db.update(userTable).set({ deletedAt }).where(eq(userTable.id, user.id));
 
           // 2. Invalidate every active session for this user immediately so
           //    they can't keep using the account during the grace period.
@@ -382,7 +387,13 @@ export function initAuth(options: InitAuthOptions) {
           //    them valid until their cache entry expires.
           await revokeUserSessions(user.id);
 
-          // 3. Block the hard delete and surface a friendly message.
+          // 3. Tell the owner of the address, in case it was not them.
+          await sendNotice(
+            "account deletion",
+            emails.sendAccountDeletionScheduled({ user, deleteAt: purgeDate(deletedAt) }),
+          );
+
+          // 4. Block the hard delete and surface a friendly message.
           throw new APIError("OK", {
             message: `Account scheduled for deletion in ${SOFT_DELETE_GRACE_DAYS} days.`,
           });
@@ -410,6 +421,33 @@ export function initAuth(options: InitAuthOptions) {
               });
             }
             return { data: newUser };
+          },
+        },
+        update: {
+          /** Every way of changing the address ends here; the previous one hears about it. */
+          after: async (updated, context) => {
+            const previous = previousEmail(updated, {
+              path: context?.path,
+              query: context?.query,
+              sessionUser: context?.context.session?.user ?? null,
+            });
+            if (previous === null) return;
+            await sendNotice(
+              "email changed",
+              emails.sendEmailChanged({ user: { email: previous, name: updated.name }, newEmail: updated.email }),
+            );
+          },
+        },
+      },
+      account: {
+        update: {
+          /** A signed-in password change; a reset has `onPasswordReset`. */
+          after: async (_account, context) => {
+            if (context?.path !== "/change-password") return;
+            const user = context.context.session?.user;
+            if (!user) return;
+            const otherSessionsSignedOut = signedOutOtherSessions(context.body);
+            await sendNotice("password changed", emails.sendPasswordChanged({ user, otherSessionsSignedOut }));
           },
         },
       },
@@ -677,6 +715,13 @@ export function initAuth(options: InitAuthOptions) {
           },
           beforeUpdateMemberRole: async ({ organization: org }) => {
             await assertOrganizationLive(org.id);
+          },
+          afterUpdateMemberRole: async ({ member: updated, previousRole, user, organization: org }) => {
+            if (updated.role === previousRole) return;
+            await sendNotice(
+              "role changed",
+              emails.sendRoleChanged({ user, organizationName: org.name, role: updated.role }),
+            );
           },
           beforeUpdateOrganization: async ({ member: actor }) => {
             await assertOrganizationLive(actor.organizationId);

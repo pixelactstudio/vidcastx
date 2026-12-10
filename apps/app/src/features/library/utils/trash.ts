@@ -1,17 +1,25 @@
-/** Days a trashed video stays restorable. Mirrors the API's purge job (`TRASH_RETENTION_DAYS`). */
+/** Days a trashed video stays restorable when neither the organization nor the server changed it (the API's default). */
 export const TRASH_RETENTION_DAYS = 30;
 
 const DAY_MS = 86_400_000;
 
+/** The organization's retention, or the server's default it falls back to; 30 days until the settings load. */
+export function trashRetentionDays(
+  settings: { trashRetentionDays: number | null; instanceDefaults: { trashRetentionDays: number } } | undefined,
+): number {
+  if (!settings) return TRASH_RETENTION_DAYS;
+  return settings.trashRetentionDays ?? settings.instanceDefaults.trashRetentionDays;
+}
+
 /** Whole days left before the purge job deletes a video trashed at `deletedAt`, never below zero. */
-export function daysUntilPurge(deletedAt: Date | string, now: number): number {
-  const purgeAt = new Date(deletedAt).getTime() + TRASH_RETENTION_DAYS * DAY_MS;
+export function daysUntilPurge(deletedAt: Date | string, now: number, retentionDays = TRASH_RETENTION_DAYS): number {
+  const purgeAt = new Date(deletedAt).getTime() + retentionDays * DAY_MS;
   return Math.max(0, Math.ceil((purgeAt - now) / DAY_MS));
 }
 
 /** `Deleted in 12 days`, `Deleted tomorrow`, or `Deleted today` once the purge is due. */
-export function purgeLabel(deletedAt: Date | string, now: number): string {
-  const days = daysUntilPurge(deletedAt, now);
+export function purgeLabel(deletedAt: Date | string, now: number, retentionDays = TRASH_RETENTION_DAYS): string {
+  const days = daysUntilPurge(deletedAt, now, retentionDays);
   if (days <= 0) return "Deleted today";
   if (days === 1) return "Deleted tomorrow";
   return `Deleted in ${String(days)} days`;

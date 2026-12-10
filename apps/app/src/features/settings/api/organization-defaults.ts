@@ -1,19 +1,10 @@
-import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import type { OrganizationSettingsPatch } from "#app/features/settings/utils/organization-defaults";
-import { useActiveOrg } from "#app/features/organizations";
+import { organizationSettingsQueryOptions, useActiveOrg } from "#app/features/organizations";
 import { api } from "#app/lib/api";
 import { errorMessage, unwrap } from "#app/lib/api-error";
-import { queryKeys } from "#app/lib/query-keys";
-
-/** The active organization's settings: defaults for new videos and streams, AI, trash, tokens and branding. */
-export function organizationSettingsQueryOptions(orgId: string) {
-  return queryOptions({
-    queryKey: queryKeys.organizationSettings(orgId),
-    queryFn: async () => unwrap(await api.api.v1.organization.settings.get()),
-  });
-}
 
 /** Saves part of the settings; the cache takes the API's answer, so every section sees the new values. */
 export function useUpdateOrganizationSettings() {

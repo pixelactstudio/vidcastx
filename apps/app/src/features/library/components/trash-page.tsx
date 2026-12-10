@@ -17,8 +17,8 @@ import { SelectionBar, SelectionBarButton } from "#app/features/library/componen
 import { useSelection } from "#app/features/library/hooks/use-selection";
 import { countLabel } from "#app/features/library/utils/browse";
 import { pageRangeLabel } from "#app/features/library/utils/library-view";
-import { purgeLabel, TRASH_RETENTION_DAYS } from "#app/features/library/utils/trash";
-import { useActiveOrg, useCanManage } from "#app/features/organizations";
+import { purgeLabel, trashRetentionDays } from "#app/features/library/utils/trash";
+import { organizationSettingsQueryOptions, useActiveOrg, useCanManage } from "#app/features/organizations";
 import { trashQueryOptions, useDeleteVideoPermanently, useRestoreVideo, VideoThumbnail } from "#app/features/videos";
 import { formatDuration } from "#app/lib/format";
 
@@ -92,6 +92,8 @@ export function TrashPage() {
   const [now] = useState(() => Date.now());
   const [confirm, setConfirm] = useState<TrashConfirm>(null);
   const trash = useQuery(trashQueryOptions(orgId, page, PAGE_SIZE));
+  const settings = useQuery(organizationSettingsQueryOptions(orgId));
+  const retentionDays = trashRetentionDays(settings.data);
   const bulk = useBulkVideoAction();
   const whole = useWholeTrashAction();
 
@@ -117,8 +119,8 @@ export function TrashPage() {
         title="Trash"
         description={
           canManage
-            ? `Trashed videos stop playing and are deleted for good ${String(TRASH_RETENTION_DAYS)} days after they were trashed.`
-            : `Trashed videos stop playing and are deleted for good after ${String(TRASH_RETENTION_DAYS)} days. Only owners and admins can restore them or delete them sooner.`
+            ? `Trashed videos stop playing and are deleted for good ${String(retentionDays)} days after they were trashed.`
+            : `Trashed videos stop playing and are deleted for good after ${String(retentionDays)} days. Only owners and admins can restore them or delete them sooner.`
         }
         actions={
           total > 0 && canManage ? (
@@ -213,7 +215,7 @@ export function TrashPage() {
                       <LocalDate value={video.deletedAt} />
                     </TableCell>
                     <TableCell className="text-muted-foreground hidden sm:table-cell">
-                      {video.deletedAt ? purgeLabel(video.deletedAt, now) : "—"}
+                      {video.deletedAt ? purgeLabel(video.deletedAt, now, retentionDays) : "—"}
                     </TableCell>
                     <TableCell>
                       <RowActions video={video} canManage={canManage} />
