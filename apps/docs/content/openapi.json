@@ -301,6 +301,8 @@
                           "createdAt",
                           "updatedAt",
                           "deletedAt",
+                          "keepSource",
+                          "sourceDeletedAt",
                           "aiEnabled",
                           "aiLanguage",
                           "failureReason",
@@ -413,6 +415,16 @@
                             "type": "Date"
                           },
                           "deletedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "keepSource": {
+                            "type": "boolean"
+                          },
+                          "sourceDeletedAt": {
                             "type": [
                               "string",
                               "null"
@@ -901,6 +913,8 @@
                         "createdAt",
                         "updatedAt",
                         "deletedAt",
+                        "keepSource",
+                        "sourceDeletedAt",
                         "aiEnabled",
                         "aiLanguage",
                         "failureReason",
@@ -1013,6 +1027,16 @@
                           "type": "Date"
                         },
                         "deletedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "keepSource": {
+                          "type": "boolean"
+                        },
+                        "sourceDeletedAt": {
                           "type": [
                             "string",
                             "null"
@@ -1218,6 +1242,8 @@
                     "createdAt",
                     "updatedAt",
                     "deletedAt",
+                    "keepSource",
+                    "sourceDeletedAt",
                     "aiEnabled",
                     "aiLanguage",
                     "failureReason",
@@ -1331,6 +1357,16 @@
                       "type": "Date"
                     },
                     "deletedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "keepSource": {
+                      "type": "boolean"
+                    },
+                    "sourceDeletedAt": {
                       "type": [
                         "string",
                         "null"
@@ -1627,6 +1663,10 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "keepSource": {
+                    "description": "Keep the source file whatever the organization's source retention. Once the policy deleted it, `sourceDeletedAt` is set and re-transcoding needs a new file.",
+                    "type": "boolean"
                   }
                 }
               }
@@ -1708,6 +1748,10 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "keepSource": {
+                    "description": "Keep the source file whatever the organization's source retention. Once the policy deleted it, `sourceDeletedAt` is set and re-transcoding needs a new file.",
+                    "type": "boolean"
                   }
                 }
               }
@@ -1789,6 +1833,10 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "keepSource": {
+                    "description": "Keep the source file whatever the organization's source retention. Once the policy deleted it, `sourceDeletedAt` is set and re-transcoding needs a new file.",
+                    "type": "boolean"
                   }
                 }
               }
@@ -2881,7 +2929,7 @@
           "Videos"
         ],
         "summary": "Generate a storyboard",
-        "description": "Queues a storyboard-only job that renders the scrub-preview storyboard from the kept source file, for videos transcoded before storyboards existed. The video stays ready and playable meanwhile; once done, playback metadata carries `storyboardUrl`. Needs an owner or admin role (API keys qualify).",
+        "description": "Queues a storyboard-only job that renders the scrub-preview storyboard from the kept source file, for videos transcoded before storyboards existed. Refused with 409 once the source retention policy deleted the source. The video stays ready and playable meanwhile; once done, playback metadata carries `storyboardUrl`. Needs an owner or admin role (API keys qualify).",
         "security": [
           {
             "apiKey": []
@@ -3075,7 +3123,7 @@
           "Videos"
         ],
         "summary": "Retry a failed video",
-        "description": "Queues a `failed` video for transcoding again from the source file its upload kept, for a failure with a passing cause (a restart, a full disk, a storage outage). `failureReason` is cleared, and the video goes on to send `video.processing` and `video.ready` or `video.failed`. Refused with 409 when the video is not failed, is in the trash, or its source is gone (an aborted upload). Needs an owner or admin role (API keys qualify), or the member who uploaded the video.",
+        "description": "Queues a `failed` video for transcoding again from the source file its upload kept, for a failure with a passing cause (a restart, a full disk, a storage outage). `failureReason` is cleared, and the video goes on to send `video.processing` and `video.ready` or `video.failed`. Refused with 409 when the video is not failed, is in the trash, or its source is gone (an aborted upload, or deleted by the source retention policy: replace the file instead). Needs an owner or admin role (API keys qualify), or the member who uploaded the video.",
         "security": [
           {
             "apiKey": []
@@ -22755,6 +22803,7 @@
                     "aiSummary",
                     "aiTranslation",
                     "trashRetentionDays",
+                    "sourceRetentionDays",
                     "playbackTokenTtlSeconds",
                     "liveLatency",
                     "liveDvrWindowSeconds",
@@ -22798,6 +22847,12 @@
                       "type": "boolean"
                     },
                     "trashRetentionDays": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "sourceRetentionDays": {
                       "type": [
                         "number",
                         "null"
@@ -22872,6 +22927,7 @@
                       "required": [
                         "captionLanguages",
                         "trashRetentionDays",
+                        "sourceRetentionDays",
                         "playbackTokenTtlSeconds",
                         "liveDvrMaxSeconds"
                       ],
@@ -22890,6 +22946,20 @@
                               "type": "string"
                             },
                             {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "sourceRetentionDays": {
+                          "description": "`SOURCE_RETENTION_DAYS`; 0 when unset (sources kept for good).",
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "description": "`SOURCE_RETENTION_DAYS`; 0 when unset (sources kept for good).",
                               "type": "integer"
                             }
                           ]
@@ -23114,6 +23184,32 @@
                       }
                     ]
                   },
+                  "sourceRetentionDays": {
+                    "nullable": true,
+                    "anyOf": [
+                      {
+                        "minimum": 0,
+                        "maximum": 36500,
+                        "description": "Days a ready video's source file is kept before it is deleted; the HLS renditions stay. `0` keeps sources for good. `null`: the server's `SOURCE_RETENTION_DAYS` (unset keeps them). Videos with `keepSource` keep theirs. Retrying, adding downloads or clips need the source: after it is deleted, replace the video's file.",
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "default": 0,
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 0,
+                            "maximum": 36500,
+                            "description": "Days a ready video's source file is kept before it is deleted; the HLS renditions stay. `0` keeps sources for good. `null`: the server's `SOURCE_RETENTION_DAYS` (unset keeps them). Videos with `keepSource` keep theirs. Retrying, adding downloads or clips need the source: after it is deleted, replace the video's file.",
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "playbackTokenTtlSeconds": {
                     "nullable": true,
                     "anyOf": [
@@ -23303,6 +23399,32 @@
                             "minimum": 1,
                             "maximum": 365,
                             "description": "Days a trashed video is kept before it is deleted for good. `null`: the server's `TRASH_RETENTION_DAYS` (30 unless set; 0 there keeps trash for good).",
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "sourceRetentionDays": {
+                    "nullable": true,
+                    "anyOf": [
+                      {
+                        "minimum": 0,
+                        "maximum": 36500,
+                        "description": "Days a ready video's source file is kept before it is deleted; the HLS renditions stay. `0` keeps sources for good. `null`: the server's `SOURCE_RETENTION_DAYS` (unset keeps them). Videos with `keepSource` keep theirs. Retrying, adding downloads or clips need the source: after it is deleted, replace the video's file.",
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "default": 0,
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 0,
+                            "maximum": 36500,
+                            "description": "Days a ready video's source file is kept before it is deleted; the HLS renditions stay. `0` keeps sources for good. `null`: the server's `SOURCE_RETENTION_DAYS` (unset keeps them). Videos with `keepSource` keep theirs. Retrying, adding downloads or clips need the source: after it is deleted, replace the video's file.",
                             "type": "integer"
                           }
                         ]
@@ -23510,6 +23632,32 @@
                       }
                     ]
                   },
+                  "sourceRetentionDays": {
+                    "nullable": true,
+                    "anyOf": [
+                      {
+                        "minimum": 0,
+                        "maximum": 36500,
+                        "description": "Days a ready video's source file is kept before it is deleted; the HLS renditions stay. `0` keeps sources for good. `null`: the server's `SOURCE_RETENTION_DAYS` (unset keeps them). Videos with `keepSource` keep theirs. Retrying, adding downloads or clips need the source: after it is deleted, replace the video's file.",
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "default": 0,
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 0,
+                            "maximum": 36500,
+                            "description": "Days a ready video's source file is kept before it is deleted; the HLS renditions stay. `0` keeps sources for good. `null`: the server's `SOURCE_RETENTION_DAYS` (unset keeps them). Videos with `keepSource` keep theirs. Retrying, adding downloads or clips need the source: after it is deleted, replace the video's file.",
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "playbackTokenTtlSeconds": {
                     "nullable": true,
                     "anyOf": [
@@ -23647,6 +23795,7 @@
                     "aiSummary",
                     "aiTranslation",
                     "trashRetentionDays",
+                    "sourceRetentionDays",
                     "playbackTokenTtlSeconds",
                     "liveLatency",
                     "liveDvrWindowSeconds",
@@ -23690,6 +23839,12 @@
                       "type": "boolean"
                     },
                     "trashRetentionDays": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "sourceRetentionDays": {
                       "type": [
                         "number",
                         "null"
@@ -23764,6 +23919,7 @@
                       "required": [
                         "captionLanguages",
                         "trashRetentionDays",
+                        "sourceRetentionDays",
                         "playbackTokenTtlSeconds",
                         "liveDvrMaxSeconds"
                       ],
@@ -23782,6 +23938,20 @@
                               "type": "string"
                             },
                             {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "sourceRetentionDays": {
+                          "description": "`SOURCE_RETENTION_DAYS`; 0 when unset (sources kept for good).",
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "description": "`SOURCE_RETENTION_DAYS`; 0 when unset (sources kept for good).",
                               "type": "integer"
                             }
                           ]
