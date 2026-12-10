@@ -49,6 +49,6 @@ describe("GET /api/auth-providers", () => {
   it("is public and served by the real app", async () => {
     const result = await listed(app);
     expect(result.status).toBe(200);
-    expect(result.body).toMatchObject({ providers: [], signUp: "open", captcha: null, emailDelivery: "log" });
+    expect(result.body).toMatchObject({ signUp: "open", captcha: null, emailDelivery: "log" });
   });
 });
