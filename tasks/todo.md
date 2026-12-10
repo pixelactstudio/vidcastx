@@ -295,3 +295,25 @@ The base-lyra components stay as they are, since they are vendored. The look com
 - **Fixed on the way.** Breadcrumb separators nested a list item in a list item, which broke hydration on folder pages. The command palette dropped "Search videos for …" whenever no page matched, because the item's value trailed the input by a keystroke, and its Search group stayed first and took Enter, because cmdk never reorders groups (it now renders last).
 - **First full CI run of the branch** (earlier runs were cancelled by Autofix pushes) caught three test assertions that could never pass: Base UI marks a disabled switch and the current breadcrumb with `aria-disabled`, not `disabled`, and signing in returns to the page that asked for it rather than Home.
 - **Dependencies added** (owner-approved): `@ui-sdk/react`, `@ui-sdk/core`, `@fontsource-variable/geist`, `@fontsource-variable/geist-mono`.
+
+# R2: gap audit fixes (2026-12-10)
+
+The owner asked for every finding of the R2 gap audit to be fixed, in one pull request into `dev` (`fix/r2-gap-audit`). Each work package below is its own pull request into `fix/r2-gap-audit`, green in CI before it merges. The findings, their evidence and the proposed fixes are in [`tasks/r2-gap-audit.md`](r2-gap-audit.md): 275 findings (2 P0, 46 P1, 157 P2, 70 P3). Work owned by R3–R6 is listed at the end of that file and is not part of R2.
+
+**Wave 1: defects and settings inside the current scope**
+
+- [ ] W1-A Auth and accounts: DATA-01, DATA-02, DATA-03, DATA-04, DATA-05, KNOWN-04, OPS-03, WEB-20, DATA-18, DATA-22, DATA-23, DATA-24, DATA-25, DATA-28, CFGP-09, CFGP-10, CFGP-11, CFGP-15, CFGP-20, CFGO-08
+- [ ] W1-B Email: CFGP-02, CFGP-03, CFGP-04, CFGP-05, CFGP-06, CFGP-07, DATA-27
+- [ ] W1-C API runtime hardening: OPS-02, OPS-04, OPS-05, OPS-06, OPS-08, OPS-17, CFGP-13, CFGP-14, CFGP-16, CFGP-18, CFGP-19, CFGP-23, DATA-16, DATA-26, API-31, OPS-09, OPS-32 (version endpoint)
+- [ ] W1-D Self-hosting, images, CI and docs: OPS-01 (docs side), KNOWN-01, KNOWN-07, OPS-07, OPS-10, OPS-11, OPS-12, OPS-18, OPS-19, OPS-20, OPS-21, OPS-22, OPS-23, OPS-24, OPS-25, OPS-26, OPS-28, OPS-29, OPS-30, OPS-31, CFGP-21
+- [ ] W1-E Transcoder worker: TX-01, TX-02, TX-03, TX-04, TX-08, TX-09, TX-10, TX-11, TX-12, TX-13, TX-15, TX-16, TX-17, TX-18, TX-24, TX-25, TX-26, TX-27, TX-28, TX-31, TX-33, TX-37, CFGM-01, CFGM-04, CFGM-14, CFGM-16, CFGP-22, OPS-13
+- [ ] W1-F Pipeline in the API: TX-05, TX-06, TX-07, TX-14, TX-19, KNOWN-02, API-13, API-26, CFGM-05, CFGM-12, LIVE-04
+- [ ] W1-G API core, playback and MCP: API-01, API-02, API-05, API-06, API-08, API-11, API-12, API-16, API-17, API-18, API-20, API-22, API-25, API-27, API-28, API-30, API-32, KNOWN-03, CFGM-11, CFGO-02, CFGO-09, CFGO-10, CFGO-13, MKT-42
+- [ ] W1-H Webhooks, AI and search: AI-01 to AI-17, AI-19 to AI-34 (all but AI-18), CFGM-06, CFGM-07, CFGM-08, DATA-11, DATA-14, DATA-17, DATA-29
+- [ ] W1-I Live: every LIVE finding, KNOWN-05, CFGM-15, CFGO-03
+- [ ] W1-J Web app and player: WEB-02 to WEB-10, WEB-13, WEB-15 to WEB-18, WEB-28, WEB-29, WEB-33 to WEB-37, MKT-02, CFGO-05, CFGO-06, CFGO-07, CFGO-14
+- [ ] W1-K Organization settings (foundation for wave 2): CFGO-01
+
+**Wave 2: new capabilities (owner-approved on 2026-12-10 by "fix all of them")**
+
+Specced after wave 1 merges, since most build on organization settings: API-03, API-09, API-21, API-24, AI-18, CFGM-09, CFGM-13, CFGO-11, CFGO-12, CFGO-15, CFGP-12, DATA-08, DATA-09, DATA-20, TX-30, WEB-19, WEB-27, WEB-31, WEB-32 and every MKT finding. Items that need a new dependency or an outside agreement (passkeys, i18n, GeoIP, VAST ads, Widevine/FairPlay licences) wait for the owner's approval.
