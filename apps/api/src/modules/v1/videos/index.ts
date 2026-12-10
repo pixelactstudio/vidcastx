@@ -455,10 +455,11 @@ export const videoController = new Elysia({
     {
       detail: operation("Videos", "Create a video", {
         description:
-          'Creates a draft video and sends `video.created`. With `filename`, upload the file with the multipart routes to start processing. With `input.url` instead, the API fetches the file: the video stays `draft` while fetching, then is queued like an upload, or becomes `failed` with `failureReason` "Could not fetch the source URL" and sends `video.failed`.',
+          'Creates a draft video and sends `video.created`. With `filename`, upload the file with the multipart routes to start processing. With `input.url` instead, the API fetches the file: the video stays `draft` while fetching, then is queued like an upload, or becomes `failed` with `failureReason` "Could not fetch the source URL" and sends `video.failed`. Send an `Idempotency-Key` header to make retries safe: the same key and body within 24 hours returns the first response.',
       }),
+      idempotent: true,
       body: CreateVideoBody,
-      response: { 200: CreateVideoResponse, 400: ErrorResponse },
+      response: { 200: CreateVideoResponse, 400: ErrorResponse, 409: ErrorResponse, 422: ErrorResponse },
     },
   )
 

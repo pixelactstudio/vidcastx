@@ -1,4 +1,14 @@
-import { Elysia } from "elysia";
+import type { IdempotencyClaim } from "@server/lib/idempotency";
+import {
+  claimIdempotencyKey,
+  IDEMPOTENCY_HEADER,
+  isValidIdempotencyKey,
+  releaseIdempotencyKey,
+  REPLAYED_HEADER,
+  requestFingerprint,
+  storeIdempotentResponse,
+} from "@server/lib/idempotency";
+import { Elysia, ElysiaCustomStatusResponse } from "elysia";
 
 import type { PrincipalResult } from "./principal";
 import type { RateLimitDecision } from "./rate-limit";
@@ -17,6 +27,9 @@ import { consumeOrgRequest } from "./rate-limit";
  *   Use it on destructive routes. API keys carry the admin role, within their scopes.
  * - `requireSession: true` additionally rejects API keys (a key must not
  *   mint or revoke keys).
+ * - `idempotent: true` honours an `Idempotency-Key` header (API-21): a retry
+ *   with the same key and request gets the first response back, the key on a
+ *   different request answers 422, and one still running answers 409.
  */
 /**
  * Nested guards (collection + item controllers, `requireManager`) each run
@@ -43,6 +56,28 @@ function rateLimitFor(request: Request, orgId: string): Promise<RateLimitDecisio
     limitedByRequest.set(request, pending);
   }
   return pending;
+}
+
+/** The idempotency key a request claimed, until its response is stored or the key released. */
+const claimsByRequest = new WeakMap<Request, IdempotencyClaim>();
+
+/** A stored response, sent as it was the first time. */
+function replayed(status: number, body: string): Response {
+  return new Response(body, {
+    status,
+    headers: { "content-type": "application/json", [REPLAYED_HEADER]: "true" },
+  });
+}
+
+/** The status and JSON body a handler answered with, when it succeeded; null otherwise. */
+function successOf(value: unknown, setStatus: number | string | undefined): { status: number; body: string } | null {
+  if (value instanceof ElysiaCustomStatusResponse) {
+    const code = Number(value.code);
+    return code >= 200 && code < 300 ? { status: code, body: JSON.stringify(value.response) } : null;
+  }
+  if (value instanceof Response) return null;
+  const code = typeof setStatus === "number" ? setStatus : 200;
+  return code >= 200 && code < 300 ? { status: code, body: JSON.stringify(value) } : null;
 }
 
 export const accessControl = new Elysia({ name: "access-control" })
@@ -95,5 +130,48 @@ export const accessControl = new Elysia({ name: "access-control" })
       return principal.apiKeyId === null
         ? undefined
         : status(403, { error: "API keys cannot perform this action; sign in instead" });
+    },
+  })
+  .macro("idempotent", {
+    principal: true,
+    async beforeHandle({ request, principal, body, status }) {
+      const key = request.headers.get(IDEMPOTENCY_HEADER);
+      if (key === null) return;
+      if (!isValidIdempotencyKey(key)) {
+        return status(400, { error: "Idempotency-Key must be 1 to 255 visible ASCII characters" });
+      }
+      const fingerprint = requestFingerprint(request.method, new URL(request.url).pathname, body);
+      const result = await claimIdempotencyKey(principal.orgId, key, fingerprint);
+      switch (result.kind) {
+        case "claimed": {
+          claimsByRequest.set(request, result.claim);
+          return;
+        }
+        case "replay": {
+          return replayed(result.status, result.body);
+        }
+        case "mismatch": {
+          return status(422, { error: "This Idempotency-Key was already used with a different request" });
+        }
+        case "in_progress": {
+          return status(409, { error: "A request with this Idempotency-Key is still in progress; retry shortly" });
+        }
+      }
+    },
+    async afterHandle({ request, responseValue, set }) {
+      const claim = claimsByRequest.get(request);
+      if (!claim) return;
+      claimsByRequest.delete(request);
+      const success = successOf(responseValue, set.status);
+      await (success
+        ? storeIdempotentResponse(claim, success.status, success.body)
+        : releaseIdempotencyKey(claim));
+    },
+    // A handler that threw never reached `afterHandle`: give the key back so the retry runs.
+    async afterResponse({ request }) {
+      const claim = claimsByRequest.get(request);
+      if (!claim) return;
+      claimsByRequest.delete(request);
+      await releaseIdempotencyKey(claim);
     },
   });

@@ -40,10 +40,18 @@ export const apiKeyController = new Elysia({
       detail: operation("API Keys", "Create an API key", {
         auth: "session",
         description:
-          "The secret is returned once, in this response. Without `scopes` the key gets `admin`: everything an API key can do. Pass `scopes` for a narrower key (a read-only key, an upload-only key) and `expiresAt` for one that stops working on its own. API keys cannot create keys: sign in as an owner or admin.",
+          "The secret is returned once, in this response. Without `scopes` the key gets `admin`: everything an API key can do. Pass `scopes` for a narrower key (a read-only key, an upload-only key) and `expiresAt` for one that stops working on its own. API keys cannot create keys: sign in as an owner or admin. Send an `Idempotency-Key` header to make retries safe: the same key and body within 24 hours returns the first response.",
       }),
+      idempotent: true,
       body: CreateApiKeyBody,
-      response: { 200: CreatedApiKeyResponse, 400: ErrorResponse, 401: ErrorResponse, 403: ErrorResponse },
+      response: {
+        200: CreatedApiKeyResponse,
+        400: ErrorResponse,
+        401: ErrorResponse,
+        403: ErrorResponse,
+        409: ErrorResponse,
+        422: ErrorResponse,
+      },
     },
   )
 
