@@ -134,9 +134,9 @@ describe("caption tracks", () => {
     const owner = await createSession();
     const video = await readyVideo(owner);
 
-    expect((await captionsOf(video.id)({ language: "fr" }).patch({ default: true }, { headers: owner.headers })).status).toBe(
-      404,
-    );
+    expect(
+      (await captionsOf(video.id)({ language: "fr" }).patch({ default: true }, { headers: owner.headers })).status,
+    ).toBe(404);
     await captionsOf(video.id).post({ language: "en", vtt: ENGLISH }, { headers: owner.headers });
     expect((await captionsOf(video.id)({ language: "en" }).patch({}, { headers: owner.headers })).status).toBe(400);
   });

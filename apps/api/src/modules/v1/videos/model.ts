@@ -316,7 +316,9 @@ export const CaptionTrackResponse = t.Object({
 
 export const UpdateCaptionsBody = t.Object(
   {
-    label: t.Optional(t.String({ minLength: 1, maxLength: 100, description: "What players show in their captions menu" })),
+    label: t.Optional(
+      t.String({ minLength: 1, maxLength: 100, description: "What players show in their captions menu" }),
+    ),
     kind: t.Optional(t.UnionEnum(CAPTION_KINDS, { description: "`subtitles`, or `captions` for SDH" })),
     default: t.Optional(
       t.Boolean({ description: "Make this the video's default track; `true` clears the flag on the others" }),

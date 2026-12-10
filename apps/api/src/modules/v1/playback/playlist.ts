@@ -85,7 +85,8 @@ export interface SubtitleTrack {
 }
 
 /** RFC 8216 characteristics of closed captions (SDH) carried as WebVTT. */
-const SDH_CHARACTERISTICS = "public.accessibility.transcribes-spoken-dialog,public.accessibility.describes-music-and-sound";
+const SDH_CHARACTERISTICS =
+  "public.accessibility.transcribes-spoken-dialog,public.accessibility.describes-music-and-sound";
 
 function subtitleMedia(track: SubtitleTrack): string {
   const name = track.name.replaceAll('"', "'");
