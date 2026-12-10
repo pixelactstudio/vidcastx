@@ -2,7 +2,7 @@ import { LANGUAGE_PATTERN, MAX_CAPTIONS_BYTES } from "@server/captions/webvtt";
 import { createSelectSchema } from "drizzle-typebox";
 import { t } from "elysia";
 
-import { CAPTION_SOURCES } from "@vidcastx/database/schema/caption-schema";
+import { CAPTION_KINDS, CAPTION_SOURCES } from "@vidcastx/database/schema/caption-schema";
 import { videos, videoStatusEnum } from "@vidcastx/database/schema/video-schema";
 
 /**
@@ -304,10 +304,27 @@ export const CaptionTrackResponse = t.Object({
   source: t.UnionEnum(CAPTION_SOURCES, {
     description: "`generated` from the transcript, `translated` from another track, or `uploaded`",
   }),
+  kind: t.UnionEnum(CAPTION_KINDS, {
+    description: "`subtitles` (the dialogue) or `captions` (closed captions for deaf and hard-of-hearing viewers, SDH)",
+  }),
+  default: t.Boolean({ description: "Players show this track without the viewer turning captions on" }),
+  forced: t.Boolean({ description: "Forced narrative: shown whatever the viewer picked" }),
   url: t.String({ description: "Presigned WebVTT URL" }),
   createdAt: t.Date(),
   updatedAt: t.Date(),
 });
+
+export const UpdateCaptionsBody = t.Object(
+  {
+    label: t.Optional(t.String({ minLength: 1, maxLength: 100, description: "What players show in their captions menu" })),
+    kind: t.Optional(t.UnionEnum(CAPTION_KINDS, { description: "`subtitles`, or `captions` for SDH" })),
+    default: t.Optional(
+      t.Boolean({ description: "Make this the video's default track; `true` clears the flag on the others" }),
+    ),
+    forced: t.Optional(t.Boolean({ description: "Forced narrative" })),
+  },
+  { minProperties: 1 },
+);
 
 export const CaptionTrackListResponse = t.Object({
   captions: t.Array(CaptionTrackResponse),

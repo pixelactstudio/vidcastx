@@ -15,6 +15,9 @@ function track(language: string, label: string, source: "generated" | "translate
     language,
     label,
     source,
+    kind: "subtitles",
+    default: false,
+    forced: false,
     url: `https://objects.example.test/${language}.vtt`,
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
@@ -43,6 +46,32 @@ describe("Captions card", () => {
     const link = await screen.findByRole("link", { name: /English/ });
     expect(link).toHaveAttribute("href", "https://objects.example.test/en.vtt");
     expect(screen.getByText("AI")).toBeVisible();
+  });
+
+  test("makes a track the default and marks it as closed captions (CFGO-05)", async () => {
+    const english = track("en", "English", "uploaded");
+    const api = installFakeApi()
+      .on("GET", CAPTIONS, () => reply({ captions: [english] }))
+      .on("PATCH", `${CAPTIONS}/:language`, ({ body }) => {
+        Object.assign(english, body);
+        return reply(english);
+      });
+    const { user } = await renderInApp(<CaptionsCard orgId={TEST_ORG.id} videoId="vid_1" canManage />);
+
+    await user.click(await screen.findByRole("button", { name: "Settings of the English captions" }));
+    await user.click(await screen.findByRole("menuitemcheckbox", { name: "Show by default" }));
+
+    await waitFor(() => {
+      expect(api.requestsTo("PATCH", `${CAPTIONS}/:language`).map((request) => request.body)).toEqual([
+        { default: true },
+      ]);
+    });
+    expect(await screen.findByText("Default")).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "Settings of the English captions" }));
+    await user.click(await screen.findByRole("menuitemcheckbox", { name: "Closed captions (SDH)" }));
+    expect(await screen.findByText("SDH")).toBeVisible();
+    expect(api.requestsTo("PATCH", `${CAPTIONS}/:language`).at(-1)?.body).toEqual({ kind: "captions" });
   });
 
   test("uploads a WebVTT file for a language and leaves an empty label to the API", async () => {

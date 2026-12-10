@@ -234,6 +234,27 @@ export function useTranslateCaptions(videoId: string) {
   });
 }
 
+/** What `PATCH /v1/videos/:id/captions/:language` changes. */
+export interface CaptionSettingsPatch {
+  default?: boolean;
+  forced?: boolean;
+  kind?: "subtitles" | "captions";
+}
+
+/** Makes a track the default, forced, or closed captions (SDH) (CFGO-05). */
+export function useUpdateCaptionSettings(videoId: string) {
+  const invalidate = useInvalidateVideos();
+  return useMutation({
+    mutationFn: async (input: { language: string; patch: CaptionSettingsPatch }) =>
+      unwrap(await api.api.v1.videos({ id: videoId }).captions({ language: input.language }).patch(input.patch)),
+    onSuccess: async (track) => {
+      toast.success(`${track.label} captions updated`);
+      await invalidate();
+    },
+    onError: reportFailure("Could not update the caption track"),
+  });
+}
+
 export function useDeleteCaptions(videoId: string) {
   const invalidate = useInvalidateVideos();
   return useMutation({

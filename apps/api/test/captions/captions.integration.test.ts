@@ -94,6 +94,53 @@ describe("caption tracks", () => {
     expect(master).toContain('NAME="Español",LANGUAGE="es"');
   });
 
+  it("marks one track the default, forced or SDH, and says so in the playlist and metadata (CFGO-05)", async () => {
+    const owner = await createSession();
+    const video = await readyVideo(owner);
+    await captionsOf(video.id).post({ language: "en", vtt: ENGLISH }, { headers: owner.headers });
+    await captionsOf(video.id).post({ language: "es", vtt: SPANISH }, { headers: owner.headers });
+
+    const english = await captionsOf(video.id)({ language: "en" }).patch(
+      { default: true, kind: "captions", label: "English (SDH)" },
+      { headers: owner.headers },
+    );
+    expect(english.status).toBe(200);
+    expect(english.data).toMatchObject({ language: "en", label: "English (SDH)", kind: "captions", default: true });
+
+    // One default per video: making Spanish the default clears English.
+    await captionsOf(video.id)({ language: "es" }).patch({ default: true, forced: true }, { headers: owner.headers });
+    const { data: listed } = await captionsOf(video.id).get({ headers: owner.headers });
+    expect(listed?.captions.map((track) => [track.language, track.default, track.forced, track.kind])).toEqual([
+      ["en", false, false, "captions"],
+      ["es", true, true, "subtitles"],
+    ]);
+
+    const master = await (
+      await app.handle(new Request(`http://localhost:4001/api/v1/playback/${video.playbackId}/master.m3u8`))
+    ).text();
+    expect(master).toContain(
+      'NAME="English (SDH)",LANGUAGE="en",DEFAULT=NO,AUTOSELECT=YES,CHARACTERISTICS="public.accessibility.transcribes-spoken-dialog,public.accessibility.describes-music-and-sound",URI=',
+    );
+    expect(master).toContain('LANGUAGE="es",DEFAULT=YES,AUTOSELECT=YES,FORCED=YES,URI=');
+
+    const meta = await api.v1.playback({ playbackId: video.playbackId }).get({ query: {} });
+    expect(meta.data?.captions?.map((track) => [track.language, track.default])).toEqual([
+      ["en", false],
+      ["es", true],
+    ]);
+  });
+
+  it("refuses settings for a language without a track and an empty change", async () => {
+    const owner = await createSession();
+    const video = await readyVideo(owner);
+
+    expect((await captionsOf(video.id)({ language: "fr" }).patch({ default: true }, { headers: owner.headers })).status).toBe(
+      404,
+    );
+    await captionsOf(video.id).post({ language: "en", vtt: ENGLISH }, { headers: owner.headers });
+    expect((await captionsOf(video.id)({ language: "en" }).patch({}, { headers: owner.headers })).status).toBe(400);
+  });
+
   it("deletes a track and its file", async () => {
     const owner = await createSession();
     const video = await readyVideo(owner);

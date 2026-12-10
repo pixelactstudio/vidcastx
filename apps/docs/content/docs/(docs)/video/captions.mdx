@@ -88,6 +88,18 @@ To translate every video automatically, set `AI_CAPTION_LANGUAGES` on the server
 
 `DELETE /api/v1/videos/{id}/captions/{language}` removes the track and its file, and answers `{ "status": "deleted", "language": "es" }`. It needs an owner or admin role, answers `404 Caption track not found` when there is no such track, and sends no webhook. A deleted `generated` track comes back the next time AI runs on the video.
 
+## Default, forced and SDH tracks
+
+Each track carries three settings players read:
+
+| Field     | Values                       | What it does                                                                                                                                           |
+| --------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `default` | `true` or `false` (default)  | Players show the track without the viewer turning captions on. A video has at most one default track.                                                  |
+| `kind`    | `subtitles` (default), `captions` | `captions` are closed captions for deaf and hard-of-hearing viewers (SDH): the dialogue plus sounds and music. Players that sort tracks by need list them as such. |
+| `forced`  | `true` or `false` (default)  | Forced narrative: only the lines in another language than the audio, shown whatever the viewer picked.                                               |
+
+`PATCH /api/v1/videos/{id}/captions/{language}` changes them, and the `label`, with any of `{ "default": true, "kind": "captions", "forced": false, "label": "English (SDH)" }`. Making a track the default clears it on the others. It answers the track, needs an owner or admin role, and answers `404 Caption track not found` for a language without a track. Uploading a new file in the language keeps the track's settings.
+
 ## Which track wins
 
 | Event                                          | Result                                                                          |
@@ -101,8 +113,8 @@ To translate every video automatically, set `AI_CAPTION_LANGUAGES` on the server
 
 Every track reaches players two ways:
 
-- The HLS master playlist lists one `SUBTITLES` rendition per track (`GROUP-ID="subs"`, `DEFAULT=NO`, `AUTOSELECT=YES`), each with its own subtitle playlist at `/subtitles/{language}.m3u8`. Any HLS player offers them in its captions menu, switched off until the viewer picks one.
-- The playback metadata lists every track as `{ language, label, url }`, where `url` is `/api/v1/playback/{playbackId}/captions/{language}.vtt`, a redirect to the WebVTT file. Use it for a `<track>` element or a transcript view.
+- The HLS master playlist lists one `SUBTITLES` rendition per track (`GROUP-ID="subs"`, `AUTOSELECT=YES`), each with its own subtitle playlist at `/subtitles/{language}.m3u8`. Any HLS player offers them in its captions menu. The default track has `DEFAULT=YES` and starts on; the others have `DEFAULT=NO` and stay off until the viewer picks one. A forced track adds `FORCED=YES`, and closed captions add `CHARACTERISTICS="public.accessibility.transcribes-spoken-dialog,public.accessibility.describes-music-and-sound"`.
+- The playback metadata lists every track as `{ language, label, url, default, forced, kind }`, where `url` is `/api/v1/playback/{playbackId}/captions/{language}.vtt`, a redirect to the WebVTT file. Use it for a `<track>` element or a transcript view.
 
 For a `signed` video, every caption and subtitle URL carries the playback token. A new or replaced track is in the playlist and metadata of the next page load; a page already open keeps the tracks it loaded. See [Playback](/docs/video/playback).
 

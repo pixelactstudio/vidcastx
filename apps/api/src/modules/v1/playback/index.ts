@@ -86,7 +86,20 @@ const PlaybackMetadataResponse = t.Object({
   ),
   createdAt: t.Date(),
   chapters: t.Optional(t.Array(t.Object({ start: t.Number(), title: t.String() }))),
-  captions: t.Optional(t.Array(t.Object({ language: t.String(), label: t.String(), url: t.String() }))),
+  captions: t.Optional(
+    t.Array(
+      t.Object({
+        language: t.String(),
+        label: t.String(),
+        url: t.String(),
+        default: t.Boolean({ description: "Show this track without the viewer turning captions on" }),
+        forced: t.Boolean({ description: "Forced narrative" }),
+        kind: t.Union([t.Literal("subtitles"), t.Literal("captions")], {
+          description: "`captions` are closed captions for deaf and hard-of-hearing viewers (SDH)",
+        }),
+      }),
+    ),
+  ),
   live: t.Boolean({ description: "True for a live stream" }),
   liveStatus: t.Nullable(
     t.Union(

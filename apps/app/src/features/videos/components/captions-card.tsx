@@ -1,10 +1,17 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Captions, FileText, Trash2, X } from "lucide-react";
+import { Captions, FileText, MoreHorizontal, Trash2, X } from "lucide-react";
 
 import { Badge } from "@vidcastx/ui/components/badge";
 import { Button } from "@vidcastx/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vidcastx/ui/components/card";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@vidcastx/ui/components/dropdown-menu";
 import { Skeleton } from "@vidcastx/ui/components/skeleton";
 import { FileDropzone } from "@vidcastx/ui/sdk/file-dropzone";
 
@@ -13,7 +20,12 @@ import { ConfirmDialog } from "#app/components/confirm-dialog";
 import { ErrorState } from "#app/components/error-state";
 import { FormError } from "#app/components/form/form-error";
 import { useAppForm } from "#app/components/form/use-app-form";
-import { useDeleteCaptions, useTranslateCaptions, useUploadCaptions } from "#app/features/videos/api/video-mutations";
+import {
+  useDeleteCaptions,
+  useTranslateCaptions,
+  useUpdateCaptionSettings,
+  useUploadCaptions,
+} from "#app/features/videos/api/video-mutations";
 import { captionsQueryOptions } from "#app/features/videos/api/video-queries";
 import {
   CaptionTranslateSchema,
@@ -40,6 +52,57 @@ interface CaptionsCardProps {
   translating?: boolean;
 }
 
+/** Default, closed captions (SDH) and forced: how players treat the track (CFGO-05). */
+function TrackSettingsMenu({ track, videoId }: { track: CaptionTrack; videoId: string }) {
+  const update = useUpdateCaptionSettings(videoId);
+  const change = (patch: Parameters<typeof update.mutate>[0]["patch"]) => {
+    update.mutate({ language: track.language, patch });
+  };
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Settings of the ${track.label} captions`}
+            disabled={update.isPending}
+          />
+        }
+      >
+        <MoreHorizontal />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-56">
+        <DropdownMenuCheckboxItem
+          checked={track.default}
+          onCheckedChange={(checked) => {
+            change({ default: checked });
+          }}
+        >
+          Show by default
+        </DropdownMenuCheckboxItem>
+        <DropdownMenuCheckboxItem
+          checked={track.kind === "captions"}
+          onCheckedChange={(checked) => {
+            change({ kind: checked ? "captions" : "subtitles" });
+          }}
+        >
+          Closed captions (SDH)
+        </DropdownMenuCheckboxItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuCheckboxItem
+          checked={track.forced}
+          onCheckedChange={(checked) => {
+            change({ forced: checked });
+          }}
+        >
+          Forced (foreign lines only)
+        </DropdownMenuCheckboxItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 function TrackRow({ track, videoId, canManage }: { track: CaptionTrack; videoId: string; canManage: boolean }) {
   const [confirming, setConfirming] = useState(false);
   const remove = useDeleteCaptions(videoId);
@@ -50,7 +113,11 @@ function TrackRow({ track, videoId, canManage }: { track: CaptionTrack; videoId:
         {track.label} <span className="text-muted-foreground">({track.language})</span>
       </a>
       <span className="flex items-center gap-1">
+        {track.default ? <Badge>Default</Badge> : null}
+        {track.kind === "captions" ? <Badge variant="outline">SDH</Badge> : null}
+        {track.forced ? <Badge variant="outline">Forced</Badge> : null}
         <Badge variant="outline">{SOURCE_LABELS[track.source]}</Badge>
+        {canManage ? <TrackSettingsMenu track={track} videoId={videoId} /> : null}
         {canManage ? (
           <Button
             variant="ghost"

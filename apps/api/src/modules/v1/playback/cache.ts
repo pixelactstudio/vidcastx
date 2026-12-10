@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { CAPTION_KINDS } from "@vidcastx/database/schema/caption-schema";
 import { LIVE_STREAM_LATENCIES, LIVE_STREAM_STATUSES } from "@vidcastx/database/schema/live-stream-schema";
 import { assetTypeEnum, PLAYBACK_POLICIES } from "@vidcastx/database/schema/video-schema";
 import { redis } from "@vidcastx/redis";
@@ -56,7 +57,17 @@ const CachedPlayable = z.object({
   resolution: z.string().nullable(),
   aspectRatio: z.string().nullable(),
   createdAt: z.iso.datetime(),
-  captions: z.array(z.object({ language: z.string(), label: z.string(), storageKey: z.string() })),
+  captions: z.array(
+    z.object({
+      language: z.string(),
+      label: z.string(),
+      storageKey: z.string(),
+      // Cached before caption settings existed: read as plain subtitles until the minute-long entry expires.
+      kind: z.enum(CAPTION_KINDS).default("subtitles"),
+      isDefault: z.boolean().default(false),
+      forced: z.boolean().default(false),
+    }),
+  ),
   chapters: z.array(z.object({ start: z.number(), title: z.string() })),
 });
 
