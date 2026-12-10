@@ -43,8 +43,8 @@ const VideoShape = z.object({
 const ingestJobs: VideoIngestJobData[] = [];
 const openClients: Client[] = [];
 
-beforeEach(() => {
-  mcpRateLimiter.clear();
+beforeEach(async () => {
+  await mcpRateLimiter.clear();
   ingestJobs.length = 0;
   setIngestEnqueuer((job) => {
     ingestJobs.push(job);

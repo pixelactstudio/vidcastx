@@ -169,6 +169,20 @@
       "when": 1796829409814,
       "tag": "0023_live_low_latency",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796918542742,
+      "tag": "0024_r2_org_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796923116782,
+      "tag": "0025_r2_live",
+      "breakpoints": true
     }
   ]
 }

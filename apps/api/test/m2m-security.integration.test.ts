@@ -17,8 +17,8 @@ const attempt = (index: number) =>
 
 describe("internal endpoints", () => {
   useTestApp();
-  beforeEach(() => {
-    tokenRateLimiter.clear();
+  beforeEach(async () => {
+    await tokenRateLimiter.clear();
   });
 
   it("refuses a status update authenticated by a correctly signed token lacking iss/aud", async () => {

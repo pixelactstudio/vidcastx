@@ -16,11 +16,11 @@ export function isPrivateCaller(address: string): boolean {
   return isIP(unmapped) !== 0 && isPrivateAddress(unmapped);
 }
 
-/** Every address a request says it was forwarded for (`X-Forwarded-For`, `X-Real-IP`). */
+/** Every address a request says it was forwarded for (`X-Forwarded-For`, `X-Real-IP`, `CLIENT_IP_HEADER`). */
 function forwardedAddresses(request: Request): string[] {
   const forwardedFor = request.headers.get("x-forwarded-for")?.split(",") ?? [];
-  const realIp = request.headers.get("x-real-ip");
-  return [...forwardedFor, ...(realIp === null ? [] : [realIp])].map((part) => part.trim());
+  const single = [request.headers.get("x-real-ip"), env.CLIENT_IP_HEADER ? request.headers.get(env.CLIENT_IP_HEADER) : null];
+  return [...forwardedFor, ...single.filter((value) => value !== null)].map((part) => part.trim());
 }
 
 /**

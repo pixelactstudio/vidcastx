@@ -24,9 +24,11 @@ export async function markSessionActive(sessionId: string): Promise<WorkerReport
   if (!session) return SESSION_NOT_FOUND;
   if (session.endedAt) return { ok: false, code: 409, error: "The live session has ended" };
 
-  const moved = await moveLiveStream(session.liveStreamId, "active");
+  // Only while this session is still the open one: it may have ended since it was read.
+  const moved = await moveLiveStream(session.liveStreamId, "active", { expected: { sessionId } });
   if (moved.ok) return { ok: true, changed: true };
   if (moved.reason === "not_found") return SESSION_NOT_FOUND;
+  if (moved.reason === "stale") return { ok: false, code: 409, error: "The live session has ended" };
   if (moved.current === "active") return { ok: true, changed: false };
   return { ok: false, code: 409, error: `A ${moved.current} live stream cannot go active` };
 }
@@ -42,7 +44,13 @@ export async function markSessionErrored(sessionId: string, reason: string): Pro
   if (session.endedAt) return { ok: true, changed: false };
 
   console.error(`[live] Session ${sessionId} of ${session.liveStreamId} failed in the live worker: ${reason}`);
-  const moved = await moveLiveStream(session.liveStreamId, "idle", { endReason: "error" });
+  // A failure of this session never ends a newer one the stream has opened since.
+  const moved = await moveLiveStream(session.liveStreamId, "idle", {
+    endReason: "error",
+    // Public: FFmpeg's own error (which may name internal hosts) stays in the log above.
+    endMessage: "The live worker could not process the stream",
+    expected: { sessionId },
+  });
   if (moved.ok) return { ok: true, changed: true };
   if (moved.reason === "not_found") return SESSION_NOT_FOUND;
   return { ok: true, changed: false };

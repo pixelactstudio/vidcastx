@@ -1,25 +1,38 @@
 import { objectStorage } from "@server/lib/object-storage";
 import { invalidatePlayable } from "@server/modules/v1/playback/cache";
 
-import { and, eq, inArray, isNotNull, lt, notExists } from "@vidcastx/database";
+import { and, eq, inArray, isNotNull, lt, notExists, sql } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
+import { organizationSettings } from "@vidcastx/database/schema/organization-settings-schema";
 import { uploads } from "@vidcastx/database/schema/upload-schema";
 import { videos } from "@vidcastx/database/schema/video-schema";
 import { cancelPendingTranscodeJob } from "@vidcastx/queue";
 import { redis } from "@vidcastx/redis";
 
+import { DEFAULT_TRASH_RETENTION_DAYS } from "../organization-settings/service";
 import { emitVideoDeleted } from "./events";
 import { storyboardPrefix } from "./service";
 
-/** How long a trashed video is kept before the purge job removes it. */
-export const TRASH_RETENTION_DAYS = 30;
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 type DeletableVideo = typeof videos.$inferSelect & { assets: { storageKey: string }[] };
 
-/** Videos trashed before this instant are due for permanent deletion. */
-export function trashCutoff(now: Date): Date {
-  return new Date(now.getTime() - TRASH_RETENTION_DAYS * DAY_MS);
+/**
+ * Ids of the trashed videos past their organization's retention (its
+ * `trashRetentionDays`, else the instance default), oldest first.
+ */
+async function expiredTrashIds(now: Date): Promise<string[]> {
+  const retentionDays = sql`coalesce(${organizationSettings.trashRetentionDays}, ${DEFAULT_TRASH_RETENTION_DAYS})`;
+  const rows = await db
+    .select({ id: videos.id })
+    .from(videos)
+    .leftJoin(organizationSettings, eq(organizationSettings.orgId, videos.orgId))
+    .where(
+      and(
+        isNotNull(videos.deletedAt),
+        lt(videos.deletedAt, sql`${now.toISOString()}::timestamp - make_interval(days => ${retentionDays}::int)`),
+      ),
+    )
+    .orderBy(videos.deletedAt);
+  return rows.map((row) => row.id);
 }
 
 /**
@@ -110,13 +123,16 @@ export async function deleteVideoPermanently(video: DeletableVideo): Promise<voi
 }
 
 /**
- * Permanently delete every video trashed longer than the retention period.
+ * Permanently delete every video trashed longer than its organization's
+ * retention period.
  * One failing video is logged and skipped so it cannot block the rest.
  * Returns how many videos were removed.
  */
 export async function purgeExpiredTrash(now: Date): Promise<number> {
+  const ids = await expiredTrashIds(now);
+  if (ids.length === 0) return 0;
   const expired = await db.query.videos.findMany({
-    where: and(isNotNull(videos.deletedAt), lt(videos.deletedAt, trashCutoff(now))),
+    where: inArray(videos.id, ids),
     with: { assets: { columns: { storageKey: true } } },
   });
 

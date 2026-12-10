@@ -8,6 +8,8 @@
     "./env": "./src/env.ts",
     "./schema/*": "./src/schema/*.ts",
     "./client": "./src/client.ts",
+    "./pool": "./src/pool.ts",
+    "./run-migrations": "./src/run-migrations.ts",
     "./utils/*": "./src/utils/*.ts"
   },
   "scripts": {
@@ -25,6 +27,7 @@
   },
   "dependencies": {
     "@t3-oss/env-core": "^0.13.10",
+    "@vidcastx/env-files": "workspace:*",
     "drizzle-orm": "^0.45.2",
     "nanoid": "^5.1.6",
     "pg": "^8.19.0",

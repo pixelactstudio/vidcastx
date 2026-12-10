@@ -26,7 +26,7 @@ ARG PNPM_VERSION
 RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
 WORKDIR /repo
 COPY --from=pruner /repo/out/json/ .
-RUN npm pkg delete scripts.postinstall scripts.prepare
+RUN npm pkg delete scripts.prepare
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --prod --frozen-lockfile --store-dir=/pnpm/store
 
 # --- 3. build --------------------------------------------------------------------------------
@@ -36,7 +36,7 @@ ENV TURBO_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 CI=true
 RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
 WORKDIR /repo
 COPY --from=pruner /repo/out/json/ .
-RUN npm pkg delete scripts.postinstall scripts.prepare
+RUN npm pkg delete scripts.prepare
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --frozen-lockfile --store-dir=/pnpm/store
 COPY --from=pruner /repo/out/full/ .
 RUN pnpm exec turbo run build --filter=app
@@ -47,7 +47,7 @@ ENV NODE_ENV=production PORT=4000
 WORKDIR /repo
 COPY --from=deps --chown=node:node /repo /repo
 COPY --from=builder --chown=node:node /repo/apps/app/dist /repo/apps/app/dist
-COPY --from=builder --chown=node:node /repo/apps/app/src/node-server.ts /repo/apps/app/src/node-server.ts
+COPY --from=builder --chown=node:node /repo/apps/app/src/node-server.ts /repo/apps/app/src/security-headers.ts /repo/apps/app/src/
 WORKDIR /repo/apps/app
 USER node
 EXPOSE 4000

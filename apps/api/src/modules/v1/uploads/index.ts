@@ -154,7 +154,7 @@ export const directUploadController = new Elysia({ prefix: "/direct-uploads/:tok
   .get(
     "/multipart/sign-part",
     async function signDirectUploadPart({ upload, video, query, status }) {
-      if (!partSigningRateLimiter.isAllowed(upload.id)) {
+      if (!(await partSigningRateLimiter.isAllowed(upload.id))) {
         return status(429, { error: "Too many part signatures; slow down" });
       }
       const signed = await UploadService.signPart(upload, video, query.uploadId, query.partNumber);

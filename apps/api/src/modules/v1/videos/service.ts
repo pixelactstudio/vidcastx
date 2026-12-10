@@ -1,3 +1,4 @@
+import { features } from "@server/lib/features";
 import type { ProcessingAssetKeys } from "@server/modules/internal/asset-keys";
 import { env } from "@server/env";
 import { objectStorage } from "@server/lib/object-storage";
@@ -13,7 +14,10 @@ import { generateId } from "@vidcastx/database/utils/id";
 import { videoFileExtension } from "@vidcastx/media-formats";
 import { cancelPendingTranscodeJob, removeFinishedTranscodeJobs, transcodeProgress } from "@vidcastx/queue";
 
+import type { OrgDefaults } from "../organization-settings/service";
 import type { ListCursor } from "./list-cursor";
+import { resolveOrgDefaults } from "../organization-settings/service";
+import { videoFileExtension } from "./file-extension";
 import { failVideo } from "./events";
 import { encodeListCursor } from "./list-cursor";
 import { presentVideo, UPLOAD_ABORTED_REASON, UPLOAD_TOO_LARGE_REASON } from "./presenter";
@@ -151,6 +155,9 @@ export const VideoService = {
    * caller's organization.
    */
   async createDraft(userId: string | null, orgId: string, data: DraftSettings & DraftSource) {
+    if (data.input && !features.urlIngest) {
+      return { ok: false as const, error: "Upload from a URL is turned off on this server" };
+    }
     const source = resolveSource(data);
     if (!source.ok) return { ok: false as const, error: source.error };
     if (data.folderId && !(await folderBelongsToOrg(data.folderId, orgId))) {
@@ -162,6 +169,7 @@ export const VideoService = {
       orgId,
       { ...data, title: data.title ?? source.defaultTitle },
       source.extension,
+      (await resolveOrgDefaults(orgId)).video,
     );
     const [video] = await db.insert(videos).values(values).returning();
     if (!video) throw new Error(`Insert of video ${values.id} returned no row`);
@@ -171,9 +179,17 @@ export const VideoService = {
 
   /**
    * The row of a new draft. Its raw key ends in `extension` when the file
-   * name is known (direct uploads create the draft before it is).
+   * name is known (direct uploads create the draft before it is). What the
+   * request leaves out comes from the organization's `defaults`; an explicit
+   * `folderId: null` keeps the video at the root.
    */
-  draftValues(userId: string | null, orgId: string, data: DraftSettings, extension: string | null) {
+  draftValues(
+    userId: string | null,
+    orgId: string,
+    data: DraftSettings,
+    extension: string | null,
+    defaults: OrgDefaults["video"],
+  ) {
     const id = generateId("vid");
     return {
       id,
@@ -181,10 +197,10 @@ export const VideoService = {
       uploaderId: userId,
       title: data.title ?? UNTITLED_VIDEO,
       description: data.description ?? null,
-      visibility: data.visibility ?? "private",
+      visibility: data.visibility ?? defaults.visibility,
       status: "draft",
       masterAccessUrl: extension ? `raw/${orgId}/${id}.${extension}` : `raw/${orgId}/${id}`,
-      folderId: data.folderId ?? null,
+      folderId: data.folderId === undefined ? defaults.folderId : data.folderId,
       externalId: data.externalId ?? null,
       passthrough: data.passthrough ?? null,
     } satisfies typeof videos.$inferInsert;

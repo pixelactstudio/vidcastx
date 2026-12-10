@@ -22,6 +22,7 @@ export const LiveStreamResponse = t.Composite([
     "reconnectWindowSeconds",
     "dvrWindowSeconds",
     "recordingEnabled",
+    "recordingVisibility",
     "liveCaptions",
     "liveCaptionsLanguage",
     "webrtcPlayback",
@@ -73,6 +74,7 @@ export const LiveSessionResponse = t.Pick(_liveSessionSelect, [
   "startedAt",
   "endedAt",
   "endReason",
+  "endMessage",
   "latency",
   "recordingVideoId",
 ]);
@@ -125,6 +127,12 @@ export const CreateLiveStreamBody = t.Object({
   reconnectWindowSeconds: t.Optional(ReconnectWindowSeconds),
   dvrWindowSeconds: t.Optional(DvrWindowSeconds),
   recordingEnabled: t.Optional(t.Boolean()),
+  recordingVisibility: t.Optional(
+    t.Union([Visibility, t.Null()], {
+      description:
+        "Visibility of the videos the sessions' recordings become; null (the default) takes the stream's `visibility`. Set `private` to review a public stream's replay before publishing it.",
+    }),
+  ),
   liveCaptions: t.Optional(LiveCaptions),
   liveCaptionsLanguage: t.Optional(LiveCaptionsLanguage),
   webrtcPlayback: t.Optional(

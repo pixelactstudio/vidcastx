@@ -10,33 +10,37 @@ A Vidcastx install holds its users' videos and the keys their servers use. This 
 Every secret lives in `prod.env`, which only the account that runs Docker should read (`chmod 600 prod.env`). Generate each one with `openssl rand -hex 32`, and never reuse one value for two secrets.
 
 | Secret                     | Protects                                                                                                                          | Required       |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| -------------------------- | --------------------------------------------------------------------------------------------------------- | -------------- |
 | `BETTER_AUTH_SECRET`       | Sessions and sign-in: Better Auth signs its cookies and tokens with it.                                                           | Yes            |
 | `JWT_SECRET`               | The tokens the transcoder and live workers use on the API's internal endpoints. Each token lasts an hour. At least 32 characters. | Yes            |
-| `TRANSCODER_SECRET`        | How the workers get those tokens. Shared with every transcoder and live worker. At least 32 characters.                           | Yes            |
+| `TRANSCODER_SECRET`        | How the transcoders get those tokens. Shared with every transcoder. At least 32 characters. | Yes |
+| `LIVE_WORKER_SECRET`       | How the live workers get theirs, which reach the live session endpoints only. Empty: `TRANSCODER_SECRET`. At least 32 characters. | With live nodes |
 | `PLAYBACK_SIGNING_SECRET`  | Signed playback tokens and live publish tokens. At least 32 characters.                                                           | Yes            |
-| `POSTGRES_PASSWORD`        | The database.                                                                                                                     | Yes            |
+| `POSTGRES_PASSWORD`        | The database's owner, a superuser. Only the migrate and `postgres-roles` jobs use it.                     | Yes            |
+| `POSTGRES_APP_PASSWORD`    | The API's database role, which reads and writes the tables but cannot change the schema or run programs.  | Yes            |
 | `REDIS_PASSWORD`           | Redis: the queues and sessions.                                                                                                   | Yes            |
-| `MINIO_ROOT_PASSWORD`      | The bundled MinIO, and with it every video file.                                                                                  | Yes            |
+| `MINIO_ROOT_PASSWORD`      | The bundled MinIO's root, and with it every bucket. Only MinIO and `minio-init` use it.                   | Yes            |
+| `MINIO_APP_PASSWORD`       | The services' bucket user: every video file, but no MinIO administration and no other bucket.             | Yes            |
 | `LIVE_READ_SECRET`         | Reading streams from MediaMTX. Only the live workers know it. At least 32 characters.                                             | With live      |
 | `LIVE_TURN_SECRET`         | The bundled TURN server's credentials. At least 16 characters.                                                                    | With TURN      |
 | `SIMULCAST_ENCRYPTION_KEY` | Simulcast targets' stream keys, encrypted in the database. Exactly 64 hex characters.                                             | With simulcast |
 
-`SMTP_PASS`, `GITHUB_CLIENT_SECRET`, `DISCORD_CLIENT_SECRET`, `PLAYBACK_CDN_BUNNY_TOKEN_KEY` and the `AI_*_API_KEY` settings are credentials for outside services. Treat them the same way.
+`SMTP_PASSWORD`, `GITHUB_CLIENT_SECRET`, `DISCORD_CLIENT_SECRET`, `PLAYBACK_CDN_BUNNY_TOKEN_KEY` and the `AI_*_API_KEY` settings are credentials for outside services. Treat them the same way.
 
 ### Rotate a secret
 
 Change the value in `prod.env` and recreate the stack with `up -d`. What else happens depends on the secret:
 
-| Secret                     | After the change                                                                                                                                                              |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BETTER_AUTH_SECRET`       | Everyone signs in again.                                                                                                                                                      |
-| `JWT_SECRET`               | Workers keep their old token until it fails. Restart every worker, including those on other machines, after the API.                                                          |
-| `TRANSCODER_SECRET`        | Set the same value on every transcoder and live node, then restart them.                                                                                                      |
-| `PLAYBACK_SIGNING_SECRET`  | Signed playback tokens and live publish tokens already handed out stop working. Update your CDN edge if it checks tokens. See [Signed playback](/docs/video/signed-playback). |
-| `LIVE_READ_SECRET`         | Set the same value on every live node and run `up -d` there too.                                                                                                              |
-| `SIMULCAST_ENCRYPTION_KEY` | The stored stream keys cannot be read any more. Enter every simulcast target's key again.                                                                                     |
-| `POSTGRES_PASSWORD`        | Postgres keeps the password it was created with. Change it in the database first, then in `prod.env`.                                                                         |
+| Secret                     | After the change                                                                                                                                                                                                                                                                                                |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BETTER_AUTH_SECRET`       | Everyone signs in again.                                                                                                                                                                                                                                                                                        |
+| `JWT_SECRET`               | Workers keep their old token until it fails. Restart every worker, including those on other machines, after the API.                                                                                                                                                                                            |
+| `TRANSCODER_SECRET`        | Set the same value on every transcoder, then restart them. |
+| `LIVE_WORKER_SECRET`       | Set the same value on every live node, then restart them. |
+| `PLAYBACK_SIGNING_SECRET`  | Signed playback tokens and live publish tokens already handed out stop working. Update your CDN edge if it checks tokens. See [Signed playback](/docs/video/signed-playback).                                                                                                                                   |
+| `LIVE_READ_SECRET`         | Set the same value on every live node and run `up -d` there too.                                                                                                                                                                                                                                                |
+| `SIMULCAST_ENCRYPTION_KEY` | Put the old key in `SIMULCAST_PREVIOUS_ENCRYPTION_KEYS` and the new one here. Each stored stream key is encrypted again with the new key the next time its stream goes live; once every stream with targets has, remove the old key. Without the old key, stored keys cannot be read and must be entered again. |
+| `POSTGRES_PASSWORD`        | Postgres keeps the password it was created with. Change it in the database first, then in `prod.env`.                                                                                                                                                                                                           |
 
 To change the database password, open `psql` in the Postgres container:
 
@@ -50,6 +54,24 @@ ALTER USER vidcastx PASSWORD 'the-new-password';
 ```
 
 `vidcastx` is the default `POSTGRES_USER`. Then put the same value in `POSTGRES_PASSWORD` and run `up -d`.
+
+### Secrets as files
+
+Compose passes secrets to the services as environment variables, which `docker inspect` shows to anyone with access to Docker. To pass one as a file instead, mount it as a Docker secret and set `<NAME>_FILE` (the API, the transcoder and the live worker read every setting this way). An override file:
+
+```yaml title="docker-compose.override.yml"
+secrets:
+  jwt_secret:
+    file: ./secrets/jwt_secret
+services:
+  api:
+    secrets: [jwt_secret]
+    environment:
+      JWT_SECRET: ""
+      JWT_SECRET_FILE: /run/secrets/jwt_secret
+```
+
+Leave the plain variable empty, as above: a service refuses to start with both set. The compose file still needs the `prod.env` values it builds connection URLs from (`POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `MINIO_APP_PASSWORD`), so keep `prod.env` readable by its owner only either way.
 
 ## Exposed ports
 
@@ -65,6 +87,20 @@ ALTER USER vidcastx PASSWORD 'the-new-password';
 Postgres and Redis are not published. Keep it that way, or publish them on a private address only, as in [Live on several servers](/docs/self-hosting/live-servers#network).
 
 Docker writes its own firewall rules for published ports, so `ufw` and similar host firewalls do not block them. Behind a proxy, publish the app, the API and MinIO on `127.0.0.1`, as in [Close the direct ports](/docs/self-hosting/domains-and-tls#close-the-direct-ports). The workers and MediaMTX call `/api/internal/*`, always inside the Compose network or your private network, so your proxy can refuse that path. The API refuses it from public addresses by itself as well (`INTERNAL_PRIVATE_ONLY`, on by default), including requests a proxy forwards for an internet client.
+
+## Security headers
+
+The web app and the API send their own security headers, so the proxy needs to add none.
+
+| Header                      | Web app                                                                                                                                  | API                                                    |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `Content-Security-Policy`   | A baseline: `frame-ancestors 'self'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`. The embed keeps `frame-ancestors *`. | none: it serves no pages                               |
+| `X-Frame-Options`           | `SAMEORIGIN`, except on `/embed/*`                                                                                                       | `DENY`                                                 |
+| `X-Content-Type-Options`    | `nosniff`                                                                                                                                | `nosniff`                                              |
+| `Referrer-Policy`           | `strict-origin-when-cross-origin`                                                                                                        | `strict-origin-when-cross-origin`                      |
+| `Strict-Transport-Security` | `max-age=31536000` when the request came over HTTPS (`X-Forwarded-Proto: https`)                                                         | `max-age=31536000` when `API_PUBLIC_URL` is `https://` |
+
+The CSP still allows inline scripts (the server-rendered pages carry their hydration data inline) and media, images and API calls on any host, because the bucket, a CDN and the API can each have their own. Add `includeSubDomains` or `preload` to HSTS at your proxy only when every subdomain serves HTTPS.
 
 ## The bucket stays private
 
@@ -84,24 +120,33 @@ Webhook signing secrets are stored in clear, because Vidcastx needs them to sign
 
 ## Allowed origins
 
-Compose sets the API's `TRUSTED_ORIGINS` to `APP_URL`. Only that origin may call the API with cookies (CORS) and start sign-in flows. View counting, WebRTC playback and going live from a browser (WHIP) accept requests from any origin, because players and embeds run on other sites.
+Compose sets the API's `TRUSTED_ORIGINS` to `APP_URL` unless you set `TRUSTED_ORIGINS` in `prod.env` (comma-separated). Only those origins may call the API with cookies (CORS) and start sign-in flows. View counting, WebRTC playback and going live from a browser (WHIP) accept requests from any origin, because players and embeds run on other sites.
 
 ## Client addresses and TRUST_PROXY
 
-The API's rate limits key on the client's address. By default it is the address of the TCP connection. Behind a proxy, that is the proxy's address for everyone, so set `TRUST_PROXY=true` and have the proxy replace `X-Forwarded-For` with the client's address. Leave it `false` when nothing sits in front of the API: anyone could then send their own `X-Forwarded-For` and dodge the limits.
+The API's rate limits key on the client's address. By default it is the address of the TCP connection. Behind a proxy, that is the proxy's address for everyone, so tell the API which peers are yours:
+
+- `TRUSTED_PROXIES`: the addresses or CIDR ranges your proxies and your CDN send from, comma-separated, for example `172.16.0.0/12` for the Compose network plus your CDN's published ranges. Only a peer inside them is believed, and `X-Forwarded-For` is read from the right, past every trusted hop, so Cloudflare → Caddy → API finds the viewer and not a Cloudflare edge.
+- `CLIENT_IP_HEADER`: a header your CDN sets to the client's address, such as `CF-Connecting-IP`. It is read first, and only from a trusted peer.
+- `TRUST_PROXY=true`: the simple case of one proxy you control in front of the API. Any peer is believed, and the API reads the last `X-Forwarded-For` entry, the one your proxy appended. `TRUSTED_PROXIES` replaces it when set.
+
+Leave all three unset when nothing sits in front of the API: anyone could then send their own `X-Forwarded-For` and dodge the limits.
 
 ## Rate limits
 
-| What                                   | Limit                                 |
-| -------------------------------------- | ------------------------------------- |
-| View counting                          | 30 per minute per client address      |
-| MCP requests                           | 120 per minute per client address     |
-| Worker tokens (`/api/internal/token`)  | 10 per minute per client address      |
-| Refused stream keys                    | 10 per minute per encoder address     |
-| Upload part signing                    | 100 per 5 seconds per upload          |
-| Sign-up, sign-in and other auth routes | Better Auth's defaults, in production |
+| What                                        | Limit                                 | Setting                                    |
+| ------------------------------------------- | ------------------------------------- | ------------------------------------------ |
+| View counting                               | 30 per minute per client address      | `RATE_LIMIT_VIEWS_PER_MINUTE`              |
+| MCP requests                                | 120 per minute per client address     | `RATE_LIMIT_MCP_PER_MINUTE`                |
+| Worker tokens (`/api/internal/token`)       | 10 per minute per client address      | `RATE_LIMIT_WORKER_TOKENS_PER_MINUTE`      |
+| Refused stream keys                         | 10 per minute per encoder address     | `RATE_LIMIT_LIVE_AUTH_FAILURES_PER_MINUTE` |
+| Refused stream keys, any encoder            | 120 per minute per caller (MediaMTX)  |                                            |
+| Ingest events (`/api/internal/live/events`) | 600 per minute per caller             |                                            |
+| WebRTC playback offers                      | 10 per minute per client address      |                                            |
+| Upload part signing                         | 100 per 5 seconds per upload          | `RATE_LIMIT_UPLOAD_PARTS_PER_5_SECONDS`    |
+| Sign-up, sign-in and other auth routes      | Better Auth's defaults, in production |                                            |
 
-The first five are counted in each API process's memory. Better Auth counts in Redis. Other API routes have no rate limit: put one in your proxy if you need it.
+All of them are counted in Redis, so every API process shares one count per client and a restart resets nothing. If Redis does not answer, the request is let through and the error is logged. Other API routes have no rate limit: put one in your proxy if you need it.
 
 ## Outgoing requests
 
@@ -115,6 +160,18 @@ Webhook URLs, uploads from a URL and simulcast targets make the API connect to a
 
 ## Updates
 
-Security fixes ship as new releases. Watch the repository's releases on GitHub and [upgrade](/docs/self-hosting/upgrading) when one comes out. Update the base images too: `pull` fetches new builds of Postgres, Redis and MinIO when their tags move.
+Security fixes ship as new releases. Watch the repository's releases on GitHub and [upgrade](/docs/self-hosting/upgrading) when one comes out. The compose file pins Postgres, Redis and MinIO by digest, and each release moves them to current builds; `pull` alone never changes them.
+
+## Verify the images
+
+Every pull request and every release scans the Vidcastx images with [Trivy](https://trivy.dev): a critical vulnerability that has a fix stops the release. Each release also attaches an SBOM and a build provenance attestation, and signs every image with [cosign](https://docs.sigstore.dev/cosign/) without a long-lived key: the signature carries a certificate for the release workflow, recorded in the public Rekor log. Check one before you run it:
+
+```bash
+cosign verify ghcr.io/pixelactstudio/vidcastx-api:1.2.3 \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp '^https://github.com/pixelactstudio/vidcastx/\.github/workflows/release-images\.yml@'
+```
+
+Do the same for `vidcastx-app`, `vidcastx-transcoder` and `vidcastx-live-worker`. Images you build yourself (`VIDCASTX_TAG=local`) are not signed.
 
 To report a vulnerability, use GitHub's private vulnerability reporting on the repository. Do not open a public issue.

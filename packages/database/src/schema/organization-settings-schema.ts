@@ -1,0 +1,72 @@
+import { relations } from "drizzle-orm";
+import { boolean, integer, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+
+import { organization } from "./auth-schema";
+import { folders } from "./folder-schema";
+import { liveStreamLatencyEnum } from "./live-stream-schema";
+import { visibilityEnum } from "./video-schema";
+
+/**
+ * One organization's defaults for what it creates: new videos and live
+ * streams, its AI runs, the trash and playback tokens, plus branding kept
+ * for later use. One row per organization, created with the column defaults
+ * the first time it is read. A null column falls back to the instance's
+ * default (an env var or the API's constant), so changing that default
+ * still reaches every organization that never set its own.
+ */
+export const organizationSettings = pgTable("organization_settings", {
+  orgId: text("org_id")
+    .primaryKey()
+    .references(() => organization.id, { onDelete: "cascade" }),
+
+  /** Visibility of new videos and live streams when the request names none. */
+  defaultVisibility: visibilityEnum("default_visibility").notNull().default("private"),
+  /** Folder new videos and live streams go to when the request names none. Cleared when the folder is deleted. */
+  defaultFolderId: text("default_folder_id").references(() => folders.id, { onDelete: "set null" }),
+
+  /** Master switch: off, no AI run starts for this organization's videos. */
+  aiEnabled: boolean("ai_enabled").notNull().default(true),
+  /** Transcript and captions; every other stage reads the transcript, so off means no run. */
+  aiCaptions: boolean("ai_captions").notNull().default(true),
+  aiChapters: boolean("ai_chapters").notNull().default(true),
+  aiSummary: boolean("ai_summary").notNull().default(true),
+  /** Automatic caption translation into `captionLanguages`. */
+  aiTranslation: boolean("ai_translation").notNull().default(true),
+  /** Languages captions are translated into (BCP 47 tags). Null: the instance's `AI_CAPTION_LANGUAGES`. */
+  captionLanguages: text("caption_languages").array(),
+
+  /** Days a trashed video is kept before it is deleted for good. Null: the instance default. */
+  trashRetentionDays: integer("trash_retention_days"),
+  /** Lifetime of a playback token minted without `ttlSeconds`. Null: the instance default. */
+  playbackTokenTtlSeconds: integer("playback_token_ttl_seconds"),
+
+  /** Defaults of new live streams. */
+  liveLatency: liveStreamLatencyEnum("live_latency").notNull().default("standard"),
+  liveDvrWindowSeconds: integer("live_dvr_window_seconds").notNull().default(0),
+  liveRecordingEnabled: boolean("live_recording_enabled").notNull().default(true),
+  liveReconnectWindowSeconds: integer("live_reconnect_window_seconds").notNull().default(60),
+  /** Visibility of the video a session's recording becomes. Null: the stream's own. */
+  liveRecordingVisibility: visibilityEnum("live_recording_visibility"),
+
+  /** Branding, stored now for the player and watch page to use later. */
+  brandName: text("brand_name"),
+  brandAccentColor: text("brand_accent_color"),
+  brandLogoUrl: text("brand_logo_url"),
+
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at")
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
+});
+
+export const organizationSettingsRelations = relations(organizationSettings, ({ one }) => ({
+  organization: one(organization, {
+    fields: [organizationSettings.orgId],
+    references: [organization.id],
+  }),
+  defaultFolder: one(folders, {
+    fields: [organizationSettings.defaultFolderId],
+    references: [folders.id],
+  }),
+}));

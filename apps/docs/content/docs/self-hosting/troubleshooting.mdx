@@ -14,13 +14,14 @@ docker compose -f docker-compose.prod.yml --env-file prod.env logs --since 30m a
 
 ## The stack does not start
 
-| What you see                                                              | Cause and fix                                                                                                                                                               |
-| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `required variable POSTGRES_PASSWORD is missing a value` from Compose     | A required setting in `prod.env` is empty. Fill it in, as in [Install](/docs/self-hosting/install). The message names the setting.                                          |
-| The API exits with `❌ Invalid environment variables:` and a list         | A setting has the wrong format, such as a URL without a scheme or a `PLAYBACK_SIGNING_SECRET` shorter than 32 characters. The list names each one.                          |
-| The API exits with a message about AI settings                            | The AI settings are half set, such as `AI_LLM_PROVIDER=anthropic` without `ANTHROPIC_API_KEY`. The message says what is missing. See [AI providers](/docs/self-hosting/ai). |
-| `service "migrate" didn't complete successfully` and the API never starts | A migration failed. See [Migrations fail](#migrations-fail).                                                                                                                |
-| The worker stays unhealthy or restarts                                    | It cannot reach the API or Redis, or the API refuses its secret. See [The workers cannot reach the API](#the-workers-cannot-reach-the-api).                                 |
+| What you see                                                              | Cause and fix                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `required variable POSTGRES_PASSWORD is missing a value` from Compose     | A required setting in `prod.env` is empty. Fill it in, as in [Install](/docs/self-hosting/install). The message names the setting.                                                                                                                                                                                  |
+| The API exits with `❌ Invalid environment variables:` and a list         | A setting has the wrong format, such as a URL without a scheme or a `PLAYBACK_SIGNING_SECRET` shorter than 32 characters. The list names each one.                                                                                                                                                                  |
+| The API exits with a message about AI settings                            | The AI settings are half set, such as `AI_LLM_PROVIDER=anthropic` without `ANTHROPIC_API_KEY`. The message says what is missing. See [AI providers](/docs/self-hosting/ai).                                                                                                                                         |
+| `service "migrate" didn't complete successfully` and the API never starts | A migration failed. See [Migrations fail](#migrations-fail).                                                                                                                                                                                                                                                        |
+| The worker stays unhealthy or restarts                                    | It cannot reach the API or Redis, or the API refuses its secret. See [The workers cannot reach the API](#the-workers-cannot-reach-the-api).                                                                                                                                                                         |
+| `[config] ...` lines, then `Invalid configuration` from the API           | Two settings contradict each other, such as an `APP_URL` missing from `TRUSTED_ORIGINS` or `EMAIL_VERIFICATION_REQUIRED=true` without `SMTP_HOST`. Each line names the settings and why. `[config]` warnings, such as different host names for the app and the API or `http://` in production, do not stop the API. |
 
 ## Migrations fail
 
@@ -93,23 +94,29 @@ A video with no update for `STALE_JOB_TIMEOUT_MINUTES` (default `180`) is re-que
 
 Once the cause is fixed, retry a failed video with **Retry** on its page or `POST /api/v1/videos/{id}/retry`.
 
-When the worker log shows `[Worker API] Network error notifying API`, the worker cannot report to the API: check that its `API_URL` reaches the API. When long sources take more than three hours to transcode on your machine, raise `STALE_JOB_TIMEOUT_MINUTES`.
+When the worker log shows `could not report to the API; retrying` or `API request failed` lines, the worker cannot report to the API: check that its `API_URL` reaches the API. When long sources take more than three hours to transcode on your machine, raise `STALE_JOB_TIMEOUT_MINUTES`.
+
+A transcode whose FFmpeg stops making progress stops reporting too, so the reaper takes the video back; the worker log shows `stopped making progress`. Raise `TRANSCODE_STALL_TIMEOUT_SECONDS` only if a slow network mount makes healthy runs pause for that long.
 
 ## A video failed
 
-The API shows only `Processing failed`. The cause is in the database:
+The API shows a short reason in `failureReason`, such as `The file could not be read as a video; it may be damaged or in an unsupported format` ([the full list](/docs/video/transcoding#why-a-video-fails)). The worker's code for it is in the database:
 
 ```sql
 SELECT id, error_reason, updated_at FROM video WHERE status = 'failed' ORDER BY updated_at DESC LIMIT 20;
 ```
 
-| `error_reason`               | Cause                                                                                                                  |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `Source file is missing`     | The video reached the queue with no source file recorded.                                                              |
-| `Processing timed out`       | The reaper gave up after its re-queues. See [Videos stay processing](#videos-stay-processing).                         |
-| An FFmpeg or storage message | The transcode failed on its last attempt. The worker log has each attempt as `[Job <id>] Failed:` with the full error. |
+| `error_reason`                              | Cause                                                                                                                                             |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Source file is missing`                    | The video reached the queue with no source file recorded.                                                                                         |
+| `Processing timed out`                      | The reaper gave up after its re-queues. See [Videos stay processing](#videos-stay-processing).                                                    |
+| `unreadable_input: …`, `no_video_stream: …` | FFmpeg cannot read the file. It failed at once, without retries.                                                                                  |
+| `input_too_long: …`, `input_too_large: …`   | The source is over one of the `TRANSCODE_MAX_*` limits.                                                                                           |
+| `insufficient_storage: …`                   | The scratch volume (`transcoder_tmp`) is full. Free space or lower `CONCURRENT_JOBS`.                                                             |
+| `timed_out: …`                              | An FFmpeg run stalled or went past `TRANSCODE_TIMEOUT_FACTOR` times the duration.                                                                 |
+| `storage_error: …`, `internal: …`           | Storage or something else failed on every attempt. The worker log has a `transcode failed` line per attempt, with FFmpeg's own words in `stderr`. |
 
-A source that FFmpeg cannot read fails the same way every time. Check it with `ffprobe` on your own machine before uploading it again.
+The worker logs JSON lines; filter them by video with `docker compose -f docker-compose.prod.yml --env-file prod.env logs worker | grep vid_…`. A source that FFmpeg cannot read fails the same way every time. Check it with `ffprobe` on your own machine before uploading it again.
 
 ## The workers cannot reach the API
 
@@ -163,5 +170,6 @@ docker compose -f docker-compose.prod.yml --env-file prod.env logs api | grep '\
 | `The live stream is already live`                    | Another encoder publishes with the same key. Stop it first.                                           |
 | `The live stream publishes to another ingest server` | With several servers, the encoder uses the wrong address. Use the stream's own `rtmpUrl` or `srtUrl`. |
 | `Recording storage is nearly full`                   | The recordings volume is below `LIVE_RECORDING_MIN_FREE_MB`. Free space on that machine.              |
+| `No live worker is free to process the stream`       | Every live worker runs `LIVE_MAX_STREAMS_PER_WORKER` sessions. Add a worker or raise the limit.       |
 
 After 10 refused attempts in a minute, the API logs `[live] Ingest auth rate limit exceeded` and refuses further attempts from that address for up to a minute. No `Refused` line at all means the connection never reached the API: check the ports, then the `mediamtx` log. [Live streaming](/docs/self-hosting/live) covers the setup.

@@ -5,8 +5,11 @@
 #
 # The Vidcastx images are pulled from the registry (ghcr.io/pixelactstudio, multi-arch: amd64 and arm64):
 # VIDCASTX_TAG in prod.env picks the release, and `latest` is the newest one. To build them from this
-# checkout instead, set VIDCASTX_TAG=local and add --build to the command above. VIDCASTX_REGISTRY points
-# the images at a mirror or a fork.
+# checkout instead, set VIDCASTX_TAG=local and add --build to the command above: until the first release is
+# published that is the only way. VIDCASTX_REGISTRY points the images at a mirror or a fork.
+#
+# The web app and the API must share one host name (a reverse proxy sends /api/* to the API and the rest
+# to the web app): APP_URL and API_PUBLIC_URL with different host names make signing in loop.
 #
 # Published ports: the web app, the API and MinIO (browsers upload parts and load video
 # segments straight from the bucket via presigned URLs). The MinIO console stays on 127.0.0.1.
@@ -29,14 +32,37 @@ name: vidcastx
 x-api-build: &api-build
   context: .
   dockerfile: apps/api/Dockerfile
+  # Baked into the image: /health and /version report them.
+  args:
+    VIDCASTX_VERSION: ${VIDCASTX_TAG:-local}
+    VIDCASTX_REVISION: ${VIDCASTX_REVISION:-}
+
+# Every container's log is rotated: the API writes a line per request, and Docker keeps logs forever by default.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: ${LOG_MAX_SIZE:-50m}
+    max-file: "${LOG_MAX_FILES:-5}"
 
 x-restart: &restart
   restart: unless-stopped
+  logging: *logging
 
 x-api-env: &api-env
   NODE_ENV: production
   PORT: "4001"
-  DATABASE_URL: postgresql://${POSTGRES_USER:-vidcastx}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-vidcastx}
+  # The API's own role (postgres-roles below): it reads and writes the tables but cannot change the schema.
+  # DATABASE_URL in prod.env replaces it, for a managed Postgres (docs: External data stores).
+  DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_APP_USER:-vidcastx_app}:${POSTGRES_APP_PASSWORD:-}@postgres:5432/${POSTGRES_DB:-vidcastx}}
+
+# The owner role, used by migrate and postgres-roles only: migrations change the schema.
+# MIGRATION_DATABASE_URL in prod.env replaces it, for a managed Postgres.
+x-owner-database-url: &owner-database-url ${MIGRATION_DATABASE_URL:-postgresql://${POSTGRES_USER:-vidcastx}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-vidcastx}}
+
+# The bucket user minio-init creates: objects in S3_BUCKET_NAME only. The MinIO root keys stay with MinIO.
+x-s3-keys: &s3-keys
+  S3_ACCESS_KEY_ID: ${MINIO_APP_USER:-vidcastx-app}
+  S3_SECRET_ACCESS_KEY: ${MINIO_APP_PASSWORD:-}
 
 services:
   # ----------------------------------------------------------------------------------------
@@ -44,11 +70,18 @@ services:
   # ----------------------------------------------------------------------------------------
   postgres:
     <<: *restart
-    image: pgvector/pgvector:pg16
+    # Data-store images are pinned by version and digest: `docker compose pull` never moves them on its own. A
+    # Vidcastx release (Renovate) moves them, and the release notes say so. Keep Postgres on major 16: a new
+    # major needs a dump and restore (see the upgrade guide).
+    image: pgvector/pgvector:0.8.7-pg16-trixie@sha256:c28c0b700f3f1b5eec14082b31ad6e7c8a566d14386323609c615315e7c0ffc8
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-vidcastx}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB:-vidcastx}
+    # Docker's default /dev/shm is 64 MB, too small for parallel queries and pgvector index builds ("could not
+    # resize shared memory segment"). POSTGRES_SHARED_BUFFERS: about a quarter of the memory Postgres may use.
+    shm_size: ${POSTGRES_SHM_SIZE:-256mb}
+    command: ["postgres", "-c", "shared_buffers=${POSTGRES_SHARED_BUFFERS:-128MB}"]
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -59,7 +92,7 @@ services:
 
   redis:
     <<: *restart
-    image: redis:7-alpine
+    image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD}"]
     environment:
       REDISCLI_AUTH: ${REDIS_PASSWORD}
@@ -74,7 +107,8 @@ services:
   minio:
     <<: *restart
     # Docker Hub no longer serves minio/minio; this image is distroless (no shell, no curl).
-    image: cgr.dev/chainguard/minio:latest
+    # Chainguard publishes only `latest` for free, so the digest is the version.
+    image: cgr.dev/chainguard/minio:latest@sha256:f0c756e741c11dc1f85618403c28c39915cd5618ce41437aac80dfdfc4579d6d
     command: ["server", "/data", "--console-address", ":9001"]
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-vidcastx}
@@ -85,17 +119,23 @@ services:
       - "${MINIO_PORT:-9000}:9000"
       - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
 
-  # One-shot: creates the bucket. It stays private: playback goes through the API, which hands
-  # out short-lived presigned URLs. The client image has no shell, so `mc` runs directly and
-  # reads its alias from MC_HOST_<alias>.
+  # One-shot, on every start: waits for MinIO, creates the bucket and the services' bucket user
+  # (deploy/minio-init.sh). The bucket stays private: playback goes through the API, which hands out
+  # short-lived presigned URLs. The -dev image has a shell; `mc` reads its alias from MC_HOST_<alias>.
   minio-init:
-    image: cgr.dev/chainguard/minio-client:latest
+    image: cgr.dev/chainguard/minio-client:latest-dev@sha256:14513c0616d5924e898e2b626e2ab98669b106de235b43334c944c7e9f053ad4
     depends_on:
       - minio
+    entrypoint: ["/bin/sh", "/minio-init.sh"]
     environment:
       MC_HOST_vidcastx: http://${MINIO_ROOT_USER:-vidcastx}:${MINIO_ROOT_PASSWORD}@minio:9000
-    command: ["mb", "--ignore-existing", "vidcastx/${S3_BUCKET_NAME:-vidcastx}"]
-    restart: on-failure
+      BUCKET: ${S3_BUCKET_NAME:-vidcastx}
+      APP_USER: ${MINIO_APP_USER:-vidcastx-app}
+      APP_PASSWORD: ${MINIO_APP_PASSWORD:-}
+    volumes:
+      - ./deploy/minio-init.sh:/minio-init.sh:ro
+    restart: "no"
+    logging: *logging
 
   # ----------------------------------------------------------------------------------------
   # Vidcastx
@@ -108,11 +148,31 @@ services:
     pull_policy: missing
     build: *api-build
     command: ["/app/migrate"]
-    environment: *api-env
+    environment:
+      <<: *api-env
+      DATABASE_URL: *owner-database-url
     depends_on:
       postgres:
         condition: service_healthy
     restart: "no"
+    logging: *logging
+
+  # One-shot, after the migrations on every start: creates the API's role and grants it the tables
+  # (deploy/postgres-roles.sh). The owner role above, a superuser, is used only by migrate and this job.
+  postgres-roles:
+    image: pgvector/pgvector:0.8.7-pg16-trixie@sha256:c28c0b700f3f1b5eec14082b31ad6e7c8a566d14386323609c615315e7c0ffc8
+    entrypoint: ["/bin/sh", "/postgres-roles.sh"]
+    environment:
+      OWNER_URL: *owner-database-url
+      APP_USER: ${POSTGRES_APP_USER:-vidcastx_app}
+      APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-}
+    volumes:
+      - ./deploy/postgres-roles.sh:/postgres-roles.sh:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
+    logging: *logging
 
   api:
     <<: *restart
@@ -121,23 +181,26 @@ services:
     pull_policy: missing
     build: *api-build
     environment:
-      <<: *api-env
-      REDIS_HOST: redis
-      REDIS_PORT: "6379"
+      <<: [*api-env, *s3-keys]
+      # REDIS_HOST and REDIS_PORT in prod.env replace the bundled Redis (docs: External data stores).
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
       REDIS_PASSWORD: ${REDIS_PASSWORD}
+      # Managed Redis: a redis:// or rediss:// URL replaces REDIS_HOST and REDIS_PORT above.
+      REDIS_URL: ${REDIS_URL:-}
+      REDIS_USERNAME: ${REDIS_USERNAME:-}
+      REDIS_TLS: ${REDIS_TLS:-false}
       # Storage. The API talks to the bucket on the internal address; presigned URLs handed to
       # browsers are signed for S3_PUBLIC_ENDPOINT, the address browsers reach MinIO at.
       S3_ENDPOINT: http://minio:9000
       S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:?set S3_PUBLIC_ENDPOINT}
       S3_REGION: us-east-1
-      S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-vidcastx}
-      S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
       S3_BUCKET_NAME: ${S3_BUCKET_NAME:-vidcastx}
       S3_FORCE_PATH_STYLE: "true"
       # Public addresses
       API_PUBLIC_URL: ${API_PUBLIC_URL:?set API_PUBLIC_URL}
       BETTER_AUTH_URL: ${API_PUBLIC_URL}
-      TRUSTED_ORIGINS: ${APP_URL:?set APP_URL}
+      TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-${APP_URL:?set APP_URL}}
       APP_URL: ${APP_URL}
       # Secrets
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
@@ -146,6 +209,14 @@ services:
       TRANSCODER_SECRET: ${TRANSCODER_SECRET:?set TRANSCODER_SECRET}
       LIVE_WORKER_SECRET: ${LIVE_WORKER_SECRET:-}
       TRUST_PROXY: ${TRUST_PROXY:-false}
+      # Client addresses behind proxies and CDNs, and the rate limits (empty: the defaults)
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
+      RATE_LIMIT_VIEWS_PER_MINUTE: ${RATE_LIMIT_VIEWS_PER_MINUTE:-}
+      RATE_LIMIT_MCP_PER_MINUTE: ${RATE_LIMIT_MCP_PER_MINUTE:-}
+      RATE_LIMIT_WORKER_TOKENS_PER_MINUTE: ${RATE_LIMIT_WORKER_TOKENS_PER_MINUTE:-}
+      RATE_LIMIT_LIVE_AUTH_FAILURES_PER_MINUTE: ${RATE_LIMIT_LIVE_AUTH_FAILURES_PER_MINUTE:-}
+      RATE_LIMIT_UPLOAD_PARTS_PER_5_SECONDS: ${RATE_LIMIT_UPLOAD_PARTS_PER_5_SECONDS:-}
       # Segment delivery: presigned (default) or cdn, with this API as the CDN's origin
       PLAYBACK_DELIVERY: ${PLAYBACK_DELIVERY:-presigned}
       PLAYBACK_CDN_URL: ${PLAYBACK_CDN_URL:-}
@@ -165,6 +236,9 @@ services:
       # Live streaming (off by default) and the live streams one organization may have
       LIVE_ENABLED: ${LIVE_ENABLED:-false}
       LIVE_MAX_STREAMS_PER_ORG: ${LIVE_MAX_STREAMS_PER_ORG:-10}
+      LIVE_START_TIMEOUT_SECONDS: ${LIVE_START_TIMEOUT_SECONDS:-120}
+      LIVE_WEBRTC_MAX_VIEWERS: ${LIVE_WEBRTC_MAX_VIEWERS:-100}
+      LIVE_MAX_SESSION_SECONDS: ${LIVE_MAX_SESSION_SECONDS:-43200}
       # Longest DVR window a stream may set (seconds); the live worker keeps that much on live_hls
       LIVE_DVR_MAX_SECONDS: ${LIVE_DVR_MAX_SECONDS:-14400}
       # Live ingest: MediaMTX's control API, the live worker's read password, and the ingest addresses
@@ -184,6 +258,7 @@ services:
       LIVE_INGEST_SERVERS: ${LIVE_INGEST_SERVERS:-}
       # Encrypts simulcast targets' stream keys at rest (64 hex characters); empty: simulcast is unavailable
       SIMULCAST_ENCRYPTION_KEY: ${SIMULCAST_ENCRYPTION_KEY:-}
+      SIMULCAST_PREVIOUS_ENCRYPTION_KEYS: ${SIMULCAST_PREVIOUS_ENCRYPTION_KEYS:-}
       # Email (all optional; empty SMTP_HOST means emails are only logged and sign-up needs no verification)
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
@@ -212,6 +287,22 @@ services:
       AI_EMBEDDINGS_MODEL: ${AI_EMBEDDINGS_MODEL:-}
       AI_CAPTION_LANGUAGES: ${AI_CAPTION_LANGUAGES:-}
       AI_WORKER_ENABLED: ${AI_WORKER_ENABLED:-true}
+      # Logs: level, json or text, and an optional Sentry-compatible DSN for errors
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      ERROR_REPORTING_DSN: ${ERROR_REPORTING_DSN:-}
+      # off, or read-only during upgrades and backups (changes answer 503, playback stays up)
+      MAINTENANCE_MODE: ${MAINTENANCE_MODE:-off}
+      # GET /status (queue counts, workers) answers only with this bearer token; unset, 404
+      STATUS_TOKEN: ${STATUS_TOKEN:-}
+      # Traces are exported only when a collector is set
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      # What this process runs: all, or a subset of http, webhooks, ingest, ai and cron
+      API_ROLES: ${API_ROLES:-all}
+      # Optional subsystems, on by default; off, their routes answer 404
+      MCP_ENABLED: ${MCP_ENABLED:-true}
+      URL_INGEST_ENABLED: ${URL_INGEST_ENABLED:-true}
+      WEBHOOKS_ENABLED: ${WEBHOOKS_ENABLED:-true}
     depends_on:
       postgres:
         condition: service_healthy
@@ -219,12 +310,17 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
+      postgres-roles:
+        condition: service_completed_successfully
       minio-init:
         condition: service_completed_successfully
     ports:
       - "${API_PORT:-4001}:4001"
+    # On stop the API drains its webhook, URL-import and AI workers for up to 60 s (apps/api/src/index.ts);
+    # Docker's default 10 s would kill it first.
+    stop_grace_period: 75s
     healthcheck:
-      # The image has bash but no curl: speak HTTP over /dev/tcp. /ready checks Postgres and Redis.
+      # The image has bash but no curl: speak HTTP over /dev/tcp. /ready checks Postgres, Redis and the bucket.
       test:
         - CMD
         - bash
@@ -281,23 +377,48 @@ services:
       dockerfile: workers/transcoder/Dockerfile
     environment:
       NODE_ENV: production
-      REDIS_HOST: redis
-      REDIS_PORT: "6379"
+      # REDIS_HOST and REDIS_PORT in prod.env replace the bundled Redis (docs: External data stores).
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
       REDIS_PASSWORD: ${REDIS_PASSWORD}
+      # Managed Redis: a redis:// or rediss:// URL replaces REDIS_HOST and REDIS_PORT above.
+      REDIS_URL: ${REDIS_URL:-}
+      REDIS_USERNAME: ${REDIS_USERNAME:-}
+      REDIS_TLS: ${REDIS_TLS:-false}
       S3_ENDPOINT: http://minio:9000
       S3_REGION: us-east-1
-      S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-vidcastx}
-      S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
+      <<: *s3-keys
       S3_BUCKET_NAME: ${S3_BUCKET_NAME:-vidcastx}
       S3_FORCE_PATH_STYLE: "true"
       API_URL: http://api:4001
       TRANSCODER_SECRET: ${TRANSCODER_SECRET}
       # The only client ID the API accepts (apps/api/src/modules/internal); the secret is TRANSCODER_SECRET.
       TRANSCODER_ID: worker-transcoder
-      HW_ENCODER: ${HW_ENCODER:-libx264}
+      # TRANSCODER_HW_ENCODER sets the transcoder alone; HW_ENCODER still sets both workers.
+      HW_ENCODER: ${TRANSCODER_HW_ENCODER:-${HW_ENCODER:-libx264}}
       CONCURRENT_JOBS: ${CONCURRENT_JOBS:-2}
       SHUTDOWN_GRACE_SECONDS: ${SHUTDOWN_GRACE_SECONDS:-30}
       HEALTH_PORT: "4100"
+      # Empty means the worker's default (see the docs' configuration page).
+      LOG_LEVEL: ${LOG_LEVEL:-}
+      TRANSCODE_MAX_HEIGHT: ${TRANSCODE_MAX_HEIGHT:-}
+      TRANSCODE_LADDER: ${TRANSCODE_LADDER:-}
+      TRANSCODE_PRESET: ${TRANSCODE_PRESET:-}
+      TRANSCODE_CRF: ${TRANSCODE_CRF:-}
+      TRANSCODE_AUDIO_BITRATE_KBPS: ${TRANSCODE_AUDIO_BITRATE_KBPS:-}
+      TRANSCODE_SEGMENT_SECONDS: ${TRANSCODE_SEGMENT_SECONDS:-}
+      TRANSCODE_LOUDNORM: ${TRANSCODE_LOUDNORM:-}
+      TRANSCODE_OUTPUTS: ${TRANSCODE_OUTPUTS:-}
+      TRANSCODE_PREVIEW_SECONDS: ${TRANSCODE_PREVIEW_SECONDS:-}
+      TRANSCODE_STORYBOARD_MAX_FRAMES: ${TRANSCODE_STORYBOARD_MAX_FRAMES:-}
+      TRANSCODE_POSTER_SECONDS: ${TRANSCODE_POSTER_SECONDS:-}
+      TRANSCODE_STALL_TIMEOUT_SECONDS: ${TRANSCODE_STALL_TIMEOUT_SECONDS:-}
+      TRANSCODE_TIMEOUT_FACTOR: ${TRANSCODE_TIMEOUT_FACTOR:-}
+      TRANSCODE_MAX_DURATION_SECONDS: ${TRANSCODE_MAX_DURATION_SECONDS:-}
+      TRANSCODE_MAX_SOURCE_BYTES: ${TRANSCODE_MAX_SOURCE_BYTES:-}
+      TRANSCODE_MAX_PIXELS: ${TRANSCODE_MAX_PIXELS:-}
+      TRANSCODE_MAX_STREAMS: ${TRANSCODE_MAX_STREAMS:-}
+      TRANSCODE_MIN_FREE_MB: ${TRANSCODE_MIN_FREE_MB:-}
     depends_on:
       redis:
         condition: service_healthy
@@ -306,6 +427,11 @@ services:
     # Transcodes work in the temp dir; a volume keeps large videos off the container layer.
     volumes:
       - transcoder_tmp:/tmp
+    # FFmpeg takes every core it can. With fewer CPU shares than the default (1024) the API, the web app and
+    # Postgres win when the machine is busy; WORKER_CPUS and WORKER_MEMORY cap it outright (0: no cap).
+    cpu_shares: ${WORKER_CPU_SHARES:-256}
+    cpus: ${WORKER_CPUS:-0}
+    mem_limit: ${WORKER_MEMORY:-0}
     stop_grace_period: 60s
     healthcheck:
       test:
@@ -372,7 +498,13 @@ services:
       live-worker:
         condition: service_started
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9997/v3/paths/list"]
+      # The control API asks the API about every caller (LIVE-05): check it as the API's own user, and
+      # count any answer (a 401 too, as when the API is down) as MediaMTX being up.
+      test:
+        [
+          "CMD-SHELL",
+          'wget -S --spider -T 4 "http://vidcastx-api:$${LIVE_READ_SECRET}@127.0.0.1:9997/v3/paths/list" 2>&1 | grep -q ''HTTP/1.1 [24]0''',
+        ]
       interval: 10s
       timeout: 5s
       retries: 6
@@ -427,9 +559,14 @@ services:
       dockerfile: workers/live/Dockerfile
     environment:
       NODE_ENV: production
-      REDIS_HOST: redis
-      REDIS_PORT: "6379"
+      # REDIS_HOST and REDIS_PORT in prod.env replace the bundled Redis (docs: External data stores).
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
       REDIS_PASSWORD: ${REDIS_PASSWORD}
+      # Managed Redis: a redis:// or rediss:// URL replaces REDIS_HOST and REDIS_PORT above.
+      REDIS_URL: ${REDIS_URL:-}
+      REDIS_USERNAME: ${REDIS_USERNAME:-}
+      REDIS_TLS: ${REDIS_TLS:-false}
       API_URL: http://api:4001
       # The API accepts this client ID with LIVE_WORKER_SECRET, or TRANSCODER_SECRET when that is unset.
       LIVE_WORKER_ID: worker-live
@@ -438,7 +575,9 @@ services:
       LIVE_READ_SECRET: ${LIVE_READ_SECRET:-}
       MEDIAMTX_HOST: ${MEDIAMTX_HOST:-mediamtx}
       LIVE_MAX_STREAMS_PER_WORKER: ${LIVE_MAX_STREAMS_PER_WORKER:-4}
-      HW_ENCODER: ${HW_ENCODER:-libx264}
+      HW_ENCODER: ${LIVE_HW_ENCODER:-${HW_ENCODER:-libx264}}
+      LIVE_PRESET: ${LIVE_PRESET:-veryfast}
+      LIVE_MAX_HEIGHT: ${LIVE_MAX_HEIGHT:-}
       LIVE_HTTP_PORT: "4200"
       # Registered in Redis as the owner of the streams it runs; the API proxies playback to it.
       LIVE_INTERNAL_URL: http://live-worker:4200
@@ -451,8 +590,7 @@ services:
       LIVE_RECORDING_MIN_FREE_MB: ${LIVE_RECORDING_MIN_FREE_MB:-2048}
       S3_ENDPOINT: http://minio:9000
       S3_REGION: us-east-1
-      S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-vidcastx}
-      S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
+      <<: *s3-keys
       S3_BUCKET_NAME: ${S3_BUCKET_NAME:-vidcastx}
       S3_FORCE_PATH_STYLE: "true"
       # Live captions (opt-in per stream) use the same speech-to-text provider as the API's AI.
@@ -464,11 +602,18 @@ services:
         condition: service_healthy
       api:
         condition: service_healthy
-    # The sliding HLS windows (a few MB per stream), and MediaMTX's recordings (the whole session,
-    # until it is uploaded: size this volume for your longest streams).
+    # The HLS windows (a few MB per stream, bitrate x window for a DVR stream: LIVE_DVR_MAX_SECONDS),
+    # and MediaMTX's recordings (the whole session, until it is uploaded: size this volume for your
+    # longest streams). The worker deletes session folders a restart or crash left behind.
     volumes:
       - live_hls:/var/lib/vidcastx-live
       - live_recordings:/var/lib/vidcastx-recordings
+    # Longer than LIVE_SHUTDOWN_GRACE_SECONDS (default 10), so its sessions move to another worker before Docker
+    # kills it. Raise both together.
+    stop_grace_period: 30s
+    # Caps for the live FFmpeg encoders (0: no cap). Live is real-time, so it keeps the default CPU shares.
+    cpus: ${LIVE_WORKER_CPUS:-0}
+    mem_limit: ${LIVE_WORKER_MEMORY:-0}
     healthcheck:
       test:
         [
@@ -481,6 +626,49 @@ services:
       timeout: 5s
       retries: 6
       start_period: 5s
+
+  # ----------------------------------------------------------------------------------------
+  # Backups: the `backup` profile, off by default (`--profile backup` or COMPOSE_PROFILES=backup)
+  # ----------------------------------------------------------------------------------------
+
+  # Dumps the database to BACKUP_DIRECTORY/db every BACKUP_INTERVAL_HOURS and keeps BACKUP_KEEP_DAYS of
+  # dumps (deploy/backup-db.sh). Same image as postgres, so pg_dump matches the server.
+  backup-db:
+    <<: *restart
+    profiles: ["backup"]
+    image: pgvector/pgvector:0.8.7-pg16-trixie@sha256:c28c0b700f3f1b5eec14082b31ad6e7c8a566d14386323609c615315e7c0ffc8
+    entrypoint: ["/bin/sh", "/backup-db.sh"]
+    environment:
+      OWNER_URL: *owner-database-url
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./deploy/backup-db.sh:/backup-db.sh:ro
+      - ${BACKUP_DIRECTORY:-./backups}:/backups
+    depends_on:
+      postgres-roles:
+        condition: service_completed_successfully
+
+  # Copies the bucket to BACKUP_DIRECTORY/bucket on the same schedule, then, with BACKUP_S3_PATH set, the whole
+  # BACKUP_DIRECTORY to an S3 bucket off the machine (deploy/backup-bucket.sh). Root: it writes the host folder.
+  backup-bucket:
+    <<: *restart
+    profiles: ["backup"]
+    image: cgr.dev/chainguard/minio-client:latest-dev@sha256:14513c0616d5924e898e2b626e2ab98669b106de235b43334c944c7e9f053ad4
+    user: "0:0"
+    entrypoint: ["/bin/sh", "/backup-bucket.sh"]
+    environment:
+      MC_HOST_vidcastx: http://${MINIO_APP_USER:-vidcastx-app}:${MINIO_APP_PASSWORD:-}@minio:9000
+      BUCKET: ${S3_BUCKET_NAME:-vidcastx}
+      BACKUP_S3_URL: ${BACKUP_S3_URL:-}
+      BACKUP_S3_PATH: ${BACKUP_S3_PATH:-}
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
+    volumes:
+      - ./deploy/backup-bucket.sh:/backup-bucket.sh:ro
+      - ${BACKUP_DIRECTORY:-./backups}:/backups
+    depends_on:
+      minio-init:
+        condition: service_completed_successfully
 
 volumes:
   postgres_data:

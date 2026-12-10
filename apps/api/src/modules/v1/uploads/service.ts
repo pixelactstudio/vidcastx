@@ -9,6 +9,7 @@ import { videos } from "@vidcastx/database/schema/video-schema";
 import { generateId } from "@vidcastx/database/utils/id";
 
 import type { DraftSettings } from "../videos/service";
+import { resolveOrgDefaults } from "../organization-settings/service";
 import { emitVideoEvent } from "../videos/events";
 import { VideoService } from "../videos/service";
 import { deleteVideoPermanently } from "../videos/trash";
@@ -112,7 +113,13 @@ export const UploadService = {
     const { token, hash } = generateUploadToken();
     const timeoutSeconds = body.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS;
     const upload = await db.transaction(async (tx) => {
-      const draft = VideoService.draftValues(userId, orgId, settings, null);
+      const draft = VideoService.draftValues(
+        userId,
+        orgId,
+        settings,
+        null,
+        (await resolveOrgDefaults(orgId, tx)).video,
+      );
       await tx.insert(videos).values(draft);
       const [row] = await tx
         .insert(uploads)

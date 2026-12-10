@@ -6,6 +6,7 @@ import { placeNewStream } from "@server/live/placement";
 import { presentLiveSession, presentLiveStream, presentLiveStreamWithKey } from "@server/live/presenter";
 import { liveSettings } from "@server/live/settings";
 import { generateStreamKey } from "@server/live/stream-key";
+import { resolveOrgDefaults } from "@server/modules/v1/organization-settings/service";
 import { encodeListCursor } from "@server/modules/v1/videos/list-cursor";
 
 import { and, desc, eq, gt, lt, sql } from "@vidcastx/database";
@@ -28,6 +29,7 @@ export interface LiveStreamSettings {
   reconnectWindowSeconds: number;
   dvrWindowSeconds: number;
   recordingEnabled: boolean;
+  recordingVisibility: "private" | "public" | null;
   liveCaptions: boolean;
   liveCaptionsLanguage: string;
   webrtcPlayback: boolean;
@@ -86,7 +88,8 @@ function nextCursorOf(rows: { id: string; cursorAt: string }[], limit: number): 
 
 export const LiveStreamService = {
   /**
-   * Create a stream and its first stream key. The org's stream count and the
+   * Create a stream and its first stream key; what the request leaves out
+   * comes from the organization's defaults. The org's stream count and the
    * insert share a transaction holding a per-org advisory lock, so two
    * concurrent creates cannot both squeeze under `LIVE_MAX_STREAMS_PER_ORG`.
    */
@@ -100,6 +103,7 @@ export const LiveStreamService = {
     if (data.folderId && !(await folderBelongsToOrg(data.folderId, orgId))) {
       return { ok: false as const, code: 400 as const, error: "Folder not found" };
     }
+    const defaults = (await resolveOrgDefaults(orgId)).live;
     const id = generateId("ls");
     const { streamKey, hash } = generateStreamKey(id);
 
@@ -120,13 +124,15 @@ export const LiveStreamService = {
           orgId,
           createdBy,
           name: data.name,
-          folderId: data.folderId ?? null,
-          visibility: data.visibility ?? "private",
+          folderId: data.folderId === undefined ? defaults.folderId : data.folderId,
+          visibility: data.visibility ?? defaults.visibility,
           mode: data.mode ?? "standard",
-          latency: data.latency ?? "standard",
-          reconnectWindowSeconds: data.reconnectWindowSeconds ?? 60,
-          dvrWindowSeconds: data.dvrWindowSeconds ?? 0,
-          recordingEnabled: data.recordingEnabled ?? true,
+          // Live captions need standard latency: a low-latency default gives way to them.
+          latency: data.latency ?? (data.liveCaptions ? "standard" : defaults.latency),
+          reconnectWindowSeconds: data.reconnectWindowSeconds ?? defaults.reconnectWindowSeconds,
+          dvrWindowSeconds: data.dvrWindowSeconds ?? defaults.dvrWindowSeconds,
+          recordingEnabled: data.recordingEnabled ?? defaults.recordingEnabled,
+          recordingVisibility: data.recordingVisibility ?? null,
           liveCaptions: data.liveCaptions ?? false,
           liveCaptionsLanguage: data.liveCaptionsLanguage ?? "en",
           webrtcPlayback: data.webrtcPlayback ?? false,

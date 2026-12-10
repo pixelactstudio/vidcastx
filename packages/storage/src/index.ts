@@ -418,31 +418,42 @@ export async function deleteFile(key: string) {
   );
 }
 
+/** S3 accepted a DeleteObjects call but refused some of its keys; they are still stored. */
+export class DeleteObjectsError extends Error {
+  readonly failedKeys: string[];
+
+  constructor(prefix: string, failures: { Key?: string; Code?: string; Message?: string }[]) {
+    const first = failures[0];
+    super(
+      `Could not delete ${String(failures.length)} object(s) under ${prefix}: ${first?.Key ?? "?"} (${first?.Code ?? "unknown"}: ${first?.Message ?? ""})`,
+    );
+    this.name = "DeleteObjectsError";
+    this.failedKeys = failures.flatMap((failure) => (failure.Key === undefined ? [] : [failure.Key]));
+  }
+}
+
 /**
- * Deletes a "folder" (all objects with a given prefix) from S3.
- * Handles pagination for folders with more than 1000 files.
+ * Deletes a "folder" (all objects with a given prefix) from S3, one listing
+ * page (up to 1000 objects) at a time. DeleteObjects answers 200 even when it
+ * refuses keys, so its per-key errors are checked: any refused key throws a
+ * `DeleteObjectsError`, and the caller keeps its record for a retry.
  * @param prefix - The folder prefix (e.g., "videos/123/").
  */
-export async function deleteFolder(prefix: string) {
-  const listCommand = new ListObjectsV2Command({
-    Bucket: BUCKET_NAME,
-    Prefix: prefix,
-  });
-
-  const listedObjects = await s3Client.send(listCommand);
-
-  if (!listedObjects.Contents || listedObjects.Contents.length === 0) return;
-
-  const deleteParams = {
-    Bucket: BUCKET_NAME,
-    Delete: { Objects: listedObjects.Contents.map(({ Key }) => ({ Key })) },
-  };
-
-  await s3Client.send(new DeleteObjectsCommand(deleteParams));
-
-  if (listedObjects.IsTruncated) {
-    await deleteFolder(prefix);
-  }
+export async function deleteFolder(prefix: string): Promise<void> {
+  let continuationToken: string | undefined;
+  do {
+    const listed = await s3Client.send(
+      new ListObjectsV2Command({ Bucket: BUCKET_NAME, Prefix: prefix, ContinuationToken: continuationToken }),
+    );
+    const objects = (listed.Contents ?? []).flatMap(({ Key }) => (Key === undefined ? [] : [{ Key }]));
+    if (objects.length > 0) {
+      const result = await s3Client.send(
+        new DeleteObjectsCommand({ Bucket: BUCKET_NAME, Delete: { Objects: objects, Quiet: true } }),
+      );
+      if (result.Errors && result.Errors.length > 0) throw new DeleteObjectsError(prefix, result.Errors);
+    }
+    continuationToken = listed.IsTruncated === true ? listed.NextContinuationToken : undefined;
+  } while (continuationToken !== undefined);
 }
 
 /**

@@ -1,7 +1,13 @@
-import { spawn } from "node:child_process";
 import fsp from "node:fs/promises";
 import path from "node:path";
+import type { SourcePicture, ToneMapping } from "@vidcastx/worker-kit/ffmpeg/filters";
 import { z } from "zod";
+
+import { PLAIN_PICTURE, pictureFilterChain } from "@vidcastx/worker-kit/ffmpeg/filters";
+import { runFfmpeg, runFfprobe } from "@vidcastx/worker-kit/ffmpeg/run";
+
+import type { RunLimits } from "./limits";
+import { limitsFor } from "./limits";
 
 /**
  * Storyboards: small frames taken every few seconds, tiled into JPEG sprite
@@ -14,7 +20,7 @@ import { z } from "zod";
 export const STORYBOARD_TILE_WIDTH = 160;
 /** Closest spacing between frames, for short videos. */
 export const STORYBOARD_MIN_INTERVAL_SECONDS = 2;
-/** Long videos space their frames out so they stay at about this many. */
+/** Long videos space their frames out so they stay at about this many (TRANSCODE_STORYBOARD_MAX_FRAMES). */
 export const STORYBOARD_MAX_FRAMES = 200;
 /** A sheet holds at most this many columns and rows of frames. */
 export const STORYBOARD_MAX_COLUMNS = 10;
@@ -41,12 +47,12 @@ export function sheetFileName(index: number): string {
 
 /**
  * Seconds between two frames: every 2 seconds, or more for videos longer than
- * 400 seconds, so that no video needs more than 200 frames. Whole seconds keep
- * the cue times exact.
+ * 2 × `maxFrames` seconds, so that no video needs more than `maxFrames`
+ * frames. Whole seconds keep the cue times exact.
  */
-export function storyboardIntervalSeconds(durationSeconds: number): number {
+export function storyboardIntervalSeconds(durationSeconds: number, maxFrames = STORYBOARD_MAX_FRAMES): number {
   if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) return STORYBOARD_MIN_INTERVAL_SECONDS;
-  return Math.max(STORYBOARD_MIN_INTERVAL_SECONDS, Math.ceil(durationSeconds / STORYBOARD_MAX_FRAMES));
+  return Math.max(STORYBOARD_MIN_INTERVAL_SECONDS, Math.ceil(durationSeconds / maxFrames));
 }
 
 /** How many frames cover the video at that spacing: one per started interval, at least one. */
@@ -150,7 +156,14 @@ const SHEET_PATTERN = "sheet-%d.jpg";
 const JPEG_QUALITY = "5";
 
 /** FFmpeg arguments that take one small frame every `intervalSeconds`, numbered from 0. */
-export function buildFrameExtractArgs(inputPath: string, framesDir: string, intervalSeconds: number): string[] {
+export function buildFrameExtractArgs(
+  inputPath: string,
+  framesDir: string,
+  intervalSeconds: number,
+  picture: SourcePicture = PLAIN_PICTURE,
+  toneMapping?: ToneMapping,
+): string[] {
+  const resize = [`fps=1/${String(intervalSeconds)}`, `scale=${String(STORYBOARD_TILE_WIDTH)}:-2`];
   return [
     "-y",
     "-i",
@@ -159,7 +172,7 @@ export function buildFrameExtractArgs(inputPath: string, framesDir: string, inte
     "-sn",
     "-dn",
     "-vf",
-    `fps=1/${String(intervalSeconds)},scale=${String(STORYBOARD_TILE_WIDTH)}:-2`,
+    pictureFilterChain(picture, resize, toneMapping),
     "-fps_mode",
     "passthrough",
     "-q:v",
@@ -192,48 +205,33 @@ export function buildTileArgs(framesDir: string, outputDir: string, layout: Tile
   ];
 }
 
-function runFfmpeg(args: string[], label: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const ff = spawn("ffmpeg", args);
-    ff.on("close", (code) => {
-      if (code === 0) resolve();
-      else reject(new Error(`${label} ffmpeg exited ${String(code)}`));
-    });
-    ff.on("error", reject);
-  });
-}
-
 const ImageProbeSchema = z.object({
   streams: z.array(z.object({ width: z.number(), height: z.number() })).min(1),
 });
 
 /** Pixel size of an image, read with ffprobe. */
-function imageSize(filePath: string): Promise<{ width: number; height: number }> {
-  return new Promise((resolve, reject) => {
-    const ffprobe = spawn("ffprobe", ["-v", "error", "-show_entries", "stream=width,height", "-of", "json", filePath]);
-    let output = "";
-    ffprobe.stdout.on("data", (data: Buffer) => (output += data.toString()));
-    ffprobe.on("error", reject);
-    ffprobe.on("close", (code) => {
-      if (code !== 0) {
-        reject(new Error("ffprobe could not read a storyboard frame"));
-        return;
-      }
-      try {
-        const [stream] = ImageProbeSchema.parse(JSON.parse(output)).streams;
-        if (!stream) throw new Error("ffprobe found no image stream");
-        resolve(stream);
-      } catch (error) {
-        reject(error instanceof Error ? error : new Error("Unreadable ffprobe output for a storyboard frame"));
-      }
-    });
+async function imageSize(filePath: string, limits: RunLimits): Promise<{ width: number; height: number }> {
+  const output = await runFfprobe(["-show_entries", "stream=width,height", "-of", "json", filePath], {
+    label: "storyboard frame size",
+    ...limits,
   });
+  const [stream] = ImageProbeSchema.parse(JSON.parse(output)).streams;
+  if (!stream) throw new Error("ffprobe found no image stream");
+  return stream;
 }
 
 export interface StoryboardFiles {
   /** Every file to upload, sheets first and the VTT last, as names inside `directory`. */
   files: { name: string; contentType: string }[];
   directory: string;
+}
+
+export interface StoryboardOptions {
+  picture?: SourcePicture;
+  toneMapping?: ToneMapping;
+  /** About how many frames a long video keeps (default 200). */
+  maxFrames?: number;
+  limits?: RunLimits;
 }
 
 /**
@@ -245,14 +243,19 @@ export async function generateStoryboard(
   inputPath: string,
   workDir: string,
   durationSeconds: number,
+  options: StoryboardOptions = {},
 ): Promise<StoryboardFiles> {
+  const { picture, toneMapping, maxFrames, limits = limitsFor(0) } = options;
   const framesDir = path.join(workDir, "frames");
   const outputDir = path.join(workDir, "sheets");
   await fsp.mkdir(framesDir, { recursive: true });
   await fsp.mkdir(outputDir, { recursive: true });
 
-  const intervalSeconds = storyboardIntervalSeconds(durationSeconds);
-  await runFfmpeg(buildFrameExtractArgs(inputPath, framesDir, intervalSeconds), "storyboard frames");
+  const intervalSeconds = storyboardIntervalSeconds(durationSeconds, maxFrames);
+  await runFfmpeg(buildFrameExtractArgs(inputPath, framesDir, intervalSeconds, picture, toneMapping), {
+    label: "storyboard frames",
+    ...limits,
+  });
 
   const extracted = (await fsp.readdir(framesDir)).filter((name) => name.endsWith(".jpg")).toSorted();
   const frameCount = Math.min(extracted.length, storyboardFrameCount(durationSeconds, intervalSeconds));
@@ -262,8 +265,8 @@ export async function generateStoryboard(
   await Promise.all(extracted.slice(frameCount).map((name) => fsp.rm(path.join(framesDir, name))));
 
   const layout = storyboardLayout(frameCount);
-  const tile = await imageSize(path.join(framesDir, firstFrame));
-  await runFfmpeg(buildTileArgs(framesDir, outputDir, layout), "storyboard sheets");
+  const tile = await imageSize(path.join(framesDir, firstFrame), limits);
+  await runFfmpeg(buildTileArgs(framesDir, outputDir, layout), { label: "storyboard sheets", ...limits });
 
   const sheets = Array.from({ length: layout.sheets }, (_, index) => sheetFileName(index));
   await Promise.all(sheets.map((name) => fsp.access(path.join(outputDir, name))));

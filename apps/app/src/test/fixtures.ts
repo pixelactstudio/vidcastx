@@ -55,6 +55,7 @@ export function liveStream(overrides: Partial<LiveStream> = {}): LiveStream {
     reconnectWindowSeconds: 60,
     dvrWindowSeconds: 0,
     recordingEnabled: true,
+    recordingVisibility: null,
     liveCaptions: false,
     liveCaptionsLanguage: "en",
     webrtcPlayback: false,

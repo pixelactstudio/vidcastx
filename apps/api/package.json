@@ -26,6 +26,7 @@
     "@t3-oss/env-core": "^0.13.10",
     "@vidcastx/auth": "workspace:^",
     "@vidcastx/database": "workspace:*",
+    "@vidcastx/env-files": "workspace:*",
     "@vidcastx/media-formats": "workspace:*",
     "@vidcastx/queue": "workspace:^",
     "@vidcastx/redis": "workspace:^",

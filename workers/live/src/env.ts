@@ -3,15 +3,18 @@ import path from "node:path";
 import { createEnv } from "@t3-oss/env-core";
 import { z } from "zod";
 
+import { withFileSecrets } from "@vidcastx/env-files";
 import { DEFAULT_INGEST_SERVER_ID } from "@vidcastx/queue/types";
+import { H264_ENCODERS } from "@vidcastx/worker-kit/ffmpeg/encode-args";
 
 const port = z.coerce.number().int().min(1).max(65_535);
 
 export const env = createEnv({
   server: {
     API_URL: z.url(),
-    // Client ID and secret for /api/internal/token: `worker-live` with the API's LIVE_WORKER_SECRET (or TRANSCODER_SECRET when unset).
-    LIVE_WORKER_ID: z.string().min(1).default("worker-live"),
+    // Client ID and secret for /api/internal/token: `worker-live` with the API's LIVE_WORKER_SECRET (or TRANSCODER_SECRET
+    // when unset). The API accepts only `worker-live`, so any other ID fails at start-up instead of on every report.
+    LIVE_WORKER_ID: z.literal("worker-live").default("worker-live"),
     LIVE_WORKER_SECRET: z.string().min(1),
     // MediaMTX lets the user `live-worker` read streams with this secret (and nobody else).
     LIVE_READ_SECRET: z.string().min(1),
@@ -22,7 +25,11 @@ export const env = createEnv({
     // Live sessions this worker runs at once (each one is an FFmpeg process).
     LIVE_MAX_STREAMS_PER_WORKER: z.coerce.number().int().min(1).default(4),
     // FFmpeg video encoder for standard mode: libx264 (CPU), or h264_nvenc, h264_vaapi, h264_qsv…
-    HW_ENCODER: z.string().min(1).default("libx264"),
+    HW_ENCODER: z.enum(H264_ENCODERS).default("libx264"),
+    // x264 preset of standard mode: faster presets use less CPU per stream, slower ones look better.
+    LIVE_PRESET: z.enum(["ultrafast", "superfast", "veryfast", "faster", "fast", "medium"]).default("veryfast"),
+    // The tallest rendition standard mode encodes (e.g. 720): a 1080p input gets 720p and below. Unset: the input's.
+    LIVE_MAX_HEIGHT: z.coerce.number().int().min(144).max(4320).optional(),
     // One port for GET /health and the internal playlists and segments (GET /live/<stream id>/index.m3u8).
     LIVE_HTTP_PORT: port.default(4200),
     // The address other services (the API) reach this worker at, registered in Redis per stream.
@@ -59,7 +66,7 @@ export const env = createEnv({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   },
 
-  runtimeEnv: process.env,
+  runtimeEnv: withFileSecrets(process.env),
   emptyStringAsUndefined: true,
   skipValidation: !!process.env.SKIP_ENV_VALIDATION,
 });

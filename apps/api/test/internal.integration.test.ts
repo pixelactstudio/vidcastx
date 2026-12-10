@@ -220,6 +220,21 @@ describe("PATCH /api/internal/videos/:id/status", () => {
     expect(read?.failureReason).toBe("Processing failed");
   });
 
+  it("turns the transcoder's failure code into a client message, without its details (TX-11)", async () => {
+    const session = await createSession();
+    const video = await insertVideo(session.orgId, { status: "processing" });
+
+    await api.internal
+      .videos({ id: video.id })
+      .status.patch({ status: "failed", errorReason: "unreadable_input: moov atom not found in /tmp/x" }, auth());
+
+    const { data: read } = await api.v1.videos({ id: video.id }).get({ headers: session.headers });
+    expect(read?.failureReason).toBe(
+      "The file could not be read as a video; it may be damaged or in an unsupported format",
+    );
+    expect(JSON.stringify(read)).not.toContain("moov");
+  });
+
   it("rejects an invalid status value", async () => {
     // @ts-expect-error -- deliberately invalid status to exercise validation
     const { status } = await api.internal.videos({ id: "vid_x" }).status.patch({ status: "nonexistent" }, auth());

@@ -23,13 +23,18 @@ export class MachineApiError extends Error {
   readonly endpoint: string;
   readonly status: number;
 
-  constructor(endpoint: string, status: number, body: string) {
-    super(`[M2M Client] API Error at ${endpoint}: ${String(status)} ${body}`);
+  constructor(endpoint: string, status: number, body: string, message?: string) {
+    super(message ?? `[M2M Client] API Error at ${endpoint}: ${String(status)} ${body}`);
     this.name = "MachineApiError";
     this.endpoint = endpoint;
     this.status = status;
   }
 }
+
+const TOKEN_ENDPOINT = "/api/internal/token";
+
+/** The API refused the token itself: rotated secret, restored database, clock skew. */
+const isRejectedToken = (status: number): boolean => status === 401 || status === 403;
 
 export class MachineClient {
   private readonly apiUrl: string;
@@ -69,7 +74,7 @@ export class MachineClient {
     console.warn(`[${this.clientId}] Requesting new M2M Access Token...`);
     const requestedAt = Date.now();
 
-    const response = await fetch(`${this.apiUrl}/api/internal/token`, {
+    const response = await fetch(`${this.apiUrl}${TOKEN_ENDPOINT}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -80,7 +85,12 @@ export class MachineClient {
 
     if (!response.ok) {
       const errText = await response.text();
-      throw new Error(`Failed to authenticate ${this.clientId}: ${String(response.status)} ${errText}`);
+      throw new MachineApiError(
+        TOKEN_ENDPOINT,
+        response.status,
+        errText,
+        `Failed to authenticate ${this.clientId}: ${String(response.status)} ${errText}`,
+      );
     }
 
     const grant = parseTokenGrant(await response.json());
@@ -98,23 +108,28 @@ export class MachineClient {
    * @param options
    */
   async request(endpoint: string, options: RequestInit = {}): Promise<unknown> {
-    const token = await this.getAccessToken();
+    const response = await this.send(endpoint, options, await this.getAccessToken());
+    if (response.ok) return response.json();
+    if (!isRejectedToken(response.status)) throw await apiError(endpoint, response);
 
+    // The cached token is no good any more: drop it and try once with a fresh one.
+    await response.body?.cancel();
+    this.accessToken = null;
+    this.tokenExpirationTime = 0;
+    const retried = await this.send(endpoint, options, await this.getAccessToken());
+    if (!retried.ok) throw await apiError(endpoint, retried);
+    return retried.json();
+  }
+
+  private send(endpoint: string, options: RequestInit, token: string): Promise<Response> {
     // Merge the Authorization header with any other headers passed in
     const headers = new Headers(options.headers);
     if (!headers.has("Content-Type")) headers.set("Content-Type", "application/json");
     headers.set("Authorization", `Bearer ${token}`);
-
-    const response = await fetch(`${this.apiUrl}${endpoint}`, {
-      ...options,
-      headers,
-    });
-
-    if (!response.ok) {
-      const errText = await response.text();
-      throw new MachineApiError(endpoint, response.status, errText);
-    }
-
-    return response.json();
+    return fetch(`${this.apiUrl}${endpoint}`, { ...options, headers });
   }
+}
+
+async function apiError(endpoint: string, response: Response): Promise<MachineApiError> {
+  return new MachineApiError(endpoint, response.status, await response.text());
 }

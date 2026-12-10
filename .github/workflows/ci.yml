@@ -498,6 +498,15 @@ jobs:
           mapfile -t images < <(jq -r '.[]' <<<"$IMAGES")
           scripts/ci-smoke-images.sh "${images[@]}"
 
+      # Reports HIGH and CRITICAL vulnerabilities; .trivyignore lists accepted ones with the reason. The release
+      # fails on a CRITICAL one that has a fix; here it is a warning until the current images are clean.
+      - name: Scan the images for vulnerabilities
+        env:
+          SCAN_REPORT_ONLY: "true"
+        run: |
+          mapfile -t built < <(docker image ls --format '{{.Repository}}:{{.Tag}}' --filter "reference=*/*/vidcastx-*:$VIDCASTX_TAG")
+          scripts/ci-scan-images.sh "${built[@]}"
+
       - name: Free the runner's disk
         if: always()
         run: docker image prune --all --force > /dev/null

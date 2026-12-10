@@ -14,17 +14,23 @@ import type {
 import { DEFAULT_INGEST_SERVER_ID, liveRecordingQueueName, QUEUES, transcodeJobId } from "./types";
 import { WEBHOOK_JOB_OPTIONS } from "./webhooks";
 
+/**
+ * Failed transcode jobs are kept a week (at most 10,000), long enough to
+ * inspect; the video row keeps its own failure reason after that.
+ */
+const TRANSCODE_JOB_OPTIONS = {
+  attempts: 3,
+  backoff: {
+    type: "exponential",
+    delay: 1000,
+  },
+  removeOnComplete: true,
+  removeOnFail: { age: 7 * 24 * 60 * 60, count: 10_000 },
+} as const;
+
 const defaultOptions: QueueOptions = {
   connection: redis,
-  defaultJobOptions: {
-    attempts: 3,
-    backoff: {
-      type: "exponential",
-      delay: 1000,
-    },
-    removeOnComplete: true,
-    removeOnFail: false,
-  },
+  defaultJobOptions: TRANSCODE_JOB_OPTIONS,
 };
 
 export const transcodeQueue = new Queue<TranscodeJobData>(QUEUES.VIDEO_TRANSCODE, defaultOptions);

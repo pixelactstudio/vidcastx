@@ -25,6 +25,8 @@ const SimulcastTargetsResponse = t.Object({
       publishUrl: t.String(),
       /** The key alone, so the worker can scrub it from FFmpeg's output. */
       streamKey: t.String(),
+      /** Counted up on each reconnect request: a change makes the worker restart the forwarder (KNOWN-05). */
+      reconnects: t.Integer({ minimum: 0 }),
     }),
   ),
 });
