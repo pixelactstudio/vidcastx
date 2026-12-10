@@ -14,6 +14,11 @@ export function softDeletePurgeCutoff(now: Date): Date {
   return new Date(now.getTime() - SOFT_DELETE_GRACE_DAYS * DAY_MS);
 }
 
+/** When a record deleted at `deletedAt` is purged. */
+export function purgeDate(deletedAt: Date): Date {
+  return new Date(deletedAt.getTime() + SOFT_DELETE_GRACE_DAYS * DAY_MS);
+}
+
 /** Whether a record deleted at `deletedAt` is past its grace period at `now`. */
 export function isPastGracePeriod(deletedAt: Date, now: Date): boolean {
   return deletedAt.getTime() <= softDeletePurgeCutoff(now).getTime();

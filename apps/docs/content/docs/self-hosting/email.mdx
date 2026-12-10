@@ -14,7 +14,16 @@ Vidcastx sends its emails through an SMTP server or a provider's HTTP API. Email
 
 Changing the email address under **Settings → Account** sends the address verification email to the new address. Opening a verification link signs the person in. A password reset ends every session of that account. Every link points at your web app: `APP_URL`, or the first origin in `TRUSTED_ORIGINS` when `APP_URL` is unset. Set `APP_URL` before you invite anyone.
 
-The templates also hold security notices (password changed, email address changed, account deletion scheduled, role changed). They are sent once the matching events call them; until then nothing is sent for those events.
+Security notices tell a person about changes to their account, so a stolen account does not go unnoticed:
+
+| Notice                     | Sent to              | When                                                                                                 |
+| -------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------- |
+| Password changed           | The account          | After a password change or reset. It says whether the other sessions were signed out.                |
+| Email address changed      | The previous address | Once the new address takes effect: at once on a server that does not verify, or when its link opens. |
+| Account deletion scheduled | The account          | After the person deletes their account, with the date its data is erased.                            |
+| Role changed               | The member           | After an owner or admin changes the member's role in an organization.                                |
+
+A notice that cannot be queued is logged; the change itself still goes through.
 
 ## Choose how mail leaves
 

@@ -341,7 +341,7 @@ services:
       STATUS_TOKEN: ${STATUS_TOKEN:-}
       # Traces are exported only when a collector is set
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
-      # What this process runs: all, or a subset of http, webhooks, ingest, ai and cron
+      # What this process runs: all, or a subset of http, webhooks, ingest, email, ai and cron
       API_ROLES: ${API_ROLES:-all}
       # Optional subsystems, on by default; off, their routes answer 404
       MCP_ENABLED: ${MCP_ENABLED:-true}
