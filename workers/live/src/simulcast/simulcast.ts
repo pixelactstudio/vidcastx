@@ -80,7 +80,10 @@ export class SessionSimulcast {
     const wanted = new Map(targets.map((target) => [target.id, target]));
     const outdated = [...this.forwarders.values()].filter((forwarder) => {
       const target = wanted.get(forwarder.target.id);
-      return target?.publishUrl !== forwarder.target.publishUrl || (target.reconnects ?? 0) !== (forwarder.target.reconnects ?? 0);
+      return (
+        target?.publishUrl !== forwarder.target.publishUrl ||
+        (target.reconnects ?? 0) !== (forwarder.target.reconnects ?? 0)
+      );
     });
     await Promise.all(
       outdated.map(async (forwarder) => {
