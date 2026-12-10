@@ -1,34 +1,46 @@
 import { useState } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
 
+import type { CaptchaConfig } from "#app/features/auth/utils/auth-config";
 import type { SocialProvider } from "#app/features/auth/utils/social-providers";
 import { FormError } from "#app/components/form/form-error";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { signInWithEmail } from "#app/features/auth/api/auth-actions";
 import { AuthLayout } from "#app/features/auth/components/auth-layout";
+import { CaptchaWidget } from "#app/features/auth/components/captcha-widget";
 import { CheckEmail } from "#app/features/auth/components/check-email";
 import { OrDivider } from "#app/features/auth/components/or-divider";
 import { SocialButtons } from "#app/features/auth/components/social-buttons";
+import { useCaptchaAnswer } from "#app/features/auth/hooks/use-captcha-answer";
+import { CAPTCHA_MISSING } from "#app/features/auth/utils/captcha";
 import { SignInSchema } from "#app/features/auth/validator/auth-schema";
 import { safeRedirectPath } from "#app/lib/redirect";
 
 export function SignInForm({
   redirectTo,
   socialProviders,
+  captcha,
 }: {
   redirectTo?: string;
   socialProviders: SocialProvider[];
+  captcha: CaptchaConfig | null;
 }) {
   const router = useRouter();
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
+  const answer = useCaptchaAnswer();
 
   const form = useAppForm({
     defaultValues: { email: "", password: "" },
     validators: { onSubmit: SignInSchema },
     onSubmit: async ({ value }) => {
       setSubmitError(null);
-      const result = await signInWithEmail(value, redirectTo);
+      if (captcha && !answer.token) {
+        setSubmitError(CAPTCHA_MISSING);
+        return;
+      }
+      const result = await signInWithEmail(value, redirectTo, answer.token);
+      if (captcha) answer.renew();
       if (result.ok) {
         await router.invalidate();
         router.history.push(safeRedirectPath(redirectTo));
@@ -83,6 +95,7 @@ export function SignInForm({
         >
           Forgot your password?
         </Link>
+        {captcha && <CaptchaWidget key={answer.attempt} captcha={captcha} onToken={answer.setToken} />}
         <FormError message={submitError} />
         <form.AppForm>
           <form.SubmitButton pendingLabel="Signing in...">Sign in</form.SubmitButton>

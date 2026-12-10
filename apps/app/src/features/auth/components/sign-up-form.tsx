@@ -1,34 +1,49 @@
 import { useState } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
 
+import type { CaptchaConfig } from "#app/features/auth/utils/auth-config";
+import type { SignUpMode } from "#app/features/auth/utils/auth-config";
 import type { SocialProvider } from "#app/features/auth/utils/social-providers";
 import { FormError } from "#app/components/form/form-error";
 import { useAppForm } from "#app/components/form/use-app-form";
 import { signUpWithEmail } from "#app/features/auth/api/auth-actions";
 import { AuthLayout } from "#app/features/auth/components/auth-layout";
+import { CaptchaWidget } from "#app/features/auth/components/captcha-widget";
 import { CheckEmail } from "#app/features/auth/components/check-email";
 import { OrDivider } from "#app/features/auth/components/or-divider";
 import { SocialButtons } from "#app/features/auth/components/social-buttons";
+import { useCaptchaAnswer } from "#app/features/auth/hooks/use-captcha-answer";
+import { CAPTCHA_MISSING } from "#app/features/auth/utils/captcha";
 import { SignUpSchema } from "#app/features/auth/validator/auth-schema";
 import { safeRedirectPath } from "#app/lib/redirect";
 
 export function SignUpForm({
   redirectTo,
   socialProviders,
+  captcha,
+  signUpMode,
 }: {
   redirectTo?: string;
   socialProviders: SocialProvider[];
+  captcha: CaptchaConfig | null;
+  signUpMode: SignUpMode;
 }) {
   const router = useRouter();
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [registeredEmail, setRegisteredEmail] = useState<string | null>(null);
+  const answer = useCaptchaAnswer();
 
   const form = useAppForm({
     defaultValues: { name: "", email: "", password: "" },
     validators: { onSubmit: SignUpSchema },
     onSubmit: async ({ value }) => {
       setSubmitError(null);
-      const result = await signUpWithEmail(value, redirectTo);
+      if (captcha && !answer.token) {
+        setSubmitError(CAPTCHA_MISSING);
+        return;
+      }
+      const result = await signUpWithEmail(value, redirectTo, answer.token);
+      if (captcha) answer.renew();
       if (!result.ok) {
         setSubmitError(result.message);
         return;
@@ -58,6 +73,12 @@ export function SignUpForm({
         </>
       }
     >
+      {signUpMode === "invite-only" && (
+        <p className="bg-muted text-muted-foreground rounded-md p-3 text-sm">
+          This server only takes new accounts by invitation. Sign up with the email address your invitation was sent
+          to.
+        </p>
+      )}
       {socialProviders.length > 0 && (
         <>
           <SocialButtons providers={socialProviders} redirectTo={redirectTo} />
@@ -86,6 +107,7 @@ export function SignUpForm({
             />
           )}
         </form.AppField>
+        {captcha && <CaptchaWidget key={answer.attempt} captcha={captcha} onToken={answer.setToken} />}
         <FormError message={submitError} />
         <form.AppForm>
           <form.SubmitButton pendingLabel="Creating account...">Create account</form.SubmitButton>
