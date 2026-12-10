@@ -231,7 +231,7 @@ To use another provider than the bundled MinIO, see [Storage](/docs/self-hosting
 | `SIGN_UP_MODE`             | No       | `open`  | `open`: anyone may create an account. `invite-only`: the first account, then only addresses with a pending invitation; only organization owners create organizations. See [Security](/docs/self-hosting/security#sign-up).             |
 | `PASSWORD_SIGN_IN_ENABLED` | No       | `true`  | `false` turns email and password sign-in off; at least one sign-in provider must then be set. See [Security](/docs/self-hosting/security#sign-in-policy).                                                                              |
 | `SIGN_UP_ALLOWED_DOMAINS`  | No       | none    | Comma-separated email domains new accounts may use (`example.com,*.example.org`). Empty: any. Invited addresses are always let in.                                                                                                     |
-| `INSTANCE_ADMIN_EMAILS`    | No       | none    | Comma-separated addresses of the instance administrators, who reach `/admin` and set [per-organization limits](#per-organization-limits) once their address is verified. See [Administration](/docs/self-hosting/administration).                                                                  |
+| `INSTANCE_ADMIN_EMAILS`    | No       | none    | Comma-separated addresses of the instance administrators, who reach `/admin` and set [per-organization limits](#per-organization-limits) once their address is verified. See [Administration](/docs/self-hosting/administration).      |
 | `SESSION_MAX_AGE_DAYS`     | No       | `7`     | A session ends after this many days without use, from 1 to 365. Using it starts the count again.                                                                                                                                       |
 | `SESSION_UPDATE_AGE_HOURS` | No       | `24`    | How often using a session pushes its end out again, in hours (0 to 720). Keep it below `SESSION_MAX_AGE_DAYS`.                                                                                                                         |
 | `PASSWORD_BREACH_CHECK`    | No       | `false` | `true` refuses new passwords (sign-up, change, reset) that appear in [Have I Been Pwned](https://haveibeenpwned.com/Passwords). Only the first five characters of the password's SHA-1 hash leave the server. Needs outbound internet. |
@@ -342,18 +342,20 @@ curl -X PATCH https://vidcastx.example.com/api/v1/admin/organizations/org_abc/li
 
 An hourly job deletes rows past their window. `0` keeps them forever.
 
-| Variable                          | Required | Default | Description                                                                                          |
-| --------------------------------- | -------- | ------- | ---------------------------------------------------------------------------------------------------- |
-| `RETENTION_WEBHOOK_DELIVERY_DAYS` | No       | `30`    | Succeeded and failed webhook deliveries, from when they were created.                                |
-| `RETENTION_SESSION_DAYS`          | No       | `30`    | Sign-in sessions after they expired (they hold the IP address and user agent).                       |
-| `RETENTION_VERIFICATION_DAYS`     | No       | `7`     | Email verification and password reset tokens, and invitations, after they expired.                   |
-| `RETENTION_UPLOAD_DAYS`           | No       | `30`    | Finished direct-upload records (completed, cancelled, timed out, errored).                           |
-| `RETENTION_LIVE_SESSION_DAYS`     | No       | `365`   | Live sessions after they ended.                                                                      |
-| `RETENTION_AI_JOB_DAYS`           | No       | `30`    | AI job rows of videos that were deleted.                                                             |
-| `RETENTION_AUDIT_EVENT_DAYS`      | No       | `365`   | [Audit log](/docs/audit-log) events, from when they happened.                                        |
-| `TRASH_RETENTION_DAYS`            | No       | `30`    | Trashed videos are deleted for good after this many days. `0` never purges the trash (a legal hold). |
+| Variable                          | Required | Default | Description                                                                                                                                                                                      |
+| --------------------------------- | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `RETENTION_WEBHOOK_DELIVERY_DAYS` | No       | `30`    | Succeeded and failed webhook deliveries, from when they were created.                                                                                                                            |
+| `RETENTION_SESSION_DAYS`          | No       | `30`    | Sign-in sessions after they expired (they hold the IP address and user agent).                                                                                                                   |
+| `RETENTION_VERIFICATION_DAYS`     | No       | `7`     | Email verification and password reset tokens, and invitations, after they expired.                                                                                                               |
+| `RETENTION_UPLOAD_DAYS`           | No       | `30`    | Finished direct-upload records (completed, cancelled, timed out, errored).                                                                                                                       |
+| `RETENTION_LIVE_SESSION_DAYS`     | No       | `365`   | Live sessions after they ended.                                                                                                                                                                  |
+| `RETENTION_AI_JOB_DAYS`           | No       | `30`    | AI job rows of videos that were deleted.                                                                                                                                                         |
+| `RETENTION_AUDIT_EVENT_DAYS`      | No       | `365`   | [Audit log](/docs/audit-log) events, from when they happened.                                                                                                                                    |
+| `TRASH_RETENTION_DAYS`            | No       | `30`    | Trashed videos are deleted for good after this many days. `0` never purges the trash (a legal hold).                                                                                             |
 | `SOURCE_RETENTION_DAYS`           | No       | none    | A ready video's original upload (`raw/`) is deleted this many days after the video became ready; the HLS renditions stay. Empty keeps every original. See [Source retention](#source-retention). |
+
 #### Source retention
+
 The `source-retention` job runs hourly and deletes the original of each ready video older than the retention. Each organization can set its own number of days (`sourceRetentionDays`, `0` keeps them), and a video marked `keepSource` keeps its original whatever the setting. Videos in the trash are left to the trash purge.
 Once the original is gone, a video still plays, but whatever reads the original is refused with `409`: retrying a failed transcode, generating a storyboard, adding MP4 downloads and making clips. Replace the video's file (`POST /api/v1/videos/{id}/replace`) to bring those back.
 
