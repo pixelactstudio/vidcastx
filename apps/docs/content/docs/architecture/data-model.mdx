@@ -131,11 +131,11 @@ Responses are built from explicit allowlists, so `orgId`, `uploaderId`, `errorRe
 
 Three tables keep a row after a delete. In each, `deletedAt` holds the moment of the delete, and the purge runs 30 days later:
 
-| Table          | `deletedAt` holds                                             | Effect                                                                                                                                                      |
-| -------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `video`        | When the video moved to the trash                             | Hidden from the library, still restorable. The `trash-purge` job deletes it for good 30 days later. See [Folders and trash](/docs/video/folders-and-trash). |
-| `user`         | When the user asked to delete their account                   | Better Auth's delete is aborted and the row kept. Every session is revoked at once. Signing in again within 30 days clears it; after that, the `account-purge` job erases the row. |
-| `organization` | When the organization was deleted                             | Better Auth's delete is aborted and the row kept. Nobody can switch into it, and its videos and live streams stop playing. The `account-purge` job erases it 30 days later. |
+| Table          | `deletedAt` holds                           | Effect                                                                                                                                                                             |
+| -------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `video`        | When the video moved to the trash           | Hidden from the library, still restorable. The `trash-purge` job deletes it for good 30 days later. See [Folders and trash](/docs/video/folders-and-trash).                        |
+| `user`         | When the user asked to delete their account | Better Auth's delete is aborted and the row kept. Every session is revoked at once. Signing in again within 30 days clears it; after that, the `account-purge` job erases the row. |
+| `organization` | When the organization was deleted           | Better Auth's delete is aborted and the row kept. Nobody can switch into it, and its videos and live streams stop playing. The `account-purge` job erases it 30 days later.        |
 
 [Storage layout](/docs/architecture/storage-layout#deletion) lists what a permanent video delete removes from the bucket.
 

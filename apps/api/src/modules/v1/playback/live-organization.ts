@@ -1,4 +1,5 @@
 import type { SQL } from "@vidcastx/database";
+
 import { eq, isNotNull, notInArray } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
 import { organization } from "@vidcastx/database/schema/auth-schema";
@@ -11,7 +12,10 @@ import { videos } from "@vidcastx/database/schema/video-schema";
  * the purge removes them.
  */
 export function inLiveOrganization(orgId: typeof videos.orgId | typeof liveStreams.orgId): SQL {
-  return notInArray(orgId, db.select({ id: organization.id }).from(organization).where(isNotNull(organization.deletedAt)));
+  return notInArray(
+    orgId,
+    db.select({ id: organization.id }).from(organization).where(isNotNull(organization.deletedAt)),
+  );
 }
 
 /** Every playback ID of an organization's videos and live streams, to drop their cached lookups. */

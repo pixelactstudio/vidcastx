@@ -131,7 +131,10 @@ describe("the scheduled jobs", () => {
 describe("the account-purge job", () => {
   it("erases an organization deleted more than 30 days ago", async () => {
     const orgId = await createOrganization();
-    await db.update(organization).set({ deletedAt: daysAgo(31) }).where(eq(organization.id, orgId));
+    await db
+      .update(organization)
+      .set({ deletedAt: daysAgo(31) })
+      .where(eq(organization.id, orgId));
 
     await jobs["account-purge"].trigger();
 

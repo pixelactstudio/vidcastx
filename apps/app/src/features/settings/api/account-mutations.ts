@@ -2,9 +2,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { toast } from "sonner";
 
+import type { SocialProviderId } from "#app/features/settings/validator/settings-schema";
 import { errorMessage, unwrapAuth } from "#app/lib/api-error";
 import { auth } from "#app/lib/auth";
-import type { SocialProviderId } from "#app/features/settings/validator/settings-schema";
 import { queryKeys } from "#app/lib/query-keys";
 
 function reportFailure(message: string) {

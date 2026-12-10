@@ -27,7 +27,9 @@ export function DeleteAccountSection({ userId }: { userId: string }) {
         description="Signs you out everywhere and erases your account after 30 days. Signing in again before then cancels it."
         footer={
           <>
-            <SectionHint>If you are the only owner of an organization, make someone else an owner or delete it first.</SectionHint>
+            <SectionHint>
+              If you are the only owner of an organization, make someone else an owner or delete it first.
+            </SectionHint>
             <Button
               variant="destructive"
               size="sm"

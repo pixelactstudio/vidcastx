@@ -3,9 +3,9 @@ import { Elysia, t } from "elysia";
 
 import { SIGN_UP_MODES, socialProviders } from "@vidcastx/auth";
 
-import { env } from "../../env";
 import { captchaSettings } from "../../auth/captcha";
 import { emailSettings } from "../../auth/server";
+import { env } from "../../env";
 
 type ProviderCredentials = Parameters<typeof socialProviders>[0];
 

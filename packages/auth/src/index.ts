@@ -28,10 +28,10 @@ import {
 import { redis } from "@vidcastx/redis";
 
 import type { Mailer } from "./email";
-import { createAuthEmails, EMAIL_LINK_TTL_SECONDS } from "./email";
-import { isPastGracePeriod, SOFT_DELETE_GRACE_DAYS } from "./soft-delete";
 import type { SignUpMode } from "./sign-up-policy";
+import { createAuthEmails, EMAIL_LINK_TTL_SECONDS } from "./email";
 import { mayCreateOrganization, maySignUp } from "./sign-up-policy";
+import { isPastGracePeriod, SOFT_DELETE_GRACE_DAYS } from "./soft-delete";
 import { organizationsOnlyOwnedBy } from "./sole-owner";
 
 // -----------------------------------------------------------------------------
@@ -318,10 +318,7 @@ export function initAuth(options: InitAuthOptions) {
           }
 
           // 1. Mark the user as deleted (but keep the row).
-          await db
-            .update(userTable)
-            .set({ deletedAt: new Date() })
-            .where(eq(userTable.id, user.id));
+          await db.update(userTable).set({ deletedAt: new Date() }).where(eq(userTable.id, user.id));
 
           // 2. Invalidate every active session for this user immediately so
           //    they can't keep using the account during the grace period.
@@ -610,10 +607,7 @@ export function initAuth(options: InitAuthOptions) {
            * the only behavior change users should observe.
            */
           beforeDeleteOrganization: async ({ organization: org }) => {
-            await db
-              .update(organizationTable)
-              .set({ deletedAt: new Date() })
-              .where(eq(organizationTable.id, org.id));
+            await db.update(organizationTable).set({ deletedAt: new Date() }).where(eq(organizationTable.id, org.id));
             await options.onOrganizationDeleted?.(org.id);
 
             throw new APIError("OK", {

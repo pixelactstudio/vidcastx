@@ -35,7 +35,10 @@ describe("organization purge", () => {
     ];
     for (const key of files) storage().putText(key, "x");
     storage().putText("raw/org_other/vid_kept.mp4", "x");
-    await db.update(organization).set({ deletedAt: daysAgo(31) }).where(eq(organization.id, orgId));
+    await db
+      .update(organization)
+      .set({ deletedAt: daysAgo(31) })
+      .where(eq(organization.id, orgId));
 
     expect(await purgeDeletedOrganizations(new Date())).toBe(1);
 
@@ -46,7 +49,10 @@ describe("organization purge", () => {
 
   it("keeps an organization inside its grace period", async () => {
     const orgId = await createOrganization();
-    await db.update(organization).set({ deletedAt: daysAgo(29) }).where(eq(organization.id, orgId));
+    await db
+      .update(organization)
+      .set({ deletedAt: daysAgo(29) })
+      .where(eq(organization.id, orgId));
 
     expect(await purgeDeletedOrganizations(new Date())).toBe(0);
     expect(await organizationExists(orgId)).toBe(true);
@@ -59,7 +65,10 @@ describe("account purge", () => {
     const [row] = await db.select({ email: user.email }).from(user).where(eq(user.id, admin.userId));
     const email = row?.email ?? "";
     const video = await insertVideo(admin.orgId, { uploaderId: admin.userId });
-    await db.update(user).set({ deletedAt: daysAgo(31) }).where(eq(user.id, admin.userId));
+    await db
+      .update(user)
+      .set({ deletedAt: daysAgo(31) })
+      .where(eq(user.id, admin.userId));
 
     expect(await purgeDeletedUsers(new Date())).toBe(1);
 
@@ -74,7 +83,10 @@ describe("account purge", () => {
 
   it("keeps an account inside its grace period", async () => {
     const admin = await createSession({ role: "admin" });
-    await db.update(user).set({ deletedAt: daysAgo(29) }).where(eq(user.id, admin.userId));
+    await db
+      .update(user)
+      .set({ deletedAt: daysAgo(29) })
+      .where(eq(user.id, admin.userId));
 
     expect(await purgeDeletedUsers(new Date())).toBe(0);
     expect(await userExists(admin.userId)).toBe(true);
