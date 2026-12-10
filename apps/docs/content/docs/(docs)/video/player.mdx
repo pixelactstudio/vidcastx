@@ -130,8 +130,9 @@ For a `signed` video, set the `token` attribute. When the token expires, set a n
 | `muted`       | Start muted.                                                                                       |
 | `loop`        | Start again at the end.                                                                            |
 | `poster`      | An image URL that replaces the video's poster.                                                     |
+| `no-view-count` | Play without counting a [view](/docs/video/views), for previews by your own team. The dashboard sets it. |
 
-Every attribute has a property: `playbackId`, `apiUrl`, `token`, `startTime`, `autoplay`, `muted`, `loop` and `poster`.
+Every attribute has a property: `playbackId`, `apiUrl`, `token`, `startTime`, `autoplay`, `muted`, `loop`, `poster` and `noViewCount`. In React, `<VidcastxPlayer>` takes the same as props, with `noViewCount` for `no-view-count`.
 
 ### Control it from JavaScript
 

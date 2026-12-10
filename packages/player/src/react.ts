@@ -36,6 +36,8 @@ export interface VidcastxPlayerProps {
   loop?: boolean;
   /** Replaces the video's own poster. */
   poster?: string | null;
+  /** Play without counting a view, for previews by the video's own team. */
+  noViewCount?: boolean;
   className?: string;
   /** Theme through CSS variables here, such as `--media-accent-color`. */
   style?: CSSProperties;
@@ -132,6 +134,7 @@ export function VidcastxPlayer({
   muted = false,
   loop = false,
   poster,
+  noViewCount = false,
   className,
   style,
   ref,
@@ -183,6 +186,8 @@ export function VidcastxPlayer({
     autoplay,
     muted,
     loop,
+    // An empty string, not `true`, so the server render writes the attribute too.
+    "no-view-count": noViewCount ? "" : undefined,
   });
 }
 

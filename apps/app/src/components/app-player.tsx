@@ -18,6 +18,8 @@ interface AppPlayerProps {
   onTimeUpdate?: (seconds: number) => void;
   /** Fill the parent (a full-viewport embed) instead of keeping the video's aspect ratio. */
   fill?: boolean;
+  /** Count a view when playback starts. Off for the dashboard's previews, so the team does not inflate its own counts. */
+  countViews?: boolean;
 }
 
 /**
@@ -26,7 +28,15 @@ interface AppPlayerProps {
  * hydration; until then the classes hold its 16:9 space (the player's own
  * styles take over once it loads).
  */
-export function AppPlayer({ playbackId, token, startAt, handle, onTimeUpdate, fill = false }: AppPlayerProps) {
+export function AppPlayer({
+  playbackId,
+  token,
+  startAt,
+  handle,
+  onTimeUpdate,
+  fill = false,
+  countViews = true,
+}: AppPlayerProps) {
   return (
     <VidcastxPlayer
       ref={handle}
@@ -35,6 +45,7 @@ export function AppPlayer({ playbackId, token, startAt, handle, onTimeUpdate, fi
       token={token}
       startTime={startAt}
       onTimeUpdate={onTimeUpdate}
+      noViewCount={!countViews}
       // Square corners, like every other surface in the app; the player's skin rounds them by default.
       className={cn(
         "block w-full overflow-hidden bg-black [--media-border-radius:0px]",

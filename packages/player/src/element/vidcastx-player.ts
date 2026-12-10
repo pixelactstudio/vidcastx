@@ -116,7 +116,8 @@ function isAbort(error: unknown): boolean {
  *
  * Attributes: `playback-id`, `api-url`, `token` (signed videos),
  * `start-time` (`90`, `1:30`, `1m30s`), `autoplay`, `muted`, `loop`,
- * `poster` (overrides the video's poster).
+ * `poster` (overrides the video's poster), `no-view-count` (plays without
+ * counting a view: for previews by the video's own team).
  *
  * Events: `play`, `pause`, `ended`, `timeupdate`, `chapterchange`, `error`,
  * `livestatechange`.
@@ -270,6 +271,15 @@ export class VidcastxPlayerElement extends HTMLElement {
 
   set loop(value: boolean) {
     this.toggleAttribute("loop", value);
+  }
+
+  /** True with the `no-view-count` attribute: playing does not count a view. */
+  get noViewCount(): boolean {
+    return this.hasAttribute("no-view-count");
+  }
+
+  set noViewCount(value: boolean) {
+    this.toggleAttribute("no-view-count", value);
   }
 
   // ─── Playback API ───────────────────────────────────────────────────
@@ -1002,7 +1012,7 @@ export class VidcastxPlayerElement extends HTMLElement {
 
   #onPlay(): void {
     this.#viewerWasPlaying = true;
-    void this.#reportView?.();
+    if (!this.noViewCount) void this.#reportView?.();
     this.dispatchEvent(new Event("play"));
   }
 
