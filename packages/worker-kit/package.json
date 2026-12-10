@@ -5,10 +5,14 @@
   "type": "module",
   "exports": {
     "./ffmpeg/encode-args": "./src/ffmpeg/encode-args.ts",
+    "./ffmpeg/errors": "./src/ffmpeg/errors.ts",
+    "./ffmpeg/filters": "./src/ffmpeg/filters.ts",
     "./ffmpeg/probe": "./src/ffmpeg/probe.ts",
+    "./ffmpeg/run": "./src/ffmpeg/run.ts",
     "./ffmpeg/variants": "./src/ffmpeg/variants.ts",
     "./health": "./src/health.ts",
-    "./heartbeat": "./src/heartbeat.ts"
+    "./heartbeat": "./src/heartbeat.ts",
+    "./logger": "./src/logger.ts"
   },
   "scripts": {
     "clean": "git clean -xdf .cache .turbo coverage node_modules",

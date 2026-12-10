@@ -40,6 +40,10 @@
     {
       "name": "Webhooks",
       "description": "Endpoints that receive signed video, upload and live stream events, and their delivery log."
+    },
+    {
+      "name": "Organization",
+      "description": "The organization's settings: defaults for new videos and live streams, AI, trash and branding."
     }
   ],
   "components": {
@@ -2059,7 +2063,7 @@
           "Videos"
         ],
         "summary": "Create a playback token",
-        "description": "Mint a short-lived JWT for playing a `signed` (private) video. Pass it as `?token=` on every playback URL. The lifetime defaults to one hour and is at most seven days.",
+        "description": "Mint a short-lived JWT for playing a `signed` (private) video. Pass it as `?token=` on every playback URL. The lifetime defaults to the organization's `playbackTokenTtlSeconds` setting (one hour unless changed) and is at most seven days.",
         "security": [
           {
             "apiKey": []
@@ -11379,7 +11383,7 @@
           "Live Streams"
         ],
         "summary": "Create a playback token",
-        "description": "Mint a short-lived JWT for watching a `signed` (private) live stream. Pass it as `?token=` on every playback URL, exactly as for signed videos. The lifetime defaults to one hour and is at most seven days.",
+        "description": "Mint a short-lived JWT for watching a `signed` (private) live stream. Pass it as `?token=` on every playback URL, exactly as for signed videos. The lifetime defaults to the organization's `playbackTokenTtlSeconds` setting (one hour unless changed) and is at most seven days.",
         "security": [
           {
             "apiKey": []
@@ -14759,6 +14763,1103 @@
           }
         },
         "operationId": "postApiV1WebhooksByIdTest"
+      }
+    },
+    "/api/v1/organization/settings": {
+      "get": {
+        "tags": [
+          "Organization"
+        ],
+        "summary": "Get the organization's settings",
+        "description": "Defaults for new videos and live streams, AI, trash retention, playback tokens and branding. A `null` setting uses the server's default, listed in `instanceDefaults`. Any member can read them.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "defaultVisibility",
+                    "defaultFolderId",
+                    "aiEnabled",
+                    "aiCaptions",
+                    "aiChapters",
+                    "aiSummary",
+                    "aiTranslation",
+                    "trashRetentionDays",
+                    "playbackTokenTtlSeconds",
+                    "liveLatency",
+                    "liveDvrWindowSeconds",
+                    "liveRecordingEnabled",
+                    "liveReconnectWindowSeconds",
+                    "liveRecordingVisibility",
+                    "brandName",
+                    "brandAccentColor",
+                    "brandLogoUrl",
+                    "updatedAt",
+                    "captionLanguages",
+                    "instanceDefaults"
+                  ],
+                  "properties": {
+                    "defaultVisibility": {
+                      "type": "string",
+                      "enum": [
+                        "public",
+                        "private"
+                      ]
+                    },
+                    "defaultFolderId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "aiEnabled": {
+                      "type": "boolean"
+                    },
+                    "aiCaptions": {
+                      "type": "boolean"
+                    },
+                    "aiChapters": {
+                      "type": "boolean"
+                    },
+                    "aiSummary": {
+                      "type": "boolean"
+                    },
+                    "aiTranslation": {
+                      "type": "boolean"
+                    },
+                    "trashRetentionDays": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "playbackTokenTtlSeconds": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "liveLatency": {
+                      "type": "string",
+                      "enum": [
+                        "standard",
+                        "low"
+                      ]
+                    },
+                    "liveDvrWindowSeconds": {
+                      "type": "number"
+                    },
+                    "liveRecordingEnabled": {
+                      "type": "boolean"
+                    },
+                    "liveReconnectWindowSeconds": {
+                      "type": "number"
+                    },
+                    "liveRecordingVisibility": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "public",
+                        "private"
+                      ]
+                    },
+                    "brandName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "brandAccentColor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "brandLogoUrl": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "updatedAt": {
+                      "type": "Date"
+                    },
+                    "captionLanguages": {
+                      "nullable": true,
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "instanceDefaults": {
+                      "description": "The server's defaults and limits, which the `null` settings fall back to.",
+                      "type": "object",
+                      "required": [
+                        "captionLanguages",
+                        "trashRetentionDays",
+                        "playbackTokenTtlSeconds",
+                        "liveDvrMaxSeconds"
+                      ],
+                      "properties": {
+                        "captionLanguages": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "trashRetentionDays": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "playbackTokenTtlSeconds": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "liveDvrMaxSeconds": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1OrganizationSettings"
+      },
+      "patch": {
+        "tags": [
+          "Organization"
+        ],
+        "summary": "Update the organization's settings",
+        "description": "Send only what changes; `null` returns a setting to the server's default. Applies to videos and live streams created from now on, and to the next trash purge. Needs an owner or admin role (API keys qualify).",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "defaultVisibility": {
+                    "type": "string",
+                    "enum": [
+                      "private",
+                      "public"
+                    ]
+                  },
+                  "defaultFolderId": {
+                    "nullable": true,
+                    "pattern": "^fld_",
+                    "description": "Folder new videos and live streams go to when created without one. `null`: none (the root).",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "aiEnabled": {
+                    "description": "Off: no AI run starts for this organization's videos, automatically or on request.",
+                    "type": "boolean"
+                  },
+                  "aiCaptions": {
+                    "description": "Transcript and captions. Every other AI stage reads the transcript, so off means no AI run.",
+                    "type": "boolean"
+                  },
+                  "aiChapters": {
+                    "description": "Chapters. Written by the same LLM call as the summary.",
+                    "type": "boolean"
+                  },
+                  "aiSummary": {
+                    "description": "Summary. With chapters and summary both off, the LLM stage is skipped.",
+                    "type": "boolean"
+                  },
+                  "aiTranslation": {
+                    "description": "Translate new captions into `captionLanguages` automatically.",
+                    "type": "boolean"
+                  },
+                  "captionLanguages": {
+                    "nullable": true,
+                    "maxItems": 20,
+                    "description": "BCP 47 tags (`es`, `pt-BR`) captions are translated into. `null`: the server's `AI_CAPTION_LANGUAGES`.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
+                      "type": "string"
+                    }
+                  },
+                  "trashRetentionDays": {
+                    "nullable": true,
+                    "anyOf": [
+                      {
+                        "minimum": 1,
+                        "maximum": 365,
+                        "description": "Days a trashed video is kept before it is deleted for good. `null`: the server's default (30).",
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "default": 0,
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 1,
+                            "maximum": 365,
+                            "description": "Days a trashed video is kept before it is deleted for good. `null`: the server's default (30).",
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "playbackTokenTtlSeconds": {
+                    "nullable": true,
+                    "anyOf": [
+                      {
+                        "minimum": 60,
+                        "maximum": 604800,
+                        "description": "Lifetime of a playback token minted without `ttlSeconds`, at most seven days. `null`: the server's default (one hour).",
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "default": 0,
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 60,
+                            "maximum": 604800,
+                            "description": "Lifetime of a playback token minted without `ttlSeconds`, at most seven days. `null`: the server's default (one hour).",
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "liveLatency": {
+                    "type": "string",
+                    "enum": [
+                      "standard",
+                      "low"
+                    ]
+                  },
+                  "liveDvrWindowSeconds": {
+                    "minimum": 0,
+                    "description": "DVR window of new live streams, at most the server's `LIVE_DVR_MAX_SECONDS`. 0 turns DVR off.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "description": "DVR window of new live streams, at most the server's `LIVE_DVR_MAX_SECONDS`. 0 turns DVR off.",
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "liveRecordingEnabled": {
+                    "description": "Whether new live streams record each session as a video.",
+                    "type": "boolean"
+                  },
+                  "liveReconnectWindowSeconds": {
+                    "minimum": 0,
+                    "maximum": 1800,
+                    "description": "Reconnect window of new live streams, in seconds.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "maximum": 1800,
+                        "description": "Reconnect window of new live streams, in seconds.",
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "liveRecordingVisibility": {
+                    "description": "Visibility of the video a session's recording becomes. `null`: the stream's own.",
+                    "anyOf": [
+                      {
+                        "const": "private",
+                        "type": "string"
+                      },
+                      {
+                        "const": "public",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "brandName": {
+                    "nullable": true,
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "description": "Display name for branded pages. Stored for later use.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "brandAccentColor": {
+                    "nullable": true,
+                    "pattern": "^#[0-9A-Fa-f]{6}$",
+                    "description": "Accent colour as `#rrggbb`. Stored for later use.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "brandLogoUrl": {
+                    "nullable": true,
+                    "pattern": "^https://[^\\s]+$",
+                    "maxLength": 2048,
+                    "description": "HTTPS URL of a logo. Stored for later use.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "defaultVisibility": {
+                    "type": "string",
+                    "enum": [
+                      "private",
+                      "public"
+                    ]
+                  },
+                  "defaultFolderId": {
+                    "nullable": true,
+                    "pattern": "^fld_",
+                    "description": "Folder new videos and live streams go to when created without one. `null`: none (the root).",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "aiEnabled": {
+                    "description": "Off: no AI run starts for this organization's videos, automatically or on request.",
+                    "type": "boolean"
+                  },
+                  "aiCaptions": {
+                    "description": "Transcript and captions. Every other AI stage reads the transcript, so off means no AI run.",
+                    "type": "boolean"
+                  },
+                  "aiChapters": {
+                    "description": "Chapters. Written by the same LLM call as the summary.",
+                    "type": "boolean"
+                  },
+                  "aiSummary": {
+                    "description": "Summary. With chapters and summary both off, the LLM stage is skipped.",
+                    "type": "boolean"
+                  },
+                  "aiTranslation": {
+                    "description": "Translate new captions into `captionLanguages` automatically.",
+                    "type": "boolean"
+                  },
+                  "captionLanguages": {
+                    "nullable": true,
+                    "maxItems": 20,
+                    "description": "BCP 47 tags (`es`, `pt-BR`) captions are translated into. `null`: the server's `AI_CAPTION_LANGUAGES`.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
+                      "type": "string"
+                    }
+                  },
+                  "trashRetentionDays": {
+                    "nullable": true,
+                    "anyOf": [
+                      {
+                        "minimum": 1,
+                        "maximum": 365,
+                        "description": "Days a trashed video is kept before it is deleted for good. `null`: the server's default (30).",
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "default": 0,
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 1,
+                            "maximum": 365,
+                            "description": "Days a trashed video is kept before it is deleted for good. `null`: the server's default (30).",
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "playbackTokenTtlSeconds": {
+                    "nullable": true,
+                    "anyOf": [
+                      {
+                        "minimum": 60,
+                        "maximum": 604800,
+                        "description": "Lifetime of a playback token minted without `ttlSeconds`, at most seven days. `null`: the server's default (one hour).",
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "default": 0,
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 60,
+                            "maximum": 604800,
+                            "description": "Lifetime of a playback token minted without `ttlSeconds`, at most seven days. `null`: the server's default (one hour).",
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "liveLatency": {
+                    "type": "string",
+                    "enum": [
+                      "standard",
+                      "low"
+                    ]
+                  },
+                  "liveDvrWindowSeconds": {
+                    "minimum": 0,
+                    "description": "DVR window of new live streams, at most the server's `LIVE_DVR_MAX_SECONDS`. 0 turns DVR off.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "description": "DVR window of new live streams, at most the server's `LIVE_DVR_MAX_SECONDS`. 0 turns DVR off.",
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "liveRecordingEnabled": {
+                    "description": "Whether new live streams record each session as a video.",
+                    "type": "boolean"
+                  },
+                  "liveReconnectWindowSeconds": {
+                    "minimum": 0,
+                    "maximum": 1800,
+                    "description": "Reconnect window of new live streams, in seconds.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "maximum": 1800,
+                        "description": "Reconnect window of new live streams, in seconds.",
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "liveRecordingVisibility": {
+                    "description": "Visibility of the video a session's recording becomes. `null`: the stream's own.",
+                    "anyOf": [
+                      {
+                        "const": "private",
+                        "type": "string"
+                      },
+                      {
+                        "const": "public",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "brandName": {
+                    "nullable": true,
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "description": "Display name for branded pages. Stored for later use.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "brandAccentColor": {
+                    "nullable": true,
+                    "pattern": "^#[0-9A-Fa-f]{6}$",
+                    "description": "Accent colour as `#rrggbb`. Stored for later use.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "brandLogoUrl": {
+                    "nullable": true,
+                    "pattern": "^https://[^\\s]+$",
+                    "maxLength": 2048,
+                    "description": "HTTPS URL of a logo. Stored for later use.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "defaultVisibility": {
+                    "type": "string",
+                    "enum": [
+                      "private",
+                      "public"
+                    ]
+                  },
+                  "defaultFolderId": {
+                    "nullable": true,
+                    "pattern": "^fld_",
+                    "description": "Folder new videos and live streams go to when created without one. `null`: none (the root).",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "aiEnabled": {
+                    "description": "Off: no AI run starts for this organization's videos, automatically or on request.",
+                    "type": "boolean"
+                  },
+                  "aiCaptions": {
+                    "description": "Transcript and captions. Every other AI stage reads the transcript, so off means no AI run.",
+                    "type": "boolean"
+                  },
+                  "aiChapters": {
+                    "description": "Chapters. Written by the same LLM call as the summary.",
+                    "type": "boolean"
+                  },
+                  "aiSummary": {
+                    "description": "Summary. With chapters and summary both off, the LLM stage is skipped.",
+                    "type": "boolean"
+                  },
+                  "aiTranslation": {
+                    "description": "Translate new captions into `captionLanguages` automatically.",
+                    "type": "boolean"
+                  },
+                  "captionLanguages": {
+                    "nullable": true,
+                    "maxItems": 20,
+                    "description": "BCP 47 tags (`es`, `pt-BR`) captions are translated into. `null`: the server's `AI_CAPTION_LANGUAGES`.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
+                      "type": "string"
+                    }
+                  },
+                  "trashRetentionDays": {
+                    "nullable": true,
+                    "anyOf": [
+                      {
+                        "minimum": 1,
+                        "maximum": 365,
+                        "description": "Days a trashed video is kept before it is deleted for good. `null`: the server's default (30).",
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "default": 0,
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 1,
+                            "maximum": 365,
+                            "description": "Days a trashed video is kept before it is deleted for good. `null`: the server's default (30).",
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "playbackTokenTtlSeconds": {
+                    "nullable": true,
+                    "anyOf": [
+                      {
+                        "minimum": 60,
+                        "maximum": 604800,
+                        "description": "Lifetime of a playback token minted without `ttlSeconds`, at most seven days. `null`: the server's default (one hour).",
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "default": 0,
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 60,
+                            "maximum": 604800,
+                            "description": "Lifetime of a playback token minted without `ttlSeconds`, at most seven days. `null`: the server's default (one hour).",
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "liveLatency": {
+                    "type": "string",
+                    "enum": [
+                      "standard",
+                      "low"
+                    ]
+                  },
+                  "liveDvrWindowSeconds": {
+                    "minimum": 0,
+                    "description": "DVR window of new live streams, at most the server's `LIVE_DVR_MAX_SECONDS`. 0 turns DVR off.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "description": "DVR window of new live streams, at most the server's `LIVE_DVR_MAX_SECONDS`. 0 turns DVR off.",
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "liveRecordingEnabled": {
+                    "description": "Whether new live streams record each session as a video.",
+                    "type": "boolean"
+                  },
+                  "liveReconnectWindowSeconds": {
+                    "minimum": 0,
+                    "maximum": 1800,
+                    "description": "Reconnect window of new live streams, in seconds.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "maximum": 1800,
+                        "description": "Reconnect window of new live streams, in seconds.",
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "liveRecordingVisibility": {
+                    "description": "Visibility of the video a session's recording becomes. `null`: the stream's own.",
+                    "anyOf": [
+                      {
+                        "const": "private",
+                        "type": "string"
+                      },
+                      {
+                        "const": "public",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "brandName": {
+                    "nullable": true,
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "description": "Display name for branded pages. Stored for later use.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "brandAccentColor": {
+                    "nullable": true,
+                    "pattern": "^#[0-9A-Fa-f]{6}$",
+                    "description": "Accent colour as `#rrggbb`. Stored for later use.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "brandLogoUrl": {
+                    "nullable": true,
+                    "pattern": "^https://[^\\s]+$",
+                    "maxLength": 2048,
+                    "description": "HTTPS URL of a logo. Stored for later use.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "defaultVisibility",
+                    "defaultFolderId",
+                    "aiEnabled",
+                    "aiCaptions",
+                    "aiChapters",
+                    "aiSummary",
+                    "aiTranslation",
+                    "trashRetentionDays",
+                    "playbackTokenTtlSeconds",
+                    "liveLatency",
+                    "liveDvrWindowSeconds",
+                    "liveRecordingEnabled",
+                    "liveReconnectWindowSeconds",
+                    "liveRecordingVisibility",
+                    "brandName",
+                    "brandAccentColor",
+                    "brandLogoUrl",
+                    "updatedAt",
+                    "captionLanguages",
+                    "instanceDefaults"
+                  ],
+                  "properties": {
+                    "defaultVisibility": {
+                      "type": "string",
+                      "enum": [
+                        "public",
+                        "private"
+                      ]
+                    },
+                    "defaultFolderId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "aiEnabled": {
+                      "type": "boolean"
+                    },
+                    "aiCaptions": {
+                      "type": "boolean"
+                    },
+                    "aiChapters": {
+                      "type": "boolean"
+                    },
+                    "aiSummary": {
+                      "type": "boolean"
+                    },
+                    "aiTranslation": {
+                      "type": "boolean"
+                    },
+                    "trashRetentionDays": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "playbackTokenTtlSeconds": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "liveLatency": {
+                      "type": "string",
+                      "enum": [
+                        "standard",
+                        "low"
+                      ]
+                    },
+                    "liveDvrWindowSeconds": {
+                      "type": "number"
+                    },
+                    "liveRecordingEnabled": {
+                      "type": "boolean"
+                    },
+                    "liveReconnectWindowSeconds": {
+                      "type": "number"
+                    },
+                    "liveRecordingVisibility": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "public",
+                        "private"
+                      ]
+                    },
+                    "brandName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "brandAccentColor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "brandLogoUrl": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "updatedAt": {
+                      "type": "Date"
+                    },
+                    "captionLanguages": {
+                      "nullable": true,
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "instanceDefaults": {
+                      "description": "The server's defaults and limits, which the `null` settings fall back to.",
+                      "type": "object",
+                      "required": [
+                        "captionLanguages",
+                        "trashRetentionDays",
+                        "playbackTokenTtlSeconds",
+                        "liveDvrMaxSeconds"
+                      ],
+                      "properties": {
+                        "captionLanguages": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "trashRetentionDays": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "playbackTokenTtlSeconds": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "liveDvrMaxSeconds": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "patchApiV1OrganizationSettings"
       }
     },
     "/api/v1/whip/{liveStreamId}": {

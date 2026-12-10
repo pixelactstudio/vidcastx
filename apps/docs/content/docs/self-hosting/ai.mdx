@@ -35,22 +35,22 @@ The `video.ai.ready` [webhook](/docs/integrations/webhook-events) fires when eve
 
 All of these are API settings in `prod.env`. The live worker also reads the three speech-to-text settings for [live captions](/docs/live/live-captions), and the compose file passes them to it.
 
-| Variable                 | Default                     | Notes                                                                                                     |
-| ------------------------ | --------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `AI_STT_BASE_URL`        | `https://api.openai.com/v1` | Where `/audio/transcriptions` lives. Speech-to-text is on when this or the key is set.                    |
-| `AI_STT_API_KEY`         | none                        | Bearer key for speech-to-text.                                                                            |
-| `AI_STT_MODEL`           | `whisper-1`                 |                                                                                                           |
-| `ANTHROPIC_API_KEY`      | none                        | Claude for chapters, summaries and translation.                                                           |
-| `ANTHROPIC_BASE_URL`     | `https://api.anthropic.com` | Where Claude requests go, for a gateway or proxy.                                                         |
-| `AI_LLM_PROVIDER`        | inferred                    | `anthropic` or `openai-compatible`. See [Choosing the LLM](#choosing-the-llm).                            |
-| `AI_LLM_BASE_URL`        | `https://api.openai.com/v1` | An OpenAI-compatible `/chat/completions` server, such as `http://ollama:11434/v1`. Never used for Claude. |
-| `AI_LLM_API_KEY`         | none                        | Bearer key for that server. Local servers usually need none.                                              |
-| `AI_LLM_MODEL`           | `claude-sonnet-5-5`         | The model name. Required for an OpenAI-compatible server, which has no default.                           |
-| `AI_EMBEDDINGS_BASE_URL` | `https://api.openai.com/v1` | Where `/embeddings` lives. Embeddings are on when this or the key is set.                                 |
-| `AI_EMBEDDINGS_API_KEY`  | none                        | Bearer key for embeddings.                                                                                |
-| `AI_EMBEDDINGS_MODEL`    | `text-embedding-3-small`    | Must return 1536-dimension vectors, the size the search index stores.                                     |
-| `AI_CAPTION_LANGUAGES`   | none                        | Languages every transcript's captions are translated into, as comma-separated BCP 47 tags: `es,fr,pt-BR`. |
-| `AI_WORKER_ENABLED`      | `true`                      | Run the AI worker in this API process. Set `false` on API replicas that should only serve HTTP.           |
+| Variable                 | Default                     | Notes                                                                                                                                         |
+| ------------------------ | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AI_STT_BASE_URL`        | `https://api.openai.com/v1` | Where `/audio/transcriptions` lives. Speech-to-text is on when this or the key is set.                                                        |
+| `AI_STT_API_KEY`         | none                        | Bearer key for speech-to-text.                                                                                                                |
+| `AI_STT_MODEL`           | `whisper-1`                 |                                                                                                                                               |
+| `ANTHROPIC_API_KEY`      | none                        | Claude for chapters, summaries and translation.                                                                                               |
+| `ANTHROPIC_BASE_URL`     | `https://api.anthropic.com` | Where Claude requests go, for a gateway or proxy.                                                                                             |
+| `AI_LLM_PROVIDER`        | inferred                    | `anthropic` or `openai-compatible`. See [Choosing the LLM](#choosing-the-llm).                                                                |
+| `AI_LLM_BASE_URL`        | `https://api.openai.com/v1` | An OpenAI-compatible `/chat/completions` server, such as `http://ollama:11434/v1`. Never used for Claude.                                     |
+| `AI_LLM_API_KEY`         | none                        | Bearer key for that server. Local servers usually need none.                                                                                  |
+| `AI_LLM_MODEL`           | `claude-sonnet-5-5`         | The model name. Required for an OpenAI-compatible server, which has no default.                                                               |
+| `AI_EMBEDDINGS_BASE_URL` | `https://api.openai.com/v1` | Where `/embeddings` lives. Embeddings are on when this or the key is set.                                                                     |
+| `AI_EMBEDDINGS_API_KEY`  | none                        | Bearer key for embeddings.                                                                                                                    |
+| `AI_EMBEDDINGS_MODEL`    | `text-embedding-3-small`    | Must return 1536-dimension vectors, the size the search index stores.                                                                         |
+| `AI_CAPTION_LANGUAGES`   | none                        | Languages every transcript's captions are translated into, as comma-separated BCP 47 tags: `es,fr,pt-BR`. An organization can choose its own. |
+| `AI_WORKER_ENABLED`      | `true`                      | Run the AI worker in this API process. Set `false` on API replicas that should only serve HTTP.                                               |
 
 The smallest setup is an OpenAI key for speech-to-text and embeddings, and an Anthropic key for the LLM:
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { deleteFolder, objectExists, putObject } from "@vidcastx/storage";
+import { DeleteObjectsError, deleteFolder, objectExists, putObject, s3Client } from "@vidcastx/storage";
 
 const CONCURRENCY = 100;
 
@@ -50,4 +50,29 @@ describe("deleteFolder", () => {
     expect(await objectExists("big/vid_4/seg-1004.ts")).toBe(false);
     expect(await objectExists("big/vid_5/keep.ts")).toBe(true);
   }, 180_000);
+
+  it("throws when S3 refuses some keys, instead of reporting the folder as gone (TX-26)", async () => {
+    await putMany(["org/vid_6/a.ts", "org/vid_6/b.ts"]);
+    // DeleteObjects answers 200 with per-key Errors when it refuses a key; MinIO
+    // cannot be made to refuse one under root credentials, so add them to the reply.
+    s3Client.middlewareStack.add(
+      (next, context) => async (args) => {
+        const result = await next(args);
+        if (context.commandName === "DeleteObjectsCommand") {
+          Object.assign(result.output, {
+            Errors: [{ Key: "org/vid_6/b.ts", Code: "AccessDenied", Message: "Access Denied." }],
+          });
+        }
+        return result;
+      },
+      { step: "initialize", name: "refuseOneDelete" },
+    );
+    try {
+      const failure = deleteFolder("org/vid_6/");
+      await expect(failure).rejects.toBeInstanceOf(DeleteObjectsError);
+      await expect(failure).rejects.toMatchObject({ failedKeys: ["org/vid_6/b.ts"] });
+    } finally {
+      s3Client.middlewareStack.remove("refuseOneDelete");
+    }
+  });
 });
