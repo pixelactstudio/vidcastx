@@ -122,9 +122,14 @@ describe("GET /version (OPS-32)", () => {
   });
 });
 
-describe("GET /status (OPS-09)", () => {
-  const queues = () =>
-    Promise.resolve({ "video-transcode": { waiting: 3, active: 1, delayed: 0, failed: 2, workers: 1 }, live: null });
+function queues() {
+  return Promise.resolve({
+    "video-transcode": { waiting: 3, active: 1, delayed: 0, failed: 2, workers: 1 },
+    live: null,
+  });
+}
+
+describe("GET /status (OPS-32)", () => {
   const server = new Elysia().use(
     createHealthController(
       { postgres: failing, redis: failing, storage: failing },
@@ -155,7 +160,9 @@ describe("GET /status (OPS-09)", () => {
 
   it("counts the real queues", async () => {
     const counts = await queuesStatus();
-    expect(counts["video-transcode"]).toMatchObject({ waiting: expect.any(Number), workers: expect.any(Number) });
+    const transcode = counts["video-transcode"];
+    expect(typeof transcode?.waiting).toBe("number");
+    expect(typeof transcode?.workers).toBe("number");
   });
 });
 

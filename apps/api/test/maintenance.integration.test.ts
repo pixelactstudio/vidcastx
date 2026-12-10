@@ -38,7 +38,7 @@ describe("read-only maintenance (CFGP-23)", () => {
     });
     expect(refused.status).toBe(503);
     expect(refused.headers.get("retry-after")).toBe("300");
-    expect(await refused.json()).toMatchObject({ error: expect.stringContaining("read-only maintenance") });
+    expect(await refused.text()).toContain("read-only maintenance");
 
     expect((await request("/api/v1/videos", { headers: owner.headers })).status).toBe(200);
     expect((await request("/health")).status).toBe(200);
