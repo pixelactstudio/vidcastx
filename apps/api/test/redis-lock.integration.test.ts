@@ -5,8 +5,12 @@ import { redis } from "@vidcastx/redis";
 
 const KEY = "test-lock";
 
+function noop(): void {
+  // replaced by the promise's resolver below
+}
+
 function deferred() {
-  let resolve: () => void = () => undefined;
+  let resolve: () => void = noop;
   const promise = new Promise<void>((done) => {
     resolve = done;
   });

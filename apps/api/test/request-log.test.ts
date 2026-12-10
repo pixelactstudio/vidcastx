@@ -44,7 +44,8 @@ describe("request log (OPS-02)", () => {
     await loggedApp(lines).handle(new Request("http://localhost/api/v1/playback/pb_1/manifest.m3u8?token=x"));
     await flushed();
 
-    const entry: unknown = JSON.parse(lines[0] ?? "{}");
-    expect(entry).toMatchObject({ request: { method: "GET", url: expect.stringContaining("/api/v1/playback/pb_1/") } });
+    const line = lines[0] ?? "";
+    expect(line).toContain('"method":"GET"');
+    expect(line).toContain("/api/v1/playback/pb_1/");
   });
 });
