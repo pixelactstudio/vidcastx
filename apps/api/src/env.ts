@@ -6,6 +6,7 @@ import { env as databaseEnv } from "@vidcastx/database/env";
 import { env as redisEnv } from "@vidcastx/redis/env";
 import { env as storageEnv } from "@vidcastx/storage/env";
 
+import { isCidrList } from "./lib/cidr";
 import { isIceServerUrl, parseIceServerUrls } from "./live/ice-servers";
 import { IngestServersSchema } from "./live/ingest-servers";
 
@@ -41,6 +42,25 @@ export const env = createEnv({
     // Set to true only behind a reverse proxy you control: the rate limiter then
     // trusts the proxy's X-Forwarded-For instead of the socket address.
     TRUST_PROXY: z.stringbool().default(false),
+    // Addresses and CIDR ranges of your proxies and CDN, comma-separated (172.16.0.0/12,173.245.48.0/20).
+    // Only a peer inside them is believed; X-Forwarded-For is walked from the right past every one of them.
+    // Replaces TRUST_PROXY when set.
+    TRUSTED_PROXIES: z.string().optional().refine((value) => value === undefined || isCidrList(value), {
+      message: "Each entry must be an IP address or a CIDR range",
+    }),
+    // A header your proxy or CDN sets to the client's address (CF-Connecting-IP, True-Client-IP), read
+    // before X-Forwarded-For, and only from a trusted peer.
+    CLIENT_IP_HEADER: z
+      .string()
+      .regex(/^[A-Za-z0-9-]+$/, "A header name")
+      .transform((name) => name.toLowerCase())
+      .optional(),
+    // Rate limits, shared by every API process through Redis.
+    RATE_LIMIT_VIEWS_PER_MINUTE: z.coerce.number().int().min(1).default(30),
+    RATE_LIMIT_MCP_PER_MINUTE: z.coerce.number().int().min(1).default(120),
+    RATE_LIMIT_WORKER_TOKENS_PER_MINUTE: z.coerce.number().int().min(1).default(10),
+    RATE_LIMIT_LIVE_AUTH_FAILURES_PER_MINUTE: z.coerce.number().int().min(1).default(10),
+    RATE_LIMIT_UPLOAD_PARTS_PER_5_SECONDS: z.coerce.number().int().min(1).default(100),
     // A video stuck in dispatched/processing for this long is re-queued by the reaper.
     STALE_JOB_TIMEOUT_MINUTES: z.coerce.number().int().min(1).default(180),
     // Re-queues before a stuck video is marked failed.
