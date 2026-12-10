@@ -26,6 +26,7 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@vidcastx/env-files": "workspace:*",
     "@better-auth/drizzle-adapter": "~1.7.0",
     "@t3-oss/env-core": "^0.13.10",
     "@vidcastx/database": "workspace:^",

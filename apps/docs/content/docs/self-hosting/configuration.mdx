@@ -34,6 +34,10 @@ Compose does not load the override file on its own when you name a file with `-f
 docker compose -f docker-compose.prod.yml -f docker-compose.override.yml --env-file prod.env up -d
 ```
 
+### Secrets from files
+
+Every setting of the API, the transcoder and the live worker can also come from a file: set `<NAME>_FILE` to the file's path and the service reads `<NAME>` from it, without a trailing newline. That keeps secrets out of `docker inspect` and the process environment, and works with Docker and Kubernetes secrets. Setting both `<NAME>` and `<NAME>_FILE` stops the service with an error. [Security](/docs/self-hosting/security#secrets-as-files) has a Compose example.
+
 ## Compose settings
 
 These variables live in `prod.env` and are used by the compose file itself. Variables in `prod.env` that are not listed here have the same name as the service variable they set; see the service sections.

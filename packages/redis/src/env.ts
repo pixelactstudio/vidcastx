@@ -1,6 +1,8 @@
 import { createEnv } from "@t3-oss/env-core";
 import { z } from "zod";
 
+import { withFileSecrets } from "@vidcastx/env-files";
+
 export const env = createEnv({
   server: {
     REDIS_HOST: z.string(),
@@ -14,7 +16,7 @@ export const env = createEnv({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   },
 
-  runtimeEnv: process.env,
+  runtimeEnv: withFileSecrets(process.env),
   emptyStringAsUndefined: true,
   skipValidation: !!process.env.SKIP_ENV_VALIDATION,
 });

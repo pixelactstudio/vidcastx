@@ -53,6 +53,24 @@ ALTER USER vidcastx PASSWORD 'the-new-password';
 
 `vidcastx` is the default `POSTGRES_USER`. Then put the same value in `POSTGRES_PASSWORD` and run `up -d`.
 
+### Secrets as files
+
+Compose passes secrets to the services as environment variables, which `docker inspect` shows to anyone with access to Docker. To pass one as a file instead, mount it as a Docker secret and set `<NAME>_FILE` (the API, the transcoder and the live worker read every setting this way). An override file:
+
+```yaml title="docker-compose.override.yml"
+secrets:
+  jwt_secret:
+    file: ./secrets/jwt_secret
+services:
+  api:
+    secrets: [jwt_secret]
+    environment:
+      JWT_SECRET: ""
+      JWT_SECRET_FILE: /run/secrets/jwt_secret
+```
+
+Leave the plain variable empty, as above: a service refuses to start with both set. The compose file still needs the `prod.env` values it builds connection URLs from (`POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `MINIO_APP_PASSWORD`), so keep `prod.env` readable by its owner only either way.
+
 ## Exposed ports
 
 | Port                                   | Service       | Who needs it                                                                       |

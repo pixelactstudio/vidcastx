@@ -1,6 +1,8 @@
 import { createEnv } from "@t3-oss/env-core";
 import { z } from "zod";
 
+import { withFileSecrets } from "@vidcastx/env-files";
+
 /**
  * Factory for the auth env schema. Consumer apps call this inside their own
  * `createEnv({ extends: [authEnv()] })` to compose validation.
@@ -38,7 +40,7 @@ export function authEnv() {
     clientPrefix: "PUBLIC_",
     client: {},
 
-    runtimeEnv: process.env,
+    runtimeEnv: withFileSecrets(process.env),
     emptyStringAsUndefined: true,
     skipValidation: !!process.env.SKIP_ENV_VALIDATION,
   });

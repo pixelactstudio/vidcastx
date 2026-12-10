@@ -15,6 +15,7 @@
     "with-env": "dotenv -e ../../.env --"
   },
   "dependencies": {
+    "@vidcastx/env-files": "workspace:*",
     "@t3-oss/env-core": "^0.13.10",
     "@vidcastx/m2m": "workspace:^",
     "@vidcastx/queue": "workspace:^",

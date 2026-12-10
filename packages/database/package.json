@@ -25,6 +25,7 @@
     "squawk-cli": "^2.74.0"
   },
   "dependencies": {
+    "@vidcastx/env-files": "workspace:*",
     "@t3-oss/env-core": "^0.13.10",
     "drizzle-orm": "^0.45.2",
     "nanoid": "^5.1.6",
