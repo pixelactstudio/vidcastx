@@ -14,13 +14,13 @@ import { redis } from "@vidcastx/redis";
 
 import type { PlaybackGrant, SegmentCredentials } from "./delivery";
 import type { LivePlayable } from "./live";
+import type { AudioRendition } from "./playlist";
 import type { SegmentAccess } from "./urls";
+import { hlsKeyBytes } from "../media/hls-key";
 import { cachedLivePlayable, cachedPlayable, cachedPlaylist, peekLivePlayable } from "./cache";
 import { cdnFileUrl, checkFileCredentials, deliversThroughCdn, IMMUTABLE, signedCacheControl } from "./delivery";
 import { isPlaying, liveWebrtcUrl, loadLivePlayable } from "./live";
 import { inLiveOrganization } from "./live-organization";
-import type { AudioRendition } from "./playlist";
-import { hlsKeyBytes } from "../media/hls-key";
 import {
   addAudioRenditions,
   addSubtitleRenditions,
@@ -360,7 +360,10 @@ function audioRenditions(playable: VideoPlayable, token: string | undefined): Au
 /** A file name from a video title: no path separators, quotes or control characters, at most 100 characters. */
 export function downloadTitle(title: string): string {
   // oxlint-disable-next-line no-control-regex -- control characters are what this strips
-  const safe = title.replaceAll(/[\\/:*?"<>|\u0000-\u001f]/g, " ").trim().slice(0, 100);
+  const safe = title
+    .replaceAll(/[\\/:*?"<>|\u0000-\u001f]/g, " ")
+    .trim()
+    .slice(0, 100);
   return safe === "" ? "video" : safe;
 }
 
@@ -688,7 +691,11 @@ export const PlaybackService = {
     const download = playable.downloads.find((entry) => entry.name === name);
     if (!download) return null;
     const extension = name.slice(name.lastIndexOf("."));
-    return objectStorage().signedGetUrl(download.storageKey, presignSeconds(grant), `${downloadTitle(playable.title)}${extension}`);
+    return objectStorage().signedGetUrl(
+      download.storageKey,
+      presignSeconds(grant),
+      `${downloadTitle(playable.title)}${extension}`,
+    );
   },
 
   /**

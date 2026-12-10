@@ -4,11 +4,11 @@ import { requestClientIp } from "@server/modules/internal/client-ip";
 import { operation } from "@server/openapi/operation";
 import { Elysia, t } from "elysia";
 
+import type { ImageRequest } from "../media/images";
 import type { LivePlayable, LiveSegment } from "./live";
 import type { Playable, PlaybackClient, ServableSegment } from "./service";
-import { LivePlayback } from "./live";
-import type { ImageRequest } from "../media/images";
 import { ANIMATED_MAX_SIDE, planImage, renderedImageUrl, STILL_MAX_SIDE } from "../media/images";
+import { LivePlayback } from "./live";
 import { imageRateLimiter, viewRateLimiter, whepRateLimiter } from "./rate-limit";
 import { PlaybackService } from "./service";
 import { whepSessionUrl } from "./urls";
@@ -29,8 +29,12 @@ const IMAGE_MIN_SIDE = 16;
 const StillQuery = t.Object({
   token: t.Optional(t.String()),
   time: t.Optional(t.Numeric({ minimum: 0, description: "Seconds into the video; omit for the poster" })),
-  width: t.Optional(t.Numeric({ minimum: IMAGE_MIN_SIDE, maximum: STILL_MAX_SIDE, description: "Width in pixels, at most 1920" })),
-  height: t.Optional(t.Numeric({ minimum: IMAGE_MIN_SIDE, maximum: STILL_MAX_SIDE, description: "Height in pixels, at most 1920" })),
+  width: t.Optional(
+    t.Numeric({ minimum: IMAGE_MIN_SIDE, maximum: STILL_MAX_SIDE, description: "Width in pixels, at most 1920" }),
+  ),
+  height: t.Optional(
+    t.Numeric({ minimum: IMAGE_MIN_SIDE, maximum: STILL_MAX_SIDE, description: "Height in pixels, at most 1920" }),
+  ),
   fit: t.Optional(
     t.Union([t.Literal("contain"), t.Literal("crop"), t.Literal("pad")], {
       description:
@@ -42,12 +46,16 @@ const AnimatedQuery = t.Object({
   token: t.Optional(t.String()),
   start: t.Optional(t.Numeric({ minimum: 0, description: "Seconds into the video; default 0" })),
   end: t.Optional(t.Numeric({ minimum: 0, description: "Default 5 seconds after `start`; at most 10 after" })),
-  width: t.Optional(t.Numeric({
+  width: t.Optional(
+    t.Numeric({
       minimum: IMAGE_MIN_SIDE,
       maximum: ANIMATED_MAX_SIDE,
       description: "Width in pixels, at most 640; default 320",
-    })),
-  height: t.Optional(t.Numeric({ minimum: IMAGE_MIN_SIDE, maximum: ANIMATED_MAX_SIDE, description: "Height in pixels, at most 640" })),
+    }),
+  ),
+  height: t.Optional(
+    t.Numeric({ minimum: IMAGE_MIN_SIDE, maximum: ANIMATED_MAX_SIDE, description: "Height in pixels, at most 640" }),
+  ),
   fps: t.Optional(t.Numeric({ minimum: 1, maximum: 30, description: "Frames per second, default 15" })),
 });
 const LowLatencyParams = t.Object({

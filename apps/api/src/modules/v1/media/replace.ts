@@ -72,7 +72,10 @@ export async function swapReplacement(tx: Transaction, replacementId: string): P
     .delete(assets)
     .where(and(eq(assets.videoId, original.id), inArray(assets.type, TRANSCODE_ASSET_TYPES)))
     .returning({ storageKey: assets.storageKey });
-  await tx.update(assets).set({ videoId: original.id, updatedAt: new Date() }).where(eq(assets.videoId, replacement.id));
+  await tx
+    .update(assets)
+    .set({ videoId: original.id, updatedAt: new Date() })
+    .where(eq(assets.videoId, replacement.id));
 
   await tx.delete(audioTracks).where(and(eq(audioTracks.videoId, original.id), eq(audioTracks.source, "source")));
   await tx.update(audioTracks).set({ videoId: original.id }).where(eq(audioTracks.videoId, replacement.id));

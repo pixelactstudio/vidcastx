@@ -498,7 +498,9 @@ describe("MCP tools", () => {
     expectNoInternalFields(created, orgId);
 
     const gone = await insertReadyVideo(orgId, { sourceDeletedAt: new Date() });
-    expect(await callError(client, "create_clip", { videoId: gone.id, start: 0, end: 5 })).toContain("no longer stored");
+    expect(await callError(client, "create_clip", { videoId: gone.id, start: 0, end: 5 })).toContain(
+      "no longer stored",
+    );
     expect(await callError(client, "create_clip", { videoId: parent.id, start: 5, end: 5.5 })).toContain("at least");
   });
 

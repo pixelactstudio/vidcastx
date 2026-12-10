@@ -1,6 +1,6 @@
-import type { ExtraCodec } from "@vidcastx/queue/types";
 import type { LiveStreamLatency } from "@vidcastx/database/schema/live-stream-schema";
 import type { Mp4Support } from "@vidcastx/database/schema/video-schema";
+import type { ExtraCodec } from "@vidcastx/queue/types";
 import { aiConfig } from "@server/ai/config";
 import { env } from "@server/env";
 import { liveSettings } from "@server/live/settings";

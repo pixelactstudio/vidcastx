@@ -13,10 +13,10 @@ import { generateId } from "@vidcastx/database/utils/id";
 import { videoFileExtension } from "@vidcastx/media-formats";
 import { cancelPendingTranscodeJob } from "@vidcastx/queue";
 
+import type { DraftSettings } from "../videos/service";
 import type { ReportedStaticRendition } from "./reports";
 import { resolveOrgLimits } from "../organization-limits/service";
 import { resolveOrgDefaults } from "../organization-settings/service";
-import type { DraftSettings } from "../videos/service";
 import { stageStaticRenditionsReady } from "../videos/events";
 import { presentVideo } from "../videos/presenter";
 import { VideoService } from "../videos/service";
@@ -179,7 +179,8 @@ export const MediaService = {
     if (!video) return refuse(404, "Video not found");
     if (video.status !== "ready") return refuse(409, `Video is ${video.status}, not ready`);
     const misplaced = renditions.find(
-      (rendition) => rendition.key !== undefined && rendition.key !== staticRenditionKey(video.orgId, videoId, rendition.name),
+      (rendition) =>
+        rendition.key !== undefined && rendition.key !== staticRenditionKey(video.orgId, videoId, rendition.name),
     );
     if (misplaced) return refuse(400, "A download is outside the video's downloads folder");
 
@@ -293,7 +294,10 @@ export const MediaService = {
       .where(and(eq(audioTracks.id, trackId), eq(audioTracks.videoId, videoId), eq(audioTracks.source, "upload")));
     if (!row) return refuse(404, "Audio track not found");
     if (row.status !== "preparing") return refuse(409, `The audio track is ${row.status}, not being prepared`);
-    if (result.status === "ready" && !isFileIn(result.playlistKey, `${audioTrackFolder(row.orgId, videoId, trackId)}/`)) {
+    if (
+      result.status === "ready" &&
+      !isFileIn(result.playlistKey, `${audioTrackFolder(row.orgId, videoId, trackId)}/`)
+    ) {
       return refuse(400, "The playlist is outside the track's folder");
     }
     await db

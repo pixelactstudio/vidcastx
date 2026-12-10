@@ -1,5 +1,5 @@
-import { relations, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
+import { relations, sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
@@ -137,7 +137,10 @@ export const videos = pgTable(
     /** Tallest rendition (`MAX_RESOLUTIONS`); null follows the organization's, then the server's. */
     maxResolution: integer("max_resolution"),
     /** Extra codec ladders the master playlist carries (`hevc`, `av1`), as the last transcode made them. */
-    extraCodecs: text("extra_codecs").array().notNull().default(sql`'{}'::text[]`),
+    extraCodecs: text("extra_codecs")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     /** The ladder is HLS AES-128 encrypted (MKT-04); its key is in `video_hls_key`. */
     encrypted: boolean("encrypted").notNull().default(false),
     /** Seconds into the video the poster is taken at; null lets the transcoder pick. */

@@ -1265,7 +1265,14 @@ describe("a video with its own outputs", () => {
     const mp4Key = `downloads/${ORG_ID}/${upload.videoId}/highest.mp4`;
     const m4aKey = `downloads/${ORG_ID}/${upload.videoId}/audio.m4a`;
     expect(ready?.staticRenditions).toEqual([
-      { name: "highest.mp4", status: "ready", key: mp4Key, bytes: expect.any(Number) as number, width: 640, height: 360 },
+      {
+        name: "highest.mp4",
+        status: "ready",
+        key: mp4Key,
+        bytes: expect.any(Number) as number,
+        width: 640,
+        height: 360,
+      },
       { name: "audio.m4a", status: "ready", key: m4aKey, bytes: expect.any(Number) as number },
     ]);
     const mp4 = await storedBytes(mp4Key);

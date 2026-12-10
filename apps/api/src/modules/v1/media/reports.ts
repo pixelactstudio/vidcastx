@@ -176,10 +176,7 @@ export async function dropStaticRenditions(videoId: string, keep: StaticRenditio
   const dropped = await db
     .delete(staticRenditions)
     .where(
-      and(
-        eq(staticRenditions.videoId, videoId),
-        keep.length > 0 ? notInArray(staticRenditions.name, keep) : undefined,
-      ),
+      and(eq(staticRenditions.videoId, videoId), keep.length > 0 ? notInArray(staticRenditions.name, keep) : undefined),
     )
     .returning({ storageKey: staticRenditions.storageKey });
   return dropped.flatMap((row) => (row.storageKey === null ? [] : [row.storageKey]));

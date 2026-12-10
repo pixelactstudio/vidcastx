@@ -52,7 +52,13 @@ describe("defaultsFromRow", () => {
       encrypt: false,
     });
     const media = defaultsFromRow(
-      row({ defaultMp4Support: "audio-only", maxResolution: 2160, hevcEnabled: true, av1Enabled: true, hlsEncryption: true }),
+      row({
+        defaultMp4Support: "audio-only",
+        maxResolution: 2160,
+        hevcEnabled: true,
+        av1Enabled: true,
+        hlsEncryption: true,
+      }),
       instance,
     ).media;
     expect(media).toEqual({ mp4Support: "audio-only", maxResolution: 2160, codecs: ["hevc", "av1"], encrypt: true });

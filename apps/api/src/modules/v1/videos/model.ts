@@ -194,7 +194,8 @@ export const UpdateVideoBody = t.Composite(
         t.Nullable(
           t.Number({
             minimum: 0,
-            description: "Seconds into the video to take the poster at; it applies the next time the video is transcoded or replaced. Null: automatic.",
+            description:
+              "Seconds into the video to take the poster at; it applies the next time the video is transcoded or replaced. Null: automatic.",
           }),
         ),
       ),
@@ -434,9 +435,7 @@ export const StaticRenditionResponse = t.Object({
   byteSize: t.Nullable(t.Number()),
   width: t.Nullable(t.Number()),
   height: t.Nullable(t.Number()),
-  url: t.Nullable(
-    t.String({ description: "Redirects to the file once ready; a signed video's needs `?token=`" }),
-  ),
+  url: t.Nullable(t.String({ description: "Redirects to the file once ready; a signed video's needs `?token=`" })),
 });
 
 /** One audio track a viewer can pick (TX-30, MKT-09). */
@@ -492,7 +491,9 @@ const UploadedTrackRole = t.Union(
 export const CreateAudioTrackBody = t.Object({
   filename: t.String({ minLength: 1, maxLength: 255 }),
   contentType: SourceContentType,
-  size: t.Optional(t.Integer({ minimum: 1, description: "The file's size in bytes; over the limit is refused at once" })),
+  size: t.Optional(
+    t.Integer({ minimum: 1, description: "The file's size in bytes; over the limit is refused at once" }),
+  ),
   name: t.Optional(t.String({ minLength: 1, maxLength: 200, description: "What the audio menu shows" })),
   language: t.Optional(t.Nullable(AudioTrackLanguage)),
   role: t.Optional(UploadedTrackRole),
