@@ -65,6 +65,7 @@ videos.example.com {
 		reverse_proxy 127.0.0.1:4001
 	}
 	handle {
+		encode zstd gzip
 		reverse_proxy 127.0.0.1:4000
 	}
 }
@@ -73,6 +74,8 @@ media.example.com {
 	reverse_proxy 127.0.0.1:9000
 }
 ```
+
+The web app already sends its scripts and styles with brotli or gzip, with an ETag so browsers revalidate instead of downloading again; `encode` also compresses the server-rendered pages. Leave the API out of it: its event streams must not be buffered.
 
 This runs Caddy on the host. Run it as a container on the Compose network instead, and the upstreams become `api:4001`, `app:4000` and `minio:9000`.
 
