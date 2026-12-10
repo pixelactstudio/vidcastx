@@ -22,6 +22,8 @@ export interface ForwarderTarget {
   id: string;
   publishUrl: string;
   streamKey: string;
+  /** Counted up by the API when someone asks to reconnect the target: a change restarts the forwarder (KNOWN-05). */
+  reconnects?: number;
 }
 
 export interface ForwarderOptions {
