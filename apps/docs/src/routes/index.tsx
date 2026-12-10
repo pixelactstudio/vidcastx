@@ -7,9 +7,9 @@ import {
   BookIcon,
   BracesIcon,
   CompassIcon,
+  GithubIcon,
   GitPullRequestIcon,
   LayersIcon,
-  PlayIcon,
   RadioIcon,
   ServerIcon,
   ShieldIcon,
@@ -17,8 +17,9 @@ import {
   UploadIcon,
   WebhookIcon,
 } from "#docs/components/icons";
+import { BrandMark } from "#docs/components/brand-mark";
 import { homeOptions } from "#docs/lib/layout";
-import { absoluteUrl, GITHUB_URL, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "#docs/lib/shared";
+import { absoluteUrl, GITHUB_URL, SITE_DESCRIPTION, SITE_URL } from "#docs/lib/shared";
 
 const TITLE = "Vidcastx: open-source video infrastructure you host yourself";
 
@@ -132,11 +133,40 @@ const SECTIONS: { icon: Icon; title: string; body: string; href: string }[] = [
   },
 ];
 
-const QUICKSTART = [
-  { prompt: true, text: "git clone https://github.com/pixelactstudio/vidcastx" },
-  { prompt: true, text: "cd vidcastx && cp prod.env.example prod.env" },
-  { prompt: false, text: "# set your domain, secrets and storage in prod.env" },
-  { prompt: true, text: "docker compose -f docker-compose.prod.yml --env-file prod.env up -d" },
+interface FooterLink {
+  label: string;
+  href: string;
+}
+
+const FOOTER_COLUMNS: { title: string; links: FooterLink[] }[] = [
+  {
+    title: "Documentation",
+    links: [
+      { label: "Quickstart", href: "/docs/quickstart" },
+      { label: "Self-hosting", href: "/docs/self-hosting" },
+      { label: "API reference", href: "/docs/api-reference" },
+      { label: "Guides", href: "/docs/guides" },
+    ],
+  },
+  {
+    title: "Open source",
+    links: [
+      { label: "Source", href: GITHUB_URL },
+      { label: "Issues", href: `${GITHUB_URL}/issues` },
+      { label: "Contributing", href: "/docs/contributing" },
+      { label: "MIT license", href: `${GITHUB_URL}/blob/main/LICENSE` },
+    ],
+  },
+  {
+    title: "Damn Labs",
+    links: [
+      { label: "Damn Labs", href: "https://damnlabs.com" },
+      { label: "Commitscape", href: "https://commitscape.com" },
+      { label: "Hexlode", href: "https://hexlode.damnlabs.com" },
+      { label: "EnvSift", href: "https://envsift.damnlabs.com" },
+      { label: "Pixelact Studio", href: "https://pixelactstudio.com" },
+    ],
+  },
 ];
 
 function Home() {
@@ -158,63 +188,117 @@ function Hero() {
     <section className="relative overflow-hidden border-b">
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 [background-image:linear-gradient(to_right,var(--color-fd-border)_1px,transparent_1px),linear-gradient(to_bottom,var(--color-fd-border)_1px,transparent_1px)] [mask-image:radial-gradient(ellipse_at_top,black_30%,transparent_75%)] [background-size:48px_48px]"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[720px] [background:radial-gradient(55%_55%_at_50%_0%,color-mix(in_oklab,var(--color-brand)_20%,transparent),transparent_75%)]"
       />
-      <div className="relative mx-auto grid w-full max-w-6xl gap-12 px-6 py-20 md:py-28 lg:grid-cols-[1.1fr_1fr] lg:items-center">
-        <div className="flex flex-col items-start gap-6">
-          <span className="bg-fd-card text-fd-muted-foreground inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium">
-            <span className="bg-fd-primary size-1.5 rounded-full" />
-            Open source, MIT licensed
-          </span>
-          <h1 className="text-4xl font-semibold tracking-tight text-balance md:text-5xl">
-            Video infrastructure you run on your own servers
-          </h1>
-          <p className="text-fd-muted-foreground max-w-xl text-lg text-pretty">
-            Vidcastx uploads, transcodes and streams video from your own storage. It covers what a hosted video API
-            does, from resumable uploads to live streaming, and you deploy it with Docker Compose.
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <Link
-              to="/docs/$"
-              params={{ _splat: "quickstart" }}
-              className="bg-fd-primary text-fd-primary-foreground inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-opacity hover:opacity-90"
-            >
-              Get started
-              <ArrowRightIcon className="size-4" />
-            </Link>
-            <Link
-              to="/docs/$"
-              params={{ _splat: "api-reference" }}
-              className="bg-fd-card hover:bg-fd-accent inline-flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-medium transition-colors"
-            >
-              API reference
-            </Link>
-          </div>
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 [background-image:linear-gradient(to_right,var(--color-fd-border)_1px,transparent_1px),linear-gradient(to_bottom,var(--color-fd-border)_1px,transparent_1px)] [mask-image:radial-gradient(ellipse_at_top,black_15%,transparent_60%)] [background-size:56px_56px]"
+      />
+      <div className="relative mx-auto flex w-full max-w-6xl flex-col items-center px-6 pt-20 text-center md:pt-28">
+        <a
+          href={GITHUB_URL}
+          className="bg-fd-card/80 text-fd-muted-foreground hover:text-fd-foreground inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium backdrop-blur transition-colors"
+        >
+          <span className="bg-brand size-1.5 rounded-full" />
+          Open source · MIT licensed · Self-hosted
+          <ArrowRightIcon className="size-3" />
+        </a>
+        <h1 className="mt-6 max-w-4xl text-5xl font-semibold tracking-tighter text-balance sm:text-6xl md:text-7xl">
+          Video infrastructure <span className="text-brand">you own</span>
+        </h1>
+        <p className="text-fd-muted-foreground mt-6 max-w-2xl text-lg text-pretty md:text-xl">
+          Uploads, HLS transcoding, private playback, live streaming and AI captions behind one REST API. It runs on your
+          servers and keeps every file in your own bucket.
+        </p>
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          <Link
+            to="/docs/$"
+            params={{ _splat: "quickstart" }}
+            className="bg-fd-primary text-fd-primary-foreground inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-medium shadow-sm transition-opacity hover:opacity-90"
+          >
+            Get started
+            <ArrowRightIcon className="size-4" />
+          </Link>
+          <a
+            href={GITHUB_URL}
+            className="bg-fd-card hover:bg-fd-accent inline-flex items-center gap-2 rounded-lg border px-5 py-2.5 text-sm font-medium transition-colors"
+          >
+            <GithubIcon className="size-4" />
+            Source on GitHub
+          </a>
         </div>
-        <Terminal />
+        <p className="text-fd-muted-foreground mt-5 font-mono text-xs">
+          docker compose up · PostgreSQL · Redis · any S3 storage
+        </p>
+        <ProductShot />
       </div>
     </section>
   );
 }
 
-function Terminal() {
+/** The dashboard in a browser frame, with the API call that reads the same video on top. */
+function ProductShot() {
   return (
-    <div className="bg-fd-card overflow-hidden rounded-xl border shadow-sm">
-      <div className="flex items-center gap-1.5 border-b px-4 py-3">
-        <span className="bg-fd-muted-foreground/30 size-2.5 rounded-full" />
-        <span className="bg-fd-muted-foreground/30 size-2.5 rounded-full" />
-        <span className="bg-fd-muted-foreground/30 size-2.5 rounded-full" />
-        <span className="text-fd-muted-foreground ms-2 font-mono text-xs">install.sh</span>
+    <div className="relative mt-16 w-full max-w-5xl [mask-image:linear-gradient(to_bottom,black_75%,transparent)] md:mt-20">
+      <div
+        aria-hidden
+        className="bg-brand/25 absolute inset-x-16 top-10 -z-10 h-2/3 rounded-full blur-3xl"
+      />
+      <div className="bg-fd-card overflow-hidden rounded-t-xl border border-b-0 shadow-2xl">
+        <div className="flex items-center gap-1.5 border-b px-4 py-2.5">
+          <span className="bg-fd-muted-foreground/30 size-2.5 rounded-full" />
+          <span className="bg-fd-muted-foreground/30 size-2.5 rounded-full" />
+          <span className="bg-fd-muted-foreground/30 size-2.5 rounded-full" />
+          <span className="bg-fd-background text-fd-muted-foreground mx-auto rounded-md border px-3 py-0.5 font-mono text-[11px]">
+            localhost:4000/library
+          </span>
+        </div>
+        <img
+          src="/images/dashboard/library-grid.webp"
+          alt="The Vidcastx library: folders, and videos with their thumbnails, durations and view counts"
+          width={1920}
+          height={1200}
+          fetchPriority="high"
+          className="block h-auto w-full"
+        />
       </div>
-      <pre className="overflow-x-auto p-4 font-mono text-[13px] leading-relaxed">
-        {QUICKSTART.map((line) => (
-          <div key={line.text} className={line.prompt ? undefined : "text-fd-muted-foreground"}>
-            {line.prompt ? <span className="text-fd-primary select-none">$ </span> : null}
-            {line.text}
-          </div>
-        ))}
+      <ApiCard />
+    </div>
+  );
+}
+
+function ApiCard() {
+  return (
+    <div className="bg-fd-background/95 absolute right-4 bottom-16 hidden w-[400px] overflow-hidden rounded-xl border text-left shadow-2xl backdrop-blur lg:block">
+      <div className="flex items-center justify-between border-b px-4 py-2.5 font-mono text-xs">
+        <span>
+          <span className="text-brand font-semibold">GET</span> /api/v1/videos/vid_8fK2mQx7
+        </span>
+        <span className="text-fd-muted-foreground">200</span>
+      </div>
+      <pre className="p-4 font-mono text-[12.5px] leading-relaxed">
+        <span className="text-fd-muted-foreground">{"{"}</span>
+        {"\n"}
+        <JsonLine name="title" value={'"Town hall — December"'} />
+        <JsonLine name="status" value={'"ready"'} highlight />
+        <JsonLine name="resolution" value={'"1080p"'} />
+        <JsonLine name="visibility" value={'"private"'} />
+        <JsonLine name="playbackUrl" value={'".../pb_Vt3nX8qL/master.m3u8"'} last />
+        <span className="text-fd-muted-foreground">{"}"}</span>
       </pre>
     </div>
+  );
+}
+
+function JsonLine({ name, value, highlight = false, last = false }: { name: string; value: string; highlight?: boolean; last?: boolean }) {
+  return (
+    <>
+      {"  "}
+      <span className="text-fd-muted-foreground">&quot;{name}&quot;: </span>
+      <span className={highlight ? "text-brand" : undefined}>{value}</span>
+      {last ? "" : ","}
+      {"\n"}
+    </>
   );
 }
 
@@ -298,14 +382,50 @@ function SectionHeading({ title, body }: { title: string; body: ReactNode }) {
 
 function Footer() {
   return (
-    <footer className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-6 py-10 text-sm sm:flex-row sm:items-center sm:justify-between">
-      <p className="text-fd-muted-foreground flex items-center gap-2">
-        <PlayIcon className="size-4" />
-        {SITE_NAME}. Vidcastx is released under the MIT license.
-      </p>
-      <a href={GITHUB_URL} className="text-fd-muted-foreground hover:text-fd-foreground transition-colors">
-        Source on GitHub
-      </a>
+    <footer className="mx-auto w-full max-w-6xl px-6 pt-16 pb-10 text-sm">
+      <div className="grid gap-12 md:grid-cols-[1.4fr_repeat(3,1fr)]">
+        <div className="flex max-w-xs flex-col gap-4">
+          <a href="/" className="w-fit">
+            <BrandMark />
+          </a>
+          <p className="text-fd-muted-foreground leading-relaxed">
+            Open-source video infrastructure you host yourself. There is no hosted Vidcastx: this site documents the
+            software.
+          </p>
+          <p className="text-fd-muted-foreground leading-relaxed">
+            Built by{" "}
+            <a href="https://damnlabs.com" className="text-fd-foreground underline underline-offset-4">
+              Damn Labs
+            </a>
+            , a{" "}
+            <a href="https://pixelactstudio.com" className="text-fd-foreground underline underline-offset-4">
+              Pixelact Studio
+            </a>{" "}
+            product.
+          </p>
+        </div>
+        {FOOTER_COLUMNS.map((column) => (
+          <div key={column.title} className="flex flex-col gap-3">
+            <p className="font-medium">{column.title}</p>
+            <ul className="flex flex-col gap-2">
+              {column.links.map((link) => (
+                <li key={link.href}>
+                  <a
+                    href={link.href}
+                    className="text-fd-muted-foreground hover:text-fd-foreground transition-colors"
+                  >
+                    {link.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <div className="text-fd-muted-foreground mt-14 flex flex-col gap-2 border-t pt-6 text-xs sm:flex-row sm:justify-between">
+        <p>© 2026 Pixelact Studio</p>
+        <p>Vidcastx is released under the MIT license.</p>
+      </div>
     </footer>
   );
 }
