@@ -36,6 +36,7 @@ export const folders = pgTable(
   (table) => [
     index("folder_parentId_idx").on(table.parentId),
     index("folder_orgId_idx").on(table.orgId),
+    index("folder_createdById_idx").on(table.createdById),
     index("folder_orgId_parentId_idx").on(table.orgId, table.parentId),
     index("folder_pinned_idx")
       .on(table.orgId, table.pinned)

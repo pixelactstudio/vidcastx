@@ -128,6 +128,8 @@ export const liveStreams = pgTable(
     index("live_stream_status_idx").on(table.status),
     // Placement counts the streams of each ingest server.
     index("live_stream_ingestServerId_idx").on(table.ingestServerId),
+    index("live_stream_folderId_idx").on(table.folderId),
+    index("live_stream_createdBy_idx").on(table.createdBy),
     index("live_stream_orgId_externalId_idx").on(table.orgId, table.externalId),
     // Keyset pagination of the list: newest first, id breaks ties.
     index("live_stream_orgId_createdAt_id_idx").on(table.orgId, table.createdAt.desc(), table.id.desc()),
@@ -175,6 +177,8 @@ export const liveSessions = pgTable(
   },
   (table) => [
     index("live_session_streamId_startedAt_id_idx").on(table.liveStreamId, table.startedAt.desc(), table.id.desc()),
+    // Deleting a video sets this to null: without an index every delete scans the table.
+    index("live_session_recordingVideoId_idx").on(table.recordingVideoId),
     // At most one open session per stream.
     uniqueIndex("live_session_open_uidx")
       .on(table.liveStreamId)

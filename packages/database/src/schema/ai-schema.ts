@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm";
-import { integer, jsonb, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { index, integer, jsonb, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 import { generateId } from "../utils/id";
 import { organization } from "./auth-schema";
@@ -16,7 +16,9 @@ export const jobTypeEnum = pgEnum("ai_job_type", [
 
 export const jobStatusEnum = pgEnum("ai_job_status", ["pending", "processing", "completed", "failed"]);
 
-export const aiJobs = pgTable("ai_job", {
+export const aiJobs = pgTable(
+  "ai_job",
+  {
   id: text("id")
     .primaryKey()
     .$defaultFn(() => generateId("job")), // Unique identifier for the AI job
@@ -42,7 +44,16 @@ export const aiJobs = pgTable("ai_job", {
     .defaultNow()
     .$onUpdate(() => new Date())
     .notNull(), // The timestamp when the job was last updated
-});
+  },
+  (table) => [
+    // Every AI run reads and replaces a video's jobs; deleting a video sets video_id to null.
+    index("ai_job_videoId_idx").on(table.videoId),
+    index("ai_job_orgId_idx").on(table.orgId),
+    index("ai_job_outputAssetId_idx").on(table.outputAssetId),
+    // The retention job removes old finished jobs.
+    index("ai_job_status_updatedAt_idx").on(table.status, table.updatedAt),
+  ],
+);
 
 export const aiJobsRelations = relations(aiJobs, ({ one }) => ({
   organization: one(organization, {
