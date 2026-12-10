@@ -9,7 +9,7 @@ In the tables, Required means the service does not start without it. Default is 
 
 ## How settings reach the services
 
-Compose reads `prod.env` (`--env-file prod.env`) to fill in the `${...}` placeholders of `docker-compose.prod.yml`. A service only sees the variables the compose file passes to it, sometimes under another name: `APP_URL` in `prod.env` becomes the API's `TRUSTED_ORIGINS` and the web app's `VITE_APP_URL`, for example. A few values are fixed in the compose file, such as the API's storage endpoint `http://minio:9000`.
+Compose reads `prod.env` (`--env-file prod.env`) to fill in the `${...}` placeholders of `docker-compose.prod.yml`. A service only sees the variables the compose file passes to it, sometimes under another name: `APP_URL` in `prod.env` becomes the web app's `VITE_APP_URL`, for example. A few values are fixed in the compose file, such as the API's storage endpoint `http://minio:9000`.
 
 After you change `prod.env`, apply it:
 
@@ -34,44 +34,86 @@ Compose does not load the override file on its own when you name a file with `-f
 docker compose -f docker-compose.prod.yml -f docker-compose.override.yml --env-file prod.env up -d
 ```
 
+### Secrets from files
+
+Every setting of the API, the transcoder and the live worker can also come from a file: set `<NAME>_FILE` to the file's path and the service reads `<NAME>` from it, without a trailing newline. That keeps secrets out of `docker inspect` and the process environment, and works with Docker and Kubernetes secrets. Setting both `<NAME>` and `<NAME>_FILE` stops the service with an error. [Security](/docs/self-hosting/security#secrets-as-files) has a Compose example.
+
 ## Compose settings
 
 These variables live in `prod.env` and are used by the compose file itself. Variables in `prod.env` that are not listed here have the same name as the service variable they set; see the service sections.
 
 ### Public addresses and ports
 
-| Variable             | Required | Default | Description                                                                                                                                           |
-| -------------------- | -------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `APP_URL`            | Yes      | none    | Where browsers reach the web app. Becomes the API's `APP_URL` and `TRUSTED_ORIGINS` and the web app's `VITE_APP_URL`.                                 |
-| `API_PUBLIC_URL`     | Yes      | none    | Where browsers reach the API. Becomes the API's `API_PUBLIC_URL` and `BETTER_AUTH_URL` and the web app's `VITE_API_URL`. Same host name as `APP_URL`. |
-| `S3_PUBLIC_ENDPOINT` | Yes      | none    | Where browsers reach the bucket. Presigned upload and segment URLs are signed for this host. See [Storage](/docs/self-hosting/storage).               |
-| `DOCS_URL`           | No       | empty   | A docs site, such as `https://vidcastx.damnlabs.com`. The developer pages then link to its API reference. Becomes the web app's `VITE_DOCS_URL`.      |
-| `APP_PORT`           | No       | `4000`  | Host side of the web app's port mapping. `127.0.0.1:4000` publishes it on the loopback interface only, for a proxy on the same machine.               |
-| `API_PORT`           | No       | `4001`  | Host side of the API's port mapping. Accepts `127.0.0.1:4001` the same way.                                                                           |
-| `MINIO_PORT`         | No       | `9000`  | Host side of MinIO's S3 port. Accepts `127.0.0.1:9000` the same way.                                                                                  |
-| `MINIO_CONSOLE_PORT` | No       | `9001`  | MinIO's web console, always on `127.0.0.1`.                                                                                                           |
+| Variable             | Required | Default   | Description                                                                                                                                                          |
+| -------------------- | -------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `APP_URL`            | Yes      | none      | Where browsers reach the web app. Becomes the API's `APP_URL` (and `TRUSTED_ORIGINS` unless set) and the web app's `VITE_APP_URL`.                                   |
+| `TRUSTED_ORIGINS`    | No       | `APP_URL` | Browser origins allowed to call the API with cookies, comma-separated, for a second web front end. Keep `APP_URL` first: invitation emails link to the first origin. |
+| `API_PUBLIC_URL`     | Yes      | none      | Where browsers reach the API. Becomes the API's `API_PUBLIC_URL` and `BETTER_AUTH_URL` and the web app's `VITE_API_URL`. Same host name as `APP_URL`.                |
+| `S3_PUBLIC_ENDPOINT` | Yes      | none      | Where browsers reach the bucket. Presigned upload and segment URLs are signed for this host. See [Storage](/docs/self-hosting/storage).                              |
+| `DOCS_URL`           | No       | empty     | A docs site, such as `https://vidcastx.damnlabs.com`. The developer pages then link to its API reference. Becomes the web app's `VITE_DOCS_URL`.                     |
+| `APP_PORT`           | No       | `4000`    | Host side of the web app's port mapping. `127.0.0.1:4000` publishes it on the loopback interface only, for a proxy on the same machine.                              |
+| `API_PORT`           | No       | `4001`    | Host side of the API's port mapping. Accepts `127.0.0.1:4001` the same way.                                                                                          |
+| `MINIO_PORT`         | No       | `9000`    | Host side of MinIO's S3 port. Accepts `127.0.0.1:9000` the same way.                                                                                                 |
+| `MINIO_CONSOLE_PORT` | No       | `9001`    | MinIO's web console, always on `127.0.0.1`.                                                                                                                          |
 
 ### Data stores
 
-| Variable              | Required | Default    | Description                                                                                         |
-| --------------------- | -------- | ---------- | --------------------------------------------------------------------------------------------------- |
-| `POSTGRES_USER`       | No       | `vidcastx` | Postgres user, created on the first start.                                                          |
-| `POSTGRES_PASSWORD`   | Yes      | none       | Postgres password, set on the first start. Use hex: it goes into `DATABASE_URL`.                    |
-| `POSTGRES_DB`         | No       | `vidcastx` | Postgres database, created on the first start.                                                      |
-| `REDIS_PASSWORD`      | Yes      | none       | Redis's `requirepass`, and `REDIS_PASSWORD` of every service that uses Redis.                       |
-| `MINIO_ROOT_USER`     | No       | `vidcastx` | MinIO's root user, and `S3_ACCESS_KEY_ID` of every service with the bundled MinIO.                  |
-| `MINIO_ROOT_PASSWORD` | Yes      | none       | MinIO's root password, and `S3_SECRET_ACCESS_KEY` of every service with the bundled MinIO. Use hex. |
-| `S3_BUCKET_NAME`      | No       | `vidcastx` | The bucket. `minio-init` creates it in the bundled MinIO.                                           |
+| Variable                | Required | Default        | Description                                                                                                                                     |
+| ----------------------- | -------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POSTGRES_USER`         | No       | `vidcastx`     | Postgres user, created on the first start.                                                                                                      |
+| `POSTGRES_PASSWORD`     | Yes      | none           | The owner's password, set on the first start. Only the migrate and `postgres-roles` jobs use it. Use hex: it goes into a connection URL.        |
+| `POSTGRES_DB`           | No       | `vidcastx`     | Postgres database, created on the first start.                                                                                                  |
+| `POSTGRES_APP_USER`     | No       | `vidcastx_app` | The API's database role. The `postgres-roles` job creates it after the migrations, on every start, and grants it the tables.                    |
+| `POSTGRES_APP_PASSWORD` | Yes      | none           | That role's password, set on every start. Use hex: it goes into `DATABASE_URL`.                                                                 |
+| `REDIS_PASSWORD`        | Yes      | none           | Redis's `requirepass`, and `REDIS_PASSWORD` of every service that uses Redis.                                                                   |
+| `MINIO_ROOT_USER`       | No       | `vidcastx`     | MinIO's root user. Only MinIO and `minio-init` use it.                                                                                          |
+| `MINIO_ROOT_PASSWORD`   | Yes      | none           | MinIO's root password. Use hex.                                                                                                                 |
+| `MINIO_APP_USER`        | No       | `vidcastx-app` | The bucket user `minio-init` creates, allowed only the objects of `S3_BUCKET_NAME`: `S3_ACCESS_KEY_ID` of every service with the bundled MinIO. |
+| `MINIO_APP_PASSWORD`    | Yes      | none           | That user's password, at least 8 characters: `S3_SECRET_ACCESS_KEY` of every service. Use hex.                                                  |
+| `S3_BUCKET_NAME`        | No       | `vidcastx`     | The bucket. `minio-init` creates it in the bundled MinIO.                                                                                       |
+
+| Variable                  | Required | Default              | Description                                                                                                                                                |
+| ------------------------- | -------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MIGRATION_DATABASE_URL`  | No       | the bundled owner    | The migrate and `postgres-roles` jobs' connection URL. Set it for a managed Postgres. See [External data stores](/docs/self-hosting/external-data-stores). |
+| `DATABASE_URL`            | No       | the bundled API role | The API's connection URL. Set it for a managed Postgres.                                                                                                   |
+| `POSTGRES_SHARED_BUFFERS` | No       | `128MB`              | The bundled Postgres's `shared_buffers`. About a quarter of the memory Postgres may use, such as `1GB` on an 8 GB machine.                                 |
+| `POSTGRES_SHM_SIZE`       | No       | `256mb`              | The bundled Postgres's `/dev/shm`. Docker's 64 MB default makes parallel queries and pgvector index builds fail; raise it with `POSTGRES_SHARED_BUFFERS`.  |
+| `REDIS_HOST`              | No       | `redis`              | Redis host of the API and every worker. Set it for a managed Redis.                                                                                        |
+| `REDIS_PORT`              | No       | `6379`               | Redis port of the API and every worker.                                                                                                                    |
 
 Postgres reads `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` only when its volume is empty. Changing them later does not change the database; it only breaks the API's connection URL.
 
 ### Images and profiles
 
-| Variable            | Required | Default                  | Description                                                                                                                                     |
-| ------------------- | -------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `VIDCASTX_TAG`      | No       | `latest`                 | The release to run: `1.2.3`, `1.2`, `1` or `latest`. `local` for images built from the checkout. See [Upgrading](/docs/self-hosting/upgrading). |
-| `VIDCASTX_REGISTRY` | No       | `ghcr.io/pixelactstudio` | Where the four Vidcastx images are pulled from: a mirror or a fork.                                                                             |
-| `COMPOSE_PROFILES`  | No       | empty                    | Profiles to start without `--profile`: `live`, or `live,turn`.                                                                                  |
+| Variable            | Required | Default                  | Description                                                                                                                                                                                                                           |
+| ------------------- | -------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VIDCASTX_TAG`      | No       | `latest`                 | The release to run: `1.2.3`, `1.2`, `1` or `latest`. `local` for images built from the checkout (`up -d --build`), which `prod.env.example` sets until the first release is published. See [Upgrading](/docs/self-hosting/upgrading). |
+| `VIDCASTX_REGISTRY` | No       | `ghcr.io/pixelactstudio` | Where the four Vidcastx images are pulled from: a mirror or a fork.                                                                                                                                                                   |
+| `COMPOSE_PROFILES`  | No       | empty                    | Profiles to start without `--profile`: `live`, `turn` and `backup`, comma-separated.                                                                                                                                                  |
+
+### Backups
+
+Used by the `backup` profile. See [Backups](/docs/self-hosting/backups#scheduled-backups).
+
+| Variable                | Required | Default     | Description                                                                                      |
+| ----------------------- | -------- | ----------- | ------------------------------------------------------------------------------------------------ |
+| `BACKUP_DIRECTORY`      | No       | `./backups` | Host folder for the database dumps (`db/`) and the bucket copy (`bucket/`).                      |
+| `BACKUP_INTERVAL_HOURS` | No       | `24`        | Hours between backups.                                                                           |
+| `BACKUP_KEEP_DAYS`      | No       | `14`        | Days a database dump is kept in `BACKUP_DIRECTORY`.                                              |
+| `BACKUP_S3_URL`         | No       | empty       | An S3 server to copy `BACKUP_DIRECTORY` to, with its keys: `https://ACCESS_KEY:SECRET_KEY@host`. |
+| `BACKUP_S3_PATH`        | No       | empty       | Bucket and prefix there, such as `my-backups/vidcastx`. Empty: nothing leaves the machine.       |
+
+### Logs and resources
+
+| Variable             | Required | Default | Description                                                                                                                       |
+| -------------------- | -------- | ------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `LOG_MAX_SIZE`       | No       | `50m`   | Size at which each container's log file is rotated (Docker's `json-file` driver).                                                 |
+| `LOG_MAX_FILES`      | No       | `5`     | Rotated log files kept per container.                                                                                             |
+| `WORKER_CPU_SHARES`  | No       | `256`   | The transcoder's CPU weight. Docker's default is `1024`, so the API, the web app and Postgres win the CPU while a transcode runs. |
+| `WORKER_CPUS`        | No       | `0`     | Most cores the transcoder may use, such as `3` or `1.5`. `0`: no cap.                                                             |
+| `WORKER_MEMORY`      | No       | `0`     | Most memory the transcoder may use, such as `4g`. `0`: no cap. Too low a cap kills FFmpeg on large videos.                        |
+| `LIVE_WORKER_CPUS`   | No       | `0`     | Most cores the live worker may use. `0`: no cap.                                                                                  |
+| `LIVE_WORKER_MEMORY` | No       | `0`     | Most memory the live worker may use. `0`: no cap.                                                                                 |
 
 ### Live streaming ports and TURN
 
@@ -114,8 +156,8 @@ The `api` service (`vidcastx-api` image). It also runs the scheduled jobs and th
 | `RATE_LIMIT_WORKER_TOKENS_PER_MINUTE`      | No       | `10`                        | Worker token requests (`/api/internal/token`) per minute per client address.                                                                                                                                                                                                                      |
 | `RATE_LIMIT_LIVE_AUTH_FAILURES_PER_MINUTE` | No       | `10`                        | Refused stream keys per minute per encoder address.                                                                                                                                                                                                                                               |
 | `RATE_LIMIT_UPLOAD_PARTS_PER_5_SECONDS`    | No       | `100`                       | Upload parts signed per 5 seconds per direct upload.                                                                                                                                                                                                                                              |
+| `DATABASE_URL`                             | Yes      | none                        | Postgres connection URL. Compose builds it from `POSTGRES_APP_USER`, `POSTGRES_APP_PASSWORD` and `POSTGRES_DB`.                                                                                                                                                                                   |
 | `API_RATE_LIMIT_PER_MINUTE`                | No       | `1200`                      | Authenticated `/api/v1` requests one organization may make per minute, API keys and sessions together, counted in Redis so every API replica shares the count. Over it the API answers `429` with `Retry-After`. `0` turns the limit off.                                                         |
-| `DATABASE_URL`                             | Yes      | none                        | Postgres connection URL. Compose builds it from `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB`.                                                                                                                                                                                           |
 | `MIGRATIONS_FOLDER`                        | No       | the image's `/app/drizzle`  | Folder of database migrations. Only the migrate job reads it.                                                                                                                                                                                                                                     |
 | `DATABASE_POOL_MAX`                        | No       | `10`                        | Postgres connections the API keeps open at most. Keep the total over all API processes below Postgres's `max_connections`.                                                                                                                                                                        |
 | `DATABASE_STATEMENT_TIMEOUT_MS`            | No       | `60000`                     | A query running longer is cancelled by Postgres. `0` turns the limit off.                                                                                                                                                                                                                         |
@@ -162,8 +204,8 @@ A managed Redis must use `maxmemory-policy noeviction`: the job queues lose jobs
 | `S3_ENDPOINT`          | Yes      | none          | The S3 API the API reads and writes through. Compose sets `http://minio:9000`.                                                                       |
 | `S3_PUBLIC_ENDPOINT`   | No       | `S3_ENDPOINT` | The address presigned URLs are signed for: where browsers reach the bucket. Compose requires it and passes it from `prod.env`.                       |
 | `S3_REGION`            | No       | `us-east-1`   | Compose sets `us-east-1`.                                                                                                                            |
-| `S3_ACCESS_KEY_ID`     | Yes      | none          | Compose sets `MINIO_ROOT_USER`.                                                                                                                      |
-| `S3_SECRET_ACCESS_KEY` | Yes      | none          | Compose sets `MINIO_ROOT_PASSWORD`.                                                                                                                  |
+| `S3_ACCESS_KEY_ID`     | Yes      | none          | Compose sets `MINIO_APP_USER`.                                                                                                                       |
+| `S3_SECRET_ACCESS_KEY` | Yes      | none          | Compose sets `MINIO_APP_PASSWORD`.                                                                                                                   |
 | `S3_BUCKET_NAME`       | Yes      | none          | Compose passes `S3_BUCKET_NAME` from `prod.env`, default `vidcastx`.                                                                                 |
 | `S3_FORCE_PATH_STYLE`  | No       | `true`        | `true` for path-style URLs (`host/bucket/key`), `false` for virtual-hosted ones (`bucket.host/key`). Exactly `true` or `false`. Compose sets `true`. |
 
@@ -366,8 +408,8 @@ What the worker makes from each upload. [Renditions and transcoding](/docs/video
 | `S3_ENDPOINT`          | Yes      | none          | Compose sets `http://minio:9000`.                                               |
 | `S3_PUBLIC_ENDPOINT`   | No       | `S3_ENDPOINT` | Not used by the worker, which hands no URLs to browsers. Not passed by Compose. |
 | `S3_REGION`            | No       | `us-east-1`   | Compose sets `us-east-1`.                                                       |
-| `S3_ACCESS_KEY_ID`     | Yes      | none          | Compose sets `MINIO_ROOT_USER`.                                                 |
-| `S3_SECRET_ACCESS_KEY` | Yes      | none          | Compose sets `MINIO_ROOT_PASSWORD`.                                             |
+| `S3_ACCESS_KEY_ID`     | Yes      | none          | Compose sets `MINIO_APP_USER`.                                                  |
+| `S3_SECRET_ACCESS_KEY` | Yes      | none          | Compose sets `MINIO_APP_PASSWORD`.                                              |
 | `S3_BUCKET_NAME`       | Yes      | none          | Compose passes `S3_BUCKET_NAME` from `prod.env`.                                |
 | `S3_FORCE_PATH_STYLE`  | No       | `true`        | Compose sets `true`.                                                            |
 
@@ -419,8 +461,8 @@ The `live-worker` service (`vidcastx-live-worker` image), with the `live` profil
 | `S3_ENDPOINT`          | Yes      | none          | Compose sets `http://minio:9000`.                   |
 | `S3_PUBLIC_ENDPOINT`   | No       | `S3_ENDPOINT` | Not used by the live worker. Not passed by Compose. |
 | `S3_REGION`            | No       | `us-east-1`   | Compose sets `us-east-1`.                           |
-| `S3_ACCESS_KEY_ID`     | Yes      | none          | Compose sets `MINIO_ROOT_USER`.                     |
-| `S3_SECRET_ACCESS_KEY` | Yes      | none          | Compose sets `MINIO_ROOT_PASSWORD`.                 |
+| `S3_ACCESS_KEY_ID`     | Yes      | none          | Compose sets `MINIO_APP_USER`.                      |
+| `S3_SECRET_ACCESS_KEY` | Yes      | none          | Compose sets `MINIO_APP_PASSWORD`.                  |
 | `S3_BUCKET_NAME`       | Yes      | none          | Compose passes `S3_BUCKET_NAME` from `prod.env`.    |
 | `S3_FORCE_PATH_STYLE`  | No       | `true`        | Compose sets `true`.                                |
 
@@ -430,7 +472,7 @@ The `migrate` service runs `/app/migrate` from the API image, applies pending mi
 
 | Variable                     | Required | Default                    | Description                                                                                                                                                                                 |
 | ---------------------------- | -------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`               | Yes      | none                       | Postgres connection URL. Compose sets the same value as the API's.                                                                                                                          |
+| `DATABASE_URL`               | Yes      | none                       | Postgres connection URL. Compose builds it from `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB`: the owner, because migrations change the schema.                                    |
 | `MIGRATIONS_FOLDER`          | No       | the image's `/app/drizzle` | Folder of migrations shipped with the image.                                                                                                                                                |
 | `MIGRATIONS_LOCK_TIMEOUT_MS` | No       | `10000`                    | How long a migration waits for a table lock before the job gives up, so it never queues every query on that table behind it. Nothing is applied then; run the job again. `0` waits forever. |
 | `NODE_ENV`                   | No       | `development`              | Compose sets `production`.                                                                                                                                                                  |

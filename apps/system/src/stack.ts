@@ -54,6 +54,8 @@ function envFileContents(tag: string): string {
     POSTGRES_PASSWORD: secret(),
     REDIS_PASSWORD: secret(),
     MINIO_ROOT_PASSWORD: secret(),
+    POSTGRES_APP_PASSWORD: secret(),
+    MINIO_APP_PASSWORD: secret(),
     BETTER_AUTH_SECRET: secret(),
     JWT_SECRET: secret(),
     PLAYBACK_SIGNING_SECRET: secret(),

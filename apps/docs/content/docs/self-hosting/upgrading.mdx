@@ -11,7 +11,7 @@ Check the release you run: `curl -s http://localhost:4001/version` answers with 
 
 While the version is below 1.0, a breaking change raises the minor version, such as `0.4.0` to `0.5.0`. Read those notes with care.
 
-Take a [backup of the database](/docs/self-hosting/backups#back-up-the-database) right before you start. Migrations only go forward, so the backup is how you go back. Upgrade when no stream is live: the live worker restarts with the rest.
+Take a [backup of the database](/docs/self-hosting/backups#back-up-the-database-by-hand) right before you start. Migrations only go forward, so the backup is how you go back. Upgrade when no stream is live: the live worker restarts with the rest.
 
 ### Read-only maintenance
 
@@ -42,7 +42,7 @@ git checkout v1.2.3
 diff <(grep -o '^[A-Z_0-9]*=' prod.env.example | sort) <(grep -o '^[A-Z_0-9]*=' prod.env | sort)
 ```
 
-Lines starting with `<` are settings the new `prod.env.example` has and your `prod.env` lacks. Copy the ones you need, with the values the release notes give. Lines starting with `>` are in your file only: settings that were removed, or optional ones you added. [Configuration](/docs/self-hosting/configuration) describes each one.
+Lines starting with `<` are settings the new `prod.env.example` has and your `prod.env` lacks. Copy the ones you need, with the values the release notes give. A new secret, such as `POSTGRES_APP_PASSWORD` and `MINIO_APP_PASSWORD` (the API's database role and the services' bucket user), needs a value of its own (`openssl rand -hex 24`): without one the `postgres-roles` or `minio-init` job stops the start and says which. Lines starting with `>` are in your file only: settings that were removed, or optional ones you added. [Configuration](/docs/self-hosting/configuration) describes each one.
 
 </Step>
 <Step>
@@ -65,6 +65,8 @@ docker compose -f docker-compose.prod.yml --env-file prod.env up -d
 
 Compose recreates every container whose image or settings changed. The migrate job runs first, and the API starts only after it succeeds.
 
+The data stores (Postgres, Redis, MinIO) are pinned by version and digest in the compose file, so `pull` moves them only when the Vidcastx release you checked out moves them, and its release notes say so. Postgres stays on major 16; a new major needs a dump and a restore ([Backups](/docs/self-hosting/backups)).
+
 </Step>
 <Step>
 
@@ -83,17 +85,17 @@ The migrate container shows `Exited (0)` and its log ends with `[migrate] databa
 
 ## What happens while it starts
 
-The migrate job applies every pending migration in one transaction. When one fails, it logs `[migrate] failed` with the error and exits with code 1, nothing of that upgrade is applied, and the new API does not start. Fix the cause, usually shown in that log, and run `up -d` again.
+The migrate job takes a Postgres advisory lock, so two migrate jobs started together (on several machines) run one after the other, then applies every pending migration in one transaction. Migrations are written to work with the previous release, so the old API keeps serving while they run. When one fails, it logs `[migrate] failed` with the error and exits with code 1, nothing of that upgrade is applied, and the new API does not start. Fix the cause, usually shown in that log, and run `up -d` again.
 
 A migration waits at most `MIGRATIONS_LOCK_TIMEOUT_MS` (default 10 seconds) for a table lock. When a long query holds the lock, the job fails with `lock timeout` instead of stalling every query on that table; run `up -d` again once it is quiet.
 
 Running work is handed over:
 
-| Service           | On stop                                                                                                                                                                     |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Transcoder worker | Stops taking jobs and waits up to `SHUTDOWN_GRACE_SECONDS` (default `30`) for running transcodes. A transcode still running then is retried once its lock in Redis expires. |
-| API               | Lets running webhook deliveries, AI stages and fetches of uploads from a URL finish. A fetch that does not finish in time is abandoned, and its video stays a draft.        |
-| Live worker       | Waits up to `LIVE_SHUTDOWN_GRACE_SECONDS` (default `10`). Its running sessions then move to another worker.                                                                 |
+| Service           | On stop                                                                                                                                                                                             |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Transcoder worker | Stops taking jobs and waits up to `SHUTDOWN_GRACE_SECONDS` (default `30`) for running transcodes. A transcode still running then is retried once its lock in Redis expires.                         |
+| API               | Lets running webhook deliveries, AI stages and fetches of uploads from a URL finish, for up to 60 seconds (Compose waits 75). A fetch still running then is abandoned, and its video stays a draft. |
+| Live worker       | Waits up to `LIVE_SHUTDOWN_GRACE_SECONDS` (default `10`; Compose waits 30 seconds, so raise its `stop_grace_period` with it). Its running sessions then move to another worker.                     |
 
 ## Choosing a tag
 

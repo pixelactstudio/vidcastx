@@ -42,12 +42,12 @@ cd vidcastx
 
 ### Configure the secrets
 
-Copy the template and fill in its seven secrets with random values:
+Copy the template and fill in its nine secrets with random values:
 
 ```bash
 cp prod.env.example prod.env
 
-for name in POSTGRES_PASSWORD REDIS_PASSWORD MINIO_ROOT_PASSWORD; do
+for name in POSTGRES_PASSWORD POSTGRES_APP_PASSWORD REDIS_PASSWORD MINIO_ROOT_PASSWORD MINIO_APP_PASSWORD; do
   sed -i.bak "s/^$name=$/$name=$(openssl rand -hex 24)/" prod.env
 done
 for name in BETTER_AUTH_SECRET JWT_SECRET PLAYBACK_SIGNING_SECRET TRANSCODER_SECRET; do

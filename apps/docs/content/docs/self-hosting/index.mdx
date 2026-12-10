@@ -44,7 +44,7 @@ Browsers reach three things: the web app, the API and the bucket. The bucket sta
 
 ## Hardware
 
-Transcoding decides how big the machine needs to be. Each transcode is one FFmpeg process that encodes every rendition of the video in a single pass with `libx264` (preset `fast`), then makes a poster, a hover preview, a speech track and a storyboard. FFmpeg uses every core it can get, and the worker runs `CONCURRENT_JOBS` transcodes at once (default `2`), so they share the CPU. More cores make each transcode finish sooner.
+Transcoding decides how big the machine needs to be. Each transcode is one FFmpeg process that encodes every rendition of the video in a single pass with `libx264` (preset `fast`), then makes a poster, a hover preview, a speech track and a storyboard. FFmpeg uses every core it can get, and the worker runs `CONCURRENT_JOBS` transcodes at once (default `2`), so they share the CPU. More cores make each transcode finish sooner. The worker runs with a lower CPU weight than the other services (`WORKER_CPU_SHARES`), so the dashboard and playback stay responsive while it works; `WORKER_CPUS` and `WORKER_MEMORY` cap it outright (see [Configuration](/docs/self-hosting/configuration#logs-and-resources)).
 
 The work per video depends on the source. A 1080p source gets four renditions (1080p, 720p, 480p, 360p). A source at 48 fps or more also gets high-frame-rate versions of 1080p and 720p (`1080p50`, `720p60`…), and a 100 or 120 fps source gets a third frame rate on top. `TRANSCODE_MAX_HEIGHT` and `TRANSCODE_LADDER` change the ladder. Smaller sources get fewer renditions, and nothing is upscaled. The published transcoder image encodes on the CPU (`HW_ENCODER=libx264`).
 
@@ -77,6 +77,10 @@ Each live stream in `standard` mode is an FFmpeg process that encodes the rendit
 | An SMTP server                                  | No             | For address verification, password reset and invitation emails. Without one, emails are only logged.                            |
 | An AI provider                                  | No             | For transcripts, captions, chapters, summaries and semantic search. Hosted APIs or servers you run yourself.                    |
 | A GitHub or Discord OAuth app                   | No             | For "Continue with GitHub" and "Continue with Discord". Email and password always work.                                         |
+
+## Licenses
+
+Vidcastx is MIT. The transcoder and live worker images also contain Debian's FFmpeg, built with GPL components such as libx264, so those two images are `MIT AND GPL-2.0-or-later` as a whole. Running them is unrestricted; if you redistribute the images, the GPL's source-offer terms apply to FFmpeg. Postgres, Redis, MinIO, MediaMTX and coturn are pulled from their publishers under their own licenses: notably MinIO is AGPL-3.0 and Redis 7.4 is source-available (RSALv2 or SSPLv1). [THIRD_PARTY_NOTICES.md](https://github.com/pixelactstudio/vidcastx/blob/dev/THIRD_PARTY_NOTICES.md) lists each image's components and how to read its SBOM.
 
 ## Pages in this section
 
