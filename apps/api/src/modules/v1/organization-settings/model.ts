@@ -70,6 +70,10 @@ const fields = {
   liveRecordingVisibility: t.Union([t.Literal("private"), t.Literal("public"), t.Null()], {
     description: "Visibility of the video a session's recording becomes. `null`: the stream's own.",
   }),
+  requireTwoFactor: t.Boolean({
+    description:
+      "Members must turn on two-factor authentication before they can use the organization from a browser; until then every request answers 403. API keys are not affected. The person turning it on must have it on already.",
+  }),
   watchPageEnabled: t.Boolean({
     description:
       "Whether videos get a public watch page (`/v/:playbackId`) and an oEmbed answer. Off: both answer 404 unless a video turns them on.",
@@ -141,6 +145,7 @@ export const OrganizationSettingsResponse = t.Composite([
     "liveRecordingEnabled",
     "liveReconnectWindowSeconds",
     "liveRecordingVisibility",
+    "requireTwoFactor",
     "watchPageEnabled",
     "embedEnabled",
     "brandName",

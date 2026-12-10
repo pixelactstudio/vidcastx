@@ -8,7 +8,13 @@ import { failure, installFakeApi, reply } from "#app/test/fake-api";
 import { renderInApp } from "#app/test/render";
 
 const AUTH = "/api/auth";
-const USER = { id: "usr_maya", name: "Maya Chen", email: "maya@acme.test", emailVerified: true };
+const USER = {
+  id: "usr_maya",
+  name: "Maya Chen",
+  email: "maya@acme.test",
+  emailVerified: true,
+  twoFactorEnabled: false,
+};
 const CHROME_MAC =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const FIREFOX_WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0";
@@ -313,5 +319,36 @@ describe("Account settings page", () => {
     expect(confirm).toBeDisabled();
     await user.type(dialog.getByLabelText("Your password"), "old-password");
     expect(confirm).toBeEnabled();
+  });
+
+  test("sets up two-factor authentication with the password and a code from the app", async () => {
+    const api = fakeAccountServer()
+      .on(
+        "POST",
+        `${AUTH}/two-factor/enable`,
+        reply({
+          totpURI: "otpauth://totp/Vidcastx:maya%40acme.test?secret=JBSWY3DPEHPK3PXP&issuer=Vidcastx",
+          backupCodes: ["aaaa-1111", "bbbb-2222"],
+        }),
+      )
+      .on("POST", `${AUTH}/two-factor/verify-totp`, reply({ token: "tok", user: USER }));
+    const { user } = await renderPage();
+
+    await user.type(await screen.findByLabelText("Account password"), "correct-horse");
+    await user.click(screen.getByRole("button", { name: "Set up two-factor" }));
+
+    expect(await screen.findByLabelText("Setup key")).toHaveValue("JBSW Y3DP EHPK 3PXP");
+    expect(within(screen.getByRole("list", { name: "Backup codes" })).getByText("aaaa-1111")).toBeVisible();
+    await user.type(screen.getByLabelText("Code from the app"), "123456");
+    await user.click(screen.getByRole("button", { name: "Turn on" }));
+
+    await waitFor(() => {
+      expect(api.requestsTo("POST", `${AUTH}/two-factor/verify-totp`).map((request) => request.body)).toEqual([
+        { code: "123456" },
+      ]);
+    });
+    expect(api.requestsTo("POST", `${AUTH}/two-factor/enable`).map((request) => request.body)).toEqual([
+      { password: "correct-horse" },
+    ]);
   });
 });

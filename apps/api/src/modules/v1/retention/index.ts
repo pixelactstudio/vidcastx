@@ -70,7 +70,8 @@ const DISCOVERY_PAGE = 200;
  */
 export const retentionController = new Elysia({ prefix: "/organization", name: "retention-controller" })
   .use(accessControl)
-  .guard({ principal: true })
+  // Retention, holds and discovery reach every video: not for someone limited to some folders.
+  .guard({ principal: true, requireFullLibrary: true })
   .get(
     "/retention",
     async function getRetention({ principal }) {

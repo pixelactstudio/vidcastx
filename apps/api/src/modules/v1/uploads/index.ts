@@ -39,7 +39,7 @@ export const answerDirectUploadPreflight = directUploadPreflight(async (token) =
  */
 export const uploadController = new Elysia({ prefix: "/uploads", name: "upload-controller" })
   .use(accessControl)
-  .guard({ principal: true })
+  .guard({ principal: true, requireFullLibrary: true })
 
   .post(
     "/",

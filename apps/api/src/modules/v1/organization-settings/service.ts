@@ -12,6 +12,7 @@ import {
 
 import { and, eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
+import { user } from "@vidcastx/database/schema/auth-schema";
 import { folders } from "@vidcastx/database/schema/folder-schema";
 import { organizationSettings } from "@vidcastx/database/schema/organization-settings-schema";
 
@@ -135,8 +136,23 @@ export async function resolveOrgDefaults(orgId: string, executor: Executor = db)
   return defaultsFromRow(await loadOrganizationSettings(orgId, executor));
 }
 
+/** Whether the signed-in caller has two-factor authentication on; API keys (no user) pass. */
+async function callerHasTwoFactor(userId: string | null): Promise<boolean> {
+  if (userId === null) return true;
+  const [row] = await db.select({ enabled: user.twoFactorEnabled }).from(user).where(eq(user.id, userId)).limit(1);
+  return row?.enabled === true;
+}
+
 /** Why a settings change is refused, or null when the instance and the organization allow it. */
-async function patchError(orgId: string, patch: OrganizationSettingsPatch): Promise<string | null> {
+async function patchError(
+  orgId: string,
+  patch: OrganizationSettingsPatch,
+  caller: { userId: string | null },
+): Promise<string | null> {
+  // Requiring two-factor authentication would lock out the person turning it on.
+  if (patch.requireTwoFactor === true && !(await callerHasTwoFactor(caller.userId))) {
+    return "Turn on two-factor authentication for your own account before requiring it";
+  }
   if (patch.defaultFolderId) {
     const [folder] = await db
       .select({ id: folders.id })
@@ -179,8 +195,8 @@ export const OrganizationSettingsService = {
   get: loadOrganizationSettings,
 
   /** Apply a partial change. Fails when the folder is not the organization's or a value is over the instance's limit. */
-  async update(orgId: string, patch: OrganizationSettingsPatch) {
-    const error = await patchError(orgId, patch);
+  async update(orgId: string, patch: OrganizationSettingsPatch, caller: { userId: string | null }) {
+    const error = await patchError(orgId, patch, caller);
     if (error) return { ok: false as const, error };
     const current = await loadOrganizationSettings(orgId);
     if (Object.keys(patch).length === 0) return { ok: true as const, settings: current };

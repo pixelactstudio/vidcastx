@@ -20,10 +20,13 @@ export function SignInForm({
   redirectTo,
   socialProviders,
   captcha,
+  passwordEnabled = true,
 }: {
   redirectTo?: string;
   socialProviders: SocialProvider[];
   captcha: CaptchaConfig | null;
+  /** False when the server signs in with OAuth only (`PASSWORD_SIGN_IN_ENABLED=false`). */
+  passwordEnabled?: boolean;
 }) {
   const router = useRouter();
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -41,6 +44,10 @@ export function SignInForm({
       }
       const result = await signInWithEmail(value, redirectTo, answer.token);
       if (captcha) answer.renew();
+      if (result.ok && result.twoFactor) {
+        await router.navigate({ to: "/two-factor", search: { redirect: redirectTo } });
+        return;
+      }
       if (result.ok) {
         await router.invalidate();
         router.history.push(safeRedirectPath(redirectTo));
@@ -72,35 +79,42 @@ export function SignInForm({
       {socialProviders.length > 0 && (
         <>
           <SocialButtons providers={socialProviders} redirectTo={redirectTo} />
-          <OrDivider />
+          {passwordEnabled ? <OrDivider /> : null}
         </>
       )}
-      <form
-        className="flex flex-col gap-4"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          void form.handleSubmit();
-        }}
-      >
-        <form.AppField name="email">
-          {(field) => <field.TextField label="Email" type="email" autoComplete="email" placeholder="you@example.com" />}
-        </form.AppField>
-        <form.AppField name="password">
-          {(field) => <field.TextField label="Password" type="password" autoComplete="current-password" />}
-        </form.AppField>
-        <Link
-          to="/forgot-password"
-          className="text-muted-foreground -mt-2 self-end text-xs underline underline-offset-4"
+      {passwordEnabled ? null : (
+        <p className="text-muted-foreground text-xs">This server signs in with the providers above only.</p>
+      )}
+      {passwordEnabled ? (
+        <form
+          className="flex flex-col gap-4"
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            void form.handleSubmit();
+          }}
         >
-          Forgot your password?
-        </Link>
-        {captcha && <CaptchaWidget key={answer.attempt} captcha={captcha} onToken={answer.setToken} />}
-        <FormError message={submitError} />
-        <form.AppForm>
-          <form.SubmitButton pendingLabel="Signing in...">Sign in</form.SubmitButton>
-        </form.AppForm>
-      </form>
+          <form.AppField name="email">
+            {(field) => (
+              <field.TextField label="Email" type="email" autoComplete="email" placeholder="you@example.com" />
+            )}
+          </form.AppField>
+          <form.AppField name="password">
+            {(field) => <field.TextField label="Password" type="password" autoComplete="current-password" />}
+          </form.AppField>
+          <Link
+            to="/forgot-password"
+            className="text-muted-foreground -mt-2 self-end text-xs underline underline-offset-4"
+          >
+            Forgot your password?
+          </Link>
+          {captcha && <CaptchaWidget key={answer.attempt} captcha={captcha} onToken={answer.setToken} />}
+          <FormError message={submitError} />
+          <form.AppForm>
+            <form.SubmitButton pendingLabel="Signing in...">Sign in</form.SubmitButton>
+          </form.AppForm>
+        </form>
+      ) : null}
     </AuthLayout>
   );
 }

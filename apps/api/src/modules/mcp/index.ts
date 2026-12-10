@@ -22,6 +22,8 @@ const REFUSALS: Record<Refusal, { status: 400 | 401 | 403; message: string }> = 
   no_active_org: { status: 400, message: "No active organization. Please select an organization first." },
   not_a_member: { status: 403, message: "You are not a member of this organization" },
   org_deleted: { status: 403, message: "This organization has been deleted" },
+  org_suspended: { status: 403, message: "This organization is suspended" },
+  two_factor_required: { status: 403, message: "This organization requires two-factor authentication" },
 };
 
 function jsonRpcError(status: number, message: string, headers?: Record<string, string>): Response {
@@ -55,6 +57,10 @@ export async function serveMcp(request: Request, clientIp: string): Promise<Resp
 
   const result = await resolvePrincipal(request.headers);
   if (!result.ok) return refusal(result.reason);
+  // The tools read the whole library; someone limited to some folders uses the dashboard instead (MKT-16).
+  if (result.principal.folderIds !== null) {
+    return jsonRpcError(403, "MCP is not available to people limited to some folders");
+  }
 
   const server = createMcpServer(result.principal);
   const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true });

@@ -11,6 +11,23 @@ export interface ConfigCheckSettings {
   TRUSTED_PROXIES?: string | undefined;
   LIVE_ENABLED: boolean;
   LIVE_READ_SECRET?: string | undefined;
+  PASSWORD_SIGN_IN_ENABLED?: boolean | undefined;
+  GITHUB_CLIENT_ID?: string | undefined;
+  GITHUB_CLIENT_SECRET?: string | undefined;
+  DISCORD_CLIENT_ID?: string | undefined;
+  DISCORD_CLIENT_SECRET?: string | undefined;
+  GOOGLE_CLIENT_ID?: string | undefined;
+  GOOGLE_CLIENT_SECRET?: string | undefined;
+}
+
+/** Whether at least one OAuth provider has both its id and its secret. */
+function hasOAuthProvider(settings: ConfigCheckSettings): boolean {
+  const pairs = [
+    [settings.GITHUB_CLIENT_ID, settings.GITHUB_CLIENT_SECRET],
+    [settings.DISCORD_CLIENT_ID, settings.DISCORD_CLIENT_SECRET],
+    [settings.GOOGLE_CLIENT_ID, settings.GOOGLE_CLIENT_SECRET],
+  ];
+  return pairs.some(([id, secret]) => id !== undefined && secret !== undefined);
 }
 
 export interface ConfigCheck {
@@ -52,6 +69,12 @@ export function checkConfig(settings: ConfigCheckSettings): ConfigCheck {
   if (settings.EMAIL_VERIFICATION_REQUIRED === true && !settings.SMTP_HOST) {
     errors.push(
       "EMAIL_VERIFICATION_REQUIRED=true without SMTP_HOST: verification links would only reach the log, so no new user could sign in.",
+    );
+  }
+
+  if (settings.PASSWORD_SIGN_IN_ENABLED === false && !hasOAuthProvider(settings)) {
+    errors.push(
+      "PASSWORD_SIGN_IN_ENABLED=false without an OAuth provider (GITHUB_, DISCORD_ or GOOGLE_CLIENT_ID and _SECRET): nobody could sign in.",
     );
   }
 

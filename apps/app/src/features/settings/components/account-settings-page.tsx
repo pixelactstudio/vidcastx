@@ -11,14 +11,18 @@ import { NotificationsSection } from "#app/features/settings/components/notifica
 import { PasswordSection } from "#app/features/settings/components/password-section";
 import { ProfileSection } from "#app/features/settings/components/profile-section";
 import { SessionsSection } from "#app/features/settings/components/sessions-section";
+import { TwoFactorSection } from "#app/features/settings/components/two-factor-section";
 
 interface AccountSettingsPageProps {
-  user: { id: string; name: string; email: string; emailVerified: boolean };
+  user: { id: string; name: string; email: string; emailVerified: boolean; twoFactorEnabled: boolean };
   currentSessionId: string;
   socialProviders: readonly SocialProviderId[];
 }
 
-/** The signed-in user's own settings: profile, password, sign-in methods, sessions, and deleting the account. */
+/**
+ * The signed-in user's own settings: profile, password, two-factor sign-in, sign-in methods, sessions, and
+ * deleting the account.
+ */
 export function AccountSettingsPage({ user, currentSessionId, socialProviders }: AccountSettingsPageProps) {
   const accounts = useQuery(accountsQueryOptions(user.id));
   // Only an email and password account has a password to change.
@@ -29,6 +33,7 @@ export function AccountSettingsPage({ user, currentSessionId, socialProviders }:
       <ProfileSection name={user.name} email={user.email} />
       <EmailSection email={user.email} emailVerified={user.emailVerified} />
       {hasPassword ? <PasswordSection userId={user.id} /> : null}
+      <TwoFactorSection enabled={user.twoFactorEnabled} hasPassword={hasPassword} />
       <NotificationsSection userId={user.id} email={user.email} />
       <AccountExportSection userId={user.id} />
       <ConnectedAccountsSection userId={user.id} providers={socialProviders} />

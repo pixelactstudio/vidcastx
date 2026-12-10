@@ -1,16 +1,22 @@
 import { Elysia } from "elysia";
 
+import { adminController } from "./admin";
 import { aiController } from "./ai";
 import { apiKeyController } from "./api-keys";
+import { auditEventController } from "./audit-events";
 import { accountExportController, organizationExportController } from "./exports";
+import { folderAccessController } from "./folder-access";
 import { folderController } from "./folders";
 import { liveStreamController } from "./live-streams";
+import { meController } from "./me";
 import { notificationPreferencesController } from "./notification-preferences";
+import { organizationDomainController } from "./organization-domains";
 import { organizationSettingsController } from "./organization-settings";
 import { playbackController } from "./playback";
 import { retentionController } from "./retention";
 import { searchController } from "./search";
 import { signingKeyController } from "./signing-keys";
+import { subOrganizationController } from "./sub-organizations";
 import { systemController } from "./system";
 import { directUploadController, uploadController } from "./uploads";
 import { videoController } from "./videos";
@@ -38,9 +44,15 @@ const v1Router = new Elysia({
   .use(aiController)
   .use(liveStreamController)
   .use(apiKeyController)
+  .use(auditEventController)
   .use(signingKeyController)
   .use(webhookController)
   .use(organizationSettingsController)
+  .use(organizationDomainController)
+  .use(subOrganizationController)
+  .use(folderAccessController)
+  .use(meController)
+  .use(adminController)
   .use(whipController)
   .use(systemController)
   .use(notificationPreferencesController)

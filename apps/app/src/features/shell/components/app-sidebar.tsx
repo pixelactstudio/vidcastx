@@ -15,9 +15,9 @@ import {
 
 import type { NavItem } from "#app/features/shell/constants/nav-items";
 import { BrandMark } from "#app/components/brand-mark";
-import { OrganizationSwitcher } from "#app/features/organizations";
+import { OrganizationSwitcher, useCanManage } from "#app/features/organizations";
 import { UserMenu } from "#app/features/shell/components/user-menu";
-import { NAV_GROUPS } from "#app/features/shell/constants/nav-items";
+import { navGroupsFor } from "#app/features/shell/constants/nav-items";
 import { isNavItemActive } from "#app/features/shell/utils/nav-active";
 
 interface AppSidebarProps {
@@ -45,6 +45,7 @@ function NavEntry({ item, pathname }: { item: NavItem; pathname: string }) {
 
 export function AppSidebar({ user }: AppSidebarProps) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const canManage = useCanManage();
 
   return (
     <Sidebar>
@@ -55,7 +56,7 @@ export function AppSidebar({ user }: AppSidebarProps) {
         <OrganizationSwitcher />
       </SidebarHeader>
       <SidebarContent>
-        {NAV_GROUPS.map((group) => (
+        {navGroupsFor(canManage).map((group) => (
           <SidebarGroup key={group.label ?? "general"} className="py-1">
             {group.label ? <SidebarGroupLabel>{group.label}</SidebarGroupLabel> : null}
             <SidebarGroupContent>

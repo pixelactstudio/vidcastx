@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   assignableRoles,
+  canEdit,
   canManage,
   canManageDeveloperTools,
   canManageMembers,
@@ -14,6 +15,7 @@ describe("parseOrgRole", () => {
     ["owner", "owner"],
     ["admin", "admin"],
     ["member", "member"],
+    ["viewer", "viewer"],
   ])("parses %s", (raw, expected) => {
     expect(parseOrgRole(raw)).toBe(expected);
   });
@@ -35,6 +37,14 @@ describe("canManage", () => {
     expect(canManage("owner")).toBe(true);
     expect(canManage("admin")).toBe(true);
     expect(canManage("member")).toBe(false);
+  });
+});
+
+describe("canEdit (MKT-16)", () => {
+  it("lets everyone but a viewer change things", () => {
+    expect(canEdit("owner")).toBe(true);
+    expect(canEdit("member")).toBe(true);
+    expect(canEdit("viewer")).toBe(false);
   });
 });
 
@@ -76,8 +86,9 @@ describe("canModifyMember", () => {
 
 describe("assignableRoles", () => {
   it("never offers a role above the caller's own", () => {
-    expect(assignableRoles("owner")).toEqual(["member", "admin", "owner"]);
-    expect(assignableRoles("admin")).toEqual(["member", "admin"]);
+    expect(assignableRoles("owner")).toEqual(["viewer", "member", "admin", "owner"]);
+    expect(assignableRoles("admin")).toEqual(["viewer", "member", "admin"]);
     expect(assignableRoles("member")).toEqual([]);
+    expect(assignableRoles("viewer")).toEqual([]);
   });
 });

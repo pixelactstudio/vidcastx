@@ -27,7 +27,8 @@ export const organizationExportController = new Elysia({
   name: "organization-export-controller",
 })
   .use(accessControl)
-  .guard({ principal: true })
+  // An export holds every video: someone limited to some folders cannot take one.
+  .guard({ principal: true, requireFullLibrary: true })
   .get(
     "/",
     async function listOrganizationDataExports({ principal }) {

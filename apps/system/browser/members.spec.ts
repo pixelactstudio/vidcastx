@@ -44,6 +44,6 @@ test("an invited person signs up from the email and joins the organization", asy
   await context.close();
 
   await page.reload();
-  await expect(page.getByRole("cell", { name: /Ivy Invitee/ })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Ivy Invitee/ })).toBeVisible();
   await expect(page.getByRole("region", { name: "Pending invitations" })).toHaveCount(0);
 });

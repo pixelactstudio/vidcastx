@@ -19,6 +19,7 @@ function AccountSettingsRoute() {
         name: session.user.name,
         email: session.user.email,
         emailVerified: session.user.emailVerified,
+        twoFactorEnabled: session.user.twoFactorEnabled === true,
       }}
       currentSessionId={session.session.id}
       socialProviders={providers}

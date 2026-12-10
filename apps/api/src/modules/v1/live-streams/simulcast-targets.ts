@@ -44,7 +44,7 @@ export const simulcastTargetController = new Elysia({
     return liveSettings.enabled ? undefined : status(404, { error: "Not found" });
   })
   .use(accessControl)
-  .guard({ principal: true })
+  .guard({ principal: true, requireFullLibrary: true })
 
   .get(
     "/",
