@@ -2164,6 +2164,8 @@
                     "transcript",
                     "summary",
                     "chapters",
+                    "aiTags",
+                    "extraction",
                     "captions"
                   ],
                   "properties": {
@@ -2186,6 +2188,8 @@
                           "stage",
                           "status",
                           "tokensUsed",
+                          "audioSeconds",
+                          "estimatedCostUsd",
                           "language"
                         ],
                         "properties": {
@@ -2194,6 +2198,8 @@
                             "enum": [
                               "transcribe",
                               "generate_metadata",
+                              "generate_tags",
+                              "extract",
                               "embed",
                               "translate"
                             ]
@@ -2209,6 +2215,22 @@
                           },
                           "tokensUsed": {
                             "nullable": true,
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "audioSeconds": {
+                            "nullable": true,
+                            "description": "Seconds of audio sent to speech-to-text (`transcribe`)",
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "estimatedCostUsd": {
+                            "nullable": true,
+                            "description": "Estimated cost in US dollars from the server's unit prices; 0 when none are set",
                             "type": [
                               "number",
                               "null"
@@ -2296,6 +2318,24 @@
                             "type": "string"
                           }
                         }
+                      }
+                    },
+                    "aiTags": {
+                      "description": "Keywords the AI chose for the video, most relevant first, when the organization turned AI tags on. Separate from tags people set.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "extraction": {
+                      "nullable": true,
+                      "description": "The result of the organization's structured extraction, shaped by its schema (Settings → AI); null until it ran.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "patternProperties": {
+                        "^(.*)$": {}
                       }
                     },
                     "captions": {
@@ -2660,13 +2700,15 @@
                   "stages": {
                     "minItems": 1,
                     "uniqueItems": true,
-                    "description": "Only these stages; the others keep their outputs. `generate_metadata`, `embed` and `translate` reuse the current transcript. Default: every stage.",
+                    "description": "Only these stages; the others keep their outputs. `generate_metadata`, `generate_tags`, `extract`, `embed` and `translate` reuse the current transcript. Default: every stage. `generate_tags` and `extract` run only when the organization turned them on.",
                     "type": "array",
                     "items": {
                       "type": "string",
                       "enum": [
                         "transcribe",
                         "generate_metadata",
+                        "generate_tags",
+                        "extract",
                         "embed",
                         "translate"
                       ]
@@ -2691,13 +2733,15 @@
                   "stages": {
                     "minItems": 1,
                     "uniqueItems": true,
-                    "description": "Only these stages; the others keep their outputs. `generate_metadata`, `embed` and `translate` reuse the current transcript. Default: every stage.",
+                    "description": "Only these stages; the others keep their outputs. `generate_metadata`, `generate_tags`, `extract`, `embed` and `translate` reuse the current transcript. Default: every stage. `generate_tags` and `extract` run only when the organization turned them on.",
                     "type": "array",
                     "items": {
                       "type": "string",
                       "enum": [
                         "transcribe",
                         "generate_metadata",
+                        "generate_tags",
+                        "extract",
                         "embed",
                         "translate"
                       ]
@@ -2722,13 +2766,15 @@
                   "stages": {
                     "minItems": 1,
                     "uniqueItems": true,
-                    "description": "Only these stages; the others keep their outputs. `generate_metadata`, `embed` and `translate` reuse the current transcript. Default: every stage.",
+                    "description": "Only these stages; the others keep their outputs. `generate_metadata`, `generate_tags`, `extract`, `embed` and `translate` reuse the current transcript. Default: every stage. `generate_tags` and `extract` run only when the organization turned them on.",
                     "type": "array",
                     "items": {
                       "type": "string",
                       "enum": [
                         "transcribe",
                         "generate_metadata",
+                        "generate_tags",
+                        "extract",
                         "embed",
                         "translate"
                       ]
@@ -2771,6 +2817,8 @@
                         "enum": [
                           "transcribe",
                           "generate_metadata",
+                          "generate_tags",
+                          "extract",
                           "embed",
                           "translate"
                         ]
@@ -14258,7 +14306,7 @@
           "Videos"
         ],
         "summary": "Run AI on the existing library",
-        "description": "Queues AI (transcript, captions, chapters, summary, search index) for ready videos that have no transcript yet, oldest first, such as videos uploaded before AI was configured. Videos whose AI is turned off are skipped. The AI worker works through the queue at its own pace; call again while `more` is true. Needs an owner or admin role (API keys qualify).",
+        "description": "Queues AI (transcript, captions, chapters, summary, search index) for ready videos that have no transcript yet, oldest first, such as videos uploaded before AI was configured. Videos whose AI is turned off are skipped. The AI worker works through the queue at its own pace; call again while `more` is true. Refused with 409 when AI is not configured or the organization has reached its monthly AI limit. Needs an owner or admin role (API keys qualify).",
         "security": [
           {
             "apiKey": []
@@ -14498,6 +14546,1244 @@
           }
         },
         "operationId": "postApiV1AiBackfill"
+      }
+    },
+    "/api/v1/ai/settings": {
+      "get": {
+        "tags": [
+          "Organization"
+        ],
+        "summary": "Get the organization's AI settings",
+        "description": "Tags, the organization's own instructions, its structured extraction and its monthly AI limits, with the server's limits and what the server's AI configuration allows. Any member can read them.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "tagsEnabled",
+                    "instructions",
+                    "extractionPrompt",
+                    "extractionSchema",
+                    "monthlyMinutesLimit",
+                    "monthlyCostLimitUsd",
+                    "serverLimits",
+                    "effectiveLimits",
+                    "available",
+                    "updatedAt"
+                  ],
+                  "properties": {
+                    "tagsEnabled": {
+                      "description": "Tag every video with up to 10 keywords from its transcript. Needs an LLM on the server. Default off.",
+                      "type": "boolean"
+                    },
+                    "instructions": {
+                      "nullable": true,
+                      "maxLength": 2000,
+                      "description": "Extra instructions for chapters, summary and tags, such as a tone, an audience or terms to use. `null` or empty: none.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "extractionPrompt": {
+                      "nullable": true,
+                      "maxLength": 4000,
+                      "description": "What to extract from every transcript, such as the speakers and products named. Set to run the extraction stage; `null` or empty turns it off.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "extractionSchema": {
+                      "nullable": true,
+                      "description": "JSON Schema of the extraction's result: an object whose properties are objects, arrays (`items`, optional `maxItems`), strings (optional `enum`), numbers, integers or booleans, each with an optional `description`. Every property is always present. `null`: `{ \"answer\": string }`.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "patternProperties": {
+                        "^(.*)$": {}
+                      }
+                    },
+                    "monthlyMinutesLimit": {
+                      "nullable": true,
+                      "anyOf": [
+                        {
+                          "minimum": 0,
+                          "maximum": 10000000,
+                          "description": "Most minutes of audio transcribed per calendar month (UTC). `null`: the server's limit, if any.",
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "minimum": 0,
+                              "maximum": 10000000,
+                              "description": "Most minutes of audio transcribed per calendar month (UTC). `null`: the server's limit, if any.",
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "monthlyCostLimitUsd": {
+                      "nullable": true,
+                      "minimum": 0,
+                      "maximum": 10000000,
+                      "description": "Most estimated AI spend in US dollars per calendar month (UTC). `null`: the server's limit, if any.",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "serverLimits": {
+                      "description": "The server's limits per organization (`AI_MONTHLY_*`); the organization's own may only be lower.",
+                      "type": "object",
+                      "required": [
+                        "monthlyMinutes",
+                        "monthlyCostUsd"
+                      ],
+                      "properties": {
+                        "monthlyMinutes": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "description": "Minutes of audio transcribed per month; null: no limit",
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "description": "Minutes of audio transcribed per month; null: no limit",
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "monthlyCostUsd": {
+                          "nullable": true,
+                          "description": "Estimated spend in US dollars per month; null: no limit",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "effectiveLimits": {
+                      "description": "The limits in force: the lower of each pair.",
+                      "type": "object",
+                      "required": [
+                        "monthlyMinutes",
+                        "monthlyCostUsd"
+                      ],
+                      "properties": {
+                        "monthlyMinutes": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "description": "Minutes of audio transcribed per month; null: no limit",
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "description": "Minutes of audio transcribed per month; null: no limit",
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "monthlyCostUsd": {
+                          "nullable": true,
+                          "description": "Estimated spend in US dollars per month; null: no limit",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "available": {
+                      "description": "What the server's AI configuration allows",
+                      "type": "object",
+                      "required": [
+                        "tags",
+                        "extraction"
+                      ],
+                      "properties": {
+                        "tags": {
+                          "description": "The server can generate tags (an LLM is configured)",
+                          "type": "boolean"
+                        },
+                        "extraction": {
+                          "description": "The server can run an extraction (an LLM is configured)",
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "updatedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "format": "date",
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A signed-in session with no active organization, or a request that fails validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1AiSettings"
+      },
+      "patch": {
+        "tags": [
+          "Organization"
+        ],
+        "summary": "Update the organization's AI settings",
+        "description": "Send only what changes; `null` clears a setting. Applies from each video's next AI run. A limit above the server's has no effect: the lower one is in force. Refused with 400 when `extractionSchema` uses something the pipeline does not support. Needs an owner or admin role (API keys qualify).",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tagsEnabled": {
+                    "description": "Tag every video with up to 10 keywords from its transcript. Needs an LLM on the server. Default off.",
+                    "type": "boolean"
+                  },
+                  "instructions": {
+                    "nullable": true,
+                    "maxLength": 2000,
+                    "description": "Extra instructions for chapters, summary and tags, such as a tone, an audience or terms to use. `null` or empty: none.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "extractionPrompt": {
+                    "nullable": true,
+                    "maxLength": 4000,
+                    "description": "What to extract from every transcript, such as the speakers and products named. Set to run the extraction stage; `null` or empty turns it off.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "extractionSchema": {
+                    "nullable": true,
+                    "description": "JSON Schema of the extraction's result: an object whose properties are objects, arrays (`items`, optional `maxItems`), strings (optional `enum`), numbers, integers or booleans, each with an optional `description`. Every property is always present. `null`: `{ \"answer\": string }`.",
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "patternProperties": {
+                      "^(.*)$": {}
+                    }
+                  },
+                  "monthlyMinutesLimit": {
+                    "nullable": true,
+                    "anyOf": [
+                      {
+                        "minimum": 0,
+                        "maximum": 10000000,
+                        "description": "Most minutes of audio transcribed per calendar month (UTC). `null`: the server's limit, if any.",
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "default": 0,
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 0,
+                            "maximum": 10000000,
+                            "description": "Most minutes of audio transcribed per calendar month (UTC). `null`: the server's limit, if any.",
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "monthlyCostLimitUsd": {
+                    "nullable": true,
+                    "minimum": 0,
+                    "maximum": 10000000,
+                    "description": "Most estimated AI spend in US dollars per calendar month (UTC). `null`: the server's limit, if any.",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tagsEnabled": {
+                    "description": "Tag every video with up to 10 keywords from its transcript. Needs an LLM on the server. Default off.",
+                    "type": "boolean"
+                  },
+                  "instructions": {
+                    "nullable": true,
+                    "maxLength": 2000,
+                    "description": "Extra instructions for chapters, summary and tags, such as a tone, an audience or terms to use. `null` or empty: none.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "extractionPrompt": {
+                    "nullable": true,
+                    "maxLength": 4000,
+                    "description": "What to extract from every transcript, such as the speakers and products named. Set to run the extraction stage; `null` or empty turns it off.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "extractionSchema": {
+                    "nullable": true,
+                    "description": "JSON Schema of the extraction's result: an object whose properties are objects, arrays (`items`, optional `maxItems`), strings (optional `enum`), numbers, integers or booleans, each with an optional `description`. Every property is always present. `null`: `{ \"answer\": string }`.",
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "patternProperties": {
+                      "^(.*)$": {}
+                    }
+                  },
+                  "monthlyMinutesLimit": {
+                    "nullable": true,
+                    "anyOf": [
+                      {
+                        "minimum": 0,
+                        "maximum": 10000000,
+                        "description": "Most minutes of audio transcribed per calendar month (UTC). `null`: the server's limit, if any.",
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "default": 0,
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 0,
+                            "maximum": 10000000,
+                            "description": "Most minutes of audio transcribed per calendar month (UTC). `null`: the server's limit, if any.",
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "monthlyCostLimitUsd": {
+                    "nullable": true,
+                    "minimum": 0,
+                    "maximum": 10000000,
+                    "description": "Most estimated AI spend in US dollars per calendar month (UTC). `null`: the server's limit, if any.",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tagsEnabled": {
+                    "description": "Tag every video with up to 10 keywords from its transcript. Needs an LLM on the server. Default off.",
+                    "type": "boolean"
+                  },
+                  "instructions": {
+                    "nullable": true,
+                    "maxLength": 2000,
+                    "description": "Extra instructions for chapters, summary and tags, such as a tone, an audience or terms to use. `null` or empty: none.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "extractionPrompt": {
+                    "nullable": true,
+                    "maxLength": 4000,
+                    "description": "What to extract from every transcript, such as the speakers and products named. Set to run the extraction stage; `null` or empty turns it off.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "extractionSchema": {
+                    "nullable": true,
+                    "description": "JSON Schema of the extraction's result: an object whose properties are objects, arrays (`items`, optional `maxItems`), strings (optional `enum`), numbers, integers or booleans, each with an optional `description`. Every property is always present. `null`: `{ \"answer\": string }`.",
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "patternProperties": {
+                      "^(.*)$": {}
+                    }
+                  },
+                  "monthlyMinutesLimit": {
+                    "nullable": true,
+                    "anyOf": [
+                      {
+                        "minimum": 0,
+                        "maximum": 10000000,
+                        "description": "Most minutes of audio transcribed per calendar month (UTC). `null`: the server's limit, if any.",
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "default": 0,
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 0,
+                            "maximum": 10000000,
+                            "description": "Most minutes of audio transcribed per calendar month (UTC). `null`: the server's limit, if any.",
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "monthlyCostLimitUsd": {
+                    "nullable": true,
+                    "minimum": 0,
+                    "maximum": 10000000,
+                    "description": "Most estimated AI spend in US dollars per calendar month (UTC). `null`: the server's limit, if any.",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "tagsEnabled",
+                    "instructions",
+                    "extractionPrompt",
+                    "extractionSchema",
+                    "monthlyMinutesLimit",
+                    "monthlyCostLimitUsd",
+                    "serverLimits",
+                    "effectiveLimits",
+                    "available",
+                    "updatedAt"
+                  ],
+                  "properties": {
+                    "tagsEnabled": {
+                      "description": "Tag every video with up to 10 keywords from its transcript. Needs an LLM on the server. Default off.",
+                      "type": "boolean"
+                    },
+                    "instructions": {
+                      "nullable": true,
+                      "maxLength": 2000,
+                      "description": "Extra instructions for chapters, summary and tags, such as a tone, an audience or terms to use. `null` or empty: none.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "extractionPrompt": {
+                      "nullable": true,
+                      "maxLength": 4000,
+                      "description": "What to extract from every transcript, such as the speakers and products named. Set to run the extraction stage; `null` or empty turns it off.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "extractionSchema": {
+                      "nullable": true,
+                      "description": "JSON Schema of the extraction's result: an object whose properties are objects, arrays (`items`, optional `maxItems`), strings (optional `enum`), numbers, integers or booleans, each with an optional `description`. Every property is always present. `null`: `{ \"answer\": string }`.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "patternProperties": {
+                        "^(.*)$": {}
+                      }
+                    },
+                    "monthlyMinutesLimit": {
+                      "nullable": true,
+                      "anyOf": [
+                        {
+                          "minimum": 0,
+                          "maximum": 10000000,
+                          "description": "Most minutes of audio transcribed per calendar month (UTC). `null`: the server's limit, if any.",
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "minimum": 0,
+                              "maximum": 10000000,
+                              "description": "Most minutes of audio transcribed per calendar month (UTC). `null`: the server's limit, if any.",
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "monthlyCostLimitUsd": {
+                      "nullable": true,
+                      "minimum": 0,
+                      "maximum": 10000000,
+                      "description": "Most estimated AI spend in US dollars per calendar month (UTC). `null`: the server's limit, if any.",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "serverLimits": {
+                      "description": "The server's limits per organization (`AI_MONTHLY_*`); the organization's own may only be lower.",
+                      "type": "object",
+                      "required": [
+                        "monthlyMinutes",
+                        "monthlyCostUsd"
+                      ],
+                      "properties": {
+                        "monthlyMinutes": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "description": "Minutes of audio transcribed per month; null: no limit",
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "description": "Minutes of audio transcribed per month; null: no limit",
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "monthlyCostUsd": {
+                          "nullable": true,
+                          "description": "Estimated spend in US dollars per month; null: no limit",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "effectiveLimits": {
+                      "description": "The limits in force: the lower of each pair.",
+                      "type": "object",
+                      "required": [
+                        "monthlyMinutes",
+                        "monthlyCostUsd"
+                      ],
+                      "properties": {
+                        "monthlyMinutes": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "description": "Minutes of audio transcribed per month; null: no limit",
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "description": "Minutes of audio transcribed per month; null: no limit",
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "monthlyCostUsd": {
+                          "nullable": true,
+                          "description": "Estimated spend in US dollars per month; null: no limit",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "available": {
+                      "description": "What the server's AI configuration allows",
+                      "type": "object",
+                      "required": [
+                        "tags",
+                        "extraction"
+                      ],
+                      "properties": {
+                        "tags": {
+                          "description": "The server can generate tags (an LLM is configured)",
+                          "type": "boolean"
+                        },
+                        "extraction": {
+                          "description": "The server can run an extraction (an LLM is configured)",
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "updatedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "format": "date",
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "patchApiV1AiSettings"
+      }
+    },
+    "/api/v1/ai/usage": {
+      "get": {
+        "tags": [
+          "Organization"
+        ],
+        "summary": "Get the organization's AI usage",
+        "description": "What the organization's AI spent in a calendar month (UTC): stage runs, audio minutes, tokens and the estimated cost from the server's unit prices (`AI_PRICE_*`), in total and by stage, with the limits in force. Once a limit is reached, new AI runs are refused until the next month. Any member can read it.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}$",
+              "description": "Calendar month (UTC) as `YYYY-MM`; default this month",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "month",
+                    "periodStart",
+                    "periodEnd",
+                    "runs",
+                    "audioSeconds",
+                    "inputTokens",
+                    "outputTokens",
+                    "estimatedCostUsd",
+                    "byStage",
+                    "limits",
+                    "limitReached",
+                    "priced"
+                  ],
+                  "properties": {
+                    "month": {
+                      "description": "`YYYY-MM`",
+                      "type": "string"
+                    },
+                    "periodStart": {
+                      "description": "Start of the month (ISO 8601, UTC)",
+                      "type": "string"
+                    },
+                    "periodEnd": {
+                      "description": "Start of the next month (ISO 8601, UTC)",
+                      "type": "string"
+                    },
+                    "runs": {
+                      "description": "Stage runs that spent anything",
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "description": "Stage runs that spent anything",
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "audioSeconds": {
+                      "description": "Seconds of audio sent to speech-to-text",
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "description": "Seconds of audio sent to speech-to-text",
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "inputTokens": {
+                      "description": "Tokens the models read",
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "description": "Tokens the models read",
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "outputTokens": {
+                      "description": "Tokens the models wrote",
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "description": "Tokens the models wrote",
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "estimatedCostUsd": {
+                      "description": "Estimated cost in US dollars, from the server's unit prices",
+                      "type": "number"
+                    },
+                    "byStage": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "stage",
+                          "runs",
+                          "audioSeconds",
+                          "inputTokens",
+                          "outputTokens",
+                          "estimatedCostUsd"
+                        ],
+                        "properties": {
+                          "stage": {
+                            "type": "string"
+                          },
+                          "runs": {
+                            "description": "Stage runs that spent anything",
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "description": "Stage runs that spent anything",
+                                "type": "integer"
+                              }
+                            ]
+                          },
+                          "audioSeconds": {
+                            "description": "Seconds of audio sent to speech-to-text",
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "description": "Seconds of audio sent to speech-to-text",
+                                "type": "integer"
+                              }
+                            ]
+                          },
+                          "inputTokens": {
+                            "description": "Tokens the models read",
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "description": "Tokens the models read",
+                                "type": "integer"
+                              }
+                            ]
+                          },
+                          "outputTokens": {
+                            "description": "Tokens the models wrote",
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "description": "Tokens the models wrote",
+                                "type": "integer"
+                              }
+                            ]
+                          },
+                          "estimatedCostUsd": {
+                            "description": "Estimated cost in US dollars, from the server's unit prices",
+                            "type": "number"
+                          }
+                        }
+                      }
+                    },
+                    "limits": {
+                      "description": "The limits in force",
+                      "type": "object",
+                      "required": [
+                        "monthlyMinutes",
+                        "monthlyCostUsd"
+                      ],
+                      "properties": {
+                        "monthlyMinutes": {
+                          "nullable": true,
+                          "anyOf": [
+                            {
+                              "description": "Minutes of audio transcribed per month; null: no limit",
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "description": "Minutes of audio transcribed per month; null: no limit",
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "monthlyCostUsd": {
+                          "nullable": true,
+                          "description": "Estimated spend in US dollars per month; null: no limit",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "limitReached": {
+                      "description": "The limit the month's usage reached. In the current month, new AI runs are refused until the next.",
+                      "anyOf": [
+                        {
+                          "const": "minutes",
+                          "type": "string"
+                        },
+                        {
+                          "const": "cost",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "priced": {
+                      "description": "Which parts have a unit price on the server; an unpriced part counts as free",
+                      "type": "object",
+                      "required": [
+                        "stt",
+                        "llm",
+                        "embeddings"
+                      ],
+                      "properties": {
+                        "stt": {
+                          "type": "boolean"
+                        },
+                        "llm": {
+                          "type": "boolean"
+                        },
+                        "embeddings": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the organization's request rate. Wait for the `Retry-After` seconds, then try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something failed on the server. The response says nothing more; the server log has the detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiV1AiUsage"
       }
     },
     "/api/v1/live-streams": {
