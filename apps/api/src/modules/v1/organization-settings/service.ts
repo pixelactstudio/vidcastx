@@ -2,6 +2,7 @@ import type { LiveStreamLatency } from "@vidcastx/database/schema/live-stream-sc
 import { aiConfig } from "@server/ai/config";
 import { env } from "@server/env";
 import { liveSettings } from "@server/live/settings";
+import { playbackSettings } from "@server/modules/v1/playback/settings";
 
 import { and, eq } from "@vidcastx/database";
 import { db } from "@vidcastx/database/client";
@@ -21,8 +22,6 @@ export type OrganizationSettingsPatch = Partial<Omit<OrganizationSettingsRow, "o
  * organization sets its own (`TRASH_RETENTION_DAYS`; 0 keeps it, a legal hold).
  */
 export const DEFAULT_TRASH_RETENTION_DAYS = env.TRASH_RETENTION_DAYS;
-/** Lifetime of a playback token minted without `ttlSeconds`, unless the organization sets its own. */
-export const DEFAULT_PLAYBACK_TOKEN_TTL_SECONDS = 60 * 60;
 /** Longest a playback token may live: what `POST /playback-token` accepts. */
 export const MAX_PLAYBACK_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
 /** Longest trash retention an organization may choose. */
@@ -33,7 +32,7 @@ export function instanceDefaults() {
   return {
     captionLanguages: aiConfig().captionLanguages ?? [],
     trashRetentionDays: DEFAULT_TRASH_RETENTION_DAYS,
-    playbackTokenTtlSeconds: DEFAULT_PLAYBACK_TOKEN_TTL_SECONDS,
+    playbackTokenTtlSeconds: playbackSettings.tokenDefaultTtlSeconds,
     liveDvrMaxSeconds: liveSettings.dvrMaxSeconds,
   };
 }

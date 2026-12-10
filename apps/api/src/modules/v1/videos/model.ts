@@ -118,16 +118,21 @@ export const CreateVideoBody = t.Object({
   aiLanguage: t.Optional(t.Nullable(AiLanguage)),
 });
 
-// Update video metadata
-export const UpdateVideoBody = t.Composite([
-  t.Partial(t.Pick(_videoSelect, ["title", "description", "visibility", "scheduledAt", "folderId", "pinned"])),
-  t.Object({
-    externalId: t.Optional(t.Nullable(ExternalId)),
-    passthrough: t.Optional(t.Nullable(Passthrough)),
-    aiEnabled: t.Optional(t.Nullable(AiEnabled)),
-    aiLanguage: t.Optional(t.Nullable(AiLanguage)),
-  }),
-]);
+// Update video metadata: at least one field, with the same limits as on create.
+export const UpdateVideoBody = t.Composite(
+  [
+    t.Partial(t.Pick(_videoSelect, ["visibility", "scheduledAt", "folderId", "pinned"])),
+    t.Object({
+      title: t.Optional(t.String({ minLength: 1, maxLength: 200 })),
+      description: t.Optional(t.Nullable(t.String({ maxLength: 5000 }))),
+      externalId: t.Optional(t.Nullable(ExternalId)),
+      passthrough: t.Optional(t.Nullable(Passthrough)),
+      aiEnabled: t.Optional(t.Nullable(AiEnabled)),
+      aiLanguage: t.Optional(t.Nullable(AiLanguage)),
+    }),
+  ],
+  { minProperties: 1, description: "Send at least one field; only those change." },
+);
 
 // List query: filters, page or cursor paging, plus `trashed=true` to list the trash instead
 export const ListVideosQuery = t.Object({
@@ -152,7 +157,14 @@ export const ListVideosQuery = t.Object({
 // Mint a playback token; TTL defaults to the organization's setting (one hour unless changed), at most seven days
 export const PlaybackTokenBody = t.Optional(
   t.Object({
-    ttlSeconds: t.Optional(t.Integer({ minimum: 60, maximum: 7 * 24 * 60 * 60 })),
+    ttlSeconds: t.Optional(
+      t.Integer({
+        minimum: 60,
+        maximum: 365 * 24 * 60 * 60,
+        description:
+          "Lifetime in seconds. Defaults to `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS` (1 hour); longer than `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (7 days by default) answers 400.",
+      }),
+    ),
   }),
 );
 
@@ -169,12 +181,19 @@ export const VideoIdParam = t.Object({
 // Multipart upload init
 export const MultipartInitBody = t.Object({
   contentType: SourceContentType,
+  size: t.Optional(
+    t.Integer({
+      minimum: 1,
+      description:
+        "The file's size in bytes. Optional; when sent, a file over the server's upload limit is refused at once (413) instead of after the upload.",
+    }),
+  ),
 });
 
 // Multipart sign part
 export const MultipartSignQuery = t.Object({
   uploadId: t.String(),
-  partNumber: t.Numeric({ minimum: 1 }),
+  partNumber: t.Numeric({ minimum: 1, maximum: 10_000, description: "1 to 10,000, the most S3 allows" }),
 });
 
 // Multipart complete
@@ -225,9 +244,9 @@ export const SuccessResponse = t.Object({
 });
 
 // Multipart init response
+// The object's storage key stays on the server: every later step finds it from the video.
 export const MultipartInitResponse = t.Object({
   uploadId: t.String(),
-  key: t.String(),
 });
 
 // Multipart sign-part response

@@ -1,12 +1,13 @@
 import { videoInsights, videoTranscript } from "@server/ai/read";
 import { scheduleVideoAi } from "@server/ai/schedule";
 import { accessControl } from "@server/auth";
-import { canManage } from "@server/auth/principal";
+import { canEditVideo, canManage, EDIT_VIDEO_FORBIDDEN } from "@server/auth/principal";
 import { startIngest } from "@server/ingest/enqueue";
 import { operation } from "@server/openapi/operation";
 import { Elysia } from "elysia";
 
 import { resolveOrgDefaults } from "../organization-settings/service";
+import { playbackTokenTtl } from "../playback/settings";
 import { signPlaybackToken } from "../playback/token";
 import { captionsController } from "./captions";
 import { emitVideoEvent } from "./events";
@@ -42,6 +43,7 @@ import { presentVideo } from "./presenter";
 import { VideoService } from "./service";
 import { scheduleStoryboard } from "./storyboard";
 import { deleteVideoPermanently } from "./trash";
+import { refuseDeclaredSize } from "./upload-limits";
 
 /** Why an AI re-run was refused, as the client sees it. */
 const RERUN_REFUSALS = {
@@ -216,27 +218,32 @@ const videoItemController = new Elysia({
     {
       detail: operation("Videos", "Update a video", {
         description:
-          "Change the title, description, visibility, folder, pin state, schedule, `externalId`, `passthrough`, or the AI settings (`aiEnabled`, `aiLanguage`). Making a video public switches its playback policy to `public`. Sends `video.updated`.",
+          "Change the title, description, visibility, folder, pin state, schedule, `externalId`, `passthrough`, or the AI settings (`aiEnabled`, `aiLanguage`). Making a video public switches its playback policy to `public`. Sends `video.updated`. Owners, admins and API keys can change any video; a member only the videos they uploaded.",
       }),
+      beforeHandle: function requireEditor({ video, principal, status }) {
+        return canEditVideo(principal, video) ? undefined : status(403, { error: EDIT_VIDEO_FORBIDDEN });
+      },
       body: UpdateVideoBody,
-      response: { 200: SuccessResponse, 400: ErrorResponse, 404: ErrorResponse },
+      response: { 200: SuccessResponse, 400: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse },
     },
   )
 
   // Mint a playback token for `signed` playback (any org member)
   .post(
     "/playback-token",
-    async function createPlaybackToken({ video, body }) {
-      const { token, expiresAt } = await signPlaybackToken(
-        video.playbackId,
-        body?.ttlSeconds ?? (await resolveOrgDefaults(video.orgId)).playbackTokenTtlSeconds,
+    async function createPlaybackToken({ video, body, status }) {
+      const lifetime = playbackTokenTtl(
+        body?.ttlSeconds,
+        (await resolveOrgDefaults(video.orgId)).playbackTokenTtlSeconds,
       );
+      if (!lifetime.ok) return status(400, { error: lifetime.error });
+      const { token, expiresAt } = await signPlaybackToken(video.playbackId, lifetime.ttlSeconds);
       return { token, expiresAt: expiresAt.toISOString() };
     },
     {
       detail: operation("Videos", "Create a playback token", {
         description:
-          "Mint a short-lived JWT for playing a `signed` (private) video. Pass it as `?token=` on every playback URL. The lifetime defaults to the organization's `playbackTokenTtlSeconds` setting (one hour unless changed) and is at most seven days.",
+          "Mint a short-lived JWT for playing a `signed` (private) video. Pass it as `?token=` on every playback URL. The lifetime defaults to the organization's `playbackTokenTtlSeconds` setting (else the server's `PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS`, one hour) and is at most the server's `PLAYBACK_TOKEN_MAX_TTL_SECONDS` (seven days unless changed).",
       }),
       body: PlaybackTokenBody,
       response: { 200: PlaybackTokenResponse, 400: ErrorResponse, 404: ErrorResponse },
@@ -272,8 +279,12 @@ const videoItemController = new Elysia({
       return { status: "restored", videoId: video.id };
     },
     {
-      detail: operation("Videos", "Restore a video from the trash"),
-      response: { 200: SuccessResponse, 404: ErrorResponse },
+      detail: operation("Videos", "Restore a video from the trash", {
+        description:
+          "Brings a trashed video back unchanged. Needs an owner or admin role (API keys qualify), like trashing.",
+      }),
+      requireManager: true,
+      response: { 200: SuccessResponse, 403: ErrorResponse, 404: ErrorResponse },
     },
   )
 
@@ -306,17 +317,17 @@ const videoItemController = new Elysia({
         "/init",
         async function initUpload({ video, body, status }) {
           // Uploading only makes sense for a draft; once queued the source file is the transcoder's.
-          const refusal = VideoService.requireDraft(video);
+          const refusal = VideoService.requireDraft(video) ?? refuseDeclaredSize(body.size);
           if (refusal) return status(refusal.code, { error: refusal.error });
           return await VideoService.initMultipart(video, body.contentType);
         },
         {
           detail: operation("Videos", "Start a multipart upload", {
             description:
-              "Begins an S3 multipart upload of the video file. Then upload each part to a URL from `sign-part` and finish with `complete`.",
+              "Begins an S3 multipart upload of the video file. Then upload each part to a URL from `sign-part` and finish with `complete`. Files over the server's upload limit (`UPLOAD_MAX_BYTES`) are refused with 413: at once when you send `size`, otherwise at `complete`.",
           }),
           body: MultipartInitBody,
-          response: { 200: MultipartInitResponse, 400: ErrorResponse, 409: ErrorResponse },
+          response: { 200: MultipartInitResponse, 400: ErrorResponse, 409: ErrorResponse, 413: ErrorResponse },
         },
       )
 
@@ -349,7 +360,7 @@ const videoItemController = new Elysia({
         {
           detail: operation("Videos", "Complete a multipart upload", {
             description:
-              "Stitches the uploaded parts together and queues the video for transcoding. A file over the server's upload limit (50 GiB by default) is deleted and the video failed, with 413.",
+              "Stitches the uploaded parts together and queues the video for transcoding. A file over the server's upload limit is deleted and refused with 413; the video stays a draft.",
           }),
           body: MultipartCompleteBody,
           response: { 200: SuccessResponse, 400: ErrorResponse, 409: ErrorResponse, 413: ErrorResponse },

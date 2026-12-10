@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { eq } from "@vidcastx/database";
+import { db } from "@vidcastx/database/client";
+import { apiKeys } from "@vidcastx/database/schema/api-key-schema";
+import { user } from "@vidcastx/database/schema/auth-schema";
 import { insertVideo } from "@vidcastx/testing/fixtures";
 
 import { api, useTestApp } from "./helpers/app";
@@ -157,5 +161,61 @@ describe("Bearer API key authentication", () => {
   it("keeps session auth working", async () => {
     const owner = await createSession();
     expect((await api.v1.videos.get({ query: {}, headers: owner.headers })).status).toBe(200);
+  });
+});
+
+// CFGO-13: a key can be renamed, and the list says who created it (never their user ID).
+describe("naming keys and their creators", () => {
+  it("shows who created each key, by name and email", async () => {
+    const owner = await createSession();
+    const created = await createKey(owner.headers, "Production");
+
+    const [creator] = await db
+      .select({ name: user.name, email: user.email })
+      .from(user)
+      .where(eq(user.id, owner.userId));
+    expect(created.createdBy).toEqual(creator);
+    const { data } = await api.v1["api-keys"].get({ headers: owner.headers });
+    expect(data?.keys[0]?.createdBy).toEqual(creator);
+    expect(JSON.stringify(data)).not.toContain(owner.userId);
+  });
+
+  it("shows no creator once their account is gone", async () => {
+    const owner = await createSession();
+    const created = await createKey(owner.headers);
+    await db.update(apiKeys).set({ createdBy: null }).where(eq(apiKeys.id, created.id));
+
+    const { data } = await api.v1["api-keys"].get({ headers: owner.headers });
+    expect(data?.keys[0]?.createdBy).toBeNull();
+  });
+
+  it("renames a key, which keeps working", async () => {
+    const owner = await createSession();
+    const key = await createKey(owner.headers, "Old name");
+
+    const { data, status } = await api.v1["api-keys"]({ id: key.id }).patch(
+      { name: "Billing service" },
+      { headers: owner.headers },
+    );
+
+    expect(status).toBe(200);
+    expect(data).toEqual(expect.objectContaining({ id: key.id, name: "Billing service", prefix: key.prefix }));
+    expect((await api.v1.videos.get({ query: {}, ...bearer(key.secret) })).status).toBe(200);
+  });
+
+  it("refuses renames by members, API keys, other organizations and empty names", async () => {
+    const owner = await createSession();
+    const key = await createKey(owner.headers);
+    const member = await createSession({ role: "member", orgId: owner.orgId });
+    const other = await createSession();
+    const rename = (headers: Record<string, string>, name = "Renamed") =>
+      api.v1["api-keys"]({ id: key.id }).patch({ name }, { headers });
+
+    expect((await rename(member.headers)).status).toBe(403);
+    expect((await rename({ authorization: `Bearer ${key.secret}` })).status).toBe(403);
+    expect((await rename(other.headers)).status).toBe(404);
+    expect((await rename(owner.headers, "")).status).toBe(400);
+    const { data } = await api.v1["api-keys"].get({ headers: owner.headers });
+    expect(data?.keys[0]?.name).toBe("CI key");
   });
 });

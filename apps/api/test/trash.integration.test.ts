@@ -23,8 +23,13 @@ describe("trash", () => {
     expect(trash?.videos.map((v) => v.id)).toEqual([video.id]);
     expect(trash?.videos[0]?.deletedAt).not.toBeNull();
 
-    const { status: restored } = await api.v1.videos({ id: video.id }).restore.post(undefined, {
+    // API-16: restoring undoes a manager's decision, so it needs a manager too.
+    const { status: refused } = await api.v1.videos({ id: video.id }).restore.post(undefined, {
       headers: member.headers,
+    });
+    expect(refused).toBe(403);
+    const { status: restored } = await api.v1.videos({ id: video.id }).restore.post(undefined, {
+      headers: admin.headers,
     });
     expect(restored).toBe(200);
     const { data: after } = await api.v1.videos.get({ query: {}, headers: admin.headers });

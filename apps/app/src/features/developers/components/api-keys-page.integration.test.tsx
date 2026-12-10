@@ -18,6 +18,7 @@ function apiKey(overrides: Partial<ApiKeyItem> = {}): ApiKeyItem {
     lastUsedAt: null,
     revokedAt: null,
     createdAt: new Date("2026-12-01T10:00:00Z"),
+    createdBy: { name: "Ada Admin", email: "ada@example.com" },
     ...overrides,
   };
 }
@@ -32,6 +33,14 @@ function fakeKeyServer(initial: ApiKeyItem[]): { api: FakeApi; keys: ApiKeyItem[
       const created = apiKey({ id: "key_new", name, prefix: "vcx_live_zz99" });
       keys.push(created);
       return reply({ ...created, secret: SECRET });
+    })
+    .on("PATCH", "/api/v1/api-keys/:id", ({ body }, { id }) => {
+      const index = keys.findIndex((key) => key.id === id);
+      const key = keys[index];
+      if (!key) return failure(404, "API key not found");
+      const name = typeof body === "object" && body !== null && "name" in body ? String(body.name) : key.name;
+      keys[index] = { ...key, name };
+      return reply(keys[index]);
     })
     .on("DELETE", "/api/v1/api-keys/:id", (_request, { id }) => {
       const index = keys.findIndex((key) => key.id === id);
@@ -156,8 +165,36 @@ describe("API keys page", () => {
     await waitFor(() => {
       expect(within(screen.getByRole("row", { name: /CI pipeline/ })).getByText("Revoked")).toBeVisible();
     });
-    expect(within(screen.getByRole("row", { name: /CI pipeline/ })).queryByRole("button")).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole("row", { name: /CI pipeline/ })).queryByRole("button", { name: "Revoke" }),
+    ).not.toBeInTheDocument();
     expect(api.requestsTo("DELETE", "/api/v1/api-keys/key_ci")).toHaveLength(1);
+  });
+
+  test("shows who created each key", async () => {
+    fakeKeyServer([apiKey(), apiKey({ id: "key_gone", name: "Legacy", createdBy: null })]);
+    await renderInApp(<ApiKeysPage />);
+
+    const ci = within(await screen.findByRole("row", { name: /CI pipeline/ }));
+    expect(ci.getByText("Ada Admin")).toHaveAttribute("title", "ada@example.com");
+    expect(within(screen.getByRole("row", { name: /Legacy/ })).getByText("A former member")).toBeInTheDocument();
+  });
+
+  test("renames a key", async () => {
+    const { api } = fakeKeyServer([apiKey()]);
+    const { user } = await renderInApp(<ApiKeysPage />);
+    const row = within(await screen.findByRole("row", { name: /CI pipeline/ }));
+
+    await user.click(row.getByRole("button", { name: "Rename CI pipeline" }));
+    const dialog = await screen.findByRole("dialog", { name: "Rename the API key" });
+    const input = within(dialog).getByLabelText("Name");
+    expect(input).toHaveValue("CI pipeline");
+    await user.clear(input);
+    await user.type(input, "Deploy bot");
+    await user.click(within(dialog).getByRole("button", { name: "Rename" }));
+
+    expect(await screen.findByRole("row", { name: /Deploy bot/ })).toBeVisible();
+    expect(api.requestsTo("PATCH", "/api/v1/api-keys/key_ci")).toHaveLength(1);
   });
 
   test("leaves a key alone when the revoke is cancelled", async () => {

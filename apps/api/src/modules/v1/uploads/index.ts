@@ -51,7 +51,7 @@ export const uploadController = new Elysia({ prefix: "/uploads", name: "upload-c
     {
       detail: operation("Uploads", "Create a direct upload", {
         description:
-          "Creates the draft video at once and returns a `url` the browser uploads to without any key, from `corsOrigin` only, until `expiresAt`. `timeoutSeconds` sets how long the URL stays valid: one hour by default, from 60 seconds to a week. The `url` carries a secret token and is returned only here. Sends `upload.created`.",
+          "Creates the draft video at once and returns a `url` the browser uploads to without any key, from `corsOrigin` only, until `expiresAt`. `timeoutSeconds` sets how long the browser has to start uploading: one hour by default, from 60 seconds to a week. Once it starts (`multipart/init`), `expiresAt` moves to give it the server's transfer window (`DIRECT_UPLOAD_TRANSFER_SECONDS`, 24 hours by default) to finish. The `url` carries a secret token and is returned only here. Sends `upload.created`.",
       }),
       body: CreateUploadBody,
       response: { 200: CreatedUploadResponse, 400: ErrorResponse },
@@ -129,15 +129,15 @@ export const directUploadController = new Elysia({ prefix: "/direct-uploads/:tok
   .post(
     "/multipart/init",
     async function initDirectUpload({ upload, video, body, status }) {
-      const result = await UploadService.startMultipart(upload, video, body.contentType);
+      const result = await UploadService.startMultipart(upload, video, body.contentType, body.size);
       if (!result.ok) return status(result.code, { error: result.error });
-      return { uploadId: result.uploadId, key: result.key };
+      return { uploadId: result.uploadId };
     },
     {
       detail: operation("Uploads", "Start a direct upload's multipart upload", {
         auth: "public",
         description:
-          "Under the upload `url`, authorized by its token. Starting again aborts the previous session. Then sign each part, upload it, and `complete`.",
+          "Under the upload `url`, authorized by its token. Starting again aborts the previous session. Then sign each part, upload it, and `complete`. Send `size` to have a file over the server's upload limit refused at once (413).",
       }),
       body: MultipartInitBody,
       response: {
@@ -147,6 +147,7 @@ export const directUploadController = new Elysia({ prefix: "/direct-uploads/:tok
         404: ErrorResponse,
         409: ErrorResponse,
         410: ErrorResponse,
+        413: ErrorResponse,
       },
     },
   )

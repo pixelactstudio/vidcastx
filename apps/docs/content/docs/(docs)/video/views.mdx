@@ -3,7 +3,7 @@ title: View counts
 description: How Vidcastx counts a view, how repeat plays are deduplicated, where the count shows, and what is not tracked.
 ---
 
-Each video has a `views` counter. A view is a play that a player reports: the Vidcastx player reports one the first time playback starts on a page, and the API counts it at most once per viewer per video every 30 minutes. The count is a single number per video. Vidcastx keeps no history, no watch time and no per-viewer data.
+Each video has a `views` counter. A view is a play that a player reports: the Vidcastx player reports one the first time playback starts on a page, and the API counts it at most once per viewer, and once per browser, per video every 30 minutes, and only from an address that loaded the video. The count is a single number per video. Vidcastx keeps no history, no watch time and no per-viewer data.
 
 ## How a view is counted
 
@@ -19,27 +19,27 @@ curl -X POST https://videos.example.com/api/v1/playback/pb_Xc3Lp9QzR2mT7vKw1nB5d
 { "counted": true }
 ```
 
-| Rule          | Detail                                                                                                                    |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `viewerId`    | 8 to 64 characters of `A-Z`, `a-z`, `0-9`, `_` and `-`. Anything else answers `400`.                                      |
-| Deduplication | The same `viewerId` counts once per video per 30 minutes. A repeat in that window answers `{ "counted": false }`.         |
-| Access        | The same as playback: a `signed` video needs `?token=`, and a video that is not `ready` or is in the trash answers `404`. |
-| Rate limit    | 30 reports per minute per client IP address, across all videos. Past that the API answers `429`.                          |
-| Live streams  | Accepted and answered with `{ "counted": false }`. Live streams have no view count.                                       |
+| Rule          | Detail                                                                                                                                                                                                                                                                        |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `viewerId`    | 8 to 64 characters of `A-Z`, `a-z`, `0-9`, `_` and `-`. Anything else answers `400`.                                                                                                                                                                                          |
+| Deduplication | The same `viewerId` counts once per video per 30 minutes (`PLAYBACK_VIEW_DEDUPE_SECONDS`). A repeat in that window answers `{ "counted": false }`.                                                                                                                            |
+| Loaded first  | The report counts only when the same client address loaded the video's metadata (`GET /api/v1/playback/{playbackId}`) or master playlist in the last 6 hours, as every player does before it plays. A script that only posts reports counts nothing (`{ "counted": false }`). |
+| Same browser  | One address with one user agent counts once per video per window too, so making up a new `viewerId` for each report does not count again.                                                                                                                                     |
+| Access        | The same as playback: a `signed` video needs `?token=`, and a video that is not `ready` or is in the trash answers `404`.                                                                                                                                                     |
+| Rate limit    | 30 reports per minute per client IP address, across all videos. Past that the API answers `429`.                                                                                                                                                                              |
+| Live streams  | Accepted and answered with `{ "counted": false }`. Live streams have no view count.                                                                                                                                                                                           |
 
 No API key is needed, and the route allows any origin, so a player on any site can report. Request details: [Count a view](/docs/api-reference/playback/count-a-view).
 
-The 30-minute window lives in Redis: one key per video and viewer, set if absent and expiring after 30 minutes, so two reports at the same moment still count once. The counter in Postgres goes up by one, and the video's `updatedAt` stays as it was: a view is not an edit.
+The 30-minute window lives in Redis: one key per video and viewer, and one per video and address with user agent (stored as a hash, never the address itself), each set if absent and expiring after 30 minutes, so two reports at the same moment still count once. The counter in Postgres goes up by one, and the video's `updatedAt` stays as it was: a view is not an edit.
 
 ### What the Vidcastx player sends
 
-The [player](/docs/video/player) on the watch page, the embed, your own pages and the dashboard creates a random UUID the first time it runs in a browser and keeps it in local storage under `vidcastx:viewer-id`. It reports once per page load, on the first `play`, without cookies (`credentials: "omit"`) and with `keepalive`, so a report still goes out when the viewer closes the page right after. Pausing, seeking and playing again on the same page do not report again. When local storage is blocked (some private windows), the player makes a new ID for each page load, so every reload can count again.
-
-Plays inside the dashboard count too: the video page uses the same player.
+The [player](/docs/video/player) on the watch page, the embed and your own pages creates a random UUID the first time it runs in a browser and keeps it in local storage under `vidcastx:viewer-id`. It reports once per page load, on the first `play`, without cookies (`credentials: "omit"`) and with `keepalive`, so a report still goes out when the viewer closes the page right after. Pausing, seeking and playing again on the same page do not report again. The dashboard's player has the `disable-tracking` attribute, so watching or reviewing a video there never counts; set it on your own previews too. When local storage is blocked (some private windows), the player makes a new ID for each page load, so every reload can count again.
 
 ### Reporting from your own player
 
-If you play the HLS stream in another player, send the report yourself when playback first starts. Keep the ID stable for the viewer (local storage, or your own user ID if it fits the pattern) so repeat plays deduplicate.
+If you play the HLS stream in another player, send the report yourself when playback first starts. Load the video's metadata or its master playlist from the API first, from the viewer's browser, as a player does: a report from an address that never did counts nothing. Behind a CDN that caches the master playlist, fetch the metadata, which is never cached by shared caches. Keep the ID stable for the viewer (local storage, or your own user ID if it fits the pattern) so repeat plays deduplicate.
 
 ```ts title="report-view.ts"
 const VIEWER_ID_KEY = "vidcastx:viewer-id";
@@ -72,7 +72,7 @@ export function reportViewOnFirstPlay(video: HTMLVideoElement, playbackId: strin
 
 ### Behind a reverse proxy
 
-The rate limit keys on the client's IP address. Behind a reverse proxy, the API sees the proxy's address on every request unless you set `TRUST_PROXY=true`; then it uses the last entry of `X-Forwarded-For` (the one your proxy added), or `X-Real-IP`. Without it, all viewers share one address and one limit of 30 reports a minute, and a busy video starts losing views to `429`. Set it only when a proxy you control sets those headers. See [Domains and TLS](/docs/self-hosting/domains-and-tls).
+The rate limit, the per-browser window and the check that the video was loaded all key on the client's IP address. Behind a reverse proxy, the API sees the proxy's address on every request unless you set `TRUST_PROXY=true`; then it uses the last entry of `X-Forwarded-For` (the one your proxy added), or `X-Real-IP`. Without it, all viewers share one address: one limit of 30 reports a minute, and viewers with the same browser version count once per window between them, so a busy video loses views. Set it only when a proxy you control sets those headers. See [Domains and TLS](/docs/self-hosting/domains-and-tls).
 
 The limit is kept in memory by each API process. With several API instances, each one counts separately.
 

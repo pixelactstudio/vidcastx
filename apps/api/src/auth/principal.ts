@@ -32,6 +32,18 @@ export function canManage(role: OrgRole): boolean {
   return role === "owner" || role === "admin";
 }
 
+/**
+ * Whether the caller may change a video (its metadata, visibility, folder):
+ * owners, admins and API keys any video, a member only the videos they uploaded.
+ */
+export function canEditVideo(principal: Pick<Principal, "role" | "userId">, video: { uploaderId: string | null }) {
+  return canManage(principal.role) || (principal.userId !== null && video.uploaderId === principal.userId);
+}
+
+/** The refusal when `canEditVideo` says no. */
+export const EDIT_VIDEO_FORBIDDEN =
+  "Members can change only the videos they uploaded; this needs an owner or admin role";
+
 function isOrgRole(value: string): value is OrgRole {
   return (ORG_ROLES as readonly string[]).includes(value);
 }

@@ -7,6 +7,7 @@ import { stampAuthClientIp } from "./auth/client-ip";
 import { auth } from "./auth/server";
 import { env } from "./env";
 import { MAINTENANCE_RESPONSE, refusedByMaintenance } from "./lib/maintenance";
+import { requestIdOf } from "./lib/request-id";
 import { apiSecurityHeaders } from "./lib/security-headers";
 import { authProvidersController } from "./modules/config";
 import { healthController } from "./modules/health";
@@ -27,6 +28,10 @@ export const app = new Elysia({ name: "api-app" })
   // First, so early answers (preflights, segment HEAD), errors and the mounted auth handler carry them too.
   .onRequest(function addSecurityHeaders({ set }) {
     Object.assign(set.headers, securityHeaders);
+  })
+  // Every response carries the request's ID, which the error log quotes, so a caller can point support at one request.
+  .onRequest(function tagRequest({ request, set }) {
+    set.headers["x-request-id"] = requestIdOf(request);
   })
   // Workers and MediaMTX reach /api/internal over a private network; the internet never needs it.
   .onRequest(refusePublicInternalCalls)
@@ -60,7 +65,7 @@ export const app = new Elysia({ name: "api-app" })
     return MAINTENANCE_RESPONSE;
   })
   // Centralized error handling — registered before routes so it catches all of them
-  .onError(({ code, error, status }) => {
+  .onError(({ code, error, request, status }) => {
     // Schema validation failed (body, query, params, headers)
     if (code === "VALIDATION") {
       const first =
@@ -86,7 +91,7 @@ export const app = new Elysia({ name: "api-app" })
     }
 
     // Anything else is unexpected — log it and return a generic 500
-    console.error("[API Error]", code, error);
+    console.error(`[API Error] request ${requestIdOf(request)}`, code, error);
     return status(500, { error: "Internal server error" });
   })
   .use(healthController)

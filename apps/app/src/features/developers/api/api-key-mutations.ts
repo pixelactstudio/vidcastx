@@ -26,6 +26,20 @@ export function useCreateApiKey() {
   });
 }
 
+export function useRenameApiKey() {
+  const queryClient = useQueryClient();
+  const { id: orgId } = useActiveOrg();
+  return useMutation({
+    mutationFn: async ({ keyId, name }: { keyId: string; name: string }) =>
+      unwrap(await api.api.v1["api-keys"]({ id: keyId }).patch({ name })),
+    onSuccess: async () => {
+      toast.success("API key renamed");
+      await queryClient.invalidateQueries({ queryKey: apiKeysQueryOptions(orgId).queryKey });
+    },
+    onError: reportFailure("Could not rename the API key"),
+  });
+}
+
 export function useRevokeApiKey() {
   const queryClient = useQueryClient();
   const { id: orgId } = useActiveOrg();

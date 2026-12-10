@@ -4,6 +4,7 @@ import { z } from "zod";
 import { authEnv, signingSecret } from "@vidcastx/auth/env";
 import { env as databaseEnv } from "@vidcastx/database/env";
 import { withFileSecrets } from "@vidcastx/env-files";
+import { DEFAULT_MAX_UPLOAD_BYTES } from "@vidcastx/media-formats";
 import { env as redisEnv } from "@vidcastx/redis/env";
 import { env as storageEnv } from "@vidcastx/storage/env";
 
@@ -52,6 +53,33 @@ export const env = createEnv({
     PLAYBACK_CDN_EDGE_AUTH: z.enum(["none", "token", "bunny"]).default("none"),
     // The pull zone's token authentication key (Bunny: Security → Token authentication).
     PLAYBACK_CDN_BUNNY_TOKEN_KEY: z.string().min(16).optional(),
+    // Lifetime of presigned segment, caption and storyboard URLs in seconds (default 2 h, at most 7 days, the SigV4
+    // limit). For a signed video they never outlive the viewer's playback token.
+    PLAYBACK_SEGMENT_URL_TTL_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(60)
+      .max(7 * 24 * 60 * 60)
+      .default(2 * 60 * 60),
+    // Playback tokens: lifetime when the request names none (default 1 h), and the longest one may ask for
+    // (default 7 days, at most 1 year). Share links in the dashboard are playback tokens too.
+    PLAYBACK_TOKEN_DEFAULT_TTL_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(60)
+      .default(60 * 60),
+    PLAYBACK_TOKEN_MAX_TTL_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(60)
+      .max(365 * 24 * 60 * 60)
+      .default(7 * 24 * 60 * 60),
+    // A viewer counts as one view per video within this many seconds (default 30 min).
+    PLAYBACK_VIEW_DEDUPE_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(60)
+      .default(30 * 60),
     // Set to true only behind a reverse proxy you control: the rate limiter then
     // trusts the proxy's X-Forwarded-For instead of the socket address.
     TRUST_PROXY: z.stringbool().default(false),
@@ -85,9 +113,6 @@ export const env = createEnv({
     // retry waits twice as long). Errors in the source itself are not retried.
     TRANSCODE_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(3),
     TRANSCODE_RETRY_BASE_SECONDS: z.coerce.number().int().min(0).max(3600).default(30),
-    // Largest upload in bytes (default 50 GiB, as the web app checks). A larger completed upload is deleted and its
-    // video failed.
-    MAX_UPLOAD_BYTES: z.coerce.number().int().min(1).default(53_687_091_200),
     // A draft whose upload never finished is deleted after this many hours (default 7 days), with its open
     // multipart sessions. Direct uploads keep their own timeout.
     DRAFT_RETENTION_HOURS: z.coerce.number().int().min(1).default(168),
@@ -172,6 +197,24 @@ export const env = createEnv({
       .int()
       .min(1)
       .default(10 * 1024 ** 3),
+    // Largest file a multipart or direct upload may store (default 50 GiB, as the web app checks). Checked at init
+    // against the size the client declares and at completion against the stored file, which is deleted when it is over.
+    UPLOAD_MAX_BYTES: z.coerce.number().int().min(1).default(DEFAULT_MAX_UPLOAD_BYTES),
+    // Authenticated /v1 requests one organization may make per minute, counted in Redis across replicas
+    // (API keys and sessions together). 0 turns the limit off.
+    API_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(0).default(1200),
+    // Direct uploads: once the browser starts its multipart upload, it has this long to finish (default 24 h,
+    // 10 minutes to 7 days), even past the URL's own expiry, which is only the deadline to start.
+    DIRECT_UPLOAD_TRANSFER_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(600)
+      .max(7 * 24 * 60 * 60)
+      .default(24 * 60 * 60),
+    // Upload from a URL: fetches one API process runs at once, and fetches one organization may run at once
+    // across every API process (0 = no cap), so one organization's bulk import cannot hold every slot.
+    INGEST_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(3),
+    INGEST_MAX_PER_ORG: z.coerce.number().int().min(0).default(2),
     // Seconds to connect and receive the response headers, per request (redirects included).
     INGEST_CONNECT_TIMEOUT_SECONDS: z.coerce.number().int().min(1).default(30),
     // Seconds for the whole fetch, body included.

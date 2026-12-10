@@ -1,5 +1,4 @@
 import type { ProcessingAssetKeys } from "@server/modules/internal/asset-keys";
-import { env } from "@server/env";
 import { features } from "@server/lib/features";
 import { objectStorage } from "@server/lib/object-storage";
 import { misplacedAssetKey } from "@server/modules/internal/asset-keys";
@@ -20,9 +19,26 @@ import type { ListCursor } from "./list-cursor";
 import { resolveOrgDefaults } from "../organization-settings/service";
 import { failVideo, stageVideoEvent } from "./events";
 import { encodeListCursor } from "./list-cursor";
-import { presentVideo, UPLOAD_ABORTED_REASON, UPLOAD_TOO_LARGE_REASON } from "./presenter";
+import { presentVideo, UPLOAD_ABORTED_REASON } from "./presenter";
+import { fileTooLarge, uploadSettings } from "./upload-limits";
 
 type Video = typeof videos.$inferSelect;
+
+/**
+ * `publishedAt` for a visibility change: set when a private video becomes public (and kept while it
+ * stays public), cleared when it turns private. Segment URLs carry it (see `segmentVersion`), so a
+ * video made public again never reuses segment URLs a CDN cached before it went private.
+ */
+async function publishedAtChange(videoId: string, visibility: "private" | "public" | undefined) {
+  if (visibility === undefined) return {};
+  if (visibility === "private") return { publishedAt: null };
+  const [current] = await db
+    .select({ visibility: videos.visibility, publishedAt: videos.publishedAt })
+    .from(videos)
+    .where(eq(videos.id, videoId));
+  if (current?.visibility === "public" && current.publishedAt) return {};
+  return { publishedAt: new Date() };
+}
 
 export interface ListVideosOptions {
   page: number;
@@ -88,6 +104,21 @@ async function folderBelongsToOrg(folderId: string, orgId: string): Promise<bool
     .where(and(eq(folders.id, folderId), eq(folders.orgId, orgId)))
     .limit(1);
   return Boolean(row);
+}
+
+/**
+ * A new video's settings with its visibility decided: as asked, else the folder's default
+ * (`defaultVideoPrivate`), else private. Null when the folder is not one of the organization's.
+ */
+async function withFolderDefaults(orgId: string, settings: DraftSettings): Promise<DraftSettings | null> {
+  if (!settings.folderId) return settings;
+  const [folder] = await db
+    .select({ defaultVideoPrivate: folders.defaultVideoPrivate })
+    .from(folders)
+    .where(and(eq(folders.id, settings.folderId), eq(folders.orgId, orgId)))
+    .limit(1);
+  if (!folder) return null;
+  return { ...settings, visibility: settings.visibility ?? (folder.defaultVideoPrivate ? "private" : "public") };
 }
 
 /** What a new video's file comes from: an upload named `filename`, or a URL the API fetches. */
@@ -163,14 +194,13 @@ export const VideoService = {
     }
     const source = resolveSource(data);
     if (!source.ok) return { ok: false as const, error: source.error };
-    if (data.folderId && !(await folderBelongsToOrg(data.folderId, orgId))) {
-      return { ok: false as const, error: "Folder not found" };
-    }
+    const settings = await withFolderDefaults(orgId, data);
+    if (!settings) return { ok: false as const, error: "Folder not found" };
 
     const values = VideoService.draftValues(
       userId,
       orgId,
-      { ...data, title: data.title ?? source.defaultTitle },
+      { ...settings, title: data.title ?? source.defaultTitle },
       source.extension,
       (await resolveOrgDefaults(orgId)).video,
     );
@@ -194,13 +224,15 @@ export const VideoService = {
     defaults: OrgDefaults["video"],
   ) {
     const id = generateId("vid");
+    const visibility = data.visibility ?? defaults.visibility;
     return {
       id,
       orgId,
       uploaderId: userId,
       title: data.title ?? UNTITLED_VIDEO,
       description: data.description ?? null,
-      visibility: data.visibility ?? defaults.visibility,
+      visibility,
+      publishedAt: visibility === "public" ? new Date() : null,
       status: "draft",
       masterAccessUrl: extension ? `raw/${orgId}/${id}.${extension}` : `raw/${orgId}/${id}`,
       folderId: data.folderId === undefined ? defaults.folderId : data.folderId,
@@ -213,6 +245,8 @@ export const VideoService = {
 
   /** Whether `folderId` is a folder of `orgId`. */
   folderBelongsToOrg,
+
+  withFolderDefaults,
 
   /**
    * List an organization's videos, newest first (the trash: most recently
@@ -346,9 +380,11 @@ export const VideoService = {
     if (patch.folderId && !(await folderBelongsToOrg(patch.folderId, orgId))) {
       return { ok: false as const, error: "Folder not found" };
     }
+    // Nothing to change (the route refuses an empty body; this keeps other callers off Drizzle's "No values to set").
+    if (Object.values(patch).every((value: unknown) => value === undefined)) return { ok: true as const };
     const updated = await db
       .update(videos)
-      .set(patch)
+      .set({ ...patch, ...(await publishedAtChange(videoId, patch.visibility)) })
       .where(and(eq(videos.id, videoId), eq(videos.orgId, orgId)))
       .returning({ playbackId: videos.playbackId });
     // Title, description and visibility show on the watch page; visibility decides who may play.
@@ -386,7 +422,7 @@ export const VideoService = {
     const uploadId = await objectStorage().initMultipartUpload(video.masterAccessUrl, contentType);
     await db.update(videos).set({ sourceContentType: contentType }).where(eq(videos.id, video.id));
 
-    return { uploadId, key: video.masterAccessUrl };
+    return { uploadId };
   },
 
   /**
@@ -411,30 +447,25 @@ export const VideoService = {
 
   /**
    * Finish a draft's multipart upload and hand it to the dispatcher:
-   * draft → (S3 complete + HEAD) → uploaded → queued. The status moves are
+   * draft → (S3 complete + HEAD, size checked against `UPLOAD_MAX_BYTES`) → uploaded → queued. The status moves are
    * conditional updates, so a concurrent second `complete` cannot re-queue.
    */
-  async completeMultipart(
-    video: Video,
-    uploadId: string,
-    parts: { ETag: string; PartNumber: number }[],
-    maxBytes: number = env.MAX_UPLOAD_BYTES,
-  ) {
+  async completeMultipart(video: Video, uploadId: string, parts: { ETag: string; PartNumber: number }[]) {
     if (video.status !== "draft") {
       return notDraft();
     }
     if (!video.masterAccessUrl) throw new Error(`Video ${video.id} has no raw storage key`);
 
     await objectStorage().completeMultipartUpload(video.masterAccessUrl, uploadId, parts);
-    if (!(await objectStorage().objectExists(video.masterAccessUrl))) {
+    const stored = await objectStorage().stat(video.masterAccessUrl);
+    if (!stored) {
       return { ok: false as const, code: 400 as const, error: "Uploaded file not found in storage" };
     }
-    // The browser checks the size first, but only the stored object is proof.
-    const stored = await objectStorage().stat(video.masterAccessUrl);
-    if (stored && stored.size > maxBytes) {
+    if (stored.size > uploadSettings.maxBytes) {
+      // Parts are not size-checked as they arrive: the assembled file is, and one over the limit is not kept.
       await objectStorage().deleteObject(video.masterAccessUrl);
-      await failVideo(video.id, UPLOAD_TOO_LARGE_REASON, eq(videos.status, "draft"));
-      return { ok: false as const, code: 413 as const, error: `The file is larger than ${String(maxBytes)} bytes` };
+      console.warn(`[VideoService] Deleted the ${String(stored.size)}-byte upload of ${video.id}: over the limit`);
+      return fileTooLarge();
     }
 
     const [uploaded] = await db

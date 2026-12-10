@@ -93,7 +93,7 @@ curl -X POST "$VIDCASTX_API_URL/api/v1/videos/vid_V1StGXR8Z5jdHi6BmyT2a/multipar
 ```
 
 ```json
-{ "uploadId": "ZTFiNmNmMzMtYjM0Ny00...", "key": "raw/org_8f3KdLq2VnX7pRtY1zWcA/vid_V1StGXR8Z5jdHi6BmyT2a.mp4" }
+{ "uploadId": "ZTFiNmNmMzMtYjM0Ny00..." }
 ```
 
 `contentType` must start with `video/`. Every part is signed for this content type, and storage refuses a part sent with another one. Keep `uploadId`: every later step names it.

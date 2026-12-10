@@ -347,7 +347,7 @@ describe("events added to the catalogue (AI-14)", () => {
     });
   });
 
-  it("sends video.updated for every video a folder delete moves, subfolders included", async () => {
+  it("sends video.updated for every video a folder delete moves up to its parent", async () => {
     const session = await createSession();
     await insertEndpoint({ orgId: session.orgId });
     const parent = await insertFolder(session.orgId, { name: "Parent" });
@@ -356,13 +356,16 @@ describe("events added to the catalogue (AI-14)", () => {
     const nested = await insertVideo(session.orgId, { folderId: child.id });
     await insertVideo(session.orgId);
 
-    const { status } = await api.v1.folders({ id: parent.id }).delete(undefined, { headers: session.headers });
+    const { status } = await api.v1
+      .folders({ id: parent.id })
+      .delete(undefined, { query: { moveContents: true }, headers: session.headers });
 
     expect(status).toBe(200);
+    // The subfolder moves with its videos, so only the parent's own video changes folder.
     const updated = await payloadsOf(session.orgId, "video.updated");
     const ids = updated.map((payload) => JSON.stringify(payload));
-    expect(updated).toHaveLength(2);
+    expect(updated).toHaveLength(1);
     expect(ids.some((text) => text.includes(top.id))).toBe(true);
-    expect(ids.some((text) => text.includes(nested.id))).toBe(true);
+    expect(ids.some((text) => text.includes(nested.id))).toBe(false);
   });
 });

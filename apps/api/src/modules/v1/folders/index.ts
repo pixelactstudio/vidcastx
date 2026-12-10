@@ -3,10 +3,12 @@ import { emitVideoEvent } from "@server/modules/v1/videos/events";
 import { operation } from "@server/openapi/operation";
 import { Elysia } from "elysia";
 
+import { decodeBrowseCursor } from "./browse-cursor";
 import {
   BrowseQuery,
   BrowseResponse,
   CreateFolderBody,
+  DeleteFolderQuery,
   DeleteResponse,
   ErrorResponse,
   FolderDetail,
@@ -49,19 +51,29 @@ const folderItemController = new Elysia({
 
   .delete(
     "/",
-    async ({ folder, principal, status }) => {
-      const moved = await FolderService.delete(folder.id, principal.orgId);
-      if (!moved) return status(404, { error: "Folder not found" });
-      // Their videos now sit at the library root (AI-14).
-      for (const videoId of moved) await emitVideoEvent("video.updated", videoId);
-      return { status: "deleted" as const, folderId: folder.id };
+    async ({ folder, principal, query, status }) => {
+      const result = await FolderService.delete(folder.id, principal.orgId, {
+        moveContents: query.moveContents ?? false,
+      });
+      if (result.ok) {
+        const { movedTo, movedFolders, movedVideos, movedVideoIds } = result;
+        // Their videos now sit in the parent folder (AI-14).
+        for (const videoId of movedVideoIds) await emitVideoEvent("video.updated", videoId);
+        return { status: "deleted" as const, folderId: folder.id, movedTo, movedFolders, movedVideos };
+      }
+      if (result.reason === "not_found") return status(404, { error: "Folder not found" });
+      return status(409, {
+        error: `The folder is not empty (${String(result.folders)} folders, ${String(result.videos)} videos). Pass moveContents=true to move them to its parent and delete it.`,
+      });
     },
     {
       requireManager: true,
       detail: operation("Folders", "Delete a folder", {
-        description: "Needs an owner or admin role (API keys qualify).",
+        description:
+          "Deletes an empty folder. A folder with folders or videos inside answers `409` unless `moveContents=true`; then they move up to its parent (the root for a top-level folder), trashed videos included, and nothing else is deleted. Needs an owner or admin role (API keys qualify).",
       }),
-      response: { 200: DeleteResponse, 403: ErrorResponse, 404: ErrorResponse },
+      query: DeleteFolderQuery,
+      response: { 200: DeleteResponse, 403: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse },
     },
   );
 
@@ -74,14 +86,22 @@ export const folderController = new Elysia({
 
   .get(
     "/browse",
-    async ({ query, principal }) => {
-      const parentId = query.parentId ?? null;
-      return await FolderService.browse(principal.orgId, parentId);
+    async ({ query, principal, status }) => {
+      const sort = query.sort ?? "newest";
+      const cursor = query.cursor === undefined ? undefined : decodeBrowseCursor(query.cursor, sort);
+      if (cursor === null) return status(400, { error: "Invalid cursor" });
+      return await FolderService.browse(principal.orgId, query.parentId ?? null, {
+        limit: query.limit ?? 50,
+        sort,
+        status: query.status ?? "all",
+        q: query.q,
+        cursor,
+      });
     },
     {
       detail: operation("Folders", "Browse the library", {
         description:
-          "The folders and videos directly inside a folder (the root when `parentId` is omitted), with the folder's ancestors.",
+          "The folders and videos directly inside a folder (the root when `parentId` is omitted), with the folder's ancestors. Videos come a page at a time (`limit`, 50 by default), pinned first and then by `sort`; pass `nextCursor` as `cursor` for the next page. `videoCount` counts every video the filters match.",
       }),
       query: BrowseQuery,
       response: { 200: BrowseResponse, 400: ErrorResponse },

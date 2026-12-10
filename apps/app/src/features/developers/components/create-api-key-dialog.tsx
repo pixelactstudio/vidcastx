@@ -15,13 +15,16 @@ import { ApiKeyNameSchema } from "#app/features/developers/validator/developers-
 interface CreateApiKeyDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Resolves when the key exists; the dialog closes. Rejections keep it open. */
+  /** Resolves when the key exists (or is renamed); the dialog closes. Rejections keep it open. */
   onCreate: (name: string) => Promise<unknown>;
+  /** Renaming instead of creating: the key's current name. */
+  renaming?: string;
 }
 
-export function CreateApiKeyDialog({ open, onOpenChange, onCreate }: CreateApiKeyDialogProps) {
+export function CreateApiKeyDialog({ open, onOpenChange, onCreate, renaming }: CreateApiKeyDialogProps) {
+  const initialName = renaming ?? "";
   const form = useAppForm({
-    defaultValues: { name: "" },
+    defaultValues: { name: initialName },
     validators: { onSubmit: ApiKeyNameSchema },
     onSubmit: async ({ value }) => {
       try {
@@ -35,16 +38,18 @@ export function CreateApiKeyDialog({ open, onOpenChange, onCreate }: CreateApiKe
   });
 
   useEffect(() => {
-    if (open) form.reset({ name: "" });
-  }, [open, form]);
+    if (open) form.reset({ name: initialName });
+  }, [open, form, initialName]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Create an API key</DialogTitle>
+          <DialogTitle>{renaming === undefined ? "Create an API key" : "Rename the API key"}</DialogTitle>
           <DialogDescription>
-            Keys act as an admin of this organization. Name the key after what will use it.
+            {renaming === undefined
+              ? "Keys act as an admin of this organization. Name the key after what will use it."
+              : "Only the name changes. The key keeps working wherever it is used."}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -60,7 +65,11 @@ export function CreateApiKeyDialog({ open, onOpenChange, onCreate }: CreateApiKe
           </form.AppField>
           <DialogFooter>
             <form.AppForm>
-              <form.SubmitButton pendingLabel="Creating...">Create key</form.SubmitButton>
+              {renaming === undefined ? (
+                <form.SubmitButton pendingLabel="Creating...">Create key</form.SubmitButton>
+              ) : (
+                <form.SubmitButton pendingLabel="Saving...">Rename</form.SubmitButton>
+              )}
             </form.AppForm>
           </DialogFooter>
         </form>

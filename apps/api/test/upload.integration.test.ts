@@ -16,7 +16,8 @@ describe("multipart upload", () => {
     const item = api.v1.videos({ id: video.id }).multipart;
 
     const { data: init } = await item.init.post({ contentType: "video/mp4" }, { headers: session.headers });
-    expect(init?.key).toBe(`raw/${session.orgId}/${video.id}.mp4`);
+    // KNOWN-03: the storage key stays on the server.
+    expect(Object.keys(init ?? {})).toEqual(["uploadId"]);
     const uploadId = init?.uploadId ?? "";
 
     const { data: signed } = await item["sign-part"].get({
@@ -178,5 +179,63 @@ describe("multipart upload", () => {
       const { data } = await api.v1.videos({ id: video.id }).get({ headers: session.headers });
       expect(data?.status).toBe(state);
     });
+  });
+});
+
+describe("the upload size limit (UPLOAD_MAX_BYTES)", () => {
+  const LIMIT = 1024 * 1024;
+
+  it("refuses an upload whose declared size is over the limit before starting it", async () => {
+    const session = await createSession({ role: "member" });
+    const video = await insertVideo(session.orgId);
+
+    const { status } = await api.v1
+      .videos({ id: video.id })
+      .multipart.init.post({ contentType: "video/mp4", size: LIMIT + 1 }, { headers: session.headers });
+
+    expect(status).toBe(413);
+    expect(storage().initiatedUploads).toEqual([]);
+  });
+
+  it("refuses to sign a part number above 10,000, the most S3 allows", async () => {
+    const session = await createSession({ role: "member" });
+    const video = await insertVideo(session.orgId);
+    const item = api.v1.videos({ id: video.id }).multipart;
+    const { data: init } = await item.init.post({ contentType: "video/mp4" }, { headers: session.headers });
+
+    const { status } = await item["sign-part"].get({
+      query: { uploadId: init?.uploadId ?? "", partNumber: 10_001 },
+      headers: session.headers,
+    });
+
+    expect(status).toBe(400);
+  });
+
+  it("deletes a completed file over the limit and keeps the draft", async () => {
+    const session = await createSession({ role: "member" });
+    const video = await insertVideo(session.orgId);
+    storage().completedObjectSize = LIMIT + 1;
+
+    const { status, error } = await api.v1
+      .videos({ id: video.id })
+      .multipart.complete.post({ uploadId: "u1", parts }, { headers: session.headers });
+
+    expect(status).toBe(413);
+    expect(error?.value).toEqual({ error: "The file is larger than this server accepts (1 MiB)" });
+    expect(storage().objects.has(video.masterAccessUrl ?? "")).toBe(false);
+    const { data } = await api.v1.videos({ id: video.id }).get({ headers: session.headers });
+    expect(data?.status).toBe("draft");
+  });
+
+  it("queues a file exactly at the limit", async () => {
+    const session = await createSession({ role: "member" });
+    const video = await insertVideo(session.orgId);
+    storage().completedObjectSize = LIMIT;
+
+    const { status } = await api.v1
+      .videos({ id: video.id })
+      .multipart.complete.post({ uploadId: "u1", parts }, { headers: session.headers });
+
+    expect(status).toBe(200);
   });
 });

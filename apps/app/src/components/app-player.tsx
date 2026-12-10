@@ -25,6 +25,8 @@ interface AppPlayerProps {
   onTimeUpdate?: (seconds: number) => void;
   /** Fill the parent (a full-viewport embed) instead of keeping the video's aspect ratio. */
   fill?: boolean;
+  /** Count a view when playback starts. Off for the dashboard's previews, so the team does not inflate its own counts. */
+  countViews?: boolean;
   options?: AppPlayerOptions;
 }
 
@@ -41,6 +43,7 @@ export function AppPlayer({
   handle,
   onTimeUpdate,
   fill = false,
+  countViews = true,
   options = {},
 }: AppPlayerProps) {
   return (
@@ -52,6 +55,7 @@ export function AppPlayer({
       token={token}
       startTime={startAt}
       onTimeUpdate={onTimeUpdate}
+      disableTracking={options.disableTracking === true || !countViews}
       // Square corners, like every other surface in the app; the player's skin rounds them by default.
       className={cn(
         "block w-full overflow-hidden bg-black [--media-border-radius:0px]",

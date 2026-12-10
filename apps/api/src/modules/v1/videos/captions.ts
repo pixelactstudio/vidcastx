@@ -22,7 +22,7 @@ import {
 import { VideoService } from "./service";
 
 /** Why a translation request was refused, as the client sees it. */
-const TRANSLATE_REFUSALS = {
+export const TRANSLATE_REFUSALS = {
   disabled: "AI translation is not configured on this server",
   not_ready: "The video is not ready",
   opted_out: "AI is turned off for this video",
@@ -33,7 +33,7 @@ const TRANSLATE_REFUSALS = {
 } as const;
 
 /** The public shape of a track: the storage key becomes a presigned URL. */
-async function presentTrack(track: CaptionTrack) {
+export async function presentTrack(track: CaptionTrack) {
   return {
     language: track.language,
     label: track.label,

@@ -86,9 +86,8 @@ export function LibraryTable({ folders = [], videos, selection }: LibraryTablePr
               <TableCell className="text-muted-foreground">Folder</TableCell>
               <TableCell className="hidden md:table-cell" />
               <TableCell className="hidden md:table-cell" />
-              <TableCell className="hidden sm:table-cell">
-                <VisibilityCell visibility={folder.visibility} />
-              </TableCell>
+              {/* Folders change only how the library is arranged: each video has its own visibility. */}
+              <TableCell className="hidden sm:table-cell" />
               <TableCell className="text-muted-foreground hidden sm:table-cell">
                 <LocalDate value={folder.createdAt} />
               </TableCell>

@@ -23,36 +23,37 @@ Folders arrange an organization's library as a tree, as deep as you like. A vide
 }
 ```
 
-| Field                               | Description                                        |
-| ----------------------------------- | -------------------------------------------------- |
-| `id`                                | `fld_…`.                                           |
-| `name`                              | 1 to 60 characters.                                |
-| `parentId`                          | The folder it is in, or `null` at the top level.   |
-| `color`                             | A hex color, `#RRGGBB`.                            |
-| `coverImageUrl`                     | An image URL for the folder's card, or `null`.     |
-| `description`                       | Up to 280 characters, or `null`.                   |
-| `pinned`                            | Shown first in its parent folder.                  |
-| `visibility`, `defaultVideoPrivate` | Stored and returned, with no effect on videos yet. |
+| Field                 | Description                                                                                                        |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `id`                  | `fld_…`.                                                                                                           |
+| `name`                | 1 to 60 characters.                                                                                                |
+| `parentId`            | The folder it is in, or `null` at the top level.                                                                   |
+| `color`               | A hex color, `#RRGGBB`.                                                                                            |
+| `coverImageUrl`       | An https image URL (at most 2048 characters) for the folder's card, or `null`. The dashboard does not show it yet. |
+| `description`         | Up to 280 characters, or `null`.                                                                                   |
+| `pinned`              | Shown first in its parent folder.                                                                                  |
+| `defaultVideoPrivate` | Whether a video created in the folder without its own `visibility` starts private (`true`, the default) or public. |
+| `visibility`          | Deprecated: stored and returned, with no effect.                                                                   |
 
-Folders change only how the library is arranged. They do not affect who can play a video; that is each video's [visibility](/docs/video/playback#playback-policies).
+Folders change how the library is arranged, and the starting visibility of videos created in them (uploads, direct uploads, uploads from a URL and MCP; live recordings take their stream's). After that, who can play a video is the video's own [visibility](/docs/video/playback#playback-policies).
 
 | Request                       | Does                                                                                              | Who            |
 | ----------------------------- | ------------------------------------------------------------------------------------------------- | -------------- |
-| `POST /api/v1/folders`        | Creates a folder. `name`, `visibility`, `color`, `pinned` and `defaultVideoPrivate` are required. | Any member     |
+| `POST /api/v1/folders`        | Creates a folder. Only `name` is required.                                                        | Any member     |
 | `GET /api/v1/folders/{id}`    | Returns a folder.                                                                                 | Any member     |
-| `PATCH /api/v1/folders/{id}`  | Renames, moves (`parentId`), recolors or pins it. Send only what changes.                         | Any member     |
-| `DELETE /api/v1/folders/{id}` | Deletes the folder and every folder inside it.                                                    | Owner or admin |
+| `PATCH /api/v1/folders/{id}`  | Renames, moves (`parentId`), recolors or pins it. Send only what changes; an empty body is `400`. | Any member     |
+| `DELETE /api/v1/folders/{id}` | Deletes an empty folder. With `?moveContents=true`, moves what is inside up to its parent first.  | Owner or admin |
 
 ```bash
 curl -X POST https://videos.example.com/api/v1/folders \
   -H "Authorization: Bearer $VIDCASTX_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"name":"Customer interviews","parentId":null,"visibility":"private","color":"#2563eb","pinned":false,"defaultVideoPrivate":true}'
+  -d '{"name":"Customer interviews","parentId":null,"color":"#2563eb","defaultVideoPrivate":true}'
 ```
 
 Moving a folder checks the tree. A folder cannot be its own parent (`400 Folder cannot be its own parent`), cannot move into one of its own subfolders (`400 Cannot move folder into its own descendant`), and its parent must be a folder of the same organization (`400 Parent folder not found`).
 
-Deleting a folder deletes every folder below it too. The videos in all of them are kept and move to the top level. Request details: [Create a folder](/docs/api-reference/folders/create-a-folder), [Update a folder](/docs/api-reference/folders/update-a-folder), [Delete a folder](/docs/api-reference/folders/delete-a-folder).
+Deleting a folder never deletes what is in it. A folder with folders or videos inside (outside the trash) answers `409` unless you pass `moveContents=true`; then its folders and videos, trashed ones included, move up one level to its parent (the top level for a top-level folder), and the response says where (`movedTo`) and how many moved (`movedFolders`, `movedVideos`). Folders deeper down stay where they are, inside the folders that moved. Moves and deletes in one organization run one at a time, so two moves at once cannot put folders inside each other. Request details: [Create a folder](/docs/api-reference/folders/create-a-folder), [Update a folder](/docs/api-reference/folders/update-a-folder), [Delete a folder](/docs/api-reference/folders/delete-a-folder).
 
 ### Browse a folder
 
@@ -65,8 +66,10 @@ Deleting a folder deletes every folder below it too. The videos in all of them a
 | `folders`                       | The folders directly inside it, each with `videoCount` and `subfolderCount`.                                                                          |
 | `videos`                        | The videos directly inside it, as summaries: `id`, `title`, `status`, `duration`, `views`, `playbackId`, `thumbnailUrl`, `previewUrl` and a few more. |
 | `pinnedFolders`, `pinnedVideos` | The pinned folders and videos of this level. They are not repeated in `folders` and `videos`.                                                         |
+| `nextCursor`                    | Pass it as `cursor` for the next page of videos; `null` on the last page.                                                                             |
+| `videoCount`                    | How many videos in this folder match the filters, across every page.                                                                                  |
 
-Videos in the trash are left out. Browse does not page; to page through a large folder, use `GET /api/v1/videos?folderId=fld_…` instead. Request details: [Browse the library](/docs/api-reference/folders/browse-the-library).
+Videos come a page at a time: 50 by default, up to 100 with `limit`, pinned first and then by `sort` (`newest`, `oldest`, `name`, `views` or `duration`). `status` (`all`, `ready`, `processing`, `failed`) and `q` (part of the title) filter them on the server. Send the same `sort`, `status` and `q` with the `cursor`; a cursor from another sort answers `400 Invalid cursor`. Later pages carry videos only, and `limit=0` returns the folders and `videoCount` without videos. Videos in the trash are left out. Request details: [Browse the library](/docs/api-reference/folders/browse-the-library).
 
 ### Move videos
 
@@ -83,7 +86,7 @@ Set a video's folder with `PATCH /api/v1/videos/{id}` and `{ "folderId": "fld_�
 
 It sends `video.trashed`, and the video's `deletedAt` is set. Trashing needs an owner or admin role (API keys have it). Trashing a video that is already in the trash changes nothing and sends nothing.
 
-`GET /api/v1/videos?trashed=true` lists the trash, most recently trashed first. `POST /api/v1/videos/{id}/restore` brings a video back unchanged: same IDs, same playback ID, same files. Any member can restore, and a restore sends no webhook.
+`GET /api/v1/videos?trashed=true` lists the trash, most recently trashed first. `POST /api/v1/videos/{id}/restore` brings a video back unchanged: same IDs, same playback ID, same files. Restoring needs an owner or admin role (API keys have it), like trashing; members see the trash read-only. A restore sends no webhook.
 
 ### Permanent delete
 

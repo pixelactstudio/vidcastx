@@ -36,7 +36,7 @@ export const VIDEO_EXTENSIONS: readonly VideoExtension[] = Object.keys(MIME_BY_E
 /** The `accept` attribute of a file input that takes every accepted video. */
 export const ACCEPT_ATTRIBUTE = VIDEO_EXTENSIONS.map((extension) => `.${extension}`).join(",");
 
-/** Largest upload, in bytes: 50 GiB. The API's MAX_UPLOAD_BYTES can lower it. */
+/** Largest upload, in bytes: 50 GiB. The API's UPLOAD_MAX_BYTES defaults to it. */
 export const DEFAULT_MAX_UPLOAD_BYTES = 50 * 1024 ** 3;
 
 function isVideoExtension(extension: string): extension is VideoExtension {

@@ -66,6 +66,35 @@ export const VideoSummary = t.Composite([
 
 export const BrowseQuery = t.Object({
   parentId: t.Optional(t.String({ pattern: "^fld_" })),
+  limit: t.Optional(
+    t.Numeric({
+      minimum: 0,
+      maximum: 100,
+      default: 50,
+      description: "Videos per page, 50 by default. 0 lists the folders and the video count only.",
+    }),
+  ),
+  cursor: t.Optional(
+    t.String({
+      minLength: 1,
+      description:
+        "`nextCursor` from the previous page, with the same `sort`, `status` and `q`. Later pages carry videos only.",
+    }),
+  ),
+  // Not t.UnionEnum: it defaults to its first value and would hide the parameter's absence.
+  sort: t.Optional(
+    t.Union(
+      // Spelled out: a mapped array loses the literal types, and `query.sort` would type as undefined.
+      [t.Literal("newest"), t.Literal("oldest"), t.Literal("name"), t.Literal("views"), t.Literal("duration")],
+      { description: "`newest` by default" },
+    ),
+  ),
+  status: t.Optional(
+    t.Union([t.Literal("all"), t.Literal("ready"), t.Literal("processing"), t.Literal("failed")], {
+      description: "`processing` is every status still being worked on (uploaded, queued, dispatched, processing)",
+    }),
+  ),
+  q: t.Optional(t.String({ minLength: 1, maxLength: 200, description: "Only videos whose title contains this text" })),
 });
 
 export const BrowseResponse = t.Object({
@@ -78,35 +107,70 @@ export const BrowseResponse = t.Object({
   videos: t.Array(VideoSummary),
   pinnedFolders: t.Array(FolderSummary),
   pinnedVideos: t.Array(VideoSummary),
+  nextCursor: t.Nullable(t.String({ description: "Pass as `cursor` for the next page of videos; null on the last." })),
+  videoCount: t.Number({ description: "How many videos in this folder match the filters, across every page" }),
 });
 
 export const FolderIdParam = t.Object({
   id: t.String({ pattern: "^fld_" }),
 });
 
+/** An image for the folder's card: an https URL, at most 2048 characters. */
+const CoverImageUrl = t.String({ pattern: String.raw`^https://\S+$`, maxLength: 2048 });
+
+/** Kept for compatibility; it changes nothing and will be removed. Every video has its own visibility. */
+const FolderVisibility = t.Union([t.Literal("private"), t.Literal("public")], {
+  deprecated: true,
+  description:
+    "Deprecated: stored and returned, with no effect. Each video's own `visibility` decides who can play it.",
+});
+
+const DefaultVideoPrivate = t.Boolean({
+  description:
+    "Whether videos created in this folder without a `visibility` start private (`true`, the default) or public. Applies to uploads, direct uploads, uploads from a URL and MCP; live recordings take their stream's visibility.",
+});
+
 export const CreateFolderBody = t.Object({
   name: t.String({ minLength: 1, maxLength: 60 }),
   parentId: t.Optional(t.Nullable(t.String({ pattern: "^fld_" }))),
-  visibility: t.Union([t.Literal("private"), t.Literal("public")]),
-  color: t.String({ pattern: "^#[0-9a-fA-F]{6}$" }),
-  coverImageUrl: t.Optional(t.Nullable(t.String())),
+  visibility: t.Optional(FolderVisibility),
+  color: t.Optional(t.String({ pattern: "^#[0-9a-fA-F]{6}$", description: "`#64748b` (slate) by default" })),
+  coverImageUrl: t.Optional(t.Nullable(CoverImageUrl)),
   description: t.Optional(t.Nullable(t.String({ maxLength: 280 }))),
-  pinned: t.Boolean(),
-  defaultVideoPrivate: t.Boolean(),
+  pinned: t.Optional(t.Boolean({ description: "`false` by default" })),
+  defaultVideoPrivate: t.Optional(DefaultVideoPrivate),
 });
 
 export const UpdateFolderBody = t.Partial(
-  t.Object({
-    name: t.String({ minLength: 1, maxLength: 60 }),
-    parentId: t.Nullable(t.String({ pattern: "^fld_" })),
-    visibility: t.Union([t.Literal("private"), t.Literal("public")]),
-    color: t.String({ pattern: "^#[0-9a-fA-F]{6}$" }),
-    coverImageUrl: t.Nullable(t.String()),
-    description: t.Nullable(t.String({ maxLength: 280 })),
-    pinned: t.Boolean(),
-    defaultVideoPrivate: t.Boolean(),
-  }),
+  t.Object(
+    {
+      name: t.String({ minLength: 1, maxLength: 60 }),
+      parentId: t.Nullable(t.String({ pattern: "^fld_" })),
+      visibility: FolderVisibility,
+      color: t.String({ pattern: "^#[0-9a-fA-F]{6}$" }),
+      coverImageUrl: t.Nullable(CoverImageUrl),
+      description: t.Nullable(t.String({ maxLength: 280 })),
+      pinned: t.Boolean(),
+      defaultVideoPrivate: DefaultVideoPrivate,
+    },
+    { minProperties: 1, description: "Send at least one field; only those change." },
+  ),
 );
 
 export const ErrorResponse = t.Object({ error: t.String() });
-export const DeleteResponse = t.Object({ status: t.Literal("deleted"), folderId: t.String() });
+export const DeleteFolderQuery = t.Object({
+  moveContents: t.Optional(
+    t.BooleanString({
+      description:
+        "Delete a folder that is not empty: its folders and videos move up to its parent (the root for a top-level folder). Without it, a folder with contents answers `409`.",
+    }),
+  ),
+});
+
+export const DeleteResponse = t.Object({
+  status: t.Literal("deleted"),
+  folderId: t.String(),
+  movedTo: t.Nullable(t.String({ description: "Where the contents went: the parent folder, or null for the root" })),
+  movedFolders: t.Number({ description: "Folders moved up" }),
+  movedVideos: t.Number({ description: "Videos moved up, outside the trash" }),
+});

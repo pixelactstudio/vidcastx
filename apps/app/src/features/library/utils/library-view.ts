@@ -14,6 +14,7 @@ export const SORT_LABELS = {
   duration: "Longest first",
 } as const satisfies Record<LibrarySort, string>;
 
+/** The library's status filters, applied by the API: "processing" is every status still being worked on. */
 export const STATUS_FILTERS = ["all", "ready", "processing", "failed"] as const;
 export type StatusFilter = (typeof STATUS_FILTERS)[number];
 
@@ -23,14 +24,6 @@ export const STATUS_FILTER_LABELS = {
   processing: "In progress",
   failed: "Failed",
 } as const satisfies Record<StatusFilter, string>;
-
-interface SortableVideo {
-  title: string;
-  createdAt: Date | string;
-  views: number;
-  duration: number | null;
-  pinned: boolean;
-}
 
 interface SortableFolder {
   name: string;
@@ -46,29 +39,11 @@ function withPinnedFirst<T extends { pinned: boolean }>(items: readonly T[], com
   return items.toSorted((a, b) => Number(b.pinned) - Number(a.pinned) || compare(a, b));
 }
 
-export function sortVideos<T extends SortableVideo>(videos: readonly T[], sort: LibrarySort): T[] {
-  const compare: Record<LibrarySort, (a: T, b: T) => number> = {
-    newest: (a, b) => time(b.createdAt) - time(a.createdAt),
-    oldest: (a, b) => time(a.createdAt) - time(b.createdAt),
-    name: (a, b) => byName(a.title, b.title),
-    views: (a, b) => b.views - a.views,
-    duration: (a, b) => (b.duration ?? -1) - (a.duration ?? -1),
-  };
-  return withPinnedFirst(videos, compare[sort]);
-}
-
 /** Folders have no views or duration: those orders sort them by name. */
 export function sortFolders<T extends SortableFolder>(folders: readonly T[], sort: LibrarySort): T[] {
   if (sort === "newest") return withPinnedFirst(folders, (a, b) => time(b.createdAt) - time(a.createdAt));
   if (sort === "oldest") return withPinnedFirst(folders, (a, b) => time(a.createdAt) - time(b.createdAt));
   return withPinnedFirst(folders, (a, b) => byName(a.name, b.name));
-}
-
-/** "In progress" is every status where the server is still working: uploaded, queued, starting, processing. */
-export function matchesStatus(status: VideoStatus, filter: StatusFilter): boolean {
-  if (filter === "all") return true;
-  if (filter === "processing") return ["uploaded", "queued", "dispatched", "processing"].includes(status);
-  return status === filter;
 }
 
 /** Case-insensitive "contains"; an empty query matches everything. */

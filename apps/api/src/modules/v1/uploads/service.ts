@@ -1,3 +1,4 @@
+import { env } from "@server/env";
 import { objectStorage } from "@server/lib/object-storage";
 import { tryCatch } from "@server/utils/try-catch";
 import { emitEvent } from "@server/webhooks/emit";
@@ -13,6 +14,7 @@ import { resolveOrgDefaults } from "../organization-settings/service";
 import { emitVideoEvent } from "../videos/events";
 import { VideoService } from "../videos/service";
 import { deleteVideoPermanently } from "../videos/trash";
+import { refuseDeclaredSize } from "../videos/upload-limits";
 import { DEFAULT_TIMEOUT_SECONDS } from "./model";
 import { presentUpload } from "./presenter";
 import { directUploadUrl, generateUploadToken, hashUploadToken, parseCorsOrigin } from "./token";
@@ -44,7 +46,7 @@ async function emitUploadEvent(
 /** Set the upload's status (and more) if it is still waiting; the updated row, or null when it no longer was. */
 async function transition(
   uploadId: string,
-  patch: Partial<Pick<Upload, "status" | "multipartUploadId">>,
+  patch: Partial<Pick<Upload, "status" | "multipartUploadId" | "expiresAt">>,
 ): Promise<Upload | null> {
   const [row] = await db
     .update(uploads)
@@ -105,10 +107,8 @@ export const UploadService = {
   ) {
     const corsOrigin = parseCorsOrigin(body.corsOrigin);
     if (!corsOrigin) return { ok: false as const, error: "corsOrigin must be an http(s) origin, without a path" };
-    const settings = body.video ?? {};
-    if (settings.folderId && !(await VideoService.folderBelongsToOrg(settings.folderId, orgId))) {
-      return { ok: false as const, error: "Folder not found" };
-    }
+    const settings = await VideoService.withFolderDefaults(orgId, body.video ?? {});
+    if (!settings) return { ok: false as const, error: "Folder not found" };
 
     const { token, hash } = generateUploadToken();
     const timeoutSeconds = body.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS;
@@ -205,8 +205,8 @@ export const UploadService = {
    * Start (or restart) the S3 multipart session of a waiting upload. A
    * session the browser started before is aborted first.
    */
-  async startMultipart(upload: Upload, video: Video, contentType: string) {
-    const refusal = VideoService.requireDraft(video);
+  async startMultipart(upload: Upload, video: Video, contentType: string, size?: number) {
+    const refusal = VideoService.requireDraft(video) ?? refuseDeclaredSize(size);
     if (refusal) return refusal;
     if (upload.multipartUploadId && video.masterAccessUrl) {
       const [, error] = await tryCatch(
@@ -215,7 +215,10 @@ export const UploadService = {
       if (error) console.error(`[Uploads] Could not abort the previous session of upload ${upload.id}`, error);
     }
     const started = await VideoService.initMultipart(video, contentType);
-    if (!(await transition(upload.id, { multipartUploadId: started.uploadId }))) {
+    // The URL's expiry is the deadline to start: a started transfer gets the transfer window to finish.
+    const transferEnds = new Date(Date.now() + env.DIRECT_UPLOAD_TRANSFER_SECONDS * 1000);
+    const expiresAt = upload.expiresAt > transferEnds ? upload.expiresAt : transferEnds;
+    if (!(await transition(upload.id, { multipartUploadId: started.uploadId, expiresAt }))) {
       return { ok: false as const, code: 409 as const, error: "This upload is no longer waiting" };
     }
     return { ok: true as const, ...started };
@@ -236,14 +239,8 @@ export const UploadService = {
     const refusal = unknownSession(upload, uploadId);
     if (refusal) return refusal;
     const result = await VideoService.completeMultipart(video, uploadId, parts);
-    if (!result.ok) {
-      // Too large: the file is gone and the video failed, so the upload is over.
-      if (result.code === 413) {
-        const errored = await transition(upload.id, { status: "errored", multipartUploadId: null });
-        if (errored) await emitUploadEvent("upload.errored", errored);
-      }
-      return result;
-    }
+    // Too large (413): the file is deleted but the draft and the upload stay, so the browser can send a smaller one.
+    if (!result.ok) return result;
     const completed = await transition(upload.id, { status: "completed" });
     if (completed) await emitUploadEvent("upload.completed", completed);
     return { ok: true as const };

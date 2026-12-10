@@ -39,6 +39,10 @@ export class FakeObjectStorage implements ObjectStorage {
   readonly sweptUploads: string[] = [];
   /** When true, `completeMultipartUpload` does not create the object. */
   loseCompletedObjects = false;
+  /** Size `stat` reports for an object a multipart upload completed (no body is kept). */
+  completedObjectSize = 1024;
+  /** Objects a multipart upload completed, with the size `stat` reports for them. */
+  private readonly completedSizes = new Map<string, number>();
 
   signedGetUrl(key: string, expiresInSeconds?: number): Promise<string> {
     const expires = expiresInSeconds === undefined ? "" : `&expires=${String(expiresInSeconds)}`;
@@ -96,6 +100,15 @@ export class FakeObjectStorage implements ObjectStorage {
 
   stat(key: string): Promise<ObjectInfo | null> {
     const body = this.body(key);
+    const completedSize = this.completedSizes.get(key);
+    if (body === undefined && completedSize !== undefined && this.objects.has(key)) {
+      return Promise.resolve({
+        size: completedSize,
+        contentType: undefined,
+        etag: FAKE_ETAG,
+        lastModified: FAKE_LAST_MODIFIED,
+      });
+    }
     if (body === undefined) return Promise.resolve(null);
     return Promise.resolve(this.info(key, body));
   }
@@ -134,7 +147,10 @@ export class FakeObjectStorage implements ObjectStorage {
   completeMultipartUpload(key: string): Promise<void> {
     this.completedUploads.push(key);
     this.openUploads.delete(key);
-    if (!this.loseCompletedObjects) this.objects.add(key);
+    if (!this.loseCompletedObjects) {
+      this.objects.add(key);
+      this.completedSizes.set(key, this.completedObjectSize);
+    }
     return Promise.resolve();
   }
 

@@ -4,7 +4,7 @@ import { signPlaybackToken } from "@server/modules/v1/playback/token";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { redis } from "@vidcastx/redis";
-import { insertVideo } from "@vidcastx/testing/fixtures";
+import { insertAsset, insertVideo } from "@vidcastx/testing/fixtures";
 
 import { api, useTestApp } from "./helpers/app";
 import { createSession } from "./helpers/auth";
@@ -22,11 +22,30 @@ function newViewer(): string {
   return `viewer-${crypto.randomUUID()}-${String(viewerSeq)}`;
 }
 
-function postView(playbackId: string, viewerId: string, query = "", origin = "https://player.example") {
+/** Load the video the way a player does first (its metadata), which lets this address report a view. */
+function watch(playbackId: string, query = "", path = "") {
+  return app.handle(new Request(`${API}/${playbackId}${path}${query}`));
+}
+
+interface ViewOptions {
+  /** The browser's user agent; one per viewer unless a test says otherwise. */
+  userAgent?: string;
+  /** Load the video first, as a player does. */
+  watched?: boolean;
+}
+
+async function postView(
+  playbackId: string,
+  viewerId: string,
+  query = "",
+  origin = "https://player.example",
+  { userAgent = `browser-of-${viewerId}`, watched = true }: ViewOptions = {},
+) {
+  if (watched) await watch(playbackId, query);
   return app.handle(
     new Request(`${API}/${playbackId}/views${query}`, {
       method: "POST",
-      headers: { "content-type": "application/json", origin },
+      headers: { "content-type": "application/json", origin, "user-agent": userAgent },
       body: JSON.stringify({ viewerId }),
     }),
   );
@@ -144,6 +163,40 @@ describe("POST /api/v1/playback/:playbackId/views", () => {
       );
       expect(res.status).toBe(400);
     }
+  });
+
+  // API-30: views cannot be inflated by a script that only posts them, or by rotating viewer IDs.
+  it("counts nothing from an address that never loaded the video", async () => {
+    const session = await createSession();
+    const video = await insertVideo(session.orgId, { status: "ready", visibility: "public" });
+
+    const res = await postView(video.playbackId, newViewer(), "", undefined, { watched: false });
+
+    expect(res.status).toBe(200);
+    expect(await counted(res)).toBe(false);
+    expect(await dashboardViews(session, video.id)).toBe(0);
+  });
+
+  it("takes loading the master playlist as loading the video", async () => {
+    const session = await createSession();
+    const video = await insertVideo(session.orgId, { status: "ready", visibility: "public" });
+    await insertAsset(video.id, "hls_playlist", `processed/${session.orgId}/${video.id}/master.m3u8`);
+    await watch(video.playbackId, "", "/master.m3u8");
+
+    expect(await counted(await postView(video.playbackId, newViewer(), "", undefined, { watched: false }))).toBe(true);
+  });
+
+  it("counts one browser once per window, however many viewer IDs it makes up", async () => {
+    const session = await createSession();
+    const video = await insertVideo(session.orgId, { status: "ready", visibility: "public" });
+    const options = { userAgent: "Mozilla/5.0 (a script)" };
+
+    const flags: boolean[] = [];
+    for (let i = 0; i < 5; i += 1)
+      flags.push(await counted(await postView(video.playbackId, newViewer(), "", undefined, options)));
+
+    expect(flags).toEqual([true, false, false, false, false]);
+    expect(await dashboardViews(session, video.id)).toBe(1);
   });
 
   it("limits how often one address may report views", async () => {

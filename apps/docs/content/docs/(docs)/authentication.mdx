@@ -39,7 +39,7 @@ The [MCP server](/docs/integrations/mcp#authentication) takes the same header.
 
 A key acts as an admin of its organization. It can call every `/api/v1` route an owner or admin can, including deleting videos, live streams and webhooks. There are three limits:
 
-- It cannot create, list or revoke API keys. Those routes answer `403` to a key, so a leaked key cannot make more keys.
+- It cannot create, list, rename or revoke API keys. Those routes answer `403` to a key, so a leaked key cannot make more keys.
 - It cannot manage the organization itself. Members, invitations, roles and organization settings live under `/api/auth` and need a person signed in.
 - It works in its own organization only. There is no header to pick another one.
 
@@ -63,11 +63,12 @@ The same page lists every key with its `prefix` (the first 15 characters, enough
   "lastUsedAt": null,
   "revokedAt": null,
   "createdAt": "2026-12-10T12:00:00.000Z",
+  "createdBy": { "name": "Ada Lovelace", "email": "ada@example.com" },
   "secret": "vcx_live_…"
 }
 ```
 
-`secret` is in this response only. [List API keys](/docs/api-reference/api-keys/list-api-keys) returns the other fields.
+`secret` is in this response only. [List API keys](/docs/api-reference/api-keys/list-api-keys) returns the other fields. `createdBy` names the person who created the key, by name and email, so you can tell whose key is whose before revoking one; it is null once their account is deleted. A key's name can change later with [Rename an API key](/docs/api-reference/api-keys/rename-an-api-key) (`PATCH /api/v1/api-keys/{id}` with `{ "name": "…" }`), also from a signed-in owner or admin; the key keeps working.
 
 ### Rotate a key
 
@@ -106,7 +107,9 @@ Each member of an organization has one role: `owner`, `admin` or `member`. The c
 | ------------------------------------------------------------------------------------- | ------------------------------- | ----- | ----- | ------- |
 | See videos, folders, live streams, captions, transcripts and summaries; search        | Yes                             | Yes   | Yes   | Yes     |
 | Create videos, upload files, upload from a URL, create and cancel direct uploads      | Yes                             | Yes   | Yes   | Yes     |
-| Edit videos, restore them from the trash, create and edit folders                     | Yes                             | Yes   | Yes   | Yes     |
+| Edit videos (title, description, visibility, folder, pin, IDs)                        | Only the videos they uploaded   | Yes   | Yes   | Yes     |
+| Create and edit folders                                                               | Yes                             | Yes   | Yes   | Yes     |
+| Restore videos from the trash                                                         | No                              | Yes   | Yes   | Yes     |
 | Create and edit live streams, read their health and sessions                          | Yes                             | Yes   | Yes   | Yes     |
 | Create playback tokens                                                                | Yes                             | Yes   | Yes   | Yes     |
 | Move videos to the trash, delete them permanently                                     | Only their own unfinished draft | Yes   | Yes   | Yes     |
@@ -115,25 +118,25 @@ Each member of an organization has one role: `owner`, `admin` or `member`. The c
 | Publish tokens, reset the stream key, disable, enable, end a session, delete a stream | No                              | Yes   | Yes   | Yes     |
 | Add, change and delete simulcast targets                                              | No                              | Yes   | Yes   | Yes     |
 | Webhooks: list, create, change, test, rotate the secret, read deliveries              | No                              | Yes   | Yes   | Yes     |
-| Create, list and revoke API keys                                                      | No                              | Yes   | Yes   | No      |
+| Create, list, rename and revoke API keys                                              | No                              | Yes   | Yes   | No      |
 | Invite people, cancel invitations, change and remove members and admins               | No                              | Yes   | Yes   | No      |
 | Make someone an owner, change or remove an owner                                      | No                              | No    | Yes   | No      |
 | Change the organization's name and slug                                               | No                              | Yes   | Yes   | No      |
 | Delete the organization                                                               | No                              | No    | Yes   | No      |
 
-The API checks the role on every request, from the database. A role change applies to the member's next request. [Organizations](/docs/organizations) covers inviting people and changing roles.
+A member cannot make someone else's video public or private, move it, or restore what an admin trashed: those answer `403`. The MCP server's `update_video` and `set_video_visibility` tools follow the same rule. The API checks the role on every request, from the database. A role change applies to the member's next request. [Organizations](/docs/organizations) covers inviting people and changing roles.
 
 ## Other credentials
 
 These credentials each allow one narrow thing, so they can go where an API key must not.
 
-| Credential             | Minted by                                                                                                                      | Used by                                                                                    | Lifetime                                            |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | --------------------------------------------------- |
-| Playback token         | [`POST /api/v1/videos/{id}/playback-token`](/docs/api-reference/videos/create-a-playback-token), and the same for live streams | A player, as `?token=` on playback URLs of a private video or live stream                  | 60 seconds to 7 days; 1 hour by default             |
-| Direct upload URL      | [`POST /api/v1/uploads`](/docs/api-reference/uploads/create-a-direct-upload)                                                   | One browser, to upload one file                                                            | 60 seconds to 7 days; 1 hour by default             |
-| Publish token          | [`POST /api/v1/live-streams/{id}/publish-token`](/docs/api-reference/live-streams/create-a-publish-token)                      | A browser or WHIP encoder, to go live over WebRTC                                          | 30 seconds to 1 hour to start; 5 minutes by default |
-| Stream key             | Created with the live stream, replaced by resetting it                                                                         | An encoder, over RTMP, RTMPS or SRT                                                        | Until it is reset                                   |
-| Webhook signing secret | Created with the webhook endpoint                                                                                              | You, to [verify](/docs/api-reference/verifying-webhooks) that a request came from Vidcastx | Until it is rotated                                 |
+| Credential             | Minted by                                                                                                                      | Used by                                                                                    | Lifetime                                               |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
+| Playback token         | [`POST /api/v1/videos/{id}/playback-token`](/docs/api-reference/videos/create-a-playback-token), and the same for live streams | A player, as `?token=` on playback URLs of a private video or live stream                  | 60 seconds to 7 days; 1 hour by default (configurable) |
+| Direct upload URL      | [`POST /api/v1/uploads`](/docs/api-reference/uploads/create-a-direct-upload)                                                   | One browser, to upload one file                                                            | 60 seconds to 7 days; 1 hour by default                |
+| Publish token          | [`POST /api/v1/live-streams/{id}/publish-token`](/docs/api-reference/live-streams/create-a-publish-token)                      | A browser or WHIP encoder, to go live over WebRTC                                          | 30 seconds to 1 hour to start; 5 minutes by default    |
+| Stream key             | Created with the live stream, replaced by resetting it                                                                         | An encoder, over RTMP, RTMPS or SRT                                                        | Until it is reset                                      |
+| Webhook signing secret | Created with the webhook endpoint                                                                                              | You, to [verify](/docs/api-reference/verifying-webhooks) that a request came from Vidcastx | Until it is rotated                                    |
 
 Playback itself needs no API key or session. A `public` video plays with its playback ID alone. See [Signed playback tokens](/docs/video/signed-playback).
 
@@ -141,14 +144,15 @@ Playback itself needs no API key or session. A `public` video plays with its pla
 
 Authentication errors have the same `{ "error": "…" }` body as every other API error:
 
-| Status | `error`                                                        | When                                                                                                                       |
-| ------ | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `401`  | `Unauthorized`                                                 | No key and no session, a key that does not exist or was revoked, an expired session, or an account scheduled for deletion. |
-| `400`  | `No active organization. Please select an organization first.` | A signed-in user with no active organization.                                                                              |
-| `403`  | `You are not a member of this organization`                    | The session's active organization is one the user no longer belongs to.                                                    |
-| `403`  | `This organization has been deleted`                           | The organization was deleted. Its keys and sessions stop working at once.                                                  |
-| `403`  | `This action requires an owner or admin role`                  | A member called a route for owners and admins.                                                                             |
-| `403`  | `API keys cannot perform this action; sign in instead`         | A key called the API key routes.                                                                                           |
+| Status | `error`                                                        | When                                                                                                                               |
+| ------ | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `401`  | `Unauthorized`                                                 | No key and no session, a key that does not exist or was revoked, an expired session, or an account scheduled for deletion.         |
+| `400`  | `No active organization. Please select an organization first.` | A signed-in user with no active organization.                                                                                      |
+| `403`  | `You are not a member of this organization`                    | The session's active organization is one the user no longer belongs to.                                                            |
+| `403`  | `This organization has been deleted`                           | The organization was deleted. Its keys and sessions stop working at once.                                                          |
+| `403`  | `This action requires an owner or admin role`                  | A member called a route for owners and admins.                                                                                     |
+| `403`  | `API keys cannot perform this action; sign in instead`         | A key called the API key routes.                                                                                                   |
+| `429`  | `Too many requests for this organization. Try again later.`    | The organization made more than `API_RATE_LIMIT_PER_MINUTE` calls this minute. See [Rate limits](/docs/api-reference#rate-limits). |
 
 For example:
 

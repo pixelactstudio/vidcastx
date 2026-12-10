@@ -137,14 +137,14 @@ describe("Trash page", () => {
     expect(api.requestsTo("POST", `${LIST}/:id/restore`)).toHaveLength(2);
   });
 
-  test("lets members restore but not delete for good", async () => {
+  test("shows members the trash read-only: only owners and admins restore or delete", async () => {
     fakeTrashServer(["Board meeting"]);
     await renderInApp(<TrashPage />, { role: "member" });
 
     const row = within(await screen.findByRole("row", { name: /Board meeting/ }));
-    expect(row.getByRole("button", { name: "Restore" })).toBeVisible();
+    expect(row.queryByRole("button", { name: "Restore" })).not.toBeInTheDocument();
     expect(row.queryByRole("button", { name: "Delete Board meeting permanently" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Empty trash" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Restore all" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Restore all" })).not.toBeInTheDocument();
   });
 });
