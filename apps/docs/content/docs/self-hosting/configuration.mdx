@@ -123,6 +123,7 @@ The `api` service (`vidcastx-api` image). It also runs the scheduled jobs and th
 
 | Variable             | Required | Default | Description                                                                                                                                   |
 | -------------------- | -------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `API_ROLES` | No | `all` | What this process runs: `all`, or a comma-separated subset of `http`, `webhooks`, `ingest`, `ai` and `cron`. See [Split HTTP from the workers](/docs/self-hosting/scaling#split-http-from-the-workers). |
 | `MCP_ENABLED`        | No       | `true`  | The MCP server for AI agents. `false`: `/mcp` answers `404`.                                                                                  |
 | `URL_INGEST_ENABLED` | No       | `true`  | Upload from a URL, where the API fetches files from addresses users choose. `false`: a video with `input.url` is refused with `400`.          |
 | `WEBHOOKS_ENABLED`   | No       | `true`  | Webhooks. `false`: `/api/v1/webhooks` answers `404`, no event is sent and stored endpoints are kept for when it is turned on again.          |

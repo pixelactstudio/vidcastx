@@ -7,6 +7,7 @@ import { env as redisEnv } from "@vidcastx/redis/env";
 import { env as storageEnv } from "@vidcastx/storage/env";
 
 import { isCidrList } from "./lib/cidr";
+import { parseApiRoles } from "./lib/roles";
 import { isIceServerUrl, parseIceServerUrls } from "./live/ice-servers";
 import { IngestServersSchema } from "./live/ingest-servers";
 
@@ -169,6 +170,14 @@ export const env = createEnv({
     URL_INGEST_ENABLED: z.stringbool().default(true),
     // Webhook endpoints and deliveries. Off: /v1/webhooks answers 404 and no event is sent.
     WEBHOOKS_ENABLED: z.stringbool().default(true),
+    // What this process runs: `all`, or a comma-separated subset of http, webhooks, ingest, ai and cron.
+    // Split HTTP replicas (API_ROLES=http) from one worker process (API_ROLES=webhooks,ingest,ai,cron).
+    API_ROLES: z
+      .string()
+      .default("all")
+      .refine((value) => parseApiRoles(value) !== null, {
+        message: "all, or a comma-separated list of http, webhooks, ingest, ai and cron",
+      }),
     // Run the AI worker in this API process (turn off on replicas that should only serve HTTP).
     AI_WORKER_ENABLED: z.stringbool().default(true),
     // Comma-separated browser origins allowed to call the API with

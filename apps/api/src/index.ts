@@ -12,26 +12,42 @@ import { app } from "./app";
 import { env } from "./env";
 import { createIngestWorker } from "./ingest/worker";
 import { requestLogger } from "./lib/request-logger";
-import { dispatcherCronPlugin } from "./modules/internal/cron";
+import { API_ROLES, parseApiRoles } from "./lib/roles";
+import { healthController } from "./modules/health";
 import { openApiOptions } from "./openapi/document";
 import { createWebhookWorker } from "./webhooks/worker";
+
+const roles = parseApiRoles(env.API_ROLES) ?? new Set(API_ROLES);
 
 const server = new Elysia({ name: "api-server" })
   .use(opentelemetry())
   .use(openapi({ ...openApiOptions(), references: fromTypes() }))
   .use(requestLogger())
-  .use(serverTiming()) // Auto-disabled in production
-  .use(app)
-  .use(dispatcherCronPlugin)
-  .listen(env.PORT);
+  .use(serverTiming()); // Auto-disabled in production
 
-console.warn(`🦊 API server is running at ${server.server?.hostname}:${server.server?.port}`);
+// Without the http role only the probes answer, so an orchestrator can still check a worker process.
+if (roles.has("http")) server.use(app);
+else server.use(healthController);
+
+// Importing the cron module starts its schedules, so it is loaded only by processes with the cron role.
+if (roles.has("cron")) {
+  const { dispatcherCronPlugin } = await import("./modules/internal/cron");
+  server.use(dispatcherCronPlugin);
+}
+
+server.listen(env.PORT);
+
+console.warn(
+  `🦊 API server is running at ${server.server?.hostname}:${server.server?.port} (roles: ${[...roles].join(", ")})`,
+);
 
 // Webhook deliveries, uploads from a URL (and AI runs, when configured) are processed in-process.
-const workers: Pick<Worker, "close">[] = [createWebhookWorker(), createIngestWorker()];
+const workers: Pick<Worker, "close">[] = [];
+if (roles.has("webhooks")) workers.push(createWebhookWorker());
+if (roles.has("ingest")) workers.push(createIngestWorker());
 const ai = aiCapabilities(aiConfig());
 // An LLM alone can still translate uploaded caption tracks.
-if (env.AI_WORKER_ENABLED && (ai.transcription || ai.translation)) {
+if (roles.has("ai") && env.AI_WORKER_ENABLED && (ai.transcription || ai.translation)) {
   workers.push(createAiWorker());
   console.warn("[ai] AI worker started");
 }
